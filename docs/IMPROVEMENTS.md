@@ -16,9 +16,9 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | done |
 | 6 | Respect limited vendor stock for materials | The planner treated vendor materials as unlimited, even when we saw a stock of 3 | done |
 | 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | done by 5 and 37: the real listings are read for the whole quantity before the first purchase |
-| 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | doing |
+| 8 | Remember what was really paid per item | Cost and floor price used the planned price. Now the highest price paid counts while we have any of the item | done |
 | 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
-| 10 | Include the auction deposit | It is lost each time goods expire | next |
+| 10 | Include the auction deposit | It is lost each time goods expire | doing |
 | 11 | Choose the best use when two crafts need the same scarce material | Today the higher total gain wins, not the higher gain per unit of the scarce material. Replay: never cut a plan short, and ranking this way gained less | no |
 | 12 | Average yield for recipes with a variable output | We use the minimum, which is safe but may hide good crafts. The recorded data cannot answer, and little is at stake | no, for now |
 
@@ -28,8 +28,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 13 | Use the lower of today's price and the 25th percentile, with 5+ days of history | Protects against price spikes | done |
 | 14 | Never post below cost, ignore a few cheap units, cap lone absurd listings | Protects each post | done |
-| 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount | next |
-| 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof | next |
+| 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount. Read as a total, like TradeSkillMaster does, not yet confirmed in the real game | done |
+| 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof, after 10 sales with a known price (a chosen number, not measured) | done |
 | 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | next |
 | 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | done: the message gives the price and the loss, goods sold by hand are no longer waited for |
 | 19 | Skip a listing wall just above our cost | Hundreds of units at a thin margin will not sell soon. Scans do not record how many sit at each price | no, for now |
@@ -41,7 +41,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | done |
 | 22 | Cap the target built from past sales, and let old sales fade | It was twice all sales ever, with no limit. Now at most 200, minus what expired, and halved every 14 days (a chosen period, not measured) | done |
-| 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | next |
+| 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | done |
 | 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again | next, after 15 |
 | 25 | Start small on unproven products, grow after sales | The first batch buys information cheaply | done (2% of listings) |
 | 26 | Raise the share of listings above 2% | Looks better in the replay, but listings do not prove demand | no |
@@ -87,7 +87,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 47 | Progress per material: in bags, in mail, to buy | Shows that every purchase is counted | done |
 | 48 | Order the steps to save trips | One visit to the vendor, one to the Auction House | next |
-| 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | next, after 8 and 15 |
+| 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | doing |
 | 50 | One line on why a product was chosen, in its tooltip | Trust needs a reason | done |
 
 ## How we know it works
