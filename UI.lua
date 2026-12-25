@@ -40,13 +40,12 @@ local function clicked(row, button)
 end
 
 local function build(row)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(16, 16)
-  row.left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  row.right = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  row.right:SetPoint("RIGHT", -6, 0)
-  row.left:SetJustifyH("LEFT")
-  row.left:SetWordWrap(false)
+  row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  row.note:SetPoint("RIGHT", -6, 0)
+  local label = row:GetFontString()
+  label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
+  label:SetJustifyH("LEFT")
+  label:SetWordWrap(false)
   row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
@@ -56,18 +55,14 @@ end
 
 -- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
-  if not row.left then build(row) end
+  local icon = d.id and C_Item.GetItemIconByID(d.id)
+    or open[d.phase] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up"
   row.data = d
-  row.icon:ClearAllPoints()
-  row.icon:SetPoint("LEFT", d.phase and 4 or 20, 0)
-  row.left:ClearAllPoints()
-  row.left:SetPoint("LEFT", d.phase and 24 or 42, 0)
-  row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
-  row.icon:SetTexture(d.id and C_Item.GetItemIconByID(d.id)
-    or open[d.phase] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-  row.left:SetFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
-  row.left:SetText(d.text)
-  row.right:SetText(d.note or "")
+  row:SetNormalFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
+  row:SetText(("|T%s:16|t %s"):format(icon, d.text))
+  if not row.note then build(row) end -- after SetText, which creates the button's label
+  row:GetFontString():SetPoint("LEFT", d.phase and 4 or 20, 0)
+  row.note:SetText(d.note or "")
 end
 
 -- One row per phase, and one per item under the phases that are open.
@@ -104,9 +99,12 @@ function UI.Refresh()
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
-local function saveBudget()
-  C.SetBudget(frame.budget:GetNumber() * 10000)
-  frame.budget:ClearFocus()
+local function makePlan()
+  if frame.budget:HasFocus() then
+    C.SetBudget(frame.budget:GetNumber() * 10000)
+    frame.budget:ClearFocus()
+  end
+  C.MakePlan()
 end
 
 local function text(font, ...)
@@ -143,17 +141,14 @@ local function createBudget()
   frame.budget:SetAutoFocus(false)
   frame.budget:SetNumeric(true)
   frame.budget:SetMaxLetters(6)
-  frame.budget:SetScript("OnEnterPressed", function() saveBudget() C.MakePlan() end)
+  frame.budget:SetScript("OnEnterPressed", makePlan)
   frame.budget:SetScript("OnEscapePressed", function(box) box:ClearFocus() UI.Refresh() end)
   text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText("gold")
   local plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   plan:SetSize(60, 22)
   plan:SetPoint("TOPRIGHT", -12, -31)
   plan:SetText("Plan")
-  plan:SetScript("OnClick", function()
-    if frame.budget:HasFocus() then saveBudget() end
-    C.MakePlan()
-  end)
+  plan:SetScript("OnClick", makePlan)
 end
 
 local function createList()
@@ -173,9 +168,8 @@ local function createFooter()
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
   frame.age = text("GameFontHighlightSmall", "BOTTOMRIGHT", -14, 50)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.go:SetPoint("BOTTOMLEFT", 10, 8)
+  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
-  frame.go:SetHeight(32)
   frame.go:SetScript("OnClick", C.Run)
 end
 
@@ -188,14 +182,12 @@ function UI.Create()
 end
 
 local function somethingToDo()
-  if #ns.Lines() == 0 then return false end
   local step = C.NextStep()
-  return step.phase ~= "plan" and not step.wait
+  return #ns.Lines() > 0 and step.phase ~= "plan" and not step.wait
 end
 
 -- Beside Blizzard's window. Opens by itself only when a plan has something to do there.
 function UI.Dock(host)
-  if not frame then return end
   if host and not frame:IsShown() and somethingToDo() then frame:Show() end
   if host and frame:IsShown() and frame.host ~= host then
     frame:ClearAllPoints()

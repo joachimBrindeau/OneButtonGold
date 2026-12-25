@@ -21,6 +21,7 @@ ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
 age, ns.char.plan = 90000, { profit = 500 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
+G.has(G.rows[1].row.text, "MinusButton") G.has(G.rows[2].row.text, "Item1") G.has(G.rows[3].row.text, "PlusButton")
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
@@ -29,4 +30,11 @@ SlashCmdList.NEXTGOLD() NextGold_Next() eq(ran, 1, "key only opens the window wh
 SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy" }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
+
+-- The Invest box: what is typed counts for Enter and for the Plan button, and an untouched box changes nothing.
+local box, plan = NextGoldFrame.budget
+for _, f in ipairs(G.made) do if f.text == "Plan" then plan = f end end
+box.focus, box.number = true, 7 box.scripts.OnEnterPressed(box) eq(budget, 70000, "Enter saves the budget") eq(planned, 1, "Enter plans")
+box.focus, box.number = true, 8 plan.scripts.OnClick(plan) eq(budget, 80000, "Plan saves what is typed") eq(planned, 2, "Plan plans")
+budget = 12345 plan.scripts.OnClick(plan) eq(budget, 12345, "an untouched box does not round the budget")
 print("ui tests passed")
