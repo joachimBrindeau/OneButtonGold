@@ -544,7 +544,30 @@ do
   C_AuctionHouse.PlaceBid(404, 500) completed(404, 1, "already sold")
 end
 
+---------------------------------------------------------------- professions whose recipes we do not know yet
+do
+  C = G.start() eq(text(), "Make a plan", "no professions")
+  G.professions = { "Herbalism", false, "Mining", "Tailoring", false, "Fishing" }
+  local step = C.NextStep()
+  eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.wait, true, "the player casts it") eq(step.run, nil, "not us")
+  G.learned = {} G.learn("Tailoring") step = C.NextStep()
+  eq(step.text, "Open Mining", "nothing usable in Tailoring, not asked again") eq(step.spell, "Smelting", "Mining opens with Smelting")
+  for _, view in ipairs({ "linked", "guild", "npc" }) do G.viewing = view G.learn("Mining") G.viewing = nil eq(text(), "Open Mining", view .. " window is not ours") end
+  G.learn("Mining") eq(text(), "Make a plan", "gathering is never offered")
+
+  G.learned = { [77] = true } G.learn("Mining") NextGoldCharDB.read = nil G.fire("PLAYER_LOGIN") -- saved by an older version
+  eq(NextGoldCharDB.read.Mining, true, "its recipes are saved") eq(text(), "Open Tailoring", "no recipes saved")
+
+  C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
+  eq(#C.Phases()[3].items, 1, "a craft is planned") step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
+end
+
 ---------------------------------------------------------------- the real window on the real steps
+C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
+eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
+G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
+
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
 G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), false, "stays closed without a plan")
