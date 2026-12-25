@@ -3,7 +3,7 @@
 Goal: the most gold per click, with the least risk, in very little code.
 Every item must pass this test: it changes a decision, it can be tested, and it adds no setting.
 
-Status: **doing** (assigned), **next** (accepted, in this order), **test** (only if real data supports it), **no** (rejected, with the reason).
+Status: **done** (built and tested in simulation, not yet confirmed in the real game), **doing** (assigned), **next** (accepted, in this order), **test** (only if real data supports it), **no** (rejected, with the reason).
 
 ## 1. Cost of making something
 
@@ -11,10 +11,10 @@ Status: **doing** (assigned), **next** (accepted, in this order), **test** (only
 |---|---|---|---|
 | 1 | Count every vendor click once, wait for the goods | A fast second click orders and pays twice | done |
 | 2 | Keep vendor goods that arrive after a new plan | Paid goods are not counted or posted | done |
-| 3 | Require a profit at the material's usual price too | Replay: crafts still profitable at the next scan rose from 93.9% to 96.8% (early days) and 95.7% to 96.5% (late days). Only 8 of 21 scan days had enough history, listing prices only | doing |
-| 4 | Make a material when that is cheaper than buying it, across all professions | Finds profits a single recipe hides | doing |
-| 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | next |
-| 6 | Respect limited vendor stock for materials | The planner treats vendor materials as unlimited, even when we saw a stock of 3 | next |
+| 3 | Require a profit at the material's usual price too | Replay: crafts still profitable at the next scan rose from 93.9% to 96.8% (early days) and 95.7% to 96.5% (late days). Only 8 of 21 scan days had enough history, listing prices only | done |
+| 4 | Make a material when that is cheaper than buying it, across all professions | Finds profits a single recipe hides | done |
+| 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | doing |
+| 6 | Respect limited vendor stock for materials | The planner treated vendor materials as unlimited, even when we saw a stock of 3 | done |
 | 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | next |
 | 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | next |
 | 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
@@ -39,8 +39,8 @@ Status: **doing** (assigned), **next** (accepted, in this order), **test** (only
 
 | # | Improvement | Why | Status |
 |---|---|---|---|
-| 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | next, high |
-| 22 | Cap the target built from past sales, and let old sales fade | It is twice all sales ever, with no limit, even if the item now expires | next, high |
+| 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | doing (the plan uses the count, reading the auctions is next) |
+| 22 | Cap the target built from past sales, and let old sales fade | It was twice all sales ever, with no limit. Now at most 200, minus what expired, and halved every 14 days (a chosen period, not measured) | done |
 | 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | next |
 | 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again | next, after 15 |
 | 25 | Start small on unproven products, grow after sales | The first batch buys information cheaply | done (2% of listings) |
@@ -51,7 +51,7 @@ Status: **doing** (assigned), **next** (accepted, in this order), **test** (only
 | # | Improvement | Why | Status |
 |---|---|---|---|
 | 27 | At most 34% of the budget in one product, 12 products | Limits one bad guess | done |
-| 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | next, with 21 |
+| 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | doing, with 21 |
 | 29 | Group products that share one main material | Five crafts from one cloth are one bet. Replay: matters only with every recipe at 500g | no, until budgets grow |
 | 30 | Stop suggesting a product after repeated losses | The skip list is manual today | next, with 23 |
 | 31 | Filters on price swings, minimum listings, or quantity divided by swing | Replay: no steady gain in both periods | no |
@@ -65,15 +65,15 @@ Status: **doing** (assigned), **next** (accepted, in this order), **test** (only
 | 34 | Ignore a late price answer that belongs to an older request | The game event does not name the item | done |
 | 35 | Use materials that are in the bank | Stops needless purchases | done |
 | 36 | Ask for a new scan before planning when prices are old | The plan is only as good as the scan | next |
-| 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | next, high |
-| 38 | Key sales by item, not by name | Two items can share a name | next |
+| 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | doing |
+| 38 | Key sales by item, not by name | Two items can share a name. The mail of a sale gives only the name, so an ID would be a guess with the same mix-up | no |
 | 39 | Say so when Auctionator's data has changed shape | A clear message instead of a Lua error | next |
 
 ## 6. Finding more profit
 
 | # | Improvement | Why | Status |
 |---|---|---|---|
-| 40 | Read every profession from the main button | Recipes we never saw cannot be planned | doing (button built) |
+| 40 | Read every profession from the main button | Recipes we never saw cannot be planned | done |
 | 41 | Vendor to auction flips | Already planned beside crafts | done |
 | 42 | Auction to vendor flips: listings below the vendor's buying price | No market risk at all | next |
 | 43 | Disenchant when the materials sell for more | Auctionator already has a value for it. Results are random. Replay: most gain came from single items of about 50g, and selling the item often paid more | no, for now |
