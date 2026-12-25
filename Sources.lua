@@ -9,13 +9,16 @@ function S.Price(id)
   local api = Auctionator.API.v1
   local now, age = api.GetAuctionPriceByItemID(CALLER, id), api.GetAuctionAgeByItemID(CALLER, id)
   if not now or not age or age > 1 then return end -- not seen lately: that price means nothing
-  -- Internal to Auctionator, not its public API: if it ever changes, this errors and no plan is made.
-  local history = Auctionator.Database:GetPriceHistory(tostring(id))
-  if not history[1] then return end
-  local lows = {}
-  for i, day in ipairs(history) do lows[i] = day.minSeen end
+  local lows, listed = {}, nil
+  -- Internal to Auctionator, not its public API, so it can change. An item with an age always has a history.
+  local read = pcall(function()
+    local history = Auctionator.Database:GetPriceHistory(tostring(id))
+    for i, day in ipairs(history) do lows[i] = day.minSeen + 0 end
+    listed = history[1].available or 0
+  end)
+  if not read then S.changed = true return end
   local low, median = P.History(lows)
-  return { now = now, low = low, median = median, days = #lows, listed = history[1].available or 0, single = ns.db.single[id] }
+  return { now = now, low = low, median = median, days = #lows, listed = listed, single = ns.db.single[id] }
 end
 
 function S.VendorPrice(id)

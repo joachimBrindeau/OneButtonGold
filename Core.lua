@@ -20,6 +20,7 @@ function C.MakePlan()
       return cache[id] or nil
     end,
   }, C.Budget())
+  if ns.Sources.changed then return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.") end
   local paid = ns.char.paid
   for id in pairs(paid) do
     if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end

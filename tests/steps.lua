@@ -438,7 +438,14 @@ C = G.start() G.cooldown = 100 G.learn() eq(NextGoldCharDB.recipes[77].stock, 1,
 
 local function planned() C.MakePlan() return #C.Lines() end
 flip() G.age = 1 eq(planned(), 1, "yesterday's price") G.age = 2 eq(planned(), 0, "an old price") G.age = nil eq(planned(), 0, "a price of unknown age")
-flip() G.days = 0 eq(planned(), 0, "no history")
+-- Auctionator's price history has changed shape: keep the plan we have, and say so.
+for what, history in pairs({ gone = false, ["nothing"] = function() end, empty = function() return {} end,
+  ["other names"] = function() return { { lowest = 1000, available = 5000 } } end, ["an error"] = function() error("changed") end }) do
+  flip() local before = NextGoldCharDB.plan
+  Auctionator.Database.GetPriceHistory = history or nil
+  local ok = pcall(C.MakePlan)
+  eq(ok, true, "no Lua error: " .. what) eq(said("Auctionator has changed"), true, "says so: " .. what) eq(NextGoldCharDB.plan, before, "keeps the plan: " .. what)
+end
 for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot be sold: " .. bind) end
 flip() G.bind = nil eq(planned(), 0, "not loaded yet")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
