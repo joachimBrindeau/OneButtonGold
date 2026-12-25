@@ -96,19 +96,28 @@ bought() -- nobody else sells it, then one absurd listing, then one just below o
 G.market[5] = {} G.fire("AUCTION_HOUSE_SHOW") lookUp(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 99999, 1 } } G.fire("AUCTION_HOUSE_SHOW") lookUp(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 53, 1 } } G.fire("AUCTION_HOUSE_SHOW") lookUp(5) has(text(), "at 53c") G.fire("AUCTION_HOUSE_CLOSED")
-G.market[5] = { { 52, 1 } } G.fire("AUCTION_HOUSE_SHOW") lookUp(5) has(text(), "Make a plan")
+G.market[5] = { { 52, 5 } } G.fire("AUCTION_HOUSE_SHOW") lookUp(5) has(text(), "Make a plan")
 eq(line().held, true, "held below cost") eq(said("Holding Item5"), true, "says why") eq(#G.posted, 0, "nothing posted")
 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil, "looks again on the next visit")
 
 bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
 
--- Known behaviour, to be fixed after the refactor: goods that arrive while a post is on its way hide part of it,
--- so 10 are still to be posted although all 100 were.
-bought()
+bought() -- goods that arrive while a post is on its way do not hide part of it
 G.asks = true G.fire("AUCTION_HOUSE_SHOW") lookUp(5) C.Run()
 G.add(5, 10) G.add(5, -100)
-eq(line().toPost, 10, "late arrivals count against the post")
+eq(line().toPost, 0, "all 100 were posted")
+
+bought() -- a second click while the first post is on its way
+G.asks = true G.fire("AUCTION_HOUSE_SHOW") lookUp(5) C.Run()
+has(text(), "Posting...") C.Run() eq(#G.posted, 1, "posted once")
+G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
+
+for _, cheap in ipairs({ { 40, 1 }, { 40, 30, 30 } }) do -- one cheap unit, then our own cheap ones
+  bought()
+  G.market[5] = { cheap, { 1000, 50 } } G.fire("AUCTION_HOUSE_SHOW") lookUp(5)
+  has(text(), "Post 100 Item5 at 1000c")
+end
 
 ---------------------------------------------------------------- failed purchases
 for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAILED" }) do
@@ -138,6 +147,35 @@ G.gold = 19999 has(text(), "Not enough gold for Item1") C.Run() eq(G.started, 0,
 materials()
 C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item1") -- leaving forgets it
 
+materials() -- leaving before the answer to a confirmed purchase
+C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run()
+G.fire("AUCTION_HOUSE_CLOSED") eq(NextGoldCharDB.mail[1], 200, "paid goods are awaited")
+G.fire("AUCTION_HOUSE_SHOW") has(text(), "mailbox") eq(G.confirmed, 1, "never bought twice")
+
+materials() -- skipping a product drops its quote
+C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Skip(line())
+eq(G.cancelled, 1, "quote cancelled") has(text(), "Make a plan")
+
+materials() -- a purchase made elsewhere is not ours
+C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(NextGoldCharDB.mail), nil, "nothing is awaited")
+
+materials() -- the price never comes
+C.Run() G.clock = G.clock + 9 has(text(), "Getting final price")
+G.clock = G.clock + 1 has(text(), "Checking Item1") eq(G.cancelled, 1, "asked again after 10 seconds")
+
+materials() -- a material that is not sold in bulk
+G.items[1] = true G.fire("AUCTION_HOUSE_SHOW") lookUp(1) text()
+eq(said("sold one by one"), true, "says why") C.MakePlan() eq(#C.Lines(), 0, "not planned again")
+
+C = G.start() -- one item both resold and used for crafting
+G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } }
+G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+G.fire("MERCHANT_SHOW") C.SetBudget(500000) C.MakePlan() eq(#C.Lines(), 2, "a craft and a flip")
+local need = 0
+for _, l in ipairs(C.Lines()) do need = need + l.left end
+for _ = 1, 50 do if C.NextStep().run and C.NextStep().phase == "buy" then C.Run() end end
+eq(G.bag[2], need, "enough for both")
+
 ---------------------------------------------------------------- full bags at the mailbox
 purchase()
 G.fire("MAIL_SHOW") has(text(), "Collect auction mail") C.Run()
@@ -152,6 +190,18 @@ G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.tick()
 eq(G.tick(), 0, "stops checking") eq(NextGoldDB.sales.Item3, nil, "a mail not taken is not recorded")
 eq(NextGoldCharDB.mail[1], 200, "still awaited")
+
+flip() -- expired goods collected after buying the same item from a vendor
+C.Run() G.fire("MERCHANT_CLOSED")
+G.inbox = { { kind = "expired", id = 5, n = 4 } }
+G.fire("MAIL_SHOW") C.Run() G.deliver()
+eq(line().toPost, 24, "counted once") eq(line().left, 80, "not taken for a purchase")
+
+bought() -- a new mail arrives while a sale is being collected
+G.inbox = { { kind = "seller", id = 5, n = 60 } }
+G.fire("MAIL_SHOW") C.Run()
+G.inbox, G.looted = { { kind = "letter", id = 4, n = 1 } }, nil G.tick()
+eq(NextGoldDB.sales.Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
 
 ---------------------------------------------------------------- mail collected by hand
 local function inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") return NextGoldCharDB.mail[1] end

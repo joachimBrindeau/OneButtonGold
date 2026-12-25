@@ -36,7 +36,7 @@ local function costOf(o, env)
     local id, qty = input[1], input[2]
     local vendor, ah = env.vendor(id), env.price(id)
     local unit, source, supply = vendor, "vendor", math.huge
-    if ah and ah.now > 0 and (not vendor or ah.now < vendor) then
+    if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor) then
       unit, source, supply = ah.now, "ah", floor(ah.listed * P.SUPPLY_SHARE)
     end
     if not unit then return end
@@ -110,8 +110,8 @@ local function newLine(c, n, inputs)
 end
 
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
--- env:  price(id) -> { now, low, median, days, listed } | nil, vendor(id) -> copper | nil,
---       have(id) -> count, sales(id) -> sold, expired, skip = { [key] = true }
+-- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper | nil,
+--       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, skip = { [key] = true }
 function P.Plan(opps, env, budget)
   local candidates = {}
   for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) end
@@ -125,7 +125,7 @@ function P.Plan(opps, env, budget)
     if #plan.lines >= P.MAX_LINES then break end
     if not planned[c.o.output] then
       for _, u in ipairs(c.units) do
-        owned[u.id] = owned[u.id] or env.have(u.id)
+        owned[u.id] = owned[u.id] or env.free(u.id)
         supply[u.id] = supply[u.id] or u.supply
       end
       local n = c.runs

@@ -3,10 +3,19 @@ local _, ns = ...
 local A = {}
 ns.Auction = A
 
-local live -- current lookup: { id, mode, sent, ready, tiers, lowest }
-local purchase -- commodity purchase waiting for a price or a confirmation: { id, qty, limit, total, confirmed }
+local ANSWER = 10 -- seconds the server gets to answer a purchase or a post
+local live -- current lookup: { id, mode, sent, ready, tiers, commodity }
+local purchase -- commodity purchase waiting for a price or a confirmation: { id, qty, limit, sent, total, confirmed }
+local posting -- when we last asked to post, until the goods leave the bags
 
-function A.Reset() live = nil end
+-- The plan changed: drop a quote nobody confirmed. A confirmed purchase is already paid for.
+function A.Reset()
+  live = nil
+  if purchase and not purchase.confirmed then
+    C_AuctionHouse.CancelCommoditiesPurchase()
+    purchase = nil
+  end
+end
 
 ---------------------------------------------------------------- lookup
 
@@ -38,12 +47,9 @@ local function findInBags(id)
 end
 
 local function post(line, loc, qty, unit)
-  local net = 0 -- goods that entered the bags must leave again before others count as posted
+  live, posting = nil, time()
   ns.Watch(line.output, function(change)
-    net = net + change
-    if net >= 0 then return end
-    line.toPost = math.max(0, line.toPost + net)
-    net, live = 0, nil
+    if change < 0 then line.toPost, posting = math.max(0, line.toPost + change), nil end
   end)
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
@@ -54,16 +60,30 @@ local function post(line, loc, qty, unit)
   end
 end
 
+-- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
+-- Nil when too many are listed below it.
+local function matchPrice(line)
+  local floor, below, listed, lowest = ns.Planner.Floor(line), 0, 0, nil
+  for _, t in ipairs(live.tiers) do
+    listed = listed + t.qty
+    if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
+  end
+  if below > 0 and below >= 0.05 * math.max(line.toPost, listed) then return end
+  -- Do not follow a lone absurd listing.
+  local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
+  return unit >= floor and unit or nil
+end
+
 local function postStep()
+  if posting and time() - posting < ANSWER then return { phase = "post", text = "Posting...", wait = true } end
   for _, line in ipairs(ns.Lines()) do
     local loc = line.toPost > 0 and not line.held and findInBags(line.output)
     if loc then
       if not lookup(line.output, "post", C_AuctionHouse.GetItemKeyFromItem(loc)) then return checking("post", line.output) end
-      -- Match the lowest listing, but do not follow a lone absurd one.
-      local unit = math.min(live.lowest or line.usual, math.ceil(line.usual * 1.5))
-      if unit < ns.Planner.Floor(line) then
+      local unit = matchPrice(line)
+      if not unit then
         line.held = true
-        ns.Say(("Holding %s: it now lists at %s, below what it cost you."):format(ns.Name(line.output), ns.Money(unit)))
+        ns.Say(("Holding %s: it now lists below what it cost you."):format(ns.Name(line.output)))
       else
         local qty = math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc) or 0)
         if qty > 0 then
@@ -77,11 +97,18 @@ end
 
 ---------------------------------------------------------------- buying
 
+-- Paid goods are awaited from the click on: the answer can be lost when the Auction House closes.
+local function await(id, qty)
+  local n = (ns.char.mail[id] or 0) + qty
+  ns.char.mail[id] = n > 0 and n or nil
+end
+
 local function purchaseStep()
   if not purchase.total then return { phase = "buy", text = "Getting final price...", wait = true } end
   return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     wait = purchase.confirmed, run = function()
-      purchase.confirmed = true
+      purchase.confirmed, purchase.sent, ns.char.boughtAt = true, time(), time()
+      await(purchase.id, purchase.qty)
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
     end }
 end
@@ -92,19 +119,21 @@ local function buyStep()
     if s.source == "ah" then
       if not lookup(s.id, "buy") then return checking("buy", s.id) end
       local limit, qty, total = math.floor(s.unit * P.SLIPPAGE), 0, 0
-      for _, tier in ipairs(live.tiers or {}) do
+      for _, tier in ipairs(live.commodity and live.tiers or {}) do
         if tier.price > limit or qty >= s.qty then break end
         local take = math.min(tier.qty, s.qty - qty)
         qty, total = qty + take, total + take * tier.price
       end
       if qty == 0 then
-        ns.Say(ns.Name(s.id) .. " is no longer cheap enough, so I shrank the plan.")
+        if not live.commodity then ns.db.single[s.id] = true end
+        ns.Say(ns.Name(s.id) .. (live.commodity and " is no longer cheap enough, so I shrank the plan."
+          or " is sold one by one, which I cannot buy, so I shrank the plan."))
         P.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
         return buyStep()
       end
       if total > GetMoney() then return { phase = "buy", text = "Not enough gold for " .. ns.Name(s.id), wait = true } end
       return { phase = "buy", text = ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), run = function()
-        purchase = { id = s.id, qty = qty, limit = limit * qty }
+        live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
         C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
       end }
     end
@@ -112,6 +141,11 @@ local function buyStep()
 end
 
 function A.Step()
+  -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
+  if purchase and (purchase.confirmed or not purchase.total) and time() - purchase.sent >= ANSWER then
+    A.Reset()
+    purchase = nil
+  end
   if purchase then return purchaseStep() end
   return postStep() or buyStep()
 end
@@ -119,13 +153,13 @@ end
 ---------------------------------------------------------------- events
 
 ns.On("AUCTION_HOUSE_SHOW", function()
-  live, purchase = nil, nil
+  live, purchase, posting = nil, nil, nil
   for _, l in ipairs(ns.Lines()) do l.held = nil end
   ns.Opened("ah", AuctionHouseFrame)
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
-  live, purchase = nil, nil
+  live, purchase, posting = nil, nil, nil
   ns.Closed("ah")
 end)
 
@@ -136,17 +170,20 @@ ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
     if r then live.tiers[#live.tiers + 1] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) } end
   end
-  live.lowest, live.ready = live.tiers[1] and live.tiers[1].price, true
+  live.commodity, live.ready = true, true
   ns.Refresh()
 end)
 
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   if not live or live.id ~= key.itemID then return end
-  live.lowest = nil
+  live.tiers = {}
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
-    if r and r.buyoutAmount and (not live.lowest or r.buyoutAmount < live.lowest) then live.lowest = r.buyoutAmount end
+    if r and r.buyoutAmount then
+      live.tiers[#live.tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity or 1 }
+    end
   end
+  table.sort(live.tiers, function(a, b) return a.price < b.price end)
   live.ready = true
   ns.Refresh()
 end)
@@ -165,6 +202,7 @@ end)
 
 local function purchaseFailed()
   if not purchase then return end
+  if purchase.confirmed then await(purchase.id, -purchase.qty) end
   purchase, live = nil, nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
@@ -173,10 +211,7 @@ ns.On("COMMODITY_PRICE_UNAVAILABLE", purchaseFailed)
 ns.On("COMMODITY_PURCHASE_FAILED", purchaseFailed)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
-  if not purchase then return end
-  local awaited = ns.char.mail
-  awaited[purchase.id] = (awaited[purchase.id] or 0) + purchase.qty
-  ns.char.boughtAt = time()
+  if not purchase or not purchase.confirmed then return end
   purchase, live = nil, nil
   ns.Refresh()
 end)

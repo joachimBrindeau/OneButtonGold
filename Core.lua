@@ -18,7 +18,7 @@ function C.PlanInfo() return ns.char.plan end
 function C.MakePlan()
   local cache = {}
   local plan = P.Plan(ns.Sources.Opportunities(), {
-    skip = ns.db.never, sales = ns.Sources.Sales, have = ns.Bags, vendor = ns.Sources.VendorPrice,
+    skip = ns.db.never, sales = ns.Sources.Sales, have = ns.Bags, free = ns.Free, vendor = ns.Sources.VendorPrice,
     price = function(id)
       if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
       return cache[id] or nil

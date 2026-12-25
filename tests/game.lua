@@ -201,7 +201,10 @@ local function auctionHouse()
     GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function() return {} end,
     SendSearchQuery = function(k) G.searches[#G.searches + 1] = k.itemID end,
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
-    GetCommoditySearchResultInfo = function(id, i) return { unitPrice = G.market[id][i][1], quantity = G.market[id][i][2] } end,
+    GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
+      local m = G.market[id][i]
+      return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3] }
+    end,
     GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
     GetItemSearchResultInfo = function(k, i) return { buyoutAmount = G.market[k.itemID][i][1], quantity = G.market[k.itemID][i][2] } end,
     StartCommoditiesPurchase = function() G.started = G.started + 1 end,

@@ -15,7 +15,7 @@ function S.Price(id)
   local lows = {}
   for i, day in ipairs(history) do lows[i] = day.minSeen end
   local low, median = P.History(lows)
-  return { now = now, low = low, median = median, days = #lows, listed = history[1].available or 0 }
+  return { now = now, low = low, median = median, days = #lows, listed = history[1].available or 0, single = ns.db.single[id] }
 end
 
 function S.VendorPrice(id)

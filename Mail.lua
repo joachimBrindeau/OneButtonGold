@@ -25,8 +25,20 @@ end
 local function readMail(i, kind)
   local _, itemName, _, _, _, _, _, _, _, _, count = GetInboxInvoiceInfo(i)
   local _, id, _, attached = GetInboxItem(i, 1)
+  local _, _, _, _, cash = GetInboxHeaderInfo(i)
   return { kind = kind, id = id, item = itemName or id and ns.Name(id),
-    count = math.max(1, kind == "seller" and count or attached or 1) }
+    count = math.max(1, kind == "seller" and count or attached or 1), cash = cash or 0 }
+end
+
+-- How many mails like this one are in the inbox. Its size alone says little: new mail can arrive meanwhile.
+local function alike(m)
+  local n = 0
+  for i = 1, GetInboxNumItems() do
+    local kind = auctionMail(i)
+    local o = kind == m.kind and readMail(i, kind)
+    if o and o.id == m.id and o.item == m.item and o.count == m.count and o.cash == m.cash then n = n + 1 end
+  end
+  return n
 end
 
 local function applyMail(m)
@@ -51,12 +63,13 @@ local function stop() collecting = nil ns.Refresh() end
 function M.Collect()
   local i, kind = nextMail()
   if not i or not ns.at.mail then return stop() end
-  local before, tries, mail = GetInboxNumItems(), 0, readMail(i, kind)
+  local tries, mail = 0, readMail(i, kind)
+  local before = alike(mail)
   collecting = true
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     tries = tries + 1
-    if GetInboxNumItems() < before then t:Cancel() applyMail(mail) M.Collect()
+    if alike(mail) < before then t:Cancel() applyMail(mail) M.Collect()
     elseif not ns.at.mail then t:Cancel() stop()
     elseif tries > 20 then
       t:Cancel()
@@ -81,6 +94,7 @@ local function reconcile()
   wipe(awaited)
 end
 
-ns.On("MAIL_SHOW", function() ns.Opened("mail", MailFrame) end)
+-- Goods that come by mail are counted here, not by the watch of an earlier purchase.
+ns.On("MAIL_SHOW", function() ns.Watch(nil) ns.Opened("mail", MailFrame) end)
 ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then reconcile() ns.Refresh() end end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)

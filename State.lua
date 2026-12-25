@@ -8,8 +8,14 @@ function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
 function ns.Name(id) return C_Item.GetItemNameByID(id) or ("item " .. id) end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
-function ns.Incoming(id) return ns.Bags(id) + (ns.char.mail[id] or 0) end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- What crafting may use: goods waiting to be posted are not materials.
+function ns.Free(id)
+  local n = ns.Bags(id)
+  for _, l in ipairs(ns.Lines()) do if l.output == id then n = n - l.toPost end end
+  return math.max(0, n)
+end
+function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) end
 
 function ns.Refresh() if ns.UI then ns.UI.Refresh() end end
 function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end
@@ -37,6 +43,7 @@ ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
   db.vendor, db.sales, db.never = db.vendor or {}, db.sales or {}, db.never or {}
+  db.single = db.single or {} -- materials that are not sold in bulk
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
   ns.db, ns.char = db, char
   if ns.UI then ns.UI.Create() end

@@ -6,7 +6,7 @@ ns.Craft = M
 -- How many times the materials in the bags allow this line to be crafted.
 function M.Craftable(line)
   local n = line.left
-  for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Bags(i.id) / i.qty)) end
+  for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Free(i.id) / i.qty)) end
   return n
 end
 

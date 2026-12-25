@@ -18,7 +18,7 @@ eq(low, 200, "low end") eq(median, 300, "median")
 local function plan(sale)
   return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
-    have = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
+    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
 end
 eq(plan({ now = 900, low = 300, median = 400, days = 9, listed = 500 }), 1, "good history")
 eq(plan({ now = 900, low = 90, median = 100, days = 9, listed = 500 }), 0, "a one-day spike is not trusted")
@@ -48,7 +48,7 @@ if dir then
     for id, r in pairs(recipes) do if set == "every" or known[id] then opps[#opps + 1] = r end end
     for _, budget in ipairs({ 20000, 500000, 5000000 }) do
       local p = P.Plan(opps, { skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
-        have = function() return 0 end, sales = function() return 0, 0 end }, budget)
+        have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, budget)
       assert(#p.lines > 0 and p.spend <= budget, "a plan within budget")
       for _, l in ipairs(p.lines) do
         local r = recipes[l.key:sub(2)]
