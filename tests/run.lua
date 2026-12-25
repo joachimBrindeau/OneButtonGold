@@ -233,6 +233,7 @@ for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2,
 end
 
 -- Random worlds without circles: a recipe only needs items with a higher number, and only 1 to 4 are goods.
+-- Known to fail, and not reached here: world 14796 plans to buy an item at 117 that costs 180 today.
 local seed = 7
 local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
 local planned, parts = 0, 0

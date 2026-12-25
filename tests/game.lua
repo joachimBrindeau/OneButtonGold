@@ -278,18 +278,19 @@ local function auctionHouse()
     end,
     GetAvailablePostCount = function(l) return math.min(G.bag[l.id], G.available or math.huge) end, GetItemCommodityStatus = function(l) return G.items[l.id] and 1 or 2 end,
     PostCommodity = function(l, duration, n, unit) return post("commodity", l, duration, n, unit) end,
+    CalculateCommodityDeposit = function(_, _, n) return n end, CalculateItemDeposit = function(_, _, n) return n end,
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end
 
 -- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks, invoice, other }. stacks: attachments that share n
 -- other: { item, count } in one more attachment
--- invoice: the count on the invoice, when some attachments were already taken
+-- invoice: the count on the invoice, when some attachments were already taken. nocount: the invoice has none. bid: paid for all of them
 local function mailbox()
   AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)
     local m = G.inbox[i]
-    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, 0, 0, 0, 0, nil, nil, nil, m.invoice or m.n end
+    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, m.bid or 0, 0, 0, 0, nil, nil, nil, not m.nocount and (m.invoice or m.n) or nil end
   end
   GetInboxHeaderInfo = function(i)
     local m = G.inbox[i]

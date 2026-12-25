@@ -775,6 +775,74 @@ do
   start() second(5) C.Lines()[1].kind = "vendor" has(text(), "Checking Item3")
 end
 
+---------------------------------------------------------------- what was really paid
+do
+  local P = G.load({}, G.only("Planner.lua")).Planner
+  -- Item3 takes 2 Item1 (Auction House, planned at 100) and 1 Item2 (vendor, 50): 250 as planned.
+  local function made(price)
+    C = G.start() G.learn() G.fire("MERCHANT_SHOW") C.SetBudget(500000) C.MakePlan()
+    for _ = 1, 20 do local s = C.NextStep() if not (s.run and s.text:find("Item2")) then break end C.Run() end
+    G.fire("MERCHANT_CLOSED") G.market[1] = { { price, 5000 } }
+    G.fire("AUCTION_HOUSE_SHOW") lookUp(3) lookUp(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", price, price * G.quote[2]) C.Run()
+    G.inbox[#G.inbox].bid = price * G.quote[2]
+    G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+    G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    eq(line().toPost, 100, "made at " .. price)
+    return line()
+  end
+  eq(P.Floor(made(100)), 264, "bought as planned: 250 / 0.95") eq(P.Floor(made(110)), 285, "bought at the limit: 270 / 0.95")
+  G.scan["1"] = 40 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  local kept
+  for _, l in ipairs(C.Lines()) do if l.output == 3 and l.toPost > 0 then kept = true assert(P.Floor(l) >= 285, "a new, cheaper plan keeps the floor of goods already made") end end
+  eq(kept, true, "the goods are still to be posted")
+  G.bag, line().toPost = {}, 0 G.fire("BAG_UPDATE_DELAYED") C.MakePlan() eq(next(NextGoldCharDB.paid), nil, "forgotten once we have none")
+  made(110).toPost = 0 G.scan["1"], G.bag[3] = 40, 10 C.MakePlan()
+  G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run()
+  assert(P.Floor(line()) >= 285, "old and new goods together keep the higher cost")
+  flip() G.goods[1].price = 54 C.Run() eq(P.Floor(line()), 57, "goods to resell: 54 / 0.95")
+
+  for what, t in pairs({ -- the mail of a purchase: bid is for all of them
+    ["ten attachments"] = { { kind = "buyer", id = 1, n = 200, stacks = 10, bid = 20000 }, 100 },
+    ["partly collected"] = { { kind = "buyer", id = 1, n = 80, stacks = 4, invoice = 200, bid = 20000 }, 100 },
+    ["no count on the invoice: never too low"] = { { kind = "buyer", id = 1, n = 80, stacks = 4, nocount = true, bid = 20000 }, 250 },
+    ["no price"] = { { kind = "buyer", id = 1, n = 80 } },
+    ["a sale is not a purchase"] = { { kind = "seller", id = 1, n = 80, bid = 20000 } },
+  }) do C = G.start() G.inbox = { t[1] } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(NextGoldCharDB.paid[1], t[2], what) end
+end
+
+---------------------------------------------------------------- our own sales
+do
+  -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
+  local P = G.load({}, G.only("Planner.lua")).Planner
+  local function own(sold, expired, unit, now)
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, skip = {},
+      sales = function() return sold, expired, unit, unit and sold or 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
+      price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
+  end
+  eq(own(0, 0).price, 600, "no sales: the low days") eq(own(50, 0, 800).price, 800, "proven at 800")
+  eq(own(50, 0, 800, 500).price, 500, "never above today's price") eq(own(50, 0, 210), nil, "our real price does not pay")
+  local all, some = own(50, 0, 800), own(50, 40, 800)
+  assert(some.profit / some.left < all.profit / all.left, "goods that often expire promise less")
+  assert(own(0, 0).profit > 0, "no sales yet: nothing held against it")
+
+  C = G.start() G.learn()
+  local function sell(n, bid, nocount)
+    G.inbox = { { kind = "seller", id = 3, n = n, bid = bid, nocount = nocount, cash = math.floor((bid or 0) * 0.95) } }
+    if not bid then G.inbox[1].cash = nil end
+    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+    return NextGoldDB.sales.Item3
+  end
+  local r = sell(20, 20 * 900) eq(r.sold, 20, "sold") eq(r.unit, 900, "price of one, before the cut")
+  eq(sell(20, 20 * 700).unit, 800, "the average") eq(sell(10).unit, 800, "a mail without a price changes nothing")
+  eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(NextGoldCharDB.paid), nil, "a sale is not a purchase")
+  local function price() C.MakePlan() return line().price end
+  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) eq(price(), 800, "the plan uses it")
+  NextGoldDB.sales.Item3 = { sold = 40, expired = 2 } eq(price(), 850, "a record from before prices still works")
+  NextGoldDB.sales.Item3 = { sold = 40, expired = 0 } eq(sell(1, 700).sold, 41, "all sales count for demand")
+  eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
+end
+
 ---------------------------------------------------------------- the real window on the real steps
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
