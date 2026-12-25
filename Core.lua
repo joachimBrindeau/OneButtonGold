@@ -12,7 +12,7 @@ function C.SetBudget(copper) ns.char.budget = copper end
 function C.MakePlan()
   local cache = {}
   local plan = P.Plan(ns.Sources.Opportunities(), {
-    skip = ns.db.never, sales = ns.Sources.Sales, have = ns.Bags, free = ns.Free, vendor = ns.Sources.VendorPrice,
+    recipes = ns.char.recipes, skip = ns.db.never, sales = ns.Sources.Sales, have = ns.Bags, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
     price = function(id)
       if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
       return cache[id] or nil
@@ -22,7 +22,7 @@ function C.MakePlan()
   for _, old in ipairs(ns.Lines()) do
     if old.toPost > 0 then
       local same
-      for _, l in ipairs(plan.lines) do if l.output == old.output then same = l end end
+      for _, l in ipairs(plan.lines) do if l.output == old.output and not l.part then same = l end end
       if same then same.toPost = old.toPost
       else old.left, old.profit = 0, 0 table.insert(plan.lines, old) end
     end
@@ -83,6 +83,7 @@ end
 
 function C.NextStep()
   local at = ns.at
+  P.Parts(ns.Lines(), ns.Incoming)
   return (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
@@ -99,6 +100,7 @@ end
 
 -- The four rows of the window. Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
+  P.Parts(ns.Lines(), ns.Incoming)
   local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
     buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0 }
@@ -109,7 +111,7 @@ function C.Phases()
       buy[#buy + 1] = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }
       cost = cost + l.left * l.unitCost
     elseif l.left > 0 then
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = l }
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil } -- a part has no price and cannot be skipped
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end

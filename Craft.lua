@@ -19,7 +19,7 @@ function M.Step()
     if n > 0 then
       if (C_TradeSkillUI.GetRecipeCooldown(line.recipe) or 0) > 0 then
         ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
-        line.left = 0
+        line.left, line.runs = 0, 0
       else
         return { phase = "craft", text = ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
           run = function() C_TradeSkillUI.CraftRecipe(line.recipe, n) end }
@@ -40,7 +40,8 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
-      l.left, l.toPost = l.left - 1, l.toPost + l.yield
+      -- Parts are not posted. P.Parts counts them from the bags.
+      if not l.part then l.left, l.toPost = l.left - 1, l.toPost + l.yield end
       return ns.Refresh()
     end
   end
