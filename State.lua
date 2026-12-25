@@ -25,6 +25,9 @@ function ns.Await(id, qty)
   ns.char.mail[id] = n > 0 and n or nil
 end
 
+-- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
+function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
+
 function ns.Refresh() if ns.UI then ns.UI.Refresh() end end
 function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end
 function ns.Closed(where) ns.at[where] = nil ns.Refresh() end
@@ -54,6 +57,7 @@ ns.On("PLAYER_LOGIN", function()
   db.single = db.single or {} -- materials that are not sold in bulk
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
   char.read = char.read or {} -- professions we have seen open
+  char.paid = char.paid or {}
   char.listed = char.listed or {} -- units in our running auctions, by item
   for _, r in pairs(char.recipes) do char.read[r.prof] = true end
   ns.db, ns.char = db, char

@@ -19,12 +19,17 @@ function C.MakePlan()
       return cache[id] or nil
     end,
   }, C.Budget())
+  local paid = ns.char.paid
+  for id in pairs(paid) do
+    if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end
+  end
+  for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
   -- Goods made earlier but not posted yet stay in the new plan.
   for _, old in ipairs(ns.Lines()) do
     if old.toPost > 0 then
       local same
       for _, l in ipairs(plan.lines) do if l.output == old.output and not l.part then same = l end end
-      if same then same.toPost = old.toPost
+      if same then same.toPost, same.unitCost = old.toPost, math.max(same.unitCost, old.unitCost)
       else old.left, old.profit = 0, 0 table.insert(plan.lines, old) end
     end
   end

@@ -40,6 +40,10 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
+      local cost = 0
+      for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
+      l.unitCost = math.max(l.unitCost, cost / l.yield)
+      ns.Pay(l.output, l.unitCost)
       -- Parts are not posted. P.Parts counts them from the bags.
       if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
       return ns.Refresh()

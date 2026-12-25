@@ -7,12 +7,13 @@ local ANSWER = 10 -- seconds the goods get to reach the bags
 local buying -- when we last ordered, until the goods arrive
 
 -- resale: the line these goods are for, nil for materials.
-local function buy(slot, id, want, resale)
+local function buy(slot, id, want, unit, resale)
   local net, due = 0, want -- goods that left the bags must come back before new ones count as bought
   buying = time()
   ns.Watch(id, function(change)
     net = net + change
     if net <= 0 then return end
+    ns.Pay(id, unit)
     due = due - net
     if due <= 0 then buying = nil end
     if resale then
@@ -24,6 +25,7 @@ local function buy(slot, id, want, resale)
         table.insert(ns.Lines(), line)
       end
       line.left, line.toPost = math.max(0, line.left - net), line.toPost + net
+      line.unitCost = math.max(line.unitCost, unit)
     end
     net = 0
   end)
@@ -50,7 +52,7 @@ function M.Step()
     want = math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1), math.floor(GetMoney() / unit))
     if want > 0 and unit <= limit then
       best = { phase = "buy", text = ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
-        run = function() buy(slot, id, want, line) end }
+        run = function() buy(slot, id, want, unit, line) end }
     end
   end)
   return best

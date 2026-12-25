@@ -9,7 +9,7 @@ local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "") -- the text around 
 
 -- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
 local function readMail(i)
-  local kind, item, _, _, _, _, _, _, _, _, sold = GetInboxInvoiceInfo(i)
+  local kind, item, _, bid, _, _, _, _, _, _, sold = GetInboxInvoiceInfo(i)
   local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
   cash = cash or 0
   if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
@@ -23,6 +23,7 @@ local function readMail(i)
     if other and other == (id or other) then id, attached = other, attached + n end
   end
   return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash,
+    unit = kind == "buyer" and (bid or 0) > 0 and bid / math.max(1, sold or attached) or nil, -- bid: for all of them
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
@@ -83,6 +84,14 @@ function M.Step()
   if nextMail() then return { phase = "collect", text = "Collect auction mail", run = M.Collect } end
 end
 
+-- Read as soon as a purchase shows, because the player may collect it by hand.
+local function learnCosts()
+  for i = 1, GetInboxNumItems() do
+    local m = readMail(i)
+    if m and m.id and m.unit then ns.Pay(m.id, m.unit) end
+  end
+end
+
 -- Purchases the player collected by hand must not be waited for.
 local function reconcile()
   local awaited = ns.char.mail
@@ -95,5 +104,5 @@ end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
 ns.On("MAIL_SHOW", function() ns.Watch(nil) ns.Opened("mail", MailFrame) end)
-ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then reconcile() ns.Refresh() end end)
+ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then learnCosts() reconcile() ns.Refresh() end end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)
