@@ -450,6 +450,43 @@ G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 6
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "not after closing")
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out")
 
+---------------------------------------------------------------- vendor goods that arrive late
+flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying...") eq(C.NextStep().wait, true, "no click")
+G.add(5, 12) has(text(), "Buying...") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buy 20 Item5")
+flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying...") G.clock = G.clock + 1 has(text(), "Buy 20 Item5") -- refused
+flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
+flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
+G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
+flip() C.Run() G.slow = true C.Run() C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
+flip() C.Run() eq(C.Phases()[1].items[1].bags, 20, "the row tells what is already bought")
+C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
+plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.slow = true NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Buying...", "waits")
+G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 20 Item5")
+
+C = G.start() -- materials that arrive are not goods to resell
+G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan() find(2).left, G.slow = 0, true
+C.Run() G.add(2, 20) eq(find(2).toPost, 0, "materials stay materials")
+
+---------------------------------------------------------------- one mail with many attachments
+G.new() AUCTION_EXPIRED_MAIL_SUBJECT = "%s: expired" C = G.login() -- a language with the item name first
+G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_SHOW") has(text(), "Make a plan")
+G.inbox[2] = { kind = "expired", id = 5, n = 4 } has(text(), "Collect auction mail")
+purchase() G.inbox[1].stacks = 10 G.fire("MAIL_SHOW") C.Run()
+G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: still awaited in full") has(text(), "Collecting...")
+G.deliver() awaited(nil, "every attachment counts")
+purchase() G.inbox[1].invoice, G.inbox[1].n = 200, 80 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(120, "what is attached counts, not the invoice")
+
+---------------------------------------------------------------- materials in the bank
+materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
+has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().wait, true, "nothing to click")
+G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
+G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
+G.bag[1], NextGoldCharDB.mail[1] = 20, 80
+local item = C.Phases()[1].items[1]
+eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
+G.bank[1] = 0 eq(C.Phases()[1].items[1].qty, 100, "an empty bank")
+materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
+
 ---------------------------------------------------------------- the real window on the real steps
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
