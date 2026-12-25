@@ -77,17 +77,19 @@ local function post(line, loc, qty, unit)
 end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
--- Nil when too many are listed below it.
+-- Nil when that would lose money, with the price we would have to match.
 local function matchPrice(line, qty)
-  local floor, below, listed, lowest = ns.Planner.Floor(line), 0, 0, nil
+  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
   for _, t in ipairs(live.tiers) do
     listed = listed + t.qty
+    if t.qty > 0 then cheapest = cheapest or t.price end
     if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
   end
-  if below >= 0.05 * math.max(qty, listed) then return end
+  if below >= 0.05 * math.max(qty, listed) then return nil, cheapest end
   -- Do not follow a lone absurd listing.
   local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
   if unit >= floor then return unit end
+  return nil, unit
 end
 
 local function postStep()
@@ -98,13 +100,14 @@ local function postStep()
     if qty > 0 then
       local checking = lookup("post", C_AuctionHouse.GetItemKeyFromItem(loc))
       if checking then return checking end
-      local unit = matchPrice(line, line.toPost)
+      local unit, low = matchPrice(line, line.toPost)
       if unit then
         return { phase = "post", text = ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
           run = function() post(line, loc, qty, unit) end }
       end
       line.held = true
-      ns.Say(("Holding %s: it now lists below what it cost you."):format(ns.Name(line.output)))
+      ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
+        ns.Money(low), ns.Money(line.unitCost - low * (1 - ns.Planner.AH_CUT))))
     end
   end
 end
@@ -241,7 +244,10 @@ end
 ns.On("AUCTION_HOUSE_SHOW", function()
   checked, checkingSince = {}, nil
   live, purchase, posting, unanswered, recount = nil, nil, nil, 0, "ask"
-  for _, l in ipairs(ns.Lines()) do l.held = nil end
+  for _, l in ipairs(ns.Lines()) do
+    l.held = nil
+    l.toPost = math.min(l.toPost, ns.Bags(l.output) + ns.Bank(l.output)) -- the player may have sold some by hand
+  end
   ns.Opened("ah", AuctionHouseFrame)
 end)
 

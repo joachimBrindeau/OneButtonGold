@@ -15,7 +15,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 4 | Make a material when that is cheaper than buying it, across all professions | Finds profits a single recipe hides | done |
 | 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | done |
 | 6 | Respect limited vendor stock for materials | The planner treated vendor materials as unlimited, even when we saw a stock of 3 | done |
-| 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | next |
+| 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | done by 5 and 37: the real listings are read for the whole quantity before the first purchase |
 | 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | doing |
 | 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
 | 10 | Include the auction deposit | It is lost each time goods expire | next |
@@ -31,7 +31,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount | next |
 | 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof | next |
 | 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | next |
-| 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | next |
+| 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | done: the message gives the price and the loss, goods sold by hand are no longer waited for |
 | 19 | Skip a listing wall just above our cost | Hundreds of units at a thin margin will not sell soon. Scans do not record how many sit at each price | no, for now |
 | 20 | Weekday price patterns | Needs months of data, we have 21 scan days | no, for now |
 
