@@ -46,7 +46,11 @@ function G.frame() return setmetatable({ shown = true, scripts = {}, events = {}
 function M:RegisterEvent(e) self.events[e] = true end
 function M:SetScript(e, f) self.scripts[e] = f end
 function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
-function M:Hide() self.shown = false end
+function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end
+function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
+function M:GetSize() return 318, 32 end
+function M:GetLeft() return 10 end
+function M:GetBottom() return 8 end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetText(t) self.text = t end
@@ -71,7 +75,12 @@ local function frames()
     if name then _G[name] = f end
     return f
   end
-  NextGoldFrame = nil
+  NextGoldFrame, NextGoldCastButton = nil, nil
+  G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
+  InCombatLockdown = function() return G.combat end
+  GetBindingKey = function() return "F" end
+  ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
+  SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
@@ -280,7 +289,7 @@ function G.start(window) G.new() return G.login(window) end
 
 -- Loads the addon and logs in. A second call is a /reload: only the saved variables remain.
 function G.login(window)
-  frames()
+  frames() G.tickers = {}
   local ns = G.load({}, function(f) return window or f ~= "UI.lua" end)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")

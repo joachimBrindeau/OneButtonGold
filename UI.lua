@@ -5,6 +5,7 @@ local UI = {}
 ns.UI = UI
 
 local frame, open = nil, {}
+local cast -- lies over the main button when the step casts a spell, which addon code may not do
 
 local function tooltip(row)
   local d = row.data
@@ -87,9 +88,27 @@ local function ageText(age)
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 
+-- Not part of the window: a secure button would lock the window in combat, so it is only placed over it.
+local function offerSpell(step)
+  if InCombatLockdown() then return end
+  local spell = step and step.spell
+  ClearOverrideBindings(cast)
+  cast:SetShown(spell ~= nil)
+  if not spell then return end
+  cast:SetAttribute("spell", spell)
+  cast:SetText(step.text)
+  cast:SetSize(frame.go:GetSize())
+  cast:ClearAllPoints()
+  cast:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", frame.go:GetLeft(), frame.go:GetBottom())
+  for _, key in ipairs({ GetBindingKey("NEXTGOLD_NEXT") }) do
+    SetOverrideBindingClick(cast, true, key, "NextGoldCastButton")
+  end
+end
+
 function UI.Refresh()
   if not frame or not frame:IsShown() then return end
   local step = C.NextStep()
+  offerSpell(step)
   frame.list:SetDataProvider(CreateDataProvider(listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
   frame.go:SetText(step.text)
   frame.go:SetEnabled(not step.wait)
@@ -123,8 +142,8 @@ local function createWindow()
   frame:SetMovable(true)
   frame:EnableMouse(true)
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+  frame:SetScript("OnDragStart", function() offerSpell() frame:StartMoving() end)
+  frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing() UI.Refresh() end)
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)
@@ -171,6 +190,12 @@ local function createFooter()
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
   frame.go:SetScript("OnClick", C.Run)
+  cast = CreateFrame("Button", "NextGoldCastButton", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  cast:Hide()
+  cast:SetFrameStrata("DIALOG")
+  cast:RegisterForClicks("AnyUp", "AnyDown")
+  cast:SetAttribute("useOnKeyDown", false) -- once per click, on release
+  cast:SetAttribute("type", "spell")
 end
 
 function UI.Create()
@@ -179,7 +204,12 @@ function UI.Create()
   createList()
   createFooter()
   frame:SetScript("OnShow", UI.Refresh)
+  frame:SetScript("OnHide", function() offerSpell() end)
 end
+
+-- The last moment it can be hidden: it must not float over a fight.
+ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() end)
+ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 
 local function somethingToDo()
   local step = C.NextStep()

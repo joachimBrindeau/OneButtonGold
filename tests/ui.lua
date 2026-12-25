@@ -11,7 +11,8 @@ local C = { NextStep = function() return step end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
-local ns = { Core = C, char = {}, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local on = {}
+local ns = { Core = C, char = {}, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
@@ -37,4 +38,18 @@ for _, f in ipairs(G.made) do if f.text == "Plan" then plan = f end end
 box.focus, box.number = true, 7 box.scripts.OnEnterPressed(box) eq(budget, 70000, "Enter saves the budget") eq(planned, 1, "Enter plans")
 box.focus, box.number = true, 8 plan.scripts.OnClick(plan) eq(budget, 80000, "Plan saves what is typed") eq(planned, 2, "Plan plans")
 budget = 12345 plan.scripts.OnClick(plan) eq(budget, 12345, "an untouched box does not round the budget")
+-- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
+local cast = NextGoldCastButton
+eq(cast.shown, false, "no spell button on a normal step")
+step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring", wait = true } ns.UI.Refresh()
+eq(cast.shown, true, "spell button offered") eq(cast.attributes.spell, "Tailoring", "casts the profession")
+eq(cast.attributes.type, "spell", "as a spell") eq(cast.text, "Open Tailoring", "says what it does")
+eq(G.keys.F, "NextGoldCastButton", "the next-step key casts too")
+NextGoldFrame.scripts.OnDragStart() eq(cast.shown, false, "hidden while the window moves")
+NextGoldFrame.scripts.OnDragStop() eq(cast.shown, true, "back after the move")
+on.PLAYER_REGEN_DISABLED() eq(cast.shown, false, "hidden when a fight starts") eq(G.keys.F, nil, "key given back")
+G.combat = true ns.UI.Refresh() NextGold_Toggle() NextGold_Toggle() eq(cast.shown, false, "left alone in combat")
+G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
+NextGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
+NextGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 print("ui tests passed")
