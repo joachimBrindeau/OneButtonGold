@@ -136,6 +136,7 @@ local function world()
   G.bank = {}
   G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
   G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
+  G.owned, G.asked, G.partial = {}, 0, false -- our auctions: { item, quantity, sold = true }, requests for them, true while the list is incomplete
   G.quote = nil -- what the last purchase asked for: { id, quantity }
   G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
@@ -169,7 +170,7 @@ local function world()
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [14] = G.bind }, 1, 14) end }
-  Enum = { CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
+  Enum = { AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
     GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
@@ -265,6 +266,9 @@ local function auctionHouse()
       local m = G.market[k.itemID][i]
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
+    QueryOwnedAuctions = function() G.asked = G.asked + 1 end, GetNumOwnedAuctions = function() return #G.owned end,
+    HasFullOwnedAuctionResults = function() return not G.partial end,
+    GetOwnedAuctionInfo = function(i) local o = G.owned[i] return { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0 } end,
     PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
     StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
     CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
@@ -277,7 +281,8 @@ local function auctionHouse()
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end
 
--- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks, invoice }. stacks: attachments that share n
+-- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks, invoice, other }. stacks: attachments that share n
+-- other: { item, count } in one more attachment
 -- invoice: the count on the invoice, when some attachments were already taken
 local function mailbox()
   AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
@@ -295,6 +300,7 @@ local function mailbox()
   GetInboxItem = function(i, slot)
     local m = G.inbox[i]
     if m.kind ~= "seller" and slot <= (m.stacks or 1) then return "Item" .. m.id, m.id, nil, m.n / (m.stacks or 1) end
+    if m.other and slot == (m.stacks or 1) + 1 then return "Item" .. m.other[1], m.other[1], nil, m.other[2] end
   end
   AutoLootMailItem = function(i) G.looted = i end
 end

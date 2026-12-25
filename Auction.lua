@@ -8,6 +8,7 @@ local live -- current lookup: { id, phase, sent }, then its answer: { tiers, com
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 local posting -- when we last asked to post, until the goods leave the bags
+local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
 
 -- The plan changed: drop a quote nobody confirmed. A confirmed purchase is already paid for.
 function A.Reset()
@@ -50,7 +51,9 @@ local function post(line, loc, qty, unit)
   live, posting = nil, time()
   ns.Watch(line.output, function(change)
     if change >= 0 then return end
-    posting = nil
+    posting, recount = nil, "ask"
+    -- Now, because the Auction House can close before our auctions are counted again.
+    ns.char.listed[line.output] = (ns.char.listed[line.output] or 0) - change
     -- By item, not by line: a new plan may have replaced the line meanwhile.
     for _, l in ipairs(ns.Lines()) do
       if l.output == line.output then l.toPost = math.max(0, l.toPost + change) end
@@ -166,7 +169,7 @@ end
 ---------------------------------------------------------------- events
 
 ns.On("AUCTION_HOUSE_SHOW", function()
-  live, purchase, posting, unanswered = nil, nil, nil, 0
+  live, purchase, posting, unanswered, recount = nil, nil, nil, 0, "ask"
   for _, l in ipairs(ns.Lines()) do l.held = nil end
   ns.Opened("ah", AuctionHouseFrame)
 end)
@@ -247,5 +250,29 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   ns.Refresh()
 end)
 
--- Lookups can be throttled or lost: try again while the Auction House is open.
-C_Timer.NewTicker(1, function() if ns.at.ah and not (live and live.tiers) then ns.Refresh() end end)
+-- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
+ns.On("AUCTION_HOUSE_AUCTION_CREATED", function() recount = "ask" end)
+ns.On("AUCTION_CANCELED", function() recount = "ask" end)
+ns.On("OWNED_AUCTIONS_UPDATED", function() recount = recount or "read" end)
+local function countListed()
+  if recount == "ask" and C_AuctionHouse.IsThrottledMessageSystemReady() then
+    recount = nil
+    C_AuctionHouse.QueryOwnedAuctions({})
+  elseif recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
+    recount = nil
+    local listed = {}
+    for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
+      local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+      local id = a.itemKey.itemID
+      if a.status == Enum.AuctionStatus.Active then listed[id] = (listed[id] or 0) + a.quantity end
+    end
+    ns.char.listed = listed
+  end
+end
+
+-- Requests can be throttled, and lookups can be lost: try again while the Auction House is open.
+C_Timer.NewTicker(1, function()
+  if not ns.at.ah then return end
+  countListed()
+  if not (live and live.tiers) then ns.Refresh() end
+end)

@@ -565,6 +565,122 @@ do
   eq(#C.Phases()[3].items, 1, "a craft is planned") step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
 end
 
+---------------------------------------------------------------- a payment that fails late
+for _, refreshed in ipairs({ true, false }) do
+  confirmed() G.clock = G.clock + 10 if refreshed then text() end
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(refreshed and 200 or nil, refreshed and "given up waiting, so it stays awaited" or "still ours, so released")
+end
+G.fire("AUCTION_HOUSE_CLOSED") NextGoldCharDB.mail[1], G.inbox = 200, {} G.clock = G.clock + 90 eq(inboxUpdate(), nil, "an empty mailbox clears it")
+
+purchase() G.inbox = { { kind = "buyer", id = 1, n = 100, other = { 4, 50 } } } -- two different items in one mail
+G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same kind count")
+
+---------------------------------------------------------------- own sales, running auctions and stock elsewhere
+do
+  local DAY = 24 * 3600
+  local function left() C.MakePlan() return line() and line().left end
+  local function sales(s) flip() C.SetBudget(1000000) NextGoldDB.sales.Item5 = s end
+  sales({ sold = 80, expired = 0 }) eq(left(), 160, "saved by an older version")
+  G.clock = G.clock + 14 * DAY eq(left(), 100, "half after 14 days, so the listings lead") eq(left(), 100, "reading does not fade it again")
+  G.clock = G.clock - 7 * DAY eq(left(), 113, "a week fades less")
+  sales({ sold = 80, expired = 40 }) left() G.clock = G.clock + 14 * DAY G.fire("MERCHANT_CLOSED")
+  G.inbox = { { kind = "seller", id = 5, n = 60 }, { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
+  eq(NextGoldDB.sales.Item5.sold, 100, "a new sale adds to the faded number") eq(NextGoldDB.sales.Item5.expired, 24, "so does an expiry")
+
+  sales({ sold = 80, expired = 0 }) NextGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
+  NextGoldCharDB.listed[5] = 160 eq(left(), nil, "enough on sale")
+  flip() C.SetBudget(10000) eq(left(), 68, "a third of the budget") NextGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
+
+  for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do
+    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+    if where == "bank" then G.bank[1] = 200 elseif where == "mail" then NextGoldCharDB.mail[1] = 200 end
+    C.MakePlan() eq(NextGoldCharDB.plan.spend, spend, "materials: " .. where) eq(line().unitCost, 250, "they still have their value: " .. where)
+  end
+
+  C = G.start() G.learn() G.goods = { { id = 1, price = 90, stock = 3 }, { id = 2, price = 50, stock = -1 } } plan() -- a vendor with a few of them
+  eq(line().left, 100, "planned at the Auction House") eq(line().inputs[1].source, "ah", "from there") eq(line().inputs[1].unit, 100, "at its price")
+  has(text(), "Buy 3 Item1, 270c")
+end
+
+---------------------------------------------------------------- our running auctions
+do
+  local function listed(n, what) eq(NextGoldCharDB.listed[5], n, what) end
+  local function own(...) G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() end -- the answer to our request
+  local function selling(...) flip() G.fire("AUCTION_HOUSE_SHOW") G.second() own(...) end
+  local function posted() bought() arrive(5) end
+
+  selling({ 5, 40 }, { 5, 10 }, { 5, 30, sold = true }) listed(50, "active only, summed") C.MakePlan() eq(line().left, 50, "a new plan leaves them out")
+  selling({ 5, 100 }) C.MakePlan() eq(#C.Lines(), 0, "enough on sale")
+  selling({ 5, 40 }) G.partial = true own() listed(40, "an incomplete answer keeps the old count") G.partial = false G.second() listed(nil, "read once complete")
+  selling({ 5, 40 }) own() listed(nil, "a complete empty list clears the count")
+
+  G.start() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.asked, 0, "throttled")
+  G.throttled = false G.second() G.second() eq(G.asked, 1, "asked once")
+  G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second() G.second() eq(G.asked, 2, "again after a post")
+  G.start() G.fire("AUCTION_HOUSE_SHOW") G.fire("AUCTION_HOUSE_CLOSED") G.second() eq(G.asked, 0, "not with the Auction House closed")
+
+  posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once") G.second() own({ 5, 100 }) listed(100, "not twice")
+  G.fire("AUCTION_HOUSE_CLOSED") G.login() listed(100, "after a reload")
+  posted() G.second() local before = G.asked C.Run() G.second() eq(G.asked, before + 1, "asked after the goods left the bags") own({ 5, 100 }) listed(100, "once")
+
+  selling({ 5, 40 }) G.throttled = true G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) own({ 5, 40 })
+  before = G.asked G.throttled = false G.second() eq(G.asked, before + 1, "an answer does not replace a request that still waits")
+  selling({ 5, 40 }) before = G.asked G.fire("AUCTION_CANCELED", 1) G.second() eq(G.asked, before + 1, "asked after a cancelled auction") own() listed(nil, "gone")
+end
+
+---------------------------------------------------------------- craft chains
+-- Item3 (recipe 77) needs 2 Item1 and 1 Item2. Item1 costs 100, or is made by a miner (recipe 80) from one Item6.
+do
+  local function world(window, ore)
+    C = G.start(window) G.scan["6"] = ore or 90 G.market[6] = { { ore or 90, 5000 } } G.learn() -- at 90 Item1 is worth making, not selling
+    NextGoldCharDB.recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } }
+    C_TradeSkillUI.CraftRecipe = function(id, n)
+      for _ = 1, n do
+        if id == 80 then G.bag[6] = G.bag[6] - 1 G.add(1, 1) else G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1 G.add(3, 1) end
+        G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
+      end
+    end
+    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  end
+  local function get(key, part) for _, l in ipairs(C.Lines()) do if l.key == key and (l.part or false) == (part or false) then return l end end end
+  local function close() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+
+  world(false, 150) eq(#C.Lines(), 1, "dearer to make") eq(get("r77").inputs[1].unit, 100, "so it is bought")
+
+  world() local part, goods = get("r80", true), get("r77")
+  local n = goods.left
+  eq(#C.Lines(), 2, "one part, one product") eq(goods.unitCost, 230, "two at 90 and one at 50") eq(part.left, 2 * n, "just enough") eq(NextGoldCharDB.plan.spend, n * 230, "what it costs")
+  local buys = phase("buy") eq(#buys, 2, "two materials") for _, b in ipairs(buys) do eq(b.id == 1, false, "Item1 is made, not bought") end
+  G.add(6, 2 * n) G.add(2, n) eq(text(), "Open Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
+  C_TradeSkillUI.CraftRecipe(80, 10) text() eq(part.left, 2 * n - 10, "ten made")
+  close() C = G.login() part, goods = get("r80", true), get("r77") eq(text(), "Open Mining", "goes on after a reload")
+  open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n - 10), "with the rest") C.Run()
+  eq(part.toPost, 0, "a part is never posted") eq(G.bag[1], 2 * n, "all made") text() eq(part.left, 0, "none left to make")
+  close() eq(text(), "Open Leatherworking", "then the product") open("Leatherworking") C.Run() text()
+  eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") close() eq(text(), "Go to the Auction House to post", "done")
+
+  world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
+  C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(#phase("buy"), 0, "and nothing is bought for it")
+  world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
+  world() NextGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
+  world() NextGoldCharDB.recipes[81] = { key = "r81", kind = "craft", recipe = 81, prof = "Mining", output = 6, yield = 1, inputs = { { 1, 1 } } }
+  G.scan["6"] = nil C.MakePlan() eq(#C.Lines(), 1, "a circle is no source")
+
+  world(false, 20) part, goods = get("r80", true), get("r77") -- cheap ore: Item1 is sold too, made by the same recipe
+  local own = get("r80") local want, sell = part.left, own.left
+  eq(#C.Lines(), 3, "part, product and goods") G.add(6, want + sell) G.add(2, goods.left) open("Mining")
+  for _ = 1, 3 do local s = C.NextStep() if s.run and s.text:find("Item1") then C.Run() end end
+  eq(own.toPost, sell, "own goods are posted") eq(own.left, 0, "all of them") eq(G.bag[1], want + sell, "all made") eq(part.left, 0, "parts too")
+  open("Leatherworking") C.Run() eq(goods.left, 0, "enough parts") eq(G.bag[1], sell, "goods for sale are not used as materials")
+
+  world(true) NextGoldFrame:Show() -- every row of the real window can be hovered and clicked
+  local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
+  for _, r in ipairs(rows) do if not r.id then r.row.scripts.OnClick(r.row, "LeftButton") end end
+  local hovered = 0
+  for _, r in ipairs(G.rows) do r.row.scripts.OnEnter(r.row) if r.id then hovered = hovered + 1 r.row.scripts.OnClick(r.row, "RightButton") end end
+  assert(hovered >= 4, "only " .. hovered .. " rows seen")
+end
+
 ---------------------------------------------------------------- the real window on the real steps
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")

@@ -12,6 +12,8 @@ eq(P.Target(5000, 0, 0), 100, "2% of listings")
 eq(P.Target(63, 0, 0), 1, "thin market starts at one")
 eq(P.Target(63, 10, 0), 20, "own sales raise the target")
 eq(P.Target(5000, 0, 5), 50, "expired goods lower it")
+eq(P.Target(5000, 5000, 0), 200, "own sales are capped") eq(P.Target(63, 60, 50), 70, "expired goods count against sales")
+eq(P.Target(63, 10, 40), 1, "mostly expired") eq(P.Target(63, 2.6, 0), 5, "whole numbers")
 local low, median = P.History({ 500, 100, 900, 200, 300 })
 eq(low, 200, "low end") eq(median, 300, "median")
 
@@ -58,6 +60,159 @@ local short = P.Shortages(lines, function(id) return id == 2 and 1 or 5 end)
 eq(#short, 1, "one material is short") eq(short[1].qty, 9, "for what is left to craft")
 P.Shrink(lines, 2, 8)
 for i, left in ipairs({ 3, 7, 2, 5 }) do eq(lines[i].left, left, "shrunk line " .. i) end
+
+---------------------------------------------------------------- craft chains
+-- Items: 3, 4, 5 are goods; 1, 6, 7, 8 are materials.
+do
+local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 100000 } end
+-- recipe(output, { item, count, ... }, yield, casts allowed)
+local function recipe(output, inputs, yield, stock)
+  local r = { key = "r" .. output, kind = "craft", output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
+  for i = 1, #inputs, 2 do r.inputs[#r.inputs + 1] = { inputs[i], inputs[i + 1] } end
+  return r
+end
+-- w: recipes, prices, vendor, stock (of the vendor), free, have, budget, skip
+local function plan(w)
+  local free = w.free or {}
+  local opps, recipes = {}, {}
+  for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
+  return P.Plan(opps, { recipes = recipes, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
+end
+local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
+
+-- Follows a plan as a player would: buys what is short, then crafts line by line. Every limit must hold for the whole of it.
+local function follow(w, p, what)
+  local free = w.free or {}
+  local function have(id) return free[id] or 0 end
+  local bags, spent, casts, atLimit, income = {}, 0, {}, 0, 0
+  for id, n in pairs(free) do bags[id] = n end
+  P.Parts(p.lines, have)
+  for _, s in ipairs(P.Shortages(p.lines, have)) do
+    local price, vendor = w.prices[s.id], w.vendor and w.vendor[s.id]
+    if s.source == "ah" then
+      assert(price, what .. ": buys what nobody sells") eq(s.unit, price.now, what .. ": today's price")
+      assert(s.qty <= math.floor(price.listed * P.SUPPLY_SHARE), what .. ": buys too much of the market")
+    else
+      eq(s.unit, vendor, what .. ": the vendor's price")
+      assert(s.qty <= (w.stock and w.stock[s.id] or math.huge), what .. ": more than the vendor has")
+    end
+    bags[s.id] = (bags[s.id] or 0) + s.qty
+    spent = spent + s.qty * s.unit atLimit = atLimit + s.qty * s.unit * P.SLIPPAGE
+  end
+  eq(math.floor(p.spend + 0.5), math.floor(spent + 0.5), what .. ": spend is what must be bought")
+  assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
+  for _, l in ipairs(p.lines) do
+    eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
+    casts[l.recipe] = (casts[l.recipe] or 0) + l.left
+    for _, i in ipairs(l.inputs) do
+      bags[i.id] = (bags[i.id] or 0) - i.qty * l.left
+      assert(bags[i.id] >= 0, ("%s: Item%d is missing when crafting Item%d"):format(what, i.id, l.output))
+    end
+    bags[l.output] = (bags[l.output] or 0) + l.left * l.yield
+    if not l.part then income = income + l.price * (1 - P.AH_CUT) * l.yield * l.left end
+  end
+  for _, r in ipairs(w.recipes) do assert(not r.stock or (casts[r.recipe] or 0) <= r.stock, what .. ": more casts than the cooldown allows") end
+  if #p.lines > 0 and not next(free) then assert(income > atLimit, what .. ": a loss when bought at the limit") end
+  return p
+end
+
+-- the cheapest source
+local function chain(ore, w)
+  w = w or {}
+  w.recipes = w.recipes or { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }
+  w.prices = w.prices or { [1] = sale(100), [3] = sale(1000), [6] = ore and sale(ore) }
+  return follow(w, plan(w), "ore at " .. tostring(ore)), w
+end
+local p = chain(90)
+eq(#p.lines, 2, "a part and a product") eq(p.lines[1].part, true, "the part first") eq(p.lines[1].output, 1, "makes the material")
+eq(p.lines[1].left, 2 * p.lines[2].left, "just enough") eq(p.lines[2].unitCost, 180, "at what it costs to make")
+for _, ore in ipairs({ 100, 110 }) do p = chain(ore) eq(#p.lines, 1, "not cheaper to make") eq(p.lines[1].unitCost, 200, "bought") end
+p = chain(nil) eq(#p.lines, 1, "ore nobody sells") eq(p.lines[1].unitCost, 200, "bought")
+p = chain(90, { vendor = { [1] = 80 } }) eq(#p.lines, 1, "a cheaper vendor") eq(p.lines[1].inputs[1].source, "vendor", "from the vendor")
+p = chain(90, { vendor = { [6] = 10 } }) eq(find(p, 3).unitCost, 20, "the ore comes from a vendor too")
+p = chain(nil, { prices = { [3] = sale(1000), [6] = sale(50) } }) eq(find(p, 3).unitCost, 100, "only to be had by making it")
+p = chain(90, { skip = { r1 = true } }) eq(#p.lines, 1, "a recipe the player never wants")
+
+-- longer chains, circles and yields
+local three = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }), recipe(6, { 7, 1 }) }
+p = chain(nil, { recipes = three, prices = { [3] = sale(1000), [7] = sale(10) } })
+eq(#p.lines, 3, "a chain of three") eq(p.lines[1].output, 6, "deepest first") eq(p.lines[2].output, 1, "then what needs it") eq(find(p, 3).unitCost, 10, "cost of the whole chain")
+local circle = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }), recipe(6, { 1, 1 }) }
+eq(#chain(nil, { recipes = circle, prices = { [3] = sale(1000) } }).lines, 0, "a circle is no source")
+p = chain(nil, { recipes = circle, prices = { [1] = sale(100), [3] = sale(1000) } }) eq(#p.lines, 1, "bought, not made from itself")
+eq(#chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 1, 1 }, 2) }, prices = { [3] = sale(1000) } }).lines, 0, "nor is a recipe that needs its own output")
+p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [3] = sale(1000), [6] = sale(50) } })
+eq(find(p, 1, true).left, math.ceil(find(p, 3).left * 2 / 5), "five at a time") eq(find(p, 3).unitCost, 20, "a fifth of the ore each")
+
+-- limits hold for the whole plan
+local two = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }), recipe(1, { 6, 1 }) }
+local function shared(w) w.recipes = w.recipes or two w.prices = w.prices or { [3] = sale(1000), [4] = sale(1000), [6] = sale(50, w.ore) } return chain(nil, w) end
+p = shared({ ore = 400 })
+local casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end
+eq(casts, 100, "a quarter of the ore, shared by both products")
+shared({ budget = 6000 }) shared({ budget = 1000 })
+local once = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }, 10, 1) }
+p = shared({ recipes = once }) eq(find(p, 1, true).left, 1, "a cooldown is used once")
+casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end eq(casts, 10, "by both products together")
+p = shared({ recipes = once, prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(1000), [6] = sale(50) } })
+assert(find(p, 1, true).left <= 1, "a cooldown once, also when the rest can be bought")
+
+-- what we own is used once
+p = chain(90, { free = { [1] = 400 } }) eq(p.spend, 0, "enough of the material") eq(find(p, 1, true), nil, "none to make")
+p = chain(90, { free = { [1] = 50 } }) eq(find(p, 1, true).left, 350, "only the rest is made") eq(p.spend, 350 * 90, "and paid")
+p = chain(90, { free = { [6] = 50 } }) eq(p.spend, 350 * 90, "own ore")
+shared({ free = { [6] = 60 } }) shared({ free = { [1] = 30, [6] = 60 } })
+
+-- a material far below its usual price
+local function bargain(now, median, price, w)
+  w = w or {} w.recipes = w.recipes or { recipe(3, { 1, 1 }) }
+  w.prices = w.prices or { [1] = sale(now, nil, median), [3] = sale(price) }
+  return #plan(w).lines
+end
+eq(bargain(50, 200, 200), 0, "only pays at today's price") eq(bargain(50, 200, 300), 1, "also pays at the usual one")
+eq(bargain(50, 60, 200), 1, "a small bargain is fine") eq(bargain(100, 50, 100), 0, "today's higher price counts")
+eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
+eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
+local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
+
+-- few at the vendor, and goods we already have on sale
+local function few(stock, need, ah, vendor)
+  local w = { recipes = { recipe(3, { 1, need }) }, prices = { [1] = ah and sale(ah), [3] = sale(1000, 5000) }, vendor = { [1] = vendor or 100 }, stock = { [1] = stock } }
+  local l = follow(w, plan(w), "vendor has " .. tostring(stock)).lines[1]
+  return l and l.left, l and l.inputs[1].source
+end
+eq(few(nil, 1), 100, "no limit") eq(few(3, 1), 3, "only three in stock") eq(few(5, 2), 2, "two each") eq(few(0, 1), nil, "none in stock")
+eq(select(2, few(nil, 1, 110)), "vendor", "a cheaper vendor without a limit")
+local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the plan") eq(source, "ah", "at its price")
+for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2, 24 } }) do -- a third of the budget, less what is on sale
+  local l = plan({ recipes = { recipe(3, { 1, 1 }, t[2]) }, prices = { [3] = sale(1000, 10000) }, vendor = { [1] = 100 }, have = { [3] = t[1] }, budget = 10000 }).lines[1]
+  eq(l and l.left, t[3], t[1] .. " on sale, " .. t[2] .. " per craft")
+end
+
+-- Random worlds without circles: a recipe only needs items with a higher number, and only 1 to 4 are goods.
+local seed = 7
+local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+local planned, parts = 0, 0
+for k = 1, 400 do
+  local w = { recipes = {}, prices = {}, vendor = {}, free = {}, budget = 1000 * 10 ^ random(3) }
+  for id = 1, 8 do
+    if random(4) > 1 then w.prices[id] = sale(random(200) * (id <= 4 and 8 or 1), random(2000)) end
+    if random(6) == 1 then w.vendor[id] = random(150) end
+    if k % 2 == 0 and random(4) == 1 then w.free[id] = random(60) end
+    if id < 8 and random(4) > 1 then
+      local a, b = id + random(8 - id), id + random(8 - id)
+      w.recipes[#w.recipes + 1] = recipe(id, a == b and { a, random(3) } or { a, random(3), b, random(3) }, random(3), random(5) == 1 and 1 or nil)
+    end
+  end
+  local r = follow(w, plan(w), "world " .. k)
+  if #r.lines > 0 then planned = planned + 1 end
+  for _, l in ipairs(r.lines) do if l.part then parts = parts + 1 end end
+end
+assert(planned > 100 and parts > 50, ("too few chains tried: %d plans, %d parts"):format(planned, parts))
+end
 
 ---------------------------------------------------------------- real data
 local dir = arg[1]
@@ -142,6 +297,9 @@ G.inbox = { { kind = "seller", id = 3, n = 60 }, { kind = "expired", id = 3, n =
 G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
 eq(NextGoldDB.sales.Item3.sold, 60, "sales learned") eq(NextGoldDB.sales.Item3.expired, 40, "expiry learned")
 eq(C.Lines()[1].toPost, 40, "expired goods are posted again")
+
+G.fire("AUCTION_HOUSE_SHOW") G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
+eq(next(NextGoldCharDB.listed), nil, "sold and expired goods are no longer on sale")
 
 -- a material that became too expensive shrinks the plan instead of being bought
 G.bag = {} C.Lines()[1].toPost = 0 C.MakePlan() G.bag[2] = 500 G.market[1] = { { 500, 5000 } }
