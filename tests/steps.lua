@@ -971,6 +971,11 @@ do
   G.new() AUCTION_REMOVED_MAIL_SUBJECT = nil C = G.login() G.inbox = { { kind = "expired", id = 3, n = 1 } }
   G.fire("MAIL_SHOW") C.Run() G.deliver() eq(NextGoldDB.sales.Item3.expired, 1, "works without the text for cancelled auctions")
 
+  -- The item name first: a cancelled mail and an expired one are still told apart.
+  G.new() AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "%s: expired", "%s: cancelled" C = G.login()
+  mail({ kind = "cancelled", n = 2 }) eq(NextGoldDB.sales.Item3, nil, "name first: a cancel is not unsold")
+  mail({ kind = "expired", n = 3 }) eq(NextGoldDB.sales.Item3.expired, 3, "name first: expired is")
+
   posted(10, 200, 0.25, 1, true) NextGoldFrame:Show() expired(1) has(NextGoldFrame.earned.text, "-1c") -- whole copper
 end
 
