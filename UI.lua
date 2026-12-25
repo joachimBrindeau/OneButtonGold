@@ -18,7 +18,7 @@ local function tooltip(row)
     add("Costs you", l.unitCost)
     add("Planned at", l.price)
     add("Usual price", l.usual)
-    GameTooltip:AddLine(("From %d days of listings, not sales."):format(l.days), 0.6, 0.6, 0.6, true)
+    GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
   end

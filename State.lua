@@ -16,6 +16,11 @@ function ns.Free(id)
   return math.max(0, n)
 end
 function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) end
+-- Purchases on their way by mail: add when paid, subtract when collected or failed.
+function ns.Await(id, qty)
+  local n = (ns.char.mail[id] or 0) + qty
+  ns.char.mail[id] = n > 0 and n or nil
+end
 
 function ns.Refresh() if ns.UI then ns.UI.Refresh() end end
 function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end

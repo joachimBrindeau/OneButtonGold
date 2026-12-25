@@ -1,7 +1,6 @@
 # Next Gold: module contract
 
-Refactor goal: split `Core.lua` by responsibility with **no behaviour change**. Same button texts, same
-chat messages, same saved variables (`NextGoldDB`, `NextGoldCharDB`), same safety limits.
+One file per responsibility. Saved variables: `NextGoldDB` (account) and `NextGoldCharDB` (character).
 
 Every file starts with `local _, ns = ...`. Modules talk only through the functions below. State that is not
 listed here stays `local` to its file. Files load in this order (`NextGold.toc`):
@@ -19,7 +18,9 @@ A module may read another module's table only inside functions, never while load
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
-- `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`, `ns.Incoming(id)` (bags plus awaited mail).
+- `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
+- `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Incoming(id)`: that plus awaited mail.
+- `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
 ## Sources.lua: `ns.Sources`, what we know about the world
@@ -32,19 +33,19 @@ A module may read another module's table only inside functions, never while load
 ## Step modules
 Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = true | nil }`, and owns the events of its window.
 - `Merchant.lua`: `ns.Merchant.Step()`
-- `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the current lookup).
+- `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
+  current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
 
 ## Core.lua: `ns.Core`, the plan and the next step
-Public API used by `UI.lua` and the tests, unchanged:
-`Name, Money, ScanAge, Budget, SetBudget, Lines, PlanInfo, MakePlan, Skip, NextStep, Run, Phases`.
+Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Run, Phases`.
 Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 
 ## Rules
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
-- Found a bug? Report it with a failing example. Do not fix it silently inside the refactor.
+- Every bug fix comes with a test that fails without it.
 - No new libraries, no fallbacks for other clients, no speculative options.
 - Lua 5.1 syntax only (the game). Local `lua` is newer, so avoid `goto`, `//` and integer-only operators.
 - Do not write to `/Applications/World of Warcraft`.

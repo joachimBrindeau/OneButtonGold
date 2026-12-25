@@ -97,18 +97,12 @@ end
 
 ---------------------------------------------------------------- buying
 
--- Paid goods are awaited from the click on: the answer can be lost when the Auction House closes.
-local function await(id, qty)
-  local n = (ns.char.mail[id] or 0) + qty
-  ns.char.mail[id] = n > 0 and n or nil
-end
-
 local function purchaseStep()
   if not purchase.total then return { phase = "buy", text = "Getting final price...", wait = true } end
   return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     wait = purchase.confirmed, run = function()
       purchase.confirmed, purchase.sent, ns.char.boughtAt = true, time(), time()
-      await(purchase.id, purchase.qty)
+      ns.Await(purchase.id, purchase.qty) -- now, because the answer can be lost when the Auction House closes
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
     end }
 end
@@ -202,7 +196,7 @@ end)
 
 local function purchaseFailed()
   if not purchase then return end
-  if purchase.confirmed then await(purchase.id, -purchase.qty) end
+  if purchase.confirmed then ns.Await(purchase.id, -purchase.qty) end
   purchase, live = nil, nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()

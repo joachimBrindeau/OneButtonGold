@@ -42,10 +42,8 @@ local function alike(m)
 end
 
 local function applyMail(m)
-  local awaited = ns.char.mail
   if m.kind == "buyer" then
-    local rest = m.id and (awaited[m.id] or 0) - m.count
-    if rest then awaited[m.id] = rest > 0 and rest or nil end
+    if m.id then ns.Await(m.id, -m.count) end
     return
   end
   if not m.item then return end

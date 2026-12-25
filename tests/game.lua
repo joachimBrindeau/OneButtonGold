@@ -77,6 +77,7 @@ local function frames()
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
   GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
+  GameTooltip_AddDisabledLine = GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
