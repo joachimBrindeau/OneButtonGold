@@ -309,8 +309,7 @@ ns.On("COMMODITY_PURCHASE_FAILED", purchaseFailed)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
   answered()
-  if not purchase or not purchase.confirmed then return ns.Refresh() end
-  purchase = nil
+  if purchase and purchase.confirmed then purchase = nil end
   ns.Refresh()
 end)
 
