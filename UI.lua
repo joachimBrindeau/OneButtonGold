@@ -39,21 +39,24 @@ local function clicked(row, button)
   end
 end
 
+local function build(row)
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(16, 16)
+  row.left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  row.right = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  row.right:SetPoint("RIGHT", -6, 0)
+  row.left:SetJustifyH("LEFT")
+  row.left:SetWordWrap(false)
+  row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  row:SetScript("OnClick", clicked)
+  row:SetScript("OnEnter", tooltip)
+  row:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
-  if not row.left then
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(16, 16)
-    row.left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    row.right = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    row.right:SetPoint("RIGHT", -6, 0)
-    row.left:SetJustifyH("LEFT")
-    row.left:SetWordWrap(false)
-    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row:SetScript("OnClick", clicked)
-    row:SetScript("OnEnter", tooltip)
-    row:SetScript("OnLeave", GameTooltip_Hide)
-  end
+  if not row.left then build(row) end
   row.data = d
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", d.phase and 4 or 20, 0)
@@ -67,12 +70,12 @@ local function fill(row, d)
   row.right:SetText(d.note or "")
 end
 
-function UI.Refresh()
-  if not frame or not frame:IsShown() then return end
-  local step, rows = C.NextStep(), {}
+-- One row per phase, and one per item under the phases that are open.
+local function listRows(active)
+  local rows = {}
   for _, p in ipairs(C.Phases()) do
     local n = #p.items
-    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == step.phase, empty = n == 0,
+    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
       note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
     if open[p.key] then
       for _, i in ipairs(p.items) do
@@ -80,13 +83,24 @@ function UI.Refresh()
       end
     end
   end
-  frame.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+  return rows
+end
+
+local function ageText(age)
+  if not age then return "Scan with Auctionator first" end
+  local color = age > 86400 and "|cffff5050" or "|cff999999"
+  return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
+end
+
+function UI.Refresh()
+  if not frame or not frame:IsShown() then return end
+  local step = C.NextStep()
+  frame.list:SetDataProvider(CreateDataProvider(listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
   frame.go:SetText(step.text)
   frame.go:SetEnabled(not step.wait)
-  local plan, age = C.PlanInfo(), C.ScanAge()
+  local plan = C.PlanInfo()
   frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. C.Money(plan.profit) or "")
-  frame.age:SetText(not age and "Scan with Auctionator first"
-    or (age > 86400 and "|cffff5050" or "|cff999999") .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r")
+  frame.age:SetText(ageText(C.ScanAge()))
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
@@ -101,7 +115,7 @@ local function text(font, ...)
   return s
 end
 
-function UI.Create()
+local function createWindow()
   frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate")
   frame:Hide()
   frame:SetSize(338, 330)
@@ -117,7 +131,9 @@ function UI.Create()
   ButtonFrameTemplate_HidePortrait(frame)
   if frame.Inset then frame.Inset:Hide() end
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
+end
 
+local function createBudget()
   local label = text("GameFontNormal", "TOPLEFT", 16, -36)
   label:SetText("Invest")
   frame.budget = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
@@ -137,7 +153,9 @@ function UI.Create()
     if frame.budget:HasFocus() then saveBudget() end
     C.MakePlan()
   end)
+end
 
+local function createList()
   frame.list = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
   frame.list:SetPoint("TOPLEFT", 12, -66)
   frame.list:SetPoint("BOTTOMRIGHT", -28, 72)
@@ -148,7 +166,9 @@ function UI.Create()
   view:SetElementExtent(22)
   view:SetElementInitializer("Button", fill)
   ScrollUtil.InitScrollBoxListWithScrollBar(frame.list, bar, view)
+end
 
+local function createFooter()
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
   frame.age = text("GameFontHighlightSmall", "BOTTOMRIGHT", -14, 50)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -156,13 +176,26 @@ function UI.Create()
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
   frame.go:SetHeight(32)
   frame.go:SetScript("OnClick", C.Run)
+end
+
+function UI.Create()
+  createWindow()
+  createBudget()
+  createList()
+  createFooter()
   frame:SetScript("OnShow", UI.Refresh)
+end
+
+local function somethingToDo()
+  if #C.Lines() == 0 then return false end
+  local step = C.NextStep()
+  return step.phase ~= "plan" and not step.wait
 end
 
 -- Beside Blizzard's window. Opens by itself only when a plan has something to do there.
 function UI.Dock(host)
   if not frame then return end
-  if host and not frame:IsShown() and #C.Lines() > 0 and C.NextStep().phase ~= "plan" and not C.NextStep().wait then frame:Show() end
+  if host and not frame:IsShown() and somethingToDo() then frame:Show() end
   if host and frame:IsShown() and frame.host ~= host then
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 8, 0)

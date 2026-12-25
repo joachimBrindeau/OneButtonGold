@@ -1,0 +1,47 @@
+-- Crafts the planned recipes of the profession that is open.
+local _, ns = ...
+local M = {}
+ns.Craft = M
+
+-- How many times the materials in the bags allow this line to be crafted.
+function M.Craftable(line)
+  local n = line.left
+  for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Bags(i.id) / i.qty)) end
+  return n
+end
+
+function M.Step()
+  local prof = ns.Sources.OpenProfession()
+  if not prof then return end
+  if UnitCastingInfo("player") then return { phase = "craft", text = "Crafting...", wait = true } end
+  for _, line in ipairs(ns.Lines()) do
+    local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
+    if n > 0 then
+      if (C_TradeSkillUI.GetRecipeCooldown(line.recipe) or 0) > 0 then
+        ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
+        line.left = 0
+      else
+        return { phase = "craft", text = ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
+          run = function() C_TradeSkillUI.CraftRecipe(line.recipe, n) end }
+      end
+    end
+  end
+end
+
+local function castEnded(unit) if unit == "player" then ns.Refresh() end end
+
+ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
+ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
+ns.On("UNIT_SPELLCAST_STOP", castEnded)
+ns.On("UNIT_SPELLCAST_INTERRUPTED", castEnded)
+
+-- One successful cast is one craft.
+ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
+  if unit ~= "player" then return end
+  for _, l in ipairs(ns.Lines()) do
+    if l.recipe == spell and l.left > 0 then
+      l.left, l.toPost = l.left - 1, l.toPost + l.yield
+      return ns.Refresh()
+    end
+  end
+end)

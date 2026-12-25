@@ -1,0 +1,56 @@
+-- Shared state: saved variables, open windows, event dispatch and small helpers.
+local _, ns = ...
+ns.at = {} -- which windows are open: ah, mail, merchant, craft
+
+local watch -- bag count we expect to change: { id, count, fn }
+
+function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
+function ns.Name(id) return C_Item.GetItemNameByID(id) or ("item " .. id) end
+function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
+function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
+function ns.Incoming(id) return ns.Bags(id) + (ns.char.mail[id] or 0) end
+function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+
+function ns.Refresh() if ns.UI then ns.UI.Refresh() end end
+function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end
+function ns.Closed(where) ns.at[where] = nil ns.Refresh() end
+function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
+
+---------------------------------------------------------------- events
+
+local handlers = {}
+local frame = CreateFrame("Frame")
+frame:SetScript("OnEvent", function(_, event, ...)
+  if not ns.db and event ~= "PLAYER_LOGIN" then return end
+  for _, fn in ipairs(handlers[event]) do fn(...) end
+end)
+
+function ns.On(event, fn)
+  if not handlers[event] then
+    handlers[event] = {}
+    frame:RegisterEvent(event)
+  end
+  table.insert(handlers[event], fn)
+end
+
+ns.On("PLAYER_LOGIN", function()
+  NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
+  local db, char = NextGoldDB, NextGoldCharDB
+  db.vendor, db.sales, db.never = db.vendor or {}, db.sales or {}, db.never or {}
+  char.recipes, char.mail = char.recipes or {}, char.mail or {}
+  ns.db, ns.char = db, char
+  if ns.UI then ns.UI.Create() end
+end)
+
+ns.On("PLAYER_MONEY", function() ns.Refresh() end)
+
+-- What really entered or left the bags is what counts, not what we asked for.
+ns.On("BAG_UPDATE_DELAYED", function()
+  if watch then
+    local count = ns.Bags(watch.id)
+    local change = count - watch.count
+    watch.count = count
+    if change ~= 0 then watch.fn(change) end
+  end
+  ns.Refresh()
+end)

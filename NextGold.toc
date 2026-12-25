@@ -9,5 +9,11 @@
 ## AddonCompartmentFunc: NextGold_Toggle
 
 Planner.lua
+State.lua
+Sources.lua
+Merchant.lua
+Auction.lua
+Craft.lua
+Mail.lua
 Core.lua
 UI.lua

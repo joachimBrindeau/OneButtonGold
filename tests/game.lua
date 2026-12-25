@@ -1,0 +1,244 @@
+-- The one fake game: every Blizzard and Auctionator call the addon uses, against a small simulated world.
+-- G.new() starts a fresh world. G.start() also loads the addon, in the order of NextGold.toc, and logs in.
+local G = {}
+local unpack = unpack or table.unpack
+local function none() end
+
+function G.eq(a, b, what) if a ~= b then error(("%s: expected %s, got %s"):format(what, tostring(b), tostring(a)), 2) end end
+function G.has(s, part) if not s:find(part, 1, true) then error(("expected %q in %q"):format(part, s), 2) end end
+
+---------------------------------------------------------------- the addon's files
+
+-- Another version of the addon can be tested by naming its folder:
+--   mkdir /tmp/old && git archive 717229a | tar x -C /tmp/old && NEXTGOLD_DIR=/tmp/old lua tests/run.lua
+local DIR = os.getenv("NEXTGOLD_DIR") or "."
+
+function G.files()
+  local files = {}
+  for l in io.lines(DIR .. "/NextGold.toc") do
+    local file = l:match("^([^#].*%.lua)%s*$")
+    if file then files[#files + 1] = file end
+  end
+  assert(#files > 0, "NextGold.toc lists no Lua files")
+  return files
+end
+
+-- Loads into ns the files of NextGold.toc, in order, that wanted(file) accepts.
+function G.load(ns, wanted)
+  local found
+  for _, f in ipairs(G.files()) do
+    if wanted(f) then found = true assert(loadfile(DIR .. "/" .. f))("NextGold", ns) end
+  end
+  assert(found, "nothing to load from NextGold.toc")
+  return ns
+end
+function G.only(name) return function(f) return f == name end end
+
+---------------------------------------------------------------- frames
+
+-- Only these methods exist: a misspelled one fails the test.
+local M = {}
+G.Widget = M
+for _, m in ipairs({ "SetSize", "SetHeight", "SetPoint", "ClearAllPoints", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
+  "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
+  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetTexture", "SetFontObject" }) do M[m] = none end
+function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
+function M:RegisterEvent(e) self.events[e] = true end
+function M:SetScript(e, f) self.scripts[e] = f end
+function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
+function M:Hide() self.shown = false end
+function M:SetShown(s) if s then self:Show() else self:Hide() end end
+function M:IsShown() return self.shown end
+function M:SetText(t) self.text = t end
+function M:SetEnabled(e) self.enabled = e end
+function M:SetNumber(n) self.number = n end
+function M:GetNumber() return self.number or 0 end
+function M:HasFocus() return self.focus end
+function M:ClearFocus() self.focus = nil end
+function M:CreateFontString() return G.frame() end
+function M:CreateTexture() return G.frame() end
+function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
+  G.rows = p
+  for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
+end
+
+local function frames()
+  G.rows, G.menu, G.made = {}, {}, {}
+  CreateFrame = function(_, name)
+    local f = G.frame()
+    f.Inset = G.frame()
+    G.made[#G.made + 1] = f
+    if name then _G[name] = f end
+    return f
+  end
+  NextGoldFrame = nil
+  UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
+  UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
+  ButtonFrameTemplate_HidePortrait, GameTooltip_Hide = none, none
+  CreateDataProvider = function(t) return t end
+  ScrollBoxConstants = { RetainScrollPosition = true }
+  ScrollUtil = { InitScrollBoxListWithScrollBar = none }
+  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
+  SecondsToTime = function(s) return s .. "s" end
+  GameTooltip = { lines = {}, SetOwner = none, SetItemByID = none, Show = none,
+    AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l) t.lines[#t.lines + 1] = l end }
+  MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
+end
+
+---------------------------------------------------------------- the world
+
+function G.fire(e, ...)
+  for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
+end
+function G.add(id, n) G.bag[id] = (G.bag[id] or 0) + n G.fire("BAG_UPDATE_DELAYED") end
+-- The Auction House answers the lookup of this item.
+function G.results(id)
+  if G.items[id] then G.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id }) else G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
+end
+-- One turn of the mailbox timers.
+function G.tick()
+  local due = {}
+  for _, t in ipairs(G.tickers) do if not t.dead and t.every < 1 then due[#due + 1] = t end end
+  for _, t in ipairs(due) do t.f(t) end
+  return #due
+end
+-- The server answers after the click: hand over every mail the addon takes.
+function G.deliver()
+  while G.looted do
+    local m = table.remove(G.inbox, G.looted)
+    G.looted = nil
+    if m.kind ~= "seller" then G.add(m.id, m.n) end
+    G.tick()
+  end
+end
+
+local function world()
+  G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
+  G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
+  G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
+  G.asks = false -- true: Blizzard asks to confirm a post
+  G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
+  G.market = { [1] = { { 100, 5000 } } } -- item -> { price, quantity }, cheapest first
+  G.items = {} -- item -> true when it is not a commodity
+  G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
+  G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant
+  G.profession, G.casting, G.cooldown = nil, nil, nil
+  NextGoldDB, NextGoldCharDB, GetSpellBaseCooldown = nil, nil, nil
+
+  print = function(t) G.said[#G.said + 1] = t end
+  time = function() return G.clock end
+  wipe = function(t) for k in pairs(t) do t[k] = nil end end
+  GetMoney = function() return G.gold end
+  GetMoneyString = function(c) return c .. "c" end
+  UnitName = function() return "Trader Bob" end
+  UnitCastingInfo = function() return G.casting end
+  C_Timer = { NewTicker = function(every, f)
+    local t = { f = f, every = every }
+    t.Cancel = function() t.dead = true end
+    G.tickers[#G.tickers + 1] = t
+    return t
+  end }
+  C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id) return G.bag[id] or 0 end,
+    GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
+    GetItemInfo = function() return unpack({ [1] = "x", [14] = 0 }, 1, 14) end }
+  Enum = { CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
+  NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
+  C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
+    GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s] } end end }
+  ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
+end
+
+local function auctionator()
+  AUCTIONATOR_SAVEDVARS = { TimeOfLastBrowseScan = 900 }
+  Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
+    GetAuctionAgeByItemID = function() return 0 end, GetVendorPriceByItemID = none } },
+    Database = { GetPriceHistory = function(_, k)
+      local h = {}
+      for i = 1, 6 do h[i] = { minSeen = G.scan[k], available = 5000 } end
+      return h
+    end } }
+end
+
+-- Recipe 77 makes Item3 from two Item1 and one Item2. Recipe 78 is not learned.
+local function professions()
+  C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end, IsTradeSkillLinked = none, IsTradeSkillGuild = none,
+    GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return { 77, 78 } end,
+    GetRecipeInfo = function(id) return { learned = id == 77 } end, GetRecipeCooldown = function() return G.cooldown end,
+    GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = 1, reagentSlotSchematics = {
+      { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } } } } end,
+    CraftRecipe = function(id, n)
+      for _ = 1, n do
+        G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1
+        G.add(3, 1)
+        G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
+      end
+    end }
+end
+
+local function merchant()
+  GetMerchantNumItems = function() return #G.goods end
+  GetMerchantItemID = function(i) return G.goods[i].id end
+  GetMerchantItemMaxStack = function() return 20 end
+  C_MerchantFrame = { GetItemInfo = function(i) return { price = G.goods[i].price, stackCount = 1, numAvailable = G.goods[i].stock, isPurchasable = true } end }
+  BuyMerchantItem = function(i, n)
+    local g = G.goods[i]
+    G.gold = G.gold - n * g.price
+    if g.stock > 0 then g.stock = g.stock - n end
+    G.add(g.id, n)
+  end
+end
+
+local function auctionHouse()
+  AuctionHouseFrame = G.frame()
+  AuctionHouseFrame.CommoditiesSellFrame = { CachePendingPost = function() G.cached.commodity = G.cached.commodity + 1 end }
+  AuctionHouseFrame.ItemSellFrame = { CachePendingPost = function() G.cached.item = G.cached.item + 1 end }
+  local function post(how, l, n, unit)
+    G.posted[#G.posted + 1] = { l.id, n, unit, how = how }
+    if G.asks then return true end
+    G.add(l.id, -n)
+  end
+  C_AuctionHouse = { IsThrottledMessageSystemReady = function() return true end, MakeItemKey = function(id) return { itemID = id } end,
+    GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function() return {} end,
+    SendSearchQuery = function(k) G.searches[#G.searches + 1] = k.itemID end,
+    GetNumCommoditySearchResults = function(id) return #G.market[id] end,
+    GetCommoditySearchResultInfo = function(id, i) return { unitPrice = G.market[id][i][1], quantity = G.market[id][i][2] } end,
+    GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
+    GetItemSearchResultInfo = function(k, i) return { buyoutAmount = G.market[k.itemID][i][1], quantity = G.market[k.itemID][i][2] } end,
+    StartCommoditiesPurchase = function() G.started = G.started + 1 end,
+    CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
+    ConfirmCommoditiesPurchase = function(id, n) G.confirmed = G.confirmed + 1 G.inbox[#G.inbox + 1] = { kind = "buyer", id = id, n = n } end,
+    GetAvailablePostCount = function(l) return G.bag[l.id] end, GetItemCommodityStatus = function(l) return G.items[l.id] and 1 or 2 end,
+    PostCommodity = function(l, _, n, unit) return post("commodity", l, n, unit) end,
+    PostItem = function(l, _, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, n, unit) end }
+end
+
+-- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod }
+local function mailbox()
+  AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
+  GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
+  GetInboxInvoiceInfo = function(i)
+    local m = G.inbox[i]
+    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, 0, 0, 0, 0, nil, nil, nil, m.n end
+  end
+  GetInboxHeaderInfo = function(i)
+    local m = G.inbox[i]
+    return nil, nil, "AH", m.kind == "expired" and "Auction expired: x" or "x", m.kind == "seller" and 5 or 0, m.cod or 0, 1, m.kind ~= "seller" and 1 or nil
+  end
+  GetInboxItem = function(i) local m = G.inbox[i] if m.kind ~= "seller" then return "Item" .. m.id, m.id, nil, m.n end end
+  AutoLootMailItem = function(i) G.looted = i end
+end
+
+function G.new()
+  world() frames() auctionator() professions() merchant() auctionHouse() mailbox()
+  return G
+end
+
+-- Without the window, unless asked: a refresh would then ask for the next step by itself.
+function G.start(window)
+  G.new()
+  local ns = G.load({}, function(f) return window or f ~= "UI.lua" end)
+  G.fire("PLAYER_LOGIN")
+  return ns.Core
+end
+
+return G

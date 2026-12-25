@@ -1,0 +1,119 @@
+-- What we know about the world: prices, own sales, recipes and vendor goods.
+local _, ns = ...
+local P = ns.Planner
+local CALLER = "NextGold"
+local S = {}
+ns.Sources = S
+
+function S.Price(id)
+  local api = Auctionator.API.v1
+  local now, age = api.GetAuctionPriceByItemID(CALLER, id), api.GetAuctionAgeByItemID(CALLER, id)
+  if not now or not age or age > 1 then return end -- not seen lately: that price means nothing
+  -- History is Auctionator's internal data, not its public API: without it we do not guess.
+  local ok, history = pcall(function() return Auctionator.Database:GetPriceHistory(tostring(id)) end)
+  if not ok or type(history) ~= "table" or not history[1] then return end
+  local lows = {}
+  for i, day in ipairs(history) do lows[i] = day.minSeen end
+  local low, median = P.History(lows)
+  return { now = now, low = low, median = median, days = #lows, listed = history[1].available or 0 }
+end
+
+function S.VendorPrice(id)
+  local seen = ns.db.vendor[id]
+  if seen then return seen.price end
+  return Auctionator.API.v1.GetVendorPriceByItemID(CALLER, id)
+end
+
+function S.Sales(id)
+  local s = ns.db.sales[ns.Name(id)]
+  if s then return s.sold, s.expired end
+  return 0, 0
+end
+
+-- Bind on pickup goods cannot be sold. Unknown items are requested and used next time.
+function S.Sellable(id)
+  local bind = select(14, C_Item.GetItemInfo(id))
+  if bind == nil then C_Item.RequestLoadItemDataByID(id) return false end
+  return bind ~= 1 and bind ~= 4
+end
+
+function S.ScanAge()
+  local t = AUCTIONATOR_SAVEDVARS and AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan
+  return t and time() - t
+end
+
+function S.OpenProfession()
+  local T = C_TradeSkillUI
+  if not T.IsTradeSkillReady() or T.IsTradeSkillLinked() or T.IsTradeSkillGuild() then return end
+  if T.IsNPCCrafting and T.IsNPCCrafting() then return end
+  local info = T.GetBaseProfessionInfo()
+  return info and info.professionName
+end
+
+local function readRecipe(id, prof)
+  local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
+  if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
+  local inputs = {}
+  for _, slot in ipairs(s.reagentSlotSchematics) do
+    if slot.reagentType == Enum.CraftingReagentType.Basic then
+      local first = slot.reagents and slot.reagents[1]
+      if not first or not first.itemID or (slot.quantityRequired or 0) < 1 then return end
+      inputs[#inputs + 1] = { first.itemID, slot.quantityRequired }
+    elseif slot.required then
+      return
+    end
+  end
+  if #inputs == 0 then return end
+  -- A recipe with a cooldown can be made once per plan: never buy materials for more.
+  local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
+  local waiting = C_TradeSkillUI.GetRecipeCooldown(id) or 0
+  local once = (cooldown > 60000 or waiting > 60) and 1 or nil
+  return { key = "r" .. id, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+    yield = math.max(1, s.quantityMin or 1), inputs = inputs }
+end
+
+local function scanRecipes()
+  local prof = S.OpenProfession()
+  if not prof then return end
+  local found = {}
+  for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+    local info = C_TradeSkillUI.GetRecipeInfo(id)
+    if info and info.learned then found[id] = readRecipe(id, prof) end
+  end
+  if not next(found) then return end
+  for id, r in pairs(ns.char.recipes) do if r.prof == prof then ns.char.recipes[id] = nil end end
+  for id, r in pairs(found) do ns.char.recipes[id] = r end
+end
+
+function S.EachMerchantItem(fn)
+  for i = 1, GetMerchantNumItems() do
+    local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
+    if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and (info.price or 0) > 0 then
+      local stock = info.numAvailable
+      if stock and stock < 0 then stock = nil end
+      fn(i, id, info.price / math.max(1, info.stackCount or 1), stock)
+    end
+  end
+end
+
+local function scanMerchant()
+  local who = UnitName("npc")
+  S.EachMerchantItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
+end
+
+-- Everything we could make or resell, for Planner.Plan.
+function S.Opportunities()
+  local opps = {}
+  for _, r in pairs(ns.char.recipes) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
+  for id, v in pairs(ns.db.vendor) do
+    if v.stock ~= 0 and S.Sellable(id) then
+      opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
+    end
+  end
+  return opps
+end
+
+-- This file loads before the window modules, so these run before the window docks.
+ns.On("TRADE_SKILL_LIST_UPDATE", scanRecipes)
+ns.On("MERCHANT_SHOW", scanMerchant)
+ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scanMerchant() end end)

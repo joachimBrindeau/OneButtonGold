@@ -29,46 +29,94 @@ function P.Target(listed, sold, expired)
   return max(target, (sold or 0) * 2)
 end
 
--- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
--- env:  price(id) -> { now, low, median, days, listed } | nil, vendor(id) -> copper | nil,
---       have(id) -> count, sales(id) -> sold, expired, skip = { [key] = true }
-function P.Plan(opps, env, budget)
-  local candidates = {}
-  for _, o in ipairs(opps) do
-    local sale = not env.skip[o.key] and env.price(o.output)
-    if sale and sale.now > 0 and sale.days >= P.MIN_DAYS then
-      local cost, units = 0, {}
-      for i, input in ipairs(o.inputs) do
-        local vendor, ah = env.vendor(input[1]), env.price(input[1])
-        local unit, source, supply = vendor, "vendor", math.huge
-        if ah and ah.now > 0 and (not vendor or ah.now < vendor) then
-          unit, source, supply = ah.now, "ah", floor(ah.listed * P.SUPPLY_SHARE)
-        end
-        if not unit then cost = nil break end
-        units[i] = { id = input[1], qty = input[2], unit = unit, source = source, supply = supply }
-        cost = cost + unit * input[2]
-      end
-      if cost and cost > 0 then
-        local price = min(sale.now, sale.low)
-        local profit = price * (1 - P.AH_CUT) * o.yield - cost
-        if profit / cost >= P.MIN_RETURN then
-          local cap = P.Target(sale.listed, env.sales(o.output)) - env.have(o.output)
-          local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
-          if o.stock then runs = min(runs, o.stock) end
-          if runs > 0 then
-            candidates[#candidates + 1] = { o = o, units = units, cost = cost, profit = profit, price = price, usual = sale.median, days = sale.days, runs = runs }
-          end
-        end
-      end
+-- Cheapest source of each input, and what one run costs. Nil when an input has no known price.
+local function costOf(o, env)
+  local cost, units = 0, {}
+  for i, input in ipairs(o.inputs) do
+    local id, qty = input[1], input[2]
+    local vendor, ah = env.vendor(id), env.price(id)
+    local unit, source, supply = vendor, "vendor", math.huge
+    if ah and ah.now > 0 and (not vendor or ah.now < vendor) then
+      unit, source, supply = ah.now, "ah", floor(ah.listed * P.SUPPLY_SHARE)
     end
+    if not unit then return end
+    units[i] = { id = id, qty = qty, unit = unit, source = source, supply = supply }
+    cost = cost + unit * qty
   end
-  -- Total gain within one product's budget share: favours deep markets over many tiny ones.
-  local share = budget * P.MAX_SHARE
+  return cost, units
+end
+
+-- How many runs the market can take, on top of what we already have.
+local function runsFor(o, sale, env)
+  local cap = P.Target(sale.listed, env.sales(o.output)) - env.have(o.output)
+  local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
+  return o.stock and min(runs, o.stock) or runs
+end
+
+-- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
+local function candidate(o, env)
+  local sale = not env.skip[o.key] and env.price(o.output)
+  if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
+  local cost, units = costOf(o, env)
+  if not cost or cost <= 0 then return end
+  local price = min(sale.now, sale.low)
+  local profit = price * (1 - P.AH_CUT) * o.yield - cost
+  if profit / cost < P.MIN_RETURN then return end
+  local runs = runsFor(o, sale, env)
+  if runs <= 0 then return end
+  return { o = o, units = units, cost = cost, profit = profit, price = price, usual = sale.median, days = sale.days, runs = runs }
+end
+
+-- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
+local function rank(candidates, share)
   for _, c in ipairs(candidates) do c.score = c.profit * min(c.runs, max(1, floor(share / c.cost))) end
   table.sort(candidates, function(a, b)
     if a.score ~= b.score then return a.score > b.score end
     return a.o.key < b.o.key
   end)
+end
+
+-- Gold needed for n runs after using what we own. Infinite when the market lists too little.
+local function cashFor(c, n, owned, supply)
+  local total = 0
+  for _, u in ipairs(c.units) do
+    local buy = max(0, u.qty * n - owned[u.id])
+    if buy > supply[u.id] then return math.huge end
+    total = total + buy * u.unit
+  end
+  return total
+end
+
+-- Set the materials of n runs aside, so the next products cannot count on them.
+local function reserve(c, n, owned, supply)
+  local inputs = {}
+  for i, u in ipairs(c.units) do
+    local need = u.qty * n
+    local buy = max(0, need - owned[u.id])
+    owned[u.id] = max(0, owned[u.id] - need)
+    supply[u.id] = supply[u.id] - buy
+    inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source }
+  end
+  return inputs
+end
+
+local function newLine(c, n, inputs)
+  local o = c.o
+  return {
+    key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs,
+    recipe = o.recipe, prof = o.prof, left = n, runs = n, toPost = 0,
+    unitCost = c.cost / o.yield, price = c.price, usual = c.usual, days = c.days, profit = c.profit * n,
+  }
+end
+
+-- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
+-- env:  price(id) -> { now, low, median, days, listed } | nil, vendor(id) -> copper | nil,
+--       have(id) -> count, sales(id) -> sold, expired, skip = { [key] = true }
+function P.Plan(opps, env, budget)
+  local candidates = {}
+  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) end
+  local share = budget * P.MAX_SHARE
+  rank(candidates, share)
 
   local plan = { lines = {}, spend = 0, profit = 0 }
   local owned, supply, planned, left = {}, {}, {}, budget
@@ -80,35 +128,15 @@ function P.Plan(opps, env, budget)
         owned[u.id] = owned[u.id] or env.have(u.id)
         supply[u.id] = supply[u.id] or u.supply
       end
-      local function cash(n)
-        local total = 0
-        for _, u in ipairs(c.units) do
-          local buy = max(0, u.qty * n - owned[u.id])
-          if buy > supply[u.id] then return math.huge end
-          total = total + buy * u.unit
-        end
-        return total
-      end
       local n = c.runs
-      while n > 0 and cash(n) > min(left, share) do n = n - 1 end
+      while n > 0 and cashFor(c, n, owned, supply) > min(left, share) do n = n - 1 end
       if n > 0 and c.profit * n >= least then
-        local spend, inputs = cash(n), {}
-        for i, u in ipairs(c.units) do
-          local need = u.qty * n
-          local buy = max(0, need - owned[u.id])
-          owned[u.id] = max(0, owned[u.id] - need)
-          supply[u.id] = supply[u.id] - buy
-          inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source }
-        end
+        local spend = cashFor(c, n, owned, supply)
+        local line = newLine(c, n, reserve(c, n, owned, supply))
         planned[c.o.output] = true
         left = left - spend
-        plan.spend = plan.spend + spend
-        plan.profit = plan.profit + c.profit * n
-        plan.lines[#plan.lines + 1] = {
-          key = c.o.key, kind = c.o.kind, output = c.o.output, yield = c.o.yield, inputs = inputs,
-          recipe = c.o.recipe, prof = c.o.prof, left = n, runs = n, toPost = 0,
-          unitCost = c.cost / c.o.yield, price = c.price, usual = c.usual, days = c.days, profit = c.profit * n,
-        }
+        plan.spend, plan.profit = plan.spend + spend, plan.profit + line.profit
+        plan.lines[#plan.lines + 1] = line
       end
     end
   end
