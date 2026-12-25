@@ -30,7 +30,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 14 | Never post below cost, ignore a few cheap units, cap lone absurd listings | Protects each post | done |
 | 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount. Read as a total, like TradeSkillMaster does, not yet confirmed in the real game | done |
 | 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof, after 10 sales with a known price (a chosen number, not measured) | done |
-| 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | doing (feasibility first) |
+| 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses. Replay: of 468 planned goods 24 would have been held, and a vendor paid more for none of them. Same for all 8 plans at today's prices | no |
 | 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | done: the message gives the price and the loss, goods sold by hand are no longer waited for |
 | 19 | Skip a listing wall just above our cost | Hundreds of units at a thin margin will not sell soon. Scans do not record how many sit at each price | no, for now |
 | 20 | Weekday price patterns | Needs months of data, we have 21 scan days | no, for now |
