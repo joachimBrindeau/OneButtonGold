@@ -529,7 +529,7 @@ do
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(10, "still once")
 
   buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() C_AuctionHouse.StartCommoditiesPurchase(4, 3)
-  G.fire("COMMODITY_PURCHASE_FAILED") awaited(10, "it may be the other one that failed")
+  has(text(), "Buying 10 Item1...") G.fire("COMMODITY_PURCHASE_FAILED") awaited(10, "it may be the other one that failed")
   buying() byHand(1, 4) byHand(1, 3) G.fire("COMMODITY_PURCHASE_FAILED") awaited(7, "either payment may have failed")
   buying() G.fire("COMMODITY_PURCHASE_SUCCEEDED") C.Run() G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") -- a stray answer is not credit for later
   buying(true) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.clock = G.clock + 10 lookUp(4)
