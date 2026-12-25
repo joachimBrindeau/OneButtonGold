@@ -98,6 +98,11 @@ local function ageText(age)
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 
+local function earnedText(copper)
+  if not copper then return "" end
+  return "Earned: " .. (copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. ns.Money(-copper)) or "+" .. ns.Money(copper))
+end
+
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 local function offerSpell(step)
@@ -125,6 +130,7 @@ function UI.Refresh()
   frame.go:SetEnabled(not step.wait)
   local plan = ns.char.plan
   frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
+  frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText(ageText(ns.Sources.ScanAge()))
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
@@ -146,7 +152,7 @@ end
 local function createWindow()
   frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate")
   frame:Hide()
-  frame:SetSize(338, 330)
+  frame:SetSize(338, 344)
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
@@ -158,7 +164,7 @@ local function createWindow()
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 80)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
@@ -195,6 +201,7 @@ local function createList()
 end
 
 local function createFooter()
+  frame.earned = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 64)
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
   frame.age = text("GameFontHighlightSmall", "BOTTOMRIGHT", -14, 50)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")

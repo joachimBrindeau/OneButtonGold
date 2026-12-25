@@ -91,6 +91,7 @@ local function frames()
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
   CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
   SecondsToTime = function(s) return s .. "s" end
+  RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetOwner = none, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l) t.lines[#t.lines + 1] = l end }
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
@@ -282,19 +283,20 @@ local function auctionHouse()
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end
 
--- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks, invoice, other }. stacks: attachments that share n
+-- Mails: { kind = "buyer"|"seller"|"expired"|"cancelled"|"letter", id, n, cod, cash, empty, stacks, invoice, other }. stacks: attachments that share n
 -- other: { item, count } in one more attachment
--- invoice: the count on the invoice, when some attachments were already taken. nocount: the invoice has none. bid: paid for all of them
+-- invoice: the count on the invoice, when some attachments were already taken. nocount: the invoice has none. bid: paid for all of them. deposit: comes back with a sale
 local function mailbox()
-  AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
+  AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)
     local m = G.inbox[i]
-    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, m.bid or 0, 0, 0, 0, nil, nil, nil, not m.nocount and (m.invoice or m.n) or nil end
+    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, m.bid or 0, 0, m.deposit or 0, 0, nil, nil, nil, not m.nocount and (m.invoice or m.n) or nil end
   end
   GetInboxHeaderInfo = function(i)
     local m = G.inbox[i]
-    return nil, nil, "AH", m.kind == "expired" and AUCTION_EXPIRED_MAIL_SUBJECT:format("x") or "x", m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
+    local subject = m.kind == "expired" and AUCTION_EXPIRED_MAIL_SUBJECT or m.kind == "cancelled" and AUCTION_REMOVED_MAIL_SUBJECT or "%s"
+    return nil, nil, "AH", subject:format("x"), m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
       m.kind ~= "seller" and not m.empty and 1 or nil
   end
   ATTACHMENTS_MAX_RECEIVE = 16

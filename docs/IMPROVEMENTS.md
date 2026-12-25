@@ -87,7 +87,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 47 | Progress per material: in bags, in mail, to buy | Shows that every purchase is counted | done |
 | 48 | Order the steps to save trips | One visit to the vendor, one to the Auction House | doing (feasibility first) |
-| 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | doing |
+| 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | done |
 | 50 | One line on why a product was chosen, in its tooltip | Trust needs a reason | done |
 
 ## How we know it works

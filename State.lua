@@ -59,6 +59,7 @@ ns.On("PLAYER_LOGIN", function()
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
   char.read = char.read or {} -- professions we have seen open
   char.paid = char.paid or {}
+  char.posted = char.posted or {} -- what our unsold goods cost us, by name: a sale mail has no item ID
   char.listed = char.listed or {} -- units in our running auctions, by item
   for _, r in pairs(char.recipes) do char.read[r.prof] = true end
   ns.db, ns.char = db, char

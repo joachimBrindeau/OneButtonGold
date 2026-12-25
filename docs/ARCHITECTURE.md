@@ -30,6 +30,7 @@ A module may read another module's table only inside functions, never while load
 - `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
+- `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `EachMerchantItem(fn)`: `fn(slot, id, unitPrice, stock)`.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
@@ -43,6 +44,10 @@ Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = t
   Lookup and purchase state are private to it.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
+  - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
+    its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
+  - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { qty, cost } }`. Other goods
+    never count.
 
 ## Core.lua: `ns.Core`, the plan and the next step
 Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Run, Phases`.

@@ -9,7 +9,7 @@ local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "") -- the text around 
 
 -- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
 local function readMail(i)
-  local kind, item, _, bid, _, _, _, _, _, _, sold = GetInboxInvoiceInfo(i)
+  local kind, item, _, bid, _, deposit, _, _, _, _, sold = GetInboxInvoiceInfo(i)
   local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
   cash = cash or 0
   if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
@@ -23,7 +23,7 @@ local function readMail(i)
     if other and other == (id or other) then id, attached = other, attached + n end
   end
   local count = sold or attached
-  return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash,
+  return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash, deposit = deposit or 0,
     unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
     count = math.max(1, kind == "seller" and sold or attached) }
 end
@@ -47,13 +47,43 @@ local function alike(m)
   return n
 end
 
+-- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
+function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
+
+local function earn(copper) ns.char.earned = (ns.char.earned or 0) + copper end
+
+function M.Posted(id, qty, unitCost)
+  local name = ns.Name(id)
+  local p = ns.char.posted[name] or { qty = 0, cost = 0 }
+  ns.char.posted[name] = { qty = p.qty + qty, cost = p.cost + qty * unitCost }
+end
+
+-- Goods that sold or came back: how many of them we posted, and what those cost.
+local function settle(name, qty)
+  local p = ns.char.posted[name]
+  if not p then return 0, 0 end
+  local n = math.min(qty, p.qty)
+  local cost = p.cost * n / p.qty
+  ns.char.posted[name] = n < p.qty and { qty = p.qty - n, cost = p.cost - cost } or nil
+  return n, cost
+end
+
 local function applyMail(m)
   if m.kind == "buyer" then
     if m.id then ns.Await(m.id, -m.count) end
     return
   end
   if not m.item then return end
-  if m.kind == "seller" then return ns.Sources.AddSales(m.item, m.count, 0, m.unit) end
+  if m.kind == "seller" then
+    if m.unit then -- without a count on the mail, the cost is unknown too
+      local n, cost = settle(m.item, m.count)
+      -- The money includes the deposit we paid when posting.
+      if n > 0 then earn((m.cash - m.deposit) * n / m.count - cost) end
+    end
+    return ns.Sources.AddSales(m.item, m.count, 0, m.unit)
+  end
+  local n, deposit = settle(m.item, m.count), ns.db.deposit[m.id]
+  if n > 0 and deposit then earn(-n * deposit) end -- the goods keep their value, the deposit is gone
   ns.Sources.AddSales(m.item, 0, m.count)
   for _, l in ipairs(ns.Lines()) do
     if l.output == m.id then l.toPost, l.held = l.toPost + m.count, nil end

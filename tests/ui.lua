@@ -5,6 +5,7 @@ local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
+local earned
 local lines = {}
 local C = { NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
@@ -12,7 +13,7 @@ local C = { NextStep = function() return step end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Core = C, Planner = { AH_CUT = 0.05 }, char = {}, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
@@ -62,4 +63,7 @@ local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2
 G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while progress is unknown")
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7/14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "x7", "nothing yet")
+-- What was really earned: nothing while unknown, and a loss is never shown as a gain.
+local function total(copper) earned = copper ns.UI.Refresh() return NextGoldFrame.earned.text end
+eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain") eq(total(-50), "Earned: <red>-50c</red>", "a loss")
 print("ui tests passed")

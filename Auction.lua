@@ -57,6 +57,7 @@ end
 
 local function post(line, loc, qty, unit)
   live, posting = nil, time()
+  local cost = line.unitCost -- crafting more can change it before these goods leave the bags
   ns.Watch(line.output, function(change)
     if change >= 0 then return end
     posting, recount = nil, "ask"
@@ -66,6 +67,7 @@ local function post(line, loc, qty, unit)
     for _, l in ipairs(ns.Lines()) do
       if l.output == line.output then l.toPost = math.max(0, l.toPost + change) end
     end
+    ns.Mail.Posted(line.output, -change, cost)
   end)
   local deposit -- asked after posting, so it can never stop a post
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
