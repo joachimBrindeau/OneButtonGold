@@ -4,7 +4,7 @@ local A = {}
 ns.Auction = A
 
 local ANSWER = 10 -- seconds the server gets to answer a purchase or a post
-local live -- current lookup: { id, mode, sent, ready, tiers, commodity }
+local live -- current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 local purchase -- commodity purchase waiting for a price or a confirmation: { id, qty, limit, sent, total, confirmed }
 local posting -- when we last asked to post, until the goods leave the bags
 
@@ -19,24 +19,23 @@ end
 
 ---------------------------------------------------------------- lookup
 
-local function lookup(id, mode, key)
-  if live and live.id == id and live.mode == mode and time() - live.sent < 30 then return live.ready end
-  if not C_AuctionHouse.IsThrottledMessageSystemReady() then return false end
-  key = key or C_AuctionHouse.MakeItemKey(id)
-  if not C_AuctionHouse.GetItemKeyInfo(key) then return false end -- being loaded, the ticker retries
-  live = { id = id, mode = mode, sent = time() }
-  C_AuctionHouse.SendSearchQuery(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
-  return false
-end
-
-local function checking(phase, id)
+-- Nil when live.tiers has the listings of this item, otherwise the step to show until it does.
+local function lookup(phase, key)
+  local id = key.itemID
+  local asked = live and live.id == id and live.phase == phase and time() - live.sent < 30
+  if asked and live.tiers then return end
+  -- When throttled, or while the item is being loaded, the ticker retries.
+  if not asked and C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key) then
+    live = { id = id, phase = phase, sent = time() }
+    C_AuctionHouse.SendSearchQuery(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+  end
   return { phase = phase, text = "Checking " .. ns.Name(id) .. "...", wait = true }
 end
 
 ---------------------------------------------------------------- posting
 
 local function findInBags(id)
-  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 5 do
+  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
       if info and info.itemID == id and not info.isBound and not info.isLocked then
@@ -73,29 +72,27 @@ local function matchPrice(line)
     listed = listed + t.qty
     if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
   end
-  if below > 0 and below >= 0.05 * math.max(line.toPost, listed) then return end
+  if below >= 0.05 * math.max(line.toPost, listed) then return end
   -- Do not follow a lone absurd listing.
   local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
-  return unit >= floor and unit or nil
+  if unit >= floor then return unit end
 end
 
 local function postStep()
   if posting and time() - posting < ANSWER then return { phase = "post", text = "Posting...", wait = true } end
   for _, line in ipairs(ns.Lines()) do
     local loc = line.toPost > 0 and not line.held and findInBags(line.output)
-    if loc then
-      if not lookup(line.output, "post", C_AuctionHouse.GetItemKeyFromItem(loc)) then return checking("post", line.output) end
+    local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
+    if qty > 0 then
+      local checking = lookup("post", C_AuctionHouse.GetItemKeyFromItem(loc))
+      if checking then return checking end
       local unit = matchPrice(line)
-      if not unit then
-        line.held = true
-        ns.Say(("Holding %s: it now lists below what it cost you."):format(ns.Name(line.output)))
-      else
-        local qty = math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc) or 0)
-        if qty > 0 then
-          return { phase = "post", text = ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
-            run = function() post(line, loc, qty, unit) end }
-        end
+      if unit then
+        return { phase = "post", text = ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
+          run = function() post(line, loc, qty, unit) end }
       end
+      line.held = true
+      ns.Say(("Holding %s: it now lists below what it cost you."):format(ns.Name(line.output)))
     end
   end
 end
@@ -116,7 +113,8 @@ local function buyStep()
   local P = ns.Planner
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
     if s.source == "ah" then
-      if not lookup(s.id, "buy") then return checking("buy", s.id) end
+      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
+      if checking then return checking end
       local limit, qty, total = math.floor(s.unit * P.SLIPPAGE), 0, 0
       for _, tier in ipairs(live.commodity and live.tiers or {}) do
         if tier.price > limit or qty >= s.qty then break end
@@ -167,9 +165,9 @@ ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   live.tiers = {}
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
-    if r then live.tiers[#live.tiers + 1] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) } end
+    live.tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
   end
-  live.commodity, live.ready = true, true
+  live.commodity = true
   ns.Refresh()
 end)
 
@@ -178,21 +176,19 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   live.tiers = {}
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
-    if r and r.buyoutAmount then
-      live.tiers[#live.tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity or 1 }
+    if r.buyoutAmount then -- not when it only takes bids
+      live.tiers[#live.tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity }
     end
   end
   table.sort(live.tiers, function(a, b) return a.price < b.price end)
-  live.ready = true
   ns.Refresh()
 end)
 
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   if not purchase or purchase.confirmed then return end
   if total > purchase.limit then
-    C_AuctionHouse.CancelCommoditiesPurchase()
+    A.Reset()
     ns.Say("The price just went up, so I cancelled that purchase.")
-    purchase, live = nil, nil
   else
     purchase.total = total
   end
@@ -202,7 +198,7 @@ end)
 local function purchaseFailed()
   if not purchase then return end
   if purchase.confirmed then ns.Await(purchase.id, -purchase.qty) end
-  purchase, live = nil, nil
+  purchase = nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
 end
@@ -211,9 +207,9 @@ ns.On("COMMODITY_PURCHASE_FAILED", purchaseFailed)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
   if not purchase or not purchase.confirmed then return end
-  purchase, live = nil, nil
+  purchase = nil
   ns.Refresh()
 end)
 
 -- Lookups can be throttled or lost: try again while the Auction House is open.
-C_Timer.NewTicker(1, function() if ns.at.ah and not (live and live.ready) then ns.Refresh() end end)
+C_Timer.NewTicker(1, function() if ns.at.ah and not (live and live.tiers) then ns.Refresh() end end)
