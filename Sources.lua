@@ -27,18 +27,20 @@ end
 
 local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
 
--- What we sold and what expired, by name: the mail of a sale does not tell the item ID.
+-- What we sold, what expired, the average price before the cut and how many sales it comes from.
+-- By name: the mail of a sale does not tell the item ID.
 function S.Sales(name)
   local s = ns.db.sales[name]
-  if not s then return 0, 0 end
+  if not s then return 0, 0, nil, 0 end
   s.at = s.at or time() -- saved before sales faded
   local fade = 0.5 ^ ((time() - s.at) / HALF_LIFE)
-  return s.sold * fade, s.expired * fade
+  return s.sold * fade, s.expired * fade, s.unit, (s.priced or 0) * fade
 end
 
-function S.AddSales(name, sold, expired)
-  local s, e = S.Sales(name)
-  ns.db.sales[name] = { sold = s + sold, expired = e + expired, at = time() }
+function S.AddSales(name, sold, expired, unit)
+  local s, e, average, priced = S.Sales(name)
+  if unit then average, priced = ((average or 0) * priced + unit * sold) / (priced + sold), priced + sold end
+  ns.db.sales[name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
 end
 
 -- Bind on pickup goods cannot be sold. Unknown items are requested and used next time.

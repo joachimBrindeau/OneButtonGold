@@ -11,6 +11,7 @@ P.MAX_LINES = 12
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
+P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
@@ -81,12 +82,14 @@ local function candidate(o, env)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costOf(o, env, { [o.output] = true }, P.MAX_DEPTH)
   if not cost or cost <= 0 then return end
-  local price = min(sale.now, sale.low)
+  local sold, expired, unit, priced = env.sales(o.output)
+  local price = min(sale.now, unit and priced >= P.PROVEN and unit or sale.low)
+  local share = (sold + 1) / (sold + expired + 1) -- of our goods that sold. All of them, until some expire
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   local runs = runsFor(o, sale, env)
   if runs <= 0 then return end
-  return { o = o, units = units, cost = cost, income = income, profit = income - cost, price = price, usual = sale.median, days = sale.days, runs = runs }
+  return { o = o, units = units, cost = cost, income = income, profit = (income - cost) * share, share = share, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
 -- What is left of one product's budget share after the goods we still have to sell, at today's cost.
@@ -154,7 +157,7 @@ local function try(c, n, stock, gold)
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
   end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after,
-    profit = #parts > 0 and c.income * n - cost or c.profit * n }
+    profit = #parts > 0 and (c.income * n - cost) * c.share or c.profit * n }
 end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
@@ -202,7 +205,7 @@ end
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
 -- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: every known recipe, to make materials with,
---       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, skip = { [key] = true }
+--       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price, skip = { [key] = true }
 local function planWith(opps, env, budget, swap)
   local candidates = {}
   local buying = setmetatable({ recipes = {} }, { __index = env })

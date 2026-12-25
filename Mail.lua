@@ -22,8 +22,9 @@ local function readMail(i)
     local _, other, _, n = GetInboxItem(i, slot)
     if other and other == (id or other) then id, attached = other, attached + n end
   end
+  local count = sold or attached
   return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash,
-    unit = kind == "buyer" and (bid or 0) > 0 and bid / math.max(1, sold or attached) or nil, -- bid: for all of them
+    unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
@@ -52,7 +53,7 @@ local function applyMail(m)
     return
   end
   if not m.item then return end
-  if m.kind == "seller" then return ns.Sources.AddSales(m.item, m.count, 0) end
+  if m.kind == "seller" then return ns.Sources.AddSales(m.item, m.count, 0, m.unit) end
   ns.Sources.AddSales(m.item, 0, m.count)
   for _, l in ipairs(ns.Lines()) do
     if l.output == m.id then l.toPost, l.held = l.toPost + m.count, nil end
@@ -88,7 +89,7 @@ end
 local function learnCosts()
   for i = 1, GetInboxNumItems() do
     local m = readMail(i)
-    if m and m.id and m.unit then ns.Pay(m.id, m.unit) end
+    if m and m.kind == "buyer" and m.id and m.unit then ns.Pay(m.id, m.unit) end
   end
 end
 

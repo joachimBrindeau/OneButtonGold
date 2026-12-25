@@ -22,10 +22,14 @@ A module may read another module's table only inside functions, never while load
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
+- `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
+  finds none of the item left. It only ever raises a line's `unitCost`, and so the floor.
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
 ## Sources.lua: `ns.Sources`, what we know about the world
-- `Price(id)`, `VendorPrice(id)`, `Sales(id)`, `Sellable(id)`, `ScanAge()`
+- `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
+- `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
+  that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `EachMerchantItem(fn)`: `fn(slot, id, unitPrice, stock)`.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
@@ -46,6 +50,8 @@ Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Ru
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
+The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
+replaces the low days. Expected profit is multiplied by the share of our goods that sold.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
 Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
