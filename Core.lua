@@ -68,12 +68,12 @@ local function directions()
     return go("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), seen and seen.who or "a vendor"))
   end
   if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox") end
-  for _, line in ipairs(ns.Lines()) do
-    if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
-  end
   for _, s in ipairs(P.Shortages(ns.Lines(), function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
     if n > 0 then return go("buy", ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
+  end
+  for _, line in ipairs(ns.Lines()) do
+    if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
   end
   local ah
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
