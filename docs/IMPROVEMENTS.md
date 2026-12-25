@@ -39,7 +39,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 
 | # | Improvement | Why | Status |
 |---|---|---|---|
-| 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | doing (the plan uses the count, reading the auctions is next) |
+| 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | done |
 | 22 | Cap the target built from past sales, and let old sales fade | It was twice all sales ever, with no limit. Now at most 200, minus what expired, and halved every 14 days (a chosen period, not measured) | done |
 | 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | next |
 | 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again | next, after 15 |
@@ -51,7 +51,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | # | Improvement | Why | Status |
 |---|---|---|---|
 | 27 | At most 34% of the budget in one product, 12 products | Limits one bad guess | done |
-| 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | doing, with 21 |
+| 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | done for bags and auctions. Materials in the mail are left out, since they can serve several products |
 | 29 | Group products that share one main material | Five crafts from one cloth are one bet. Replay: matters only with every recipe at 500g | no, until budgets grow |
 | 30 | Stop suggesting a product after repeated losses | The skip list is manual today | next, with 23 |
 | 31 | Filters on price swings, minimum listings, or quantity divided by swing | Replay: no steady gain in both periods | no |
