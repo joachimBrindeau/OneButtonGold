@@ -13,10 +13,10 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 2 | Keep vendor goods that arrive after a new plan | Paid goods are not counted or posted | done |
 | 3 | Require a profit at the material's usual price too | Replay: crafts still profitable at the next scan rose from 93.9% to 96.8% (early days) and 95.7% to 96.5% (late days). Only 8 of 21 scan days had enough history, listing prices only | done |
 | 4 | Make a material when that is cheaper than buying it, across all professions | Finds profits a single recipe hides | done |
-| 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | doing |
+| 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | done |
 | 6 | Respect limited vendor stock for materials | The planner treated vendor materials as unlimited, even when we saw a stock of 3 | done |
 | 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | next |
-| 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | next |
+| 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | doing |
 | 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
 | 10 | Include the auction deposit | It is lost each time goods expire | next |
 | 11 | Choose the best use when two crafts need the same scarce material | Today the higher total gain wins, not the higher gain per unit of the scarce material. Replay: never cut a plan short, and ranking this way gained less | no |
@@ -65,7 +65,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 34 | Ignore a late price answer that belongs to an older request | The game event does not name the item | done |
 | 35 | Use materials that are in the bank | Stops needless purchases | done |
 | 36 | Ask for a new scan before planning when prices are old | The plan is only as good as the scan | next |
-| 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | doing |
+| 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | done |
 | 38 | Key sales by item, not by name | Two items can share a name. The mail of a sale gives only the name, so an ID would be a guess with the same mix-up | no |
 | 39 | Say so when Auctionator's data has changed shape | A clear message instead of a Lua error | next |
 
