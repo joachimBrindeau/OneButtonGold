@@ -19,7 +19,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
-- `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Incoming(id)`: that plus awaited mail.
+- `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
+- `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
@@ -41,6 +42,7 @@ Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = t
 
 ## Core.lua: `ns.Core`, the plan and the next step
 Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Run, Phases`.
+`Phases()` items are `{ id, qty, line }`. Buy items also have `bags` and `mail`, what is already there.
 Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 
 ## Rules

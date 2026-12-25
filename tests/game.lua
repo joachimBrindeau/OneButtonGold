@@ -134,6 +134,7 @@ function G.deliver()
 end
 
 local function world()
+  G.bank = {}
   G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
   G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
   G.quote = nil -- what the last purchase asked for: { id, quantity }
@@ -165,7 +166,7 @@ local function world()
     G.tickers[#G.tickers + 1] = t
     return t
   end }
-  C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id) return G.bag[id] or 0 end,
+  C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [14] = G.bind }, 1, 14) end }
   Enum = { CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
@@ -262,7 +263,7 @@ local function auctionHouse()
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end
 
--- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty }
+-- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks }. stacks: attachments that share n
 local function mailbox()
   AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
@@ -272,10 +273,14 @@ local function mailbox()
   end
   GetInboxHeaderInfo = function(i)
     local m = G.inbox[i]
-    return nil, nil, "AH", m.kind == "expired" and "Auction expired: x" or "x", m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
+    return nil, nil, "AH", m.kind == "expired" and AUCTION_EXPIRED_MAIL_SUBJECT:format("x") or "x", m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
       m.kind ~= "seller" and not m.empty and 1 or nil
   end
-  GetInboxItem = function(i) local m = G.inbox[i] if m.kind ~= "seller" then return "Item" .. m.id, m.id, nil, m.n end end
+  ATTACHMENTS_MAX_RECEIVE = 16
+  GetInboxItem = function(i, slot)
+    local m = G.inbox[i]
+    if m.kind ~= "seller" and slot <= (m.stacks or 1) then return "Item" .. m.id, m.id, nil, m.n / (m.stacks or 1) end
+  end
   AutoLootMailItem = function(i) G.looted = i end
 end
 

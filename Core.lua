@@ -56,6 +56,10 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return go("craft", "Open " .. line.prof) end
   end
+  for _, s in ipairs(P.Shortages(ns.Lines(), function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
+    local n = math.min(s.qty, ns.Bank(s.id))
+    if n > 0 then return go("buy", ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
+  end
   local ah
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
     if s.source == "vendor" then return buy(s.id, s.qty) end
@@ -86,16 +90,16 @@ function C.Run()
   ns.Refresh()
 end
 
--- The four rows of the window.
+-- The four rows of the window. Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
-    buy[#buy + 1] = { id = s.id, qty = s.qty }
+    buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0 }
     cost = cost + s.qty * s.unit
   end
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "vendor" and l.left > 0 then
-      buy[#buy + 1] = { id = l.output, qty = l.left, line = l }
+      buy[#buy + 1] = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }
       cost = cost + l.left * l.unitCost
     elseif l.left > 0 then
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = l }

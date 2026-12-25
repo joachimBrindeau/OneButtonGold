@@ -25,6 +25,40 @@ eq(plan({ now = 900, low = 90, median = 100, days = 9, listed = 500 }), 0, "a on
 eq(plan({ now = 900, low = 900, median = 900, days = 4, listed = 500 }), 0, "too little history")
 eq(plan({ now = 90, low = 300, median = 400, days = 9, listed = 500 }), 0, "a crash today is respected")
 
+-- Products a, b, ... make items 101, 102, ... from one Item2, which a vendor sells for 100c.
+local function sale(now, listed) return { now = now, low = now, median = now + 1, days = 5, listed = listed or 5000 } end
+local function make(count, o)
+  local opps, prices = {}, { [2] = o.material }
+  for i = 1, count do
+    opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
+    prices[100 + i] = sale(o.now or 900)
+  end
+  return P.Plan(opps, { skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
+    have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
+end
+local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
+eq(P.Target(1000000, 0, 0), 200, "never more than 200 without own sales")
+eq(#make(1, { now = 125 }).lines, 0, "less than 20% return") eq(#make(1, { now = 127 }).lines, 1, "more than 20%, with 5 days of history")
+eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
+eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")
+eq(#make(13, {}).lines, 12, "at most 12 products") eq(#make(2, { same = true }).lines, 1, "one line per product")
+eq(#make(1, { budget = 100, now = 200 }).lines, 0, "trifles are skipped")
+eq(#make(1, { budget = 400, now = 200 }).lines, 0, "a profit under one silver too") eq(#make(1, { budget = 400, now = 250 }).lines, 1, "but not above")
+eq(runs(make(1, { have = 40 })), 60, "goods we already have count")
+eq(make(1, { free = 100 }).spend, 0, "own materials cost nothing") eq(make(2, { free = 100 }).spend, 10000, "but are used once")
+for count = 1, 2 do eq(runs(make(count, { noVendor = true, material = sale(100, 100) })), 25, "a quarter of the listed materials") end
+local cheap, free = make(1, { material = sale(80) }).lines[1].inputs[1], make(1, { material = sale(0) }).lines[1].inputs[1]
+eq(cheap.source, "ah", "cheapest source") eq(cheap.unit, 80, "its price") eq(free.source, "vendor", "a price of zero is no price")
+local five = make(1, { yield = 5, now = 50 }).lines[1]
+eq(five.unitCost, 20, "cost per unit") eq(five.runs, 20, "runs of five") eq(five.usual, 51, "usual price is the median")
+
+local lines = { { kind = "craft", left = 3, runs = 9, inputs = { { id = 2, qty = 2 } } }, { kind = "vendor", left = 7, inputs = { { id = 2, qty = 1 } } },
+  { kind = "craft", left = 4, runs = 4, inputs = { { id = 2, qty = 1 } } }, { kind = "craft", left = 5, runs = 5, inputs = { { id = 4, qty = 1 } } } }
+local short = P.Shortages(lines, function(id) return id == 2 and 1 or 5 end)
+eq(#short, 1, "one material is short") eq(short[1].qty, 9, "for what is left to craft")
+P.Shrink(lines, 2, 8)
+for i, left in ipairs({ 3, 7, 2, 5 }) do eq(lines[i].left, left, "shrunk line " .. i) end
+
 ---------------------------------------------------------------- real data
 local dir = arg[1]
 if dir then
@@ -69,7 +103,7 @@ end
 local C = G.start()
 local function text() return C.NextStep().text end
 eq(text(), "Make a plan", "starts with a plan")
-G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+G.learn()
 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
 C.SetBudget(500000) C.Run()
 eq(#C.Lines(), 1, "only the learned recipe is planned")
@@ -116,7 +150,7 @@ eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad
 -- a recipe with a long cooldown is planned once, whatever the market could take
 G.market[1] = { { 100, 5000 } } G.bag = {}
 GetSpellBaseCooldown = function() return 345600000 end
-G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+G.learn()
 C.SetBudget(100000) C.MakePlan() eq(C.Lines()[1].left, 1, "cooldown recipe planned once")
 C.Skip(C.Lines()[1], true) C.MakePlan() eq(#C.Lines(), 0, "never suggest is respected")
 dofile("tests/steps.lua")

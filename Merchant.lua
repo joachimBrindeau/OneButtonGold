@@ -3,18 +3,36 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
-local function buy(slot, id, want, line)
-  local net = 0 -- goods that left the bags must come back before new ones count as bought
+local ANSWER = 10 -- seconds the goods get to reach the bags
+local buying -- when we last ordered, until the goods arrive
+
+-- resale: the line these goods are for, nil for materials.
+local function buy(slot, id, want, resale)
+  local net, due = 0, want -- goods that left the bags must come back before new ones count as bought
+  buying = time()
   ns.Watch(id, function(change)
     net = net + change
     if net <= 0 then return end
-    if line then line.left, line.toPost = math.max(0, line.left - net), line.toPost + net end
+    due = due - net
+    if due <= 0 then buying = nil end
+    if resale then
+      -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
+      local line
+      for _, l in ipairs(ns.Lines()) do if l.kind == "vendor" and l.output == id then line = l end end
+      if not line then
+        line, resale.left, resale.toPost, resale.profit = resale, 0, 0, 0
+        table.insert(ns.Lines(), line)
+      end
+      line.left, line.toPost = math.max(0, line.left - net), line.toPost + net
+    end
     net = 0
   end)
   BuyMerchantItem(slot, want)
+  C_Timer.NewTicker(ANSWER, ns.Refresh, 1) -- a refused purchase brings no event
 end
 
 function M.Step()
+  if buying and time() - buying < ANSWER then return { phase = "buy", text = "Buying...", wait = true } end
   local slippage = ns.Planner.SLIPPAGE
   local best
   local short = {}

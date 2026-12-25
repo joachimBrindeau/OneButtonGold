@@ -17,9 +17,13 @@ local function readMail(i)
     if not subject or not subject:find(EXPIRED, 1, true) then return end
     kind = "expired"
   end
-  local _, id, _, attached = GetInboxItem(i, 1)
+  local id, attached = nil, 0
+  for slot = 1, ATTACHMENTS_MAX_RECEIVE do
+    local _, other, _, n = GetInboxItem(i, slot)
+    if other and other == (id or other) then id, attached = other, attached + n end
+  end
   return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash,
-    count = math.max(1, kind == "seller" and sold or attached or 1) }
+    count = math.max(1, kind == "seller" and sold or attached) }
 end
 
 local function nextMail()
@@ -30,11 +34,13 @@ local function nextMail()
 end
 
 -- How many mails like this one are in the inbox. Its size alone says little: new mail can arrive meanwhile.
+-- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
 local function alike(m)
   local n = 0
   for i = 1, GetInboxNumItems() do
     local o = readMail(i)
-    if o and o.kind == m.kind and o.id == m.id and o.item == m.item and o.count == m.count and o.cash == m.cash then n = n + 1 end
+    if o and o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
+      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count) then n = n + 1 end
   end
   return n
 end

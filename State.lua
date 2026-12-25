@@ -9,13 +9,16 @@ function ns.Name(id) return C_Item.GetItemNameByID(id) or ("item " .. id) end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
+function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - C_Item.GetItemCount(id, false, false, false, false) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id)
   local n = ns.Bags(id)
   for _, l in ipairs(ns.Lines()) do if l.output == id then n = n - l.toPost end end
   return math.max(0, n)
 end
-function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) end
+-- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
+function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(id) end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)
   local n = (ns.char.mail[id] or 0) + qty
