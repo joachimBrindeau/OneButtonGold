@@ -5,7 +5,8 @@ ns.Auction = A
 
 local ANSWER = 10 -- seconds the server gets to answer a purchase or a post
 local live -- current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
-local purchase -- commodity purchase waiting for a price or a confirmation: { id, qty, limit, sent, total, confirmed }
+local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
+local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 local posting -- when we last asked to post, until the goods leave the bags
 
 -- The plan changed: drop a quote nobody confirmed. A confirmed purchase is already paid for.
@@ -100,14 +101,27 @@ end
 ---------------------------------------------------------------- buying
 
 local function purchaseStep()
+  if purchase.confirmed then
+    return { phase = "buy", text = ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)), wait = true }
+  end
   if not purchase.total then return { phase = "buy", text = "Getting final price...", wait = true } end
   return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
-    wait = purchase.confirmed, run = function()
-      purchase.confirmed, purchase.sent, ns.char.boughtAt = true, time(), time()
-      ns.Await(purchase.id, purchase.qty) -- now, because the answer can be lost when the Auction House closes
-      C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
-    end }
+    run = function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end }
 end
+
+-- These run after every purchase: ours, and those made by hand in another window.
+hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function()
+  unanswered = unanswered + 1
+  if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
+end)
+hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
+  if not ns.char then return end
+  unanswered = unanswered + 1
+  purchase = { id = id, qty = qty, sent = time(), confirmed = true }
+  ns.char.boughtAt = time()
+  ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
+  ns.Refresh()
+end)
 
 local function buyStep()
   local P = ns.Planner
@@ -129,9 +143,11 @@ local function buyStep()
         return buyStep()
       end
       if total > GetMoney() then return { phase = "buy", text = "Not enough gold for " .. ns.Name(s.id), wait = true } end
+      -- A late answer would be taken for the price of this purchase.
+      if unanswered > 0 then return { phase = "buy", text = "No answer yet. Reopen the Auction House to buy", wait = true } end
       return { phase = "buy", text = ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), run = function()
-        live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
         C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
+        live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
       end }
     end
   end
@@ -150,13 +166,13 @@ end
 ---------------------------------------------------------------- events
 
 ns.On("AUCTION_HOUSE_SHOW", function()
-  live, purchase, posting = nil, nil, nil
+  live, purchase, posting, unanswered = nil, nil, nil, 0
   for _, l in ipairs(ns.Lines()) do l.held = nil end
   ns.Opened("ah", AuctionHouseFrame)
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
-  live, purchase, posting = nil, nil, nil
+  live, purchase, posting, unanswered = nil, nil, nil, 0
   ns.Closed("ah")
 end)
 
@@ -184,8 +200,11 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   ns.Refresh()
 end)
 
+local function answered() unanswered = math.max(0, unanswered - 1) end
+
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
-  if not purchase or purchase.confirmed then return end
+  answered()
+  if not purchase or purchase.confirmed then return ns.Refresh() end
   if total > purchase.limit then
     A.Reset()
     ns.Say("The price just went up, so I cancelled that purchase.")
@@ -196,8 +215,10 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
 end)
 
 local function purchaseFailed()
-  if not purchase then return end
-  if purchase.confirmed then ns.Await(purchase.id, -purchase.qty) end
+  answered()
+  if not purchase then return ns.Refresh() end
+  -- When it may be about another purchase, keep waiting: that is better than buying twice.
+  if purchase.confirmed and unanswered == 0 then ns.Await(purchase.id, -purchase.qty) end
   purchase = nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
@@ -206,8 +227,23 @@ ns.On("COMMODITY_PRICE_UNAVAILABLE", purchaseFailed)
 ns.On("COMMODITY_PURCHASE_FAILED", purchaseFailed)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
-  if not purchase or not purchase.confirmed then return end
+  answered()
+  if not purchase or not purchase.confirmed then return ns.Refresh() end
   purchase = nil
+  ns.Refresh()
+end)
+
+-- Items sold one by one, only ever bought by hand. A bid is not a purchase, so wait until it completes.
+local buyouts = {} -- auction -> item
+hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction)
+  local info = C_AuctionHouse.GetAuctionInfoByID(auction) -- nil when already sold
+  buyouts[auction] = info and info.itemKey.itemID
+end)
+ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
+  local id = buyouts[auction]
+  if not id then return end
+  buyouts[auction], ns.char.boughtAt = nil, time()
+  ns.Await(id, 1)
   ns.Refresh()
 end)
 

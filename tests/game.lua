@@ -149,6 +149,7 @@ local function world()
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
   G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
+  G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
   NextGoldDB, NextGoldCharDB, GetSpellBaseCooldown = nil, nil, nil
 
@@ -188,6 +189,15 @@ end
 
 -- Recipe 77 makes Item3 from two Item1 and one Item2. Recipe 78 is not learned.
 local function professions()
+  local spells = { [2259] = "Alchemy", [2018] = "Blacksmithing", [7411] = "Enchanting", [4036] = "Engineering", [2108] = "Leatherworking",
+    [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting" }
+  C_Spell = { GetSpellName = function(id) return spells[id] end }
+  GetProfessions = function()
+    local t = {}
+    for i, p in ipairs(G.professions) do t[i] = p and i or nil end
+    return unpack(t, 1, #G.professions)
+  end
+  GetProfessionInfo = function(i) return G.professions[i], 1, 300, 300 end
   C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
@@ -222,6 +232,10 @@ local function merchant()
 end
 
 local function auctionHouse()
+  hooksecurefunc = function(t, name, hook)
+    local original = t[name]
+    t[name] = function(...) local result = original(...) hook(...) return result end
+  end
   AuctionHouseFrame = G.frame()
   local function cache(how) -- must be given exactly what was posted
     return { CachePendingPost = function(_, l, duration, n, a, b)
@@ -251,6 +265,7 @@ local function auctionHouse()
       local m = G.market[k.itemID][i]
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
+    PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
     StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
     CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
     ConfirmCommoditiesPurchase = function(id, n)
@@ -294,7 +309,7 @@ function G.start(window) G.new() return G.login(window) end
 
 -- Loads the addon and logs in. A second call is a /reload: only the saved variables remain.
 function G.login(window)
-  frames() G.tickers = {}
+  frames() auctionHouse() G.tickers = {}
   local ns = G.load({}, function(f) return window or f ~= "UI.lua" end)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
