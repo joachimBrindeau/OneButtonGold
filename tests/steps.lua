@@ -554,8 +554,10 @@ do
   eq(step.text, "Open Mining", "nothing usable in Tailoring, not asked again") eq(step.spell, "Smelting", "Mining opens with Smelting")
   for _, view in ipairs({ "linked", "guild", "npc" }) do G.viewing = view G.learn("Mining") G.viewing = nil eq(text(), "Open Mining", view .. " window is not ours") end
   G.learn("Mining") eq(text(), "Make a plan", "gathering is never offered")
+  G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "nor asked again after the next login")
+  C = G.start() G.professions = { false, "Mining", false } eq(text(), "Open Mining", "between empty slots")
 
-  G.learned = { [77] = true } G.learn("Mining") NextGoldCharDB.read = nil G.fire("PLAYER_LOGIN") -- saved by an older version
+  C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read = nil G.fire("PLAYER_LOGIN") -- saved by an older version
   eq(NextGoldCharDB.read.Mining, true, "its recipes are saved") eq(text(), "Open Tailoring", "no recipes saved")
 
   C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()

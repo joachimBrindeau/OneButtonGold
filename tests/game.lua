@@ -190,14 +190,14 @@ end
 -- Recipe 77 makes Item3 from two Item1 and one Item2. Recipe 78 is not learned.
 local function professions()
   local spells = { [2259] = "Alchemy", [2018] = "Blacksmithing", [7411] = "Enchanting", [4036] = "Engineering", [2108] = "Leatherworking",
-    [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting" }
+    [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting", [2366] = "Herbalism" }
   C_Spell = { GetSpellName = function(id) return spells[id] end }
   GetProfessions = function()
     local t = {}
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end
     return unpack(t, 1, #G.professions)
   end
-  GetProfessionInfo = function(i) return G.professions[i], 1, 300, 300 end
+  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300 end
   C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
