@@ -1,0 +1,97 @@
+# Improvements: cost, return and reliability
+
+Goal: the most gold per click, with the least risk, in very little code.
+Every item must pass this test: it changes a decision, it can be tested, and it adds no setting.
+
+Status: **doing** (assigned), **next** (accepted, in this order), **test** (only if real data supports it), **no** (rejected, with the reason).
+
+## 1. Cost of making something
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 1 | Count every vendor click once, wait for the goods | A fast second click orders and pays twice | doing |
+| 2 | Keep vendor goods that arrive after a new plan | Paid goods are not counted or posted | doing |
+| 3 | Require a profit at the material's usual price too | Replay: crafts still profitable at the next scan rose from 93.9% to 96.8% (early days) and 95.7% to 96.5% (late days) | doing |
+| 4 | Make a material when that is cheaper than buying it, across all professions | Finds profits a single recipe hides | doing |
+| 5 | Check all materials of a craft before buying the first one | One missing material strands the others already paid for | next |
+| 6 | Respect limited vendor stock for materials | The planner treats vendor materials as unlimited, even when we saw a stock of 3 | next |
+| 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | next |
+| 8 | Remember what was really paid per item | Cost, floor price and profit use the planned price today | next |
+| 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
+| 10 | Include the auction deposit | It is lost each time goods expire | next |
+| 11 | Choose the best use when two crafts need the same scarce material | Today the higher total gain wins, not the higher gain per unit of the scarce material | test |
+| 12 | Average yield for recipes with a variable output | We use the minimum, which is safe but may hide good crafts | test |
+
+## 2. Selling price
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 13 | Use the lower of today's price and the 25th percentile, with 5+ days of history | Protects against price spikes | done |
+| 14 | Never post below cost, ignore a few cheap units, cap lone absurd listings | Protects each post | done |
+| 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount | next |
+| 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof | next |
+| 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | next |
+| 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | next |
+| 19 | Skip a listing wall just above our cost | Hundreds of units at a thin margin will not sell soon | test |
+| 20 | Weekday price patterns | Needs months of data, we have 21 scan days | no, for now |
+
+## 3. Quantity and speed of sale
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | next, high |
+| 22 | Cap the target built from past sales, and let old sales fade | It is twice all sales ever, with no limit, even if the item now expires | next, high |
+| 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | next |
+| 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again | next, after 15 |
+| 25 | Start small on unproven products, grow after sales | The first batch buys information cheaply | done (2% of listings) |
+| 26 | Raise the share of listings above 2% | Looks better in the replay, but listings do not prove demand | no |
+
+## 4. Budget and risk
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 27 | At most 34% of the budget in one product, 12 products | Limits one bad guess | done |
+| 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | next, with 21 |
+| 29 | Group products that share one main material | Five crafts from one cloth are one bet | test |
+| 30 | Stop suggesting a product after repeated losses | The skip list is manual today | next, with 23 |
+| 31 | Filters on price swings, minimum listings, or quantity divided by swing | Replay: no steady gain in both periods | no |
+
+## 5. Trustworthy data
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 32 | Count purchases made by hand at the Auction House | Otherwise we suggest buying them again | doing |
+| 33 | Count every attachment of a purchase mail | Goods could stay "on their way" for ever | doing |
+| 34 | Ignore a late price answer that belongs to an older request | The game event does not name the item | doing |
+| 35 | Use materials that are in the bank | Stops needless purchases | doing |
+| 36 | Ask for a new scan before planning when prices are old | The plan is only as good as the scan | next |
+| 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | next, high |
+| 38 | Key sales by item, not by name | Two items can share a name | next |
+| 39 | Say so when Auctionator's data has changed shape | A clear message instead of a Lua error | next |
+
+## 6. Finding more profit
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 40 | Read every profession from the main button | Recipes we never saw cannot be planned | doing (button built) |
+| 41 | Vendor to auction flips | Already planned beside crafts | done |
+| 42 | Auction to vendor flips: listings below the vendor's buying price | No market risk at all | next |
+| 43 | Disenchant when the materials sell for more | Auctionator already has a value for it. Results are random, so only in batches | test |
+| 44 | Resell underpriced auctions | Ties up gold on a guess about the price | test |
+| 45 | Profitable recipes you could still learn | Shows the payback time of a recipe | test |
+| 46 | Recipes known by your other characters | Needs mail between characters, so more steps | test |
+
+## 7. Smooth use
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 47 | Progress per material: in bags, in mail, to buy | Shows that every purchase is counted | doing |
+| 48 | Order the steps to save trips | One visit to the vendor, one to the Auction House | next |
+| 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | next, after 8 and 15 |
+| 50 | One line on why a product was chosen, in its tooltip | Trust needs a reason | next |
+
+## How we know it works
+
+1. Replay every pricing rule on recorded scans, with early and late days compared separately.
+2. One failing test before each fix.
+3. Compare planned profit with real profit from the mail. Until that exists, every profit shown is an estimate.
