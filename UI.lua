@@ -1,0 +1,182 @@
+-- One window, one plan, one button. Built only from Blizzard templates.
+local _, ns = ...
+local C = ns.Core
+local UI = {}
+ns.UI = UI
+
+local frame, open = nil, {}
+
+local function tooltip(row)
+  local d = row.data
+  if not d.id then return end
+  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+  GameTooltip:SetItemByID(d.id)
+  local l = d.line
+  if l then
+    local function add(label, copper) GameTooltip:AddDoubleLine(label, C.Money(copper), nil, nil, nil, 1, 1, 1) end
+    GameTooltip:AddLine(" ")
+    add("Costs you", l.unitCost)
+    add("Planned at", l.price)
+    add("Usual price", l.usual)
+    GameTooltip:AddLine(("From %d days of listings, not sales."):format(l.days), 0.6, 0.6, 0.6, true)
+    if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
+    GameTooltip:AddLine("Right-click to skip", 0, 1, 0)
+  end
+  GameTooltip:Show()
+end
+
+local function clicked(row, button)
+  local d = row.data
+  if d.phase then
+    open[d.phase] = not open[d.phase]
+    UI.Refresh()
+  elseif button == "RightButton" and d.line then
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+      menu:CreateTitle(C.Name(d.id))
+      menu:CreateButton("Skip this time", function() C.Skip(d.line) end)
+      menu:CreateButton("Never suggest", function() C.Skip(d.line, true) end)
+    end)
+  end
+end
+
+local function fill(row, d)
+  if not row.left then
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(16, 16)
+    row.left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.right = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.right:SetPoint("RIGHT", -6, 0)
+    row.left:SetJustifyH("LEFT")
+    row.left:SetWordWrap(false)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", clicked)
+    row:SetScript("OnEnter", tooltip)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+  end
+  row.data = d
+  row.icon:ClearAllPoints()
+  row.icon:SetPoint("LEFT", d.phase and 4 or 20, 0)
+  row.left:ClearAllPoints()
+  row.left:SetPoint("LEFT", d.phase and 24 or 42, 0)
+  row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+  row.icon:SetTexture(d.id and C_Item.GetItemIconByID(d.id)
+    or open[d.phase] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+  row.left:SetFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
+  row.left:SetText(d.text)
+  row.right:SetText(d.note or "")
+end
+
+function UI.Refresh()
+  if not frame or not frame:IsShown() then return end
+  local step, rows = C.NextStep(), {}
+  for _, p in ipairs(C.Phases()) do
+    local n = #p.items
+    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == step.phase, empty = n == 0,
+      note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
+    if open[p.key] then
+      for _, i in ipairs(p.items) do
+        rows[#rows + 1] = { id = i.id, line = i.line, text = C.Name(i.id), note = "x" .. i.qty }
+      end
+    end
+  end
+  frame.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+  frame.go:SetText(step.text)
+  frame.go:SetEnabled(not step.wait)
+  local plan, age = C.PlanInfo(), C.ScanAge()
+  frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. C.Money(plan.profit) or "")
+  frame.age:SetText(not age and "Scan with Auctionator first"
+    or (age > 86400 and "|cffff5050" or "|cff999999") .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r")
+  if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
+end
+
+local function saveBudget()
+  C.SetBudget(frame.budget:GetNumber() * 10000)
+  frame.budget:ClearFocus()
+end
+
+local function text(font, ...)
+  local s = frame:CreateFontString(nil, "ARTWORK", font)
+  s:SetPoint(...)
+  return s
+end
+
+function UI.Create()
+  frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate")
+  frame:Hide()
+  frame:SetSize(338, 330)
+  frame:SetPoint("CENTER")
+  frame:SetFrameStrata("HIGH")
+  frame:SetClampedToScreen(true)
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+  frame:SetTitle("Next Gold")
+  ButtonFrameTemplate_HidePortrait(frame)
+  if frame.Inset then frame.Inset:Hide() end
+  tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
+
+  local label = text("GameFontNormal", "TOPLEFT", 16, -36)
+  label:SetText("Invest")
+  frame.budget = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+  frame.budget:SetSize(48, 20)
+  frame.budget:SetPoint("LEFT", label, "RIGHT", 10, 0)
+  frame.budget:SetAutoFocus(false)
+  frame.budget:SetNumeric(true)
+  frame.budget:SetMaxLetters(6)
+  frame.budget:SetScript("OnEnterPressed", function() saveBudget() C.MakePlan() end)
+  frame.budget:SetScript("OnEscapePressed", function(box) box:ClearFocus() UI.Refresh() end)
+  text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText("gold")
+  local plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  plan:SetSize(60, 22)
+  plan:SetPoint("TOPRIGHT", -12, -31)
+  plan:SetText("Plan")
+  plan:SetScript("OnClick", function()
+    if frame.budget:HasFocus() then saveBudget() end
+    C.MakePlan()
+  end)
+
+  frame.list = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
+  frame.list:SetPoint("TOPLEFT", 12, -66)
+  frame.list:SetPoint("BOTTOMRIGHT", -28, 72)
+  local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", frame.list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", frame.list, "BOTTOMRIGHT", 6, 0)
+  local view = CreateScrollBoxListLinearView()
+  view:SetElementExtent(22)
+  view:SetElementInitializer("Button", fill)
+  ScrollUtil.InitScrollBoxListWithScrollBar(frame.list, bar, view)
+
+  frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
+  frame.age = text("GameFontHighlightSmall", "BOTTOMRIGHT", -14, 50)
+  frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.go:SetPoint("BOTTOMLEFT", 10, 8)
+  frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
+  frame.go:SetHeight(32)
+  frame.go:SetScript("OnClick", C.Run)
+  frame:SetScript("OnShow", UI.Refresh)
+end
+
+-- Beside Blizzard's window. Opens by itself only when a plan has something to do there.
+function UI.Dock(host)
+  if not frame then return end
+  if host and not frame:IsShown() and #C.Lines() > 0 and C.NextStep().phase ~= "plan" and not C.NextStep().wait then frame:Show() end
+  if host and frame:IsShown() and frame.host ~= host then
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 8, 0)
+    frame.host = host
+  end
+  UI.Refresh()
+end
+
+function NextGold_Toggle() frame:SetShown(not frame:IsShown()) end
+function NextGold_Next()
+  if frame:IsShown() then C.Run() else frame:Show() end
+end
+
+BINDING_NAME_NEXTGOLD_TOGGLE = "Next Gold: open or close"
+BINDING_NAME_NEXTGOLD_NEXT = "Next Gold: do the next step"
+SLASH_NEXTGOLD1, SLASH_NEXTGOLD2 = "/gold", "/nextgold"
+SlashCmdList.NEXTGOLD = NextGold_Toggle

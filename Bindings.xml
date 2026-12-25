@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="NEXTGOLD_TOGGLE" category="ADDONS">
+		NextGold_Toggle()
+	</Binding>
+	<Binding name="NEXTGOLD_NEXT" category="ADDONS">
+		NextGold_Next()
+	</Binding>
+</Bindings>
