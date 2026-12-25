@@ -22,11 +22,11 @@ function P.History(lows)
   return lows[floor(0.25 * (#lows - 1)) + 1], lows[floor(0.5 * (#lows - 1)) + 1]
 end
 
--- How many of a product to have on sale: small until our own sales prove demand.
+-- How many of a product to have on sale: small until our own sales prove demand, and never more than 200.
 function P.Target(listed, sold, expired)
   local target = max(1, min(200, floor(listed * 0.02)))
   if expired > sold then target = max(1, floor(target / 2)) end
-  return max(target, sold * 2)
+  return max(target, min(200, floor(sold * 2 - expired)))
 end
 
 local costOf
@@ -34,9 +34,11 @@ local costOf
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
 local function cheapest(id, env, busy, depth)
-  local vendor, ah, best = env.vendor(id), env.price(id), nil
-  if vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = huge } end
-  if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor) then
+  local vendor, stock = env.vendor(id)
+  local ah, best = env.price(id), nil
+  if vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
+  -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
+  if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor or stock and not busy[id]) then
     best = { unit = ah.now, safe = max(ah.now, ah.median), source = "ah", supply = floor(ah.listed * P.SUPPLY_SHARE) }
   end
   if depth == 0 or busy[id] then return best end
@@ -167,7 +169,7 @@ local function addParts(lines, parts)
 end
 
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
--- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper | nil,
+-- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: every known recipe, to make materials with,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, skip = { [key] = true }
 function P.Plan(opps, env, budget)

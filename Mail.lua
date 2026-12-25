@@ -51,10 +51,8 @@ local function applyMail(m)
     return
   end
   if not m.item then return end
-  local s = ns.db.sales[m.item] or { sold = 0, expired = 0 }
-  ns.db.sales[m.item] = s
-  if m.kind == "seller" then s.sold = s.sold + m.count return end
-  s.expired = s.expired + m.count
+  if m.kind == "seller" then return ns.Sources.AddSales(m.item, m.count, 0) end
+  ns.Sources.AddSales(m.item, 0, m.count)
   for _, l in ipairs(ns.Lines()) do
     if l.output == m.id then l.toPost, l.held = l.toPost + m.count, nil end
   end

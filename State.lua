@@ -54,6 +54,7 @@ ns.On("PLAYER_LOGIN", function()
   db.single = db.single or {} -- materials that are not sold in bulk
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
   char.read = char.read or {} -- professions we have seen open
+  char.listed = char.listed or {} -- units in our running auctions, by item
   for _, r in pairs(char.recipes) do char.read[r.prof] = true end
   ns.db, ns.char = db, char
   if ns.UI then ns.UI.Create() end

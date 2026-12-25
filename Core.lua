@@ -12,7 +12,8 @@ function C.SetBudget(copper) ns.char.budget = copper end
 function C.MakePlan()
   local cache = {}
   local plan = P.Plan(ns.Sources.Opportunities(), {
-    recipes = ns.char.recipes, skip = ns.db.never, sales = ns.Sources.Sales, have = ns.Bags, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
+    recipes = ns.char.recipes, skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
+    have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
     price = function(id)
       if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
       return cache[id] or nil

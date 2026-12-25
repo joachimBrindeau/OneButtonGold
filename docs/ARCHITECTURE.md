@@ -46,6 +46,7 @@ Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Ru
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
+`ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
 Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
 

@@ -20,14 +20,25 @@ end
 
 function S.VendorPrice(id)
   local seen = ns.db.vendor[id]
-  if seen then return seen.price end
+  if seen and seen.stock == 0 then return end -- sold out
+  if seen then return seen.price, seen.stock end
   return Auctionator.API.v1.GetVendorPriceByItemID(CALLER, id)
 end
 
-function S.Sales(id)
-  local s = ns.db.sales[ns.Name(id)]
-  if s then return s.sold, s.expired end
-  return 0, 0
+local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
+
+-- What we sold and what expired, by name: the mail of a sale does not tell the item ID.
+function S.Sales(name)
+  local s = ns.db.sales[name]
+  if not s then return 0, 0 end
+  s.at = s.at or time() -- saved before sales faded
+  local fade = 0.5 ^ ((time() - s.at) / HALF_LIFE)
+  return s.sold * fade, s.expired * fade
+end
+
+function S.AddSales(name, sold, expired)
+  local s, e = S.Sales(name)
+  ns.db.sales[name] = { sold = s + sold, expired = e + expired, at = time() }
 end
 
 -- Bind on pickup goods cannot be sold. Unknown items are requested and used next time.
