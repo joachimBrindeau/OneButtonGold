@@ -41,7 +41,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
       -- Parts are not posted. P.Parts counts them from the bags.
-      if not l.part then l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+      if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
       return ns.Refresh()
     end
   end
