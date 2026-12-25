@@ -50,6 +50,28 @@ function S.OpenProfession()
   return info and info.professionName
 end
 
+-- The spells of all crafting professions. Gathering ones are left out: they make nothing to sell.
+local MINING, SMELTING = 2575, 2656
+local CRAFTS = { 2259, 2018, 7411, 4036, 2108, 3908, 2550, 3273, MINING }
+
+-- The spell that opens a profession has its name, except that Mining opens with Smelting.
+function S.OpeningSpell(prof)
+  return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
+end
+
+-- A crafting profession of this character that was never open, so its recipes are unknown.
+function S.UnreadProfession()
+  local has = {}
+  for i = 1, select("#", GetProfessions()) do
+    local index = select(i, GetProfessions()) -- nil for an empty slot
+    if index then has[GetProfessionInfo(index) or ""] = true end
+  end
+  for _, spell in ipairs(CRAFTS) do
+    local prof = C_Spell.GetSpellName(spell)
+    if prof and has[prof] and not ns.char.read[prof] then return prof end
+  end
+end
+
 local function readRecipe(id, prof)
   local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
   if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
@@ -75,6 +97,7 @@ end
 local function scanRecipes()
   local prof = S.OpenProfession()
   if not prof then return end
+  ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
   local found = {}
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)

@@ -45,6 +45,11 @@ end
 
 ---------------------------------------------------------------- next step
 
+-- The window lets the player cast the spell: addon code may not open a profession.
+local function openProfession(prof)
+  return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof), wait = true }
+end
+
 -- Nothing to do right here: say where to go.
 local function directions()
   local function go(phase, text) return { phase = phase, text = text, wait = true } end
@@ -54,7 +59,7 @@ local function directions()
   end
   if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox") end
   for _, line in ipairs(ns.Lines()) do
-    if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return go("craft", "Open " .. line.prof) end
+    if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
   end
   for _, s in ipairs(P.Shortages(ns.Lines(), function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
@@ -72,6 +77,8 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post") end
   end
+  local unread = ns.Sources.UnreadProfession()
+  if unread then return openProfession(unread) end
 end
 
 function C.NextStep()

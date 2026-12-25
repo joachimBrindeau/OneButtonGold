@@ -43,7 +43,8 @@ Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = t
 ## Core.lua: `ns.Core`, the plan and the next step
 Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Run, Phases`.
 `Phases()` items are `{ id, qty, line }`. Buy items also have `bags` and `mail`, what is already there.
-Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
+A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
+Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
 
 ## Rules
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
