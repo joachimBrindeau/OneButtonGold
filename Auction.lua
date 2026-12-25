@@ -49,7 +49,12 @@ end
 local function post(line, loc, qty, unit)
   live, posting = nil, time()
   ns.Watch(line.output, function(change)
-    if change < 0 then line.toPost, posting = math.max(0, line.toPost + change), nil end
+    if change >= 0 then return end
+    posting = nil
+    -- By item, not by line: a new plan may have replaced the line meanwhile.
+    for _, l in ipairs(ns.Lines()) do
+      if l.output == line.output then l.toPost = math.max(0, l.toPost + change) end
+    end
   end)
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then

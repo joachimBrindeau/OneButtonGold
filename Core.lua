@@ -29,7 +29,6 @@ function C.MakePlan()
   end
   ns.char.plan = plan
   ns.Auction.Reset()
-  ns.Watch(nil)
   if #plan.lines == 0 then
     ns.Say(next(ns.char.recipes) and "Nothing is safe enough at these prices. I need 5 days of price history per item."
       or "Open each of your professions once so I can learn your recipes.")
@@ -49,20 +48,21 @@ end
 -- Nothing to do right here: say where to go.
 local function directions()
   local function go(phase, text) return { phase = phase, text = text, wait = true } end
-  local function seller(id) return ns.db.vendor[id] and ns.db.vendor[id].who or "a vendor" end
+  local function buy(id, qty)
+    local seen = ns.db.vendor[id]
+    return go("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), seen and seen.who or "a vendor"))
+  end
   if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox") end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return go("craft", "Open " .. line.prof) end
   end
   local ah
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
-    if s.source == "vendor" then return go("buy", ("Buy %d %s from %s"):format(s.qty, ns.Name(s.id), seller(s.id))) end
+    if s.source == "vendor" then return buy(s.id, s.qty) end
     ah = true
   end
   for _, line in ipairs(ns.Lines()) do
-    if line.kind == "vendor" and line.left > 0 then
-      return go("buy", ("Buy %d %s from %s"):format(line.left, ns.Name(line.output), seller(line.output)))
-    end
+    if line.kind == "vendor" and line.left > 0 then return buy(line.output, line.left) end
   end
   if ah then return go("buy", "Go to the Auction House to buy") end
   for _, line in ipairs(ns.Lines()) do

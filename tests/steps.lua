@@ -108,6 +108,11 @@ G.asks = true G.fire("AUCTION_HOUSE_SHOW") lookUp(5) C.Run()
 G.add(5, 10) G.add(5, -100)
 eq(line().toPost, 0, "all 100 were posted")
 
+bought() -- a new plan while a post is on its way
+G.asks = true G.fire("AUCTION_HOUSE_SHOW") lookUp(5) C.Run()
+C.MakePlan() G.add(5, -100)
+for _, l in ipairs(C.Lines()) do eq(l.toPost, 0, "a new plan does not forget the post") end
+
 bought() -- a second click while the first post is on its way
 G.asks = true G.fire("AUCTION_HOUSE_SHOW") lookUp(5) C.Run()
 has(text(), "Posting...") C.Run() eq(#G.posted, 1, "posted once")
