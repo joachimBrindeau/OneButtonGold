@@ -7,16 +7,24 @@ local ANSWER = 10 -- seconds the server gets to answer a purchase or a post
 local live -- current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
+local checked = {} -- plan lines and materials whose price was checked before the first purchase
+local checkingSince -- when we started to wait for the price of a product
 local posting -- when we last asked to post, until the goods leave the bags
 local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
 
--- The plan changed: drop a quote nobody confirmed. A confirmed purchase is already paid for.
-function A.Reset()
+-- Drop a quote nobody confirmed. A confirmed purchase is already paid for.
+local function dropQuote()
   live = nil
   if purchase and not purchase.confirmed then
     C_AuctionHouse.CancelCommoditiesPurchase()
     purchase = nil
   end
+end
+
+-- The plan changed.
+function A.Reset()
+  checked, checkingSince = {}, nil
+  dropQuote()
 end
 
 ---------------------------------------------------------------- lookup
@@ -70,13 +78,13 @@ end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
 -- Nil when too many are listed below it.
-local function matchPrice(line)
+local function matchPrice(line, qty)
   local floor, below, listed, lowest = ns.Planner.Floor(line), 0, 0, nil
   for _, t in ipairs(live.tiers) do
     listed = listed + t.qty
     if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
   end
-  if below >= 0.05 * math.max(line.toPost, listed) then return end
+  if below >= 0.05 * math.max(qty, listed) then return end
   -- Do not follow a lone absurd listing.
   local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
   if unit >= floor then return unit end
@@ -90,7 +98,7 @@ local function postStep()
     if qty > 0 then
       local checking = lookup("post", C_AuctionHouse.GetItemKeyFromItem(loc))
       if checking then return checking end
-      local unit = matchPrice(line)
+      local unit = matchPrice(line, line.toPost)
       if unit then
         return { phase = "post", text = ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
           run = function() post(line, loc, qty, unit) end }
@@ -109,7 +117,10 @@ local function purchaseStep()
   end
   if not purchase.total then return { phase = "buy", text = "Getting final price...", wait = true } end
   return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
-    run = function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end }
+    run = function()
+      ns.char.plan.bought = true
+      C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
+    end }
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
@@ -126,40 +137,99 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   ns.Refresh()
 end)
 
-local function buyStep()
+-- What the listings offer of a material within our price limit: limit, quantity, total price.
+local function offer(s)
+  local limit, qty, total = math.floor(s.unit * ns.Planner.SLIPPAGE), 0, 0
+  for _, tier in ipairs(live.commodity and live.tiers or {}) do
+    if tier.price > limit or qty >= s.qty then break end
+    local take = math.min(tier.qty, s.qty - qty)
+    qty, total = qty + take, total + take * tier.price
+  end
+  return limit, qty, total
+end
+
+-- Plan only what we can make with this many more of a material.
+local function shrink(s, qty)
+  local why = " is no longer cheap enough, so I shrank the plan."
+  if not live.commodity then
+    ns.db.single[s.id] = true
+    why = " is sold one by one, which I cannot buy, so I shrank the plan."
+  elseif qty > 0 then
+    why = (": only %d are cheap enough, so I shrank the plan."):format(qty)
+  end
+  ns.Say(ns.Name(s.id) .. why)
+  ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
+end
+
+local function shortages()
+  ns.Planner.Parts(ns.Lines(), ns.Incoming)
+  local out = {}
+  for _, s in ipairs(ns.Planner.Shortages(ns.Lines(), ns.Incoming)) do if s.source == "ah" then out[#out + 1] = s end end
+  return out
+end
+
+-- Before the first purchase: does each product still sell for enough, and can we get all its materials?
+-- Not after it: giving up then would strand what is already paid for. Nil when all is checked.
+local function checkStep()
+  if ns.char.plan.bought then return end
   local P = ns.Planner
-  for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
-    if s.source == "ah" then
-      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
-      if checking then return checking end
-      local limit, qty, total = math.floor(s.unit * P.SLIPPAGE), 0, 0
-      for _, tier in ipairs(live.commodity and live.tiers or {}) do
-        if tier.price > limit or qty >= s.qty then break end
-        local take = math.min(tier.qty, s.qty - qty)
-        qty, total = qty + take, total + take * tier.price
+  for _, l in ipairs(ns.Lines()) do
+    if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then
+      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(l.output))
+      checkingSince = checkingSince or time()
+      if checking and time() - checkingSince < ANSWER then return checking end
+      checked[l], checkingSince = true, nil
+      local price = not checking and matchPrice(l, l.left * l.yield)
+      if checking then
+        ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
+      elseif not price or price * (1 - P.AH_CUT) < l.unitCost * P.SLIPPAGE then
+        l.left = 0
+        ns.Say(ns.Name(l.output) .. " now sells for too little, so I took it off the plan.")
       end
-      if qty == 0 then
-        if not live.commodity then ns.db.single[s.id] = true end
-        ns.Say(ns.Name(s.id) .. (live.commodity and " is no longer cheap enough, so I shrank the plan."
-          or " is sold one by one, which I cannot buy, so I shrank the plan."))
-        P.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
-        return buyStep()
-      end
-      if total > GetMoney() then return { phase = "buy", text = "Not enough gold for " .. ns.Name(s.id), wait = true } end
-      -- A late answer would be taken for the price of this purchase.
-      if unanswered > 0 then return { phase = "buy", text = "No answer yet. Reopen the Auction House to buy", wait = true } end
-      return { phase = "buy", text = ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), run = function()
-        C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
-        live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
-      end }
     end
   end
+  local short = shortages()
+  for i = #short, 1, -1 do -- the first one last: we buy it next, from the same listings
+    local s = short[i]
+    if not checked[s.id] then
+      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
+      if checking then return checking end
+      checked[s.id] = true
+      local _, qty = offer(s)
+      if qty < s.qty then
+        shrink(s, qty)
+        return checkStep()
+      end
+    end
+  end
+end
+
+local function buyStep()
+  if not shortages()[1] then return end
+  local checking = checkStep()
+  if checking then return checking end
+  local s = shortages()[1] -- the check may have shrunk the plan
+  if not s then return end
+  checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
+  if checking then return checking end
+  local limit, qty, total = offer(s)
+  if qty == 0 then
+    shrink(s, 0)
+    return buyStep()
+  end
+  if total > GetMoney() then return { phase = "buy", text = "Not enough gold for " .. ns.Name(s.id), wait = true } end
+  -- A late answer would be taken for the price of this purchase.
+  if unanswered > 0 then return { phase = "buy", text = "No answer yet. Reopen the Auction House to buy", wait = true } end
+  return { phase = "buy", text = ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), run = function()
+    C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
+    live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
+  end }
 end
 
 function A.Step()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
   if purchase and (purchase.confirmed or not purchase.total) and time() - purchase.sent >= ANSWER then
-    A.Reset()
+    dropQuote()
     purchase = nil
   end
   if purchase then return purchaseStep() end
@@ -169,6 +239,7 @@ end
 ---------------------------------------------------------------- events
 
 ns.On("AUCTION_HOUSE_SHOW", function()
+  checked, checkingSince = {}, nil
   live, purchase, posting, unanswered, recount = nil, nil, nil, 0, "ask"
   for _, l in ipairs(ns.Lines()) do l.held = nil end
   ns.Opened("ah", AuctionHouseFrame)
@@ -209,7 +280,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
   if not purchase or purchase.confirmed then return ns.Refresh() end
   if total > purchase.limit then
-    A.Reset()
+    dropQuote()
     ns.Say("The price just went up, so I cancelled that purchase.")
   else
     purchase.total = total

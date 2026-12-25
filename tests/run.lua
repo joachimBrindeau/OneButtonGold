@@ -145,18 +145,34 @@ eq(#chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 1, 1 }, 2) }, pric
 p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [3] = sale(1000), [6] = sale(50) } })
 eq(find(p, 1, true).left, math.ceil(find(p, 3).left * 2 / 5), "five at a time") eq(find(p, 3).unitCost, 20, "a fifth of the ore each")
 
+p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(200) } })
+eq(find(p, 3).unitCost, 80, "one craft costs more than one item, but makes five")
+for listed, lines in pairs({ [300] = 0, [350] = 2 }) do -- one craft makes ten: six goods do not pay well enough for all of them, seven do
+  p = chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }, 10) }, prices = { [3] = sale(10000, listed), [6] = sale(50000) } })
+  eq(#p.lines, lines, listed .. " listed: goods pay for what is left over too")
+end
+
+-- parts follow what is still needed, and never grow
+local function none() return 0 end
+p = chain(nil, { recipes = three, prices = { [3] = sale(1000), [7] = sale(10) } })
+P.Parts(p.lines, function(id) return id == 1 and 1000 or 0 end) eq(p.lines[2].left, 0, "enough of the material") eq(p.lines[1].left, 0, "so nothing for it either")
+p = chain(90, { free = { [1] = 50 } }) P.Parts(p.lines, none) eq(find(p, 1, true).left, 350, "never more than planned, also when stock is gone")
+p = chain(90) P.Shrink(p.lines, 6, 10) P.Parts(p.lines, none) eq(find(p, 1, true).left, 10, "too little ore: it does not grow back")
+
 -- limits hold for the whole plan
 local two = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }), recipe(1, { 6, 1 }) }
 local function shared(w) w.recipes = w.recipes or two w.prices = w.prices or { [3] = sale(1000), [4] = sale(1000), [6] = sale(50, w.ore) } return chain(nil, w) end
 p = shared({ ore = 400 })
 local casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end
 eq(casts, 100, "a quarter of the ore, shared by both products")
+eq(#shared({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) } }).lines, 3, "one line for a part that two products need")
+eq(shared({ recipes = { recipe(3, { 6, 1 }, 1, 1), recipe(4, { 6, 1 }) }, prices = { [3] = sale(1100), [4] = sale(1000), [6] = sale(50) } }).lines[1].output, 4, "one craft of a better product does not come first")
 shared({ budget = 6000 }) shared({ budget = 1000 })
 local once = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }, 10, 1) }
 p = shared({ recipes = once }) eq(find(p, 1, true).left, 1, "a cooldown is used once")
 casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end eq(casts, 10, "by both products together")
 p = shared({ recipes = once, prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(1000), [6] = sale(50) } })
-assert(find(p, 1, true).left <= 1, "a cooldown once, also when the rest can be bought")
+assert(not find(p, 1, true) or find(p, 1, true).left <= 1, "a cooldown once, also when the rest can be bought")
 
 -- what we own is used once
 p = chain(90, { free = { [1] = 400 } }) eq(p.spend, 0, "enough of the material") eq(find(p, 1, true), nil, "none to make")
@@ -172,10 +188,11 @@ local function bargain(now, median, price, w)
 end
 eq(bargain(50, 200, 200), 0, "only pays at today's price") eq(bargain(50, 200, 300), 1, "also pays at the usual one")
 eq(bargain(50, 60, 200), 1, "a small bargain is fine") eq(bargain(100, 50, 100), 0, "today's higher price counts")
-eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
+eq(bargain(100, 50, 120), 0, "the return is counted from today's higher price") eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
 eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
 local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 0, "nor when we own the material")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
 
 -- few at the vendor, and goods we already have on sale
@@ -271,7 +288,8 @@ G.fire("MERCHANT_CLOSED") eq(G.bag[2], 100, "vendor materials")
 has(text(), "Auction House to buy")
 
 G.fire("AUCTION_HOUSE_SHOW")
-has(text(), "Checking Item1") has(text(), "Checking Item1") eq(#G.searches, 1, "one lookup, not one per refresh")
+has(text(), "Checking Item3") has(text(), "Checking Item3") eq(#G.searches, 1, "one lookup, not one per refresh")
+G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) has(text(), "Checking Item1")
 G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1)
 has(text(), "Buy 200 Item1, 20000c") C.Run()
 has(text(), "Getting final price") G.fire("COMMODITY_PRICE_UPDATED", 200, 40000)
@@ -303,7 +321,7 @@ eq(next(NextGoldCharDB.listed), nil, "sold and expired goods are no longer on sa
 
 -- a material that became too expensive shrinks the plan instead of being bought
 G.bag = {} C.Lines()[1].toPost = 0 C.MakePlan() G.bag[2] = 500 G.market[1] = { { 500, 5000 } }
-G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) text()
+G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) text()
 eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad price")
 -- a recipe with a long cooldown is planned once, whatever the market could take
 G.market[1] = { { 100, 5000 } } G.bag = {}

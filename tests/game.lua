@@ -144,7 +144,7 @@ local function world()
   G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
   G.bind, G.age, G.days = 0, 0, 6 -- of every item. bind = nil: not loaded yet
   G.slow = false -- true: vendor goods arrive later, by G.add
-  G.market = { [1] = { { 100, 5000 } } } -- item -> { price, quantity }, cheapest first
+  G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
   -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
   G.items = {} -- item -> true when it is not a commodity
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices

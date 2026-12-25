@@ -39,6 +39,7 @@ local function materials()
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
   C.SetBudget(500000) C.MakePlan()
   G.bag[2] = 100
+  NextGoldCharDB.plan.bought = true -- prices were checked, see check.lua
   arrive(1)
   has(text(), "Buy 200 Item1, 20000c")
 end
@@ -288,8 +289,8 @@ for _, busy in ipairs({ "throttled", "loading" }) do -- the server is not ready 
 end
 
 ---------------------------------------------------------------- the plan changes during a purchase
-quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item1") C.Run() eq(G.confirmed, 0, "nothing bought")
-materials() C.MakePlan() has(text(), "Checking Item1") eq(#G.searches, 2, "a new plan looks again")
+quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
+materials() C.MakePlan() has(text(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
 for _, change in ipairs({ function() C.MakePlan() end, function() C.Skip(line()) end }) do
   confirmed() change() eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited")
   C.Run() eq(G.confirmed, 1, "nor bought twice") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "its failure still counts")
@@ -495,6 +496,7 @@ do
     local inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, two and { id = 4, qty = 2, unit = 60, source = "ah" } or nil }
     NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = inputs, left = 5, runs = 5, toPost = 0, unitCost = 200, price = 900, usual = 1000, profit = 0 } } }
+    NextGoldCharDB.plan.bought = true
     G.market[1], G.market[4] = { { 100, 5000 } }, { { 60, 5000 } }
     arrive(1) has(text(), "Buy 10 Item1")
   end
@@ -662,6 +664,7 @@ do
   world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
   C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(#phase("buy"), 0, "and nothing is bought for it")
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
+  world() G.scan["1"], NextGoldDB.vendor[1] = nil, { price = 50, stock = 0 } C.MakePlan() eq(get("r80", true) ~= nil, true, "made when the vendor is sold out")
   world() NextGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
   world() NextGoldCharDB.recipes[81] = { key = "r81", kind = "craft", recipe = 81, prof = "Mining", output = 6, yield = 1, inputs = { { 1, 1 } } }
   G.scan["6"] = nil C.MakePlan() eq(#C.Lines(), 1, "a circle is no source")
@@ -699,7 +702,7 @@ NextGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq
 
 for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2] = 100
-  NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(1) NextGoldFrame.go.scripts.OnClick()
+  NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick()
   G.clock = G.clock + 10 G.second() G.results(1) has(NextGoldFrame.go.text, "No answer yet")
   G.fire(event, 100, 20000) has(NextGoldFrame.go.text, "Buy 200 Item1") eq(G.confirmed, 0, "nothing bought by a late answer")
 end
@@ -709,5 +712,5 @@ plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW")
 G.gold = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.enabled, false, "no gold")
 G.gold = 1000000 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.text, "Buy 20 Item2, 1000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
 G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(#G.searches, 1, "tried again")
-G.results(1) NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Getting final price...", "shows the next step at once")
+G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Getting final price...", "shows the next step at once")
 print("step tests passed")
