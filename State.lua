@@ -54,7 +54,7 @@ ns.On("PLAYER_LOGIN", function()
   if ns.UI then ns.UI.Create() end
 end)
 
-ns.On("PLAYER_MONEY", function() ns.Refresh() end)
+ns.On("PLAYER_MONEY", ns.Refresh)
 
 -- What really entered or left the bags is what counts, not what we asked for.
 ns.On("BAG_UPDATE_DELAYED", function()

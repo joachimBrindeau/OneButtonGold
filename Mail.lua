@@ -5,38 +5,36 @@ ns.Mail = M
 
 local collecting
 
-local function auctionMail(i)
-  local kind = GetInboxInvoiceInfo(i)
+local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "") -- the text around the item name
+
+-- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
+local function readMail(i)
+  local kind, item, _, _, _, _, _, _, _, _, sold = GetInboxInvoiceInfo(i)
   local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
-  if (cod or 0) > 0 or ((cash or 0) == 0 and (items or 0) == 0) then return end
-  if kind == "seller" or kind == "buyer" then return kind end
-  local expired = AUCTION_EXPIRED_MAIL_SUBJECT and AUCTION_EXPIRED_MAIL_SUBJECT:match("^(.-)%%s")
-  if expired and #expired > 0 and subject and subject:sub(1, #expired) == expired then return "expired" end
+  cash = cash or 0
+  if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
+  if kind ~= "seller" and kind ~= "buyer" then
+    if not subject or not subject:find(EXPIRED, 1, true) then return end
+    kind = "expired"
+  end
+  local _, id, _, attached = GetInboxItem(i, 1)
+  return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash,
+    count = math.max(1, kind == "seller" and sold or attached or 1) }
 end
 
 local function nextMail()
   for i = GetInboxNumItems(), 1, -1 do
-    local kind = auctionMail(i)
-    if kind then return i, kind end
+    local mail = readMail(i)
+    if mail then return i, mail end
   end
-end
-
--- Read a mail before taking it, apply it only once it has really left the inbox.
-local function readMail(i, kind)
-  local _, itemName, _, _, _, _, _, _, _, _, count = GetInboxInvoiceInfo(i)
-  local _, id, _, attached = GetInboxItem(i, 1)
-  local _, _, _, _, cash = GetInboxHeaderInfo(i)
-  return { kind = kind, id = id, item = itemName or id and ns.Name(id),
-    count = math.max(1, kind == "seller" and count or attached or 1), cash = cash or 0 }
 end
 
 -- How many mails like this one are in the inbox. Its size alone says little: new mail can arrive meanwhile.
 local function alike(m)
   local n = 0
   for i = 1, GetInboxNumItems() do
-    local kind = auctionMail(i)
-    local o = kind == m.kind and readMail(i, kind)
-    if o and o.id == m.id and o.item == m.item and o.count == m.count and o.cash == m.cash then n = n + 1 end
+    local o = readMail(i)
+    if o and o.kind == m.kind and o.id == m.id and o.item == m.item and o.count == m.count and o.cash == m.cash then n = n + 1 end
   end
   return n
 end
@@ -59,10 +57,9 @@ end
 local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
-  local i, kind = nextMail()
+  local i, mail = nextMail()
   if not i or not ns.at.mail then return stop() end
-  local tries, mail = 0, readMail(i, kind)
-  local before = alike(mail)
+  local tries, before = 0, alike(mail)
   collecting = true
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)

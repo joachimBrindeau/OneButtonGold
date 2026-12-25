@@ -16,17 +16,15 @@ local floor, max, min = math.floor, math.max, math.min
 -- lows: the lowest price of each scanned day. Returns the low-end (25th percentile) and the median.
 -- Replaying real scans, planning on the low end lost money far less often than on today's price.
 function P.History(lows)
-  local s = {}
-  for i, v in ipairs(lows) do s[i] = v end
-  table.sort(s)
-  return s[floor(0.25 * (#s - 1)) + 1], s[floor(0.5 * (#s - 1)) + 1]
+  table.sort(lows)
+  return lows[floor(0.25 * (#lows - 1)) + 1], lows[floor(0.5 * (#lows - 1)) + 1]
 end
 
 -- How many of a product to have on sale: small until our own sales prove demand.
 function P.Target(listed, sold, expired)
-  local target = max(1, min(200, floor((listed or 0) * 0.02)))
-  if (expired or 0) > (sold or 0) then target = max(1, floor(target / 2)) end
-  return max(target, (sold or 0) * 2)
+  local target = max(1, min(200, floor(listed * 0.02)))
+  if expired > sold then target = max(1, floor(target / 2)) end
+  return max(target, sold * 2)
 end
 
 -- Cheapest source of each input, and what one run costs. Nil when an input has no known price.
@@ -150,20 +148,20 @@ end
 
 -- Materials still to get, given what is in the bags or on its way by mail.
 function P.Shortages(lines, have)
-  local need, order, out = {}, {}, {}
+  local need, out = {}, {}
   for _, l in ipairs(lines) do
     if l.kind == "craft" and l.left > 0 then
       for _, i in ipairs(l.inputs) do
-        if not need[i.id] then need[i.id] = { id = i.id, qty = 0, unit = i.unit, source = i.source } order[#order + 1] = i.id end
-        need[i.id].qty = need[i.id].qty + i.qty * l.left
+        local n = need[i.id]
+        if not n then
+          n = { id = i.id, qty = -have(i.id), unit = i.unit, source = i.source }
+          need[i.id], out[#out + 1] = n, n
+        end
+        n.qty = n.qty + i.qty * l.left
       end
     end
   end
-  for _, id in ipairs(order) do
-    local n = need[id]
-    n.qty = n.qty - have(id)
-    if n.qty > 0 then out[#out + 1] = n end
-  end
+  for i = #out, 1, -1 do if out[i].qty <= 0 then table.remove(out, i) end end
   return out
 end
 

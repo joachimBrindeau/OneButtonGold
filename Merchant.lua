@@ -3,7 +3,6 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
--- What really entered the bags is what counts, not what we asked for.
 local function buy(slot, id, want, line)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
   ns.Watch(id, function(change)

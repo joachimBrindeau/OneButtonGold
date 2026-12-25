@@ -9,9 +9,9 @@ function S.Price(id)
   local api = Auctionator.API.v1
   local now, age = api.GetAuctionPriceByItemID(CALLER, id), api.GetAuctionAgeByItemID(CALLER, id)
   if not now or not age or age > 1 then return end -- not seen lately: that price means nothing
-  -- History is Auctionator's internal data, not its public API: without it we do not guess.
-  local ok, history = pcall(function() return Auctionator.Database:GetPriceHistory(tostring(id)) end)
-  if not ok or type(history) ~= "table" or not history[1] then return end
+  -- Internal to Auctionator, not its public API: if it ever changes, this errors and no plan is made.
+  local history = Auctionator.Database:GetPriceHistory(tostring(id))
+  if not history[1] then return end
   local lows = {}
   for i, day in ipairs(history) do lows[i] = day.minSeen end
   local low, median = P.History(lows)
@@ -38,7 +38,7 @@ function S.Sellable(id)
 end
 
 function S.ScanAge()
-  local t = AUCTIONATOR_SAVEDVARS and AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan
+  local t = AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan
   return t and time() - t
 end
 
@@ -88,10 +88,10 @@ end
 function S.EachMerchantItem(fn)
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and (info.price or 0) > 0 then
+    if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and info.price > 0 then
       local stock = info.numAvailable
       if stock and stock < 0 then stock = nil end
-      fn(i, id, info.price / math.max(1, info.stackCount or 1), stock)
+      fn(i, id, info.price / info.stackCount, stock)
     end
   end
 end
