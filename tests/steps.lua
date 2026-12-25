@@ -800,7 +800,21 @@ do
   made(110).toPost = 0 G.scan["1"], G.bag[3] = 40, 10 C.MakePlan()
   G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run()
   assert(P.Floor(line()) >= 285, "old and new goods together keep the higher cost")
-  flip() G.goods[1].price = 54 C.Run() eq(P.Floor(line()), 57, "goods to resell: 54 / 0.95")
+  flip() G.goods[1].price = 54 C.Run() eq(P.Floor(line()), 57, "goods to resell: 54 / 0.95") eq(NextGoldCharDB.paid[5], 54, "remembered for the next plan")
+  -- the price counts from the confirm click, and next to a material we never paid for
+  materials() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) C.Run() eq(NextGoldCharDB.paid[1], 110, "known before the mail")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED") G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+  G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(P.Floor(line()), 285, "own Item2 still has its planned value")
+  C = G.start() G.yield = 2 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(line().unitCost, 125, "two for the price of one craft")
+  for _, where in ipairs({ "bank", "mail", "listed" }) do
+    C = G.start() NextGoldCharDB.paid[1] = 110
+    if where == "bank" then G.bank[1] = 1 else NextGoldCharDB[where][1] = 1 end
+    C.MakePlan() eq(NextGoldCharDB.paid[1], 110, "not forgotten: " .. where)
+  end
+  flip() line().toPost, line().unitCost, NextGoldCharDB.paid = 5, 90, {} C.MakePlan() eq(line().unitCost, 90, "goods from before prices were remembered")
+  C = G.start() G.inbox = { { kind = "buyer", id = 1, n = 10, bid = 1100 }, { kind = "buyer", id = 1, n = 10, bid = 900 } }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(NextGoldCharDB.paid[1], 110, "the highest price counts, not the last")
 
   for what, t in pairs({ -- the mail of a purchase: bid is for all of them
     ["ten attachments"] = { { kind = "buyer", id = 1, n = 200, stacks = 10, bid = 20000 }, 100 },
@@ -817,7 +831,7 @@ do
   local P = G.load({}, G.only("Planner.lua")).Planner
   local function own(sold, expired, unit, now)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, skip = {},
-      sales = function() return sold, expired, unit, unit and sold or 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
+      sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
       price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
   end
   eq(own(0, 0).price, 600, "no sales: the low days") eq(own(50, 0, 800).price, 800, "proven at 800")
@@ -841,6 +855,17 @@ do
   NextGoldDB.sales.Item3 = { sold = 40, expired = 2 } eq(price(), 850, "a record from before prices still works")
   NextGoldDB.sales.Item3 = { sold = 40, expired = 0 } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
+  NextGoldDB.sales.Item3 = nil sell(20, 20 * 900) sell(10) eq(sell(10, 10 * 600).unit, 800, "by how many were sold at each price")
+  NextGoldDB.sales.Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock } eq(price(), 700, "ten recent ones")
+  G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
+
+  local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
+    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, skip = {},
+      sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
+      price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
+    eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
+  end
+  eq(viaPart(0), 370, "all sold") eq(viaPart(50), 185, "half sold, with a material we make")
 end
 
 ---------------------------------------------------------------- the real window on the real steps

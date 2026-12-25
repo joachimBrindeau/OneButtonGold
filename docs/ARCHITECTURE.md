@@ -52,6 +52,8 @@ posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts 
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
 replaces the low days. Expected profit is multiplied by the share of our goods that sold.
+`ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods have expired, the expected profit loses
+that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
 Keeps `directions()`. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".

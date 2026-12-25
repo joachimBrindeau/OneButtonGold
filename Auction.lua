@@ -67,13 +67,19 @@ local function post(line, loc, qty, unit)
       if l.output == line.output then l.toPost = math.max(0, l.toPost + change) end
     end
   end)
+  local deposit -- asked after posting, so it can never stop a post
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
       AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, qty, unit)
     end
-  elseif C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
-    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
+    deposit = C_AuctionHouse.CalculateCommodityDeposit(line.output, 2, qty)
+  else
+    if C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
+      AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
+    end
+    deposit = C_AuctionHouse.CalculateItemDeposit(loc, 2, qty)
   end
+  if deposit then ns.db.deposit[line.output] = deposit / qty end
 end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.

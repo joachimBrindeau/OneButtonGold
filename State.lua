@@ -54,6 +54,7 @@ ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
   db.vendor, db.sales, db.never = db.vendor or {}, db.sales or {}, db.never or {}
+  db.deposit = db.deposit or {} -- for one of an item, from the last time we posted it
   db.single = db.single or {} -- materials that are not sold in bulk
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
   char.read = char.read or {} -- professions we have seen open

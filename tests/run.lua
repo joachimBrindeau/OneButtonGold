@@ -232,6 +232,18 @@ for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2,
   eq(l and l.left, t[3], t[1] .. " on sale, " .. t[2] .. " per craft")
 end
 
+-- Making and buying the same material: what runs out is bought, and a dear product must not push out better ones.
+do
+  local function gain(w, what) local p = plan(w) follow(w, p, what) return p, math.floor(p.profit) end
+  local p, profit = gain({ recipes = { recipe(1, { 3, 2 }), recipe(3, { 4, 2 }), recipe(4, { 6, 1 }) }, prices = { [1] = sale(1120, 1800), [4] = sale(80, 1100), [6] = sale(70, 100) } }, "too few to make them all")
+  eq(find(p, 1).runs, 36, "bought instead of made") eq(find(p, 4, true), nil, "none of them made") eq(profit, 26784, "gain when bought")
+  p, profit = gain({ budget = 100000, recipes = { recipe(3, { 5, 2, 6, 2 }), recipe(5, { 6, 1 }) }, prices = { [3] = sale(1520, 1300), [5] = sale(200, 200), [6] = sale(110, 100) } }, "both need the same material")
+  eq(find(p, 3).runs, 12, "buying one leaves more of the other") eq(profit, 9888, "gain when bought")
+  p, profit = gain({ budget = 10000, recipes = { recipe(3, { 4, 1, 7, 3 }, 3, 1), recipe(4, { 7, 2, 6, 2 }, 2), recipe(7, { 8, 1 }) },
+    prices = { [3] = sale(720, 800), [4] = sale(400, 1800), [6] = sale(180, 400), [7] = sale(160, 300), [8] = sale(120, 600) } }, "one dear product or two")
+  eq(find(p, 4) ~= nil, true, "both products fit") assert(profit >= 1892, "the better of the two plans, got " .. profit)
+end
+
 -- Random worlds without circles: a recipe only needs items with a higher number, and only 1 to 4 are goods.
 -- Known to fail, and not reached here: world 14796 plans to buy an item at 117 that costs 180 today.
 local seed = 7

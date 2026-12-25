@@ -14,6 +14,7 @@ function C.MakePlan()
   local plan = P.Plan(ns.Sources.Opportunities(), {
     recipes = ns.char.recipes, skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
+    deposit = function(id) return ns.db.deposit[id] or 0 end,
     price = function(id)
       if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
       return cache[id] or nil
