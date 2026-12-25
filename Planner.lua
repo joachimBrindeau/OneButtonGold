@@ -90,8 +90,12 @@ local function candidate(o, env)
 end
 
 -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
-local function rank(candidates, share)
-  for _, c in ipairs(candidates) do c.score = c.profit * min(c.runs, max(1, floor(share / c.cost))) end
+-- room: what is left of that share after the goods we still have to sell, at today's cost.
+local function rank(candidates, share, have)
+  for _, c in ipairs(candidates) do
+    c.room = share - have(c.o.output) * c.cost / c.o.yield
+    c.score = c.profit * min(c.runs, max(1, floor(c.room / c.cost)))
+  end
   table.sort(candidates, function(a, b)
     if a.score ~= b.score then return a.score > b.score end
     return a.o.key < b.o.key
@@ -176,7 +180,7 @@ function P.Plan(opps, env, budget)
   local candidates = {}
   for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) end
   local share = budget * P.MAX_SHARE
-  rank(candidates, share)
+  rank(candidates, share, env.have)
 
   local plan = { lines = {}, spend = 0, profit = 0 }
   local planned, products, left = {}, 0, budget
@@ -187,7 +191,7 @@ function P.Plan(opps, env, budget)
     if not planned[c.o.output] then
       local n, fit = c.runs, nil
       while n > 0 do
-        fit = try(c, n, stock, min(left, share))
+        fit = try(c, n, stock, min(left, c.room))
         if fit then break end
         n = n - 1
       end
