@@ -5,7 +5,9 @@ ns.Mail = M
 
 local collecting
 
-local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "") -- the text around the item name
+-- The text around the item name.
+local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
+local CANCELLED = (AUCTION_REMOVED_MAIL_SUBJECT or EXPIRED):gsub("%%s", "")
 
 -- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
 local function readMail(i)
@@ -14,8 +16,9 @@ local function readMail(i)
   cash = cash or 0
   if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
   if kind ~= "seller" and kind ~= "buyer" then
-    if not subject or not subject:find(EXPIRED, 1, true) then return end
-    kind = "expired"
+    subject = subject or ""
+    kind = subject:find(EXPIRED, 1, true) and "expired" or subject:find(CANCELLED, 1, true) and "cancelled"
+    if not kind then return end
   end
   local id, attached = nil, 0
   for slot = 1, ATTACHMENTS_MAX_RECEIVE do
@@ -84,7 +87,7 @@ local function applyMail(m)
   end
   local n, deposit = settle(m.item, m.count), ns.db.deposit[m.id]
   if n > 0 and deposit then earn(-n * deposit) end -- the goods keep their value, the deposit is gone
-  ns.Sources.AddSales(m.item, 0, m.count)
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, m.count) end -- a cancel says nothing about demand
   for _, l in ipairs(ns.Lines()) do
     if l.output == m.id then l.toPost, l.held = l.toPost + m.count, nil end
   end

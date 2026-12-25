@@ -44,6 +44,7 @@ Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = t
   Lookup and purchase state are private to it.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
+  Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
   - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { qty, cost } }`. Other goods
