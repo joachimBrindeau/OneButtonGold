@@ -226,6 +226,12 @@ local function few(stock, need, ah, vendor)
 end
 eq(few(nil, 1), 100, "no limit") eq(few(3, 1), 3, "only three in stock") eq(few(5, 2), 2, "two each") eq(few(0, 1), nil, "none in stock")
 eq(select(2, few(nil, 1, 110)), "vendor", "a cheaper vendor without a limit")
+do -- two ways to make Item3: the cheap one only once
+  local once, often = recipe(3, { 1, 1 }, 1, 1), recipe(3, { 6, 1 })
+  often.key, often.recipe = "often", 33
+  local l = plan({ recipes = { once, often }, prices = { [3] = sale(1000, 5000) }, vendor = { [1] = 50, [6] = 100 } }).lines[1]
+  eq(l.key, "often", "the way that gains more in total") eq(l.left, 100, "as often as the market takes")
+end
 local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the plan") eq(source, "ah", "at its price")
 for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2, 24 } }) do -- a third of the budget, less what is on sale
   local l = plan({ recipes = { recipe(3, { 1, 1 }, t[2]) }, prices = { [3] = sale(1000, 10000) }, vendor = { [1] = 100 }, have = { [3] = t[1] }, budget = 10000 }).lines[1]
