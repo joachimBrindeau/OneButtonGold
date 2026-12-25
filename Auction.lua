@@ -122,6 +122,7 @@ local function purchaseStep()
   return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     run = function()
       ns.char.plan.bought = true
+      ns.Pay(purchase.id, purchase.total / purchase.qty)
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
     end }
 end
