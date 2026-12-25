@@ -37,8 +37,10 @@ function C.MakePlan()
   ns.char.plan = plan
   ns.Auction.Reset()
   if #plan.lines == 0 then
-    ns.Say(next(ns.char.recipes) and "Nothing is safe enough at these prices. I need 5 days of price history per item."
-      or "Open each of your professions once so I can learn your recipes.")
+    local age = ns.Sources.ScanAge()
+    ns.Say(not next(ns.char.recipes) and "Open each of your professions once so I can learn your recipes."
+      or (not age or age > 86400) and "I need prices from the last day. Scan with Auctionator at the Auction House, then plan again."
+      or "Nothing is safe enough at these prices. I need 5 days of price history per item.")
   end
   ns.Refresh()
 end

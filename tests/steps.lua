@@ -443,6 +443,11 @@ for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot
 flip() G.bind = nil eq(planned(), 0, "not loaded yet")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
 NextGoldDB.sales.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
+flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(said("5 days of price history"), true, "says why") eq(said("Scan with Auctionator"), false, "the scan is recent")
+for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
+  flip() G.learn() G.age, AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 2, at or nil
+  eq(planned(), 0, "old prices") eq(said("Scan with Auctionator"), true, "asks for a scan") eq(said("price history"), false, "not the wrong reason")
+end
 
 C = G.start() -- what a merchant really sells for gold
 G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, forbidden = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
