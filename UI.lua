@@ -6,19 +6,27 @@ ns.UI = UI
 
 local frame, open = nil, {}
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
+local offered -- the spell it casts now
 
 local function tooltip(row)
   local d = row.data
   if not d.id then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetItemByID(d.id)
+  local function add(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
+  if d.item.bags then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    add("In bags", d.item.bags)
+    add("In mail", d.item.mail)
+    add("To buy", d.item.qty)
+  end
   local l = d.line
   if l then
-    local function add(label, copper) GameTooltip:AddDoubleLine(label, ns.Money(copper), nil, nil, nil, 1, 1, 1) end
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("Costs you", l.unitCost)
-    add("Planned at", l.price)
-    add("Usual price", l.usual)
+    add("Costs you", ns.Money(l.unitCost))
+    add("Planned at", ns.Money(l.price))
+    add("Usual price", ns.Money(l.usual))
+    GameTooltip:AddLine(("Chosen for a %.0f%% return after the auction cut."):format((l.price * (1 - ns.Planner.AH_CUT) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
@@ -75,7 +83,9 @@ local function listRows(active)
       note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
     if open[p.key] then
       for _, i in ipairs(p.items) do
-        rows[#rows + 1] = { id = i.id, line = i.line, text = ns.Name(i.id), note = "x" .. i.qty }
+        local have = (i.bags or 0) + (i.mail or 0)
+        rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id),
+          note = have > 0 and have .. "/" .. have + i.qty or "x" .. i.qty }
       end
     end
   end
@@ -88,18 +98,19 @@ local function ageText(age)
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 
--- Not part of the window: a secure button would lock the window in combat, so it is only placed over it.
+-- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
+-- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 local function offerSpell(step)
-  if InCombatLockdown() then return end
   local spell = step and step.spell
+  if InCombatLockdown() or spell == offered then return end
+  offered = spell
   ClearOverrideBindings(cast)
+  cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
   if not spell then return end
   cast:SetAttribute("spell", spell)
   cast:SetText(step.text)
-  cast:SetSize(frame.go:GetSize())
-  cast:ClearAllPoints()
-  cast:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", frame.go:GetLeft(), frame.go:GetBottom())
+  cast:SetAllPoints(frame.go)
   for _, key in ipairs({ GetBindingKey("NEXTGOLD_NEXT") }) do
     SetOverrideBindingClick(cast, true, key, "NextGoldCastButton")
   end
@@ -142,8 +153,8 @@ local function createWindow()
   frame:SetMovable(true)
   frame:EnableMouse(true)
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", function() offerSpell() frame:StartMoving() end)
-  frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing() UI.Refresh() end)
+  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)

@@ -39,7 +39,7 @@ function G.only(name) return function(f) return f == name end end
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 G.Widget = M
-for _, m in ipairs({ "SetSize", "SetPoint", "ClearAllPoints", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
+for _, m in ipairs({ "SetSize", "SetPoint", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
   "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
   "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
@@ -48,9 +48,8 @@ function M:SetScript(e, f) self.scripts[e] = f end
 function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
 function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end
 function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
-function M:GetSize() return 318, 32 end
-function M:GetLeft() return 10 end
-function M:GetBottom() return 8 end
+function M:SetAllPoints(f) self.over = f end
+function M:ClearAllPoints() self.over = nil end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetText(t) self.text = t end
@@ -263,13 +262,14 @@ local function auctionHouse()
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end
 
--- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks }. stacks: attachments that share n
+-- Mails: { kind = "buyer"|"seller"|"expired"|"letter", id, n, cod, cash, empty, stacks, invoice }. stacks: attachments that share n
+-- invoice: the count on the invoice, when some attachments were already taken
 local function mailbox()
   AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)
     local m = G.inbox[i]
-    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, 0, 0, 0, 0, nil, nil, nil, m.n end
+    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, 0, 0, 0, 0, nil, nil, nil, m.invoice or m.n end
   end
   GetInboxHeaderInfo = function(i)
     local m = G.inbox[i]

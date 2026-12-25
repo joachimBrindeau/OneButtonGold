@@ -12,7 +12,7 @@ local C = { NextStep = function() return step end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Core = C, char = {}, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Core = C, Planner = { AH_CUT = 0.05 }, char = {}, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
@@ -45,11 +45,21 @@ step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring", wait = t
 eq(cast.shown, true, "spell button offered") eq(cast.attributes.spell, "Tailoring", "casts the profession")
 eq(cast.attributes.type, "spell", "as a spell") eq(cast.text, "Open Tailoring", "says what it does")
 eq(G.keys.F, "NextGoldCastButton", "the next-step key casts too")
-NextGoldFrame.scripts.OnDragStart() eq(cast.shown, false, "hidden while the window moves")
-NextGoldFrame.scripts.OnDragStop() eq(cast.shown, true, "back after the move")
+eq(cast.over, NextGoldFrame.go, "lies on the main button, so it follows every move and scale")
+cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
+eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
+eq(cast.shown, true, "still offered after docking") eq(cast.over, NextGoldFrame.go, "still on the main button")
 on.PLAYER_REGEN_DISABLED() eq(cast.shown, false, "hidden when a fight starts") eq(G.keys.F, nil, "key given back")
+eq(cast.over, nil, "lets go of the window, or the fight would lock it")
 G.combat = true ns.UI.Refresh() NextGold_Toggle() NextGold_Toggle() eq(cast.shown, false, "left alone in combat")
 G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
 NextGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
 NextGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
+-- Buy items: how far along each one is, and why a product was chosen.
+local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 300, days = 6 } }
+C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
+local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
+G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while progress is unknown")
+item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7/14", "in the bags and the mail, out of all needed")
+item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "x7", "nothing yet")
 print("ui tests passed")
