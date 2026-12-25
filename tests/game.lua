@@ -74,7 +74,9 @@ local function frames()
   NextGoldFrame = nil
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
-  ButtonFrameTemplate_HidePortrait, GameTooltip_Hide = none, none
+  ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
+  GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
+  GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
@@ -241,6 +243,7 @@ function G.start(window)
   G.new()
   local ns = G.load({}, function(f) return window or f ~= "UI.lua" end)
   G.fire("PLAYER_LOGIN")
+  ns.Core.Lines = ns.Lines -- for the tests
   return ns.Core
 end
 

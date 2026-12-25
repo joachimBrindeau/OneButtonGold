@@ -13,14 +13,14 @@ local function tooltip(row)
   GameTooltip:SetItemByID(d.id)
   local l = d.line
   if l then
-    local function add(label, copper) GameTooltip:AddDoubleLine(label, C.Money(copper), nil, nil, nil, 1, 1, 1) end
-    GameTooltip:AddLine(" ")
+    local function add(label, copper) GameTooltip:AddDoubleLine(label, ns.Money(copper), nil, nil, nil, 1, 1, 1) end
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
     add("Costs you", l.unitCost)
     add("Planned at", l.price)
     add("Usual price", l.usual)
     GameTooltip:AddLine(("From %d days of listings, not sales."):format(l.days), 0.6, 0.6, 0.6, true)
     if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
-    GameTooltip:AddLine("Right-click to skip", 0, 1, 0)
+    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
   end
   GameTooltip:Show()
 end
@@ -32,7 +32,7 @@ local function clicked(row, button)
     UI.Refresh()
   elseif button == "RightButton" and d.line then
     MenuUtil.CreateContextMenu(row, function(_, menu)
-      menu:CreateTitle(C.Name(d.id))
+      menu:CreateTitle(ns.Name(d.id))
       menu:CreateButton("Skip this time", function() C.Skip(d.line) end)
       menu:CreateButton("Never suggest", function() C.Skip(d.line, true) end)
     end)
@@ -79,7 +79,7 @@ local function listRows(active)
       note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
     if open[p.key] then
       for _, i in ipairs(p.items) do
-        rows[#rows + 1] = { id = i.id, line = i.line, text = C.Name(i.id), note = "x" .. i.qty }
+        rows[#rows + 1] = { id = i.id, line = i.line, text = ns.Name(i.id), note = "x" .. i.qty }
       end
     end
   end
@@ -98,9 +98,9 @@ function UI.Refresh()
   frame.list:SetDataProvider(CreateDataProvider(listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
   frame.go:SetText(step.text)
   frame.go:SetEnabled(not step.wait)
-  local plan = C.PlanInfo()
-  frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. C.Money(plan.profit) or "")
-  frame.age:SetText(ageText(C.ScanAge()))
+  local plan = ns.char.plan
+  frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
+  frame.age:SetText(ageText(ns.Sources.ScanAge()))
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
@@ -129,7 +129,8 @@ local function createWindow()
   frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
-  if frame.Inset then frame.Inset:Hide() end
+  ButtonFrameTemplate_HideButtonBar(frame)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
@@ -157,8 +158,8 @@ end
 
 local function createList()
   frame.list = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-  frame.list:SetPoint("TOPLEFT", 12, -66)
-  frame.list:SetPoint("BOTTOMRIGHT", -28, 72)
+  frame.list:SetPoint("TOPLEFT", frame.Inset, 6, -5)
+  frame.list:SetPoint("BOTTOMRIGHT", frame.Inset, -22, 5)
   local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
   bar:SetPoint("TOPLEFT", frame.list, "TOPRIGHT", 6, 0)
   bar:SetPoint("BOTTOMLEFT", frame.list, "BOTTOMRIGHT", 6, 0)
@@ -187,7 +188,7 @@ function UI.Create()
 end
 
 local function somethingToDo()
-  if #C.Lines() == 0 then return false end
+  if #ns.Lines() == 0 then return false end
   local step = C.NextStep()
   return step.phase ~= "plan" and not step.wait
 end

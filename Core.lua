@@ -4,16 +4,10 @@ local P = ns.Planner
 local C = {}
 ns.Core = C
 
-function C.Name(id) return ns.Name(id) end
-function C.Money(copper) return ns.Money(copper) end
-function C.ScanAge() return ns.Sources.ScanAge() end
-
 ---------------------------------------------------------------- plan
 
 function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
 function C.SetBudget(copper) ns.char.budget = copper end
-function C.Lines() return ns.Lines() end
-function C.PlanInfo() return ns.char.plan end
 
 function C.MakePlan()
   local cache = {}

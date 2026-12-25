@@ -5,20 +5,21 @@ local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
-local lines, plan = {}, nil
-local C = { Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, NextStep = function() return step end,
+local lines = {}
+local C = { NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
-  PlanInfo = function() return plan end, ScanAge = function() return age end, Budget = function() return budget end,
-  SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end, Lines = function() return lines end,
+  Budget = function() return budget end,
+  SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
-local ns = { Core = C }
+local ns = { Core = C, char = {}, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+  Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
-age, plan = 90000, { profit = 500 }
+age, ns.char.plan = 90000, { profit = 500 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
