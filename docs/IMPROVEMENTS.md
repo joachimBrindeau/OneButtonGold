@@ -18,7 +18,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | done by 5 and 37: the real listings are read for the whole quantity before the first purchase |
 | 8 | Remember what was really paid per item | Cost and floor price used the planned price. Now the highest price paid counts while we have any of the item | done |
 | 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
-| 10 | Include the auction deposit | It is lost each time goods expire | doing |
+| 10 | Include the auction deposit | It is lost each time goods expire. Recorded from our own posts, unknown counts as 0 | done |
 | 11 | Choose the best use when two crafts need the same scarce material | Today the higher total gain wins, not the higher gain per unit of the scarce material. Replay: never cut a plan short, and ranking this way gained less | no |
 | 12 | Average yield for recipes with a variable output | We use the minimum, which is safe but may hide good crafts. The recorded data cannot answer, and little is at stake | no, for now |
 
@@ -30,7 +30,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 14 | Never post below cost, ignore a few cheap units, cap lone absurd listings | Protects each post | done |
 | 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount. Read as a total, like TradeSkillMaster does, not yet confirmed in the real game | done |
 | 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof, after 10 sales with a known price (a chosen number, not measured) | done |
-| 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | next |
+| 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses | doing (feasibility first) |
 | 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | done: the message gives the price and the loss, goods sold by hand are no longer waited for |
 | 19 | Skip a listing wall just above our cost | Hundreds of units at a thin margin will not sell soon. Scans do not record how many sit at each price | no, for now |
 | 20 | Weekday price patterns | Needs months of data, we have 21 scan days | no, for now |
@@ -64,10 +64,10 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 33 | Count every attachment of a purchase mail | Goods could stay "on their way" for ever | done |
 | 34 | Ignore a late price answer that belongs to an older request | The game event does not name the item | done |
 | 35 | Use materials that are in the bank | Stops needless purchases | done |
-| 36 | Ask for a new scan before planning when prices are old | The plan is only as good as the scan | next |
+| 36 | Ask for a new scan before planning when prices are old | The plan is only as good as the scan. Said when old prices leave the plan empty | done |
 | 37 | Re-check the selling price just before buying materials | The market can fall between the scan and the purchase | done |
 | 38 | Key sales by item, not by name | Two items can share a name. The mail of a sale gives only the name, so an ID would be a guess with the same mix-up | no |
-| 39 | Say so when Auctionator's data has changed shape | A clear message instead of a Lua error | next |
+| 39 | Say so when Auctionator's data has changed shape | A clear message instead of a Lua error, and the current plan is kept | done |
 
 ## 6. Finding more profit
 
@@ -86,7 +86,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | # | Improvement | Why | Status |
 |---|---|---|---|
 | 47 | Progress per material: in bags, in mail, to buy | Shows that every purchase is counted | done |
-| 48 | Order the steps to save trips | One visit to the vendor, one to the Auction House | next |
+| 48 | Order the steps to save trips | One visit to the vendor, one to the Auction House | doing (feasibility first) |
 | 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | doing |
 | 50 | One line on why a product was chosen, in its tooltip | Trust needs a reason | done |
 
