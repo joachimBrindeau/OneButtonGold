@@ -81,7 +81,7 @@ local function plan(w)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
 
--- Follows a plan as a player would: buys what is short, then crafts line by line. Every limit must hold for the whole of it.
+-- Follows a plan as a player would: buys what is short, then crafts the first line it has the materials for, like Craft.lua. Every limit must hold for the whole of it.
 local function follow(w, p, what)
   local free = w.free or {}
   local function have(id) return free[id] or 0 end
@@ -104,14 +104,24 @@ local function follow(w, p, what)
   assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
   for _, l in ipairs(p.lines) do
     eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
-    casts[l.recipe] = (casts[l.recipe] or 0) + l.left
-    for _, i in ipairs(l.inputs) do
-      bags[i.id] = (bags[i.id] or 0) - i.qty * l.left
-      assert(bags[i.id] >= 0, ("%s: Item%d is missing when crafting Item%d"):format(what, i.id, l.output))
-    end
-    bags[l.output] = (bags[l.output] or 0) + l.left * l.yield
     if not l.part then income = income + l.price * (1 - P.AH_CUT) * l.yield * l.left end
   end
+  local todo, crafted = {}, true
+  for i, l in ipairs(p.lines) do todo[i] = l.left end
+  while crafted do
+    crafted = false
+    for i, l in ipairs(p.lines) do
+      local n = todo[i]
+      for _, m in ipairs(l.inputs) do n = math.min(n, math.floor((bags[m.id] or 0) / m.qty)) end
+      if n > 0 then
+        crafted, todo[i], casts[l.recipe] = true, todo[i] - n, (casts[l.recipe] or 0) + n
+        for _, m in ipairs(l.inputs) do bags[m.id] = bags[m.id] - m.qty * n end
+        if l.part then bags[l.output] = (bags[l.output] or 0) + n * l.yield end -- goods to post are no materials
+        break
+      end
+    end
+  end
+  for i, l in ipairs(p.lines) do assert(todo[i] == 0, ("%s: material missing for %d Item%d"):format(what, todo[i], l.output)) end
   for _, r in ipairs(w.recipes) do assert(not r.stock or (casts[r.recipe] or 0) <= r.stock, what .. ": more casts than the cooldown allows") end
   if #p.lines > 0 and not next(free) then assert(income > atLimit, what .. ": a loss when bought at the limit") end
   return p
@@ -132,6 +142,7 @@ p = chain(nil) eq(#p.lines, 1, "ore nobody sells") eq(p.lines[1].unitCost, 200, 
 p = chain(90, { vendor = { [1] = 80 } }) eq(#p.lines, 1, "a cheaper vendor") eq(p.lines[1].inputs[1].source, "vendor", "from the vendor")
 p = chain(90, { vendor = { [6] = 10 } }) eq(find(p, 3).unitCost, 20, "the ore comes from a vendor too")
 p = chain(nil, { prices = { [3] = sale(1000), [6] = sale(50) } }) eq(find(p, 3).unitCost, 100, "only to be had by making it")
+eq(#chain(nil, { recipes = { recipe(3, { 1, 1, 8, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000) } }).lines, 0, "one material nobody sells")
 p = chain(90, { skip = { r1 = true } }) eq(#p.lines, 1, "a recipe the player never wants")
 
 -- longer chains, circles and yields
@@ -173,6 +184,18 @@ p = shared({ recipes = once }) eq(find(p, 1, true).left, 1, "a cooldown is used 
 casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end eq(casts, 10, "by both products together")
 p = shared({ recipes = once, prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(1000), [6] = sale(50) } })
 assert(not find(p, 1, true) or find(p, 1, true).left <= 1, "a cooldown once, also when the rest can be bought")
+eq(find(p, 3).left, 200, "bought instead, so the cooldown does not limit the product") eq(find(p, 4).left, 200, "nor the other one")
+
+-- knowing a recipe that cannot make enough does not make the plan worse
+local function known(r, ore)
+  p = chain(nil, { recipes = { recipe(3, { 1, 2 }), r }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(90, ore) } })
+  return find(p, 3) and find(p, 3).left, p.spend, p.profit
+end
+local n0, spend0, profit0 = known() eq(n0, 200, "without the recipe")
+for what, t in pairs({ ["one cast"] = { recipe(1, { 6, 1 }, 1, 1) }, ["one cast of ten"] = { recipe(1, { 6, 1 }, 10, 1) }, ["little ore"] = { recipe(1, { 6, 1 }), 400 } }) do
+  local n, spend, profit = known(t[1], t[2])
+  eq(n, n0, what .. ": as many") assert(profit >= profit0, what .. ": no less profit") assert(spend <= spend0, what .. ": no more gold")
+end
 
 -- what we own is used once
 p = chain(90, { free = { [1] = 400 } }) eq(p.spend, 0, "enough of the material") eq(find(p, 1, true), nil, "none to make")
@@ -213,7 +236,7 @@ end
 local seed = 7
 local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
 local planned, parts = 0, 0
-for k = 1, 400 do
+for k = 1, 10000 do
   local w = { recipes = {}, prices = {}, vendor = {}, free = {}, budget = 1000 * 10 ^ random(3) }
   for id = 1, 8 do
     if random(4) > 1 then w.prices[id] = sale(random(200) * (id <= 4 and 8 or 1), random(2000)) end
@@ -327,7 +350,7 @@ eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad
 G.market[1] = { { 100, 5000 } } G.bag = {}
 GetSpellBaseCooldown = function() return 345600000 end
 G.learn()
-C.SetBudget(100000) C.MakePlan() eq(C.Lines()[1].left, 1, "cooldown recipe planned once")
+C.SetBudget(80000) C.MakePlan() eq(C.Lines()[1].left, 1, "cooldown recipe planned once")
 C.Skip(C.Lines()[1], true) C.MakePlan() eq(#C.Lines(), 0, "never suggest is respected")
 dofile("tests/steps.lua")
 dofile("tests/ui.lua")

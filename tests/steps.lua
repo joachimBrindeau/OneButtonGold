@@ -39,7 +39,7 @@ local function materials()
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
   C.SetBudget(500000) C.MakePlan()
   G.bag[2] = 100
-  NextGoldCharDB.plan.bought = true -- prices were checked, see check.lua
+  NextGoldCharDB.plan.bought = true -- prices were checked, see the checks before the first purchase
   arrive(1)
   has(text(), "Buy 200 Item1, 20000c")
 end
@@ -661,6 +661,9 @@ do
   close() eq(text(), "Open Leatherworking", "then the product") open("Leatherworking") C.Run() text()
   eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") close() eq(text(), "Go to the Auction House to post", "done")
 
+  world() part = get("r80", true) local runs = part.runs G.add(6, runs) open("Mining") C_TradeSkillUI.CraftRecipe(80, 1)
+  eq(part.runs, runs - 1, "one craft less to go") G.add(1, -1) text() eq(part.left, runs - 1, "a part that is gone again is not made twice")
+
   world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
   C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(#phase("buy"), 0, "and nothing is bought for it")
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
@@ -682,6 +685,94 @@ do
   local hovered = 0
   for _, r in ipairs(G.rows) do r.row.scripts.OnEnter(r.row) if r.id then hovered = hovered + 1 r.row.scripts.OnClick(r.row, "RightButton") end end
   assert(hovered >= 4, "only " .. hovered .. " rows seen")
+end
+
+---------------------------------------------------------------- checks before the first purchase
+do
+  -- 5 crafts of Item3 from 2 Item1 (100c) and 2 Item4 (60c) each. They cost 320c and sell for about 900c.
+  local function start()
+    C = G.start()
+    NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
+      inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, { id = 4, qty = 2, unit = 60, source = "ah" } },
+      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0 } } }
+    G.market[1], G.market[3], G.market[4] = { { 100, 5000 } }, { { 900, 500 } }, { { 60, 5000 } }
+    G.fire("AUCTION_HOUSE_SHOW")
+  end
+  local function left() return C.Lines()[1].left end
+  local function answer(id) has(text(), "Checking Item" .. id) G.results(id) end
+
+  do -- product, then every material, then buy
+    start() answer(3) answer(4) answer(1) has(text(), "Buy 10 Item1") eq(left(), 5, "whole plan")
+  end
+  do -- the product fell in price: nothing is bought
+    start() G.market[3] = { { 340, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(said("sells for too little"), true, "said") eq(G.started, 0, "started")
+  end
+  do -- just enough profit is kept, one copper less is not
+    -- 320 * 1.1 / 0.95 = 370.5
+    start() G.market[3] = { { 371, 500 } } answer(3) text() eq(left(), 5, "kept")
+    start() G.market[3] = { { 370, 500 } } answer(3) text() eq(left(), 0, "dropped")
+  end
+  do -- the last material is short: shrunk before the first is bought
+    start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
+    has(text(), "Buy 4 Item1") eq(left(), 2, "two crafts")
+  end
+  do -- the last material is too expensive: nothing is bought
+    start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
+  end
+  do -- no check after the first purchase
+    start() answer(3) answer(4) answer(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    G.fire("AUCTION_HOUSE_CLOSED") G.market[3] = { { 1, 500 } } G.fire("AUCTION_HOUSE_SHOW")
+    has(text(), "Checking Item4") eq(left(), 5, "kept")
+    C = G.login() eq(NextGoldCharDB.plan.bought, true, "after a reload too")
+  end
+  do -- asking a price is not a purchase: checked again on the next visit
+    start() answer(3) answer(4) answer(1) C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item3")
+  end
+  do -- a product without an answer does not block
+    start() text() G.clock = G.clock + 9 has(text(), "Checking Item3") G.clock = G.clock + 1 has(text(), "Checking Item4") eq(left(), 5, "kept") eq(said("could not check"), true, "said")
+  end
+  -- a new plan is checked
+  start() answer(3) answer(4) answer(1) C.MakePlan() eq(NextGoldCharDB.plan.bought, nil, "not started")
+  -- One more line in the plan, before the others.
+  local function add(line)
+    line.kind, line.key, line.prof, line.recipe, line.toPost = "craft", "x", "X", 78, 0
+    table.insert(C.Lines(), 1, line)
+  end
+  local function second(left)
+    add({ output = 6, yield = 1, left = left, runs = 5, unitCost = 320, price = 900, usual = 1000, profit = 0,
+      inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } } })
+    G.market[6] = { { 900, 500 } }
+  end
+  do -- a material we make ourselves is not checked as a product
+    start() add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0,
+      inputs = { { id = 2, qty = 1, unit = 10, source = "vendor" } } })
+    answer(3) answer(1) has(text(), "Buy 10 Item1")
+  end
+  -- a finished product is not checked
+  start() second(0) has(text(), "Checking Item3")
+  do -- each product gets its own ten seconds
+    start() second(5) text() G.clock = G.clock + 6 answer(6) text() G.clock = G.clock + 6
+    has(text(), "Checking Item3") eq(said("could not check"), false, "still waiting")
+  end
+  do -- a craft that makes several counts them all
+    start() C.Lines()[1].yield = 5 G.market[3] = { { 100, 1 }, { 900, 10 } } -- one cheap unit against 25 of ours
+    answer(3) text() eq(left(), 5, "kept")
+  end
+  do -- a changed plan is checked from the start
+    start() local plan = NextGoldCharDB.plan answer(3) answer(4) answer(1)
+    C.MakePlan() NextGoldCharDB.plan = plan has(text(), "Checking Item3")
+  end
+  -- listings below our cost: no price to match at all
+  start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
+  -- the material we buy first is short: the plan shrinks before it is bought
+  start() G.market[1] = { { 100, 4 } } answer(3) answer(4) answer(1) has(text(), "Buy 4 Item1") eq(left(), 2, "two crafts")
+  -- both are short: the second is still checked after the first shrank the plan
+  start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Buy 2 Item1") eq(left(), 1, "one craft")
+  -- prices for posting are not reused for buying: gear in the bags can have another key than the plain item
+  start() G.items[3], G.market[3], C.Lines()[1].toPost = true, { { 900, 500 } }, 1 G.add(3, 1) answer(3) has(text(), "Post 1 Item3")
+  G.bound[3] = true local asked = #G.searches has(text(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")
+  -- goods to resell are not checked: a vendor sells them, not the Auction House
+  start() second(5) C.Lines()[1].kind = "vendor" has(text(), "Checking Item3")
 end
 
 ---------------------------------------------------------------- the real window on the real steps
