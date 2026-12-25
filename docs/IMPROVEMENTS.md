@@ -17,7 +17,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 6 | Respect limited vendor stock for materials | The planner treated vendor materials as unlimited, even when we saw a stock of 3 | done |
 | 7 | Cost a batch on the real listings, not on the cheapest unit | The scan price may cover one unit. The 10% limit protects us, but the plan then shrinks | done by 5 and 37: the real listings are read for the whole quantity before the first purchase |
 | 8 | Remember what was really paid per item | Cost and floor price used the planned price. Now the highest price paid counts while we have any of the item | done |
-| 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either | next |
+| 9 | Value owned materials at what they would sell for after the cut | Using your own cloth is not free, but it is not worth the full buying price either. Three more known recipes would pay, but no character owns the materials for even one craft. Look again if one holds a large stock | no, for now |
 | 10 | Include the auction deposit | It is lost each time goods expire. Recorded from our own posts, unknown counts as 0 | done |
 | 11 | Choose the best use when two crafts need the same scarce material | Today the higher total gain wins, not the higher gain per unit of the scarce material. Replay: never cut a plan short, and ranking this way gained less | no |
 | 12 | Average yield for recipes with a variable output | We use the minimum, which is safe but may hide good crafts. The recorded data cannot answer, and little is at stake | no, for now |
@@ -42,7 +42,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 21 | Subtract our own running auctions from the target | Only bags are counted, so a second plan can make the same goods again | done |
 | 22 | Cap the target built from past sales, and let old sales fade | It was twice all sales ever, with no limit. Now at most 200, minus what expired, and halved every 14 days (a chosen period, not measured) | done |
 | 23 | Use the share that sold (sold against expired) in the expected profit | A 100% margin that sells one time in five is a bad craft | done |
-| 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again | next, after 15 |
+| 24 | Rank by gain per day once sale times are known | Gold that returns tomorrow can be used again. A sale mail gives only a name, so a sale cannot be tied to a post for certain | no, for now |
 | 25 | Start small on unproven products, grow after sales | The first batch buys information cheaply | done (2% of listings) |
 | 26 | Raise the share of listings above 2% | Looks better in the replay, but listings do not prove demand | no |
 
@@ -53,7 +53,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 27 | At most 34% of the budget in one product, 12 products | Limits one bad guess | done |
 | 28 | Count gold locked in auctions and mail against exposure to one product | The 34% limit starts again with each new plan | done for bags and auctions. Materials in the mail are left out, since they can serve several products |
 | 29 | Group products that share one main material | Five crafts from one cloth are one bet. Replay: matters only with every recipe at 500g | no, until budgets grow |
-| 30 | Stop suggesting a product after repeated losses | The skip list is manual today | next, with 23 |
+| 30 | Stop suggesting a product after repeated losses | The skip list is manual today. Replay: when nothing sells, 1 of 10 products is still planned after 2 expired units and none after 5 (50g and 500g), at 2g none after 10 | done by 10, 22 and 23 |
 | 31 | Filters on price swings, minimum listings, or quantity divided by swing | Replay: no steady gain in both periods | no |
 
 ## 5. Trustworthy data
