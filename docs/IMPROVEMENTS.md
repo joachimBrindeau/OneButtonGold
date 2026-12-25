@@ -75,7 +75,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 40 | Read every profession from the main button | Recipes we never saw cannot be planned | done |
 | 41 | Vendor to auction flips | Already planned beside crafts | done |
-| 42 | Auction to vendor flips: listings below the vendor's buying price | No market risk at all | next |
+| 42 | Auction to vendor flips: listings below the vendor's buying price | No market risk, but little to gain: at most 43g on the last scan, 0.12g if only one unit is listed at each price. It also needs a second way to buy | no |
 | 43 | Disenchant when the materials sell for more | Auctionator already has a value for it. Results are random. Replay: most gain came from single items of about 50g, and selling the item often paid more | no, for now |
 | 44 | Resell underpriced auctions | Ties up gold on a guess about the price. Replay: 21% to 25% of cases lost more than 10% | no |
 | 45 | Profitable recipes you could still learn | Shows the payback time of a recipe. Replay: the recipes chosen did not pay back | no |
