@@ -143,6 +143,10 @@ local function shortages()
   return out
 end
 
+local function shortage(id)
+  for _, s in ipairs(shortages()) do if s.id == id then return s end end
+end
+
 -- These run after every purchase: ours, and those made by hand in another window.
 local asked -- what the newest quote is for
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
@@ -154,7 +158,7 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   ns.char.boughtAt = time()
-  for _, s in ipairs(shortages()) do if s.id == id then ns.char.plan.bought = true end end -- by hand too
+  if shortage(id) then ns.char.plan.bought = true end -- by hand too
   ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
   ns.Refresh()
 end)
@@ -203,11 +207,15 @@ function A.Shop()
   if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
 end
 
+local function uncheckedProduct(line)
+  return line.kind == "craft" and not line.part and line.left > 0 and not checked[line]
+end
+
 -- How far the checks below are. Everything checked, and what still has to be.
 local function progress(checking, id)
   local done, total = 0, 0
   for _ in pairs(checked) do done = done + 1 end
-  for _, l in ipairs(ns.Lines()) do if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then total = total + 1 end end
+  for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then total = total + 1 end end
   for _, s in ipairs(shortages()) do if not checked[s.id] then total = total + 1 end end
   checking.text = ("Checking %s (%d of %d)..."):format(ns.Name(id), done + 1, done + total)
   return checking
@@ -219,7 +227,7 @@ local function checkStep()
   if ns.char.plan.bought then return end
   local P = ns.Planner
   for _, l in ipairs(ns.Lines()) do
-    if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then
+    if uncheckedProduct(l) then
       local checking = lookup("ah", C_AuctionHouse.MakeItemKey(l.output))
       checkingSince = checkingSince or time()
       if checking and time() - checkingSince < ANSWER then return progress(checking, l.output) end
@@ -266,7 +274,7 @@ local function buyStep()
   end
   if total > GetMoney() then return ns.Step("ah", ("Not enough gold for %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total))) end
   -- A late answer would be taken for the price of this purchase.
-  if unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
+  if unanswered > 0 then return ns.Step("ah", "Reopen the Auction House to buy") end
   return ns.Step("ah", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()
     C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
     live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
@@ -332,11 +340,10 @@ local function answered() unanswered = math.max(0, unanswered - 1) end
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
   if not purchase and asked then -- bought by hand: only a warning
-    for _, s in ipairs(shortages()) do
-      local limit = limitOf(s) * asked.qty
-      if s.id == asked.id and total > limit then
-        ns.Say(("Careful: %s for %d %s is above my limit of %s."):format(ns.Money(total), asked.qty, ns.Name(s.id), ns.Money(limit)))
-      end
+    local s = shortage(asked.id)
+    local limit = s and limitOf(s) * asked.qty
+    if limit and total > limit then
+      ns.Say(("Careful: %s for %d %s is above my limit of %s."):format(ns.Money(total), asked.qty, ns.Name(s.id), ns.Money(limit)))
     end
   end
   if not purchase or purchase.confirmed then return ns.Refresh() end

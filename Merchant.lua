@@ -4,8 +4,7 @@ local M = {}
 ns.Merchant = M
 
 local ANSWER = 10 -- seconds the goods get to reach the bags
-local buying -- when we last ordered, until the goods arrive
-local ordered -- what that was, for the button
+local buying -- the current stack, until the goods arrive
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
 local function eachItem(fn)
@@ -14,7 +13,8 @@ local function eachItem(fn)
     if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and info.price > 0 then
       local stock = info.numAvailable
       if stock and stock < 0 then stock = nil end
-      fn(i, id, info.price / info.stackCount, stock)
+      local step = fn(i, id, info.price / info.stackCount, stock)
+      if step then return step end
     end
   end
 end
@@ -24,16 +24,23 @@ local function scan()
   eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
 end
 
+-- One click buys all that is needed here, a stack at a time. Each one is checked against its price limit again.
+local function continue()
+  local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
+  if step and step.run then step.run() else going = nil end
+end
+
 -- resale: the line these goods are for, nil for materials.
 local function buy(slot, id, want, unit, resale)
-  local net, due = 0, want -- goods that left the bags must come back before new ones count as bought
-  buying, ordered = time(), ("Buying %d %s..."):format(want, ns.Name(id))
+  local net = 0 -- goods that left the bags must come back before new ones count as bought
+  local stack = { id = id, qty = want, due = want, at = time() }
+  buying = stack
   ns.Watch(id, function(change)
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
-    due = due - net
-    if due <= 0 then buying = nil end
+    stack.due = stack.due - net
+    if stack.due <= 0 then buying = nil end
     if resale then
       -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
       local line = ns.Line(id)
@@ -46,26 +53,20 @@ local function buy(slot, id, want, unit, resale)
       line.unitCost = math.max(line.unitCost, unit)
     end
     net = 0
-    if not buying then M.Continue() end
+    if not buying then continue() end
   end)
   BuyMerchantItem(slot, want)
-  C_Timer.NewTicker(ANSWER, ns.Refresh, 1) -- a refused purchase brings no event
-end
-
--- One click buys all that is needed here, a stack at a time. Each one is checked against its price limit again.
-function M.Continue()
-  local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
-  if step and step.run then step.run() else going = nil end
+  C_Timer.After(ANSWER, ns.Refresh) -- a refused purchase brings no event
 end
 
 function M.Step()
-  if buying and time() - buying < ANSWER then return ns.Step("vendor", ordered) end
+  if buying and time() - buying.at < ANSWER then
+    return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
+  end
   local slippage = ns.Planner.SLIPPAGE
-  local best
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
-  eachItem(function(slot, id, unit, stock)
-    if best then return end
+  return eachItem(function(slot, id, unit, stock)
     local want, limit, line = 0, 0, nil
     if short[id] then want, limit = short[id].qty, short[id].limit end
     local l = ns.Line(id)
@@ -73,14 +74,13 @@ function M.Step()
     if stock then want = math.min(want, stock) end
     want = math.min(want, math.floor(GetMoney() / unit))
     if want > 0 and unit <= limit then
-      best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
+      return ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, line)
         end)
     end
   end)
-  return best
 end
 
 ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)
