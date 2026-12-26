@@ -582,7 +582,9 @@ do
 
   C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
-  eq(#C.Phases()[3].items, 1, "a craft is planned") step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
+  eq(#C.Phases()[3].items, 1, "a craft is planned")
+  eq(C.Phases()[3].items[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(C.Phases()[3].items[1].spell, nil, "not when it is open") G.profession = nil
+  step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
 
   -- No new plan before every profession is read. The old one stays.
   local old = NextGoldCharDB.plan

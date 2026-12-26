@@ -48,6 +48,7 @@ function M:SetScript(e, f) self.scripts[e] = f end
 function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
 function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end
 function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
+function M:GetAttribute(k) return self.attributes and self.attributes[k] end
 function M:SetAllPoints(f) self.over = f end
 function M:ClearAllPoints() self.over = nil end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end

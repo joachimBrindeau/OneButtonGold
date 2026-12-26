@@ -7,6 +7,7 @@ ns.UI = UI
 local frame, open = nil, {}
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
+local hover -- the same for the craft under the mouse: lies over its row
 
 local function tooltip(row)
   local d = row.data
@@ -31,6 +32,7 @@ local function tooltip(row)
     if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
   end
+  if d.item.spell then GameTooltip_AddInstructionLine(GameTooltip, "Click to open " .. d.item.spell) end
   GameTooltip:Show()
 end
 
@@ -48,6 +50,23 @@ local function clicked(row, button)
   end
 end
 
+local function leaveRow()
+  if InCombatLockdown() then return end
+  hover.row = nil
+  hover:ClearAllPoints()
+  hover:Hide()
+end
+
+local function enterRow(row)
+  tooltip(row)
+  local spell = row.data.item and row.data.item.spell
+  if not spell or InCombatLockdown() then return end
+  hover.row = row
+  hover:SetAttribute("spell", spell)
+  hover:SetAllPoints(row)
+  hover:Show()
+end
+
 local function build(row)
   row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   row.note:SetPoint("RIGHT", -6, 0)
@@ -58,7 +77,7 @@ local function build(row)
   row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
-  row:SetScript("OnEnter", tooltip)
+  row:SetScript("OnEnter", enterRow)
   row:SetScript("OnLeave", GameTooltip_Hide)
 end
 
@@ -126,6 +145,8 @@ function UI.Refresh()
   local step = C.NextStep()
   offerSpell(step)
   frame.list:SetDataProvider(CreateDataProvider(listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
+  local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
+  if hover.row and not (under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.go:SetText(step.text)
   frame.go:SetEnabled(not step.wait)
   local plan = ns.char.plan
@@ -200,6 +221,24 @@ local function createList()
   ScrollUtil.InitScrollBoxListWithScrollBar(frame.list, bar, view)
 end
 
+local function secureButton(name, template)
+  local b = CreateFrame("Button", name, UIParent, template)
+  b:Hide()
+  b:SetFrameStrata("DIALOG")
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("useOnKeyDown", false) -- once per click, on release
+  return b
+end
+
+local function createHover()
+  hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
+  hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
+  hover:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
+  hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
+  hover:SetScript("PostClick", function(b, button, down) if button == "RightButton" and not down and b.row then clicked(b.row, button) end end)
+end
+
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 64)
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
@@ -208,11 +247,7 @@ local function createFooter()
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
   frame.go:SetScript("OnClick", C.Run)
-  cast = CreateFrame("Button", "NextGoldCastButton", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-  cast:Hide()
-  cast:SetFrameStrata("DIALOG")
-  cast:RegisterForClicks("AnyUp", "AnyDown")
-  cast:SetAttribute("useOnKeyDown", false) -- once per click, on release
+  cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
 end
 
@@ -221,12 +256,13 @@ function UI.Create()
   createBudget()
   createList()
   createFooter()
+  createHover()
   frame:SetScript("OnShow", UI.Refresh)
-  frame:SetScript("OnHide", function() offerSpell() end)
+  frame:SetScript("OnHide", function() offerSpell() leaveRow() end)
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
-ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() end)
+ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 
 local function somethingToDo()

@@ -61,7 +61,7 @@ replaces the low days. Expected profit is multiplied by the share of our goods t
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods have expired, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
-A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
+A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
 `MakePlan()` makes no plan while a crafting profession was never opened. The next steps then open those first, before anything else.
 

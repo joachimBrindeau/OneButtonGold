@@ -145,6 +145,7 @@ end
 function C.Phases()
   P.Parts(ns.Lines(), ns.Incoming)
   local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
+  local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
     buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0 }
     cost = cost + s.qty * s.unit
@@ -154,7 +155,9 @@ function C.Phases()
       buy[#buy + 1] = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }
       cost = cost + l.left * l.unitCost
     elseif l.left > 0 then
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil } -- a part has no price and cannot be skipped
+      -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil,
+        spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
