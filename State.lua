@@ -5,12 +5,13 @@ ns.at = {} -- which windows are open: ah, mail, merchant, craft
 local watch -- bag count we expect to change: { id, count, fn }
 
 function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
+ns.LOADING = "Loading..."
 local names = {} -- names the game had not loaded yet: true while we wait, false once it has answered
 function ns.Name(id)
   local name = C_Item.GetItemNameByID(id)
   if name then return name end
   if names[id] == nil then names[id] = true C_Item.RequestLoadItemDataByID(id) end
-  return names[id] and "Loading..." or "item " .. id
+  return names[id] and ns.LOADING or "item " .. id
 end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end

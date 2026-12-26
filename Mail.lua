@@ -25,8 +25,10 @@ local function readMail(i)
     local _, other, _, n = GetInboxItem(i, slot)
     if other and other == (id or other) then id, attached = other, attached + n end
   end
+  item = item or id and ns.Name(id)
+  if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
   local count = sold or attached
-  return { kind = kind, id = id, item = item or id and ns.Name(id), cash = cash, deposit = deposit or 0,
+  return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
     unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
     count = math.max(1, kind == "seller" and sold or attached) }
 end
