@@ -676,15 +676,16 @@ do
   G.search = nil G.ns.Craft.Find(craft) opens("Tailoring") eq(G.search, nil, "not in another profession") closes()
   G.clock = G.clock + 10 opens("Mining") eq(G.search, nil, "forgotten after ten seconds") closes()
   NextGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
-  step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
+  eq(text(), "Open Tailoring", "before the plan we have") NextGoldCharDB.read.Tailoring = true
+  step = C.NextStep() eq(step.text, "Open Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") NextGoldCharDB.read.Tailoring = nil
 
   -- No new plan before every profession is read. The old one stays.
   local old = NextGoldCharDB.plan
   G.professions = { "Mining", "Tailoring", "Cooking" } C.MakePlan()
-  eq(NextGoldCharDB.plan, old, "no new plan yet") eq(said("Open Tailoring first"), true, "says why")
+  eq(NextGoldCharDB.plan, old, "no new plan yet")
   step = C.NextStep() eq(step.text, "Open Tailoring", "before the old plan") eq(step.spell, "Tailoring", "one click opens it")
   G.learn("Tailoring") eq(text(), "Open Cooking", "then the next one") C.MakePlan() eq(NextGoldCharDB.plan, old, "still not")
-  G.learn("Cooking") eq(text(), "Make a plan", "all read") C.Run() eq(NextGoldCharDB.plan ~= old, true, "a new plan") eq(text() ~= "Make a plan", true, "and on with it")
+  G.learn("Cooking") eq(text(), "Open Mining", "all read: on with the old plan") C.MakePlan() eq(NextGoldCharDB.plan ~= old, true, "and a new one can be made")
   C = G.start() G.professions = { "Mining" } G.learn("Smelting") eq(text(), "Make a plan", "a window named after its spell locks nobody out")
 end
 
@@ -1091,7 +1092,10 @@ end
 ---------------------------------------------------------------- the real window on the real steps
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
+eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0/1", "progress") eq(NextGoldFrame.plan.enabled, false, "no planning") eq(NextGoldFrame.budget.enabled, false, "no typing")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
+eq(#G.rows, 4, "the plan is back") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
+G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.plan.enabled, false, "a new profession locks it again")
 
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }

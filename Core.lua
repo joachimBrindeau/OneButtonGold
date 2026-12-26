@@ -21,19 +21,12 @@ local function whyEmpty(opps, price)
 end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
-local wanted -- the player asked for a plan, but some professions must be opened first
 local scanning -- or Auctionator is still reading the prices
 
 function C.MakePlan()
-  local unread = ns.Sources.UnreadProfession()
-  wanted = unread ~= nil
-  if unread then
-    ns.Say(("Open %s first, so that the plan can use its recipes. The button does it."):format(unread))
-    return ns.Refresh()
-  end
   local scan = Auctionator.State.IncrementalScanFrameRef
   scanning = scan and scan.doingFullScan
-  if scanning then return ns.Refresh() end
+  if scanning or ns.Sources.UnreadProfession() then return ns.Refresh() end
   local opps, cache = ns.Sources.Opportunities(), {}
   if ns.Sources.loading and tries < 5 then
     if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
@@ -132,25 +125,25 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.toPost > 0 and not line.held then return ns.Step("post", "Go to the Auction House to post") end
   end
-  local unread = ns.Sources.UnreadProfession()
-  if unread then return openProfession(unread) end
 end
 
 function C.NextStep()
   local at = ns.at
-  P.Parts(ns.Lines(), ns.Incoming)
-  local plan = ns.Step("plan", "Make a plan", C.MakePlan)
-  if wanted then
-    local unread = ns.Sources.UnreadProfession()
-    return unread and openProfession(unread) or plan
+  -- Nothing else before all recipes are known. With professions, the window is locked and lists them.
+  local unread = ns.Sources.UnreadProfession()
+  if unread then
+    local step = openProfession(unread)
+    step.professions = ns.Sources.Professions()
+    return step
   end
+  P.Parts(ns.Lines(), ns.Incoming)
   if scanning then return ns.Step("plan", "Scanning prices...") end
   return (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
     or directions()
-    or plan
+    or ns.Step("plan", "Make a plan", C.MakePlan)
 end
 
 function C.Run()
@@ -158,6 +151,8 @@ function C.Run()
   if step.run then step.run() end
   ns.Refresh()
 end
+
+ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
 
 -- The four rows of the window. Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()

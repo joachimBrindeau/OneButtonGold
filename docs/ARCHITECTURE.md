@@ -66,8 +66,8 @@ replaces the low days. Expected profit is multiplied by the share of our goods t
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
-Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
-`MakePlan()` makes no plan while a crafting profession was never opened. The next steps then open those first, before anything else.
+Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
+While a crafting profession was never opened, `NextStep()` only opens those, with the list of them in `professions`. `UI.lua` then shows that list instead of the plan and disables Invest and Plan. `MakePlan()` does nothing.
 
 ## Rules
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.

@@ -90,13 +90,13 @@ end
 
 -- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
-  local icon = d.id and C_Item.GetItemIconByID(d.id)
+  local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
     or open[d.phase] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up"
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
   row:SetText(("|T%s:16|t %s"):format(icon, d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 4 or 20, 0)
+  row:GetFontString():SetPoint("LEFT", d.id and 20 or 4, 0)
   row.note:SetText(d.note or "")
 end
 
@@ -115,6 +115,20 @@ local function listRows(active)
       end
     end
   end
+  return rows
+end
+
+-- Instead of the plan, until every profession has been open once. A click on a row opens it.
+local function lockedRows(professions)
+  local rows, done = {}, 0
+  for i, p in ipairs(professions) do
+    if p.read then done = done + 1 end
+    rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", empty = p.read,
+      item = { spell = not p.read and p.spell or nil },
+      icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+  end
+  rows[1] = { text = "First, open each profession once", note = done .. "/" .. #professions, active = true, item = {},
+    icon = "Interface\\Icons\\INV_Misc_Book_09" }
   return rows
 end
 
@@ -150,16 +164,22 @@ end
 function UI.Refresh()
   if not frame or not frame:IsShown() then return end
   local step = C.NextStep()
+  local locked = step.professions
   offerSpell(step)
-  frame.list:SetDataProvider(CreateDataProvider(listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
+  frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
-  if hover.row and not (under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
+  if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.go:SetText(step.text)
   frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
-  frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
+  frame.gain:SetText(locked and "Invest and Plan unlock when all are done."
+    or plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
-  frame.age:SetText(ageText(ns.Sources.ScanAge()))
+  frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
+  if locked then frame.budget:ClearFocus() end
+  frame.budget:SetEnabled(not locked)
+  frame.budget:SetAlpha(locked and 0.5 or 1)
+  frame.plan:SetEnabled(not locked)
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
@@ -208,11 +228,11 @@ local function createBudget()
   frame.budget:SetScript("OnEnterPressed", makePlan)
   frame.budget:SetScript("OnEscapePressed", function(box) box:ClearFocus() UI.Refresh() end)
   text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText("gold")
-  local plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  plan:SetSize(60, 22)
-  plan:SetPoint("TOPRIGHT", -12, -31)
-  plan:SetText("Plan")
-  plan:SetScript("OnClick", makePlan)
+  frame.plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.plan:SetSize(60, 22)
+  frame.plan:SetPoint("TOPRIGHT", -12, -31)
+  frame.plan:SetText("Plan")
+  frame.plan:SetScript("OnClick", makePlan)
 end
 
 local function createList()

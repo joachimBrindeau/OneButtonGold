@@ -75,18 +75,26 @@ function S.OpeningSpell(prof)
   return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
 end
 
--- A crafting profession of this character that was never open, so its recipes are unknown.
-function S.UnreadProfession()
-  local has = {}
+-- The crafting professions of this character. read: was open once, so its recipes are known.
+function S.Professions()
+  local has, out, read = {}, {}, ns.char.read
   for i = 1, select("#", GetProfessions()) do
     local index = select(i, GetProfessions()) -- nil for an empty slot
     if index then has[GetProfessionInfo(index) or ""] = true end
   end
   for _, spell in ipairs(CRAFTS) do
     local prof = C_Spell.GetSpellName(spell)
-    -- Its window may go by the name of its spell. No plan is made before all are read, so accept both.
-    if prof and has[prof] and not ns.char.read[prof] and not ns.char.read[S.OpeningSpell(prof)] then return prof end
+    if prof and has[prof] then
+      local opens = S.OpeningSpell(prof)
+      -- Its window may go by the name of its spell. Nothing works before all are read, so accept both.
+      out[#out + 1] = { name = prof, spell = opens, read = read[prof] or read[opens] or false }
+    end
   end
+  return out
+end
+
+function S.UnreadProfession()
+  for _, p in ipairs(S.Professions()) do if not p.read then return p.name end end
 end
 
 -- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.

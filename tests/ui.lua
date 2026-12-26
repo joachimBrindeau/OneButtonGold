@@ -88,4 +88,14 @@ item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton
 -- What was really earned: nothing while unknown, and a loss is never shown as a gain.
 local function total(copper) earned = copper ns.UI.Refresh() return NextGoldFrame.earned.text end
 eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain") eq(total(-50), "Earned: <red>-50c</red>", "a loss")
+-- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
+local normal = step
+step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
+box.focus = true ns.UI.Refresh()
+eq(box.focus, nil, "typing stops") eq(box.enabled, false, "no typing") eq(plan.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlock")
+eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1/2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
+for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
+G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
+eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
+step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(box.enabled, true, "typing again") eq(plan.enabled, true, "planning again")
 print("ui tests passed")

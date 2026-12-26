@@ -55,6 +55,7 @@ function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetText(t) self.text = t end
 function M:SetEnabled(e) self.enabled = e end
+function M:SetAlpha(a) self.alpha = a end
 function M:SetNumber(n) self.number = n end
 function M:GetNumber() return self.number or 0 end
 function M:HasFocus() return self.focus end
