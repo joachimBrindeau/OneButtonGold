@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
-local places = {} -- item, or the name of a service -> { { name, map, x, y, world } }
+local places = {} -- item, or the name of a service -> list of map and world positions
 
 -- QuestieDB keeps these tables as text. They hold data only, so they run without access to anything.
 local function decode(text)
@@ -62,33 +62,43 @@ function ns.Vendors(id)
   return places[id]
 end
 
+local function sliced(run, done)
+  local work = coroutine.create(run)
+  local function part()
+    local ok = coroutine.resume(work)
+    if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
+    if not ok then quests = false end -- it has changed
+    done()
+  end
+  part()
+end
+
 -- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
 -- does not know the spell. Some each frame, and saved with the recipe. Returns true while it is busy.
 local searching
 function ns.FindRecipeItems(recipes)
   if searching then return true end
-  local wanted, found, at = {}, {}, 0
+  local wanted, found = {}, {}
   for spell, r in pairs(recipes) do
     local name = not r.items and C_Spell.GetSpellName(spell)
     if name then wanted[name], found[name] = r, {} end
   end
   if not next(wanted) or not library() then return end
-  local function part()
-    local ok, more = pcall(function()
+  searching = true
+  sliced(function()
+    local at = 0
+    while true do
       local ids, item = quests.Item.GetAllIds(), quests.Item.GetRaw
       for i = at + 1, math.min(at + 250, #ids) do
-        local name = (item(ids[i], "name") or ""):match(": (.+)$")
-        if wanted[name or 0] and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(found[name], ids[i]) end
+        local matches = found[(item(ids[i], "name") or ""):match(": (.+)$")]
+        if matches and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(matches, ids[i]) end
       end
       at = at + 250
-      return at < #ids
-    end)
-    searching = ok and more
-    if searching then return C_Timer.After(0, part) end
-    if not ok then quests = false return end -- it has changed
+      if at >= #ids then break end
+      coroutine.yield()
+    end
     for name, r in pairs(wanted) do r.items = found[name] end
-  end
-  part()
+  end, function() searching = false end)
   return searching
 end
 
@@ -98,15 +108,10 @@ function ns.VendorItem(name)
   if not library() or not quests.Item.BuildNameIndexAsync then return end
   if not named then
     named = "busy"
-    local work = coroutine.create(function() quests.Item.BuildNameIndexAsync() end)
-    local function part()
-      local ok = coroutine.resume(work)
-      if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
+    sliced(quests.Item.BuildNameIndexAsync, function()
       named = "ready"
-      if not ok then quests = false end -- it has changed
       ns.Refresh()
-    end
-    part()
+    end)
   end
   if named == "busy" then return nil, true end
   for _, id in ipairs(quests and quests.Item.IdsByName(name) or {}) do if #ns.Vendors(id) > 0 then return id end end
