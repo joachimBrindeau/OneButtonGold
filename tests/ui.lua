@@ -86,6 +86,12 @@ C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } 
 G.has(hover(), "in Auctionator") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
 item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
+-- A recipe worth learning: what it costs, what it adds, and a click marks its vendor.
+local pinned C.PinLesson = function(l) pinned = l end
+local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "vendor", about = true } }
+C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
+G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "what is left after its cost")
+G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
 -- What was really earned: nothing while unknown, and a loss is never shown as a gain.
 local function total(copper) earned = copper ns.UI.Refresh() return NextGoldFrame.earned.text end
 eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain") eq(total(-50), "Earned: <red>-50c</red>", "a loss")

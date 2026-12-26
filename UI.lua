@@ -9,6 +9,8 @@ local cast -- lies over the main button when the step casts a spell, which addon
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
 
+local LESSONS = { trainer = "a trainer", vendor = "a vendor", ah = "the Auction House" }
+
 local function tooltip(row)
   local d = row.data
   if not d.id then return end
@@ -35,6 +37,15 @@ local function tooltip(row)
   if d.item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, d.item.spell and "Click to open " .. d.item.spell .. " and find it" or "Click to find it in the recipe list")
   end
+  local learn = d.item.learn
+  if learn then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    add("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
+    add("Adds to this plan", "+" .. ns.Money(learn.gain))
+    add("Learn from", LESSONS[learn.from])
+    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
+    if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
+  end
   if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
 end
@@ -48,6 +59,8 @@ local function clicked(row, button)
     ns.Auction.Shop()
   elseif button == "LeftButton" and d.item.craft then
     ns.Craft.Find(d.item.craft)
+  elseif button == "LeftButton" and d.item.learn then
+    C.PinLesson(d.item.learn)
   elseif button == "RightButton" and d.line then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
@@ -111,7 +124,7 @@ local function listRows(active)
       for _, i in ipairs(p.items) do
         local done = i.done or i.bags and i.bags + i.mail
         rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id),
-          note = done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty }
+          note = i.learn and "+" .. ns.Money(i.learn.gain - i.learn.cost) or done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty }
       end
     end
   end

@@ -34,6 +34,8 @@ A module may read another module's table only inside functions, never while load
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, from SkillUpForever's public API when installed. `Planner.Learn` keeps those that repay their cost, in `ns.char.learn`, and `Phases()` adds them as `learn`. They are never planned before they are learned.
+- `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
 ## Step modules

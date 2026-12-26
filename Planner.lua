@@ -248,6 +248,27 @@ function P.Plan(opps, env, budget)
   return plain.profit > swapped.profit and plain or swapped
 end
 
+-- The recipes that repay their cost with the first plan that has them, best first. profit: of the plan without them.
+function P.Learn(opps, lessons, env, budget, profit)
+  local out, all = {}, {}
+  for i, o in ipairs(opps) do all[i] = o end
+  for _, o in ipairs(lessons) do
+    local l = o.learn
+    -- Alone first: a full plan for each recipe would be slow.
+    if l.cost < budget and P.Plan({ o }, env, budget - l.cost).profit > l.cost then
+      all[#opps + 1] = o
+      l.gain, l.output = P.Plan(all, env, budget - l.cost).profit - profit, o.output
+      if l.gain > l.cost then out[#out + 1] = l end
+    end
+  end
+  table.sort(out, function(a, b)
+    local x, y = a.gain - a.cost, b.gain - b.cost
+    if x ~= y then return x > y end
+    return a.recipe < b.recipe
+  end)
+  return out
+end
+
 -- Lowest price worth posting at: anything below loses money after the cut.
 function P.Floor(line)
   return math.ceil(line.unitCost / (1 - P.AH_CUT))

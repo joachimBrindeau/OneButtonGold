@@ -165,6 +165,54 @@ function S.Opportunities()
   return opps
 end
 
+-- What a recipe costs to learn and where: "trainer", "vendor" or "ah". Nil when this character cannot get it.
+local function lesson(api, id, need)
+  if need.source == "trainer" then return (need.trainerFee or 0) > 0 and need.trainerFee or nil, "trainer" end
+  local item = need.recipeItem
+  local from, why = api.RecipeSources(id)
+  if why == "loading" then S.loading = true return end
+  for _, v in ipairs(from and from.vendors or {}) do
+    if v.usable then
+      -- Vendors ask four times what they pay, until we have seen the real price.
+      local seen, sells = S.VendorPrice(item), select(11, C_Item.GetItemInfo(item))
+      if not seen and not sells then C_Item.RequestLoadItemDataByID(item) S.loading = true return end
+      local cost = seen or sells * 4
+      if cost > 0 then return cost, "vendor", not seen end
+    end
+  end
+  local ah = S.Price(item)
+  return ah and ah.now, "ah"
+end
+
+-- True right after learning it too, before its profession is opened again.
+function S.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKnown(id) end
+
+-- Recipes this character has the skill for but does not know, from SkillUpForever when it is installed.
+-- Like Opportunities(), each with learn = { recipe, item, cost, from, about }. about: the cost is an estimate.
+function S.Learnable()
+  local out, api = {}, SkillUpForever and SkillUpForever.API
+  if not (api and api.Recipes and api.Recipe and api.RecipeRequirement and api.RecipeSources) then return out end
+  for i = 1, select("#", GetProfessions()) do
+    local index = select(i, GetProfessions())
+    local prof, rank, line, _
+    if index then prof, _, rank, _, _, _, line = GetProfessionInfo(index) end
+    for _, id in ipairs(line and api.Recipes(line) or {}) do
+      local r, need = api.Recipe(id), not S.Knows(id) and api.RecipeRequirement(id)
+      if r and r.output and #r.reagents > 0 and need and need.skill <= rank and S.Price(r.output.itemID) and S.Sellable(r.output.itemID) then
+        local cost, from, about = lesson(api, id, need)
+        if cost then
+          local inputs = {}
+          for n, x in ipairs(r.reagents) do inputs[n] = { x.itemID, x.quantity } end
+          out[#out + 1] = { key = "r" .. id, kind = "craft", recipe = id, prof = prof, output = r.output.itemID, yield = math.max(1, r.output.quantity or 1),
+            stock = GetSpellBaseCooldown and (GetSpellBaseCooldown(id) or 0) > 60000 and 1 or nil, -- as in readRecipe
+            inputs = inputs, learn = { recipe = id, item = need.recipeItem, cost = cost, from = from, about = about } }
+        end
+      end
+    end
+  end
+  return out
+end
+
 -- This file loads before the window modules, so these run before the window docks.
 -- On the next frame: while the player switches professions, the name and the list can be of different ones.
 ns.On("TRADE_SKILL_LIST_UPDATE", function()

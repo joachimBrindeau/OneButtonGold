@@ -36,6 +36,7 @@ function C.MakePlan()
   scanning = C.Scanning()
   if scanning or ns.Sources.UnreadProfession() then return ns.Refresh() end
   local opps, cache = ns.Sources.Opportunities(), {}
+  local lessons = ns.Sources.Learnable()
   if ns.Sources.loading and tries < 5 then
     if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
     tries = tries + 1
@@ -47,12 +48,14 @@ function C.MakePlan()
     if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
     return cache[id] or nil
   end
-  local plan = P.Plan(opps, {
+  local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price,
-  }, C.Budget())
+  }
+  local plan = P.Plan(opps, env, C.Budget())
   if ns.Sources.changed then return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.") end
+  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan.profit)
   local paid = ns.char.paid
   for id in pairs(paid) do
     if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end
@@ -91,6 +94,20 @@ end
 
 ---------------------------------------------------------------- next step
 
+-- Marks the nearest vendor of an item on the map. Nil when there is none to mark.
+local function pin(near)
+  if not near or not C_Map.CanSetUserWaypointOnMap(near.map) then return end
+  return function()
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
+    C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+    ns.Say(("%s is marked on your map."):format(near.name))
+  end
+end
+function C.PinLesson(learn)
+  local run = learn.from == "vendor" and pin(ns.NearestVendor(learn.item))
+  if run then run() end
+end
+
 -- The window lets the player cast the spell: addon code may not open a profession.
 local function openProfession(prof)
   return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof) }
@@ -103,14 +120,8 @@ local function directions()
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.NearestVendor(id)
     local step = ns.Step("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
-    if near and C_Map.CanSetUserWaypointOnMap(near.map) then
-      step.away = true
-      step.run = function()
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
-        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-        ns.Say(("%s is marked on your map."):format(near.name))
-      end
-    end
+    step.run = pin(near)
+    step.away = step.run and true
     return step
   end
   if next(ns.char.mail) then return ns.Step("collect", "Collect your purchases at a mailbox") end
@@ -186,11 +197,17 @@ function C.Phases()
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
   for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
-  return {
+  local phases = {
     { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
     { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
     { key = "collect", label = "Collect", items = mail },
     { key = "craft", label = "Craft", items = craft },
     { key = "post", label = "Post", items = post },
   }
+  local learn = {}
+  for _, l in ipairs(ns.char.learn or {}) do
+    if not ns.Sources.Knows(l.recipe) then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
+  end
+  if #learn > 0 then phases[#phases + 1] = { key = "learn", label = "Worth learning", items = learn } end
+  return phases
 end

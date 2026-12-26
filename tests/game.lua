@@ -155,7 +155,7 @@ local function world()
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
   G.asks = false -- true: Blizzard asks to confirm a post
   G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
-  G.bind, G.age, G.days = 0, 0, 6 -- of every item. bind = nil: not loaded yet
+  G.bind, G.age, G.days, G.sells = 0, 0, 6, 25 -- of every item. bind = nil: not loaded yet. sells: what vendors pay
   G.slow = false -- true: vendor goods arrive later, by G.add
   G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
   -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
@@ -193,7 +193,7 @@ local function world()
   end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
-    GetItemInfo = function() return unpack({ [1] = "x", [14] = G.bind }, 1, 14) end }
+    GetItemInfo = function() return unpack({ [1] = "x", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   Enum = { AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
@@ -223,7 +223,9 @@ local function professions()
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end
     return unpack(t, 1, #G.professions)
   end
-  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300 end
+  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300, 0, 0, 100 + i end
+  C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
+  SkillUpForever = nil
   C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
