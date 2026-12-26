@@ -82,7 +82,7 @@ local function frames()
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
-  G.search, G.list = nil, nil
+  G.search, G.list, G.held = nil, nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
@@ -294,6 +294,7 @@ local function auctionHouse()
     GetOwnedAuctionInfo = function(i) local o = G.owned[i] return { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0 } end,
     PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
     StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
+    GetQuoteDurationRemaining = function() return G.held or 30 end,
     CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
     ConfirmCommoditiesPurchase = function(id, n)
       assert(G.quote[1] == id and G.quote[2] == n, "only what was quoted can be confirmed")

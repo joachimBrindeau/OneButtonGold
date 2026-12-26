@@ -90,6 +90,15 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 49 | Real profit so far, beside the expected profit | The only number that proves the addon works | done |
 | 50 | One line on why a product was chosen, in its tooltip | Trust needs a reason | done |
 
+## 8. Added later
+
+| # | Improvement | Why | Status |
+|---|---|---|---|
+| 51 | Cancel undercut auctions and post them again | It loses the deposit, and nothing recorded shows that a repost sells more. In 67 replayed cases that still cleared our cost, none beat waiting when both sell equally often. Scans show no sales, so look again once our own do | no, for now |
+| 52 | Drop a purchase price the server no longer holds | Confirm could stay on screen after its price had expired | done |
+| 53 | Name the nearest vendor and pin him on the map, from QuestieDB | Saves looking him up, also for vendors never visited | done |
+| 54 | Keep every profession's recipes when the player switches between them | 105 recipes were lost that way in a real save | done |
+
 ## How we know it works
 
 1. Replay every pricing rule on recorded scans, with early and late days compared separately.
