@@ -32,10 +32,10 @@ local function tooltip(row)
     add("Costs you", ns.Money(l.unitCost))
     add("Planned at", ns.Money(l.price))
     add("Usual price", ns.Money(l.usual))
-    GameTooltip:AddLine(("Chosen for a %.0f%% return after the auction cut."):format((l.price * (1 - ns.Planner.AH_CUT) / l.unitCost - 1) * 100))
+    GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((l.price * (1 - ns.Planner.AH_CUT) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
-    if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
-    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
+    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
+    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
   if d.item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, d.item.spell and "Click to open " .. d.item.spell .. " and find it" or "Click to find it in the recipe list")
@@ -48,7 +48,7 @@ local function tooltip(row)
     add("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
-    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to dismiss")
+    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
   if d.item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
@@ -70,16 +70,13 @@ local function clicked(row, button)
     C.PinLesson(d.item.learn)
   elseif button == "LeftButton" and d.item.never then
     C.Never(d.item.never)
-  elseif button == "RightButton" and d.item.learn then
+  elseif button == "RightButton" and (d.line or d.item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
-      menu:CreateButton("Never suggest", function() C.Never("r" .. d.item.learn.recipe, true) end)
-    end)
-  elseif button == "RightButton" and d.line then
-    MenuUtil.CreateContextMenu(row, function(_, menu)
-      menu:CreateTitle(ns.Name(d.id))
-      menu:CreateButton("Skip this time", function() C.Skip(d.line) end)
-      menu:CreateButton("Never suggest", function() C.Skip(d.line, true) end)
+      if d.line then menu:CreateButton("Skip this time", function() C.Skip(d.line) end) end
+      menu:CreateButton("Never suggest", function()
+        if d.line then C.Skip(d.line, true) else C.Never("r" .. d.item.learn.recipe, true) end
+      end)
     end)
   end
 end
@@ -184,7 +181,6 @@ local function lockedRows(professions)
 end
 
 local function ageText(age)
-  if C.Scanning() then return "Scanning prices..." end
   if not age then return "Scan with Auctionator first" end
   local color = age > 86400 and "|cffff5050" or "|cff999999"
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
@@ -221,9 +217,10 @@ function UI.Refresh()
   end
   local step = C.NextStep()
   local locked = step.professions
+  local scanning = C.Scanning() -- the main button tells how far
   offerSpell(step)
   C.Guide(step)
-  frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
+  frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.go:SetText(step.text)
@@ -233,8 +230,8 @@ function UI.Refresh()
   frame.gain:SetText(locked and "Planning unlocks when all are done."
     or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or plan and "New plan" or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
-  frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
-  frame.rescan:SetShown(not locked)
+  frame.age:SetText((locked or scanning) and "" or ageText(ns.Sources.ScanAge()))
+  frame.rescan:SetShown(not locked and not scanning)
   frame.rescan:SetEnabled(C.CanScan())
   frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
 end
@@ -301,21 +298,21 @@ local function createHover()
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
-local function scanTooltip(owner)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-  GameTooltip:SetText("Auction House prices")
-  GameTooltip:AddLine("Plans use the prices of Auctionator's last full scan.", 1, 1, 1, true)
-  GameTooltip_AddInstructionLine(GameTooltip, C.Scanning() and "Scanning now..." or C.CanScan() and "Click to scan again"
-    or "Go to the Auction House to scan again")
-  GameTooltip:Show()
+-- One tooltip for all buttons: what it is, and what a click does now.
+local function explain(button, title, hint)
+  button:SetMotionScriptsWhileDisabled(true)
+  button:SetScript("OnEnter", function()
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText(title)
+    GameTooltip_AddInstructionLine(GameTooltip, hint())
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", GameTooltip_Hide)
 end
 
-local function goTooltip(owner)
+local function keyHint()
   local key = GetBindingKey("NEXTGOLD_NEXT")
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-  GameTooltip:SetText("Next step")
-  GameTooltip_AddInstructionLine(GameTooltip, key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns")
-  GameTooltip:Show()
+  return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
 end
 
 local function createFooter()
@@ -329,13 +326,7 @@ local function createFooter()
   frame.gain:SetText(" ") -- creates its label
   frame.gain:GetFontString():SetPoint("LEFT")
   frame.gain:SetScript("OnClick", C.AskPlan)
-  frame.gain:SetScript("OnEnter", function(b)
-    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Your plan")
-    GameTooltip_AddInstructionLine(GameTooltip, "Click for a new plan with another amount")
-    GameTooltip:Show()
-  end)
-  frame.gain:SetScript("OnLeave", GameTooltip_Hide)
+  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)
@@ -343,10 +334,10 @@ local function createFooter()
   frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
   frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
-  frame.rescan:SetMotionScriptsWhileDisabled(true)
   frame.rescan:SetScript("OnClick", C.Scan)
-  frame.rescan:SetScript("OnEnter", scanTooltip)
-  frame.rescan:SetScript("OnLeave", GameTooltip_Hide)
+  explain(frame.rescan, "Prices of Auctionator's last scan", function()
+    return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
+  end)
   frame.age = text("GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
@@ -354,11 +345,8 @@ local function createFooter()
   frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
-  frame.go:SetMotionScriptsWhileDisabled(true)
-  for _, b in ipairs({ frame.go, cast }) do
-    b:SetScript("OnEnter", goTooltip)
-    b:SetScript("OnLeave", GameTooltip_Hide)
-  end
+  explain(frame.go, "Next step", keyHint)
+  explain(cast, "Next step", keyHint)
 end
 
 function UI.Create()

@@ -21,17 +21,21 @@ local function whyEmpty(opps, price)
 end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
-local scanning -- or Auctionator is still reading the prices
+local waiting -- a plan was asked for during a scan: it is made when the scan is done
+local progress -- of a scan by Auctionator, from 0 to 1
 local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
 
 -- Auctionator's scan, which exists once the Auction House was open.
 local function scanner() return Auctionator.State.IncrementalScanFrameRef end
-function C.Scanning() return ns.at.ah and scanner() and scanner().doingFullScan or false end
+function C.Scanning() return ns.at.ah and progress ~= nil end
 function C.CanScan() return ns.at.ah and scanner() and not C.Scanning() or false end
 function C.Scan()
   if C.CanScan() then scanner():InitiateScan() end
   ns.Refresh()
 end
+
+-- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
+function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress * 100)) end
 
 -- True when there are newer prices than the plan was made with.
 function C.Stale()
@@ -54,15 +58,15 @@ end
 -- A plan that newer prices may replace by themselves, with the same amount. A new round asks for the amount.
 local function open() return ns.char.plan and not busy() and (#ns.Lines() == 0 or not finished()) end
 function C.Fresh()
-  if not scanning and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
+  if open() and C.Stale() then C.MakePlan() else ns.Refresh() end
 end
 
 -- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
 function C.Arrive()
-  if arrived ~= "new" or not scanner() or scanning or busy() then return end
+  if arrived ~= "new" or not scanner() or busy() then return end
   arrived = "planning"
   if scanner():IsAutoscanReady() then C.Scan() end
-  if C.Scanning() and open() then C.MakePlan() else C.Fresh() end
+  C.Fresh()
 end
 
 -- Asks how much to invest, in the game's own money popup, and plans with it.
@@ -86,8 +90,8 @@ StaticPopupDialogs.NEXTGOLD_PLAN = {
 function C.AskPlan() StaticPopup_Show("NEXTGOLD_PLAN") end
 
 function C.MakePlan()
-  scanning = C.Scanning()
-  if scanning or ns.Sources.UnreadProfession() then return ns.Refresh() end
+  waiting = C.Scanning()
+  if waiting or ns.Sources.UnreadProfession() then return ns.Refresh() end
   local opps, cache = ns.Sources.Opportunities(), {}
   local lessons = ns.Sources.Learnable()
   if ns.Sources.loading and tries < 5 then
@@ -135,11 +139,18 @@ function C.MakePlan()
   ns.Refresh()
 end
 
+-- Both kinds of scan, whoever started it. Before the next one, which must find the scan done.
+local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
+Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
+  local before = progress
+  progress = event ~= summary.ScanComplete and event ~= full.ScanComplete and math.floor((part or 0) * 100) / 100 or nil
+  if progress ~= before then ns.Refresh() end
+end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
 Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
-  if scanning or ns.char and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
+  if waiting or ns.char and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
 end)
 ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
-ns.On("AUCTION_HOUSE_CLOSED", function() scanning, arrived = nil, nil ns.Refresh() end) -- Auctionator says that its scan failed
+ns.On("AUCTION_HOUSE_CLOSED", function() waiting, progress, arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
 
 function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
@@ -156,13 +167,18 @@ end
 
 ---------------------------------------------------------------- next step
 
-local function mark(near)
+-- ours: a mark that follows the steps. Saved, to tell it from one of the player.
+local function mark(near, ours)
+  ns.char.marked = ours and { map = near.map, x = near.x, y = near.y } or nil
   C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
   C_SuperTrack.SetSuperTrackedUserWaypoint(true)
 end
+local function markByClick(near, ours)
+  mark(near, ours)
+  ns.Say(("%s is marked on your map."):format(near.name))
+end
 local function canMark(near) return near and C_Map.CanSetUserWaypointOnMap(near.map) end
 
--- Our own mark is saved, to tell it from one the player made: that one is only replaced by a click.
 local function same(a, b)
   if not a or not b then return a == b end
   return a.map == b.map and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001
@@ -173,13 +189,15 @@ local function current()
 end
 
 -- Points the way to the next step by itself, and removes our mark when we are there.
+-- A mark of the player is only replaced by a click.
 function C.Guide(step)
   local near, ours = step.near, ns.char.marked
   if same(near, ours) then return end
   local now = current()
   if now and not same(now, ours) then return end
-  ns.char.marked = near and { map = near.map, x = near.x, y = near.y } or nil
-  if near then mark(near) elseif now then C_Map.ClearUserWaypoint() end
+  if near then return mark(near, true) end
+  ns.char.marked = nil
+  if now then C_Map.ClearUserWaypoint() end
 end
 
 -- A step elsewhere, with the place to go to when it is known. A click marks it again.
@@ -187,21 +205,14 @@ local function go(phase, text, near)
   local step = ns.Step(phase, text)
   if canMark(near) then
     step.near = near
-    step.run = function()
-      ns.char.marked = { map = near.map, x = near.x, y = near.y }
-      mark(near)
-      ns.Say(("%s is marked on your map."):format(near.name))
-    end
+    step.run = function() markByClick(near, true) end
   end
   return step
 end
 
 function C.PinLesson(learn)
   local near = learn.from == "vendor" and ns.Nearest(learn.item)
-  if not canMark(near) then return end
-  ns.char.marked = nil -- chosen by the player, so it stays
-  mark(near)
-  ns.Say(("%s is marked on your map."):format(near.name))
+  if canMark(near) then markByClick(near) end -- chosen by the player, so it stays
 end
 
 -- The window lets the player cast the spell: addon code may not open a profession.
@@ -249,13 +260,12 @@ function C.NextStep()
     return step
   end
   P.Parts(ns.Lines(), ns.Incoming)
-  if scanning then return ns.Step("plan", "Scanning prices...") end
   local here = (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
   if here then here.here = true return here end
-  return directions() or C.Scanning() and ns.Step("plan", "Scanning prices...") or ns.Step("plan", "Make a plan", C.AskPlan)
+  return directions() or ns.Step("plan", "Make a plan", C.AskPlan)
 end
 
 function C.Run()

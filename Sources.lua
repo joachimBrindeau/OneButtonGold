@@ -54,8 +54,8 @@ function S.Sellable(id)
 end
 
 function S.ScanAge()
-  local t = AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan
-  return t and time() - t
+  local t = math.max(AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan or 0, AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan or 0)
+  return t > 0 and time() - t or nil
 end
 
 function S.OpenProfession()

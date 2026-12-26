@@ -282,6 +282,10 @@ function A.Step()
   -- The server holds a price for a short time only. After that, look at the listings again.
   if purchase and purchase.total and not purchase.confirmed and C_AuctionHouse.GetQuoteDurationRemaining() <= 0 then dropQuote() end
   if purchase then return purchaseStep() end
+  if ns.Core.Scanning() then
+    checkingSince = nil -- the wait for a price starts again after it
+    return ns.Core.ScanStep()
+  end
   return postStep() or buyStep()
 end
 

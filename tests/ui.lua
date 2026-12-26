@@ -109,7 +109,7 @@ step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with i
 local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
 G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
 canScan = true G.has(icon(), "Click to scan again") eq(NextGoldFrame.rescan.enabled, true, "at the Auction House") NextGoldFrame.rescan.scripts.OnClick() eq(scans, 1, "scans")
-canScan, scanningNow = false, true G.has(icon(), "Scanning now") eq(NextGoldFrame.age.text, "Scanning prices...", "says so") scanningNow = false
+canScan, scanningNow = false, true ns.UI.Refresh() eq(NextGoldFrame.rescan.shown, false, "not during a scan") eq(NextGoldFrame.age.text, "", "the main button tells") scanningNow = false
 -- The row of the current step opens by itself and closes when the step is done. What the player opened stays.
 do
   C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end
@@ -130,7 +130,7 @@ do
   -- Products never suggested, and recipes the player does not want.
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, "", "no quantity") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
-  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Right-click to dismiss")
+  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Right-click to leave it out")
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.

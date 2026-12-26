@@ -455,12 +455,12 @@ eq(NextGoldDB.sales.a and NextGoldDB.never.b and NextGoldDB.single[4], 1, "all t
 ---------------------------------------------------------------- Auctionator still reads the prices
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") C.SetBudget(500000)
-  local scan = { doingFullScan = true } Auctionator.State.IncrementalScanFrameRef = scan
-  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Scanning prices...", "says so") eq(C.NextStep().run, nil, "waits")
-  scan.doingFullScan = false G.scanned() eq(#C.Lines(), 1, "planned by itself")
+  G.scanner() G.progress(0.429)
+  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Scanning prices (42%)...", "says how far") eq(C.NextStep().run, nil, "waits")
+  G.finish() eq(#C.Lines(), 1, "planned by itself")
   local plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "only when asked")
-  scan.doingFullScan = true C.MakePlan() scan.doingFullScan = false G.fire("AUCTION_HOUSE_CLOSED")
-  eq(text() ~= "Scanning prices...", true, "a failed scan blocks nothing") G.scanned() eq(NextGoldCharDB.plan, plan, "and is forgotten")
+  G.progress(0.5, "full_") has(text(), "Scanning prices (50%)") C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
+  eq(text():find("Scanning"), nil, "a failed scan blocks nothing") G.scanned() eq(NextGoldCharDB.plan, plan, "and is forgotten")
 end
 ---------------------------------------------------------------- limits that follow the profit
 materials() G.ns.Planner.MAX_SLIPPAGE = 2 -- costs 250, sells for 1000: a material may cost double
@@ -1172,11 +1172,11 @@ for _, first in ipairs({ "cast", "bags" }) do
 end
 -- Scanning again from the window, with Auctionator's own scan.
 do
-  C = G.start(true) local scan = { doingFullScan = false } scan.InitiateScan = function(s) s.doingFullScan = true scan.runs = (scan.runs or 0) + 1 end
-  eq(C.CanScan(), false, "Auctionator is not ready") C.Scan() Auctionator.State.IncrementalScanFrameRef = scan
-  C.Scan() eq(scan.runs, nil, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
-  C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "Scanning prices...", "shown")
-  local plan = NextGoldCharDB.plan scan.doingFullScan = false G.scanned() eq(NextGoldFrame.age.text ~= "Scanning prices...", true, "done, without a click")
+  C = G.start(true) 
+  eq(C.CanScan(), false, "Auctionator is not ready") C.Scan() local scan = G.scanner()
+  C.Scan() eq(scan.runs, 0, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
+  C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "", "only the button tells") eq(NextGoldFrame.rescan.shown, false, "nothing to click")
+  local plan = NextGoldCharDB.plan G.finish() has(NextGoldFrame.age.text, "Prices") eq(NextGoldFrame.rescan.shown, true, "done, without a click")
   eq(NextGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "the same prices")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(NextGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
@@ -1250,24 +1250,29 @@ do
   local scan
   local function ready(old)
     C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
-    scan = { doingFullScan = false, runs = 0, IsAutoscanReady = function() return old end, InitiateScan = function(s) s.doingFullScan = true s.runs = s.runs + 1 end }
-    Auctionator.State.IncrementalScanFrameRef = scan
+    scan = G.scanner(old)
   end
   local function newer() AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 end
   local function leave() G.fire("AUCTION_HOUSE_CLOSED") end
   ready(true) G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame:IsShown(), false, "never used: stays closed") G.second() eq(scan.runs, 1, "scans by itself")
-  G.second() eq(scan.runs, 1, "once") NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Scanning prices...", "says so") eq(NextGoldFrame.go.enabled, false, "waits")
-  scan.doingFullScan = false newer() G.scanned() eq(#C.Lines(), 0, "no plan without an amount") eq(NextGoldFrame.go.text, "Make a plan", "offers one")
+  G.second() eq(scan.runs, 1, "once") NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Scanning prices (10%)...", "says so") eq(NextGoldFrame.go.enabled, false, "waits")
+  newer() G.finish() eq(#C.Lines(), 0, "no plan without an amount") eq(NextGoldFrame.go.text, "Make a plan", "offers one")
   NextGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 500000, "asks") G.invest(0) eq(G.popup ~= nil, true, "nothing is no amount") G.invest(300000, true) eq(G.popup, nil, "Enter closes it") eq(C.Budget(), 300000, "the amount") eq(#C.Lines(), 1, "planned")
   local made = NextGoldCharDB.plan newer() G.scanned() eq(NextGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.popup, nil, "with the same amount, without asking") eq(C.Budget(), 300000, "the same")
   leave() scan.IsAutoscanReady = function() return false end made = NextGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(NextGoldCharDB.plan, made, "the same prices, the same plan")
   scan.IsAutoscanReady = function() return true end made.bought = true leave() G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 1, "no scan after paying for materials")
   made.bought = nil C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost = 0 NextGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it")
-  scan.doingFullScan = false newer() G.scanned() eq(NextGoldFrame:IsShown(), true, "opens with the new plan")
+  newer() G.finish() eq(NextGoldFrame:IsShown(), true, "opens with the new plan")
   leave() C.Lines()[1].left = 0 NextGoldFrame:Hide() made = NextGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame:IsShown(), true, "all done: offers the next round")
-  G.second() scan.doingFullScan = false newer() G.scanned() eq(NextGoldCharDB.plan, made, "which waits for an amount") eq(NextGoldFrame.go.text, "Make a plan", "asks") NextGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 300000, "proposes the last one")
+  G.second() newer() G.finish() eq(NextGoldCharDB.plan, made, "which waits for an amount") eq(NextGoldFrame.go.text, "Make a plan", "asks") NextGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 300000, "proposes the last one")
   G.popup:Hide() eq(NextGoldCharDB.plan, made, "cancel changes nothing")
-  scan.doingFullScan = true eq(text(), "Scanning prices...", "scanning") leave() eq(NextGoldFrame.go.text, "Make a plan", "leaving stops the wait")
+  G.progress(0.7) has(text(), "Scanning prices (70%)") leave() eq(NextGoldFrame.go.text, "Make a plan", "leaving stops the wait")
+end
+-- A scan stops our own searches, which would spoil it, but not a purchase that waits for the player.
+do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.scanner()
+  G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") G.progress(0.3) eq(text(), "Scanning prices (30%)...", "not checking") eq(C.NextStep().run, nil, "waits")
+  local said = #G.said G.clock = G.clock + 60 has(text(), "Scanning") G.finish() has(text(), "Checking") eq(#G.said, said, "a long scan skips no check")
 end
 -- The arrow on the map follows the steps by itself, and never replaces a mark of the player.
 do

@@ -101,7 +101,7 @@ local function frames()
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
   GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
-  GameTooltip_AddDisabledLine = GameTooltip_AddInstructionLine
+  GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
@@ -129,6 +129,16 @@ local function frames()
 end
 
 ---------------------------------------------------------------- the world
+
+-- Auctionator's scan. It tells how far it is, then that it is done, then that the prices are stored.
+function G.progress(part, kind) local e = (kind or "summary_") .. "progress" G.listeners[e]:ReceiveEvent(e, part) end
+function G.finish(kind) local e = (kind or "summary_") .. "complete" G.listeners[e]:ReceiveEvent(e, {}) G.scanned() end
+function G.scanner(old)
+  local scan = { runs = 0, IsAutoscanReady = function() return old end }
+  function scan:InitiateScan() self.runs = self.runs + 1 G.listeners.summary_start:ReceiveEvent("summary_start") G.progress(0.1) end
+  Auctionator.State.IncrementalScanFrameRef = scan
+  return scan
+end
 
 -- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
 function G.invest(copper, enter)
@@ -240,7 +250,10 @@ end
 
 local function auctionator()
   AUCTIONATOR_SAVEDVARS = { TimeOfLastBrowseScan = 900 }
-  Auctionator = { State = {}, API = { v1 = { RegisterForDBUpdate = function(_, f) G.scanned = f end, GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
+  local function events(kind) return { ScanStart = kind .. "start", ScanProgress = kind .. "progress", ScanComplete = kind .. "complete" } end
+  local bus = { Register = function(_, listener, names) for _, n in ipairs(names) do G.listeners[n] = listener end end }
+  G.listeners = {}
+  Auctionator = { State = {}, EventBus = bus, IncrementalScan = { Events = events("summary_") }, FullScan = { Events = events("full_") }, API = { v1 = { RegisterForDBUpdate = function(_, f) G.scanned = f end, GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
     GetAuctionAgeByItemID = function() return G.age end, GetVendorPriceByItemID = none,
     MultiSearchAdvanced = function(who, terms) G.shopped = terms end } },
     Database = { GetPriceHistory = function(_, k)
