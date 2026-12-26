@@ -93,7 +93,18 @@ local function directions()
   local function go(phase, text) return { phase = phase, text = text, wait = true } end
   local function buy(id, qty)
     local seen = ns.db.vendor[id]
-    return go("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), seen and seen.who or "a vendor"))
+    -- With few in stock, only the vendor we saw is known to have them.
+    local near = not (seen and seen.stock) and ns.Sources.NearestVendor(id)
+    local step = go("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
+    if near and C_Map.CanSetUserWaypointOnMap(near.map) then
+      step.wait, step.away = nil, true
+      step.run = function()
+        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
+        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+        ns.Say(("%s is marked on your map."):format(near.name))
+      end
+    end
+    return step
   end
   if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox") end
   for _, s in ipairs(P.Shortages(ns.Lines(), function(id) return ns.Incoming(id) - ns.Bank(id) end)) do

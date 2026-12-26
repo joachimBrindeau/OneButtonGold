@@ -256,6 +256,33 @@ materials() -- vendor goods are not bought at the Auction House
 G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
 has(text(), "Buy 100 Item2 from Trader Bob") eq(#G.searches, 1, "not looked up")
 
+---------------------------------------------------------------- where the vendor stands, from QuestieDB
+do
+  local npcs = { [1] = { "Far Bob", "H", { [10] = { { 80, 80 } } } }, [2] = { "Near Ann", "AH", { [10] = { { 30, 40 } } } },
+    [3] = { "Enemy", "A", { [10] = { { 1, 1 } } } }, [4] = { "Overseas", "H", { [20] = { { 1, 1 } } } },
+    [5] = { "In a dungeon", "H", { [10] = { { -1, -1 } } } }, [6] = { "No map", "H", { [30] = { { 1, 1 } }, [40] = { { 1, 1 } } } }, [7] = { "Nobody's" } }
+  local function questie(zones)
+    local function get(field) return function(id) return npcs[id][field] end end
+    GetLibQuestieDB = function(_, who) eq(who, "NextGold", "says who asks")
+      return { Item = { vendors = function(id) return id == 2 and { 1, 2, 3, 4, 5, 6, 7 } or nil end },
+        Npc = { name = get(1), friendlyToFaction = get(2), spawns = get(3) },
+        Support = { Get = function() return zones or { private = { areaIdToUiMapIdOverride = "return { [30] = 0 }", areaIdToUiMapId = "return { [10] = 11, [20] = 120, [30] = 11 }" } } end } }
+    end
+  end
+  local function away() materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") end
+  away() questie() has(text(), "Buy 100 Item2 from Near Ann") eq(C.NextStep().wait, nil, "can be clicked")
+  C.Run() eq(G.pin.map, 11, "on the right map") eq(G.pin.x, 0.3, "x") eq(G.pin.y, 0.4, "y") eq(G.tracked, true, "with an arrow") eq(said("Near Ann is marked"), true, "says so")
+  G.place = { 90, 90, 0, 1 } has(text(), "from Far Bob") -- the nearest from where we stand now
+  G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().wait, nil, "another continent")
+  G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().wait, true, "inside a dungeon: the vendor we saw")
+  G.place = { 0, 0, 0, 1 } NextGoldDB.vendor[2].stock = 5 has(text(), "from Trader Bob") -- others may not have a limited item
+  NextGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
+  has(text(), "from Near Ann") eq(C.NextStep().wait, true, "named, when the map takes no pin")
+  away() questie({}) has(text(), "from Trader Bob") -- its data changed shape
+  away() questie() npcs[2][3] = 5 has(text(), "from Trader Bob") -- a broken entry
+  away() GetLibQuestieDB = function() end has(text(), "from Trader Bob") -- it refused our version
+end
+
 ---------------------------------------------------------------- answers that come late, twice or for something else
 quoted() -- a second quote replaces the first, and is held to the same limit
 G.fire("COMMODITY_PRICE_UPDATED", 105, 21000) has(text(), "Confirm 200 Item1, 21000c")

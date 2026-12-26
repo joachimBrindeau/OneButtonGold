@@ -4,6 +4,7 @@
 ## Version: 0.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## RequiredDeps: Auctionator
+## OptionalDeps: QuestieDB
 ## SavedVariables: NextGoldDB
 ## SavedVariablesPerCharacter: NextGoldCharDB
 ## AddonCompartmentFunc: NextGold_Toggle

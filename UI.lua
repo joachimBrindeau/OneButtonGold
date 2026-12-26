@@ -274,7 +274,7 @@ ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 
 local function somethingToDo()
   local step = C.NextStep()
-  return #ns.Lines() > 0 and step.phase ~= "plan" and not step.wait
+  return #ns.Lines() > 0 and step.phase ~= "plan" and not step.wait and not step.away
 end
 
 -- Beside Blizzard's window. Opens by itself only when a plan has something to do there.

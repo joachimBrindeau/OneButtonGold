@@ -167,6 +167,16 @@ local function world()
   GetMoneyString = function(c) return c .. "c" end
   UnitName = function() return "Trader Bob" end
   UnitCastingInfo = function() return G.casting end
+  -- The map: one world unit per map point, and QuestieDB only when G.npcs is set before login.
+  loadstring, setfenv = loadstring or load, setfenv or function() end
+  G.pin, G.place, GetLibQuestieDB = nil, { 0, 0, 0, 1 }, nil
+  UnitFactionGroup = function() return "Horde" end
+  UnitPosition = function() return unpack(G.place, 1, 4) end
+  CreateVector2D = function(x, y) return { x = x, y = y } end
+  UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+  C_Map = { GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
+    CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end }
+  C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
     t.Cancel = function() t.dead = true end

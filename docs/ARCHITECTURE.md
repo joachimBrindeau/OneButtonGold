@@ -38,6 +38,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = true | nil }`, and owns the events of its window.
+- `Sources.lua` also has `ns.Sources.NearestVendor(id)`: the nearest friendly vendor on this continent, from QuestieDB when installed. `Core.lua` names it and pins it on the map.
 - `Merchant.lua`: `ns.Merchant.Step()`
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
