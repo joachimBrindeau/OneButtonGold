@@ -83,7 +83,7 @@ local function frames()
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
   G.search, G.list, G.held, G.charges = nil, nil, nil, nil
-  ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end } } }
+  ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end, GetText = function() return G.search end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
@@ -201,7 +201,7 @@ end
 
 local function auctionator()
   AUCTIONATOR_SAVEDVARS = { TimeOfLastBrowseScan = 900 }
-  Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
+  Auctionator = { State = {}, API = { v1 = { RegisterForDBUpdate = function(_, f) G.scanned = f end, GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
     GetAuctionAgeByItemID = function() return G.age end, GetVendorPriceByItemID = none,
     MultiSearchAdvanced = function(who, terms) G.shopped = terms end } },
     Database = { GetPriceHistory = function(_, k)

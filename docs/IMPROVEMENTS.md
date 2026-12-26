@@ -107,6 +107,9 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 61 | Plan on a vendor with few left when the Auction House is dearer | Works in an example, but nothing recorded shows how often it happens. We already buy there when it is cheaper | no, for now |
 | 62 | Count finished goods in the bank as stock | Replay: same plans at 2g, 50g and 500g | no, for now |
 | 63 | Turn lesser essences into greater ones, or back | Replay over 21 days: no extra craft passed our margin | no |
+| 64 | Plan after Auctionator's scan, not during it | It calls the prices fresh as soon as the scan starts | done |
+| 65 | Warn when a purchase by hand is above our limit | In Auctionator the limit only filters the search | done |
+| 66 | Clear the recipe search once the craft is made | It hid the other recipes | done |
 
 ## How we know it works
 

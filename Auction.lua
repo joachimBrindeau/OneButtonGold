@@ -136,8 +136,9 @@ local function purchaseStep()
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
-hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function()
-  unanswered = unanswered + 1
+local asked -- what the newest quote is for
+hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
+  unanswered, asked = unanswered + 1, { id = id, qty = qty }
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
@@ -306,6 +307,14 @@ local function answered() unanswered = math.max(0, unanswered - 1) end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
+  if not purchase and asked then -- bought by hand: only a warning
+    for _, s in ipairs(shortages()) do
+      local limit = math.floor(s.unit * ns.Planner.SLIPPAGE) * asked.qty
+      if s.id == asked.id and total > limit then
+        ns.Say(("Careful: %s for %d %s is above my limit of %s."):format(ns.Money(total), asked.qty, ns.Name(s.id), ns.Money(limit)))
+      end
+    end
+  end
   if not purchase or purchase.confirmed then return ns.Refresh() end
   if total > purchase.limit then
     dropQuote()

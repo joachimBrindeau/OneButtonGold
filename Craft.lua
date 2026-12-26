@@ -67,6 +67,9 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
       local r = ns.char.recipes[spell]
       if r then C_Timer.After(1, function() local left = ns.Sources.Cooldown(spell) r.ready = left > 0 and time() + left or nil end) end
       if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+      local box = ProfessionsFrame and ProfessionsFrame.CraftingPage.RecipeList.SearchBox
+      -- All made: show the other recipes again, unless the player searched for something else.
+      if box and (l.part and l.runs or l.left) == 0 and box:GetText() == C_TradeSkillUI.GetRecipeInfo(spell).name then box:SetText("") end
       return ns.Refresh()
     end
   end

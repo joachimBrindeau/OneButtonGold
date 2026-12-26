@@ -448,6 +448,21 @@ NextGoldCharDB.mail[1], NextGoldDB.sales.a, NextGoldDB.never.b, NextGoldDB.singl
 awaited(5, "awaited mail too") eq(NextGoldDB.vendor[2].price, 50, "vendors too")
 eq(NextGoldDB.sales.a and NextGoldDB.never.b and NextGoldDB.single[4], 1, "all that was learned")
 
+---------------------------------------------------------------- Auctionator still reads the prices
+do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") C.SetBudget(500000)
+  local scan = { doingFullScan = true } Auctionator.State.IncrementalScanFrameRef = scan
+  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Scanning prices...", "says so") eq(C.NextStep().wait, true, "waits")
+  scan.doingFullScan = false G.scanned() eq(#C.Lines(), 1, "planned by itself")
+  local plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "only when asked")
+  scan.doingFullScan = true C.MakePlan() scan.doingFullScan = false G.fire("AUCTION_HOUSE_CLOSED")
+  eq(text() ~= "Scanning prices...", true, "a failed scan blocks nothing") G.scanned() eq(NextGoldCharDB.plan, plan, "and is forgotten")
+end
+---------------------------------------------------------------- a price above our limit, bought by hand
+materials() G.bag[1] = 0 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 110, 1100) eq(said("above my limit"), false, "at the limit")
+C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(said("above my limit"), true, "warned") eq(G.cancelled, 0, "the player decides")
+materials() C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 999, 9990) eq(said("above my limit"), false, "not in the plan")
+
 ---------------------------------------------------------------- crafting
 local function bench(yield)
   C = G.start() G.yield = yield or 1 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
@@ -456,8 +471,10 @@ end
 local function open(prof) G.profession = prof G.fire("TRADE_SKILL_LIST_UPDATE") end
 bench(5) eq(line().left, 20, "runs of five") eq(phase("craft")[1].qty, 100, "a hundred units") open("Leatherworking") has(text(), "Craft 100 Item3")
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "g", 77) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 99) eq(line().left, 20, "not our craft")
-C.Run() eq(line().left, 0, "all crafted") eq(line().toPost, 100, "all to post") eq(G.bag[1], 960, "no more than planned")
+G.search = "Recipe77" G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) eq(G.search, "Recipe77", "more to make") line().left, line().toPost = 20, 0
+C.Run() eq(G.search, "", "search cleared") eq(line().left, 0, "all crafted") eq(line().toPost, 100, "all to post") eq(G.bag[1], 960, "no more than planned")
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) eq(line().toPost, 100, "a craft beyond the plan is the player's") eq(line().left, 0, "never negative")
+bench() open("Leatherworking") G.search = "mine" C.Run() eq(G.search, "mine", "the player's own search stays")
 bench() open("Tailoring") eq(C.NextStep().run, nil, "another profession")
 bench() G.bag[1], NextGoldCharDB.mail[1] = 0, 200 open("Leatherworking") eq(C.NextStep().run, nil, "materials in the mail cannot be used")
 bench() open("Leatherworking") G.cooldown = 100 has(text(), "Make a plan") eq(said("on cooldown"), true, "says why") eq(line().left, 0, "left out")

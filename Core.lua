@@ -22,6 +22,7 @@ end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
 local wanted -- the player asked for a plan, but some professions must be opened first
+local scanning -- or Auctionator is still reading the prices
 
 function C.MakePlan()
   local unread = ns.Sources.UnreadProfession()
@@ -30,6 +31,9 @@ function C.MakePlan()
     ns.Say(("Open %s first, so that the plan can use its recipes. The button does it."):format(unread))
     return ns.Refresh()
   end
+  local scan = Auctionator.State.IncrementalScanFrameRef
+  scanning = scan and scan.doingFullScan
+  if scanning then return ns.Refresh() end
   local opps, cache = ns.Sources.Opportunities(), {}
   if ns.Sources.loading and tries < 5 then
     if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
@@ -73,6 +77,9 @@ function C.MakePlan()
   end
   ns.Refresh()
 end
+
+Auctionator.API.v1.RegisterForDBUpdate("NextGold", function() if scanning then C.MakePlan() end end)
+ns.On("AUCTION_HOUSE_CLOSED", function() scanning = nil ns.Refresh() end) -- Auctionator says that its scan failed
 
 function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
@@ -138,6 +145,7 @@ function C.NextStep()
     local unread = ns.Sources.UnreadProfession()
     return unread and openProfession(unread) or plan
   end
+  if scanning then return { phase = "plan", text = "Scanning prices...", wait = true } end
   return (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
