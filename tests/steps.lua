@@ -137,7 +137,7 @@ for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAIL
     C.Run() has(text(), "Getting final price")
     if confirmed then
       G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run()
-      eq(C.NextStep().wait, true, "waits for the answer")
+      eq(C.NextStep().run, nil, "waits for the answer")
     end
     G.inbox = {} -- a failed purchase sends nothing
     G.fire(event)
@@ -270,14 +270,14 @@ do
     end
   end
   local function away() materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") end
-  away() questie() has(text(), "Buy 100 Item2 from Near Ann") eq(C.NextStep().wait, nil, "can be clicked")
+  away() questie() has(text(), "Buy 100 Item2 from Near Ann") eq(C.NextStep().run ~= nil, true, "can be clicked")
   C.Run() eq(G.pin.map, 11, "on the right map") eq(G.pin.x, 0.3, "x") eq(G.pin.y, 0.4, "y") eq(G.tracked, true, "with an arrow") eq(said("Near Ann is marked"), true, "says so")
   G.place = { 90, 90, 0, 1 } has(text(), "from Far Bob") -- the nearest from where we stand now
-  G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().wait, nil, "another continent")
-  G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().wait, true, "inside a dungeon: the vendor we saw")
+  G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().run ~= nil, true, "another continent")
+  G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().run, nil, "inside a dungeon: the vendor we saw")
   G.place = { 0, 0, 0, 1 } NextGoldDB.vendor[2].stock = 5 has(text(), "from Trader Bob") -- others may not have a limited item
   NextGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
-  has(text(), "from Near Ann") eq(C.NextStep().wait, true, "named, when the map takes no pin")
+  has(text(), "from Near Ann") eq(C.NextStep().run, nil, "named, when the map takes no pin")
   away() questie({}) has(text(), "from Trader Bob") -- its data changed shape
   away() questie() npcs[2][3] = 5 has(text(), "from Trader Bob") -- a broken entry
   away() GetLibQuestieDB = function() end has(text(), "from Trader Bob") -- it refused our version
@@ -301,11 +301,11 @@ G.fire("COMMODITY_PURCHASE_FAILED") awaited(200, "a failure after the success is
 G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run() eq(G.confirmed, 1, "nothing left to confirm")
 
 confirmed() -- the answer to a confirmed purchase never comes
-G.clock = G.clock + 9 eq(C.NextStep().wait, true, "waits") G.clock = G.clock + 1 has(text(), "mailbox")
+G.clock = G.clock + 9 eq(C.NextStep().run, nil, "waits") G.clock = G.clock + 1 has(text(), "mailbox")
 eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited") C.Run() eq(G.confirmed, 1, "nor bought again")
 
 quoted() -- the ten seconds start at the confirmation
-G.clock = G.clock + 9 C.Run() G.clock = G.clock + 5 eq(C.NextStep().wait, true, "still waiting")
+G.clock = G.clock + 9 C.Run() G.clock = G.clock + 5 eq(C.NextStep().run, nil, "still waiting")
 G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "failed")
 
 materials() -- a failed quote leaves earlier purchases alone
@@ -452,7 +452,7 @@ eq(NextGoldDB.sales.a and NextGoldDB.never.b and NextGoldDB.single[4], 1, "all t
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") C.SetBudget(500000)
   local scan = { doingFullScan = true } Auctionator.State.IncrementalScanFrameRef = scan
-  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Scanning prices...", "says so") eq(C.NextStep().wait, true, "waits")
+  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Scanning prices...", "says so") eq(C.NextStep().run, nil, "waits")
   scan.doingFullScan = false G.scanned() eq(#C.Lines(), 1, "planned by itself")
   local plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "only when asked")
   scan.doingFullScan = true C.MakePlan() scan.doingFullScan = false G.fire("AUCTION_HOUSE_CLOSED")
@@ -550,7 +550,7 @@ G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(Next
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out")
 
 ---------------------------------------------------------------- vendor goods that arrive late
-flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying...") eq(C.NextStep().wait, true, "no click")
+flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying...") eq(C.NextStep().run, nil, "no click")
 G.add(5, 12) has(text(), "Buying...") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buy 20 Item5")
 flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying...") G.clock = G.clock + 1 has(text(), "Buy 20 Item5") -- refused
 flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
@@ -577,7 +577,7 @@ purchase() G.inbox[1].invoice, G.inbox[1].n = 200, 80 G.fire("MAIL_SHOW") C.Run(
 
 ---------------------------------------------------------------- materials in the bank
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
-has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().wait, true, "nothing to click")
+has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click")
 G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
 G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
 G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow
@@ -651,7 +651,7 @@ do
   C = G.start() eq(text(), "Make a plan", "no professions")
   G.professions = { "Herbalism", false, "Mining", "Tailoring", false, "Fishing" }
   local step = C.NextStep()
-  eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.wait, true, "the player casts it") eq(step.run, nil, "not us")
+  eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.run, nil, "the player casts it") eq(step.run, nil, "not us")
   G.learned = {} G.learn("Tailoring") step = C.NextStep()
   eq(step.text, "Open Mining", "nothing usable in Tailoring, not asked again") eq(step.spell, "Smelting", "Mining opens with Smelting")
   for _, view in ipairs({ "linked", "guild", "npc" }) do G.viewing = view G.learn("Mining") G.viewing = nil eq(text(), "Open Mining", view .. " window is not ours") end

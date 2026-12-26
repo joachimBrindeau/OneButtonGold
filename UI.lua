@@ -155,7 +155,7 @@ function UI.Refresh()
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.go:SetText(step.text)
-  frame.go:SetEnabled(not step.wait)
+  frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
   frame.gain:SetText(plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
@@ -274,7 +274,7 @@ ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 
 local function somethingToDo()
   local step = C.NextStep()
-  return #ns.Lines() > 0 and step.phase ~= "plan" and not step.wait and not step.away
+  return #ns.Lines() > 0 and step.phase ~= "plan" and step.run and not step.away
 end
 
 -- Beside Blizzard's window. Opens by itself only when a plan has something to do there.

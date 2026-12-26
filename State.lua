@@ -8,6 +8,8 @@ function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
 function ns.Name(id) return C_Item.GetItemNameByID(id) or ("item " .. id) end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
+-- What the button does next. Without run there is nothing to click: wait, or go somewhere.
+function ns.Step(phase, text, run) return { phase = phase, text = text, run = run } end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - C_Item.GetItemCount(id, false, false, false, false) end
@@ -19,6 +21,11 @@ function ns.Free(id)
 end
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(id) end
+-- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
+function ns.Shortages(have)
+  ns.Planner.Parts(ns.Lines(), ns.Incoming)
+  return ns.Planner.Shortages(ns.Lines(), have or ns.Incoming)
+end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)
   local n = (ns.char.mail[id] or 0) + qty
@@ -53,15 +60,12 @@ end
 ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
-  db.vendor, db.sales, db.never = db.vendor or {}, db.sales or {}, db.never or {}
-  db.deposit = db.deposit or {} -- for one of an item, from the last time we posted it
-  db.single = db.single or {} -- materials that are not sold in bulk
-  char.recipes, char.mail = char.recipes or {}, char.mail or {}
-  if not char.reread then char.read, char.reread = {}, true end -- an older version could lose recipes: read those again
-  char.read = char.read or {} -- professions we have seen open
-  char.paid = char.paid or {}
-  char.posted = char.posted or {} -- what our unsold goods cost us, by name: a sale mail has no item ID
-  char.listed = char.listed or {} -- units in our running auctions, by item
+  if not char.reread then char.read, char.reread = nil, true end -- an older version could lose recipes: read those again
+  -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
+  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single" }) do db[k] = db[k] or {} end
+  -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
+  -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
+  for _, k in ipairs({ "recipes", "read", "mail", "paid", "posted", "listed" }) do char[k] = char[k] or {} end
   for _, r in pairs(char.recipes) do char.read[r.prof] = true end
   ns.db, ns.char = db, char
   if ns.UI then ns.UI.Create() end

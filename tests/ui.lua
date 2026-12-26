@@ -29,7 +29,7 @@ G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "it
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
 NextGold_Next() eq(ran, 1, "key does the next step when open")
 SlashCmdList.NEXTGOLD() NextGold_Next() eq(ran, 1, "key only opens the window when closed")
-SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy" }
+SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", run = function() end }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
@@ -42,7 +42,7 @@ budget = 12345 plan.scripts.OnClick(plan) eq(budget, 12345, "an untouched box do
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
-step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring", wait = true } ns.UI.Refresh()
+step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring" } ns.UI.Refresh()
 eq(cast.shown, true, "spell button offered") eq(cast.attributes.spell, "Tailoring", "casts the profession")
 eq(cast.attributes.type, "spell", "as a spell") eq(cast.text, "Open Tailoring", "says what it does")
 eq(G.keys.F, "NextGoldCastButton", "the next-step key casts too")

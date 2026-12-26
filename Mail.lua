@@ -114,8 +114,8 @@ function M.Collect()
 end
 
 function M.Step()
-  if collecting then return { phase = "collect", text = "Collecting...", wait = true } end
-  if nextMail() then return { phase = "collect", text = "Collect auction mail", run = M.Collect } end
+  if collecting then return ns.Step("collect", "Collecting...") end
+  if nextMail() then return ns.Step("collect", "Collect auction mail", M.Collect) end
 end
 
 -- Read as soon as a purchase shows, because the player may collect it by hand.

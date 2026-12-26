@@ -92,19 +92,18 @@ end
 
 -- The window lets the player cast the spell: addon code may not open a profession.
 local function openProfession(prof)
-  return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof), wait = true }
+  return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof) }
 end
 
 -- Nothing to do right here: say where to go.
 local function directions()
-  local function go(phase, text) return { phase = phase, text = text, wait = true } end
   local function buy(id, qty)
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
-    local near = not (seen and seen.stock) and ns.Sources.NearestVendor(id)
-    local step = go("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
+    local near = not (seen and seen.stock) and ns.NearestVendor(id)
+    local step = ns.Step("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
     if near and C_Map.CanSetUserWaypointOnMap(near.map) then
-      step.wait, step.away = nil, true
+      step.away = true
       step.run = function()
         C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
         C_SuperTrack.SetSuperTrackedUserWaypoint(true)
@@ -113,25 +112,25 @@ local function directions()
     end
     return step
   end
-  if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox") end
-  for _, s in ipairs(P.Shortages(ns.Lines(), function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
+  if next(ns.char.mail) then return ns.Step("collect", "Collect your purchases at a mailbox") end
+  for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
-    if n > 0 then return go("buy", ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
+    if n > 0 then return ns.Step("buy", ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
   end
   local ah
-  for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
+  for _, s in ipairs(ns.Shortages()) do
     if s.source == "vendor" then return buy(s.id, s.qty) end
     ah = true
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "vendor" and line.left > 0 then return buy(line.output, line.left) end
   end
-  if ah then return go("buy", "Go to the Auction House to buy") end
+  if ah then return ns.Step("buy", "Go to the Auction House to buy") end
   for _, line in ipairs(ns.Lines()) do
-    if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post") end
+    if line.toPost > 0 and not line.held then return ns.Step("post", "Go to the Auction House to post") end
   end
   local unread = ns.Sources.UnreadProfession()
   if unread then return openProfession(unread) end
@@ -140,12 +139,12 @@ end
 function C.NextStep()
   local at = ns.at
   P.Parts(ns.Lines(), ns.Incoming)
-  local plan = { phase = "plan", text = "Make a plan", run = C.MakePlan }
+  local plan = ns.Step("plan", "Make a plan", C.MakePlan)
   if wanted then
     local unread = ns.Sources.UnreadProfession()
     return unread and openProfession(unread) or plan
   end
-  if scanning then return { phase = "plan", text = "Scanning prices...", wait = true } end
+  if scanning then return ns.Step("plan", "Scanning prices...") end
   return (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
@@ -156,16 +155,15 @@ end
 
 function C.Run()
   local step = C.NextStep()
-  if step.run and not step.wait then step.run() end
+  if step.run then step.run() end
   ns.Refresh()
 end
 
 -- The four rows of the window. Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
-  P.Parts(ns.Lines(), ns.Incoming)
   local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
   local shown = ns.Sources.OpenProfession()
-  for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
+  for _, s in ipairs(ns.Shortages()) do
     buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0,
       shop = s.source == "ah" and ns.at.ah or nil } -- can be shown in Auctionator
     cost = cost + s.qty * s.unit

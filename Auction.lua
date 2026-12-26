@@ -39,7 +39,7 @@ local function lookup(phase, key)
     live = { id = id, phase = phase, sent = time() }
     C_AuctionHouse.SendSearchQuery(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
   end
-  return { phase = phase, text = "Checking " .. ns.Name(id) .. "...", wait = true }
+  return ns.Step(phase, "Checking " .. ns.Name(id) .. "...")
 end
 
 ---------------------------------------------------------------- posting
@@ -101,7 +101,7 @@ local function matchPrice(line, qty)
 end
 
 local function postStep()
-  if posting and time() - posting < ANSWER then return { phase = "post", text = "Posting...", wait = true } end
+  if posting and time() - posting < ANSWER then return ns.Step("post", "Posting...") end
   for _, line in ipairs(ns.Lines()) do
     local loc = line.toPost > 0 and not line.held and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
@@ -110,8 +110,8 @@ local function postStep()
       if checking then return checking end
       local unit, low = matchPrice(line, line.toPost)
       if unit then
-        return { phase = "post", text = ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
-          run = function() post(line, loc, qty, unit) end }
+        return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
+          function() post(line, loc, qty, unit) end)
       end
       line.held = true
       ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
@@ -124,15 +124,15 @@ end
 
 local function purchaseStep()
   if purchase.confirmed then
-    return { phase = "buy", text = ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)), wait = true }
+    return ns.Step("buy", ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)))
   end
-  if not purchase.total then return { phase = "buy", text = "Getting final price...", wait = true } end
-  return { phase = "buy", text = ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
-    run = function()
+  if not purchase.total then return ns.Step("buy", "Getting final price...") end
+  return ns.Step("buy", ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
+    function()
       ns.char.plan.bought = true
       ns.Pay(purchase.id, purchase.total / purchase.qty)
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
-    end }
+    end)
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
@@ -150,9 +150,12 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   ns.Refresh()
 end)
 
+-- The most we pay for one of a material.
+local function limitOf(s) return math.floor(s.unit * ns.Planner.SLIPPAGE) end
+
 -- What the listings offer of a material within our price limit: limit, quantity, total price.
 local function offer(s)
-  local limit, qty, total = math.floor(s.unit * ns.Planner.SLIPPAGE), 0, 0
+  local limit, qty, total = limitOf(s), 0, 0
   for _, tier in ipairs(live.commodity and live.tiers or {}) do
     if tier.price > limit or qty >= s.qty then break end
     local take = math.min(tier.qty, s.qty - qty)
@@ -175,9 +178,8 @@ local function shrink(s, qty)
 end
 
 local function shortages()
-  ns.Planner.Parts(ns.Lines(), ns.Incoming)
   local out = {}
-  for _, s in ipairs(ns.Planner.Shortages(ns.Lines(), ns.Incoming)) do if s.source == "ah" then out[#out + 1] = s end end
+  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then out[#out + 1] = s end end
   return out
 end
 
@@ -187,7 +189,7 @@ function A.Shop()
   local terms = {}
   for _, s in ipairs(shortages()) do
     terms[#terms + 1] = { searchString = ns.Name(s.id), isExact = true, quantity = s.qty,
-      maxPrice = math.floor(s.unit * ns.Planner.SLIPPAGE) + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
+      maxPrice = limitOf(s) + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
   end
   if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
 end
@@ -241,13 +243,13 @@ local function buyStep()
     shrink(s, 0)
     return buyStep()
   end
-  if total > GetMoney() then return { phase = "buy", text = "Not enough gold for " .. ns.Name(s.id), wait = true } end
+  if total > GetMoney() then return ns.Step("buy", "Not enough gold for " .. ns.Name(s.id)) end
   -- A late answer would be taken for the price of this purchase.
-  if unanswered > 0 then return { phase = "buy", text = "No answer yet. Reopen the Auction House to buy", wait = true } end
-  return { phase = "buy", text = ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), run = function()
+  if unanswered > 0 then return ns.Step("buy", "No answer yet. Reopen the Auction House to buy") end
+  return ns.Step("buy", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()
     C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
     live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
-  end }
+  end)
 end
 
 function A.Step()
@@ -309,7 +311,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
   if not purchase and asked then -- bought by hand: only a warning
     for _, s in ipairs(shortages()) do
-      local limit = math.floor(s.unit * ns.Planner.SLIPPAGE) * asked.qty
+      local limit = limitOf(s) * asked.qty
       if s.id == asked.id and total > limit then
         ns.Say(("Careful: %s for %d %s is above my limit of %s."):format(ns.Money(total), asked.qty, ns.Name(s.id), ns.Money(limit)))
       end

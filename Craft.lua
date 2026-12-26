@@ -13,7 +13,7 @@ end
 function M.Step()
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
-  if UnitCastingInfo("player") then return { phase = "craft", text = "Crafting...", wait = true } end
+  if UnitCastingInfo("player") then return ns.Step("craft", "Crafting...") end
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
@@ -21,8 +21,8 @@ function M.Step()
         ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
         line.left, line.runs = 0, 0
       else
-        return { phase = "craft", text = ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
-          run = function() C_TradeSkillUI.CraftRecipe(line.recipe, n) end }
+        return ns.Step("craft", ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
+          function() C_TradeSkillUI.CraftRecipe(line.recipe, n) end)
       end
     end
   end
