@@ -63,6 +63,7 @@ that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions (last: professions never opened), "Make a plan".
+`MakePlan()` makes no plan while a crafting profession was never opened. The next steps then open those first, before anything else.
 
 ## Rules
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.

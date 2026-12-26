@@ -583,6 +583,15 @@ do
   C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
   eq(#C.Phases()[3].items, 1, "a craft is planned") step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
+
+  -- No new plan before every profession is read. The old one stays.
+  local old = NextGoldCharDB.plan
+  G.professions = { "Mining", "Tailoring", "Cooking" } C.MakePlan()
+  eq(NextGoldCharDB.plan, old, "no new plan yet") eq(said("Open Tailoring first"), true, "says why")
+  step = C.NextStep() eq(step.text, "Open Tailoring", "before the old plan") eq(step.spell, "Tailoring", "one click opens it")
+  G.learn("Tailoring") eq(text(), "Open Cooking", "then the next one") C.MakePlan() eq(NextGoldCharDB.plan, old, "still not")
+  G.learn("Cooking") eq(text(), "Make a plan", "all read") C.Run() eq(NextGoldCharDB.plan ~= old, true, "a new plan") eq(text() ~= "Make a plan", true, "and on with it")
+  C = G.start() G.professions = { "Mining" } G.learn("Smelting") eq(text(), "Make a plan", "a window named after its spell locks nobody out")
 end
 
 ---------------------------------------------------------------- a payment that fails late

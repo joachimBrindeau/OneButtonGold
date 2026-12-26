@@ -21,8 +21,15 @@ local function whyEmpty(opps, price)
 end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
+local wanted -- the player asked for a plan, but some professions must be opened first
 
 function C.MakePlan()
+  local unread = ns.Sources.UnreadProfession()
+  wanted = unread ~= nil
+  if unread then
+    ns.Say(("Open %s first, so that the plan can use its recipes. The button does it."):format(unread))
+    return ns.Refresh()
+  end
   local opps, cache = ns.Sources.Opportunities(), {}
   if ns.Sources.loading and tries < 5 then
     if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
@@ -115,12 +122,17 @@ end
 function C.NextStep()
   local at = ns.at
   P.Parts(ns.Lines(), ns.Incoming)
+  local plan = { phase = "plan", text = "Make a plan", run = C.MakePlan }
+  if wanted then
+    local unread = ns.Sources.UnreadProfession()
+    return unread and openProfession(unread) or plan
+  end
   return (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
     or directions()
-    or { phase = "plan", text = "Make a plan", run = C.MakePlan }
+    or plan
 end
 
 function C.Run()

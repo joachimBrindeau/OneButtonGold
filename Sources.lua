@@ -84,7 +84,8 @@ function S.UnreadProfession()
   end
   for _, spell in ipairs(CRAFTS) do
     local prof = C_Spell.GetSpellName(spell)
-    if prof and has[prof] and not ns.char.read[prof] then return prof end
+    -- Its window may go by the name of its spell. No plan is made before all are read, so accept both.
+    if prof and has[prof] and not ns.char.read[prof] and not ns.char.read[S.OpeningSpell(prof)] then return prof end
   end
 end
 
