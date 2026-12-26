@@ -46,10 +46,10 @@ function S.AddSales(name, sold, expired, unit)
   ns.db.sales[name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
 end
 
--- Bind on pickup goods cannot be sold. Unknown items are requested and used next time.
+-- Bind on pickup goods cannot be sold. Items the game has not loaded yet are requested, and S.loading tells to try again.
 function S.Sellable(id)
   local bind = select(14, C_Item.GetItemInfo(id))
-  if bind == nil then C_Item.RequestLoadItemDataByID(id) return false end
+  if bind == nil then C_Item.RequestLoadItemDataByID(id) S.loading = true return false end
   return bind ~= 1 and bind ~= 4
 end
 
@@ -143,6 +143,7 @@ end
 -- Everything we could make or resell, for Planner.Plan.
 function S.Opportunities()
   local opps = {}
+  S.loading = false
   for _, r in pairs(ns.char.recipes) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
   for id, v in pairs(ns.db.vendor) do
     if v.stock ~= 0 and S.Sellable(id) then

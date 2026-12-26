@@ -9,16 +9,36 @@ ns.Core = C
 function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
 function C.SetBudget(copper) ns.char.budget = copper end
 
+-- Why a plan is empty, counted per product, so that the player knows what would help.
+local function whyEmpty(opps, price)
+  local unseen, young = 0, 0
+  for _, o in ipairs(opps) do
+    local sale = price(o.output)
+    if not sale then unseen = unseen + 1 elseif sale.days < P.MIN_DAYS then young = young + 1 end
+  end
+  return ("Nothing to make or resell now. Of %d products, %d were not in the last scan, %d have under %d days of prices in Auctionator, and %d cannot be made at a good enough profit."):format(
+    #opps, unseen, young, P.MIN_DAYS, #opps - unseen - young)
+end
+
+local tries = 0 -- how often we waited for the game to load items, which it does after it starts
+
 function C.MakePlan()
-  local cache = {}
-  local plan = P.Plan(ns.Sources.Opportunities(), {
+  local opps, cache = ns.Sources.Opportunities(), {}
+  if ns.Sources.loading and tries < 5 then
+    if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
+    tries = tries + 1
+    local try = tries
+    return C_Timer.After(1, function() if tries == try then C.MakePlan() end end)
+  end
+  tries = 0
+  local function price(id)
+    if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
+    return cache[id] or nil
+  end
+  local plan = P.Plan(opps, {
     recipes = ns.char.recipes, skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
-    deposit = function(id) return ns.db.deposit[id] or 0 end,
-    price = function(id)
-      if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
-      return cache[id] or nil
-    end,
+    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price,
   }, C.Budget())
   if ns.Sources.changed then return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.") end
   local paid = ns.char.paid
@@ -41,7 +61,8 @@ function C.MakePlan()
     local age = ns.Sources.ScanAge()
     ns.Say(not next(ns.char.recipes) and "Open each of your professions once so I can learn your recipes."
       or (not age or age > 86400) and "I need prices from the last day. Scan with Auctionator at the Auction House, then plan again."
-      or "Nothing is safe enough at these prices. I need 5 days of price history per item.")
+      or ns.Sources.loading and #opps == 0 and "The game has not loaded your items yet. Click Plan again in a moment."
+      or whyEmpty(opps, price))
   end
   ns.Refresh()
 end

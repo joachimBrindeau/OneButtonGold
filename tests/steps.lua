@@ -447,13 +447,17 @@ for what, history in pairs({ gone = false, ["nothing"] = function() end, empty =
   eq(ok, true, "no Lua error: " .. what) eq(said("Auctionator has changed"), true, "says so: " .. what) eq(NextGoldCharDB.plan, before, "keeps the plan: " .. what)
 end
 for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot be sold: " .. bind) end
-flip() G.bind = nil eq(planned(), 0, "not loaded yet")
+-- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
+flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(said("Loading your items"), true, "says so")
+G.second() G.bind = 0 G.second() eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
+flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 6 do G.second() end eq(#C.Lines(), 0, "gives up") eq(said("not loaded your items yet"), true, "asks to try again")
+eq(said("days of prices"), false, "does not blame the prices")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
 NextGoldDB.sales.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
-flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(said("5 days of price history"), true, "says why") eq(said("Scan with Auctionator"), false, "the scan is recent")
+flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(said("under 5 days of prices in Auctionator"), true, "says why") eq(said("Scan with Auctionator"), false, "the scan is recent")
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   flip() G.learn() G.age, AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 2, at or nil
-  eq(planned(), 0, "old prices") eq(said("Scan with Auctionator"), true, "asks for a scan") eq(said("price history"), false, "not the wrong reason")
+  eq(planned(), 0, "old prices") eq(said("Scan with Auctionator"), true, "asks for a scan") eq(said("days of prices"), false, "not the wrong reason")
 end
 
 C = G.start() -- what a merchant really sells for gold

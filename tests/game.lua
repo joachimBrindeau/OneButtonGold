@@ -116,7 +116,9 @@ function G.tick()
 end
 -- One second passes: the Auction House looks again.
 function G.second()
-  for _, t in ipairs(G.tickers) do if not t.dead and t.every >= 1 then t.f(t) end end
+  local due = {} -- not the timers these start: those wait their own second
+  for _, t in ipairs(G.tickers) do if not t.dead and t.every >= 1 then due[#due + 1] = t end end
+  for _, t in ipairs(due) do t.f(t) end
 end
 -- The player opens the profession once and closes it.
 function G.learn(prof)
@@ -167,7 +169,7 @@ local function world()
     t.Cancel = function() t.dead = true end
     G.tickers[#G.tickers + 1] = t
     return t
-  end }
+  end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [14] = G.bind }, 1, 14) end }
