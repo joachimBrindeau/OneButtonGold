@@ -21,6 +21,9 @@ local function dropQuote()
   end
 end
 
+-- The Auction House opened or closed: nothing asked before still counts.
+local function forget() live, purchase, posting, unanswered = nil, nil, nil, 0 end
+
 -- The plan changed.
 function A.Reset()
   checked, checkingSince = {}, nil
@@ -267,8 +270,9 @@ end
 ---------------------------------------------------------------- events
 
 ns.On("AUCTION_HOUSE_SHOW", function()
-  checked, checkingSince = {}, nil
-  live, purchase, posting, unanswered, recount = nil, nil, nil, 0, "ask"
+  forget()
+  A.Reset()
+  recount = "ask"
   for _, l in ipairs(ns.Lines()) do
     l.held = nil
     l.toPost = math.min(l.toPost, ns.Bags(l.output) + ns.Bank(l.output)) -- the player may have sold some by hand
@@ -277,7 +281,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
-  live, purchase, posting, unanswered = nil, nil, nil, 0
+  forget()
   ns.Closed("ah")
 end)
 

@@ -116,3 +116,4 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 1. Replay every pricing rule on recorded scans, with early and late days compared separately.
 2. One failing test before each fix.
 3. Compare planned profit with real profit from the mail. Until that exists, every profit shown is an estimate.
+67. Cleanup: one constructor for steps (`ns.Step`), one call for shortages (`ns.Shortages`), one price limit (`limitOf`), and vendor places in `Vendors.lua`. The planner keeps its retries and its second plan. Replayed over 17 days with every recipe, dropping the retries cost 12% of the planned profit at 500 gold, and dropping the second plan cost 4% at 50 gold.
