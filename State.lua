@@ -5,7 +5,13 @@ ns.at = {} -- which windows are open: ah, mail, merchant, craft
 local watch -- bag count we expect to change: { id, count, fn }
 
 function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
-function ns.Name(id) return C_Item.GetItemNameByID(id) or ("item " .. id) end
+local names = {} -- names the game had not loaded yet: true while we wait, false once it has answered
+function ns.Name(id)
+  local name = C_Item.GetItemNameByID(id)
+  if name then return name end
+  if names[id] == nil then names[id] = true C_Item.RequestLoadItemDataByID(id) end
+  return names[id] and "Loading..." or "item " .. id
+end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
@@ -75,6 +81,14 @@ ns.On("PLAYER_LOGIN", function()
 end)
 
 ns.On("PLAYER_MONEY", ns.Refresh)
+
+-- Names arrive one by one, and for other addons too: show ours together, on the next frame.
+local arriving
+ns.On("ITEM_DATA_LOAD_RESULT", function(id)
+  if not names[id] then return end
+  names[id] = false
+  if not arriving then arriving = true C_Timer.After(0, function() arriving = nil ns.Refresh() end) end
+end)
 
 -- What really entered or left the bags is what counts, not what we asked for.
 ns.On("BAG_UPDATE_DELAYED", function()

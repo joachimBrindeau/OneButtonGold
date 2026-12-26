@@ -190,6 +190,7 @@ end
 function A.Shop()
   local terms = {}
   for _, s in ipairs(shortages()) do
+    if not C_Item.GetItemNameByID(s.id) then return ns.Say("Item names are still loading. Click again in a moment.") end
     local seen = ns.Sources.Price(s.id)
     if ns.at.ah and seen and seen.now > limitOf(s) then
       ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click Plan for a new plan."):format(
