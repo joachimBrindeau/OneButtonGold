@@ -332,7 +332,7 @@ local function text() return C.NextStep().text end
 eq(text(), "Make a plan", "starts with a plan")
 G.learn()
 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
-C.SetBudget(500000) C.Run()
+C.Run() eq(#C.Lines(), 0, "asks first") eq(G.popup.MoneyInputFrame.copper, 500000, "proposes half of the gold") G.invest()
 eq(#C.Lines(), 1, "only the learned recipe is planned")
 eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")

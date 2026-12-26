@@ -194,7 +194,7 @@ function A.Shop()
     if not C_Item.GetItemNameByID(s.id) then return ns.Say("Item names are still loading. Click again in a moment.") end
     local seen = ns.Sources.Price(s.id)
     if ns.at.ah and seen and seen.now > limitOf(s) then
-      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the Invest box, then Make a plan."):format(
+      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the bottom of the window for a new plan."):format(
         ns.Name(s.id), ns.Money(seen.now), ns.Money(limitOf(s))))
     end
     terms[#terms + 1] = { searchString = ns.Name(s.id), isExact = true, quantity = s.qty,

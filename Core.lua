@@ -26,7 +26,7 @@ local arrived -- the Auction House was just opened: "new" until prices and plan 
 
 -- Auctionator's scan, which exists once the Auction House was open.
 local function scanner() return Auctionator.State.IncrementalScanFrameRef end
-function C.Scanning() return scanner() and scanner().doingFullScan or false end
+function C.Scanning() return ns.at.ah and scanner() and scanner().doingFullScan or false end
 function C.CanScan() return ns.at.ah and scanner() and not C.Scanning() or false end
 function C.Scan()
   if C.CanScan() then scanner():InitiateScan() end
@@ -51,9 +51,10 @@ local function finished()
   return true
 end
 
--- Plans by itself when there is no plan, when all of it is done, or when prices are newer than an idle one.
+-- A plan that newer prices may replace by themselves, with the same amount. A new round asks for the amount.
+local function open() return ns.char.plan and not busy() and (#ns.Lines() == 0 or not finished()) end
 function C.Fresh()
-  if not scanning and not busy() and (finished() or C.Stale()) then C.MakePlan() else ns.Refresh() end
+  if not scanning and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
 end
 
 -- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
@@ -61,8 +62,28 @@ function C.Arrive()
   if arrived ~= "new" or not scanner() or scanning or busy() then return end
   arrived = "planning"
   if scanner():IsAutoscanReady() then C.Scan() end
-  if C.Scanning() then C.MakePlan() else C.Fresh() end
+  if C.Scanning() and open() then C.MakePlan() else C.Fresh() end
 end
+
+-- Asks how much to invest, in the game's own money popup, and plans with it.
+local function accept(dialog)
+  local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
+  if copper <= 0 then return true end -- stays open
+  C.SetBudget(copper)
+  C.MakePlan()
+end
+StaticPopupDialogs.NEXTGOLD_PLAN = {
+  text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL,
+  hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
+  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, C.Budget()) end,
+  OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
+  OnAccept = accept,
+  EditBoxOnEnterPressed = function(box)
+    local dialog = box:GetParent():GetParent()
+    if not accept(dialog) then dialog:Hide() end
+  end,
+}
+function C.AskPlan() StaticPopup_Show("NEXTGOLD_PLAN") end
 
 function C.MakePlan()
   scanning = C.Scanning()
@@ -115,7 +136,7 @@ function C.MakePlan()
 end
 
 Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
-  if scanning or ns.char and C.Stale() and not busy() then C.MakePlan() else ns.Refresh() end
+  if scanning or ns.char and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
 end)
 ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() scanning, arrived = nil, nil ns.Refresh() end) -- Auctionator says that its scan failed
@@ -234,7 +255,7 @@ function C.NextStep()
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
   if here then here.here = true return here end
-  return directions() or ns.Step("plan", "Make a plan", C.MakePlan)
+  return directions() or C.Scanning() and ns.Step("plan", "Scanning prices...") or ns.Step("plan", "Make a plan", C.AskPlan)
 end
 
 function C.Run()

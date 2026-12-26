@@ -213,13 +213,6 @@ local function offerSpell(step)
   end
 end
 
--- The main button while the player types an amount to invest, and Enter in that box.
-local function makePlan()
-  C.SetBudget(frame.budget:GetNumber() * 10000)
-  frame.budget:ClearFocus()
-  C.MakePlan()
-end
-
 function UI.Refresh()
   if not frame then return end
   if not frame:IsShown() then -- the arrow still leads from place to place
@@ -228,7 +221,6 @@ function UI.Refresh()
   end
   local step = C.NextStep()
   local locked = step.professions
-  if locked then frame.budget:ClearFocus() elseif frame.budget:HasFocus() then step = ns.Step("plan", "Make a plan", makePlan) end
   offerSpell(step)
   C.Guide(step)
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
@@ -237,16 +229,14 @@ function UI.Refresh()
   frame.go:SetText(step.text)
   frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
+  frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done."
-    or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or "")
+    or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or plan and "New plan" or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
   frame.rescan:SetShown(not locked)
   frame.rescan:SetEnabled(C.CanScan())
   frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
-  frame.budget:SetEnabled(not locked)
-  frame.budget:SetAlpha(locked and 0.5 or 1)
-  if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
 local function text(font, ...)
@@ -270,24 +260,8 @@ local function createWindow()
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 80)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
-end
-
-local function createBudget()
-  local label = text("GameFontNormal", "TOPLEFT", 16, -36)
-  label:SetText("Invest")
-  frame.budget = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-  frame.budget:SetSize(48, 20)
-  frame.budget:SetPoint("LEFT", label, "RIGHT", 10, 0)
-  frame.budget:SetAutoFocus(false)
-  frame.budget:SetNumeric(true)
-  frame.budget:SetMaxLetters(6)
-  frame.budget:SetScript("OnEnterPressed", makePlan)
-  frame.budget:SetScript("OnEscapePressed", frame.budget.ClearFocus)
-  frame.budget:HookScript("OnEditFocusGained", UI.Refresh)
-  frame.budget:HookScript("OnEditFocusLost", UI.Refresh)
-  text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText(CreateAtlasMarkup("coin-gold", 14, 14))
 end
 
 local function createList()
@@ -339,8 +313,22 @@ local function goTooltip(owner)
 end
 
 local function createFooter()
-  frame.earned = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 64)
-  frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
+  frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
+  frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
+  frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
+  frame.gain:SetSize(310, 16)
+  frame.gain:SetNormalFontObject(GameFontHighlightSmall)
+  frame.gain:SetHighlightFontObject(GameFontNormalSmall)
+  frame.gain:SetText(" ") -- creates its label
+  frame.gain:GetFontString():SetPoint("LEFT")
+  frame.gain:SetScript("OnClick", C.AskPlan)
+  frame.gain:SetScript("OnEnter", function(b)
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Your plan")
+    GameTooltip_AddInstructionLine(GameTooltip, "Click for a new plan with another amount")
+    GameTooltip:Show()
+  end)
+  frame.gain:SetScript("OnLeave", GameTooltip_Hide)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)
@@ -356,7 +344,7 @@ local function createFooter()
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
-  frame.go:SetScript("OnClick", function() if frame.budget:HasFocus() then makePlan() else C.Run() end end)
+  frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
   frame.go:SetMotionScriptsWhileDisabled(true)
@@ -368,7 +356,6 @@ end
 
 function UI.Create()
   createWindow()
-  createBudget()
   createList()
   createFooter()
   createHover()
@@ -379,10 +366,10 @@ end
 -- The last moment it can be hidden: it must not float over a fight.
 ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
-ns.On("TRADE_SKILL_CLOSE", function() if frame:IsShown() then C.Fresh() end end) -- the first plan, once all professions are read
 
 local function somethingToDo()
   local step = C.NextStep()
+  if ns.at.ah and ns.char.plan and step.phase == "plan" then return true end -- done, or empty: offer the next one
   return #ns.Lines() > 0 and step.here and (step.run or ns.at.ah) -- there, also while it checks prices
 end
 

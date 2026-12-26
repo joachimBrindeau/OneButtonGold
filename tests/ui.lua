@@ -10,7 +10,8 @@ local lines = {}
 local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
 local guided, fresh = {}, 0
-local C = { Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local asked = 0
+local C = { AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -36,12 +37,8 @@ SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", h
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
--- The Invest box: while the player types, the main button plans with that amount. Escape leaves everything as it was.
-local box, go = NextGoldFrame.budget, NextGoldFrame.go
-local function typing(n) box.focus, box.number = true, n box.scripts.OnEditFocusGained(box) end
-typing(7) eq(go.text, "Make a plan", "the main button plans") eq(go.enabled, true, "and can be clicked") go.scripts.OnClick(go) eq(budget, 70000, "with what is typed") eq(planned, 1, "plans") eq(go.text, "Buy", "then the next step again")
-typing(8) box.scripts.OnEnterPressed(box) eq(budget, 80000, "Enter does the same") eq(planned, 2, "plans too")
-typing(9) box.scripts.OnEscapePressed(box) eq(budget, 80000, "Escape changes nothing") eq(go.text, "Buy", "back to the step") local before = ran go.scripts.OnClick(go) eq(ran, before + 1, "which it does") eq(planned, 2, "without planning")
+-- The line of the plan makes another one.
+local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -100,13 +97,12 @@ eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
-box.focus = true ns.UI.Refresh()
-eq(box.focus, nil, "typing stops") eq(box.enabled, false, "no typing") G.has(NextGoldFrame.gain.text, "unlocks")
+ns.UI.Refresh() eq(gain.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlocks")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
-step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(box.enabled, true, "typing again")
+step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(gain.enabled, true, "planning again")
 -- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
 local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
 G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")

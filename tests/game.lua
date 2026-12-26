@@ -41,7 +41,7 @@ local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetSize", "SetPoint", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
   "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
-  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
 function M:SetScript(e, f) self.scripts[e] = f end
@@ -112,10 +112,28 @@ local function frames()
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l) t.lines[#t.lines + 1] = l end }
+  CANCEL, StaticPopupDialogs, G.popup = "Cancel", {}, nil
+  MoneyInputFrame_GetCopper = function(f) return f.copper end
+  MoneyInputFrame_SetCopper = function(f, c) f.copper = c end
+  MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
+  StaticPopup_Show = function(which)
+    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 } }
+    function d:Hide() info.OnHide(d) G.popup = nil end
+    d.info, G.popup = info, d
+    info.OnShow(d)
+  end
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end
 
 ---------------------------------------------------------------- the world
+
+-- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
+function G.invest(copper, enter)
+  local d = assert(G.popup, "no popup")
+  if copper then d.MoneyInputFrame.copper = copper end
+  if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
+  elseif not d.info.OnAccept(d) then d:Hide() end
+end
 
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
