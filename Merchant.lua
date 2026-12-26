@@ -58,7 +58,7 @@ function M.Step()
   eachItem(function(slot, id, unit, stock)
     if best then return end
     local want, limit, line = 0, 0, nil
-    if short[id] then want, limit = short[id].qty, short[id].unit * slippage end
+    if short[id] then want, limit = short[id].qty, short[id].limit end
     local l = ns.Line(id)
     if l and l.kind == "vendor" and l.left > 0 then want, limit, line = l.left, l.inputs[1].unit * slippage, l end
     if stock then want = math.min(want, stock) end

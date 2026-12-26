@@ -54,8 +54,8 @@ eq(cheap.source, "ah", "cheapest source") eq(cheap.unit, 80, "its price") eq(fre
 local five = make(1, { yield = 5, now = 50 }).lines[1]
 eq(five.unitCost, 20, "cost per unit") eq(five.runs, 20, "runs of five") eq(five.usual, 51, "usual price is the median")
 
-local lines = { { kind = "craft", left = 3, runs = 9, inputs = { { id = 2, qty = 2 } } }, { kind = "vendor", left = 7, inputs = { { id = 2, qty = 1 } } },
-  { kind = "craft", left = 4, runs = 4, inputs = { { id = 2, qty = 1 } } }, { kind = "craft", left = 5, runs = 5, inputs = { { id = 4, qty = 1 } } } }
+local lines = { { kind = "craft", left = 3, runs = 9, inputs = { { id = 2, qty = 2, unit = 1 } } }, { kind = "vendor", left = 7, inputs = { { id = 2, qty = 1 } } },
+  { kind = "craft", left = 4, runs = 4, inputs = { { id = 2, qty = 1, unit = 1 } } }, { kind = "craft", left = 5, runs = 5, inputs = { { id = 4, qty = 1, unit = 1 } } } }
 local short = P.Shortages(lines, function(id) return id == 2 and 1 or 5 end)
 eq(#short, 1, "one material is short") eq(short[1].qty, 9, "for what is left to craft")
 P.Shrink(lines, 2, 8)
@@ -85,7 +85,7 @@ local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output 
 local function follow(w, p, what)
   local free = w.free or {}
   local function have(id) return free[id] or 0 end
-  local bags, spent, casts, atLimit, income = {}, 0, {}, 0, 0
+  local bags, spent, casts, atLimit, income, limit = {}, 0, {}, 0, 0, {}
   for id, n in pairs(free) do bags[id] = n end
   P.Parts(p.lines, have)
   for _, s in ipairs(P.Shortages(p.lines, have)) do
@@ -98,13 +98,26 @@ local function follow(w, p, what)
       assert(s.qty <= (w.stock and w.stock[s.id] or math.huge), what .. ": more than the vendor has")
     end
     bags[s.id] = (bags[s.id] or 0) + s.qty
-    spent = spent + s.qty * s.unit atLimit = atLimit + s.qty * s.unit * P.SLIPPAGE
+    spent = spent + s.qty * s.unit atLimit = atLimit + s.qty * s.limit limit[s.id] = s.limit / s.unit
   end
   eq(math.floor(p.spend + 0.5), math.floor(spent + 0.5), what .. ": spend is what must be bought")
   assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
   for _, l in ipairs(p.lines) do
     eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
     if not l.part then income = income + l.price * (1 - P.AH_CUT) * l.yield * l.left end
+  end
+  -- Each product alone must profit too, with every material at its limit. A part costs what its own materials do.
+  local function worst(l)
+    local cost = 0
+    for _, i in ipairs(l.inputs) do
+      local part
+      if i.made then for _, q in ipairs(p.lines) do if q.part and q.output == i.id then part = q end end end
+      cost = cost + i.qty * (part and worst(part) or i.unit * (limit[i.id] or 1))
+    end
+    return cost / l.yield
+  end
+  for _, l in ipairs(p.lines) do
+    if not l.part and not next(free) then assert(l.price * (1 - P.AH_CUT) > worst(l), what .. ": a product that loses money at the limits") end
   end
   local todo, crafted = {}, true
   for i, l in ipairs(p.lines) do todo[i] = l.left end

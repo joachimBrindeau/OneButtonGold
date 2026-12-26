@@ -347,6 +347,7 @@ function G.login(window)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests
+  ns.Planner.MAX_SLIPPAGE = ns.Planner.SLIPPAGE -- a fixed limit of 10%, except where the tests set the real one
   G.ns = ns
   return ns.Core
 end

@@ -131,10 +131,15 @@ local function purchaseStep()
   if not purchase.total then return ns.Step("ah", "Getting final price...") end
   return ns.Step("ah", ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     function()
-      ns.char.plan.bought = true
       ns.Pay(purchase.id, purchase.total / purchase.qty)
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
     end)
+end
+
+local function shortages()
+  local out = {}
+  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then out[#out + 1] = s end end
+  return out
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
@@ -148,12 +153,13 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   ns.char.boughtAt = time()
+  for _, s in ipairs(shortages()) do if s.id == id then ns.char.plan.bought = true end end -- by hand too
   ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
   ns.Refresh()
 end)
 
 -- The most we pay for one of a material.
-local function limitOf(s) return math.floor(s.unit * ns.Planner.SLIPPAGE) end
+local function limitOf(s) return math.floor(s.limit) end
 
 -- What the listings offer of a material within our price limit: limit, quantity, total price.
 local function offer(s)
@@ -179,17 +185,16 @@ local function shrink(s, qty)
   ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
 end
 
-local function shortages()
-  local out = {}
-  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then out[#out + 1] = s end end
-  return out
-end
-
 -- All materials still to buy, in Auctionator's Shopping tab: exact names, quantities and our price limits.
 -- What the player buys there is counted by the hooks above.
 function A.Shop()
   local terms = {}
   for _, s in ipairs(shortages()) do
+    local seen = ns.Sources.Price(s.id)
+    if ns.at.ah and seen and seen.now > limitOf(s) then
+      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click Plan for a new plan."):format(
+        ns.Name(s.id), ns.Money(seen.now), ns.Money(limitOf(s))))
+    end
     terms[#terms + 1] = { searchString = ns.Name(s.id), isExact = true, quantity = s.qty,
       maxPrice = limitOf(s) + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
   end
@@ -213,6 +218,8 @@ local function checkStep()
       elseif not price or price * (1 - P.AH_CUT) < l.unitCost * P.SLIPPAGE then
         l.left = 0
         ns.Say(ns.Name(l.output) .. " now sells for too little, so I took it off the plan.")
+      else
+        l.price = math.min(l.price, price) -- sells for less: its materials may cost less too
       end
     end
   end

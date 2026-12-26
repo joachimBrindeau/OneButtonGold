@@ -4,7 +4,8 @@ local P = {}
 ns.Planner = P
 
 P.AH_CUT = 0.05
-P.SLIPPAGE = 1.10 -- most we pay for a material, relative to the planned price
+P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price
+P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
 P.MAX_SHARE = 0.34 -- most of the budget one product may use
 P.MAX_LINES = 12
@@ -282,16 +283,31 @@ function P.Parts(lines, have)
   end
 end
 
--- Materials still to get, given what is in the bags, on its way by mail, or still to be made.
+-- How much dearer than planned each material may get. When all of them do, every product still earns as much
+-- as one with the least return we plan does at SLIPPAGE. From the end: a part comes before what needs it.
+local function leeway(lines)
+  local by = {}
+  for n = #lines, 1, -1 do
+    local l = lines[n]
+    local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
+    f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
+    if l.kind == "craft" and l.left > 0 then
+      for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end
+    end
+  end
+  return by
+end
+
+-- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
 function P.Shortages(lines, have)
   local need, order = needs(lines)
   for _, l in ipairs(lines) do
     local n = l.part and need[l.output]
     if n then n.qty = n.qty - l.left * l.yield end
   end
-  local out = {}
+  local out, by = {}, leeway(lines)
   for _, n in ipairs(order) do
-    n.qty = n.qty - have(n.id)
+    n.qty, n.limit = n.qty - have(n.id), n.unit * by[n.id]
     if n.qty > 0 then out[#out + 1] = n end
   end
   return out

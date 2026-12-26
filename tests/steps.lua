@@ -458,6 +458,14 @@ do
   scan.doingFullScan = true C.MakePlan() scan.doingFullScan = false G.fire("AUCTION_HOUSE_CLOSED")
   eq(text() ~= "Scanning prices...", true, "a failed scan blocks nothing") G.scanned() eq(NextGoldCharDB.plan, plan, "and is forgotten")
 end
+---------------------------------------------------------------- limits that follow the profit
+materials() G.ns.Planner.MAX_SLIPPAGE = 2 -- costs 250, sells for 1000: a material may cost double
+G.bag[1] = 0 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 200.5, "dearer, and still a good profit") eq(said("above my limit"), false, "nothing to say")
+line().price = 330 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 114.5, "little profit, little room")
+G.scan["1"] = 190 G.ns.Auction.Shop() eq(said("above my limit"), true, "says why Auctionator shows none")
+NextGoldCharDB.plan.bought = nil C_AuctionHouse.StartCommoditiesPurchase(4, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 1) eq(NextGoldCharDB.plan.bought, nil, "not for the plan")
+C_AuctionHouse.StartCommoditiesPurchase(1, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 1) eq(NextGoldCharDB.plan.bought, true, "a purchase by hand starts the plan too")
+
 ---------------------------------------------------------------- a price above our limit, bought by hand
 materials() G.bag[1] = 0 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 110, 1100) eq(said("above my limit"), false, "at the limit")
 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(said("above my limit"), true, "warned") eq(G.cancelled, 0, "the player decides")

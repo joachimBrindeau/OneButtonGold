@@ -38,7 +38,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run)`, and owns the events of its window. Without `run` there is nothing to click.
-- `ns.Shortages(have)`: the materials still to get. The one way window modules ask for them.
+- `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Vendors.lua` has `ns.NearestVendor(id)`: the nearest friendly vendor on this continent, from QuestieDB when installed. `Core.lua` names it and pins it on the map.
 - `Merchant.lua`: `ns.Merchant.Step()`
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
