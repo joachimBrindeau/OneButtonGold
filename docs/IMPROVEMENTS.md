@@ -31,6 +31,9 @@ Built and tested in simulation only.
 | 98 | Shift-click links an item in chat, Ctrl-click previews it, by the game's own function | Nothing | done |
 | 99 | The game's window sounds and gold coin | Silent, the word "gold" | done |
 | 100 | Open a profession through the game function instead of the hidden spell button | - | no: the client refuses it from addons (found by SkillUpForever) |
+| 102 | One main button for everything: the separate Plan button is gone. While you type in Invest, the main button says "Make a plan" | A second button at the top | done |
+| 103 | A finished scan makes a new plan by itself, unless work is in progress | Plan lit up (84) and waited for a click | done, replaces 84 |
+| 104 | Price age and rescan icon moved to the top, where Plan was | At the crowded bottom | done |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

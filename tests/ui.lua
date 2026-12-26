@@ -16,7 +16,7 @@ local C = { Guide = function(s) guided = { s } end, Fresh = function() fresh = f
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { at = {}, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.ns = ns G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
@@ -36,12 +36,12 @@ SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", h
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
--- The Invest box: what is typed counts for Enter and for the Plan button, and an untouched box changes nothing.
-local box, plan = NextGoldFrame.budget
-for _, f in ipairs(G.made) do if f.text == "Plan" then plan = f end end
-box.focus, box.number = true, 7 box.scripts.OnEnterPressed(box) eq(budget, 70000, "Enter saves the budget") eq(planned, 1, "Enter plans")
-box.focus, box.number = true, 8 plan.scripts.OnClick(plan) eq(budget, 80000, "Plan saves what is typed") eq(planned, 2, "Plan plans")
-budget = 12345 plan.scripts.OnClick(plan) eq(budget, 12345, "an untouched box does not round the budget")
+-- The Invest box: while the player types, the main button plans with that amount. Escape leaves everything as it was.
+local box, go = NextGoldFrame.budget, NextGoldFrame.go
+local function typing(n) box.focus, box.number = true, n box.scripts.OnEditFocusGained(box) end
+typing(7) eq(go.text, "Make a plan", "the main button plans") eq(go.enabled, true, "and can be clicked") go.scripts.OnClick(go) eq(budget, 70000, "with what is typed") eq(planned, 1, "plans") eq(go.text, "Buy", "then the next step again")
+typing(8) box.scripts.OnEnterPressed(box) eq(budget, 80000, "Enter does the same") eq(planned, 2, "plans too")
+typing(9) box.scripts.OnEscapePressed(box) eq(budget, 80000, "Escape changes nothing") eq(go.text, "Buy", "back to the step") local before = ran go.scripts.OnClick(go) eq(ran, before + 1, "which it does") eq(planned, 2, "without planning")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -101,12 +101,12 @@ eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
 box.focus = true ns.UI.Refresh()
-eq(box.focus, nil, "typing stops") eq(box.enabled, false, "no typing") eq(plan.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlock")
+eq(box.focus, nil, "typing stops") eq(box.enabled, false, "no typing") G.has(NextGoldFrame.gain.text, "unlocks")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
-step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(box.enabled, true, "typing again") eq(plan.enabled, true, "planning again")
+step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(box.enabled, true, "typing again")
 -- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
 local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
 G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
@@ -135,8 +135,7 @@ do
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Right-click to dismiss")
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
-  -- Newer prices light up Plan, and the main button tells its key.
-  eq(plan.lit, false, "up to date") stale = true ns.UI.Refresh() eq(plan.lit, true, "newer prices") plan.scripts.OnEnter(plan) G.has(GameTooltip.lines[1], "newer than this plan") stale = false
+  -- The main button tells its key.
   for _, b in ipairs({ NextGoldFrame.go, cast }) do
     GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
   end

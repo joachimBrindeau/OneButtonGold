@@ -1101,10 +1101,10 @@ end
 ---------------------------------------------------------------- the real window on the real steps
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
-eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0 of 1", "progress") eq(NextGoldFrame.plan.enabled, false, "no planning") eq(NextGoldFrame.budget.enabled, false, "no typing")
+eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0 of 1", "progress") eq(NextGoldFrame.budget.enabled, false, "no typing")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
-eq(G.rows[1].text, "Nothing to make or resell now", "planned by itself") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
-G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.plan.enabled, false, "a new profession locks it again")
+eq(G.rows[1].text, "Nothing to make or resell now", "planned by itself") eq(NextGoldFrame.budget.enabled, true, "typing")
+G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.budget.enabled, false, "a new profession locks it again")
 
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
@@ -1177,7 +1177,8 @@ do
   C.Scan() eq(scan.runs, nil, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "Scanning prices...", "shown")
   local plan = NextGoldCharDB.plan scan.doingFullScan = false G.scanned() eq(NextGoldFrame.age.text ~= "Scanning prices...", true, "done, without a click")
-  eq(NextGoldCharDB.plan, plan, "a scan alone changes no plan")
+  eq(NextGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "the same prices")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(NextGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do

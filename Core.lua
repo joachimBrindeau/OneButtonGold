@@ -106,15 +106,17 @@ function C.MakePlan()
   ns.Auction.Reset()
   if #plan.lines == 0 then
     local age = ns.Sources.ScanAge()
-    plan.why = (not age or age > 86400) and { { "Prices are too old" }, { "Scan at the Auction House, then plan again" } }
-      or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Plan again in a moment" } }
+    plan.why = (not age or age > 86400) and { { "Prices are too old" }, { "Scan at the Auction House for a new plan" } }
+      or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price)
   end
   if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()
 end
 
-Auctionator.API.v1.RegisterForDBUpdate("NextGold", function() if scanning then C.MakePlan() else ns.Refresh() end end)
+Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
+  if scanning or ns.char and C.Stale() and not busy() then C.MakePlan() else ns.Refresh() end
+end)
 ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() scanning, arrived = nil, nil ns.Refresh() end) -- Auctionator says that its scan failed
 

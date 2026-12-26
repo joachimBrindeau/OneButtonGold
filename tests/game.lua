@@ -61,7 +61,8 @@ function M:SetAlpha(a) self.alpha = a end
 function M:SetNumber(n) self.number = n end
 function M:GetNumber() return self.number or 0 end
 function M:HasFocus() return self.focus end
-function M:ClearFocus() self.focus = nil end
+function M:ClearFocus() if self.focus then self.focus = nil if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end end end
+function M:HookScript(e, f) self.scripts[e] = f end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture = M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end

@@ -212,6 +212,13 @@ local function offerSpell(step)
   end
 end
 
+-- The main button while the player types an amount to invest, and Enter in that box.
+local function makePlan()
+  C.SetBudget(frame.budget:GetNumber() * 10000)
+  frame.budget:ClearFocus()
+  C.MakePlan()
+end
+
 function UI.Refresh()
   if not frame then return end
   if not frame:IsShown() then -- the arrow still leads from place to place
@@ -220,6 +227,7 @@ function UI.Refresh()
   end
   local step = C.NextStep()
   local locked = step.professions
+  if locked then frame.budget:ClearFocus() elseif frame.budget:HasFocus() then step = ns.Step("plan", "Make a plan", makePlan) end
   offerSpell(step)
   C.Guide(step)
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
@@ -228,27 +236,16 @@ function UI.Refresh()
   frame.go:SetText(step.text)
   frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
-  frame.gain:SetText(locked and "Invest and Plan unlock when all are done."
+  frame.gain:SetText(locked and "Planning unlocks when all are done."
     or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
   frame.rescan:SetShown(not locked)
   frame.rescan:SetEnabled(C.CanScan())
   frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
-  if locked then frame.budget:ClearFocus() end
   frame.budget:SetEnabled(not locked)
   frame.budget:SetAlpha(locked and 0.5 or 1)
-  frame.plan:SetEnabled(not locked)
-  if not locked and C.Stale() then frame.plan:LockHighlight() else frame.plan:UnlockHighlight() end
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
-end
-
-local function makePlan()
-  if frame.budget:HasFocus() then
-    C.SetBudget(frame.budget:GetNumber() * 10000)
-    frame.budget:ClearFocus()
-  end
-  C.MakePlan()
 end
 
 local function text(font, ...)
@@ -286,21 +283,10 @@ local function createBudget()
   frame.budget:SetNumeric(true)
   frame.budget:SetMaxLetters(6)
   frame.budget:SetScript("OnEnterPressed", makePlan)
-  frame.budget:SetScript("OnEscapePressed", function(box) box:ClearFocus() UI.Refresh() end)
+  frame.budget:SetScript("OnEscapePressed", frame.budget.ClearFocus)
+  frame.budget:HookScript("OnEditFocusGained", UI.Refresh)
+  frame.budget:HookScript("OnEditFocusLost", UI.Refresh)
   text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText(CreateAtlasMarkup("coin-gold", 14, 14))
-  frame.plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.plan:SetSize(60, 22)
-  frame.plan:SetPoint("TOPRIGHT", -12, -31)
-  frame.plan:SetText("Plan")
-  frame.plan:SetScript("OnClick", makePlan)
-  frame.plan:SetScript("OnEnter", function(b)
-    if not C.Stale() then return end
-    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Prices are newer than this plan")
-    GameTooltip_AddInstructionLine(GameTooltip, "Click to plan again")
-    GameTooltip:Show()
-  end)
-  frame.plan:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 local function createList()
@@ -357,7 +343,7 @@ local function createFooter()
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)
-  frame.rescan:SetPoint("BOTTOMRIGHT", -12, 61) -- beside what was earned: the plan needs a whole line
+  frame.rescan:SetPoint("TOPRIGHT", -14, -34)
   frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
   frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
@@ -369,7 +355,7 @@ local function createFooter()
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
-  frame.go:SetScript("OnClick", C.Run)
+  frame.go:SetScript("OnClick", function() if frame.budget:HasFocus() then makePlan() else C.Run() end end)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
   frame.go:SetMotionScriptsWhileDisabled(true)
