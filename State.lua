@@ -76,13 +76,13 @@ end
 ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
-  if not char.reread then char.read, char.reread = nil, true end -- an older version could lose recipes: read those again
+  if not char.lessons then char.read = nil end -- saved by an older version: read every profession again
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single" }) do db[k] = db[k] or {} end
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
-  for _, k in ipairs({ "recipes", "read", "mail", "paid", "posted", "listed" }) do char[k] = char[k] or {} end
-  for _, r in pairs(char.recipes) do char.read[r.prof] = true end
+  -- char.lessons: recipes we do not know yet.
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed" }) do char[k] = char[k] or {} end
   ns.db, ns.char = db, char
   if ns.UI then ns.UI.Create() end
 end)

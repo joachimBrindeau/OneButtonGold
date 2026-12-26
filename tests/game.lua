@@ -194,7 +194,7 @@ local function world()
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [11] = G.sells, [14] = G.bind }, 1, 14) end }
-  Enum = { AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
+  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
     GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
@@ -225,7 +225,7 @@ local function professions()
   end
   GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300, 0, 0, 100 + i end
   C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
-  SkillUpForever = nil
+  C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
   C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,

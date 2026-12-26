@@ -522,9 +522,9 @@ for _, first in ipairs({ "name", "list" }) do
   -- Even when they differ for longer, nothing is lost, and the next event puts it right.
   event("Cooking", "Leatherworking") G.frameEnds() eq(known(), 3, "kept") event("Leatherworking", "Leatherworking") G.frameEnds() eq(r[77].prof, "Leatherworking", "put right")
 end
--- A save that lost its Leatherworking recipes this way: it is asked for once more, what is known is not.
-C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read.Tailoring, NextGoldCharDB.reread = true, nil
-G.fire("PLAYER_LOGIN") eq(text(), "Open Tailoring", "read again") G.learn("Tailoring") G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "only once")
+-- A save of an older version, without the recipes we do not know: every profession is asked for once more.
+C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read.Tailoring, NextGoldCharDB.lessons = true, nil
+G.fire("PLAYER_LOGIN") eq(NextGoldCharDB.recipes[77] ~= nil, true, "recipes are kept") eq(NextGoldCharDB.read.Mining, nil, "read again") G.learn("Mining") eq(text(), "Open Tailoring", "this one too") G.learn("Tailoring") G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "only once")
 
 local function planned() C.MakePlan() return #C.Lines() end
 flip() G.age = 1 eq(planned(), 1, "yesterday's price") G.age = 2 eq(planned(), 0, "an old price") G.age = nil eq(planned(), 0, "a price of unknown age")
@@ -666,9 +666,6 @@ do
   G.learn("Mining") eq(text(), "Make a plan", "gathering is never offered")
   G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "nor asked again after the next login")
   C = G.start() G.professions = { false, "Mining", false } eq(text(), "Open Mining", "between empty slots")
-
-  C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read = nil G.fire("PLAYER_LOGIN") -- saved by an older version
-  eq(NextGoldCharDB.read.Mining, true, "its recipes are saved") eq(text(), "Open Tailoring", "no recipes saved")
 
   C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
@@ -1178,36 +1175,43 @@ do
   local plan = NextGoldCharDB.plan scan.doingFullScan = false G.scanned() eq(NextGoldFrame.age.text ~= "Scanning prices...", true, "done, without a click")
   eq(NextGoldCharDB.plan, plan, "a scan alone changes no plan")
 end
--- Recipes worth learning, from SkillUpForever: 90 makes Item8 from one Item2. Recipe item 50 teaches it.
+-- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
-  local need, from, why
+  local items, side
   local function advise(change)
-    C = G.start() G.learn() G.scan["8"] = 1000
-    G.professions = { "Tailoring" } NextGoldCharDB.read.Tailoring = true
-    need, from, why = { skill = 300, source = "item", recipeItem = 50 }, { vendors = { { usable = true } } }, nil
-    SkillUpForever = { API = { Recipes = function(line) return line == 101 and { 90 } or nil, "none" end,
-      Recipe = function() return { output = { itemID = 8, quantity = 1 }, reagents = { { itemID = 2, quantity = 1 } } } end,
-      RecipeRequirement = function() return need end, RecipeSources = function() return from, why end } }
+    C = G.start() G.scan["8"] = 1000 G.professions = { "Tailoring" } G.requires = "Requires Tailoring (300)"
+    items, side = { [50] = { "Pattern: Robe", 9 } }, "H"
+    for i = 100, 400 do items[i] = { "Thing " .. i, 0 } end
+    local ids = { 50 } for i = 100, 400 do ids[#ids + 1] = i end
+    local name, schematic = C_Spell.GetSpellName, C_TradeSkillUI.GetRecipeSchematic
+    C_Spell.GetSpellName = function(id) return id == 90 and "Robe" or name(id) end
+    C_TradeSkillUI.GetRecipeSchematic = function(id, ...)
+      return id == 90 and { outputItemID = 8, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } } } } or schematic(id, ...)
+    end
+    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+      Item = { GetAllIds = function() return ids end, GetRaw = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
+      Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
+    G.list = { 77, 90 }
     if change then change() end
-    plan()
+    G.learn("Tailoring") plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan()
     local last = C.Phases()[6]
     return last and last.items[1].learn
   end
   local l = advise() eq(l.from, "vendor", "sold by a vendor") eq(l.cost, 100, "four times what vendors pay") eq(l.about, true, "an estimate")
   eq(l.gain > l.cost, true, "repays its cost") eq(C.Phases()[6].items[1].id, 50, "shows the recipe item") eq(C.Lines()[1].output ~= 8, true, "not planned before it is learned")
-  G.learned[90] = true eq(C.Phases()[6], nil, "gone once learned") G.learned[90] = nil
+  C.PinLesson(l) eq(G.pin.x, 0.3, "marks the vendor")
+  items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() eq(#C.Phases(), 6, "searched once, also when the profession is opened again")
+  G.learned[90] = true eq(C.Phases()[6], nil, "gone once learned") G.learn("Tailoring") eq(NextGoldCharDB.lessons[90], nil, "forgotten") eq(NextGoldCharDB.recipes[90].output, 8, "and known")
   l = advise(function() NextGoldDB.vendor[50] = { price = 70 } end) eq(l.cost, 70, "the price we saw") eq(l.about, false, "is exact")
-  l = advise(function() need = { skill = 1, source = "trainer", trainerFee = 500 } end) eq(l.from, "trainer", "taught") eq(l.cost, 500, "its fee") eq(C.Phases()[6].items[1].id, 8, "shows the product")
-  l = advise(function() from.vendors[1].usable = false G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
-  eq(advise(function() from.vendors = {} end), nil, "not for sale")
-  eq(advise(function() need.skill = 301 end), nil, "skill too low")
-  eq(advise(function() need = nil end), nil, "nobody knows how")
-  eq(advise(function() need = { skill = 1, source = "trainer", trainerFee = 0 } end), nil, "a free lesson is a missing fee")
-  eq(advise(function() need = { skill = 1, source = "trainer", trainerFee = 499999 } end), nil, "does not repay its cost")
+  l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
+  eq(advise(function() side = "A" end), nil, "not for sale")
+  eq(advise(function() side = "A" G.scan["50"] = 499999 end), nil, "does not repay its cost")
+  eq(advise(function() G.requires = "Requires Tailoring (301)" end), nil, "skill too low")
+  eq(advise(function() G.requires = "Requires Cooking (1)" end), nil, "not our profession")
+  eq(advise(function() items[50][2] = 0 end), nil, "not a recipe item")
   eq(advise(function() NextGoldDB.never.r90 = true end), nil, "never suggest")
-  eq(advise(function() G.learned[90] = true end), nil, "known already")
-  eq(advise(function() from, why = nil, "loading" end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
-  eq(advise(function() SkillUpForever = { API = {} } end), nil, "its API changed") eq(#C.Lines() > 0, true, "the plan still works")
-  eq(advise(function() SkillUpForever = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
+  eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
+  eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
+  eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end
 print("step tests passed")

@@ -5,6 +5,12 @@ Every item must pass this test: it changes a decision, it can be tested, and it 
 
 Status: **done** (built and tested in simulation, not yet confirmed in the real game), **doing** (assigned), **next** (accepted, in this order), **test** (only if real data supports it), **no** (rejected, with the reason).
 
+## Now
+
+- **Installed, new:** recipes worth learning (77) now use only the game, QuestieDB and Auctionator. After `/reload`, open each profession once more, then click Plan.
+- **Left out:** recipes taught by trainers. None of the three sources gives their price before you visit the trainer.
+- **To check in the real game:** a full round of buying, crafting, collecting and posting, the price limits (71), the rescan icon (75) and the "Worth learning" row (77).
+
 ## 1. Cost of making something
 
 | # | Improvement | Why | Status |
@@ -120,7 +126,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 74 | Redraw half a second after a craft or a mail changes the bags | The craft and the bags arrive in separate events, and the list of things to buy was wrong in between | done |
 | 75 | Rescan from the window, and say to go to the Auction House when away | The age of the prices was shown without a way to renew them | done |
 | 76 | The least a product must earn grows with the budget: 0.5%, at most 5% of the best product | It stopped at 10 silver. Replay over 17 days: Cloudwing gains 10% at 50g and more, every recipe about the same. At 10% of the best, 50g planned less than 10g. Without the second limit big budgets had empty plans | done |
-| 77 | List recipes worth learning: skill high enough, and the next plan repays the cost. Data from SkillUpForever's public API, nothing bundled | Cloudwing today: Barbaric Bracers, about 0.20g from a vendor, adds 0.70g to the plan. Six cheap ones are sold to the Alliance only, and do not repay their Auction House price | done |
+| 77 | List recipes worth learning: skill high enough, and the next plan repays the cost. Data from the game, QuestieDB and Auctionator only | Cloudwing today: Barbaric Bracers, about 0.20g from a vendor, adds 0.70g to the plan. Six cheap ones are sold to the Alliance only, and do not repay their Auction House price | done |
 | 78 | More than 12 products in a plan | Today's prices: 16 products add 0.28g at 10g and 0.09g at 50g, for up to four more products to craft and post | no |
 
 ## How we know it works

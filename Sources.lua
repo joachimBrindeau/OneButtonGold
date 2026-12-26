@@ -132,15 +132,19 @@ local function scanRecipes()
   local prof = S.OpenProfession()
   if not prof then return end
   ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
-  local found, unlearned = {}, {}
+  local found, unlearned, lessons = {}, {}, ns.char.lessons
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)
     if info and info.learned then found[id] = readRecipe(id, prof) elseif info then unlearned[id] = true end
   end
   if next(found) then -- else the list is not loaded yet
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
-    for id in pairs(unlearned) do ns.char.recipes[id] = nil end
-    for id, r in pairs(found) do ns.char.recipes[id] = r end
+    for id in pairs(unlearned) do
+      local items = lessons[id] and lessons[id].items
+      ns.char.recipes[id], lessons[id] = nil, readRecipe(id, prof)
+      if lessons[id] then lessons[id].items = items end
+    end
+    for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
   end
   ns.Refresh()
 end
@@ -165,20 +169,28 @@ function S.Opportunities()
   return opps
 end
 
--- What a recipe costs to learn and where: "trainer", "vendor" or "ah". Nil when this character cannot get it.
-local function lesson(api, id, need)
-  if need.source == "trainer" then return (need.trainerFee or 0) > 0 and need.trainerFee or nil, "trainer" end
-  local item = need.recipeItem
-  local from, why = api.RecipeSources(id)
-  if why == "loading" then S.loading = true return end
-  for _, v in ipairs(from and from.vendors or {}) do
-    if v.usable then
-      -- Vendors ask four times what they pay, until we have seen the real price.
-      local seen, sells = S.VendorPrice(item), select(11, C_Item.GetItemInfo(item))
-      if not seen and not sells then C_Item.RequestLoadItemDataByID(item) S.loading = true return end
-      local cost = seen or sells * 4
-      if cost > 0 then return cost, "vendor", not seen end
+-- True when we have the skill a recipe item asks for, as in "Requires Leatherworking (130)".
+local function skilled(item, ranks)
+  local tip = C_TooltipInfo.GetItemByID(item)
+  if not tip or not tip.lines or #tip.lines < 2 then S.loading = true return false end
+  for _, line in ipairs(tip.lines) do
+    for prof, rank in pairs(ranks) do
+      local _, at = (line.leftText or ""):find(prof .. " (", 1, true)
+      local need = at and tonumber(line.leftText:match("^%d+", at + 1))
+      if need then return need <= rank end
     end
+  end
+  return false
+end
+
+-- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
+local function lesson(item)
+  if #ns.Vendors(item) > 0 then
+    -- Vendors ask four times what they pay, until we have seen the real price.
+    local seen, sells = S.VendorPrice(item), select(11, C_Item.GetItemInfo(item))
+    if not seen and not sells then C_Item.RequestLoadItemDataByID(item) S.loading = true return end
+    local cost = seen or sells * 4
+    if cost > 0 then return cost, "vendor", not seen end
   end
   local ah = S.Price(item)
   return ah and ah.now, "ah"
@@ -187,28 +199,27 @@ end
 -- True right after learning it too, before its profession is opened again.
 function S.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKnown(id) end
 
--- Recipes this character has the skill for but does not know, from SkillUpForever when it is installed.
+-- Recipes this character has the skill for but does not know: listed by the game, their items and vendors by QuestieDB.
 -- Like Opportunities(), each with learn = { recipe, item, cost, from, about }. about: the cost is an estimate.
 function S.Learnable()
-  local out, api = {}, SkillUpForever and SkillUpForever.API
-  if not (api and api.Recipes and api.Recipe and api.RecipeRequirement and api.RecipeSources) then return out end
+  local out, ranks = {}, {}
+  if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
   for i = 1, select("#", GetProfessions()) do
     local index = select(i, GetProfessions())
-    local prof, rank, line, _
-    if index then prof, _, rank, _, _, _, line = GetProfessionInfo(index) end
-    for _, id in ipairs(line and api.Recipes(line) or {}) do
-      local r, need = api.Recipe(id), not S.Knows(id) and api.RecipeRequirement(id)
-      if r and r.output and #r.reagents > 0 and need and need.skill <= rank and S.Price(r.output.itemID) and S.Sellable(r.output.itemID) then
-        local cost, from, about = lesson(api, id, need)
-        if cost then
-          local inputs = {}
-          for n, x in ipairs(r.reagents) do inputs[n] = { x.itemID, x.quantity } end
-          out[#out + 1] = { key = "r" .. id, kind = "craft", recipe = id, prof = prof, output = r.output.itemID, yield = math.max(1, r.output.quantity or 1),
-            stock = GetSpellBaseCooldown and (GetSpellBaseCooldown(id) or 0) > 60000 and 1 or nil, -- as in readRecipe
-            inputs = inputs, learn = { recipe = id, item = need.recipeItem, cost = cost, from = from, about = about } }
-        end
+    if index then
+      local prof, _, rank = GetProfessionInfo(index)
+      ranks[prof] = rank
+    end
+  end
+  for id, r in pairs(ns.char.lessons) do
+    local best
+    for _, item in ipairs(not S.Knows(id) and S.Price(r.output) and S.Sellable(r.output) and r.items or {}) do
+      local cost, from, about = lesson(item)
+      if cost and (not best or cost < best.cost) and skilled(item, ranks) then
+        best = { recipe = id, item = item, cost = cost, from = from, about = about }
       end
     end
+    if best then out[#out + 1] = setmetatable({ learn = best }, { __index = r }) end
   end
   return out
 end

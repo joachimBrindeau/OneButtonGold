@@ -9,7 +9,7 @@ local cast -- lies over the main button when the step casts a spell, which addon
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
 
-local LESSONS = { trainer = "a trainer", vendor = "a vendor", ah = "the Auction House" }
+local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 
 local function tooltip(row)
   local d = row.data

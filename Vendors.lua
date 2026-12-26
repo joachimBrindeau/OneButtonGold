@@ -1,4 +1,4 @@
--- Where vendors stand, from QuestieDB when it is installed.
+-- Where vendors stand and which items teach recipes, from QuestieDB when it is installed.
 local _, ns = ...
 
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
@@ -39,16 +39,52 @@ local function vendorsOf(id)
   return out
 end
 
--- The nearest vendor of an item on this continent. Nil when unknown.
-function ns.NearestVendor(id)
-  local x, y, _, continent = UnitPosition("player") -- nil inside a dungeon
-  if not x or not library() then return end
+-- All friendly vendors of an item that stand on a map.
+function ns.Vendors(id)
+  if not library() then return {} end
   if not places[id] then
     local ok, found = pcall(vendorsOf, id)
     places[id] = ok and found or {}
   end
+  return places[id]
+end
+
+-- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
+-- does not know the spell. Some each frame, and saved with the recipe. Returns true while it is busy.
+local searching
+function ns.FindRecipeItems(recipes)
+  if searching then return true end
+  local wanted, found, at = {}, {}, 0
+  for spell, r in pairs(recipes) do
+    local name = not r.items and C_Spell.GetSpellName(spell)
+    if name then wanted[name], found[name] = r, {} end
+  end
+  if not next(wanted) or not library() then return end
+  local function part()
+    local ok, more = pcall(function()
+      local ids, item = quests.Item.GetAllIds(), quests.Item.GetRaw
+      for i = at + 1, math.min(at + 250, #ids) do
+        local name = (item(ids[i], "name") or ""):match(": (.+)$")
+        if wanted[name or 0] and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(found[name], ids[i]) end
+      end
+      at = at + 250
+      return at < #ids
+    end)
+    searching = ok and more
+    if searching then return C_Timer.After(0, part) end
+    if not ok then quests = false return end -- it has changed
+    for name, r in pairs(wanted) do r.items = found[name] end
+  end
+  part()
+  return searching
+end
+
+-- The nearest vendor of an item on this continent. Nil when unknown.
+function ns.NearestVendor(id)
+  local x, y, _, continent = UnitPosition("player") -- nil inside a dungeon
+  if not x then return end
   local best, least
-  for _, v in ipairs(places[id]) do
+  for _, v in ipairs(ns.Vendors(id)) do
     if v.continent == continent then
       local far = (v.at.x - x) ^ 2 + (v.at.y - y) ^ 2
       if not least or far < least then best, least = v, far end
