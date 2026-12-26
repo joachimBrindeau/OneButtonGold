@@ -126,10 +126,10 @@ end
 
 local function purchaseStep()
   if purchase.confirmed then
-    return ns.Step("buy", ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)))
+    return ns.Step("ah", ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)))
   end
-  if not purchase.total then return ns.Step("buy", "Getting final price...") end
-  return ns.Step("buy", ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
+  if not purchase.total then return ns.Step("ah", "Getting final price...") end
+  return ns.Step("ah", ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     function()
       ns.char.plan.bought = true
       ns.Pay(purchase.id, purchase.total / purchase.qty)
@@ -203,7 +203,7 @@ local function checkStep()
   local P = ns.Planner
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then
-      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(l.output))
+      local checking = lookup("ah", C_AuctionHouse.MakeItemKey(l.output))
       checkingSince = checkingSince or time()
       if checking and time() - checkingSince < ANSWER then return checking end
       checked[l], checkingSince = true, nil
@@ -220,7 +220,7 @@ local function checkStep()
   for i = #short, 1, -1 do -- the first one last: we buy it next, from the same listings
     local s = short[i]
     if not checked[s.id] then
-      local checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
+      local checking = lookup("ah", C_AuctionHouse.MakeItemKey(s.id))
       if checking then return checking end
       checked[s.id] = true
       local _, qty = offer(s)
@@ -238,17 +238,17 @@ local function buyStep()
   if checking then return checking end
   local s = shortages()[1] -- the check may have shrunk the plan
   if not s then return end
-  checking = lookup("buy", C_AuctionHouse.MakeItemKey(s.id))
+  checking = lookup("ah", C_AuctionHouse.MakeItemKey(s.id))
   if checking then return checking end
   local limit, qty, total = offer(s)
   if qty == 0 then
     shrink(s, 0)
     return buyStep()
   end
-  if total > GetMoney() then return ns.Step("buy", "Not enough gold for " .. ns.Name(s.id)) end
+  if total > GetMoney() then return ns.Step("ah", "Not enough gold for " .. ns.Name(s.id)) end
   -- A late answer would be taken for the price of this purchase.
-  if unanswered > 0 then return ns.Step("buy", "No answer yet. Reopen the Auction House to buy") end
-  return ns.Step("buy", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()
+  if unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
+  return ns.Step("ah", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()
     C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
     live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
   end)

@@ -184,7 +184,7 @@ G.learn()
 plan() eq(#C.Lines(), 2, "a craft and a flip")
 local need = 0
 for _, l in ipairs(C.Lines()) do need = need + l.left end
-for _ = 1, 50 do if C.NextStep().run and C.NextStep().phase == "buy" then C.Run() end end
+for _ = 1, 50 do if C.NextStep().run and (C.NextStep().phase == "ah" or C.NextStep().phase == "vendor") then C.Run() end end
 eq(G.bag[2], need, "enough for both")
 
 ---------------------------------------------------------------- full bags at the mailbox
@@ -245,11 +245,11 @@ C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 5000) C.Run() awaited(200, "both 
 
 materials() G.gold = 20000 has(text(), "Buy 200 Item1") -- exactly enough gold
 materials() G.bag[1], G.bag[2] = 50, 0 -- the shopping list in Auctionator: only what is short and bought here, with our limit
-eq(C.Phases()[1].items[1].shop, true, "offered at the Auction House") G.ns.Auction.Shop()
+eq(C.Phases()[2].items[1].shop, true, "offered at the Auction House") G.ns.Auction.Shop()
 eq(#G.shopped, 1, "no vendor goods") eq(G.shopped[1].searchString, "Item1", "by name") eq(G.shopped[1].isExact, true, "exactly")
 eq(G.shopped[1].quantity, 150, "what is missing") eq(G.shopped[1].maxPrice, 110.5, "never above our limit") eq(G.started or 0, 0, "buys nothing by itself")
 C_AuctionHouse.StartCommoditiesPurchase(1, 150) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 150) awaited(150, "bought in Auctionator: counted")
-G.shopped = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.shopped, nil, "not elsewhere") eq(C.Phases()[1].items[1].shop, nil, "nor offered")
+G.shopped = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.shopped, nil, "not elsewhere") eq(#C.Phases()[2].items, 0, "all bought")
 materials() -- too expensive: what is in the bags or on its way is still crafted
 G.bag[1], NextGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House
@@ -391,7 +391,7 @@ G.goods[2].price = 55 has(text(), "Buy 20 Item2, 1100c")
 C = G.start() -- small amounts of one item for a craft and for a flip
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan()
 find(3).left, find(2).left = 5, 5
-for _ = 1, 9 do if C.NextStep().run and C.NextStep().phase == "buy" then C.Run() end end
+for _ = 1, 9 do if C.NextStep().run and (C.NextStep().phase == "ah" or C.NextStep().phase == "vendor") then C.Run() end end
 eq(G.bag[2], 10, "five for each") eq(find(2).toPost, 5, "five to post")
 
 ---------------------------------------------------------------- mail limits
@@ -426,10 +426,10 @@ C = G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.f
 ---------------------------------------------------------------- making the plan
 local function phase(key) for _, p in ipairs(C.Phases()) do if p.key == key then return p.items, p.note end end end
 two()
-local items, note = phase("buy")
-eq(#items, 3, "two materials and a flip") eq(note, 100 * 250 + 100 * 50 .. "c", "what it all costs") eq(phase("craft")[1].qty, 100, "to craft")
+local items, note = phase("vendor") local auctions, paid = phase("ah")
+eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 .. "c", "what the vendor costs") eq(#auctions, 1, "the other material") eq(paid, 200 * 100 .. "c", "what the Auction House costs") eq(phase("craft")[1].qty, 100, "to craft")
 NextGoldCharDB.mail[1], find(5).toPost = 200, 8
-eq(#phase("buy"), 2, "awaited goods are not bought") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
+eq(#phase("ah"), 0, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 flip() C.SetBudget(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetBudget(nil) eq(C.Budget(), 500000, "half by default")
@@ -441,7 +441,7 @@ materials() -- goods waiting to be posted are not materials
 local mine = { kind = "vendor", output = 1, left = 0, toPost = 200, inputs = {}, unitCost = 1, usual = 100 }
 table.insert(C.Lines(), mine) G.bag[1] = 200 C.MakePlan() eq(NextGoldCharDB.plan.spend, 20000, "buys its own")
 G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") eq(C.NextStep().run, nil, "not crafted away")
-G.bag[1] = 0 eq(phase("buy")[1].qty, 200, "goods sold by hand do not raise the need")
+G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
 C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(NextGoldCharDB.recipes[77].output, 3, "recipes too")
 NextGoldCharDB.mail[1], NextGoldDB.sales.a, NextGoldDB.never.b, NextGoldDB.single[4] = 5, 1, 1, 1 C = G.login()
@@ -583,9 +583,9 @@ G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the ba
 G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow
 G.bank[1] = 0 has(text(), "Open ") G.bank[1] = 30
 G.bag[1], NextGoldCharDB.mail[1] = 20, 80
-local item = C.Phases()[1].items[1]
+local item = C.Phases()[2].items[1]
 eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
-G.bank[1] = 0 eq(C.Phases()[1].items[1].qty, 100, "an empty bank")
+G.bank[1] = 0 eq(C.Phases()[2].items[1].qty, 100, "an empty bank")
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
 ---------------------------------------------------------------- answers that do not say which purchase they are for
@@ -664,10 +664,10 @@ do
 
   C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
-  eq(#C.Phases()[3].items, 1, "a craft is planned")
-  eq(C.Phases()[3].items[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(C.Phases()[3].items[1].spell, nil, "not when it is open") G.profession = nil
+  eq(#C.Phases()[4].items, 1, "a craft is planned")
+  eq(C.Phases()[4].items[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(C.Phases()[4].items[1].spell, nil, "not when it is open") G.profession = nil
   -- A click on a craft finds its recipe in Blizzard's list, now or when its profession opens.
-  local craft = C.Phases()[3].items[1].craft
+  local craft = C.Phases()[4].items[1].craft
   local function opens(prof) G.profession = prof G.fire("TRADE_SKILL_LIST_UPDATE") G.second() end
   local function closes() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
   G.ns.Craft.Find(craft) eq(G.search, nil, "still closed") opens("Mining") eq(G.search, "Recipe" .. craft.recipe, "found once open")
@@ -776,7 +776,7 @@ do
   world() local part, goods = get("r80", true), get("r77")
   local n = goods.left
   eq(#C.Lines(), 2, "one part, one product") eq(goods.unitCost, 230, "two at 90 and one at 50") eq(part.left, 2 * n, "just enough") eq(NextGoldCharDB.plan.spend, n * 230, "what it costs")
-  local buys = phase("buy") eq(#buys, 2, "two materials") for _, b in ipairs(buys) do eq(b.id == 1, false, "Item1 is made, not bought") end
+  eq(#phase("ah"), 1, "one material") eq(phase("ah")[1].id, 6, "the ore: Item1 is made, not bought") eq(#phase("vendor"), 1, "and one") eq(phase("vendor")[1].id, 2, "from the vendor")
   G.add(6, 2 * n) G.add(2, n) eq(text(), "Open Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
   C_TradeSkillUI.CraftRecipe(80, 10) text() eq(part.left, 2 * n - 10, "ten made")
   close() C = G.login() part, goods = get("r80", true), get("r77") eq(text(), "Open Mining", "goes on after a reload")
@@ -789,7 +789,7 @@ do
   eq(part.runs, runs - 1, "one craft less to go") G.add(1, -1) text() eq(part.left, runs - 1, "a part that is gone again is not made twice")
 
   world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
-  C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(#phase("buy"), 0, "and nothing is bought for it")
+  C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(#phase("ah") + #phase("vendor"), 0, "and nothing is bought for it")
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
   world() G.scan["1"], NextGoldDB.vendor[1] = nil, { price = 50, stock = 0 } C.MakePlan() eq(get("r80", true) ~= nil, true, "made when the vendor is sold out")
   world() NextGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
@@ -1094,7 +1094,7 @@ C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAY
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
 eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0/1", "progress") eq(NextGoldFrame.plan.enabled, false, "no planning") eq(NextGoldFrame.budget.enabled, false, "no typing")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
-eq(#G.rows, 4, "the plan is back") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
+eq(#G.rows, 5, "the plan is back") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
 G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.plan.enabled, false, "a new profession locks it again")
 
 C = G.start(true)

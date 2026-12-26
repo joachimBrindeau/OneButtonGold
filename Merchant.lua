@@ -50,7 +50,7 @@ local function buy(slot, id, want, unit, resale)
 end
 
 function M.Step()
-  if buying and time() - buying < ANSWER then return ns.Step("buy", "Buying...") end
+  if buying and time() - buying < ANSWER then return ns.Step("vendor", "Buying...") end
   local slippage = ns.Planner.SLIPPAGE
   local best
   local short = {}
@@ -64,7 +64,7 @@ function M.Step()
     if stock then want = math.min(want, stock) end
     want = math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1), math.floor(GetMoney() / unit))
     if want > 0 and unit <= limit then
-      best = ns.Step("buy", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
+      best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function() buy(slot, id, want, unit, line) end)
     end
   end)

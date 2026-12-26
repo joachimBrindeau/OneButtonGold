@@ -94,7 +94,7 @@ local function directions()
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.NearestVendor(id)
-    local step = ns.Step("buy", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
+    local step = ns.Step("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
     if near and C_Map.CanSetUserWaypointOnMap(near.map) then
       step.away = true
       step.run = function()
@@ -108,7 +108,7 @@ local function directions()
   if next(ns.char.mail) then return ns.Step("collect", "Collect your purchases at a mailbox") end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
-    if n > 0 then return ns.Step("buy", ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
+    if n > 0 then return ns.Step(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
@@ -121,7 +121,7 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "vendor" and line.left > 0 then return buy(line.output, line.left) end
   end
-  if ah then return ns.Step("buy", "Go to the Auction House to buy") end
+  if ah then return ns.Step("ah", "Go to the Auction House to buy") end
   for _, line in ipairs(ns.Lines()) do
     if line.toPost > 0 and not line.held then return ns.Step("post", "Go to the Auction House to post") end
   end
@@ -154,19 +154,21 @@ end
 
 ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
 
--- The four rows of the window. Items to buy also tell what is already in the bags and in the mail.
+-- The rows of the window, one for each place to buy. Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
-  local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
+  local buy, cost, craft, post, mail = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}
+  local function add(from, item, unit)
+    table.insert(buy[from], item)
+    cost[from] = cost[from] + item.qty * unit
+  end
   local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(ns.Shortages()) do
-    buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0,
-      shop = s.source == "ah" and ns.at.ah or nil } -- can be shown in Auctionator
-    cost = cost + s.qty * s.unit
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0,
+      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
   end
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "vendor" and l.left > 0 then
-      buy[#buy + 1] = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }
-      cost = cost + l.left * l.unitCost
+      add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
     elseif l.left > 0 then
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil, craft = l,
@@ -176,7 +178,8 @@ function C.Phases()
   end
   for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
   return {
-    { key = "buy", label = "Buy", items = buy, note = cost > 0 and ns.Money(cost) or nil },
+    { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
+    { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
     { key = "collect", label = "Collect", items = mail },
     { key = "craft", label = "Craft", items = craft },
     { key = "post", label = "Post", items = post },

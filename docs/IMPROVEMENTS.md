@@ -113,6 +113,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 67 | One place each for steps, shortages, price limit and vendor places. Keep the planner's retries and second plan | Replay over 17 days with every recipe: without retries 12% less planned profit at 500g, without the second plan 4% less at 50g | done |
 | 68 | One lookup for the line that sells an item (`ns.Line`) | Returned goods that are also a part were counted twice, so materials were kept aside. Shown by a failing test | done |
 | 69 | Lock the window until every profession was open once, and list them | The player could type and plan, and only a chat line said why nothing happened | done |
+| 70 | One row to buy from vendors, one for the Auction House, each with its cost | They are two different trips | done |
 
 ## How we know it works
 
