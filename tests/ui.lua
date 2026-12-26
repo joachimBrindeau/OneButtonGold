@@ -64,18 +64,21 @@ G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while p
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7/14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "x7", "nothing yet")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
-local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking" }, NextGoldRowButton
+local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, NextGoldRowButton
+local sought ns.Craft = { Find = function(l) sought = l end }
 C.Phases = function() return { { key = "buy", label = "Craft", items = { craft } } } end
-G.has(hover(), "Click to open Cooking") eq(over.shown, true, "offered on the row") eq(over.over, G.rows[2].row, "over it")
+G.has(hover(), "Click to open Cooking and find it") eq(over.shown, true, "offered on the row") eq(over.over, G.rows[2].row, "over it")
 eq(over.attributes.spell, "Cooking", "opens its profession") eq(over.attributes.type1, "spell", "with the left button") eq(over.attributes.type, nil, "only")
 G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), nil, "not on the press") over.scripts.PostClick(over, "RightButton", false)
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
+over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
 ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release changes nothing")
 over.row.data = { id = 2, item = { spell = "Tailoring" } } ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false
 hover() NextGold_Toggle() eq(over.shown, false, "closes with the window") NextGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
+sought = nil G.has(hover(), "Click to find it") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(sought, craft.craft, "found in the open window")
 -- A material at the Auction House: a click shows the shopping list in Auctionator.
 local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end

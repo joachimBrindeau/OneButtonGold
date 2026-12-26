@@ -157,7 +157,7 @@ function C.Phases()
       cost = cost + l.left * l.unitCost
     elseif l.left > 0 then
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil,
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil, craft = l,
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end

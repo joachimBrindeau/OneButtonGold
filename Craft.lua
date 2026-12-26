@@ -28,9 +28,28 @@ function M.Step()
   end
 end
 
+-- Leaves only this craft in Blizzard's recipe list, for the player to click. Selecting it from addon code
+-- can block crafting until a /reload, and C_TradeSkillUI.OpenRecipe closes the window (found by SkillUpForever).
+local wanted, wantedAt
+local function find()
+  if not wanted or wanted.prof ~= ns.Sources.OpenProfession() then return end
+  local info = time() - wantedAt < 10 and C_TradeSkillUI.GetRecipeInfo(wanted.recipe)
+  wanted = nil
+  if info and ProfessionsFrame then ProfessionsFrame.CraftingPage.RecipeList.SearchBox:SetText(info.name) end
+end
+
+-- At once when the profession is open, else as soon as it opens.
+function M.Find(line)
+  wanted, wantedAt = line, time()
+  find()
+end
+
 local function castEnded(unit) if unit == "player" then ns.Refresh() end end
 
-ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
+ns.On("TRADE_SKILL_LIST_UPDATE", function()
+  ns.Opened("craft", ProfessionsFrame)
+  if wanted then C_Timer.After(0, find) end -- after Blizzard has set up its own window
+end)
 ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_STOP", castEnded)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", castEnded)

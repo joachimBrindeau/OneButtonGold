@@ -590,6 +590,16 @@ do
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
   eq(#C.Phases()[3].items, 1, "a craft is planned")
   eq(C.Phases()[3].items[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(C.Phases()[3].items[1].spell, nil, "not when it is open") G.profession = nil
+  -- A click on a craft finds its recipe in Blizzard's list, now or when its profession opens.
+  local craft = C.Phases()[3].items[1].craft
+  local function opens(prof) G.profession = prof G.fire("TRADE_SKILL_LIST_UPDATE") G.second() end
+  local function closes() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+  G.ns.Craft.Find(craft) eq(G.search, nil, "still closed") opens("Mining") eq(G.search, "Recipe" .. craft.recipe, "found once open")
+  G.search = nil opens("Mining") eq(G.search, nil, "only once: the player may search for something else")
+  G.ns.Craft.Find(craft) eq(G.search, "Recipe" .. craft.recipe, "at once when open") closes()
+  G.search = nil G.ns.Craft.Find(craft) opens("Tailoring") eq(G.search, nil, "not in another profession") closes()
+  G.clock = G.clock + 10 opens("Mining") eq(G.search, nil, "forgotten after ten seconds") closes()
+  NextGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
   step = C.NextStep() eq(step.text, "Open Mining", "the plan goes first") eq(step.spell, "Smelting", "same spell for a craft")
 
   -- No new plan before every profession is read. The old one stays.

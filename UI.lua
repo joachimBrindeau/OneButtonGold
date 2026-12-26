@@ -32,7 +32,9 @@ local function tooltip(row)
     if l.held then GameTooltip:AddLine("On hold: it now lists below your cost.", 1, 0.3, 0.3, true) end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
   end
-  if d.item.spell then GameTooltip_AddInstructionLine(GameTooltip, "Click to open " .. d.item.spell) end
+  if d.item.craft then
+    GameTooltip_AddInstructionLine(GameTooltip, d.item.spell and "Click to open " .. d.item.spell .. " and find it" or "Click to find it in the recipe list")
+  end
   if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
 end
@@ -44,6 +46,8 @@ local function clicked(row, button)
     UI.Refresh()
   elseif button == "LeftButton" and d.item.shop then
     ns.Auction.Shop()
+  elseif button == "LeftButton" and d.item.craft then
+    ns.Craft.Find(d.item.craft)
   elseif button == "RightButton" and d.line then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
@@ -239,7 +243,7 @@ local function createHover()
   hover:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
   hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
   hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
-  hover:SetScript("PostClick", function(b, button, down) if button == "RightButton" and not down and b.row then clicked(b.row, button) end end)
+  hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
 local function createFooter()
