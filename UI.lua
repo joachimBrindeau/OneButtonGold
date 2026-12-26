@@ -248,7 +248,9 @@ end
 local function createWindow()
   frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate")
   frame:Hide()
-  frame:SetSize(338, 344)
+  local size = ns.db.size or { 338, 344 }
+  frame:SetSize(size[1], size[2])
+  frame:SetResizable(true)
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
@@ -261,6 +263,10 @@ local function createWindow()
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)
   frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
+  frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
+  frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
+  frame.grip:Init(frame, 338, 240) -- the smallest size
+  frame.grip:SetOnResizeStoppedCallback(function() ns.db.size = { frame:GetSize() } end)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
@@ -316,7 +322,8 @@ local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
   frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
   frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
-  frame.gain:SetSize(310, 16)
+  frame.gain:SetPoint("BOTTOMRIGHT", -14, 46)
+  frame.gain:SetHeight(16)
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
   frame.gain:SetText(" ") -- creates its label
@@ -342,8 +349,8 @@ local function createFooter()
   frame.rescan:SetScript("OnLeave", GameTooltip_Hide)
   frame.age = text("GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
-  frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
+  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
+  frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
   frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")

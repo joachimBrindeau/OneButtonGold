@@ -17,11 +17,13 @@ local C = { AskPlan = function() asked = asked + 1 end, Guide = function(s) guid
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.ns = ns G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
+eq(NextGoldFrame.w, 400, "opens as wide as it was left") eq(NextGoldFrame.h, 500, "and as high")
+NextGoldFrame:SetSize(350, 600) NextGoldFrame.grip.resized(NextGoldFrame) eq(ns.db.size[2], 600, "a new size is kept")
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
