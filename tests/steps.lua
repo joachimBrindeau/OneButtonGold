@@ -244,6 +244,12 @@ G.market[1] = { { 100, 5000 } } G.results(1) has(text(), "Buy 50 Item1, 5000c")
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 5000) C.Run() awaited(200, "both parts")
 
 materials() G.gold = 20000 has(text(), "Buy 200 Item1") -- exactly enough gold
+materials() G.bag[1], G.bag[2] = 50, 0 -- the shopping list in Auctionator: only what is short and bought here, with our limit
+eq(C.Phases()[1].items[1].shop, true, "offered at the Auction House") G.ns.Auction.Shop()
+eq(#G.shopped, 1, "no vendor goods") eq(G.shopped[1].searchString, "Item1", "by name") eq(G.shopped[1].isExact, true, "exactly")
+eq(G.shopped[1].quantity, 150, "what is missing") eq(G.shopped[1].maxPrice, 110.5, "never above our limit") eq(G.started or 0, 0, "buys nothing by itself")
+C_AuctionHouse.StartCommoditiesPurchase(1, 150) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 150) awaited(150, "bought in Auctionator: counted")
+G.shopped = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.shopped, nil, "not elsewhere") eq(C.Phases()[1].items[1].shop, nil, "nor offered")
 materials() -- too expensive: what is in the bags or on its way is still crafted
 G.bag[1], NextGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House

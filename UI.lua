@@ -33,6 +33,7 @@ local function tooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to skip")
   end
   if d.item.spell then GameTooltip_AddInstructionLine(GameTooltip, "Click to open " .. d.item.spell) end
+  if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
 end
 
@@ -41,6 +42,8 @@ local function clicked(row, button)
   if d.phase then
     open[d.phase] = not open[d.phase]
     UI.Refresh()
+  elseif button == "LeftButton" and d.item.shop then
+    ns.Auction.Shop()
   elseif button == "RightButton" and d.line then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))

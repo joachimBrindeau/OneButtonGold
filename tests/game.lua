@@ -184,7 +184,8 @@ end
 local function auctionator()
   AUCTIONATOR_SAVEDVARS = { TimeOfLastBrowseScan = 900 }
   Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
-    GetAuctionAgeByItemID = function() return G.age end, GetVendorPriceByItemID = none } },
+    GetAuctionAgeByItemID = function() return G.age end, GetVendorPriceByItemID = none,
+    MultiSearchAdvanced = function(who, terms) G.shopped = terms end } },
     Database = { GetPriceHistory = function(_, k)
       local h = {}
       for i = 1, G.days do h[i] = { minSeen = G.scan[k], available = 5000 } end
@@ -326,6 +327,7 @@ function G.login(window)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests
+  G.ns = ns
   return ns.Core
 end
 

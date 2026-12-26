@@ -76,6 +76,12 @@ hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") 
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false
 hover() NextGold_Toggle() eq(over.shown, false, "closes with the window") NextGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
+-- A material at the Auction House: a click shows the shopping list in Auctionator.
+local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
+C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
+G.has(hover(), "in Auctionator") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
+G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
+item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
 -- What was really earned: nothing while unknown, and a loss is never shown as a gain.
 local function total(copper) earned = copper ns.UI.Refresh() return NextGoldFrame.earned.text end
 eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain") eq(total(-50), "Earned: <red>-50c</red>", "a loss")

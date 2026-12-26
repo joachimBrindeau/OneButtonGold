@@ -180,6 +180,17 @@ local function shortages()
   return out
 end
 
+-- All materials still to buy, in Auctionator's Shopping tab: exact names, quantities and our price limits.
+-- What the player buys there is counted by the hooks above.
+function A.Shop()
+  local terms = {}
+  for _, s in ipairs(shortages()) do
+    terms[#terms + 1] = { searchString = ns.Name(s.id), isExact = true, quantity = s.qty,
+      maxPrice = math.floor(s.unit * ns.Planner.SLIPPAGE) + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
+  end
+  if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
+end
+
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?
 -- Not after it: giving up then would strand what is already paid for. Nil when all is checked.
 local function checkStep()

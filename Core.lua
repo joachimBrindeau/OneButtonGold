@@ -147,7 +147,8 @@ function C.Phases()
   local buy, craft, post, mail, cost = {}, {}, {}, {}, 0
   local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(P.Shortages(ns.Lines(), ns.Incoming)) do
-    buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0 }
+    buy[#buy + 1] = { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0,
+      shop = s.source == "ah" and ns.at.ah or nil } -- can be shown in Auctionator
     cost = cost + s.qty * s.unit
   end
   for _, l in ipairs(ns.Lines()) do

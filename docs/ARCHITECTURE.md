@@ -42,6 +42,7 @@ Each exposes `Step()`, returning nil or `{ phase, text, run = fn | nil, wait = t
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it.
+- `Auction.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
