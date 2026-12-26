@@ -7,9 +7,27 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 
 ## Now
 
-- **Installed, new:** recipes worth learning (77) now use only the game, QuestieDB and Auctionator. After `/reload`, open each profession once more, then click Plan.
+- **Installed, new:** the ten UX improvements below (79 to 88).
+- **Installed:** recipes worth learning (77) now use only the game, QuestieDB and Auctionator. After `/reload`, open each profession once more, then click Plan.
 - **Left out:** recipes taught by trainers. None of the three sources gives their price before you visit the trainer.
-- **To check in the real game:** a full round of buying, crafting, collecting and posting, the price limits (71), the rescan icon (75) and the "Worth learning" row (77).
+- **To check in the real game:** a full round of buying, crafting, collecting and posting, the price limits (71), the rescan icon (75), the "Worth learning" row (77), and the look of 79 to 88: the texts at the bottom must not overlap.
+
+## Ten UX improvements
+
+Built and tested in simulation. How they look and sound still has to be checked in the real game.
+
+| # | Improvement | Before | Status |
+|---|---|---|---|
+| 79 | Open the current step's row by itself, and close it when done | Every row must be opened by hand | done |
+| 80 | Show why a plan is empty inside the window | Only a chat line says it | done |
+| 81 | Show what the plan costs beside what it should earn | Only the expected gain is shown, costs are split over two rows | done |
+| 82 | A sound, and a flashing game icon when in the background, when a craft batch ends | The player has to watch the button | done |
+| 83 | Mark goods on hold in red in the list | Only the tooltip says it | done |
+| 84 | Highlight Plan when a newer scan exists than the plan used | A new scan changes nothing visible but the price age | done |
+| 85 | Show the most we will pay for a material in its tooltip | The limit is hidden until Auctionator opens or a price is refused | done |
+| 86 | A way to undo "Never suggest" | It is permanent | done |
+| 87 | Right-click a recipe worth learning to dismiss it | Only planned products have that menu | done |
+| 88 | Name the next-step key in the main button's tooltip, or say how to set one | The key exists, but nothing in the window mentions it | done |
 
 ## 1. Cost of making something
 

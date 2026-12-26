@@ -54,6 +54,8 @@ function M:ClearAllPoints() self.over = nil end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetText(t) self.text = t end
+function M:LockHighlight() self.lit = true end
+function M:UnlockHighlight() self.lit = false end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
 function M:SetNumber(n) self.number = n end
@@ -79,7 +81,11 @@ local function frames()
   NextGoldFrame, NextGoldCastButton = nil, nil
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
-  GetBindingKey = function() return "F" end
+  GetBindingKey = function() return G.key end
+  GetBindingText = function(k) return "<" .. k .. ">" end
+  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1 }
+  PlaySound = function(id) assert(id, "no sound") G.sounds = G.sounds + 1 end
+  FlashClientIcon = function() G.flashes = G.flashes + 1 end
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()

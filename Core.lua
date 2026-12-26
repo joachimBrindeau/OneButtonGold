@@ -9,15 +9,15 @@ ns.Core = C
 function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
 function C.SetBudget(copper) ns.char.budget = copper end
 
--- Why a plan is empty, counted per product, so that the player knows what would help.
+-- Why a plan is empty, as rows for the window. Counted per product, so that the player knows what would help.
 local function whyEmpty(opps, price)
   local unseen, young = 0, 0
   for _, o in ipairs(opps) do
     local sale = price(o.output)
     if not sale then unseen = unseen + 1 elseif sale.days < P.MIN_DAYS then young = young + 1 end
   end
-  return ("Nothing to make or resell now. Of %d products, %d were not in the last scan, %d have under %d days of prices in Auctionator, and %d cannot be made at a good enough profit."):format(
-    #opps, unseen, young, P.MIN_DAYS, #opps - unseen - young)
+  return { { "Nothing to make or resell now", #opps .. " checked" }, { "Not in the last scan", unseen },
+    { ("Under %d days of prices"):format(P.MIN_DAYS), young }, { "Not enough profit", #opps - unseen - young } }
 end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
@@ -30,6 +30,12 @@ function C.CanScan() return ns.at.ah and scanner() and not C.Scanning() or false
 function C.Scan()
   if C.CanScan() then scanner():InitiateScan() end
   ns.Refresh()
+end
+
+-- True when there are newer prices than the plan was made with.
+function C.Stale()
+  local at, age = ns.char.plan and ns.char.plan.at, ns.Sources.ScanAge()
+  return at and age and not C.Scanning() and time() - age > at or false
 end
 
 function C.MakePlan()
@@ -63,7 +69,7 @@ function C.MakePlan()
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
   -- Goods made earlier but not posted yet stay in the new plan.
   local before = ns.Lines()
-  ns.char.plan = plan
+  ns.char.plan, plan.at = plan, time()
   for _, old in ipairs(before) do
     if old.toPost > 0 then
       local same = ns.Line(old.output)
@@ -74,10 +80,9 @@ function C.MakePlan()
   ns.Auction.Reset()
   if #plan.lines == 0 then
     local age = ns.Sources.ScanAge()
-    ns.Say(not next(ns.char.recipes) and "Open each of your professions once so I can learn your recipes."
-      or (not age or age > 86400) and "I need prices from the last day. Scan with Auctionator at the Auction House, then plan again."
-      or ns.Sources.loading and #opps == 0 and "The game has not loaded your items yet. Click Plan again in a moment."
-      or whyEmpty(opps, price))
+    plan.why = (not age or age > 86400) and { { "Prices are too old" }, { "Scan at the Auction House, then plan again" } }
+      or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Plan again in a moment" } }
+      or whyEmpty(opps, price)
   end
   ns.Refresh()
 end
@@ -89,6 +94,12 @@ function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
   for i, l in ipairs(ns.Lines()) do if l == line then table.remove(ns.char.plan.lines, i) break end end
   ns.Auction.Reset()
+  ns.Refresh()
+end
+
+-- never: true to leave this out of all plans, nil to allow it again.
+function C.Never(key, never)
+  ns.db.never[key] = never
   ns.Refresh()
 end
 
@@ -183,7 +194,7 @@ function C.Phases()
   end
   local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0,
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, limit = math.floor(s.limit),
       shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
   end
   for _, l in ipairs(ns.Lines()) do
@@ -206,8 +217,17 @@ function C.Phases()
   }
   local learn = {}
   for _, l in ipairs(ns.char.learn or {}) do
-    if not ns.Sources.Knows(l.recipe) then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
+    if not ns.Sources.Knows(l.recipe) and not ns.db.never["r" .. l.recipe] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
   end
   if #learn > 0 then phases[#phases + 1] = { key = "learn", label = "Worth learning", items = learn } end
+  local never = {}
+  for key in pairs(ns.db.never) do
+    local id = tonumber(key:sub(2))
+    local recipe = ns.char.recipes[id] or ns.char.lessons[id]
+    if key:sub(1, 1) == "r" then id = recipe and recipe.output end -- nil: of another character
+    if id then never[#never + 1] = { id = id, qty = 1, never = key } end
+  end
+  table.sort(never, function(a, b) return a.never < b.never end)
+  if #never > 0 then phases[#phases + 1] = { key = "never", label = "Never suggested", items = never } end
   return phases
 end

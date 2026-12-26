@@ -57,7 +57,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run)`, and owns th
     never count.
 
 ## Core.lua: `ns.Core`, the plan and the next step
-Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Skip, NextStep, Run, Phases`.
+Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases`.
+`plan.at` is when it was made, `plan.why` the rows that explain an empty one. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 `Phases()` items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.

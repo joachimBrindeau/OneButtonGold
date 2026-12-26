@@ -10,6 +10,12 @@ local function said(part)
   return false
 end
 
+-- The reason of an empty plan, as the window shows it.
+local function why(part)
+  for _, w in ipairs(NextGoldCharDB.plan.why or {}) do if (w[1] .. " " .. (w[2] or "")):find(part, 1, true) then return true end end
+  return false
+end
+
 local function lookUp(id) text() G.results(id) end
 local function arrive(id) G.fire("AUCTION_HOUSE_SHOW") lookUp(id) end
 local function visit(id) G.fire("AUCTION_HOUSE_CLOSED") arrive(id) end
@@ -540,14 +546,14 @@ for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot
 -- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
 flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(said("Loading your items"), true, "says so")
 G.second() G.bind = 0 G.second() eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
-flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 6 do G.second() end eq(#C.Lines(), 0, "gives up") eq(said("not loaded your items yet"), true, "asks to try again")
-eq(said("days of prices"), false, "does not blame the prices")
+flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 6 do G.second() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
+eq(why("days of prices"), false, "does not blame the prices")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
 NextGoldDB.sales.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
-flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(said("under 5 days of prices in Auctionator"), true, "says why") eq(said("Scan with Auctionator"), false, "the scan is recent")
+flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(why("Under 5 days of prices 1"), true, "says why") eq(why("Scan at"), false, "the scan is recent")
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   flip() G.learn() G.age, AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 2, at or nil
-  eq(planned(), 0, "old prices") eq(said("Scan with Auctionator"), true, "asks for a scan") eq(said("days of prices"), false, "not the wrong reason")
+  eq(planned(), 0, "old prices") eq(why("Scan at"), true, "asks for a scan") eq(why("days of prices"), false, "not the wrong reason")
 end
 
 C = G.start() -- what a merchant really sells for gold
@@ -812,7 +818,7 @@ do
 
   world(true) NextGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
-  for _, r in ipairs(rows) do if not r.id then r.row.scripts.OnClick(r.row, "LeftButton") end end
+  for _, r in ipairs(rows) do if not r.id and r.row.text:find("PlusButton") then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local hovered = 0
   for _, r in ipairs(G.rows) do r.row.scripts.OnEnter(r.row) if r.id then hovered = hovered + 1 r.row.scripts.OnClick(r.row, "RightButton") end end
   assert(hovered >= 4, "only " .. hovered .. " rows seen")
@@ -1213,5 +1219,19 @@ do
   eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
   eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
+end
+-- What a material may cost at most, newer prices than the plan, and products never suggested.
+do
+  materials() G.bag[1] = 0 eq(C.Phases()[2].items[1].limit, 110, "the same limit as in Auctionator")
+  flip() eq(NextGoldCharDB.plan.why, nil, "nothing to explain") eq(C.Stale(), false, "planned after the scan")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
+  C.Skip(line(), true) eq(planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
+  C.Never(p[#p].items[1].never) eq(#C.Phases(), 5, "allowed again") eq(planned(), 1, "and planned")
+  C = G.start() G.learn() C.Never("r77", true) p = C.Phases() eq(p[#p].items[1].id, 3, "a recipe shows what it makes") C.Never("r12345", true) p = C.Phases() eq(#p[#p].items, 1, "not one of another character")
+end
+-- The end of a batch can be heard, the end of a single craft cannot.
+do
+  bench() open("Leatherworking") text() C.Run() eq(G.sounds, 1, "once for the batch") eq(G.flashes, 1, "and the icon")
+  bench() G.bag[1], G.bag[2] = 2, 1 open("Leatherworking") has(text(), "Craft 1 ") C.Run() eq(G.sounds, 0, "not for one craft")
 end
 print("step tests passed")

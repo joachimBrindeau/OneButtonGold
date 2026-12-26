@@ -5,6 +5,7 @@ local UI = {}
 ns.UI = UI
 
 local frame, open = nil, {}
+local current, auto -- the phase of the step, and the same when we opened its row: the player's own rows stay as they are
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
@@ -22,6 +23,7 @@ local function tooltip(row)
     add("In bags", d.item.bags)
     add("In mail", d.item.mail)
     add("To buy", d.item.qty)
+    if d.item.limit then add("Pay at most", ns.Money(d.item.limit)) end
   end
   local l = d.line
   if l then
@@ -45,7 +47,9 @@ local function tooltip(row)
     add("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
+    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to dismiss")
   end
+  if d.item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
 end
@@ -54,6 +58,7 @@ local function clicked(row, button)
   local d = row.data
   if d.phase then
     open[d.phase] = not open[d.phase]
+    if auto == d.phase then auto = nil end
     UI.Refresh()
   elseif button == "LeftButton" and d.item.shop then
     ns.Auction.Shop()
@@ -61,6 +66,13 @@ local function clicked(row, button)
     ns.Craft.Find(d.item.craft)
   elseif button == "LeftButton" and d.item.learn then
     C.PinLesson(d.item.learn)
+  elseif button == "LeftButton" and d.item.never then
+    C.Never(d.item.never)
+  elseif button == "RightButton" and d.item.learn then
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+      menu:CreateTitle(ns.Name(d.id))
+      menu:CreateButton("Never suggest", function() C.Never("r" .. d.item.learn.recipe, true) end)
+    end)
   elseif button == "RightButton" and d.line then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
@@ -113,18 +125,34 @@ local function fill(row, d)
   row.note:SetText(d.note or "")
 end
 
--- One row per phase, and one per item under the phases that are open.
+local function noteOf(phase, i)
+  if i.never then return "" end
+  if i.learn then return "+" .. ns.Money(i.learn.gain - i.learn.cost) end
+  if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode("On hold") end
+  local done = i.done or i.bags and i.bags + i.mail
+  return done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty
+end
+
+-- One row per phase, and one per item under the phases that are open. An empty plan says why instead of listing empty phases.
 local function listRows(active)
-  local rows = {}
+  if active ~= current then
+    if auto then open[auto] = nil end
+    current, auto = active, not open[active] and active or nil
+    if auto then open[auto] = true end
+  end
+  local rows, why = {}, #ns.Lines() == 0 and ns.char.plan and ns.char.plan.why
+  for i, w in ipairs(why or {}) do
+    rows[i] = { text = w[1], note = w[2], active = i == 1, item = {}, icon = "Interface\\Icons\\INV_Misc_Note_01" }
+  end
   for _, p in ipairs(C.Phases()) do
     local n = #p.items
-    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
-      note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
+    if n > 0 or not why then
+      rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
+        note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
+    end
     if open[p.key] then
       for _, i in ipairs(p.items) do
-        local done = i.done or i.bags and i.bags + i.mail
-        rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id),
-          note = i.learn and "+" .. ns.Money(i.learn.gain - i.learn.cost) or done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty }
+        rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
       end
     end
   end
@@ -187,7 +215,7 @@ function UI.Refresh()
   frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
   frame.gain:SetText(locked and "Invest and Plan unlock when all are done."
-    or plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
+    or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
   frame.rescan:SetShown(not locked)
@@ -197,6 +225,7 @@ function UI.Refresh()
   frame.budget:SetEnabled(not locked)
   frame.budget:SetAlpha(locked and 0.5 or 1)
   frame.plan:SetEnabled(not locked)
+  if not locked and C.Stale() then frame.plan:LockHighlight() else frame.plan:UnlockHighlight() end
   if not frame.budget:HasFocus() then frame.budget:SetNumber(math.floor(C.Budget() / 10000)) end
 end
 
@@ -250,6 +279,14 @@ local function createBudget()
   frame.plan:SetPoint("TOPRIGHT", -12, -31)
   frame.plan:SetText("Plan")
   frame.plan:SetScript("OnClick", makePlan)
+  frame.plan:SetScript("OnEnter", function(b)
+    if not C.Stale() then return end
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Prices are newer than this plan")
+    GameTooltip_AddInstructionLine(GameTooltip, "Click to plan again")
+    GameTooltip:Show()
+  end)
+  frame.plan:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 local function createList()
@@ -292,13 +329,21 @@ local function scanTooltip(owner)
   GameTooltip:Show()
 end
 
+local function goTooltip(owner)
+  local key = GetBindingKey("NEXTGOLD_NEXT")
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Next step")
+  GameTooltip_AddInstructionLine(GameTooltip, key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns")
+  GameTooltip:Show()
+end
+
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 64)
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)
-  frame.rescan:SetPoint("BOTTOMRIGHT", -12, 47)
+  frame.rescan:SetPoint("BOTTOMRIGHT", -12, 61) -- beside what was earned: the plan needs a whole line
   frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
   frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
@@ -313,6 +358,11 @@ local function createFooter()
   frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
+  frame.go:SetMotionScriptsWhileDisabled(true)
+  for _, b in ipairs({ frame.go, cast }) do
+    b:SetScript("OnEnter", goTooltip)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+  end
 end
 
 function UI.Create()

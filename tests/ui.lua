@@ -8,7 +8,8 @@ local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make 
 local earned
 local lines = {}
 local canScan, scanningNow, scans = false, false, 0
-local C = { CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local stale, allowed = false, nil
+local C = { Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -22,7 +23,7 @@ ns.UI.Create()
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
-age, ns.char.plan = 90000, { profit = 500 }
+age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.text, "MinusButton") G.has(G.rows[2].row.text, "Item1") G.has(G.rows[3].row.text, "PlusButton")
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
@@ -110,4 +111,33 @@ local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.resca
 G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
 canScan = true G.has(icon(), "Click to scan again") eq(NextGoldFrame.rescan.enabled, true, "at the Auction House") NextGoldFrame.rescan.scripts.OnClick() eq(scans, 1, "scans")
 canScan, scanningNow = false, true G.has(icon(), "Scanning now") eq(NextGoldFrame.age.text, "Scanning prices...", "says so") scanningNow = false
+-- The row of the current step opens by itself and closes when the step is done. What the player opened stays.
+do
+  C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end
+  local function at(phase) step = { phase = phase, text = phase } ns.UI.Refresh() end
+  local function click(i) G.rows[i].row.scripts.OnClick(G.rows[i].row, "LeftButton") end
+  at("a") eq(#G.rows, 3, "opened") eq(G.rows[2].id, 1, "the right one") at("b") eq(#G.rows, 3, "one closes, one opens") eq(G.rows[3].id, 2, "the next")
+  click(2) eq(#G.rows, 2, "closed by the player") at("b") eq(#G.rows, 2, "stays closed") click(1) at("a") at("b") eq(#G.rows, 4, "opened by the player: stays open")
+  at("plan") eq(#G.rows, 3, "only that one") click(1) eq(#G.rows, 2, "all closed")
+  -- An empty plan says why, without empty steps. Later lines replace the reason.
+  local kept, had = ns.char.plan, lines lines = {} ns.char.plan = { profit = 0, spend = 0, why = { { "Not enough profit", 7 } } }
+  C.Phases = function() return { { key = "a", label = "A", items = {} } } end
+  ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
+  lines = had ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Plan: spend 300c, expect +500c", "cost and gain")
+  -- Goods on hold are red, and only among what is to be posted.
+  local sold = { id = 1, qty = 4, line = { held = true, unitCost = 1, price = 2, usual = 3, days = 6 } }
+  C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
+  at("post") click(3) eq(G.rows[2].note, "<red>On hold</red>", "held") eq(G.rows[4].note, "x4", "not a craft") click(3)
+  -- Products never suggested, and recipes the player does not want.
+  local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
+  at("never") eq(G.rows[2].note, "", "no quantity") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
+  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Right-click to dismiss")
+  G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
+  item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
+  -- Newer prices light up Plan, and the main button tells its key.
+  eq(plan.lit, false, "up to date") stale = true ns.UI.Refresh() eq(plan.lit, true, "newer prices") plan.scripts.OnEnter(plan) G.has(GameTooltip.lines[1], "newer than this plan") stale = false
+  for _, b in ipairs({ NextGoldFrame.go, cast }) do
+    GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
+  end
+end
 print("ui tests passed")

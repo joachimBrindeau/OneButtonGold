@@ -80,7 +80,13 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
   if batch and batch.line.recipe == spell then
     batch.done, batch.at = batch.done + 1, time()
-    if batch.done >= batch.total then batch = nil else C_Timer.After(GAP + 0.1, ns.Refresh) end
+    if batch.done >= batch.total then
+      if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
+        PlaySound(SOUNDKIT.READY_CHECK)
+        FlashClientIcon()
+      end
+      batch = nil
+    else C_Timer.After(GAP + 0.1, ns.Refresh) end
   end
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
