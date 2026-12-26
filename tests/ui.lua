@@ -11,7 +11,7 @@ local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
-local C = { AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local C = { Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -40,7 +40,8 @@ G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when ther
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
 -- The line of the plan makes another one.
-local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount")
+local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "what should sell again")
+ns.char.plan.budget = 1000 ns.UI.Refresh() eq(gain.text, "Plan: spend 300c of 1000c, expect +500c", "how much of the amount it uses") ns.char.plan.budget = nil
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")

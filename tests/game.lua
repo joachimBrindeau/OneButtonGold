@@ -169,6 +169,12 @@ function G.second()
   for _, t in ipairs(G.tickers) do if not t.dead and (t.every == 0 or t.every >= 1) then due[#due + 1] = t end end
   for _, t in ipairs(due) do t.f(t) end
 end
+-- The plan looks again whether its items are loaded.
+function G.retry()
+  local due = {}
+  for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.25 then due[#due + 1] = t end end
+  for _, t in ipairs(due) do t.f(t) end
+end
 -- The next frame begins.
 function G.frameEnds()
   local due = {}

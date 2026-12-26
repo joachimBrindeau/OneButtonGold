@@ -12,6 +12,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
+- **Installed, new:** the window says when it is loading, plans appear sooner (112), and the plan line shows how much of your amount it uses (113).
+- **Installed, new:** the main button shows how far Auctionator's scan is, and waits for it (110).
 - **Installed, new:** the window can be resized by its bottom right corner (109).
 - **Installed, new:** the amount to invest is asked only when making a plan (108).
 - **Settled:** opening a profession and starting the craft stay two clicks on the same button (107).
@@ -43,6 +45,10 @@ Built and tested in simulation only.
 | 107 | Open a profession and start its craft with one click | Two clicks | no: tried twice in the game on 26 December, with the tool and materials in the bags. A craft asked for without its own click never started, and no error was shown |
 | 108 | The amount to invest is asked only when making a plan, in the game's own money popup, with the last amount filled in. Newer prices update an unfinished plan with the same amount, without asking. A click on the plan line at the bottom makes a new plan at any time | An Invest box that was always there | done, changes 89 and 90: a first plan, or one after a finished plan, waits for an amount |
 | 109 | Drag the bottom right corner to resize the window. The size is remembered | A fixed size | done, with the game's own resize grip |
+| 110 | The main button follows Auctionator's scan, whoever started it: "Scanning prices (42%)...". Our own price checks and posting wait for it, a purchase already waiting for your confirmation does not | Only waiting when a plan was asked for | done. Before, our searches could spoil a running scan |
+| 111 | One way to do each thing: one scan state, one tooltip for all buttons, one way to mark the map, one right-click menu, one wording ("leave it out") | Separate copies | done for the window and the steps |
+| 112 | Right after "Make a plan" the window says "Loading your items..." and the button "Making your plan...". The plan appears as soon as its items are loaded, checked four times a second instead of once. "Worth learning" follows on its own | An empty window | done. The wait was also for the recipes worth learning, which the plan does not need |
+| 113 | The plan line shows how much of your amount it uses, and its tooltip says why it can be less | Forcing the whole amount into the plan | done. Each product is held to about 2% of what is listed until own sales prove demand. Replay with 10g, his recipes and empty bags: 5.17g spent, +4.21g. At 4% it would be 9.45g and +7.28g, at 10% 9.99g and +9.83g, if all of it sold, which nothing proves yet |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

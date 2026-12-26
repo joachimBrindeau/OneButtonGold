@@ -542,9 +542,9 @@ for what, history in pairs({ gone = false, ["nothing"] = function() end, empty =
 end
 for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot be sold: " .. bind) end
 -- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
-flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(said("Loading your items"), true, "says so")
-G.second() G.bind = 0 G.second() eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
-flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 6 do G.second() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
+flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
+flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
 eq(why("days of prices"), false, "does not blame the prices")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
 NextGoldDB.sales.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
@@ -1180,6 +1180,12 @@ do
   eq(NextGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "the same prices")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(NextGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
+-- Between the click and the plan, the window says what it waits for.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() G.bind = nil
+  C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(NextGoldFrame.go.text, "Making your plan...", "the button too") eq(NextGoldFrame.go.enabled, false, "waits")
+  G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
+end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
   local items, side
@@ -1302,7 +1308,7 @@ do
       Item = { vendors = function(id) return id == 9 and vendor and { 1 } or nil end, IdsByName = function(n) return n == "Item9" and { 9 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.goods = { { id = 9, price = 18, stock = -1 }, { id = 2, price = 50, stock = -1 } }
-    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() for _ = 1, 3 do G.second() end
+    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() for _ = 1, 3 do G.second() G.retry() end
   end
   local function crafting() G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() return text() end
   start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100

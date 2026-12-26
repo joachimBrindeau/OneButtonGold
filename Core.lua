@@ -20,7 +20,8 @@ local function whyEmpty(opps, price)
     { ("Under %d days of prices"):format(P.MIN_DAYS), young }, { "Not enough profit", #opps - unseen - young } }
 end
 
-local tries = 0 -- how often we waited for the game to load items, which it does after it starts
+local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
+local tries = 0 -- how often the plan being made has waited
 local waiting -- a plan was asked for during a scan: it is made when the scan is done
 local progress -- of a scan by Auctionator, from 0 to 1
 local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
@@ -89,16 +90,31 @@ StaticPopupDialogs.NEXTGOLD_PLAN = {
 }
 function C.AskPlan() StaticPopup_Show("NEXTGOLD_PLAN") end
 
+-- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
+local function advise(plan, opps, env, try)
+  if ns.char.plan ~= plan then return end
+  ns.Sources.loading = false
+  local lessons = ns.Sources.Learnable()
+  if ns.Sources.loading and try < TRIES then
+    return C_Timer.After(RETRY, function() advise(plan, opps, env, try + 1) end)
+  end
+  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan.profit)
+  ns.Refresh()
+end
+
+function C.Planning() return tries > 0 end
 function C.MakePlan()
   waiting = C.Scanning()
-  if waiting or ns.Sources.UnreadProfession() then return ns.Refresh() end
+  if waiting or ns.Sources.UnreadProfession() then
+    tries = 0
+    return ns.Refresh()
+  end
   local opps, cache = ns.Sources.Opportunities(), {}
-  local lessons = ns.Sources.Learnable()
-  if ns.Sources.loading and tries < 5 then
-    if tries == 0 then ns.Say("Loading your items, the plan follows in a moment.") end
+  if ns.Sources.loading and tries < TRIES then
     tries = tries + 1
     local try = tries
-    return C_Timer.After(1, function() if tries == try then C.MakePlan() end end)
+    C_Timer.After(RETRY, function() if tries == try then C.MakePlan() end end)
+    return ns.Refresh()
   end
   tries = 0
   local function price(id)
@@ -111,8 +127,10 @@ function C.MakePlan()
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price,
   }
   local plan = P.Plan(opps, env, C.Budget())
-  if ns.Sources.changed then return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.") end
-  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan.profit)
+  if ns.Sources.changed then
+    ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.")
+    return ns.Refresh()
+  end
   local paid = ns.char.paid
   for id in pairs(paid) do
     if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end
@@ -120,7 +138,7 @@ function C.MakePlan()
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
   -- Goods made earlier but not posted yet stay in the new plan.
   local before = ns.Lines()
-  ns.char.plan, plan.at = plan, time()
+  ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
   for _, old in ipairs(before) do
     if old.toPost > 0 then
       local same = ns.Line(old.output)
@@ -136,6 +154,7 @@ function C.MakePlan()
       or whyEmpty(opps, price)
   end
   if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
+  advise(plan, opps, env, 0)
   ns.Refresh()
 end
 
@@ -259,6 +278,7 @@ function C.NextStep()
     step.professions = ns.Sources.Professions()
     return step
   end
+  if C.Planning() then return ns.Step("plan", "Making your plan...") end
   P.Parts(ns.Lines(), ns.Incoming)
   local here = (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())

@@ -147,7 +147,10 @@ local function listRows(active)
     current, auto = active, not open[active] and active or nil
     if auto then open[auto] = true end
   end
-  local rows, why = {}, #ns.Lines() == 0 and ns.char.plan and ns.char.plan.why
+  local rows, why = {}, nil
+  if #ns.Lines() == 0 then
+    why = C.Planning() and { { "Loading your items...", "" } } or ns.char.plan and ns.char.plan.why
+  end
   for i, w in ipairs(why or {}) do
     rows[i] = { text = w[1], note = w[2], active = i == 1, item = {}, icon = "Interface\\Icons\\INV_Misc_Note_01" }
   end
@@ -228,7 +231,8 @@ function UI.Refresh()
   local plan = ns.char.plan
   frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done."
-    or plan and plan.profit > 0 and ("Plan: spend %s, expect +%s"):format(ns.Money(plan.spend), ns.Money(plan.profit)) or plan and "New plan" or "")
+    or plan and plan.profit > 0 and ("Plan: spend %s%s, expect +%s"):format(ns.Money(plan.spend),
+      plan.budget and " of " .. ns.Money(plan.budget) or "", ns.Money(plan.profit)) or plan and "New plan" or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText((locked or scanning) and "" or ageText(ns.Sources.ScanAge()))
   frame.rescan:SetShown(not locked and not scanning)
@@ -298,12 +302,13 @@ local function createHover()
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
--- One tooltip for all buttons: what it is, and what a click does now.
-local function explain(button, title, hint)
+-- One tooltip for all buttons: what it is, and what a click does now. about: more to say, or nil.
+local function explain(button, title, hint, about)
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(title)
+    if about then GameTooltip_AddNormalLine(GameTooltip, about) end
     GameTooltip_AddInstructionLine(GameTooltip, hint())
     GameTooltip:Show()
   end)
@@ -326,7 +331,8 @@ local function createFooter()
   frame.gain:SetText(" ") -- creates its label
   frame.gain:GetFontString():SetPoint("LEFT")
   frame.gain:SetScript("OnClick", C.AskPlan)
-  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end)
+  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end,
+    "It only spends what should sell again: few of each product at first, more once your own sales prove it.")
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)

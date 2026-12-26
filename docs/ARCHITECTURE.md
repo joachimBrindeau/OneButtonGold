@@ -58,6 +58,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run)`, and owns th
 
 ## Core.lua: `ns.Core`, the plan and the next step
 Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases`.
+`Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
+because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the rows that explain an empty one. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 `Phases()` items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
