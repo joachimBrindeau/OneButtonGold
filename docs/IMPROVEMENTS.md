@@ -118,6 +118,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 72 | Ask for item names that are not loaded, and redraw when they arrive | "item 123456" stayed in the window, and could be searched for in Auctionator | done |
 | 73 | Every wait says what it is for and how far it is, and rows show how many of how many | "Crafting..." did not say what, nor how many were left | done |
 | 74 | Redraw half a second after a craft or a mail changes the bags | The craft and the bags arrive in separate events, and the list of things to buy was wrong in between | done |
+| 75 | Rescan from the window, and say to go to the Auction House when away | The age of the prices was shown without a way to renew them | done |
+| 76 | The least a product must earn grows with the budget: 0.5%, at most 10% of the best product | It stopped at 10 silver. Replay over 17 days: Cloudwing gains 4% at 50g and more, every recipe the same with fewer products. Without the second limit big budgets had empty plans | done |
 
 ## How we know it works
 

@@ -9,6 +9,8 @@ P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
 P.MAX_SHARE = 0.34 -- most of the budget one product may use
 P.MAX_LINES = 12
+P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
+P.MIN_OF_BEST = 0.10 -- but never more than this part of the best one, or a big budget would empty the plan
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
@@ -219,12 +221,13 @@ local function planWith(opps, env, budget, swap)
   local plan = { lines = {}, spend = 0, profit = 0 }
   local planned, products, left = {}, 0, budget
   local stock = { supply = {}, casts = {}, from = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
-  local least = max(100, min(1000, budget * 0.005)) -- skip trifles, but never let a big budget empty the plan
+  local least, top = budget * P.MIN_GAIN, 0 -- top: the best gain so far
   for _, c in ipairs(candidates) do
     if products >= P.MAX_LINES then break end
     if not planned[c.o.output] then
       local fit = fitBest(c.o, env, stock, left, share, swap)
-      if fit and fit.profit >= least then
+      if fit then top = max(top, fit.profit) end
+      if fit and fit.profit >= max(100, min(least, top * P.MIN_OF_BEST)) then
         c = fit.c
         addParts(plan.lines, fit.parts)
         local line = newLine(c.o, fit.n, c.units, fit.cost / fit.n / c.o.yield)
