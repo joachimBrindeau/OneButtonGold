@@ -34,29 +34,18 @@ local function readMail(i)
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
-local function nextMail()
-  for i = GetInboxNumItems(), 1, -1 do
-    local mail = readMail(i)
-    if mail then return i, mail end
-  end
-end
-
-local function countMails()
-  local n = 0
-  for i = 1, GetInboxNumItems() do if readMail(i) then n = n + 1 end end
-  return n
-end
-
--- How many mails like this one are in the inbox. Its size alone says little: new mail can arrive meanwhile.
+-- Count and pick the last auction mail. When taking one, count only mails like it: new mail can arrive meanwhile.
 -- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
-local function alike(m)
-  local n = 0
+local function scanMail(m)
+  local n, index, mail = 0, nil, nil
   for i = 1, GetInboxNumItems() do
     local o = readMail(i)
-    if o and o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
-      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count) then n = n + 1 end
+    if o and (not m or o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
+      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count)) then
+      n, index, mail = n + 1, i, o
+    end
   end
-  return n
+  return n, index, mail
 end
 
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
@@ -105,14 +94,14 @@ local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
   local done = collecting and collecting.done + 1 or 0
-  local i, mail = nextMail()
+  local n, i, mail = scanMail()
   if not i or not ns.at.mail then return stop() end
-  local tries, before = 0, alike(mail)
-  collecting = { done = done, total = done + countMails() }
+  local tries, before = 0, scanMail(mail)
+  collecting = { done = done, total = done + n }
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     tries = tries + 1
-    if alike(mail) < before then t:Cancel() applyMail(mail) M.Collect()
+    if scanMail(mail) < before then t:Cancel() applyMail(mail) M.Collect()
     elseif not ns.at.mail then t:Cancel() stop()
     elseif tries > 20 then
       t:Cancel()
@@ -124,7 +113,7 @@ end
 
 function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
-  local n = countMails()
+  local n = scanMail()
   if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
 end
 
@@ -152,7 +141,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
   learnCosts()
   reconcile()
-  if arrived and not collecting and nextMail() then arrived = nil M.Collect() end
+  if arrived and not collecting and scanMail() > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)

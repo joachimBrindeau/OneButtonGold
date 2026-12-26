@@ -194,7 +194,7 @@ eq(G.bag[2], need, "enough for both")
 ---------------------------------------------------------------- full bags at the mailbox
 purchase()
 G.fire("MAIL_SHOW") has(text(), "Collect ") C.Run()
-for _ = 1, 20 do G.tick() has(text(), "Collecting mail ") end
+for _ = 1, 20 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
 eq(said("bags full"), false, "patient for 20 checks")
 G.tick() eq(said("Are your bags full?"), true, "then says so") eq(G.tick(), 0, "and stops checking")
 eq(NextGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
@@ -562,16 +562,16 @@ G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(Next
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out")
 
 ---------------------------------------------------------------- vendor goods that arrive late
-flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 20 Item5...") eq(C.NextStep().run, nil, "no click")
-G.add(5, 12) has(text(), "Buying 20 Item5...") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
-flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
+flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 20 Item5...") eq(C.NextStep().run, nil, "no click")
+G.add(5, 12) eq(text(), "Buying 12 of 20 Item5...", "shows what arrived") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 0 of 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
+flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 0 of 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
 flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
 flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
 G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
 flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 flip() G.slow = true C.Run() G.add(5, 20) eq(C.Phases()[1].items[1].bags, 20, "the row tells what is already bought")
 C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.slow = true NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Buying 20 Item5...", "waits")
+plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.slow = true NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 100 Item5")
 
 C = G.start() -- materials that arrive are not goods to resell
@@ -1120,7 +1120,7 @@ NextGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq
 for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2] = 100
   NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick()
-  G.clock = G.clock + 10 G.second() G.results(1) has(NextGoldFrame.go.text, "No answer yet")
+  G.clock = G.clock + 10 G.second() G.results(1) eq(NextGoldFrame.go.text, "No answer yet. Reopen the Auction House to buy", "a late answer is still possible")
   G.fire(event, 100, 20000) has(NextGoldFrame.go.text, "Buy 200 Item1") eq(G.confirmed, 0, "nothing bought by a late answer")
 end
 
