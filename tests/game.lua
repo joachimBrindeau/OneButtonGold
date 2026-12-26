@@ -207,10 +207,10 @@ local function world()
     G.tickers[#G.tickers + 1] = t
     return t
   end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
-  C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
+  C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
-  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
+  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
     GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
@@ -242,7 +242,12 @@ local function professions()
   GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300, 0, 0, 100 + i end
   C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
   C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
-  C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
+  G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags
+  C_TradeSkillUI = { GetRecipeRequirements = function(id)
+      local out = {}
+      for i, n in ipairs(id == 77 and G.needs or {}) do out[i] = { name = n[1], type = n[2], met = n[2] == 1 and C_Item.GetItemCount(n[1]) > 0 } end
+      return out
+    end, IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
     GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,

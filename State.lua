@@ -34,7 +34,17 @@ function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
   ns.Planner.Parts(ns.Lines(), ns.Incoming)
-  return ns.Planner.Shortages(ns.Lines(), have or ns.Incoming)
+  have = have or ns.Incoming
+  local out, seen = ns.Planner.Shortages(ns.Lines(), have), {}
+  for _, l in ipairs(ns.Lines()) do -- tools too: one of each, from a vendor, for less than the plan earns
+    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+      if t.id and not seen[t.id] and have(t.id) <= 0 then
+        seen[t.id] = true
+        out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id) or 0, limit = ns.char.plan.profit, source = "vendor", tool = true }
+      end
+    end
+  end
+  return out
 end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)

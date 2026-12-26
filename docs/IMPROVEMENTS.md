@@ -11,6 +11,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House and to open a profession. Paying also keeps its separate confirm click, and spending at a vendor and starting a craft batch stay one click each, by choice.
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
+- **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
+- **Open question:** can opening a profession and starting the craft be one click? Waiting for a test in the game.
 - **To check in the real game:** nothing else of this session has been seen there yet. Most important: the scan and plan at the Auction House (89), the arrow (92, 93), the mailbox (94), one click at a vendor (95), whether "Worth learning" shows recipes, and whether texts at the bottom overlap.
 
 ## Hands-off, and more native
@@ -34,6 +36,8 @@ Built and tested in simulation only.
 | 102 | One main button for everything: the separate Plan button is gone. While you type in Invest, the main button says "Make a plan" | A second button at the top | done |
 | 103 | A finished scan makes a new plan by itself, unless work is in progress | Plan lit up (84) and waited for a click | done, replaces 84 |
 | 104 | Price age and rescan icon moved to the top, where Plan was | At the crowded bottom | done |
+| 105 | Tools a recipe needs, such as Flint and Tinder, are bought from a vendor with the materials. Without a known vendor, the recipe is left out and a chat line says why | Only noticed when crafting failed | done, read when a profession is opened |
+| 106 | The Craft button names a missing place, such as an anvil or a fire | Nothing said so | done |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

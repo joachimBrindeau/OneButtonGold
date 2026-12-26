@@ -103,6 +103,28 @@ function S.Cooldown(id)
   return (charges or 0) > 0 and 0 or left or 0, left or 0
 end
 
+-- Names of what the game says is not met now. Tools are carried, like Flint and Tinder. Else places, like an anvil.
+function S.Unmet(id, tools)
+  local out
+  for _, r in ipairs(C_TradeSkillUI.GetRecipeRequirements(id) or {}) do
+    if not r.met and (r.type == Enum.RecipeRequirementType.Totem) == tools then out = out or {} table.insert(out, r.name) end
+  end
+  return out
+end
+
+-- The tools of a recipe that are not in the bags: { name, id }. id: what a vendor sells, nil when unknown.
+function S.MissingTools(recipe)
+  local out, r = {}, ns.char.recipes[recipe]
+  for _, name in ipairs(r and r.tools or {}) do
+    if C_Item.GetItemCount(name) == 0 then
+      local id, busy = ns.VendorItem(name)
+      if busy then S.loading = true end
+      out[#out + 1] = { name = name, id = id, busy = busy }
+    end
+  end
+  return out
+end
+
 local function readRecipe(id, prof)
   local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
   if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
@@ -123,7 +145,7 @@ local function readRecipe(id, prof)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = "r" .. id, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = waiting > 0 and time() + waiting or nil, -- when its cooldown ends
-    yield = math.max(1, s.quantityMin or 1), inputs = inputs }
+    yield = math.max(1, s.quantityMin or 1), inputs = inputs, tools = S.Unmet(id, true) }
 end
 
 local scanning
@@ -149,10 +171,25 @@ local function scanRecipes()
   ns.Refresh()
 end
 
--- The recipes that are not on cooldown: materials for the others would wait in the bags.
+-- Without a tool that no vendor sells, materials would wait in the bags for ever.
+local told = {}
+local function hasTools(recipe)
+  for _, tool in ipairs(S.MissingTools(recipe)) do
+    if not tool.id then
+      if not tool.busy and not told[tool.name] then
+        told[tool.name] = true
+        ns.Say(("I leave out recipes that need %s: you have none, and I know no vendor for it."):format(tool.name))
+      end
+      return false
+    end
+  end
+  return true
+end
+
+-- The recipes that are not on cooldown, or materials would wait too.
 function S.Recipes()
   local out = {}
-  for id, r in pairs(ns.char.recipes) do if (r.ready or 0) <= time() then out[id] = r end end
+  for id, r in pairs(ns.char.recipes) do if (r.ready or 0) <= time() and hasTools(id) then out[id] = r end end
   return out
 end
 

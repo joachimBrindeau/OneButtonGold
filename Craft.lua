@@ -5,6 +5,7 @@ ns.Craft = M
 
 -- How many times the materials in the bags allow this line to be crafted.
 function M.Craftable(line)
+  if #ns.Sources.MissingTools(line.recipe) > 0 then return 0 end
   local n = line.left
   for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Free(i.id) / i.qty)) end
   return n
@@ -36,7 +37,8 @@ function M.Step()
         ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
         line.left, line.runs = 0, 0
       else
-        return ns.Step("craft", ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
+        local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
+        return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),
           function() start(line, n) end)
       end
     end

@@ -256,7 +256,7 @@ function C.Phases()
   end
   local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, limit = math.floor(s.limit),
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, limit = not s.tool and math.floor(s.limit) or nil, tool = s.tool,
       shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
   end
   for _, l in ipairs(ns.Lines()) do

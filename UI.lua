@@ -25,6 +25,7 @@ local function tooltip(row)
     add("To buy", d.item.qty)
     if d.item.limit then add("Pay at most", ns.Money(d.item.limit)) end
   end
+  if d.item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
   local l = d.line
   if l then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)

@@ -1284,4 +1284,26 @@ do
   G.pin = { map = 11, x = 0.1, y = 0.1 } NextGoldCharDB.mail[1] = 200 eq(at(), 0.1, "a mark of the player stays") C.Run() eq(at(), 0.5, "until a click")
   C = G.login(true) eq(at(), 0.5, "a reload knows its own mark") NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(at(), nil, "and removes it")
 end
+-- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.
+do
+  local function start(vendor, needs)
+    C = G.start() G.needs = needs or { { "Item9", 1 } }
+    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+      Item = { vendors = function(id) return id == 9 and vendor and { 1 } or nil end, IdsByName = function(n) return n == "Item9" and { 9 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end },
+      Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
+    G.goods = { { id = 9, price = 18, stock = -1 }, { id = 2, price = 50, stock = -1 } }
+    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() for _ = 1, 3 do G.second() end
+  end
+  local function crafting() G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() return text() end
+  start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100
+  has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+  local item = C.Phases()[1].items[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
+  G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
+  G.fire("MERCHANT_SHOW") has(text(), "Buy 1 Item9, 18c") C.Run() eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
+  has(text(), "Open Leatherworking") has(crafting(), "Craft 100 Item3") eq(#C.Phases()[1].items, 0, "nothing more to buy")
+  start(true) G.fire("MERCHANT_SHOW") G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_UPDATE") eq(C.NextStep().run, nil, "not for more than the plan earns")
+  start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(said("recipes that need Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
+  start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
+  start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 eq(crafting(), "Craft 100 Item3 at: Anvil", "a place is named") eq(C.NextStep().run ~= nil, true, "and can be clicked")
+end
 print("step tests passed")

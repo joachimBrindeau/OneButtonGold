@@ -92,6 +92,26 @@ function ns.FindRecipeItems(recipes)
   return searching
 end
 
+-- The item with this name that a friendly vendor sells. The second result is true while QuestieDB still sorts its names.
+local named -- nil, "busy" or "ready"
+function ns.VendorItem(name)
+  if not library() or not quests.Item.BuildNameIndexAsync then return end
+  if not named then
+    named = "busy"
+    local work = coroutine.create(function() quests.Item.BuildNameIndexAsync() end)
+    local function part()
+      local ok = coroutine.resume(work)
+      if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
+      named = "ready"
+      if not ok then quests = false end -- it has changed
+      ns.Refresh()
+    end
+    part()
+  end
+  if named == "busy" then return nil, true end
+  for _, id in ipairs(quests and quests.Item.IdsByName(name) or {}) do if #ns.Vendors(id) > 0 then return id end end
+end
+
 -- The nearest vendor of an item, or "Mailbox", "Auctioneer" or "Banker", on this continent. Nil when unknown.
 function ns.Nearest(id)
   local x, y, _, continent = UnitPosition("player") -- nil inside a dungeon
