@@ -154,7 +154,8 @@ end
 
 ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
 
--- The rows of the window, one for each place to buy. Items to buy also tell what is already in the bags and in the mail.
+-- The rows of the window, one for each place to buy. qty is what is left to do, done what is behind us.
+-- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, mail = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}
   local function add(from, item, unit)
@@ -171,7 +172,7 @@ function C.Phases()
       add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
     elseif l.left > 0 then
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, line = not l.part and l or nil, craft = l,
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil, craft = l,
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end

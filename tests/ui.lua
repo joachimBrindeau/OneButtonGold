@@ -61,8 +61,8 @@ local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 30
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
 local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
 G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while progress is unknown")
-item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7/14", "in the bags and the mail, out of all needed")
-item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "x7", "nothing yet")
+item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
+item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
 local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, NextGoldRowButton
 local sought ns.Craft = { Find = function(l) sought = l end }
@@ -93,7 +93,7 @@ local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
 box.focus = true ns.UI.Refresh()
 eq(box.focus, nil, "typing stops") eq(box.enabled, false, "no typing") eq(plan.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlock")
-eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1/2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
+eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")

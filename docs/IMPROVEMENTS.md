@@ -116,6 +116,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 70 | One row to buy from vendors, one for the Auction House, each with its cost | They are two different trips | done |
 | 71 | Let a material cost up to twice its planned price when every product that needs it still earns enough | Minor Mana Potion was planned at 11c with a limit of 12c, and cost 19c in the next scan, so Auctionator showed none | done |
 | 72 | Ask for item names that are not loaded, and redraw when they arrive | "item 123456" stayed in the window, and could be searched for in Auctionator | done |
+| 73 | Every wait says what it is for and how far it is, and rows show how many of how many | "Crafting..." did not say what, nor how many were left | done |
+| 74 | Redraw half a second after a craft or a mail changes the bags | The craft and the bags arrive in separate events, and the list of things to buy was wrong in between | done |
 
 ## How we know it works
 

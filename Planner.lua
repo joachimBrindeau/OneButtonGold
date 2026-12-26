@@ -319,7 +319,8 @@ function P.Shrink(lines, id, available)
     if l.kind == "craft" then
       for _, i in ipairs(l.inputs) do
         if i.id == id then
-          l.left = min(l.left, floor(available / i.qty))
+          local left = min(l.left, floor(available / i.qty))
+          l.left, l.runs = left, l.runs - l.left + left
           available = available - l.left * i.qty
           if l.part then l.runs = l.left end
         end

@@ -162,6 +162,7 @@ local function world()
   G.items = {} -- item -> true when it is not a commodity
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
   G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden
+  G.spell = nil -- the ID of the spell being cast
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
@@ -173,7 +174,7 @@ local function world()
   GetMoney = function() return G.gold end
   GetMoneyString = function(c) return c .. "c" end
   UnitName = function() return "Trader Bob" end
-  UnitCastingInfo = function() return G.casting end
+  UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end
   -- The map: one world unit per map point, and QuestieDB only when G.npcs is set before login.
   loadstring, setfenv = loadstring or load, setfenv or function() end
   G.pin, G.place, GetLibQuestieDB = nil, { 0, 0, 0, 1 }, nil

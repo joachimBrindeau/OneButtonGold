@@ -5,6 +5,7 @@ ns.Merchant = M
 
 local ANSWER = 10 -- seconds the goods get to reach the bags
 local buying -- when we last ordered, until the goods arrive
+local ordered -- what that was, for the button
 
 local function eachItem(fn)
   for i = 1, GetMerchantNumItems() do
@@ -25,7 +26,7 @@ end
 -- resale: the line these goods are for, nil for materials.
 local function buy(slot, id, want, unit, resale)
   local net, due = 0, want -- goods that left the bags must come back before new ones count as bought
-  buying = time()
+  buying, ordered = time(), ("Buying %d %s..."):format(want, ns.Name(id))
   ns.Watch(id, function(change)
     net = net + change
     if net <= 0 then return end
@@ -50,7 +51,7 @@ local function buy(slot, id, want, unit, resale)
 end
 
 function M.Step()
-  if buying and time() - buying < ANSWER then return ns.Step("vendor", "Buying...") end
+  if buying and time() - buying < ANSWER then return ns.Step("vendor", ordered) end
   local slippage = ns.Planner.SLIPPAGE
   local best
   local short = {}

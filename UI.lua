@@ -109,9 +109,9 @@ local function listRows(active)
       note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
     if open[p.key] then
       for _, i in ipairs(p.items) do
-        local have = (i.bags or 0) + (i.mail or 0)
+        local done = i.done or i.bags and i.bags + i.mail
         rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id),
-          note = have > 0 and have .. "/" .. have + i.qty or "x" .. i.qty }
+          note = done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty }
       end
     end
   end
@@ -127,7 +127,7 @@ local function lockedRows(professions)
       item = { spell = not p.read and p.spell or nil },
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
-  rows[1] = { text = "First, open each profession once", note = done .. "/" .. #professions, active = true, item = {},
+  rows[1] = { text = "First, open each profession once", note = ("%d of %d"):format(done, #professions), active = true, item = {},
     icon = "Interface\\Icons\\INV_Misc_Book_09" }
   return rows
 end

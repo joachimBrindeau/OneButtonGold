@@ -10,6 +10,7 @@ local unanswered = 0 -- quotes and payments the server still has to answer. Its 
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
 local checkingSince -- when we started to wait for the price of a product
 local posting -- when we last asked to post, until the goods leave the bags
+local posted -- what that was, for the button
 local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
 
 -- Drop a quote nobody confirmed. A confirmed purchase is already paid for.
@@ -59,7 +60,7 @@ local function findInBags(id)
 end
 
 local function post(line, loc, qty, unit)
-  live, posting = nil, time()
+  live, posting, posted = nil, time(), ("Posting %d %s..."):format(qty, ns.Name(line.output))
   local cost = line.unitCost -- crafting more can change it before these goods leave the bags
   ns.Watch(line.output, function(change)
     if change >= 0 then return end
@@ -103,7 +104,7 @@ local function matchPrice(line, qty)
 end
 
 local function postStep()
-  if posting and time() - posting < ANSWER then return ns.Step("post", "Posting...") end
+  if posting and time() - posting < ANSWER then return ns.Step("post", posted) end
   for _, line in ipairs(ns.Lines()) do
     local loc = line.toPost > 0 and not line.held and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
@@ -128,7 +129,7 @@ local function purchaseStep()
   if purchase.confirmed then
     return ns.Step("ah", ("Buying %d %s..."):format(purchase.qty, ns.Name(purchase.id)))
   end
-  if not purchase.total then return ns.Step("ah", "Getting final price...") end
+  if not purchase.total then return ns.Step("ah", ("Getting final price for %d %s..."):format(purchase.qty, ns.Name(purchase.id))) end
   return ns.Step("ah", ("Confirm %d %s, %s"):format(purchase.qty, ns.Name(purchase.id), ns.Money(purchase.total)),
     function()
       ns.Pay(purchase.id, purchase.total / purchase.qty)
@@ -202,6 +203,16 @@ function A.Shop()
   if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
 end
 
+-- How far the checks below are. Everything checked, and what still has to be.
+local function progress(checking, id)
+  local done, total = 0, 0
+  for _ in pairs(checked) do done = done + 1 end
+  for _, l in ipairs(ns.Lines()) do if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then total = total + 1 end end
+  for _, s in ipairs(shortages()) do if not checked[s.id] then total = total + 1 end end
+  checking.text = ("Checking %s (%d of %d)..."):format(ns.Name(id), done + 1, done + total)
+  return checking
+end
+
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?
 -- Not after it: giving up then would strand what is already paid for. Nil when all is checked.
 local function checkStep()
@@ -211,7 +222,7 @@ local function checkStep()
     if l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then
       local checking = lookup("ah", C_AuctionHouse.MakeItemKey(l.output))
       checkingSince = checkingSince or time()
-      if checking and time() - checkingSince < ANSWER then return checking end
+      if checking and time() - checkingSince < ANSWER then return progress(checking, l.output) end
       checked[l], checkingSince = true, nil
       local price = not checking and matchPrice(l, l.left * l.yield)
       if checking then
@@ -229,7 +240,7 @@ local function checkStep()
     local s = short[i]
     if not checked[s.id] then
       local checking = lookup("ah", C_AuctionHouse.MakeItemKey(s.id))
-      if checking then return checking end
+      if checking then return progress(checking, s.id) end
       checked[s.id] = true
       local _, qty = offer(s)
       if qty < s.qty then
@@ -253,7 +264,7 @@ local function buyStep()
     shrink(s, 0)
     return buyStep()
   end
-  if total > GetMoney() then return ns.Step("ah", "Not enough gold for " .. ns.Name(s.id)) end
+  if total > GetMoney() then return ns.Step("ah", ("Not enough gold for %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total))) end
   -- A late answer would be taken for the price of this purchase.
   if unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
   return ns.Step("ah", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()

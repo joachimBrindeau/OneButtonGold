@@ -45,7 +45,13 @@ end
 -- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
 
-function ns.Refresh() if ns.UI then ns.UI.Refresh() end end
+local settling -- goods and counts change in separate events: between those, the lists would be wrong
+function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
+function ns.Settle()
+  if settling then return end
+  settling = true
+  C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
+end
 function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end
 function ns.Closed(where) ns.at[where] = nil ns.Refresh() end
 function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
@@ -99,5 +105,6 @@ ns.On("BAG_UPDATE_DELAYED", function()
     watch.count = count
     if change ~= 0 then watch.fn(change) end
   end
+  if ns.at.craft or ns.at.mail then ns.Settle() end
   ns.Refresh()
 end)

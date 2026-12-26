@@ -3,7 +3,7 @@ local _, ns = ...
 local M = {}
 ns.Mail = M
 
-local collecting
+local collecting -- while we empty the inbox: { done, total }, in mails
 
 -- The text around the item name.
 local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
@@ -38,6 +38,12 @@ local function nextMail()
     local mail = readMail(i)
     if mail then return i, mail end
   end
+end
+
+local function countMails()
+  local n = 0
+  for i = 1, GetInboxNumItems() do if readMail(i) then n = n + 1 end end
+  return n
 end
 
 -- How many mails like this one are in the inbox. Its size alone says little: new mail can arrive meanwhile.
@@ -97,10 +103,11 @@ end
 local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
+  local done = collecting and collecting.done + 1 or 0
   local i, mail = nextMail()
   if not i or not ns.at.mail then return stop() end
   local tries, before = 0, alike(mail)
-  collecting = true
+  collecting = { done = done, total = done + countMails() }
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     tries = tries + 1
@@ -115,8 +122,9 @@ function M.Collect()
 end
 
 function M.Step()
-  if collecting then return ns.Step("collect", "Collecting...") end
-  if nextMail() then return ns.Step("collect", "Collect auction mail", M.Collect) end
+  if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
+  local n = countMails()
+  if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
 end
 
 -- Read as soon as a purchase shows, because the player may collect it by hand.

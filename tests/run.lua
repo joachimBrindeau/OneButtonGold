@@ -357,7 +357,7 @@ has(text(), "mailbox")
 G.fire("MAIL_SHOW") C.Run() G.deliver() eq(G.bag[1], 200, "materials collected") eq(next(NextGoldCharDB.mail), nil, "nothing awaited")
 G.fire("MAIL_CLOSED") has(text(), "Open Leatherworking")
 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") has(text(), "Craft 100 Item3")
-G.casting = "x" has(text(), "Crafting...") G.casting = nil C.Run()
+G.casting = "x" has(text(), "Casting x...") G.casting = nil C.Run()
 G.profession = nil G.fire("TRADE_SKILL_CLOSE") eq(G.bag[3], 100, "crafted") has(text(), "Auction House to post")
 
 G.market[3] = { { 200, 5 } } G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3)

@@ -10,10 +10,25 @@ function M.Craftable(line)
   return n
 end
 
+local GAP = 2 -- seconds between two crafts of a batch, at most
+local batch -- the crafts the player asked for: { line, done, total, at }
+
+local function start(line, n)
+  batch = { line = line, done = 0, total = n, at = time() }
+  C_Timer.After(GAP + 0.1, ns.Refresh) -- a refused craft brings no event
+  C_TradeSkillUI.CraftRecipe(line.recipe, n)
+end
+
 function M.Step()
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
-  if UnitCastingInfo("player") then return ns.Step("craft", "Crafting...") end
+  local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
+  if batch and (spell == batch.line.recipe or not casting and time() - batch.at < GAP) then
+    local l = batch.line
+    return ns.Step("craft", ("Crafting %d of %d %s..."):format((batch.done + 1) * l.yield, batch.total * l.yield, ns.Name(l.output)))
+  end
+  batch = nil
+  if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
@@ -22,7 +37,7 @@ function M.Step()
         line.left, line.runs = 0, 0
       else
         return ns.Step("craft", ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
-          function() C_TradeSkillUI.CraftRecipe(line.recipe, n) end)
+          function() start(line, n) end)
       end
     end
   end
@@ -46,21 +61,30 @@ function M.Find(line)
   find()
 end
 
-local function castEnded(unit) if unit == "player" then ns.Refresh() end end
+local function castChanged(unit) if unit == "player" then ns.Refresh() end end
 
 ns.On("TRADE_SKILL_LIST_UPDATE", function()
   ns.Opened("craft", ProfessionsFrame)
   if wanted then C_Timer.After(0, find) end -- after Blizzard has set up its own window
 end)
 ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
-ns.On("UNIT_SPELLCAST_STOP", castEnded)
-ns.On("UNIT_SPELLCAST_INTERRUPTED", castEnded)
+ns.On("UNIT_SPELLCAST_START", castChanged)
+ns.On("UNIT_SPELLCAST_STOP", castChanged)
+ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit)
+  if unit == "player" then batch = nil end
+  castChanged(unit)
+end)
 
 -- One successful cast is one craft.
 ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
+  if batch and batch.line.recipe == spell then
+    batch.done, batch.at = batch.done + 1, time()
+    if batch.done >= batch.total then batch = nil else C_Timer.After(GAP + 0.1, ns.Refresh) end
+  end
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
+      ns.Settle()
       local cost = 0
       for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
       l.unitCost = math.max(l.unitCost, cost / l.yield)
