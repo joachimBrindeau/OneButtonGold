@@ -816,7 +816,7 @@ do
 
   world(true) NextGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
-  for _, r in ipairs(rows) do if not r.id and r.row.text:find("list%-plus") then r.row.scripts.OnClick(r.row, "LeftButton") end end
+  for _, r in ipairs(rows) do if r.phase and r.row.sign.atlas:find("list%-plus") then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local hovered = 0
   for _, r in ipairs(G.rows) do r.row.scripts.OnEnter(r.row) if r.id then hovered = hovered + 1 r.row.scripts.OnClick(r.row, "RightButton") end end
   assert(hovered >= 4, "only " .. hovered .. " rows seen")

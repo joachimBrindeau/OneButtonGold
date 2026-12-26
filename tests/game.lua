@@ -64,6 +64,7 @@ function M:HasFocus() return self.focus end
 function M:ClearFocus() self.focus = nil end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture = M.CreateFontString
+function M:SetAtlas(name) self.atlas = name end
 function M:GetFontString() return self.text and G.frame() end -- a button has no label before its first text
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   G.rows = p

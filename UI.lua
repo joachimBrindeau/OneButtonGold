@@ -106,6 +106,8 @@ local function build(row)
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
   row.bar:SetAtlas("common-button-list-collapseExpand")
+  row.sign = row:CreateTexture(nil, "OVERLAY")
+  row.sign:SetPoint("CENTER", row, "LEFT", 13, 0)
   local label = row:GetFontString()
   label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
   label:SetJustifyH("LEFT")
@@ -123,12 +125,13 @@ local function fill(row, d)
   local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
-  row:SetText((icon and ("|T%s:16|t "):format(icon) or CreateAtlasMarkup(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", 16, 16) .. " ")
-    .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.id and 20 or 4, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and 20 or 4, 0)
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
+  row.sign:SetShown(d.phase ~= nil)
+  row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) -- true: at its own size, the minus is thin
 end
 
 local function noteOf(phase, i)
