@@ -67,9 +67,8 @@ local function post(line, loc, qty, unit)
     -- Now, because the Auction House can close before our auctions are counted again.
     ns.char.listed[line.output] = (ns.char.listed[line.output] or 0) - change
     -- By item, not by line: a new plan may have replaced the line meanwhile.
-    for _, l in ipairs(ns.Lines()) do
-      if l.output == line.output then l.toPost = math.max(0, l.toPost + change) end
-    end
+    local l = ns.Line(line.output)
+    if l then l.toPost = math.max(0, l.toPost + change) end
     ns.Mail.Posted(line.output, -change, cost)
   end)
   local deposit -- asked after posting, so it can never stop a post

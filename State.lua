@@ -11,13 +11,16 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
 function ns.Step(phase, text, run) return { phase = phase, text = text, run = run } end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- The line that sells an item. Not the one that makes it as a part: parts are never posted.
+function ns.Line(id)
+  for _, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l end end
+end
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - C_Item.GetItemCount(id, false, false, false, false) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id)
-  local n = ns.Bags(id)
-  for _, l in ipairs(ns.Lines()) do if l.output == id then n = n - l.toPost end end
-  return math.max(0, n)
+  local line = ns.Line(id)
+  return math.max(0, ns.Bags(id) - (line and line.toPost or 0))
 end
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(id) end

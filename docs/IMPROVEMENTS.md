@@ -110,10 +110,11 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 64 | Plan after Auctionator's scan, not during it | It calls the prices fresh as soon as the scan starts | done |
 | 65 | Warn when a purchase by hand is above our limit | In Auctionator the limit only filters the search | done |
 | 66 | Clear the recipe search once the craft is made | It hid the other recipes | done |
+| 67 | One place each for steps, shortages, price limit and vendor places. Keep the planner's retries and second plan | Replay over 17 days with every recipe: without retries 12% less planned profit at 500g, without the second plan 4% less at 50g | done |
+| 68 | One lookup for the line that sells an item (`ns.Line`) | Returned goods that are also a part were counted twice, so materials were kept aside. Shown by a failing test | done |
 
 ## How we know it works
 
 1. Replay every pricing rule on recorded scans, with early and late days compared separately.
 2. One failing test before each fix.
 3. Compare planned profit with real profit from the mail. Until that exists, every profit shown is an estimate.
-67. Cleanup: one constructor for steps (`ns.Step`), one call for shortages (`ns.Shortages`), one price limit (`limitOf`), and vendor places in `Vendors.lua`. The planner keeps its retries and its second plan. Replayed over 17 days with every recipe, dropping the retries cost 12% of the planned profit at 500 gold, and dropping the second plan cost 4% at 50 gold.

@@ -137,22 +137,6 @@ local function scanRecipes()
   ns.Refresh()
 end
 
-function S.EachMerchantItem(fn)
-  for i = 1, GetMerchantNumItems() do
-    local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and info.price > 0 then
-      local stock = info.numAvailable
-      if stock and stock < 0 then stock = nil end
-      fn(i, id, info.price / info.stackCount, stock)
-    end
-  end
-end
-
-local function scanMerchant()
-  local who = UnitName("npc")
-  S.EachMerchantItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
-end
-
 -- The recipes that are not on cooldown: materials for the others would wait in the bags.
 function S.Recipes()
   local out = {}
@@ -178,5 +162,3 @@ end
 ns.On("TRADE_SKILL_LIST_UPDATE", function()
   if not scanning then scanning = true C_Timer.After(0, scanRecipes) end
 end)
-ns.On("MERCHANT_SHOW", scanMerchant)
-ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scanMerchant() end end)

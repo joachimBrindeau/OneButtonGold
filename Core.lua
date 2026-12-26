@@ -58,15 +58,15 @@ function C.MakePlan()
   end
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
   -- Goods made earlier but not posted yet stay in the new plan.
-  for _, old in ipairs(ns.Lines()) do
+  local before = ns.Lines()
+  ns.char.plan = plan
+  for _, old in ipairs(before) do
     if old.toPost > 0 then
-      local same
-      for _, l in ipairs(plan.lines) do if l.output == old.output and not l.part then same = l end end
+      local same = ns.Line(old.output)
       if same then same.toPost, same.unitCost = old.toPost, math.max(same.unitCost, old.unitCost)
       else old.left, old.profit = 0, 0 table.insert(plan.lines, old) end
     end
   end
-  ns.char.plan = plan
   ns.Auction.Reset()
   if #plan.lines == 0 then
     local age = ns.Sources.ScanAge()

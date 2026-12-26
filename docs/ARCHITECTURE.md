@@ -19,6 +19,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
+- `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
@@ -32,9 +33,8 @@ A module may read another module's table only inside functions, never while load
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
-- `EachMerchantItem(fn)`: `fn(slot, id, unitPrice, stock)`.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
-- Learns recipes on `TRADE_SKILL_LIST_UPDATE` and vendor goods on `MERCHANT_SHOW` / `MERCHANT_UPDATE`.
+- Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run)`, and owns the events of its window. Without `run` there is nothing to click.

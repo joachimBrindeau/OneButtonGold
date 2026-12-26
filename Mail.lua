@@ -88,9 +88,8 @@ local function applyMail(m)
   local n, deposit = settle(m.item, m.count), ns.db.deposit[m.id]
   if n > 0 and deposit then earn(-n * deposit) end -- the goods keep their value, the deposit is gone
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, m.count) end -- a cancel says nothing about demand
-  for _, l in ipairs(ns.Lines()) do
-    if l.output == m.id then l.toPost, l.held = l.toPost + m.count, nil end
-  end
+  local l = ns.Line(m.id)
+  if l then l.toPost, l.held = l.toPost + m.count, nil end
 end
 
 local function stop() collecting = nil ns.Refresh() end
