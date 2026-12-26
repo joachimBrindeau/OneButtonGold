@@ -23,9 +23,17 @@ end
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
 local scanning -- or Auctionator is still reading the prices
 
+-- Auctionator's scan, which exists once the Auction House was open.
+local function scanner() return Auctionator.State.IncrementalScanFrameRef end
+function C.Scanning() return scanner() and scanner().doingFullScan or false end
+function C.CanScan() return ns.at.ah and scanner() and not C.Scanning() or false end
+function C.Scan()
+  if C.CanScan() then scanner():InitiateScan() end
+  ns.Refresh()
+end
+
 function C.MakePlan()
-  local scan = Auctionator.State.IncrementalScanFrameRef
-  scanning = scan and scan.doingFullScan
+  scanning = C.Scanning()
   if scanning or ns.Sources.UnreadProfession() then return ns.Refresh() end
   local opps, cache = ns.Sources.Opportunities(), {}
   if ns.Sources.loading and tries < 5 then
@@ -71,7 +79,7 @@ function C.MakePlan()
   ns.Refresh()
 end
 
-Auctionator.API.v1.RegisterForDBUpdate("NextGold", function() if scanning then C.MakePlan() end end)
+Auctionator.API.v1.RegisterForDBUpdate("NextGold", function() if scanning then C.MakePlan() else ns.Refresh() end end)
 ns.On("AUCTION_HOUSE_CLOSED", function() scanning = nil ns.Refresh() end) -- Auctionator says that its scan failed
 
 function C.Skip(line, forever)

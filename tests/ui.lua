@@ -7,7 +7,8 @@ local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
 local earned
 local lines = {}
-local C = { NextStep = function() return step end,
+local canScan, scanningNow, scans = false, false, 0
+local C = { CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -98,4 +99,9 @@ for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.s
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
 step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(box.enabled, true, "typing again") eq(plan.enabled, true, "planning again")
+-- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
+local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
+G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
+canScan = true G.has(icon(), "Click to scan again") eq(NextGoldFrame.rescan.enabled, true, "at the Auction House") NextGoldFrame.rescan.scripts.OnClick() eq(scans, 1, "scans")
+canScan, scanningNow = false, true G.has(icon(), "Scanning now") eq(NextGoldFrame.age.text, "Scanning prices...", "says so") scanningNow = false
 print("ui tests passed")

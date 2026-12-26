@@ -1169,4 +1169,13 @@ for _, first in ipairs({ "cast", "bags" }) do
   C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 2 has(text(), "Craft 49 Item3") -- refused
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
 end
+-- Scanning again from the window, with Auctionator's own scan.
+do
+  C = G.start(true) local scan = { doingFullScan = false } scan.InitiateScan = function(s) s.doingFullScan = true scan.runs = (scan.runs or 0) + 1 end
+  eq(C.CanScan(), false, "Auctionator is not ready") C.Scan() Auctionator.State.IncrementalScanFrameRef = scan
+  C.Scan() eq(scan.runs, nil, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
+  C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "Scanning prices...", "shown")
+  local plan = NextGoldCharDB.plan scan.doingFullScan = false G.scanned() eq(NextGoldFrame.age.text ~= "Scanning prices...", true, "done, without a click")
+  eq(NextGoldCharDB.plan, plan, "a scan alone changes no plan")
+end
 print("step tests passed")

@@ -133,6 +133,7 @@ local function lockedRows(professions)
 end
 
 local function ageText(age)
+  if C.Scanning() then return "Scanning prices..." end
   if not age then return "Scan with Auctionator first" end
   local color = age > 86400 and "|cffff5050" or "|cff999999"
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
@@ -176,6 +177,9 @@ function UI.Refresh()
     or plan and plan.profit > 0 and "Expected: +" .. ns.Money(plan.profit) or "")
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText(locked and "" or ageText(ns.Sources.ScanAge()))
+  frame.rescan:SetShown(not locked)
+  frame.rescan:SetEnabled(C.CanScan())
+  frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
   if locked then frame.budget:ClearFocus() end
   frame.budget:SetEnabled(not locked)
   frame.budget:SetAlpha(locked and 0.5 or 1)
@@ -266,10 +270,30 @@ local function createHover()
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
+local function scanTooltip(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Auction House prices")
+  GameTooltip:AddLine("Plans use the prices of Auctionator's last full scan.", 1, 1, 1, true)
+  GameTooltip_AddInstructionLine(GameTooltip, C.Scanning() and "Scanning now..." or C.CanScan() and "Click to scan again"
+    or "Go to the Auction House to scan again")
+  GameTooltip:Show()
+end
+
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 64)
   frame.gain = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 50)
-  frame.age = text("GameFontHighlightSmall", "BOTTOMRIGHT", -14, 50)
+  -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
+  frame.rescan = CreateFrame("Button", nil, frame)
+  frame.rescan:SetSize(16, 16)
+  frame.rescan:SetPoint("BOTTOMRIGHT", -12, 47)
+  frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
+  frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
+  frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
+  frame.rescan:SetMotionScriptsWhileDisabled(true)
+  frame.rescan:SetScript("OnClick", C.Scan)
+  frame.rescan:SetScript("OnEnter", scanTooltip)
+  frame.rescan:SetScript("OnLeave", GameTooltip_Hide)
+  frame.age = text("GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 10, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -10, 8)
