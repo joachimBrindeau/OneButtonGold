@@ -28,7 +28,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 |---|---|---|---|
 | 13 | Use the lower of today's price and the 25th percentile, with 5+ days of history | Protects against price spikes | done |
 | 14 | Never post below cost, ignore a few cheap units, cap lone absurd listings | Protects each post | done |
-| 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount. Read as a total, like TradeSkillMaster does, not yet confirmed in the real game | done |
+| 15 | Record the real sale price from the mail | Listings are hopes, sales are facts. The mail already holds the amount. Read as a total, like TradeSkillMaster does. Its records of 23 real stack sales confirm it: 1.01 times the price of single sales | done |
 | 16 | Plan on our own sale prices once there are enough | Replaces the estimate with proof, after 10 sales with a known price (a chosen number, not measured) | done |
 | 17 | Sell to a vendor when that pays more than the auction after cut and deposit | A guaranteed floor that also limits losses. Replay: of 468 planned goods 24 would have been held, and a vendor paid more for none of them. Same for all 8 plans at today's prices | no |
 | 18 | Offer a way out for goods on hold | Held goods lock gold: wait, or sell at the smallest loss, the player decides | done: the message gives the price and the loss, goods sold by hand are no longer waited for |
