@@ -89,6 +89,12 @@ function S.UnreadProfession()
   end
 end
 
+-- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.
+function S.Cooldown(id)
+  local left, _, charges = C_TradeSkillUI.GetRecipeCooldown(id)
+  return (charges or 0) > 0 and 0 or left or 0, left or 0
+end
+
 local function readRecipe(id, prof)
   local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
   if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
@@ -105,9 +111,10 @@ local function readRecipe(id, prof)
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
-  local waiting = C_TradeSkillUI.GetRecipeCooldown(id) or 0
-  local once = (cooldown > 60000 or waiting > 60) and 1 or nil
+  local waiting, running = S.Cooldown(id)
+  local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = "r" .. id, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+    ready = waiting > 0 and time() + waiting or nil, -- when its cooldown ends
     yield = math.max(1, s.quantityMin or 1), inputs = inputs }
 end
 
@@ -204,11 +211,18 @@ function S.NearestVendor(id)
   return best
 end
 
+-- The recipes that are not on cooldown: materials for the others would wait in the bags.
+function S.Recipes()
+  local out = {}
+  for id, r in pairs(ns.char.recipes) do if (r.ready or 0) <= time() then out[id] = r end end
+  return out
+end
+
 -- Everything we could make or resell, for Planner.Plan.
 function S.Opportunities()
   local opps = {}
   S.loading = false
-  for _, r in pairs(ns.char.recipes) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
+  for _, r in pairs(S.Recipes()) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
   for id, v in pairs(ns.db.vendor) do
     if v.stock ~= 0 and S.Sellable(id) then
       opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }

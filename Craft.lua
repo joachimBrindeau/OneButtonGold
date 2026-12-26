@@ -17,7 +17,7 @@ function M.Step()
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
-      if (C_TradeSkillUI.GetRecipeCooldown(line.recipe) or 0) > 0 then
+      if ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
         line.left, line.runs = 0, 0
       else
@@ -64,6 +64,8 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
       l.unitCost = math.max(l.unitCost, cost / l.yield)
       ns.Pay(l.output, l.unitCost)
       -- Parts are not posted. P.Parts counts them from the bags.
+      local r = ns.char.recipes[spell]
+      if r then C_Timer.After(1, function() local left = ns.Sources.Cooldown(spell) r.ready = left > 0 and time() + left or nil end) end
       if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
       return ns.Refresh()
     end

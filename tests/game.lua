@@ -82,7 +82,7 @@ local function frames()
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
-  G.search, G.list, G.held = nil, nil, nil
+  G.search, G.list, G.held, G.charges = nil, nil, nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
@@ -226,7 +226,7 @@ local function professions()
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
     GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,
-    GetRecipeInfo = function(id) return { learned = G.learned[id], name = "Recipe" .. id } end, GetRecipeCooldown = function() return G.cooldown end,
+    GetRecipeInfo = function(id) return { learned = G.learned[id], name = "Recipe" .. id } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
     GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
       { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } }, G.slot } } end,
     CraftRecipe = function(id, n)

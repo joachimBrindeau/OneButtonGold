@@ -98,6 +98,15 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 | 52 | Drop a purchase price the server no longer holds | Confirm could stay on screen after its price had expired | done |
 | 53 | Name the nearest vendor and pin him on the map, from QuestieDB | Saves looking him up, also for vendors never visited | done |
 | 54 | Keep every profession's recipes when the player switches between them | 105 recipes were lost that way in a real save | done |
+| 55 | Leave a recipe on cooldown out of the plan until it is ready | Its materials were bought too early. No recipe of ours has a cooldown today | done |
+| 56 | Craft gear to disenchant it | Replay: no craft passed our 20% margin, and any positive average gave 1.7g in total over 11 crafts | no, for now |
+| 57 | Buy gear to disenchant it | Replay: lost 2.3g over 272 early deals, gained 10.6g over 262 late ones, and 108 of those lost money | no |
+| 58 | Use the prices or the sales history of TradeSkillMaster | Its history changed none of six plans, and it records the same sales as our mail | no |
+| 59 | Cap the first batch by TradeSkillMaster's regional sales per day | Shrinks two batches, but lowers the expected profit at 50g and 500g. Compare with our own sales first | test |
+| 60 | Try steadier parts when a craft fails at the usual price | Replay over 17 days: changed one day for Cloudwing, for +0.3g at 50g and -0.3g at 2g | no |
+| 61 | Plan on a vendor with few left when the Auction House is dearer | Works in an example, but nothing recorded shows how often it happens. We already buy there when it is cheaper | no, for now |
+| 62 | Count finished goods in the bank as stock | Replay: same plans at 2g, 50g and 500g | no, for now |
+| 63 | Turn lesser essences into greater ones, or back | Replay over 21 days: no extra craft passed our margin | no |
 
 ## How we know it works
 
