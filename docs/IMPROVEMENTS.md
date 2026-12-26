@@ -12,7 +12,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
-- **Open question:** can opening a profession and starting the craft be one click? Waiting for a test in the game.
+- **Settled:** opening a profession and starting the craft stay two clicks on the same button (107).
 - **To check in the real game:** nothing else of this session has been seen there yet. Most important: the scan and plan at the Auction House (89), the arrow (92, 93), the mailbox (94), one click at a vendor (95), whether "Worth learning" shows recipes, and whether texts at the bottom overlap.
 
 ## Hands-off, and more native
@@ -38,6 +38,7 @@ Built and tested in simulation only.
 | 104 | Price age and rescan icon moved to the top, where Plan was | At the crowded bottom | done |
 | 105 | Tools a recipe needs, such as Flint and Tinder, are bought from a vendor with the materials. Without a known vendor, the recipe is left out and a chat line says why | Only noticed when crafting failed | done, read when a profession is opened |
 | 106 | The Craft button names a missing place, such as an anvil or a fire | Nothing said so | done |
+| 107 | Open a profession and start its craft with one click | Two clicks | no: tried twice in the game on 26 December, with the tool and materials in the bags. A craft asked for without its own click never started, and no error was shown |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
