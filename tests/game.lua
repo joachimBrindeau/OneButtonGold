@@ -41,7 +41,7 @@ local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetSize", "SetPoint", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
   "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
-  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
 function M:SetScript(e, f) self.scripts[e] = f end
@@ -63,6 +63,7 @@ function M:GetNumber() return self.number or 0 end
 function M:HasFocus() return self.focus end
 function M:ClearFocus() self.focus = nil end
 function M:CreateFontString() return G.frame() end
+M.CreateTexture = M.CreateFontString
 function M:GetFontString() return self.text and G.frame() end -- a button has no label before its first text
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   G.rows = p
@@ -83,8 +84,8 @@ local function frames()
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key end
   GetBindingText = function(k) return "<" .. k .. ">" end
-  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1 }
-  PlaySound = function(id) assert(id, "no sound") G.sounds = G.sounds + 1 end
+  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
+  PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
   FlashClientIcon = function() G.flashes = G.flashes + 1 end
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
@@ -100,6 +101,11 @@ local function frames()
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
   CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
+  CreateAtlasMarkup = function(name) return "<" .. name .. ">" end
+  ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
+  IsModifiedClick = function() return G.shift end
+  HandleModifiedItemClick = function(link) G.linked = link return true end
+  G.shift, G.linked = nil, nil
   SecondsToTime = function(s) return s .. "s" end
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,
@@ -189,7 +195,9 @@ local function world()
   CreateVector2D = function(x, y) return { x = x, y = y } end
   UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
   C_Map = { GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
-    CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end }
+    CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
+    ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
+  QuestieLoader = nil
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
@@ -198,8 +206,8 @@ local function world()
     return t
   end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
-    GetItemIconByID = function() return 1 end, RequestLoadItemDataByID = none,
-    GetItemInfo = function() return unpack({ [1] = "x", [11] = G.sells, [14] = G.bind }, 1, 14) end }
+    GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
+    GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N

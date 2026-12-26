@@ -9,15 +9,16 @@ local earned
 local lines = {}
 local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
-local C = { Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local guided, fresh = {}, 0
+local C = { Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { at = {}, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
-G.load(ns, G.only("UI.lua"))
+G.ns = ns G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
 
@@ -25,13 +26,13 @@ ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
-G.has(G.rows[1].row.text, "MinusButton") G.has(G.rows[2].row.text, "Item1") G.has(G.rows[3].row.text, "PlusButton")
+G.has(G.rows[1].row.text, "list-minus") G.has(G.rows[2].row.text, "Item1") G.has(G.rows[3].row.text, "list-plus")
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
 NextGold_Next() eq(ran, 1, "key does the next step when open")
 SlashCmdList.NEXTGOLD() NextGold_Next() eq(ran, 1, "key only opens the window when closed")
-SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", run = function() end }
+SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
@@ -139,5 +140,12 @@ do
   for _, b in ipairs({ NextGoldFrame.go, cast }) do
     GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
   end
+end
+-- Items have their quality colour, and a modified click links them like anywhere in the game.
+do
+  C.Phases = function() return { { key = "buy", label = "Buy", items = { { id = 3, qty = 1, shop = true } } } } end
+  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") end
+  G.has(G.rows[2].row.text, "<blue>Item3") local before = shops G.shift = true G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(G.linked, "link", "linked") eq(shops, before, "and nothing else") G.shift = nil
+  eq(guided[1], step, "the arrow gets every step") eq(fresh > 0, true, "looks for newer prices when opened")
 end
 print("ui tests passed")

@@ -7,10 +7,30 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 
 ## Now
 
-- **Installed, new:** the ten UX improvements below (79 to 88).
-- **Installed:** recipes worth learning (77) now use only the game, QuestieDB and Auctionator. After `/reload`, open each profession once more, then click Plan.
-- **Left out:** recipes taught by trainers. None of the three sources gives their price before you visit the trainer.
-- **To check in the real game:** a full round of buying, crafting, collecting and posting, the price limits (71), the rescan icon (75), the "Worth learning" row (77), and the look of 79 to 88: the texts at the bottom must not overlap.
+- **Installed, new:** hands-off steps and a more native look (89 to 101). `/reload` is enough.
+- **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House and to open a profession. Paying also keeps its separate confirm click, and spending at a vendor and starting a craft batch stay one click each, by choice.
+- **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
+- **To check in the real game:** nothing of this session has been seen there yet. Most important: the scan and plan at the Auction House (89), the arrow (92, 93), the mailbox (94), one click at a vendor (95), whether "Worth learning" shows recipes, and whether texts at the bottom overlap.
+
+## Hands-off, and more native
+
+Built and tested in simulation only.
+
+| # | Improvement | Before | Status |
+|---|---|---|---|
+| 89 | Opening the Auction House scans when prices are older than Auctionator's own interval (15 minutes by default), plans, opens the window and checks prices | Three clicks: rescan, Plan, open the window | done |
+| 90 | Opening the window, or closing the last unread profession, plans by itself when there is no plan, it is finished, or prices are newer | A click on Plan | done |
+| 91 | Never replace work in progress: goods to post, or materials paid at the Auction House | Not needed while planning was by hand | done |
+| 92 | The map arrow points to the vendor by itself and is removed on arrival. A mark the player made is only replaced by a click | A click marked the vendor | done |
+| 93 | The same arrow to the nearest mailbox, auctioneer and banker, from Questie's lists | Only text: "Go to the Auction House" | done, needs Questie |
+| 94 | The mailbox empties its auction mail by itself, once per visit | A click | done |
+| 95 | One click at a vendor buys all stacks of everything the plan needs there. Every stack is checked against its price limit | One click per stack | done |
+| 96 | Item names in their quality colour | All white | done |
+| 97 | The bars and plus and minus signs of Blizzard's recipe list for the steps | Old quest log signs, no bars | done |
+| 98 | Shift-click links an item in chat, Ctrl-click previews it, by the game's own function | Nothing | done |
+| 99 | The game's window sounds and gold coin | Silent, the word "gold" | done |
+| 100 | Open a profession through the game function instead of the hidden spell button | - | no: the client refuses it from addons (found by SkillUpForever) |
+| 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
 

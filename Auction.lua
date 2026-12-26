@@ -405,5 +405,6 @@ end
 C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
   countListed()
+  ns.Core.Arrive()
   if not (live and live.tiers) then ns.Refresh() end
 end)

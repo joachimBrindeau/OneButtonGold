@@ -338,7 +338,7 @@ eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")
 
 G.fire("MERCHANT_SHOW")
-for _ = 1, 5 do has(text(), "Buy 20 Item2") C.Run() end
+has(text(), "Buy 100 Item2, 5000c") C.Run()
 G.fire("MERCHANT_CLOSED") eq(G.bag[2], 100, "vendor materials")
 has(text(), "Auction House to buy")
 

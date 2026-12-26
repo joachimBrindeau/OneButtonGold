@@ -58,10 +58,8 @@ end
 
 ---------------------------------------------------------------- vendor flips
 flip()
-for i = 1, 5 do
-  has(text(), "Buy 20 Item5, 1000c") C.Run()
-  eq(line().left, 100 - 20 * i, "left to buy") eq(line().toPost, 20 * i, "bought goods are to be posted")
-end
+has(text(), "Buy 100 Item5, 5000c") C.Run() -- one click, five stacks
+eq(line().left, 0, "left to buy") eq(line().toPost, 100, "bought goods are to be posted")
 eq(G.gold, 995000, "paid the vendor price")
 has(text(), "Auction House to post") G.fire("MERCHANT_CLOSED")
 arrive(5)
@@ -79,15 +77,15 @@ flip() -- the vendor is now more than 10% dearer than planned
 G.goods[1].price = 56 G.fire("MERCHANT_UPDATE")
 eq(C.NextStep().run, nil, "a dearer vendor is not offered")
 C.Run() eq(G.gold, 1000000, "nothing spent")
-G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 20 Item5, 1100c")
-line().inputs[1].unit, G.goods[1].price = 10, 11 has(text(), "Buy 20 Item5, 220c") -- exactly 10%
+G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 5500c")
+line().inputs[1].unit, G.goods[1].price = 10, 11 has(text(), "Buy 100 Item5, 1100c") -- exactly 10%
 
 flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
 
 flip() -- goods that leave the bags are not a purchase
-C.Run() G.add(5, -4) eq(line().toPost, 20, "using some changes nothing") eq(line().left, 80, "still to buy")
-G.add(5, 4) eq(line().toPost, 20, "getting them back changes nothing")
+C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
+G.add(5, 4) eq(line().toPost, 100, "getting them back changes nothing")
 
 ---------------------------------------------------------------- posting
 bought() -- not a commodity
@@ -209,7 +207,7 @@ eq(G.tick(), 0, "stops checking") eq(NextGoldDB.sales.Item3, nil, "a mail not ta
 eq(NextGoldCharDB.mail[1], 200, "still awaited")
 
 flip() -- expired goods collected after buying the same item from a vendor
-C.Run() G.fire("MERCHANT_CLOSED")
+G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
 G.inbox = { { kind = "expired", id = 5, n = 4 } }
 G.fire("MAIL_SHOW") C.Run() G.deliver()
 eq(line().toPost, 24, "counted once") eq(line().left, 80, "not taken for a purchase")
@@ -221,7 +219,7 @@ G.inbox, G.looted = { { kind = "letter", id = 4, n = 1 } }, nil G.tick()
 eq(NextGoldDB.sales.Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
 
 ---------------------------------------------------------------- mail collected by hand
-local function inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") return NextGoldCharDB.mail[1] end
+local function inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = NextGoldCharDB.mail[1] G.fire("MAIL_CLOSED") G.tick() G.looted = nil return n end -- leaves before anything is collected
 purchase()
 G.clock = G.clock + 3600 eq(inboxUpdate(), 200, "still in the mailbox: awaited")
 G.inbox, G.hidden = {}, 1 eq(inboxUpdate(), 200, "more mail than shown: awaited")
@@ -388,11 +386,11 @@ flip() G.slow = true C.Run() -- goods arrive in two parts
 eq(line().toPost, 0, "nothing yet") G.add(5, 12) eq(line().left, 88, "part") eq(line().toPost, 12, "part") G.add(5, 8) eq(line().left, 80, "all") eq(line().toPost, 20, "all")
 flip(7) C.Run() G.add(5, 3) eq(line().left, 0, "never negative")
 flip() G.goods = { { id = 9, price = 1, stock = -1 }, { id = 5, price = 50, stock = -1 }, { id = 5, price = 54, stock = -1 } } -- only what is planned, first offer
-has(text(), "Buy 20 Item5, 1000c") C.Run() eq(G.bag[5], 20, "the right goods") eq(G.bag[9], nil, "nothing else")
+has(text(), "Buy 100 Item5, 5000c") C.Run() eq(G.bag[5], 100, "the right goods") eq(G.bag[9], nil, "nothing else")
 
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the same 10% limit
 G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "too dear, and Item3 is ours to craft")
-G.goods[2].price = 55 has(text(), "Buy 20 Item2, 1100c")
+G.goods[2].price = 55 has(text(), "Buy 100 Item2, 5500c")
 
 C = G.start() -- small amounts of one item for a craft and for a flip
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan()
@@ -440,7 +438,7 @@ C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "
 
 flip() C.SetBudget(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetBudget(nil) eq(C.Budget(), 500000, "half by default")
 bought() C.MakePlan() eq(line().left, 0, "enough of these") eq(line().toPost, 100, "goods kept")
-flip() C.Run() C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "the rest") eq(line().toPost, 20, "goods kept")
+flip() G.slow = true C.Run() G.add(5, 20) C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "the rest") eq(line().toPost, 20, "goods kept")
 G.scan = {} C.MakePlan() eq(line().left, 0, "no longer worth buying") eq(line().profit, 0, "no profit promised") eq(line().toPost, 20, "but still to post")
 
 materials() -- goods waiting to be posted are not materials
@@ -565,16 +563,16 @@ flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out
 
 ---------------------------------------------------------------- vendor goods that arrive late
 flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 20 Item5...") eq(C.NextStep().run, nil, "no click")
-G.add(5, 12) has(text(), "Buying 20 Item5...") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buy 20 Item5")
-flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 20 Item5") -- refused
+G.add(5, 12) has(text(), "Buying 20 Item5...") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
+flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
 flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
 flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
 G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
-flip() C.Run() G.slow = true C.Run() C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
-flip() C.Run() eq(C.Phases()[1].items[1].bags, 20, "the row tells what is already bought")
+flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
+flip() G.slow = true C.Run() G.add(5, 20) eq(C.Phases()[1].items[1].bags, 20, "the row tells what is already bought")
 C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
 plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.slow = true NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Buying 20 Item5...", "waits")
-G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 20 Item5")
+G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 100 Item5")
 
 C = G.start() -- materials that arrive are not goods to resell
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan() find(2).left, G.slow = 0, true
@@ -818,7 +816,7 @@ do
 
   world(true) NextGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
-  for _, r in ipairs(rows) do if not r.id and r.row.text:find("PlusButton") then r.row.scripts.OnClick(r.row, "LeftButton") end end
+  for _, r in ipairs(rows) do if not r.id and r.row.text:find("list%-plus") then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local hovered = 0
   for _, r in ipairs(G.rows) do r.row.scripts.OnEnter(r.row) if r.id then hovered = hovered + 1 r.row.scripts.OnClick(r.row, "RightButton") end end
   assert(hovered >= 4, "only " .. hovered .. " rows seen")
@@ -1105,7 +1103,7 @@ C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAY
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
 eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0 of 1", "progress") eq(NextGoldFrame.plan.enabled, false, "no planning") eq(NextGoldFrame.budget.enabled, false, "no typing")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
-eq(#G.rows, 5, "the plan is back") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
+eq(G.rows[1].text, "Nothing to make or resell now", "planned by itself") eq(NextGoldFrame.plan.enabled, true, "planning") eq(NextGoldFrame.budget.enabled, true, "typing")
 G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.plan.enabled, false, "a new profession locks it again")
 
 C = G.start(true)
@@ -1113,7 +1111,7 @@ G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.mar
 G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), false, "stays closed without a plan")
 C.SetBudget(500000) C.MakePlan()
 G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), true, "opens where there is something to do")
-eq(NextGoldFrame.go.text, "Buy 20 Item5, 1000c", "the button names the step")
+eq(NextGoldFrame.go.text, "Buy 100 Item5, 5000c", "the button names the step")
 for _ = 1, 5 do NextGoldFrame.go.scripts.OnClick() end
 G.fire("MERCHANT_CLOSED") eq(NextGoldFrame.go.enabled, false, "nothing to click on the way")
 G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(NextGoldFrame.go.text, "Post 100 Item5 at 1000c", "ready to post")
@@ -1129,7 +1127,7 @@ end
 C = G.start(true) G.learn() -- a throttled lookup is tried again by itself
 plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW")
 G.gold = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.enabled, false, "no gold")
-G.gold = 1000000 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.text, "Buy 20 Item2, 1000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
+G.gold = 1000000 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.text, "Buy 100 Item2, 5000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
 G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(#G.searches, 1, "tried again")
 G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
 -- Item names the game has not loaded yet.
@@ -1233,5 +1231,56 @@ end
 do
   bench() open("Leatherworking") text() C.Run() eq(G.sounds, 1, "once for the batch") eq(G.flashes, 1, "and the icon")
   bench() G.bag[1], G.bag[2] = 2, 1 open("Leatherworking") has(text(), "Craft 1 ") C.Run() eq(G.sounds, 0, "not for one craft")
+end
+-- One click at a vendor buys every stack, and stops as soon as something no longer fits.
+do
+  flip() G.slow = true C.Run() G.goods[1].price = 56 G.add(5, 20) eq(G.gold, 999000, "dearer: no second stack") eq(C.NextStep().run, nil, "not offered")
+  flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED") G.add(5, 20) eq(G.gold, 999000, "gone: no second stack")
+  flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(G.gold, 999000, "another plan needs another click") has(text(), "Buy 80 Item5")
+end
+-- The mailbox empties itself once per visit.
+do
+  C = G.start() G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "letter", id = 6, n = 1 } } G.fire("MAIL_SHOW") eq(G.looted, nil, "not before the mail is there")
+  G.fire("MAIL_INBOX_UPDATE") eq(G.looted, 1, "by itself") G.deliver() eq(G.bag[5], 4, "collected") eq(#G.inbox, 1, "the letter stays")
+  G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_INBOX_UPDATE") eq(G.looted, nil, "once") has(text(), "Collect 1 auction mail")
+end
+-- Opening the Auction House scans old prices, plans and opens the window. Work in progress is left alone.
+do
+  local scan
+  local function ready(old)
+    C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+    scan = { doingFullScan = false, runs = 0, IsAutoscanReady = function() return old end, InitiateScan = function(s) s.doingFullScan = true s.runs = s.runs + 1 end }
+    Auctionator.State.IncrementalScanFrameRef = scan
+  end
+  ready(true) G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame:IsShown(), false, "nothing to show yet") G.second() eq(scan.runs, 1, "scans by itself")
+  G.second() eq(scan.runs, 1, "once") scan.doingFullScan = false G.scanned() eq(#C.Lines(), 1, "plans") eq(NextGoldFrame:IsShown(), true, "opens") eq(NextGoldFrame.go.text ~= "Make a plan", true, "and goes on")
+  local made = NextGoldCharDB.plan G.scanned() G.second() eq(NextGoldCharDB.plan, made, "once per visit")
+  ready(false) G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 0, "prices are recent") eq(#C.Lines(), 1, "plans at once")
+  made = NextGoldCharDB.plan G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() eq(NextGoldCharDB.plan, made, "the same prices, the same plan")
+  scan.IsAutoscanReady = function() return true end made.bought = true G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 0, "not after paying for materials")
+  made.bought = nil C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 0, "not before posting") C.Lines()[1].toPost = 0 G.second() eq(scan.runs, 1, "but after it")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(NextGoldFrame.go.text ~= "Scanning prices...", true, "leaving stops the wait")
+  ready(false) NextGoldFrame:Show() eq(#C.Lines(), 1, "opening the window plans too")
+  C = G.start(true) G.professions = { "Leatherworking" } NextGoldFrame:Show() eq(#C.Lines(), 0, "professions first") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) G.learn() eq(#C.Lines(), 1, "then plans by itself")
+end
+-- The arrow on the map follows the steps by itself, and never replaces a mark of the player.
+do
+  local function questie()
+    local spots = { [1] = { 30, 40 }, [2] = { 50, 50 }, [3] = { 60, 60 }, [4] = { 70, 70 } }
+    local from = { name = function(id) return "Place " .. id end, friendlyToFaction = function() return "H" end, spawns = function(id) return { [10] = { { 95, 95 }, spots[id] } } end }
+    GetLibQuestieDB = function() return { Item = { vendors = function(id) return id == 2 and { 1 } or nil end }, Npc = from, Object = from,
+      Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end } } end
+    local folk = {} QuestieLoader = { ImportModule = function(_, name) eq(name, "Townsfolk", "Questie's list") return folk end }
+    return function() folk.townsfolk, folk.factionSpecificTownsfolk = { Auctioneer = { 3 }, Banker = { 4 } }, { Horde = { Mailbox = { 2 } }, Alliance = {} } end
+  end
+  local function at() G.fire("PLAYER_MONEY") return G.pin and G.pin.x end
+  C = G.start(true) local started = questie() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  eq(at(), nil, "not before the window is open") NextGoldFrame:Show() eq(at(), 0.3, "the vendor, at the nearest of his spots") eq(G.tracked, true, "with an arrow") eq(said("is marked"), false, "without a word")
+  G.pin = nil eq(at(), nil, "removed by the player: stays away") C.Run() eq(at(), 0.3, "a click brings it back")
+  G.bag[2] = 100 eq(at(), nil, "done there, and Questie is still starting") started() eq(at(), 0.6, "the auctioneer")
+  G.bag[1], G.bank[1] = 0, 200 eq(at(), 0.7, "the bank") G.bank[1], NextGoldCharDB.mail[1] = 0, 200 eq(at(), 0.5, "the mailbox")
+  NextGoldFrame:Hide() NextGoldCharDB.mail[1] = nil eq(at(), 0.6, "goes on with the window closed")
+  G.pin = { map = 11, x = 0.1, y = 0.1 } NextGoldCharDB.mail[1] = 200 eq(at(), 0.1, "a mark of the player stays") C.Run() eq(at(), 0.5, "until a click")
+  C = G.login(true) eq(at(), 0.5, "a reload knows its own mark") NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(at(), nil, "and removes it")
 end
 print("step tests passed")

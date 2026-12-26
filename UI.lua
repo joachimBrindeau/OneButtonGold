@@ -56,6 +56,7 @@ end
 
 local function clicked(row, button)
   local d = row.data
+  if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
   if d.phase then
     open[d.phase] = not open[d.phase]
     if auto == d.phase then auto = nil end
@@ -102,6 +103,9 @@ end
 local function build(row)
   row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   row.note:SetPoint("RIGHT", -6, 0)
+  row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
+  row.bar:SetAllPoints()
+  row.bar:SetAtlas("common-button-list-collapseExpand")
   local label = row:GetFontString()
   label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
   label:SetJustifyH("LEFT")
@@ -116,13 +120,15 @@ end
 -- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
   local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
-    or open[d.phase] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up"
+  local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
-  row:SetText(("|T%s:16|t %s"):format(icon, d.text))
+  row:SetText((icon and ("|T%s:16|t "):format(icon) or CreateAtlasMarkup(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", 16, 16) .. " ")
+    .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
   row:GetFontString():SetPoint("LEFT", d.id and 20 or 4, 0)
   row.note:SetText(d.note or "")
+  row.bar:SetShown(d.phase ~= nil)
 end
 
 local function noteOf(phase, i)
@@ -204,10 +210,15 @@ local function offerSpell(step)
 end
 
 function UI.Refresh()
-  if not frame or not frame:IsShown() then return end
+  if not frame then return end
+  if not frame:IsShown() then -- the arrow still leads from place to place
+    if ns.char.marked and not ns.at.ah then C.Guide(C.NextStep()) end
+    return
+  end
   local step = C.NextStep()
   local locked = step.professions
   offerSpell(step)
+  C.Guide(step)
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
@@ -273,7 +284,7 @@ local function createBudget()
   frame.budget:SetMaxLetters(6)
   frame.budget:SetScript("OnEnterPressed", makePlan)
   frame.budget:SetScript("OnEscapePressed", function(box) box:ClearFocus() UI.Refresh() end)
-  text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText("gold")
+  text("GameFontHighlight", "LEFT", frame.budget, "RIGHT", 4, 0):SetText(CreateAtlasMarkup("coin-gold", 14, 14))
   frame.plan = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.plan:SetSize(60, 22)
   frame.plan:SetPoint("TOPRIGHT", -12, -31)
@@ -371,17 +382,18 @@ function UI.Create()
   createList()
   createFooter()
   createHover()
-  frame:SetScript("OnShow", UI.Refresh)
-  frame:SetScript("OnHide", function() offerSpell() leaveRow() end)
+  frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() end)
+  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) offerSpell() leaveRow() end)
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
 ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
+ns.On("TRADE_SKILL_CLOSE", function() if frame:IsShown() then C.Fresh() end end) -- the first plan, once all professions are read
 
 local function somethingToDo()
   local step = C.NextStep()
-  return #ns.Lines() > 0 and step.phase ~= "plan" and step.run and not step.away
+  return #ns.Lines() > 0 and step.here and (step.run or ns.at.ah) -- there, also while it checks prices
 end
 
 -- Beside Blizzard's window. Opens by itself only when a plan has something to do there.

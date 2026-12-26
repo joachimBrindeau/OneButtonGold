@@ -1,8 +1,8 @@
--- Where vendors stand and which items teach recipes, from QuestieDB when it is installed.
+-- Where vendors, mailboxes, auctioneers and bankers are, and which items teach recipes, from QuestieDB when it is installed.
 local _, ns = ...
 
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
-local places = {} -- item -> { { name, map, x, y, world } }
+local places = {} -- item, or the name of a service -> { { name, map, x, y, world } }
 
 -- QuestieDB keeps these tables as text. They hold data only, so they run without access to anything.
 local function decode(text)
@@ -22,16 +22,25 @@ local function library()
   return quests
 end
 
-local function vendorsOf(id)
+-- Questie's own lists for its map icons. Nil until Questie has started, or without it.
+local function service(name)
+  local folk = QuestieLoader and QuestieLoader:ImportModule("Townsfolk")
+  if name ~= "Mailbox" then return folk and folk.townsfolk and folk.townsfolk[name] end
+  return folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")].Mailbox
+end
+
+local function spotsOf(ids, isObject)
   local out, side = {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
-  for _, npc in ipairs(quests.Item.vendors(id) or {}) do
-    if (quests.Npc.friendlyToFaction(npc) or ""):find(side) then
-      for area, spots in pairs(quests.Npc.spawns(npc) or {}) do
-        local map, spot = zones[1][area] or zones[2][area], spots[1]
-        if map and map > 0 and spot and spot[1] >= 0 then -- inside a dungeon there is no spot on a map
+  local from = isObject and quests.Object or quests.Npc
+  for _, who in ipairs(ids) do
+    if isObject or (from.friendlyToFaction(who) or ""):find(side) then
+      for area, spots in pairs(from.spawns(who) or {}) do
+        local map = zones[1][area] or zones[2][area]
+        for _, spot in ipairs(map and map > 0 and spots or {}) do
           local x, y = spot[1] / 100, spot[2] / 100
-          local continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y))
-          if at then out[#out + 1] = { name = quests.Npc.name(npc), map = map, x = x, y = y, continent = continent, at = at } end
+          local continent, at
+          if x >= 0 then continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end -- below 0: inside a dungeon
+          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at } end
         end
       end
     end
@@ -39,11 +48,15 @@ local function vendorsOf(id)
   return out
 end
 
--- All friendly vendors of an item that stand on a map.
+-- All friendly vendors of an item, or places of a service, that stand on a map.
 function ns.Vendors(id)
   if not library() then return {} end
   if not places[id] then
-    local ok, found = pcall(vendorsOf, id)
+    local ok, found = pcall(function()
+      local ids = type(id) == "number" and (quests.Item.vendors(id) or {}) or service(id)
+      return ids and spotsOf(ids, id == "Mailbox")
+    end)
+    if ok and not found then return {} end -- Questie is still starting
     places[id] = ok and found or {}
   end
   return places[id]
@@ -79,8 +92,8 @@ function ns.FindRecipeItems(recipes)
   return searching
 end
 
--- The nearest vendor of an item on this continent. Nil when unknown.
-function ns.NearestVendor(id)
+-- The nearest vendor of an item, or "Mailbox", "Auctioneer" or "Banker", on this continent. Nil when unknown.
+function ns.Nearest(id)
   local x, y, _, continent = UnitPosition("player") -- nil inside a dungeon
   if not x then return end
   local best, least

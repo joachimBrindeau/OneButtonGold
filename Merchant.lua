@@ -6,6 +6,7 @@ ns.Merchant = M
 local ANSWER = 10 -- seconds the goods get to reach the bags
 local buying -- when we last ordered, until the goods arrive
 local ordered -- what that was, for the button
+local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
 local function eachItem(fn)
   for i = 1, GetMerchantNumItems() do
@@ -45,9 +46,16 @@ local function buy(slot, id, want, unit, resale)
       line.unitCost = math.max(line.unitCost, unit)
     end
     net = 0
+    if not buying then M.Continue() end
   end)
   BuyMerchantItem(slot, want)
   C_Timer.NewTicker(ANSWER, ns.Refresh, 1) -- a refused purchase brings no event
+end
+
+-- One click buys all that is needed here, a stack at a time. Each one is checked against its price limit again.
+function M.Continue()
+  local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
+  if step and step.run then step.run() else going = nil end
 end
 
 function M.Step()
@@ -63,10 +71,13 @@ function M.Step()
     local l = ns.Line(id)
     if l and l.kind == "vendor" and l.left > 0 then want, limit, line = l.left, l.inputs[1].unit * slippage, l end
     if stock then want = math.min(want, stock) end
-    want = math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1), math.floor(GetMoney() / unit))
+    want = math.min(want, math.floor(GetMoney() / unit))
     if want > 0 and unit <= limit then
       best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
-        function() buy(slot, id, want, unit, line) end)
+        function()
+          going = ns.char.plan
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, line)
+        end)
     end
   end)
   return best
@@ -74,4 +85,4 @@ end
 
 ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)
 ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scan() ns.Refresh() end end)
-ns.On("MERCHANT_CLOSED", function() ns.Closed("merchant") end)
+ns.On("MERCHANT_CLOSED", function() going = nil ns.Closed("merchant") end)

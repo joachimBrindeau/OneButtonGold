@@ -4,6 +4,7 @@ local M = {}
 ns.Mail = M
 
 local collecting -- while we empty the inbox: { done, total }, in mails
+local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
 
 -- The text around the item name.
 local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
@@ -146,6 +147,12 @@ local function reconcile()
 end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
-ns.On("MAIL_SHOW", function() ns.Watch(nil) ns.Opened("mail", MailFrame) end)
-ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then learnCosts() reconcile() ns.Refresh() end end)
+ns.On("MAIL_SHOW", function() arrived = true ns.Watch(nil) ns.Opened("mail", MailFrame) end)
+ns.On("MAIL_INBOX_UPDATE", function()
+  if not ns.at.mail then return end
+  learnCosts()
+  reconcile()
+  if arrived and not collecting and nextMail() then arrived = nil M.Collect() end
+  ns.Refresh()
+end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)

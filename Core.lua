@@ -22,6 +22,7 @@ end
 
 local tries = 0 -- how often we waited for the game to load items, which it does after it starts
 local scanning -- or Auctionator is still reading the prices
+local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
 
 -- Auctionator's scan, which exists once the Auction House was open.
 local function scanner() return Auctionator.State.IncrementalScanFrameRef end
@@ -36,6 +37,31 @@ end
 function C.Stale()
   local at, age = ns.char.plan and ns.char.plan.at, ns.Sources.ScanAge()
   return at and age and not C.Scanning() and time() - age > at or false
+end
+
+-- Work in progress, which a new plan must not replace: goods to post, or materials paid at the Auction House.
+local function busy()
+  for _, l in ipairs(ns.Lines()) do
+    if l.toPost > 0 and not l.held or l.left > 0 and ns.char.plan.bought then return true end
+  end
+end
+
+local function finished()
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return false end end
+  return true
+end
+
+-- Plans by itself when there is no plan, when all of it is done, or when prices are newer than an idle one.
+function C.Fresh()
+  if not scanning and not busy() and (finished() or C.Stale()) then C.MakePlan() else ns.Refresh() end
+end
+
+-- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
+function C.Arrive()
+  if arrived ~= "new" or not scanner() or scanning or busy() then return end
+  arrived = "planning"
+  if scanner():IsAutoscanReady() then C.Scan() end
+  if C.Scanning() then C.MakePlan() else C.Fresh() end
 end
 
 function C.MakePlan()
@@ -84,11 +110,13 @@ function C.MakePlan()
       or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Plan again in a moment" } }
       or whyEmpty(opps, price)
   end
+  if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()
 end
 
 Auctionator.API.v1.RegisterForDBUpdate("NextGold", function() if scanning then C.MakePlan() else ns.Refresh() end end)
-ns.On("AUCTION_HOUSE_CLOSED", function() scanning = nil ns.Refresh() end) -- Auctionator says that its scan failed
+ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
+ns.On("AUCTION_HOUSE_CLOSED", function() scanning, arrived = nil, nil ns.Refresh() end) -- Auctionator says that its scan failed
 
 function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
@@ -105,18 +133,52 @@ end
 
 ---------------------------------------------------------------- next step
 
--- Marks the nearest vendor of an item on the map. Nil when there is none to mark.
-local function pin(near)
-  if not near or not C_Map.CanSetUserWaypointOnMap(near.map) then return end
-  return function()
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
-    C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-    ns.Say(("%s is marked on your map."):format(near.name))
-  end
+local function mark(near)
+  C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
+  C_SuperTrack.SetSuperTrackedUserWaypoint(true)
 end
+local function canMark(near) return near and C_Map.CanSetUserWaypointOnMap(near.map) end
+
+-- Our own mark is saved, to tell it from one the player made: that one is only replaced by a click.
+local function same(a, b)
+  if not a or not b then return a == b end
+  return a.map == b.map and math.abs(a.x - b.x) < 0.001 and math.abs(a.y - b.y) < 0.001
+end
+local function current()
+  local p = C_Map.GetUserWaypoint()
+  return p and { map = p.uiMapID, x = p.position.x, y = p.position.y }
+end
+
+-- Points the way to the next step by itself, and removes our mark when we are there.
+function C.Guide(step)
+  local near, ours = step.near, ns.char.marked
+  if same(near, ours) then return end
+  local now = current()
+  if now and not same(now, ours) then return end
+  ns.char.marked = near and { map = near.map, x = near.x, y = near.y } or nil
+  if near then mark(near) elseif now then C_Map.ClearUserWaypoint() end
+end
+
+-- A step elsewhere, with the place to go to when it is known. A click marks it again.
+local function go(phase, text, near)
+  local step = ns.Step(phase, text)
+  if canMark(near) then
+    step.near = near
+    step.run = function()
+      ns.char.marked = { map = near.map, x = near.x, y = near.y }
+      mark(near)
+      ns.Say(("%s is marked on your map."):format(near.name))
+    end
+  end
+  return step
+end
+
 function C.PinLesson(learn)
-  local run = learn.from == "vendor" and pin(ns.NearestVendor(learn.item))
-  if run then run() end
+  local near = learn.from == "vendor" and ns.Nearest(learn.item)
+  if not canMark(near) then return end
+  ns.char.marked = nil -- chosen by the player, so it stays
+  mark(near)
+  ns.Say(("%s is marked on your map."):format(near.name))
 end
 
 -- The window lets the player cast the spell: addon code may not open a profession.
@@ -129,16 +191,13 @@ local function directions()
   local function buy(id, qty)
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
-    local near = not (seen and seen.stock) and ns.NearestVendor(id)
-    local step = ns.Step("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"))
-    step.run = pin(near)
-    step.away = step.run and true
-    return step
+    local near = not (seen and seen.stock) and ns.Nearest(id)
+    return go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
   end
-  if next(ns.char.mail) then return ns.Step("collect", "Collect your purchases at a mailbox") end
+  if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
-    if n > 0 then return ns.Step(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id))) end
+    if n > 0 then return go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
@@ -151,9 +210,9 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "vendor" and line.left > 0 then return buy(line.output, line.left) end
   end
-  if ah then return ns.Step("ah", "Go to the Auction House to buy") end
+  if ah then return go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
   for _, line in ipairs(ns.Lines()) do
-    if line.toPost > 0 and not line.held then return ns.Step("post", "Go to the Auction House to post") end
+    if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
   end
 end
 
@@ -168,12 +227,12 @@ function C.NextStep()
   end
   P.Parts(ns.Lines(), ns.Incoming)
   if scanning then return ns.Step("plan", "Scanning prices...") end
-  return (at.mail and ns.Mail.Step())
+  local here = (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
-    or directions()
-    or ns.Step("plan", "Make a plan", C.MakePlan)
+  if here then here.here = true return here end
+  return directions() or ns.Step("plan", "Make a plan", C.MakePlan)
 end
 
 function C.Run()
@@ -183,6 +242,7 @@ function C.Run()
 end
 
 ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
+ns.On("ZONE_CHANGED_NEW_AREA", ns.Refresh) -- another vendor may be nearer now
 
 -- The rows of the window, one for each place to buy. qty is what is left to do, done what is behind us.
 -- Items to buy also tell what is already in the bags and in the mail.
