@@ -10,7 +10,7 @@ P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the lim
 P.MAX_SHARE = 0.34 -- most of the budget one product may use
 P.MAX_LINES = 12
 P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
-P.MIN_OF_BEST = 0.10 -- but never more than this part of the best one, or a big budget would empty the plan
+P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big budget would empty the plan
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
