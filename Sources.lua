@@ -60,8 +60,7 @@ end
 
 function S.OpenProfession()
   local T = C_TradeSkillUI
-  if not T.IsTradeSkillReady() or T.IsTradeSkillLinked() or T.IsTradeSkillGuild() then return end
-  if T.IsNPCCrafting and T.IsNPCCrafting() then return end
+  if not T.IsTradeSkillReady() or T.IsTradeSkillLinked() or T.IsTradeSkillGuild() or T.IsNPCCrafting() then return end
   local info = T.GetBaseProfessionInfo()
   return info and info.professionName
 end
@@ -75,16 +74,24 @@ function S.OpeningSpell(prof)
   return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
 end
 
+local function professionRanks(...)
+  local ranks = {}
+  for i = 1, select("#", ...) do
+    local index = select(i, ...) -- nil for an empty slot
+    if index then
+      local prof, _, rank = GetProfessionInfo(index)
+      ranks[prof] = rank
+    end
+  end
+  return ranks
+end
+
 -- The crafting professions of this character. read: was open once, so its recipes are known.
 function S.Professions()
-  local has, out, read = {}, {}, ns.char.read
-  for i = 1, select("#", GetProfessions()) do
-    local index = select(i, GetProfessions()) -- nil for an empty slot
-    if index then has[GetProfessionInfo(index) or ""] = true end
-  end
+  local ranks, out, read = professionRanks(GetProfessions()), {}, ns.char.read
   for _, spell in ipairs(CRAFTS) do
     local prof = C_Spell.GetSpellName(spell)
-    if prof and has[prof] then
+    if prof and ranks[prof] then
       local opens = S.OpeningSpell(prof)
       -- Its window may go by the name of its spell. Nothing works before all are read, so accept both.
       out[#out + 1] = { name = prof, spell = opens, read = read[prof] or read[opens] or false }
@@ -116,7 +123,7 @@ end
 function S.MissingTools(recipe)
   local out, r = {}, ns.char.recipes[recipe]
   for _, name in ipairs(r and r.tools or {}) do
-    if C_Item.GetItemCount(name) == 0 then
+    if ns.Bags(name) == 0 then
       local id, busy = ns.VendorItem(name)
       if busy then S.loading = true end
       out[#out + 1] = { name = name, id = id, busy = busy }
@@ -239,15 +246,9 @@ function S.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKno
 -- Recipes this character has the skill for but does not know: listed by the game, their items and vendors by QuestieDB.
 -- Like Opportunities(), each with learn = { recipe, item, cost, from, about }. about: the cost is an estimate.
 function S.Learnable()
-  local out, ranks = {}, {}
+  local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
-  for i = 1, select("#", GetProfessions()) do
-    local index = select(i, GetProfessions())
-    if index then
-      local prof, _, rank = GetProfessionInfo(index)
-      ranks[prof] = rank
-    end
-  end
+  local ranks = professionRanks(GetProfessions())
   for id, r in pairs(ns.char.lessons) do
     local best
     for _, item in ipairs(not S.Knows(id) and S.Price(r.output) and S.Sellable(r.output) and r.items or {}) do
