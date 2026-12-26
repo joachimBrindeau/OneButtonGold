@@ -4,7 +4,7 @@ local C = ns.Core
 local UI = {}
 ns.UI = UI
 
-local frame, open = nil, {}
+local frame, open = nil, { changes = true }
 local current, auto -- the phase of the step, and the same when we opened its row: the player's own rows stay as they are
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
@@ -134,6 +134,7 @@ end
 
 local function noteOf(phase, i)
   if i.never then return "" end
+  if i.why then return i.why end
   if i.learn then return "+" .. ns.Money(i.learn.gain - i.learn.cost) end
   if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode("On hold") end
   local done = i.done or i.bags and i.bags + i.mail
@@ -212,6 +213,14 @@ local function offerSpell(step)
   end
 end
 
+-- Coppers say nothing in a sum of gold.
+local function rounded(copper) return ns.Money(copper >= 10000 and math.floor(copper / 100 + 0.5) * 100 or copper) end
+
+local function planText(plan)
+  if not plan or plan.profit <= 0 then return "" end
+  return ("Spend %s, expect +%s"):format(rounded(plan.spend), rounded(plan.profit))
+end
+
 function UI.Refresh()
   if not frame then return end
   if not frame:IsShown() then -- the arrow still leads from place to place
@@ -227,12 +236,13 @@ function UI.Refresh()
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.go:SetText(step.text)
+  frame.about:SetText(step.about or "")
   frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
   frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done."
-    or plan and plan.profit > 0 and ("Plan: spend %s%s, expect +%s"):format(ns.Money(plan.spend),
-      plan.budget and " of " .. ns.Money(plan.budget) or "", ns.Money(plan.profit)) or plan and "New plan" or "")
+    or planText(plan))
+  frame.reset:SetShown(not locked and #ns.Lines() > 0)
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
   frame.age:SetText((locked or scanning) and "" or ageText(ns.Sources.ScanAge()))
   frame.rescan:SetShown(not locked and not scanning)
@@ -263,7 +273,7 @@ local function createWindow()
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
   ButtonFrameTemplate_HideButtonBar(frame)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 82)
   frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
   frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
   frame.grip:Init(frame, 338, 240) -- the smallest size
@@ -302,13 +312,13 @@ local function createHover()
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
--- One tooltip for all buttons: what it is, and what a click does now. about: more to say, or nil.
+-- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, or nil.
 local function explain(button, title, hint, about)
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(title)
-    if about then GameTooltip_AddNormalLine(GameTooltip, about) end
+    if about then GameTooltip_AddNormalLine(GameTooltip, about()) end
     GameTooltip_AddInstructionLine(GameTooltip, hint())
     GameTooltip:Show()
   end)
@@ -322,17 +332,31 @@ end
 
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
+  frame.about = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
+  frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
+  frame.about:SetJustifyH("LEFT")
+  frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
   frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
-  frame.gain:SetPoint("BOTTOMRIGHT", -14, 46)
+  frame.gain:SetPoint("BOTTOMRIGHT", -34, 46)
   frame.gain:SetHeight(16)
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
   frame.gain:SetText(" ") -- creates its label
   frame.gain:GetFontString():SetPoint("LEFT")
   frame.gain:SetScript("OnClick", C.AskPlan)
-  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end,
-    "It only spends what should sell again: few of each product at first, more once your own sales prove it.")
+  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end, function()
+    local budget = ns.char.plan and ns.char.plan.budget
+    return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
+      .. "It only spends what should sell again: few of each product at first, more once your own sales prove it."
+  end)
+  frame.reset = CreateFrame("Button", nil, frame)
+  frame.reset:SetSize(16, 16)
+  frame.reset:SetPoint("BOTTOMRIGHT", -14, 46)
+  frame.reset:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent")
+  frame.reset:SetHighlightTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", "ADD")
+  frame.reset:SetScript("OnClick", C.Reset)
+  explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = CreateFrame("Button", nil, frame)
   frame.rescan:SetSize(16, 16)

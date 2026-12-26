@@ -41,7 +41,8 @@ G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's windo
 
 -- The line of the plan makes another one.
 local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "what should sell again")
-ns.char.plan.budget = 1000 ns.UI.Refresh() eq(gain.text, "Plan: spend 300c of 1000c, expect +500c", "how much of the amount it uses") ns.char.plan.budget = nil
+ns.char.plan.budget = 1000 gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
+ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c, expect +500c", "no coppers in a sum of gold") ns.char.plan.spend = 300
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -123,7 +124,7 @@ do
   local kept, had = ns.char.plan, lines lines = {} ns.char.plan = { profit = 0, spend = 0, why = { { "Not enough profit", 7 } } }
   C.Phases = function() return { { key = "a", label = "A", items = {} } } end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
-  lines = had ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Plan: spend 300c, expect +500c", "cost and gain")
+  lines = had ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c, expect +500c", "cost and gain")
   -- Goods on hold are red, and only among what is to be posted.
   local sold = { id = 1, qty = 4, line = { held = true, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end

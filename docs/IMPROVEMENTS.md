@@ -12,7 +12,8 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
-- **Installed, new:** the window says when it is loading, plans appear sooner (112), and the plan line shows how much of your amount it uses (113).
+- **Installed, new:** clearer price checks for buying and selling (114 to 117), and a red circle to drop the plan (118).
+- **Installed, new:** the window says when it is loading, plans appear sooner (112), and its tooltip tells why it can use less than your amount (113, 119).
 - **Installed, new:** the main button shows how far Auctionator's scan is, and waits for it (110).
 - **Installed, new:** the window can be resized by its bottom right corner (109).
 - **Installed, new:** the amount to invest is asked only when making a plan (108).
@@ -49,6 +50,12 @@ Built and tested in simulation only.
 | 111 | One way to do each thing: one scan state, one tooltip for all buttons, one way to mark the map, one right-click menu, one wording ("leave it out") | Separate copies | done for the window and the steps |
 | 112 | Right after "Make a plan" the window says "Loading your items..." and the button "Making your plan...". The plan appears as soon as its items are loaded, checked four times a second instead of once. "Worth learning" follows on its own | An empty window | done. The wait was also for the recipes worth learning, which the plan does not need |
 | 113 | The plan line shows how much of your amount it uses, and its tooltip says why it can be less | Forcing the whole amount into the plan | done. Each product is held to about 2% of what is listed until own sales prove demand. Replay with 10g, his recipes and empty bags: 5.17g spent, +4.21g. At 4% it would be 9.45g and +7.28g, at 10% 9.99g and +9.83g, if all of it sold, which nothing proves yet |
+| 114 | Gear is looked up with the search that Blizzard's sell window uses | The search for other goods | done. On 26 December "I could not check the price" came up three times in his game, each time for gear. That this search cures it is not seen in the game yet |
+| 115 | One line above the main button says what it does and why: "Does it still sell for enough?", "Cheapest now: 5s. You earn 1s each", "90c each now, your limit is 1s" | Only an item name | done |
+| 116 | What the price check changes is listed in the window under "Changed by the price check", with the reason | Only in the chat | done |
+| 117 | A check starts as soon as the game accepts the next request, and an empty answer is asked once more | Looking again once a second, and trusting an empty answer | done |
+| 118 | A red barred circle drops the plan. Goods ready to post stay, and prices already paid are remembered | Only replacing it | done, one click |
+| 119 | The plan line is short: "Spend 4g 1s, expect +3g". The amount you invest is in its tooltip | All in one line | done, changes 113 |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

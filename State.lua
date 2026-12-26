@@ -16,7 +16,8 @@ end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
-function ns.Step(phase, text, run) return { phase = phase, text = text, run = run } end
+-- about: one short line on what happens and why, shown above the button.
+function ns.Step(phase, text, run, about) return { phase = phase, text = text, run = run, about = about } end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- The line that sells an item. Not the one that makes it as a part: parts are never posted.
 function ns.Line(id)

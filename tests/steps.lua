@@ -1186,6 +1186,22 @@ do
   C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(NextGoldFrame.go.text, "Making your plan...", "the button too") eq(NextGoldFrame.go.enabled, false, "waits")
   G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
 end
+-- The red circle drops the plan, but never goods that are paid for.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldFrame:Show()
+  eq(NextGoldFrame.reset.shown, true, "with a plan") NextGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(NextGoldFrame.reset.shown, false, "nothing to drop") eq(NextGoldFrame.gain.text, "", "no sums") eq(text(), "Make a plan", "ready for another")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
+  C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
+end
+-- Every price check says what it is for and what it found.
+do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.fire("AUCTION_HOUSE_SHOW")
+  eq(C.NextStep().about, "Does it still sell for enough?", "the product") G.results(3) eq(C.NextStep().about, "Are enough on sale at a good price?", "the material")
+  G.throttled = true C.MakePlan() text() local asked = #G.searches G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.Core.NextStep() eq(#G.searches, asked + 1, "asks when the game is ready")
+  G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(text():find("Item3"), nil, "once")
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
+  G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too") G.results(3) has(C.NextStep().about, "Cheapest now: ") has(C.NextStep().about, "You earn ")
+end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
   local items, side

@@ -8,6 +8,7 @@ local live -- current lookup: { id, phase, sent }, then its answer: { tiers, com
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
+local blocked -- a lookup could not be asked yet: the game says when it can
 local checkingSince -- when we started to wait for the price of a product
 local posting -- when we last asked to post, until the goods leave the bags
 local posted -- what that was, for the button
@@ -34,16 +35,21 @@ end
 ---------------------------------------------------------------- lookup
 
 -- Nil when live.tiers has the listings of this item, otherwise the step to show until it does.
-local function lookup(phase, key)
-  local id = key.itemID
+local function lookup(phase, id, about)
   local asked = live and live.id == id and live.phase == phase and time() - live.sent < 30
   if asked and live.tiers then return end
-  -- When throttled, or while the item is being loaded, the ticker retries.
-  if not asked and C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key) then
-    live = { id = id, phase = phase, sent = time() }
-    C_AuctionHouse.SendSearchQuery(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+  if not asked then
+    local key = C_AuctionHouse.MakeItemKey(id)
+    local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
+    blocked = not info
+    if info then
+      live = { id = id, phase = phase, sent = time() }
+      -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
+      local search = info.isEquipment and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
+      search(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+    end
   end
-  return ns.Step(phase, "Checking " .. ns.Name(id) .. "...")
+  return ns.Step(phase, "Checking " .. ns.Name(id) .. "...", nil, about)
 end
 
 ---------------------------------------------------------------- posting
@@ -88,7 +94,7 @@ local function post(line, loc, qty, unit)
 end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
--- Nil when that would lose money, with the price we would have to match.
+-- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
 local function matchPrice(line, qty)
   local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
   for _, t in ipairs(live.tiers) do
@@ -99,7 +105,7 @@ local function matchPrice(line, qty)
   if below >= 0.05 * math.max(qty, listed) then return nil, cheapest end
   -- Do not follow a lone absurd listing.
   local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
-  if unit >= floor then return unit end
+  if unit >= floor then return unit, cheapest end
   return nil, unit
 end
 
@@ -109,12 +115,14 @@ local function postStep()
     local loc = line.toPost > 0 and not line.held and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if qty > 0 then
-      local checking = lookup("post", C_AuctionHouse.GetItemKeyFromItem(loc))
+      local checking = lookup("post", line.output, "Looking up what others ask for it now")
       if checking then return checking end
       local unit, low = matchPrice(line, line.toPost)
       if unit then
         return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
-          function() post(line, loc, qty, unit) end)
+          function() post(line, loc, qty, unit) end,
+          (low and "Cheapest now: " .. ns.Money(low) or "None on sale now") .. (". You earn %s each"):format(
+            ns.Money(unit * (1 - ns.Planner.AH_CUT) - line.unitCost)))
       end
       line.held = true
       ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
@@ -134,7 +142,7 @@ local function purchaseStep()
     function()
       ns.Pay(purchase.id, purchase.total / purchase.qty)
       C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
-    end)
+    end, "Final price. Your limit is " .. ns.Money(purchase.limit))
 end
 
 local function shortages()
@@ -177,16 +185,24 @@ local function offer(s)
   return limit, qty, total
 end
 
+-- Something the check changed in the plan: in the list of the window, and in the chat.
+local function changed(id, note, text)
+  local plan = ns.char.plan
+  plan.changes = plan.changes or {}
+  table.insert(plan.changes, { id = id, qty = 0, why = note })
+  ns.Say(ns.Name(id) .. text)
+end
+
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
-  local why = " is no longer cheap enough, so I shrank the plan."
+  local note, why = "Too expensive", " is no longer cheap enough, so I shrank the plan."
   if not live.commodity then
     ns.db.single[s.id] = true
-    why = " is sold one by one, which I cannot buy, so I shrank the plan."
+    note, why = "Not sold in bulk", " is sold one by one, which I cannot buy, so I shrank the plan."
   elseif qty > 0 then
-    why = (": only %d are cheap enough, so I shrank the plan."):format(qty)
+    note, why = ("Only %d cheap enough"):format(qty), (": only %d are cheap enough, so I shrank the plan."):format(qty)
   end
-  ns.Say(ns.Name(s.id) .. why)
+  changed(s.id, note, why)
   ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
 end
 
@@ -228,7 +244,7 @@ local function checkStep()
   local P = ns.Planner
   for _, l in ipairs(ns.Lines()) do
     if uncheckedProduct(l) then
-      local checking = lookup("ah", C_AuctionHouse.MakeItemKey(l.output))
+      local checking = lookup("ah", l.output, "Does it still sell for enough?")
       checkingSince = checkingSince or time()
       if checking and time() - checkingSince < ANSWER then return progress(checking, l.output) end
       checked[l], checkingSince = true, nil
@@ -237,7 +253,7 @@ local function checkStep()
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or price * (1 - P.AH_CUT) < l.unitCost * P.SLIPPAGE then
         l.left = 0
-        ns.Say(ns.Name(l.output) .. " now sells for too little, so I took it off the plan.")
+        changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
       else
         l.price = math.min(l.price, price) -- sells for less: its materials may cost less too
       end
@@ -247,7 +263,7 @@ local function checkStep()
   for i = #short, 1, -1 do -- the first one last: we buy it next, from the same listings
     local s = short[i]
     if not checked[s.id] then
-      local checking = lookup("ah", C_AuctionHouse.MakeItemKey(s.id))
+      local checking = lookup("ah", s.id, "Are enough on sale at a good price?")
       if checking then return progress(checking, s.id) end
       checked[s.id] = true
       local _, qty = offer(s)
@@ -265,7 +281,7 @@ local function buyStep()
   if checking then return checking end
   local s = shortages()[1] -- the check may have shrunk the plan
   if not s then return end
-  checking = lookup("ah", C_AuctionHouse.MakeItemKey(s.id))
+  checking = lookup("ah", s.id, "Looking up its price again before you buy")
   if checking then return checking end
   local limit, qty, total = offer(s)
   if qty == 0 then
@@ -278,7 +294,7 @@ local function buyStep()
   return ns.Step("ah", ("Buy %d %s, %s"):format(qty, ns.Name(s.id), ns.Money(total)), function()
     C_AuctionHouse.StartCommoditiesPurchase(s.id, qty)
     live, purchase = nil, { id = s.id, qty = qty, limit = limit * qty, sent = time() }
-  end)
+  end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
 end
 
 function A.Step()
@@ -315,8 +331,26 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
   ns.Closed("ah")
 end)
 
+-- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
+local repeated -- the item we asked for twice
+local function empty(has, full, quantity)
+  if has and (full or quantity > 0) or repeated == live.id then
+    repeated = nil
+    return false
+  end
+  repeated, live = live.id, nil
+  ns.Refresh()
+  return true
+end
+
+local function unblocked() if blocked then ns.Refresh() end end
+ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", unblocked)
+ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
+
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   if not live or live.id ~= id then return end
+  if empty(C_AuctionHouse.HasSearchResults(C_AuctionHouse.MakeItemKey(id)), C_AuctionHouse.HasFullCommoditySearchResults(id),
+    C_AuctionHouse.GetCommoditySearchResultsQuantity(id)) then return end
   live.tiers = {}
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
@@ -328,6 +362,8 @@ end)
 
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   if not live or live.id ~= key.itemID then return end
+  if empty(C_AuctionHouse.HasSearchResults(key), C_AuctionHouse.HasFullItemSearchResults(key),
+    C_AuctionHouse.GetItemSearchResultsQuantity(key)) then return end
   live.tiers = {}
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)

@@ -342,8 +342,11 @@ local function auctionHouse()
     G.add(l.id, -n)
   end
   C_AuctionHouse = { IsThrottledMessageSystemReady = function() return not G.throttled end, MakeItemKey = function(id) return { itemID = id } end,
-    GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function() return not G.loading and {} or nil end,
-    SendSearchQuery = function(k) G.searches[#G.searches + 1] = k.itemID end,
+    GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or false } or nil end,
+    SendSearchQuery = function(k) assert(not G.items[k.itemID], "gear needs the other search") G.searches[#G.searches + 1] = k.itemID end,
+    SendSellSearchQuery = function(k) assert(G.items[k.itemID], "only for gear") G.searches[#G.searches + 1] = k.itemID end,
+    HasSearchResults = function() return true end, HasFullCommoditySearchResults = function() return not G.empty end, HasFullItemSearchResults = function() return not G.empty end,
+    GetCommoditySearchResultsQuantity = function() return G.empty and 0 or 1 end, GetItemSearchResultsQuantity = function() return G.empty and 0 or 1 end,
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
     GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
       local m = G.market[id][i]

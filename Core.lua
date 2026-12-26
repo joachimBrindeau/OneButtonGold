@@ -36,7 +36,7 @@ function C.Scan()
 end
 
 -- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
-function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress * 100)) end
+function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress * 100), nil, "Auctionator is reading all prices") end
 
 -- True when there are newer prices than the plan was made with.
 function C.Stale()
@@ -170,6 +170,21 @@ Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
 end)
 ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() waiting, progress, arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
+
+-- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
+function C.Reset()
+  waiting, tries = nil, 0
+  local kept = {}
+  for _, l in ipairs(ns.Lines()) do
+    if l.toPost > 0 then
+      l.left, l.profit = 0, 0
+      kept[#kept + 1] = l
+    end
+  end
+  ns.char.plan, ns.char.learn = { lines = kept, spend = 0, profit = 0 }, nil
+  ns.Auction.Reset()
+  ns.Refresh()
+end
 
 function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
@@ -328,6 +343,8 @@ function C.Phases()
     { key = "craft", label = "Craft", items = craft },
     { key = "post", label = "Post", items = post },
   }
+  local changes = ns.char.plan and ns.char.plan.changes
+  if changes then phases[#phases + 1] = { key = "changes", label = "Changed by the price check", items = changes } end
   local learn = {}
   for _, l in ipairs(ns.char.learn or {}) do
     if not ns.Sources.Knows(l.recipe) and not ns.db.never["r" .. l.recipe] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
