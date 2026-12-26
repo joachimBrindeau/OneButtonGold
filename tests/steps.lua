@@ -465,9 +465,26 @@ local function known() local n = 0 for _ in pairs(NextGoldCharDB.recipes) do n =
 for _, who in ipairs({ "linked", "guild", "npc" }) do C = G.start() G.viewing = who G.learn() eq(known(), 0, "recipes of others: " .. who) end
 C = G.start() G.slot = { reagentType = 2, required = true } G.learn() eq(known(), 0, "a special reagent is needed")
 G.slot.required = false G.learn() eq(known(), 1, "or not")
-G.learned = { [78] = true } G.learn("Tailoring") eq(known(), 2, "one more profession")
+G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(NextGoldCharDB.recipes[77], nil, "unlearned")
 C = G.start() G.cooldown = 100 G.learn() eq(NextGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
+-- The player switches professions without closing the window: for a moment the name and the list are of different ones.
+for _, first in ipairs({ "name", "list" }) do
+  C = G.start() G.learned = { [77] = true, [88] = true, [99] = true }
+  local lists, old = { Leatherworking = { 77 }, ["First Aid"] = { 88 }, Cooking = { 99 } }, nil
+  local function event(prof, list) G.profession, G.list = prof, lists[list] G.fire("TRADE_SKILL_LIST_UPDATE") end
+  for _, new in ipairs({ "Leatherworking", "First Aid", "Cooking" }) do
+    if old then if first == "name" then event(new, old) else event(old, new) end end
+    event(new, new) G.frameEnds() old = new
+  end
+  local r = NextGoldCharDB.recipes
+  eq(known(), 3, "nothing lost, new first: " .. first) eq(r[77].prof, "Leatherworking", first) eq(r[88].prof, "First Aid", first) eq(r[99].prof, "Cooking", first)
+  -- Even when they differ for longer, nothing is lost, and the next event puts it right.
+  event("Cooking", "Leatherworking") G.frameEnds() eq(known(), 3, "kept") event("Leatherworking", "Leatherworking") G.frameEnds() eq(r[77].prof, "Leatherworking", "put right")
+end
+-- A save that lost its Leatherworking recipes this way: it is asked for once more, what is known is not.
+C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read.Tailoring, NextGoldCharDB.reread = true, nil
+G.fire("PLAYER_LOGIN") eq(text(), "Open Tailoring", "read again") G.learn("Tailoring") G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "only once")
 
 local function planned() C.MakePlan() return #C.Lines() end
 flip() G.age = 1 eq(planned(), 1, "yesterday's price") G.age = 2 eq(planned(), 0, "an old price") G.age = nil eq(planned(), 0, "a price of unknown age")

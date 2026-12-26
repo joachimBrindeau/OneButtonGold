@@ -82,7 +82,7 @@ local function frames()
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
-  G.search = nil
+  G.search, G.list = nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
@@ -123,9 +123,15 @@ function G.second()
   for _, t in ipairs(G.tickers) do if not t.dead and (t.every == 0 or t.every >= 1) then due[#due + 1] = t end end
   for _, t in ipairs(due) do t.f(t) end
 end
+-- The next frame begins.
+function G.frameEnds()
+  local due = {}
+  for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0 then due[#due + 1] = t end end
+  for _, t in ipairs(due) do t.f(t) end
+end
 -- The player opens the profession once and closes it.
 function G.learn(prof)
-  G.profession = prof or "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE")
+  G.profession = prof or "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds()
   G.profession = nil G.fire("TRADE_SKILL_CLOSE")
 end
 -- The server answers after the click: hand over every mail the addon takes.
@@ -219,7 +225,7 @@ local function professions()
   C_TradeSkillUI = { IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
-    GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return { 77, 78 } end,
+    GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,
     GetRecipeInfo = function(id) return { learned = G.learned[id], name = "Recipe" .. id } end, GetRecipeCooldown = function() return G.cooldown end,
     GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
       { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } }, G.slot } } end,

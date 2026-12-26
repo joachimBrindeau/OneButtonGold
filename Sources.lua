@@ -111,18 +111,23 @@ local function readRecipe(id, prof)
     yield = math.max(1, s.quantityMin or 1), inputs = inputs }
 end
 
+local scanning
 local function scanRecipes()
+  scanning = nil
   local prof = S.OpenProfession()
   if not prof then return end
   ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
-  local found = {}
+  local found, unlearned = {}, {}
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)
-    if info and info.learned then found[id] = readRecipe(id, prof) end
+    if info and info.learned then found[id] = readRecipe(id, prof) elseif info then unlearned[id] = true end
   end
-  if not next(found) then return end
-  for id, r in pairs(ns.char.recipes) do if r.prof == prof then ns.char.recipes[id] = nil end end
-  for id, r in pairs(found) do ns.char.recipes[id] = r end
+  if next(found) then -- else the list is not loaded yet
+    -- Only what is listed changes: a list that belongs to another profession must never erase this one.
+    for id in pairs(unlearned) do ns.char.recipes[id] = nil end
+    for id, r in pairs(found) do ns.char.recipes[id] = r end
+  end
+  ns.Refresh()
 end
 
 function S.EachMerchantItem(fn)
@@ -213,6 +218,9 @@ function S.Opportunities()
 end
 
 -- This file loads before the window modules, so these run before the window docks.
-ns.On("TRADE_SKILL_LIST_UPDATE", scanRecipes)
+-- On the next frame: while the player switches professions, the name and the list can be of different ones.
+ns.On("TRADE_SKILL_LIST_UPDATE", function()
+  if not scanning then scanning = true C_Timer.After(0, scanRecipes) end
+end)
 ns.On("MERCHANT_SHOW", scanMerchant)
 ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scanMerchant() end end)

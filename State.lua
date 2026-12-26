@@ -57,6 +57,7 @@ ns.On("PLAYER_LOGIN", function()
   db.deposit = db.deposit or {} -- for one of an item, from the last time we posted it
   db.single = db.single or {} -- materials that are not sold in bulk
   char.recipes, char.mail = char.recipes or {}, char.mail or {}
+  if not char.reread then char.read, char.reread = {}, true end -- an older version could lose recipes: read those again
   char.read = char.read or {} -- professions we have seen open
   char.paid = char.paid or {}
   char.posted = char.posted or {} -- what our unsold goods cost us, by name: a sale mail has no item ID
