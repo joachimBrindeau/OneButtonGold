@@ -22,7 +22,7 @@ function M:GetNumPoints() return self.restored and 1 or 0 end
 function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
 function M:GetRight() return self.right or 500 end
 function M:GetWidth() return self.w or 380 end
-function M:SetPoint(point) self.point = point self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
+function M:SetPoint(point, x) self.point, self.x = point, x self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h) self.w, self.h = w, h end

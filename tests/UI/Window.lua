@@ -104,7 +104,7 @@ OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Ref
 local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
 local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
-G.has(hover(), "90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
+G.has(hover(), "A 90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].text, "Item1", "progress says the amount") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
@@ -117,6 +117,7 @@ G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), n
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
 over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
 ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release changes nothing")
+G.releaseRow(OneButtonGoldFrame.list, G.rows[1].row) eq(over.shown, true, "nor does another row that scrolls out")
 G.releaseRow(OneButtonGoldFrame.list, over.row)
 eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
 eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
@@ -155,6 +156,7 @@ setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Co
 ns.UI.Refresh() eq(amount.shown, false, "no planning")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].text, "Set up to unlock planning", "the title") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
+G.has(G.rows[2].icon, "ReadyCheck-Ready") G.has(G.rows[3].icon, "ReadyCheck-Waiting")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
 step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(amount.shown, true, "planning again")
@@ -174,6 +176,7 @@ do
   local function at(phase) step = { phase = phase, text = phase } ns.UI.Refresh() end
   local function click(i) G.rows[i].row.scripts.OnClick(G.rows[i].row, "LeftButton") end
   at("a") eq(#G.rows, 3, "opened") eq(G.rows[2].id, 1, "the right one") at("b") eq(#G.rows, 3, "one closes, one opens") eq(G.rows[3].id, 2, "the next")
+  eq(G.rows[1].active, false, "not the current step") eq(G.rows[2].active, true, "the current one stands out")
   click(2) eq(#G.rows, 2, "closed by the player") at("b") eq(#G.rows, 2, "stays closed") click(1) at("a") at("b") eq(#G.rows, 4, "opened by the player: stays open")
   at("plan") eq(#G.rows, 3, "only that one") click(1) eq(#G.rows, 2, "all closed")
   -- An empty plan says why, without empty steps. Later lines replace the reason.
@@ -187,6 +190,8 @@ do
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
   at("post") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4") click(3)
   -- Products never suggested, and recipes the player does not want.
+  C.Phases = function() return { { key = "left", label = "Left over", items = { { id = 1, qty = 10, why = "Not in this plan" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
+  at("left") eq(G.rows[2].note, "Not in this plan", "why") G.has(G.rows[2].text, " x10") eq(G.rows[3].text:find(" x"), nil, "no amount of nothing")
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
@@ -203,4 +208,41 @@ do
   step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") end
   G.has(G.rows[2].row.text, "<blue>Item3") local before = shops G.shift = true G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(G.linked, "link", "linked") eq(shops, before, "and nothing else") G.shift = nil
   eq(guided[1], step, "the arrow gets every step") eq(fresh > 0, true, "looks for newer prices when opened")
+end
+-- It opens by itself only where there is something to do.
+do
+  local plan = ns.char.plan
+  local function opens(ah, planned, some, s)
+    OneButtonGoldFrame:Hide() ns.at.ah, ns.char.plan, lines, step = ah, planned and { profit = 0, spend = 0 } or nil, some and { line } or {}, s
+    ns.UI.Dock(G.frame()) return OneButtonGoldFrame.shown
+  end
+  local function go() end
+  local again, buy, away = { phase = "plan", text = "Make a plan", run = go }, { phase = "ah", text = "Buy", here = true, run = go }, { phase = "vendor", text = "Go", run = go }
+  eq(opens(true, true, false, again), true, "the next plan at the Auction House") eq(opens(nil, true, false, again), false, "not elsewhere") eq(opens(true, false, false, again), false, "nor before the first plan")
+  eq(opens(nil, true, true, buy), true, "work here") eq(opens(nil, true, false, buy), false, "nothing in the plan") eq(opens(true, true, true, away), false, "work elsewhere")
+  local waits = { phase = "ah", text = "Checking prices", here = true }
+  eq(opens(true, true, true, waits), true, "price checks at the Auction House") eq(opens(nil, true, true, waits), false, "nothing to click at another stop")
+  ns.at.ah, ns.char.plan = nil, plan
+end
+-- Once per account: which addons would add something.
+do
+  local said ns.Say = function(t) said = t end
+  local function hint() said, ns.db.told = nil, nil OneButtonGoldFrame:Hide() OneButtonGoldFrame:Show() return said end
+  G.has(hint(), "Questie") G.has(said, "TomTom") G.has(said, "TradeSkillMaster") said = nil OneButtonGold_Toggle() OneButtonGold_Toggle() eq(said, nil, "once")
+  local tomtom, tsm, db = TomTom, TSM_API, GetLibQuestieDB
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB = {}, {}, {}, nil G.has(hint() or "", "Questie", "only a part of it is there")
+  GetLibQuestieDB = function() end eq(hint(), nil, "all are there")
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB = nil, tomtom, tsm, db
+end
+-- How each kind of row looks.
+do
+  local function look(d) d.text = "x" local r = G.frame() G.fillRow(r, d) return r end
+  local function kind(d, font, bar, x, what) local r = look(d) eq(r.font, font, what .. ": font") eq(r.bar.shown, bar, what .. ": bar") eq(r:GetFontString().x, x, what .. ": where its text starts") end
+  kind({ phase = "a" }, GameFontHighlight, true, 24, "a header") kind({ phase = "a", active = true }, GameFontNormal, true, 24, "the current step")
+  kind({ id = 1 }, GameFontHighlight, false, 20, "an item") kind({ id = 1, lead = "Sold" }, GameFontHighlight, false, 106, "an item in the log")
+  kind({ icon = "i" }, GameFontHighlight, false, 4, "a line") kind({ icon = "i", done = true }, GameFontDisable, false, 4, "a line that is done")
+  local planned = ns.char.plan lines, ns.char.plan = {}, { profit = 0, spend = 0, why = { { "Why" }, { "What to do" } } }
+  local rows = ns.UI.PlanRows() eq(rows[1].active, true, "the reason stands out") eq(rows[2].active, false, "what to do does not") ns.char.plan = planned
+  left = 0 local stats = ns.UI.LogPlanStats({ spend = 1, profit = 2, points = { Cooking = 3, Alchemy = 0.25 } })
+  eq(#stats, 4, "a row for each profession") eq(stats[3].text .. ": " .. stats[3].note, "Expect Alchemy: about +1 skill", "by name") eq(stats[4].note, "about +3 skill", "and the other")
 end

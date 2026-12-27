@@ -46,7 +46,7 @@ do
     local day = OneButtonGoldLogFrame.list.rows[6].row click(3) local item = OneButtonGoldLogFrame.list.rows[4].row
     eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it")
     local function tip(b) GameTooltip.lines = {} b.scripts.OnEnter(b) return table.concat(GameTooltip.lines, "\n") end
-    has(tip(day), "Profit +66500c") has(tip(item), "Profit +66480c") -- less the deposit of what expired
+    has(tip(day), "Profit +66500c") eq(tip(day):find("Sold %d%d:%d%d") ~= nil, true, "when") has(tip(item), "Profit +66480c") -- less the deposit of what expired
     for _, b in ipairs({ item, day }) do has(tip(b), "Sold ") has(tip(b), "Profit for each sold +950c") end click(3)
   end
   local row = OneButtonGoldLogFrame.list.rows[6].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
@@ -75,6 +75,15 @@ do
   purchase() eq(entry("bought").qty, 200, "logged when paid") eq(entry("bought").copper < 0, true, "with the price")
   materials() C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 90, 900) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 10) eq(entry("bought").copper, -900, "by hand too")
   G.fire("COMMODITY_PURCHASE_FAILED") eq(entry("failed").qty, 10, "failed")
+end
+
+-- Items: the most profit first, then by item. What has no item gets the icon of a note.
+do
+  G.start(true)
+  for id, profit in pairs({ 10, 30, 20, 30 }) do G.ns.Total(id, 1, 0, profit) end
+  local order = {} for _, d in ipairs(G.ns.UI.LogRows({})) do if d.item and d.item.logged.total then order[#order + 1] = d.id end end
+  eq(table.concat(order, " "), "2 4 3 1", "the best first")
+  eq(G.ns.UI.Item({ id = 5 }).icon, nil, "an item has its own icon")
 end
 
 -- The day changes even when nothing else in the log does.
