@@ -108,6 +108,13 @@ end
 -- What is left of one product's budget share after the goods we still have to sell, at today's cost.
 local function room(c, share, env) return share - env.have(c.o.output) * c.cost / c.o.yield end
 
+local function reserveCasts(casts, recipe, runs)
+  local left = casts[recipe.key] or recipe.stock or huge
+  if runs > left then return false end
+  casts[recipe.key] = left - runs
+  return true
+end
+
 -- Take the materials of n runs out of stock, making what is cheaper to make. Stock: owned, supply and casts left,
 -- and where each material comes from: one source in the whole plan, so that it has one price.
 -- Returns the gold to pay now and at usual prices. Adds what must be made to parts.
@@ -115,26 +122,27 @@ local function room(c, share, env) return share - env.have(c.o.output) * c.cost 
 local function take(units, n, stock, parts)
   local cost, safe = 0, 0
   for _, u in ipairs(units) do
-    local used = min(u.qty * n, stock.owned[u.id])
-    local need = u.qty * n - used
-    stock.owned[u.id] = stock.owned[u.id] - used
-    if need > 0 and u.recipe then
+    local need = u.qty * n - stock.owned[u.id]
+    stock.owned[u.id] = max(0, -need)
+    if need > 0 then
       local r = u.recipe
-      local runs, casts = ceil(need / r.yield), stock.casts[r.key] or r.stock or huge
-      if runs > casts or (stock.from[u.id] or r.key) ~= r.key then return nil, r.key end
-      stock.from[u.id] = r.key
-      stock.casts[r.key] = casts - runs
-      local c, s = take(u.units, runs, stock, parts)
-      if not c then return nil, s or r.key end
-      cost, safe = cost + c, safe + s
-      stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
-      parts[#parts + 1] = { u = u, runs = runs }
-    elseif need > 0 then
-      local supply = stock.supply[u.id] or u.supply
-      if need > supply or (stock.from[u.id] or "buy") ~= "buy" then return end
-      stock.from[u.id] = "buy"
-      stock.supply[u.id] = supply - need
-      cost, safe = cost + need * u.unit, safe + need * u.safe
+      local source = r and r.key or "buy"
+      if (stock.from[u.id] or source) ~= source then return nil, r and r.key end
+      stock.from[u.id] = source
+      if r then
+        local runs = ceil(need / r.yield)
+        if not reserveCasts(stock.casts, r, runs) then return nil, r.key end
+        local c, s = take(u.units, runs, stock, parts)
+        if not c then return nil, s or r.key end
+        cost, safe = cost + c, safe + s
+        stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
+        parts[#parts + 1] = { u = u, runs = runs }
+      else
+        local supply = stock.supply[u.id] or u.supply
+        if need > supply then return end
+        stock.supply[u.id] = supply - need
+        cost, safe = cost + need * u.unit, safe + need * u.safe
+      end
     end
   end
   return cost, safe
@@ -150,10 +158,9 @@ local endless = { __index = function() return huge end }
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
-  local casts = stock.casts[c.o.key] or c.o.stock or huge
-  if n > casts then return end
-  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = over(stock.casts), from = over(stock.from) }, {}
-  after.casts[c.o.key] = casts - n
+  local casts = over(stock.casts)
+  if not reserveCasts(casts, c.o, n) then return end
+  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from) }, {}
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if spend > gold then return end
