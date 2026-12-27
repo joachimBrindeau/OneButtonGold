@@ -17,11 +17,14 @@ local jump, total, dear -- jump: how the price moves between lookup and quote. t
 local lastBought -- the item of the newest purchase
 local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
 local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
+local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
+local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
+    if g.refused then refusals = refusals + 1 return buy(i, n) end
     lastBought = g.id
     if g.id == 5 then cheapest = math.min(cheapest or g.price, g.price) end
     buy(i, n)
@@ -35,11 +38,14 @@ local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
   local craft = C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(id, n)
-    if id ~= 80 then return craft(id, n) end
-    for _ = 1, n do
+    local made = math.min(n, stopsAfter or n)
+    stopsAfter = nil
+    if id ~= 80 then craft(id, made) end
+    for _ = 1, id == 80 and made or 0 do
       G.bag[6], parts = G.bag[6] - 1, parts + 1
       G.add(1, 1) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
     end
+    if made < n then stops = stops + 1 G.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", id) end
   end
   local confirm = C_AuctionHouse.ConfirmCommoditiesPurchase
   C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
@@ -159,6 +165,15 @@ local function refuse()
   G.fire("COMMODITY_PURCHASE_FAILED")
 end
 local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
+-- Something changes at the vendor of Item5, who shows it when we are there.
+local function vendorChanges(change)
+  for _, g in ipairs(G.goods) do if g.id == 5 then change(g) end end
+  if G.ns.at.merchant then G.fire("MERCHANT_UPDATE") end
+end
+local function serverReady()
+  G.throttled = false
+  G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+end
 
 -- Does what the button says.
 local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
@@ -195,10 +210,16 @@ local ACTS = {
   { 1, "reset", function() G.ns.Core.Reset() end },
   { 1, "mode", function() G.ns.Core.SetMode(random(2) == 1 and "crafter" or "balanced") end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
-  { 3, "vendor price", function()
-    for _, g in ipairs(G.goods) do if g.id == 5 then g.price = 40 + random(30) end end
-    if G.ns.at.merchant then G.fire("MERCHANT_UPDATE") end
+  { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
+  { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
+  { 2, "stock is back", function() vendorChanges(function(g) g.stock = -1 end) end },
+  { 1, "vendor refuses", function()
+    local why = random(2) == 1 and ERR_INV_FULL or ERR_PURCHASE_LEVEL_TOO_LOW:format(20)
+    vendorChanges(function(g) g.refused = why end)
   end },
+  { 2, "vendor sells again", function() vendorChanges(function(g) g.refused = nil end) G.fire("PLAYER_LEVEL_UP") end },
+  { 6, "craft stops", function() stopsAfter = random(6) - 1 end },
+  { 2, "server busy", function() G.throttled = true end }, { 4, "server ready", serverReady },
   { 2, "ore price", function() price(6, 20 + random(120), 5000) end },
   { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
   { 1, "material price", function() price(1, 60 + random(900), 500) end }, { 2, "material price recovers", function() price(1, 100, 500) end },
@@ -290,6 +311,9 @@ end
 local function settles()
   local last, same = nil, 0
   G.slow, jump = false, 1
+  stopsAfter = nil
+  vendorChanges(function(g) g.stock, g.refused = -1, nil end)
+  serverReady()
   for _ = 1, 600 do
     G.slots = 60
     follow()
@@ -316,6 +340,7 @@ for run = 1, RUNS do
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
+  stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
   local surprise = 0 -- goods that came back since the plan was made, at their cost
@@ -343,6 +368,7 @@ for run = 1, RUNS do
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
-assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts"):format(
-    posts, purchases, cancels, early, tight, scans, parts))
+assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
+  and refusals > RUNS / 10 and stops > RUNS / 10,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops))
