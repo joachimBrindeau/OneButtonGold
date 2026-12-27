@@ -9,12 +9,12 @@ function S.Price(id)
   local api = Auctionator.API.v1
   local now, age = api.GetAuctionPriceByItemID(CALLER, id), api.GetAuctionAgeByItemID(CALLER, id)
   if not now or not age or age > 1 then return end -- not seen lately: that price means nothing
-  local lows, listed = {}, nil
+  local lows = {}
   -- Internal to Auctionator, not its public API, so it can change. An item with an age always has a history.
-  local read = pcall(function()
+  local read, listed = pcall(function()
     local history = Auctionator.Database:GetPriceHistory(tostring(id))
     for i, day in ipairs(history) do lows[i] = day.minSeen + 0 end
-    listed = history[1].available or 0
+    return history[1].available or 0
   end)
   if not read then S.changed = true return end
   local low, median = P.History(lows)
@@ -107,7 +107,8 @@ end
 -- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.
 function S.Cooldown(id)
   local left, _, charges = C_TradeSkillUI.GetRecipeCooldown(id)
-  return (charges or 0) > 0 and 0 or left or 0, left or 0
+  left = left or 0
+  return (charges or 0) > 0 and 0 or left, left
 end
 
 -- Names of what the game says is not met now. Tools are carried, like Flint and Tinder. Else places, like an anvil.
@@ -169,9 +170,9 @@ local function scanRecipes()
   if next(found) then -- else the list is not loaded yet
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id in pairs(unlearned) do
-      local items = lessons[id] and lessons[id].items
-      ns.char.recipes[id], lessons[id] = nil, readRecipe(id, prof)
-      if lessons[id] then lessons[id].items = items end
+      local r = readRecipe(id, prof)
+      if r and lessons[id] then r.items = lessons[id].items end
+      ns.char.recipes[id], lessons[id] = nil, r
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
   end
@@ -237,7 +238,8 @@ end
 local function lesson(item)
   if #ns.Vendors(item) > 0 then
     -- Vendors ask four times what they pay, until we have seen the real price.
-    local seen, sells = S.VendorPrice(item), select(11, C_Item.GetItemInfo(item))
+    local seen = S.VendorPrice(item)
+    local sells = not seen and select(11, C_Item.GetItemInfo(item))
     if not seen and not sells then C_Item.RequestLoadItemDataByID(item) S.loading = true return end
     local cost = seen or sells * 4
     if cost > 0 then return cost, "vendor", not seen end
