@@ -267,6 +267,8 @@ local function world()
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader = nil
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
+  G.lag, G.spent = 0, 0 -- lag: the ms that pass each time the addon looks at the clock
+  debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
     t.Cancel = function() t.dead = true end

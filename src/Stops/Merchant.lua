@@ -88,7 +88,7 @@ end
 
 function M.Step()
   if buying and time() - buying.at < ns.ANSWER then
-    return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
+    return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
   end
   dropBlocked()
   local short = {}
@@ -105,7 +105,7 @@ function M.Step()
     local rank = ns.Rank(id, needed)
     if not first or rank < first then
       first = rank
-      best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
+      best = ns.Step("vendor", ("Buy %s, %s"):format(ns.Goods(want, id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)

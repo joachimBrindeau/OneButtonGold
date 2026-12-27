@@ -19,7 +19,7 @@ Three modules are spread over several files, which share one table. To change so
   They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 - `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
   gives the window its lists.
-- `ns.UI`: `Components.lua` has what both windows are made of, `Window.lua` is the main window, `LogWindow.lua` the log. Windows only decide what to show: every item is a `UI.Item()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
+- `ns.UI`: `Components.lua` has what both windows are made of, `Window.lua` is the main window, `LogWindow.lua` the log. Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -63,7 +63,7 @@ A module may read another module's table only inside functions, never while load
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
-- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`, a recipe at a time over several frames (`ns.Sliced`). `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -91,7 +91,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionBuy.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
-- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast.
+- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
   They count when they leave the open mailbox, whoever takes them, in `countMails()`.
   - `ns.Mail.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
@@ -104,6 +104,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 
 ## Core.lua, Guide.lua, Steps.lua: `ns.Core`, the plan and the next step
 Used by `Window.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
+`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
+The current plan stays until the new one is done, and `Planning()` is true meanwhile. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.

@@ -24,7 +24,7 @@ function A.PurchaseStep()
     A.DropQuote(true)
   end
   if not purchase then return end
-  local goods = ("%d %s"):format(purchase.qty, ns.Name(purchase.id))
+  local goods = ns.Goods(purchase.qty, purchase.id)
   if purchase.confirmed then return ns.Step("ah", "Buying " .. goods .. "...") end
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
@@ -62,7 +62,7 @@ function A.OrderStep(id, qty, total, limit)
   local affordable = total <= GetMoney()
   -- A late answer could be taken for this price.
   if affordable and unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
-  local goods = ("%d %s, %s"):format(qty, ns.Name(id), ns.Money(total))
+  local goods = ns.Goods(qty, id) .. ", " .. ns.Money(total)
   if not affordable then return ns.Step("ah", "Not enough gold for " .. goods) end
   return ns.Step("ah", "Buy " .. goods, function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
@@ -88,7 +88,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
     local s = A.Shortages(asked.id)
     local limit = s and A.BuyLimit(s) * asked.qty
     if limit and total > limit then
-      ns.Say(("Careful: %s for %d %s is above my limit of %s."):format(ns.Money(total), asked.qty, ns.Name(s.id), ns.Money(limit)))
+      ns.Say(("Careful: %s for %s is above my limit of %s."):format(ns.Money(total), ns.Goods(asked.qty, s.id), ns.Money(limit)))
     end
   end
   ns.Refresh()

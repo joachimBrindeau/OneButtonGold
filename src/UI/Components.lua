@@ -11,17 +11,6 @@ local LEAVE_OUT = "Click the gear or right-click to leave it out"
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
 
--- Coppers say nothing in a sum of gold, nor silver in a hundred.
-function UI.Rounded(copper)
-  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
-  return ns.Money(math.floor(copper / unit + 0.5) * unit)
-end
-
--- Money gained is green, money lost is red.
-function UI.Signed(copper, money)
-  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. money(copper))
-end
-
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
 local function tooltip(row)
@@ -54,7 +43,7 @@ local function tooltip(row)
   if learn then
     addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
-    addValue("Adds to each plan", "+" .. ns.Money(learn.gain))
+    addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded))
     local plans = math.ceil(learn.cost / learn.gain)
     addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     addValue("Learn from", LESSONS[learn.from])
@@ -68,14 +57,14 @@ local function tooltip(row)
     addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
     if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
     if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
-    if e.profit then addValue("Profit", UI.Signed(e.profit, ns.Money)) end
+    if e.profit then addValue("Profit", ns.Signed(e.profit, ns.Money)) end
   end
   local t = item.total
   if t then
     addValue("Sold", t.sold)
-    addValue("Came back unsold", t.unsold)
-    if t.sold > 0 then addValue("Profit for each sold", UI.Signed(t.profit / t.sold, UI.Rounded)) end
-    if t.gap then addValue("Sales against the plan", UI.Signed(t.gap, UI.Rounded)) end
+    addValue("Expired", t.unsold)
+    if t.sold > 0 then addValue("Profit for each sold", ns.Signed(t.profit / t.sold, ns.Rounded)) end
+    if t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Rounded)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
@@ -168,8 +157,9 @@ local function build(row)
   row.menu:SetScript("OnLeave", GameTooltip_Hide)
 end
 
--- Shows these rows in the list of a window. Rows are recycled: the one under the mouse may be another item now.
-function UI.ShowRows(window, rows)
+-- Shows these rows in the list of a window, or what to say when there are none. Rows are recycled: the one under the mouse may be another item now.
+function UI.ShowRows(window, rows, empty)
+  if #rows == 0 then rows[1] = UI.Line(empty, nil, UI.NOTE_ICON, { active = true }) end
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then UI.LeaveRow() end
@@ -194,6 +184,13 @@ local function fill(row, d)
   row.gear:SetShown(menu)
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(UI.open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
+end
+
+-- Anything but an item: a figure, a reason, something to set up. d: { active, done, item }, all optional.
+function UI.Line(text, note, icon, d)
+  d = d or {}
+  d.text, d.note, d.icon = text, note, icon
+  return d
 end
 
 -- An item, the same everywhere: icon, name in its quality colour, note at the right. What happened to it (lead) has a column of its own.
