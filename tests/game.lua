@@ -32,6 +32,7 @@ function G.load(ns, wanted)
   assert(found, "nothing to load from NextGold.toc")
   return ns
 end
+function G.window(f) return f == "UI.lua" or f == "LogWindow.lua" end
 function G.only(name) return function(f) return f == name end end
 
 ---------------------------------------------------------------- frames
@@ -452,7 +453,7 @@ function G.start(window) G.new() return G.login(window) end
 -- Loads the addon and logs in. A second call is a /reload: only the saved variables remain.
 function G.login(window)
   frames() auctionHouse() G.tickers = {}
-  local ns = G.load({}, function(f) return window or f ~= "UI.lua" end)
+  local ns = G.load({}, function(f) return window or not G.window(f) end)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests

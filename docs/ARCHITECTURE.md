@@ -5,7 +5,15 @@ One file per responsibility. Saved variables: `NextGoldDB` (account) and `NextGo
 Every file starts with `local _, ns = ...`. Modules talk only through the functions below. State that is not
 listed here stays `local` to its file. Files load in this order (`NextGold.toc`):
 
-`Planner, State, Sources, Time, Vendors, Merchant, Auction, Craft, Mail, Core, UI`
+`Planner, State, Sources, Time, Vendors, Merchant, AuctionLookup, AuctionPost, AuctionBuy, Auction, Craft, Mail, Core, Guide, Steps, UI, LogWindow`
+
+Three modules are spread over several files, which share one table. To change something, open the file of that job:
+- `ns.Auction`: `AuctionLookup.lua` asks for listings and works out the price to match, `AuctionPost.lua` posts and counts our auctions,
+  `AuctionBuy.lua` checks the plan and buys, `Auction.lua` opens, closes and picks the next step.
+  They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
+- `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
+  gives the window its lists.
+- `ns.UI`: `UI.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, and `UI.log`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -62,13 +70,13 @@ A module may read another module's table only inside functions, never while load
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is the line above the button: what happens and why.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
-- `Vendors.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Both also from the places the player has been to (`ns.Learn`), so it works without them. `C.Guide` in `Core.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
+- `Vendors.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Both also from the places the player has been to (`ns.Learn`), so it works without them. `C.Guide` in `Guide.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
 - `Vendors.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `UI.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
-- `Auction.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
+- `AuctionBuy.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits without a click and names it. Others go first. Checked each second while a profession is open.
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
@@ -79,7 +87,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost } }`. Other goods
     never count.
 
-## Core.lua: `ns.Core`, the plan and the next step
+## Core.lua, Guide.lua, Steps.lua: `ns.Core`, the plan and the next step
 Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.

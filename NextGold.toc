@@ -15,8 +15,14 @@ Sources.lua
 Time.lua
 Vendors.lua
 Merchant.lua
+AuctionLookup.lua
+AuctionPost.lua
+AuctionBuy.lua
 Auction.lua
 Craft.lua
 Mail.lua
 Core.lua
+Guide.lua
+Steps.lua
 UI.lua
+LogWindow.lua

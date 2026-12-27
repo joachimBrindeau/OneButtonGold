@@ -1,0 +1,108 @@
+-- The Auction House, first part: what others ask for an item now, and the price that follows from it.
+local _, ns = ...
+local A = {}
+ns.Auction = A -- shared by the Auction files
+
+-- A.live: current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
+-- A.checkingSince: when we started to wait for the price of a product or of goods to post
+local blocked -- the item of a lookup that could not be asked yet: the game says when it can
+
+-- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
+function A.Lookup(phase, id)
+  local lasts = A.live and A.live.tiers and 30 or ns.ANSWER / 2 -- a request that got lost is asked once more
+  local asked = A.live and A.live.id == id and A.live.phase == phase and time() - A.live.sent < lasts
+  if asked then return A.live.tiers ~= nil end
+  local key = C_AuctionHouse.MakeItemKey(id)
+  local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
+  blocked = not info and id or nil
+  if not info then return end
+  A.live = { id = id, phase = phase, sent = time() }
+  -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
+  -- Not for what is sold in bulk, such as throwing weapons.
+  local search = info.isEquipment and not info.isCommodity and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
+  -- What is sold one by one has no unit price to sort by. Blizzard and Auctionator sort it by buyout.
+  local order = Enum.AuctionHouseSortOrder
+  search(key, { { sortOrder = info.isCommodity and order.Price or order.Buyout, reverseSort = false } }, false)
+end
+
+-- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
+function A.Settled(ready)
+  A.checkingSince = A.checkingSince or time()
+  if not ready and time() - A.checkingSince < ns.ANSWER then return false end
+  A.checkingSince = nil
+  return true
+end
+
+function A.CheckingStep(phase, id, about)
+  return ns.Step(phase, "Checking " .. ns.Name(id) .. "...", nil, about)
+end
+
+-- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
+-- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
+function A.MatchPrice(line, qty, tiers)
+  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
+  for _, t in ipairs(tiers) do
+    listed = listed + t.qty
+    if t.qty > 0 then cheapest = cheapest or t.price end
+    if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
+  end
+  if below >= 0.05 * math.max(qty, listed) then return nil, cheapest end
+  -- Do not follow a lone absurd listing.
+  local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
+  if unit >= floor then return unit, cheapest end
+  return nil, unit
+end
+
+---------------------------------------------------------------- events
+
+-- Asked again on the next look, not here: that could be dropped too, without end.
+ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() if A.live and not A.live.tiers then A.live = nil end end)
+
+-- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
+local repeated -- the item we asked for twice
+local function empty(has, full, quantity)
+  if has and (full or quantity > 0) or repeated == A.live.id then
+    repeated = nil
+    return false
+  end
+  repeated, A.live = A.live.id, nil
+  ns.Refresh()
+  return true
+end
+
+-- Not during a scan, which brings these events by the thousand.
+local function unblocked(id)
+  if not blocked or id and id ~= blocked or ns.Core.Scanning() then return end
+  blocked = nil
+  ns.Refresh()
+end
+ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() unblocked() end)
+ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
+
+ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
+  if not A.live or A.live.id ~= id then return end
+  if empty(C_AuctionHouse.HasSearchResults(C_AuctionHouse.MakeItemKey(id)), C_AuctionHouse.HasFullCommoditySearchResults(id),
+    C_AuctionHouse.GetCommoditySearchResultsQuantity(id)) then return end
+  A.live.tiers = {}
+  for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
+    local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
+    A.live.tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
+  end
+  A.live.commodity = true
+  ns.Refresh()
+end)
+
+ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
+  if not A.live or A.live.id ~= key.itemID then return end
+  if empty(C_AuctionHouse.HasSearchResults(key), C_AuctionHouse.HasFullItemSearchResults(key),
+    C_AuctionHouse.GetItemSearchResultsQuantity(key)) then return end
+  A.live.tiers = {}
+  for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
+    local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+    if r.buyoutAmount then -- not when it only takes bids
+      A.live.tiers[#A.live.tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity }
+    end
+  end
+  table.sort(A.live.tiers, function(a, b) return a.price < b.price end)
+  ns.Refresh()
+end)

@@ -714,7 +714,7 @@ do
   buying(true) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.clock = G.clock + 10 lookUp(4)
   has(text(), "Reopen") G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Buy 10 Item4") -- a payment needs its answer too
 
-  G.new() G.load({}, function(f) return f ~= "UI.lua" end) -- before login: no errors
+  G.new() G.load({}, function(f) return not G.window(f) end) -- before login: no errors
   C_AuctionHouse.StartCommoditiesPurchase(1, 2) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 2) C_AuctionHouse.PlaceBid(9, 1)
 
   local function completed(auction, n, what) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", auction) eq(NextGoldCharDB.mail[8], n, what) end
