@@ -18,3 +18,4 @@ jobs:
       - run: luarocks install luacheck 1.2.0
       - run: luacheck .
       - run: lua tests/run.lua
+      - run: lua tests/size.lua

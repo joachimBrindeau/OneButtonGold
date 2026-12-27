@@ -1,5 +1,5 @@
 std = "lua51"
-max_line_length = false
+max_line_length = 170 -- so that fewer lines means less code, not longer lines
 exclude_files = { ".release", ".lua", ".luarocks" } -- CI installs Lua in the last two
 
 -- Globals the addon sets or changes.
@@ -34,4 +34,4 @@ read_globals = {
 }
 
 -- The tests replace the game's globals and reuse short names.
-files["tests"] = { ignore = { "1", "212", "421", "431" } }
+files["tests"] = { max_line_length = false, ignore = { "1", "212", "421", "431" } }

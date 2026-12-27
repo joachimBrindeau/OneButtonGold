@@ -99,6 +99,14 @@ Keeps `directions()`, which sends the player to the bank before crafting, to sav
 While a crafting profession was never opened, `NextStep()` only opens those, with the list of them in `professions`. `UI.lua` then shows that list instead of the plan and disables planning. `MakePlan()` does nothing.
 
 ## Rules
+- The game first. Before writing code, look for it in this order: Blizzard's API, events, templates, mixins and global strings
+  (`wow-ui-source`), then our own helpers above, then the public API of an addon we already support. Write our own only when none does it.
+- Use Blizzard's frames, fonts, colors, sounds and texts. No own widgets, no copies of what the game already keeps or translates.
+- Agnostic: learn from the game what differs per item, profession, class, realm or language. No lists of items or names, and no
+  special case for one of them. An ID is allowed only when the game has no way to ask for it, with a comment that says so.
+- Smart means one general rule that replaces several cases, and a good default instead of a setting.
+- Least code: extend or delete before adding. `tests/size.lua` limits the lines of code, and `luacheck` their length.
+  A feature that does not fit must first make room. Never make room by cutting safety, tests or clarity.
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
 - Every bug fix comes with a test that fails without it.
 - No new libraries, no fallbacks for other clients, no speculative options.
