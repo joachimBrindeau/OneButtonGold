@@ -138,6 +138,7 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 - Every bug fix comes with a test that fails without it.
 - An improvement changes a decision, can be tested, and adds no setting. Replay a new pricing rule on recorded scans first,
   with early and late days compared separately.
-- No new libraries, no fallbacks for other clients, no speculative options.
+- No fallbacks: when the one way cannot do something, leave it out instead of adding a second way.
+- No new libraries, no code for other clients, no speculative options.
 - Lua 5.1 syntax only (the game). Local `lua` is newer, so avoid `goto`, `//` and integer-only operators.
 - Do not write to `/Applications/World of Warcraft`.
