@@ -52,7 +52,7 @@ local function readRecipe(id, prof)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
-    tools = ns.Sources.Unmet(id, true), places = ns.Sources.Unmet(id, false, true) }
+    tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
 
 local scanning
