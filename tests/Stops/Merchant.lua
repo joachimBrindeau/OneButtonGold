@@ -124,6 +124,8 @@ do
   flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
   C = S.bench() local ran = 0 C.Run = function() ran = ran + 1 end
   G.fire("MERCHANT_SHOW") eq(ran, 0, "nothing to buy here: no click by itself")
+  G.fire("MERCHANT_CLOSED") C.NextStep = function() return { phase = "vendor", text = "Buy from another vendor", run = function() end } end
+  G.fire("MERCHANT_SHOW") eq(ran, 0, "nor when the goods are at another vendor")
 end
 
 ---------------------------------------------------------------- vendor goods that arrive late

@@ -15,6 +15,7 @@ do
   selling({ 5, 40 }, { 5, 10 }, { 5, 30, sold = true }) listed(50, "active only, summed") C.MakePlan() eq(line().left, 50, "a new plan leaves them out")
   selling({ 5, 100 }) C.MakePlan() eq(#C.Lines(), 0, "enough on sale")
   selling({ 5, 40 }) G.partial = true own() listed(40, "an incomplete answer keeps the old count") G.partial = false G.second() listed(nil, "read once complete")
+  selling({ 5, 40 }) G.partial = true own() local first = G.asked G.clock = G.clock + G.ns.ANSWER G.second() eq(G.asked, first + 1, "asked again when the rest never comes") G.partial = false
   selling({ 5, 40 }) own() listed(nil, "a complete empty list clears the count")
 
   G.start() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.asked, 0, "throttled")

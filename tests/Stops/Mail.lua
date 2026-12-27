@@ -204,6 +204,13 @@ do -- one identical return disappears while another's attachment becomes unread
   G.fire("MAIL_INBOX_UPDATE") eq(line().toPost, 104, "do not settle the same return twice")
 end
 
+do -- an identical return that is still unread arrives before the first one is taken
+  bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 8, cost = 400 }
+  G.slots = 0 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  G.inbox[2] = { kind = "expired", id = 5, n = 4, loading = true } G.fire("MAIL_INBOX_UPDATE")
+  table.remove(G.inbox, 1) G.fire("MAIL_INBOX_UPDATE") eq(line().toPost, 104, "the first one is taken for certain")
+end
+
 do -- if a visit ends before the ambiguity clears, purchases are still awaited after reload
   bought() OneButtonGoldCharDB.mail[5] = 8
   local other = { kind = "buyer", id = 5, n = 4 }
@@ -271,4 +278,6 @@ do -- new mail can be about our auctions: look inside once, before the next plan
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") eq(text() == go, false, "other mail left unread does not send us back")
   G.fire("MAIL_SHOW") G.inbox = { { kind = "expired", id = 5, n = 100 } } G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false eq(text(), go, "auction mail left inside, also without the icon")
   G.icon = nil idle() OneButtonGoldCharDB.posted = {} G.fire("UPDATE_PENDING_MAIL") eq(text() == go, false, "nothing of ours can have sold")
+  local sale = { key = "1", name = "Item5", left = 0, due = G.clock + 60, unit = 100 } OneButtonGoldCharDB.sold = { sale }
+  eq(text() == go, false, "that sale was paid") sale.left = 1 eq(text(), go, "its money may be there")
 end
