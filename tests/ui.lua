@@ -104,7 +104,9 @@ do
   G.menu = {} r.menu.scripts.OnClick(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
   r.under = false r.menu.scripts.OnLeave(r.menu) eq(r.menu.shown, false, "gone with the mouse")
   craft.spell = "Cooking" hover() r = G.rows[2].row r.under = true r.scripts.OnEnter(r) eq(over.shown, true, "also with the spell button over the row") eq(r.menu.shown, true, "still there")
-  r.under = false over.scripts.OnLeave(over) eq(r.menu.shown, false, "gone too") craft.spell = nil
+  r.under = false over.scripts.OnLeave(over) eq(r.menu.shown, false, "gone too")
+  r.under = true r.scripts.OnEnter(r) r.scripts.OnLeave(r) eq(over.shown, true, "the spell button has the mouse now")
+  r.under = false r.scripts.OnLeave(r) eq(over.shown, false, "left by the gear's side: no spell stays behind") craft.spell = nil
   r = G.rows[1].row r.under = true r.scripts.OnEnter(r) eq(r.menu.shown, false, "nothing to leave out on a step")
 end
 -- A material at the Auction House: a click shows the shopping list in Auctionator.

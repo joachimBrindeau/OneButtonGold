@@ -162,7 +162,11 @@ local function build(row)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
-  local function leave() GameTooltip_Hide() showMenu(row) end
+  local function leave()
+    GameTooltip_Hide()
+    showMenu(row)
+    if not row:IsMouseOver() then leaveRow() end -- by the side of the gear, which the spell button leaves free
+  end
   row:SetScript("OnLeave", leave)
   row.menu = CreateFrame("Button", nil, row)
   row.menu:SetSize(14, 14)
