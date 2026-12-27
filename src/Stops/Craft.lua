@@ -12,13 +12,13 @@ function M.Craftable(line)
   return math.min(n, room), room < n
 end
 
-local batch -- the crafts the player asked for, until they are made or the game says it stopped: { line, done, total, at }
+local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at }
 -- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
 
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
-  if not prof then return end
+  if not (prof or batch) then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
   local ours = batch and spell == batch.line.recipe
   if ours then batch.at = time() end
@@ -27,6 +27,7 @@ function M.Step()
     return ns.Step("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
   end
   batch = nil
+  if not prof then return end
   if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
@@ -38,7 +39,7 @@ function M.Step()
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what)
       else
         return ns.Step("craft", "Craft " .. what, function()
-          batch = { line = line, done = 0, total = n, at = time() }
+          batch = { line = line, plan = ns.char.plan, done = 0, total = n, at = time() }
           C_TradeSkillUI.CraftRecipe(line.recipe, n)
         end)
       end
@@ -52,7 +53,7 @@ C_Timer.NewTicker(1, function() if ns.at.craft and ns.UI then ns.UI.ShowStep() e
 local function stopBatch() batch = nil ns.Refresh() end
 
 ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
-ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
+ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then ns.Refresh() end end)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
 
@@ -79,23 +80,38 @@ ns.On("SPELL_UPDATE_COOLDOWN", function()
 end)
 
 -- Counts one craft of a line, at what its materials really cost.
-local function made(l)
+local function made(l, order)
   ns.Settle()
-  ns.Core.Began()
+  ns.Core.Began(order and order.plan)
+  local recipe = order and order.line or l
   local cost = 0
-  for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
-  if ns.Planner.Made(l, cost / l.yield) then M.Unfind(l) end
-  ns.Pay(l.output, l.unitCost)
-  ns.Log("crafted", { id = l.output, qty = l.yield })
-  cooling = l.recipe
+  for _, i in ipairs(recipe.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
+  local unit = math.max(recipe.unitCost, cost / recipe.yield)
+  if l then
+    if ns.Planner.Made(l, unit) then M.Unfind(l) end
+  elseif not recipe.part then
+    l = ns.Line(recipe.output)
+    if not l then
+      l = recipe
+      ns.Planner.Retire(l, 0)
+      table.insert(ns.Lines(), l)
+    end
+    ns.Planner.Returned(l, recipe.yield)
+    ns.Planner.Paid(l, unit)
+  end
+  ns.Pay(recipe.output, l and l.unitCost or unit)
+  ns.Log("crafted", { id = recipe.output, qty = recipe.yield })
+  cooling = recipe.recipe
   ns.Refresh()
 end
 
 -- One successful cast is one craft.
 ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
-  if batch and batch.line.recipe == spell then countBatch() end
+  local order = batch and batch.line.recipe == spell and batch
+  if order then countBatch() end
   for _, l in ipairs(ns.Lines()) do
-    if l.recipe == spell and l.left > 0 then return made(l) end
+    if l.recipe == spell and l.left > 0 and (not order or l.part == order.line.part) then return made(l, order) end
   end
+  if order then made(nil, order) end
 end)
