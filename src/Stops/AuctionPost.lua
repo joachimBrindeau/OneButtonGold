@@ -23,7 +23,7 @@ local function post(line, loc, qty, unit)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
-  posting = { sent = time(), text = ("Posting %d %s..."):format(qty, ns.Name(id)) }
+  posting = { sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
   local cost, gain = line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost -- crafting more can change them before these goods leave the bags
   ns.Watch(id, function(change)
     if change >= 0 then return end
@@ -75,7 +75,7 @@ function A.PostStep()
         local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
         if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
         local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
-        return ns.Step("post", ("Post %s %s at %s"):format(count, ns.Name(id), ns.Money(unit)),
+        return ns.Step("post", ("Post %s at %s"):format(ns.Goods(count, id), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
           ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
       end
