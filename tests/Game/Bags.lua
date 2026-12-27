@@ -2,6 +2,8 @@
 local G, none = ...
 
 function G.add(id, n) G.bag[id] = (G.bag[id] or 0) + n G.fire("BAG_UPDATE_DELAYED") end
+-- How many in the bags are not soulbound. G.bound: how many are, or true for all.
+function G.unbound(id) return G.bound[id] == true and 0 or math.max(0, (G.bag[id] or 0) - (G.bound[id] or 0)) end
 
 return function()
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
@@ -25,6 +27,11 @@ return function()
     return both
   end }
   C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
-    GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, stackCount = G.bag[s], isBound = G.bound[s], isLocked = G.locked[s] } end end }
+    -- Soulbound ones lie ten slots further.
+    GetContainerItemInfo = function(_, s)
+      local id = s > 10 and s - 10 or s
+      local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
+      if n > 0 then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end
+    end }
   ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
 end

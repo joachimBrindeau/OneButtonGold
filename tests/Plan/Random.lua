@@ -154,7 +154,16 @@ local function answerScan()
   scans = scans + 1
   G.answer()
 end
-local function toBank(id) G.bag[id], G.bank[id] = 0, (G.bank[id] or 0) + (G.bag[id] or 0) end
+local function toBank(id) -- what is soulbound stays in the bags
+  local worn = G.bound[id] or 0
+  G.bag[id], G.bank[id] = worn, (G.bank[id] or 0) + (G.bag[id] or 0) - worn
+end
+local wears = 0 -- goods the player put on, which nobody can post any more
+local function wear(id)
+  if G.unbound(id) == 0 then return end
+  G.bound[id], wears = (G.bound[id] or 0) + 1, wears + 1
+  G.fire("BAG_UPDATE_DELAYED")
+end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
 
@@ -206,7 +215,7 @@ local ACTS = {
   { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
   { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
-  { 8, "bags", function() G.slots = random(7) - 1 end },
+  { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
@@ -216,7 +225,7 @@ local ACTS = {
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
   { 2, "stock is back", function() vendorChanges(function(g) g.stock = -1 end) end },
-  { 1, "vendor refuses", function()
+  { 2, "vendor refuses", function()
     local why = random(2) == 1 and ERR_INV_FULL or ERR_PURCHASE_LEVEL_TOO_LOW:format(20)
     vendorChanges(function(g) g.refused = why end)
   end },
@@ -297,11 +306,12 @@ local function miscounted(id)
   local unsold, known = onSale + mailed("expired", id) + mailed("cancelled", id), posted and posted.qty or 0
   if known < unsold or known > unsold + sold then return "unsold goods" end
   for _, l in ipairs(char().plan and char().plan.skipped or {}) do if l.output == id then skipped = skipped + l.toPost end end
-  local line, have = ns.Line(id), ns.Bags(id) + ns.Bank(id)
+  local line, worn = ns.Line(id), G.bound[id] or 0
+  local have = ns.Bags(id) + ns.Bank(id) - worn
   local toPost = line and line.toPost or 0
-  if toPost > have then return "more to post than we have" end
+  if toPost > have + worn then return "more to post than we have" end -- what was worn since is only seen at the next visit
   if have > toPost + skipped and not unwanted[id] then return "goods that nobody posts" end
-  if ns.Incoming(id) > math.max(0, have - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
+  if ns.Incoming(id) > math.max(0, have + worn - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
 -- Goods that cost different prices look the same, so only a post below the cheapest is a loss for certain.
@@ -335,7 +345,7 @@ local function broken()
     if l.left < 0 or l.toPost < 0 or l.runs < l.left then return "the counts of a line" end
     if not l.part and seen[l.output] then return "two lines for one product" end
     seen[l.output] = seen[l.output] or not l.part
-    if ns.ReadyToPost(l) then ready, inBags = true, inBags or ns.Bags(l.output) > 0 end
+    if ns.ReadyToPost(l) then ready, inBags = true, inBags or G.unbound(l.output) > 0 end
   end
   if text:find("at a mailbox", 1, true) then
     if #ns.ToCollect() == 0 and not ns.Mail.News() or #G.inbox == 0 then return "nothing to collect" end
@@ -416,6 +426,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, hovered))
