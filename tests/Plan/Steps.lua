@@ -18,6 +18,15 @@ G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
 S.bought() G.bag[5], G.bank[5] = 0, 100 has(text(), "Get 100 Item5 from your bank") -- goods to post that the player put there
 G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Get 100 Item5 from your bank") G.fire("AUCTION_HOUSE_CLOSED")
 G.bag[5], G.bank[5] = 100, 0 eq(text(), "Go to the Auction House to post")
+do -- goods to post are no materials, in the bank either
+  S.bought() local ns = G.ns
+  for bags, bank in pairs({ [100] = 0, [0] = 100, [40] = 60 }) do G.bag[5], G.bank[5] = bags, bank eq(ns.Incoming(5), 0, bags .. " in the bags") end
+  G.bag[5], G.bank[5] = 40, 70 eq(ns.Incoming(5), 10, "only what is not to be posted")
+  G.bag[5], G.bank[5], S.line().toPost = 0, 0, 0 local none = ns.Time.Left()
+  OneButtonGoldCharDB.returning = { [5] = 100 } local back = ns.Time.Left()
+  OneButtonGoldCharDB.returning, G.bag[5], S.line().toPost = {}, 100, 100
+  eq(back > ns.Time.Left() and ns.Time.Left() > none, true, "cancelled goods: the time to collect them and to post them again")
+end
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
 do

@@ -67,7 +67,13 @@ end
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 local function mailed(id) return ns.char.mail[id] or 0 end
 local function beforeBank(id) return ns.Free(id) + mailed(id) end
-function ns.Incoming(id) return beforeBank(id) + ns.Bank(id) end
+-- Goods to post that the player put in the bank, and what else is there: only that is material.
+local function bankedGoods(id)
+  local line = ns.Line(id)
+  return line and math.max(0, math.min(line.toPost - ns.Bags(id), ns.Bank(id))) or 0
+end
+local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id) end
+function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor cancelled goods in the mail.
 function ns.Owned(id) return ns.Bags(id) + mailed(id) + ns.Bank(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
@@ -105,9 +111,9 @@ function ns.ToCollect()
 end
 -- Materials in the bank, and goods to post that the player put there.
 function ns.ToWithdraw()
-  local out = toFetch(beforeBank, ns.Bank)
+  local out = toFetch(beforeBank, bankedMaterials)
   for _, l in ipairs(ns.Lines()) do
-    local qty = ns.ReadyToPost(l) and math.min(l.toPost - ns.Bags(l.output), ns.Bank(l.output)) or 0
+    local qty = ns.ReadyToPost(l) and bankedGoods(l.output) or 0
     if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, source = "post" } end
   end
   return out
