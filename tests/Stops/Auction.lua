@@ -28,6 +28,20 @@ do
   selling({ 5, 40 }) G.throttled = true G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) own({ 5, 40 })
   before = G.asked G.throttled = false G.second() eq(G.asked, before + 1, "an answer does not replace a request that still waits")
   selling({ 5, 40 }) before = G.asked G.fire("AUCTION_CANCELED", 1) G.second() eq(G.asked, before + 1, "asked after a cancelled auction") own() listed(nil, "gone")
+
+  for _, kind in ipairs({ "expired", "seller" }) do -- the mail tells of auctions that ended since the last count
+    posted() C.Run() G.fire("AUCTION_HOUSE_CLOSED") listed(100, "on sale")
+    G.inbox = { { kind = kind, id = 5, n = 30, cash = 28500, bid = 30000 } } G.fire("MAIL_SHOW") C.Run() G.deliver() listed(70, kind .. ": no longer on sale")
+  end
+
+  -- The plan of a visit waits for the count of our auctions, but not for ever.
+  for _, answer in ipairs({ true, false }) do
+    bought() line().toPost, G.bag[5] = 0, 0 G.scanner(false) OneButtonGoldCharDB.listed = { [5] = 77 }
+    G.unanswered = true local plan = OneButtonGoldCharDB.plan
+    G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan, plan, "not with the old count")
+    if answer then own() else G.clock = G.clock + 10 G.second() end
+    eq(OneButtonGoldCharDB.plan ~= plan, true, "planned") listed(not answer and 77 or nil, "the count it used") G.unanswered = nil
+  end
 end
 
 -- The neutral Auction House has a bigger cut and other prices: nothing is scanned, looked up, bought or posted there.

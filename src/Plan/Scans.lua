@@ -64,9 +64,9 @@ function C.Fresh()
 end
 
 -- At the Auction House, once per visit: scan when prices are old, then plan, as gold, sales and stock have changed.
--- Goods are posted first. The first plan, and the one after a reset, need a click.
+-- Goods are posted and our auctions counted first. The first plan, and the one after a reset, need a click.
 function C.Arrive()
-  if C.arrived ~= "new" or not scanner() or busy() then return end
+  if C.arrived ~= "new" or not scanner() or busy() or not ns.Auction.Counted() then return end
   C.arrived = "planning"
   freshen()
   if ns.char.plan and ns.char.plan.at then C.MakePlan() else C.Fresh() end

@@ -44,7 +44,7 @@ return function()
       local m = G.market[k.itemID][i]
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
-    QueryOwnedAuctions = function() G.asked = G.asked + 1 end,
+    QueryOwnedAuctions = function() G.asked = G.asked + 1 if not G.unanswered then G.fire("OWNED_AUCTIONS_UPDATED") end end,
     CanCancelAuction = function() return true end, CancelAuction = function(auction) G.withdrawn = auction end,
     HasFullOwnedAuctionResults = function() return not G.partial end,
     GetOwnedAuctions = function()

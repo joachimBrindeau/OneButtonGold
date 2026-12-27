@@ -19,12 +19,15 @@ function M.Posted(id, qty, unitCost, gain)
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
+-- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold.
 local function settle(name, qty)
   local p = ns.char.posted[name]
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
+  local listed = p.id and ns.char.listed[p.id]
+  if listed then ns.char.listed[p.id] = n < p.qty and math.min(listed, p.qty - n) or nil end
   return n, cost, p.id
 end
 
