@@ -59,7 +59,7 @@ Some things happen without a click:
 
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth learning" lists recipes that should pay for themselves. It needs Questie.
+- "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
 
 ## Works better with
 

@@ -2,7 +2,8 @@
 -- Make room by deleting or reusing first. Raise MAX only in the commit that needs it, and say why there.
 -- 7 more to visit the nearest vendor first.
 -- 1 more for the current plan in a section of its own.
-local MAX = 2909
+-- 11 more to judge new recipes over several plans, also those above our skill, and sales against the plan.
+local MAX = 2920
 
 local total = 0
 for file in io.lines("NextGold.toc") do

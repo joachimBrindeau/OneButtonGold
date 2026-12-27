@@ -28,13 +28,13 @@ local function service(name)
   return folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")].Mailbox
 end
 
-local function sliced(run, done)
+-- Runs a part each frame, up to each coroutine.yield. done(ok, why): why it failed.
+function ns.Sliced(run, done)
   local work = coroutine.create(run)
   local function part()
-    local ok = coroutine.resume(work)
+    local ok, why = coroutine.resume(work)
     if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
-    if not ok then quests = false end -- it has changed
-    done()
+    done(ok, why)
   end
   part()
 end
@@ -45,8 +45,8 @@ local function idsByName(list, name)
   if not library() or not quests[list].BuildNameIndexAsync then return end
   if not named[list] then
     named[list] = "busy"
-    sliced(quests[list].BuildNameIndexAsync, function()
-      named[list] = "ready"
+    ns.Sliced(quests[list].BuildNameIndexAsync, function(ok)
+      named[list], quests = "ready", ok and quests -- false: it has changed
       ns.Refresh()
     end)
   end
@@ -103,7 +103,7 @@ function ns.FindRecipeItems(recipes)
   end
   if not next(wanted) or not library() then return end
   searching = true
-  sliced(function()
+  ns.Sliced(function()
     local item = quests.Item.GetRaw
     for i, id in ipairs(quests.Item.GetAllIds()) do
       local match = wanted[(item(id, "name") or ""):match(": (.+)$")]
@@ -111,7 +111,7 @@ function ns.FindRecipeItems(recipes)
       if i % 250 == 0 then coroutine.yield() end
     end
     for _, match in pairs(wanted) do match.recipe.items = match.items end
-  end, function() searching = false end)
+  end, function(ok) searching, quests = false, ok and quests end)
   return searching
 end
 

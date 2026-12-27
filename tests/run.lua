@@ -221,6 +221,7 @@ do
   local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
   local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  env.pause = function() end
   local lessons = {}
   for i, output in ipairs({ 5, 3, 4 }) do
     lessons[i] = recipe(output, { 1, 1 })
@@ -233,6 +234,11 @@ do
   local known = { recipe(4, { 1, 1 }) }
   local learn = P.Learn(known, { lessons[1], lessons[2] }, env, 1000000, P.Plan(known, env, 1000000))
   eq(#learn, 1, "not one that earns less for its time than the plan") eq(learn[1].recipe, 5, "but the quick one")
+  local gain = learn[1].gain
+  for times, n in pairs({ [9] = 1, [11] = 0 }) do
+    lessons[1].learn.cost = gain * times
+    eq(#P.Learn(known, { lessons[1] }, env, 1000000, P.Plan(known, env, 1000000)), n, "repaid after " .. times .. " plans")
+  end
 end
 
 -- parts follow what is still needed, and never grow

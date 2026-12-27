@@ -253,18 +253,17 @@ function S.Opportunities()
   return opps
 end
 
--- True when we have the skill a recipe item asks for, as in "Requires Leatherworking (130)".
-local function skilled(item, ranks)
+-- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil when it is not our profession.
+local function skillFor(item, ranks)
   local tip = C_TooltipInfo.GetItemByID(item)
-  if not tip or not tip.lines or #tip.lines < 2 then S.loading = true return false end
+  if not tip or not tip.lines or #tip.lines < 2 then S.loading = true return end
   for _, line in ipairs(tip.lines) do
     for prof, rank in pairs(ranks) do
       local _, at = (line.leftText or ""):find(prof .. " (", 1, true)
       local need = at and tonumber(line.leftText:match("^%d+", at + 1))
-      if need then return need <= rank end
+      if need then return need, need <= rank end
     end
   end
-  return false
 end
 
 -- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
@@ -284,8 +283,9 @@ end
 -- True right after learning it too, before its profession is opened again.
 function S.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKnown(id) end
 
--- Recipes this character has the skill for but does not know: listed by the game, their items and vendors by QuestieDB.
--- Like Opportunities(), each with learn = { recipe, item, cost, from, about }. about: the cost is an estimate.
+-- Recipes of our professions that this character does not know: listed by the game, their items and vendors by QuestieDB.
+-- Like Opportunities(), each with learn = { recipe, item, cost, from, about, skill, prof }. about: the cost is an estimate.
+-- skill: what the profession must reach first, nil when it already has.
 function S.Learnable()
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
@@ -294,8 +294,10 @@ function S.Learnable()
     local best
     for _, item in ipairs(not S.Knows(id) and S.Price(r.output) and S.Sellable(r.output) and r.items or {}) do
       local cost, from, about = lesson(item)
-      if cost and (not best or cost < best.cost) and skilled(item, ranks) then
-        best = { recipe = id, item = item, cost = cost, from = from, about = about }
+      local skill, enough
+      if cost and (not best or cost < best.cost) then skill, enough = skillFor(item, ranks) end
+      if skill then
+        best = { recipe = id, item = item, cost = cost, from = from, about = about, skill = not enough and skill or nil, prof = r.prof }
       end
     end
     if best then out[#out + 1] = setmetatable({ learn = best }, { __index = r }) end

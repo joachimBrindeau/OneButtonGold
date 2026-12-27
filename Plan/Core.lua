@@ -142,8 +142,12 @@ local function advise(plan, opps, env, try)
   if ns.Sources.loading and try < TRIES then
     return C_Timer.After(RETRY, function() advise(plan, opps, env, try + 1) end)
   end
-  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan)
-  ns.Refresh()
+  local budget, learn = C.Budget(), nil
+  ns.Sliced(function() learn = P.Learn(opps, lessons, env, budget, plan) end, function(ok, why)
+    if not ok then error(why) end
+    if ns.char.plan == plan then ns.char.learn = learn end
+    ns.Refresh()
+  end)
 end
 
 -- Goods made earlier but not posted yet: they stay when the plan goes.
@@ -191,7 +195,7 @@ function C.MakePlan()
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
-    seconds = ns.Sources.CastTime, most = ns.Most,
+    seconds = ns.Sources.CastTime, most = ns.Most, pause = coroutine.yield,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end

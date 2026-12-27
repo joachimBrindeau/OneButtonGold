@@ -1426,22 +1426,22 @@ do
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.list = { 77, 90 }
     if change then change() end
-    G.learn("Tailoring") plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan()
-    local learn = phase("learn")
+    G.learn("Tailoring") plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+    local learn = phase("learn") or phase("level")
     return learn and learn[1].learn
   end
   local l = advise() eq(l.from, "vendor", "sold by a vendor") eq(l.cost, 100, "four times what vendors pay") eq(l.about, true, "an estimate")
-  eq(l.gain > l.cost, true, "repays its cost") eq(phase("learn")[1].id, 50, "shows the recipe item") eq(C.Lines()[1].output ~= 8, true, "not planned before it is learned")
+  eq(l.gain > l.cost, true, "repays its cost") eq(l.skill, nil, "we have the skill") eq(phase("learn")[1].id, 50, "shows the recipe item") eq(C.Lines()[1].output ~= 8, true, "not planned before it is learned")
   C.PinLesson(l) eq(G.pin.x, 0.3, "marks the vendor")
-  items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
+  items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() G.frameEnds() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
   G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(NextGoldCharDB.lessons[90], nil, "forgotten") eq(NextGoldCharDB.recipes[90].output, 8, "and known")
   l = advise(function() NextGoldDB.vendor[50] = { price = 70 } end) eq(l.cost, 70, "the price we saw") eq(l.about, false, "is exact")
   local function soldOut() NextGoldDB.vendor[50] = { price = 70, stock = 0 } end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
   l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
   eq(advise(function() side = "A" end), nil, "not for sale")
-  eq(advise(function() side = "A" G.scan["50"] = 499999 end), nil, "does not repay its cost")
-  eq(advise(function() G.requires = "Requires Tailoring (301)" end), nil, "skill too low")
+  eq(advise(function() side = "A" G.scan["50"] = 1e8 end), nil, "does not repay its cost")
+  l = advise(function() G.requires = "Requires Tailoring (301)" end) eq(l.skill, 301, "worth more skill") eq(l.prof, "Tailoring", "of this profession") eq(phase("learn"), nil, "not to learn yet")
   eq(advise(function() G.requires = "Requires Cooking (1)" end), nil, "not our profession")
   eq(advise(function() items[50][2] = 0 end), nil, "not a recipe item")
   eq(advise(function() NextGoldDB.never.r90 = true end), nil, "never suggest")
@@ -1657,6 +1657,7 @@ do
   hand({ kind = "seller", id = 5, n = 60, cash = 60000, bid = 60000 })
   eq(NextGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(NextGoldDB.sales.PvP.Item5.sold, 60, "once")
   hand({ kind = "seller", id = 5, n = 10, cash = 10000, bid = 10000 }) eq(count("sold"), 1, "the same again adds up") eq(entry("sold").qty, 70, "both")
+  eq(NextGoldCharDB.totals[5].gap, 3500, "each earned 950, and the plan expected 900 after the cut")
   hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(NextGoldDB.sales.PvP.Item4.sold, 3, "but learned")
   NextGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
   hand({ kind = "expired", id = 5, n = 5 }) eq(entry("expired").qty, 10, "then the other") eq(entry("expired").copper, -20, "the deposit is lost") eq(line().toPost, 10, "to post again")
@@ -1686,7 +1687,7 @@ do
   local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
   click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Item5 x70 | +66500c")
-  row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold")
+  row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold") has(table.concat(GameTooltip.lines), "Sales against the plan")
   G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
   eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Item4 x0 | <red>-30c")
   click(9) click(6) click(1)

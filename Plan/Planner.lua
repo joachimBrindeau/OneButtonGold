@@ -12,6 +12,7 @@ P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a pr
 P.DAYS = 5 -- where the daily sales are known, those of this many days count instead of what is listed
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.TRIPS = 300 -- seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back
+P.PAYBACK = 10 -- plans within which a new recipe must repay its cost
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
@@ -325,7 +326,8 @@ function P.Plan(opps, env, budget, best)
   return P.Plan(opps, env, budget, plan)
 end
 
--- The recipes that repay their cost with the first plan that has them, time paid, best first. plan: the one without them.
+-- The recipes that repay their cost within some plans, time paid, best first. plan: the one without them.
+-- learn.gain: what it adds to each plan. env.pause: called after each recipe, as many of them take long.
 function P.Learn(opps, lessons, env, budget, plan)
   local out, all = {}, {}
   env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
@@ -334,14 +336,15 @@ function P.Learn(opps, lessons, env, budget, plan)
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if l.cost < budget and bestPlan({ o }, env, budget - l.cost).value > l.cost then
+    if bestPlan({ o }, env, budget).value * P.PAYBACK > l.cost then
       all[#opps + 1] = o
-      l.gain, l.output = bestPlan(all, env, budget - l.cost).value - before, o.output
-      if l.gain > l.cost then out[#out + 1] = l end
+      l.gain, l.output = bestPlan(all, env, budget).value - before, o.output
+      if l.gain * P.PAYBACK > l.cost then out[#out + 1] = l end
     end
+    env.pause()
   end
   table.sort(out, function(a, b)
-    local x, y = a.gain - a.cost, b.gain - b.cost
+    local x, y = a.gain * P.PAYBACK - a.cost, b.gain * P.PAYBACK - b.cost
     if x ~= y then return x > y end
     return a.recipe < b.recipe
   end)

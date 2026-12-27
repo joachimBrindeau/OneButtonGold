@@ -66,15 +66,16 @@ end
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
 -- Adds to Earned, and to what the log shows of this product under Status. profit: nil when unknown.
-local function tally(id, sold, unsold, profit)
+local function tally(id, sold, unsold, profit, gap)
   if profit then ns.char.earned = (ns.char.earned or 0) + profit end
-  if id then ns.Total(id, sold, unsold, profit) end
+  if id then ns.Total(id, sold, unsold, profit, gap) end
 end
 
-function M.Posted(id, qty, unitCost)
+-- gain: what the plan expects of each one sold.
+function M.Posted(id, qty, unitCost, gain)
   local name = ns.Name(id)
   local p = ns.char.posted[name] or { qty = 0, cost = 0 }
-  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost }
+  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, gain = gain }
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
@@ -83,7 +84,7 @@ local function settle(name, qty)
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost } or nil
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
   return n, cost, p.id
 end
 
@@ -95,7 +96,7 @@ local function sold(m)
       -- The money includes the deposit we paid when posting.
       local part = n / m.count
       local profit = (m.cash - m.deposit) * part - cost
-      tally(id, n, 0, profit)
+      tally(id, n, 0, profit, p.gain and profit - p.gain * n)
       ns.Log("sold", { id = id, name = m.item, qty = n, copper = m.cash * part, profit = profit })
     end
   elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too

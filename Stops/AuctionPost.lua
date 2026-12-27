@@ -24,7 +24,7 @@ local function post(line, loc, qty, unit)
   A.live = nil
   local id = line.output
   posting = { sent = time(), text = ("Posting %d %s..."):format(qty, ns.Name(id)) }
-  local cost = line.unitCost -- crafting more can change it before these goods leave the bags
+  local cost, gain = line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost -- crafting more can change them before these goods leave the bags
   ns.Watch(id, function(change)
     if change >= 0 then return end
     posting = nil
@@ -35,7 +35,7 @@ local function post(line, loc, qty, unit)
     -- By item, not by line: a new plan may have replaced the line meanwhile.
     local l = ns.Line(id)
     if l then l.toPost = math.max(0, l.toPost + change) end
-    ns.Mail.Posted(id, -change, cost)
+    ns.Mail.Posted(id, -change, cost, gain)
     ns.Log("posted", { id = id, qty = -change, unit = unit })
   end)
   local deposit -- asked after posting, so it can never stop a post

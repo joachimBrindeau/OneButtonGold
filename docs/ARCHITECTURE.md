@@ -35,8 +35,9 @@ A module may read another module's table only inside functions, never while load
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `Window.lua` to redraw.
-- `ns.Total(id, sold, unsold, profit)`: adds to the results of one product. `ns.char.totals` keeps them for good,
-  `{ [itemID] = { sold, unsold, profit } }`, for Items in the log window. `Mail.lua` adds to it whenever it adds to Earned.
+- `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
+  `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Mail.lua` adds to it whenever it adds to Earned.
+  `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
@@ -62,7 +63,7 @@ A module may read another module's table only inside functions, never while load
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
-- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost, in `ns.char.learn`, and `Phases()` adds them as `learn`. They are never planned before they are learned.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`, a recipe at a time over several frames (`ns.Sliced`). `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -98,7 +99,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
-  - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost } }`. Other goods
+  - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
     never count.
 
 ## Core.lua, Guide.lua, Steps.lua: `ns.Core`, the plan and the next step

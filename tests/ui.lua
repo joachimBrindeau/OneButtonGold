@@ -114,7 +114,8 @@ item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton
 local pinned C.PinLesson = function(l) pinned = l end
 local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "vendor", about = true } }
 C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
-G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "what is left after its cost")
+G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+900c a plan", "what it adds") G.has(hover(), "1 plan")
+lesson.learn.cost, lesson.learn.skill, lesson.learn.prof = 2000, 150, "Tailoring" G.has(hover(), "3 plans") G.has(hover(), "Tailoring 150") G.has(hover(), "raise your skill")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step

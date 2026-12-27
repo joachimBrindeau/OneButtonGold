@@ -63,9 +63,13 @@ local function tooltip(row)
   local learn = item.learn
   if learn then
     addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
-    addValue("Adds to this plan", "+" .. ns.Money(learn.gain))
+    if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
+    addValue("Adds to each plan", "+" .. ns.Money(learn.gain))
+    local plans = math.ceil(learn.cost / learn.gain)
+    addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     addValue("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time is worth. Joins your plans once learned.")
+    if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
@@ -81,6 +85,7 @@ local function tooltip(row)
     addValue("Sold", t.sold)
     addValue("Came back unsold", t.unsold)
     if t.sold > 0 then addValue("Profit for each sold", UI.Signed(t.profit / t.sold, UI.Rounded)) end
+    if t.gap then addValue("Sales against the plan", UI.Signed(t.gap, UI.Rounded)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
@@ -199,7 +204,7 @@ end
 local function noteOf(phase, i)
   if i.never then return "" end
   if i.why then return i.why end
-  if i.learn then return "+" .. ns.Money(i.learn.gain - i.learn.cost) end
+  if i.learn then return "+" .. ns.Money(i.learn.gain) .. " a plan" end
   if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) end
   local done = i.done or i.bags and i.bags + i.mail
   return done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty

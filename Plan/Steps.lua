@@ -112,11 +112,11 @@ end
 ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
 ns.On("ZONE_CHANGED_NEW_AREA", ns.Refresh) -- another vendor may be nearer now
 
--- Recipes worth learning that the player neither knows nor refused.
-local function lessons()
+-- Recipes worth learning that the player neither knows nor refused. above: those that need more skill first.
+local function lessons(above)
   local out = {}
   for _, l in ipairs(ns.char.learn or {}) do
-    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+    if (l.skill ~= nil) == above and not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
       out[#out + 1] = { id = l.item or l.output, qty = 1, learn = l }
     end
   end
@@ -184,7 +184,8 @@ function C.Phases()
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
-    { key = "learn", label = "Worth learning", items = lessons() },
+    { key = "learn", label = "Worth learning", items = lessons(false) },
+    { key = "level", label = "Worth more skill", items = lessons(true) },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end

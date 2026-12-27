@@ -135,10 +135,12 @@ function ns.Log(kind, e)
   log[#log + 1] = e
 end
 -- Since the start, by product: how many sold, how many came back unsold, and the real profit.
-function ns.Total(id, sold, unsold, profit)
+-- gap: how much more its sales earned than planned, nil when unknown.
+function ns.Total(id, sold, unsold, profit, gap)
   local totals = ns.char.totals
   local t = totals[id] or { sold = 0, unsold = 0, profit = 0 }
-  totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0) }
+  totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0),
+    gap = gap and (t.gap or 0) + gap or t.gap }
 end
 local function trimLog()
   local all, oldest = ns.char.log, time() - LOG_DAYS * 24 * 3600
