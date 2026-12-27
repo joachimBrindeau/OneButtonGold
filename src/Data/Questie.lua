@@ -83,10 +83,10 @@ function ns.Vendors(id)
   if not library() then return {} end
   if not places[id] then
     local ok, found = pcall(spotsOf, id)
-    if ok and not found then return {} end -- Questie is still starting, try again next time
-    places[id] = ok and found or {}
+    -- Cache failures, but not a successful lookup with no result yet: Questie may still be starting.
+    if not ok or found then places[id] = ok and found or {} end
   end
-  return places[id]
+  return places[id] or {}
 end
 
 -- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
