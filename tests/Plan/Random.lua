@@ -13,11 +13,14 @@ local lastAuction, unanswered -- unanswered: cancels the game still has to confi
 local paid, sales -- the money of all sales mailed in this run, and how many
 local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
+local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
+local lastBought -- the item of the newest purchase
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
+    lastBought = g.id
     if g.id == 5 then cheapest = math.min(cheapest or g.price, g.price) end
     buy(i, n)
     if G.slow then table.insert(late, { G.goods[i].id, n }) end
@@ -28,6 +31,14 @@ local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
+  local confirm = C_AuctionHouse.ConfirmCommoditiesPurchase
+  C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
+    local l = G.ns.Line(3) -- the only craft: Item1 from here and Item2 at 50 from the vendor
+    local cost = l and total / n * l.inputs[1].qty + 50 * l.inputs[2].qty
+    if not l or l.left == 0 or cost > l.price * 0.95 * l.yield + 0.001 then dear = "bought materials for more than the product earns" end
+    lastBought, G.gold = id, G.gold - total
+    return confirm(id, n)
+  end
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
     lastAuction = lastAuction + 1
     if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
@@ -53,7 +64,11 @@ local function answerCancels()
   for _, auction in ipairs(auctions) do G.fire("AUCTION_CANCELED", auction) end
 end
 local function answerLookup() local live = G.ns.Auction.live if live and G.market[live.id] then G.results(live.id) end end
-local function answerQuote() G.fire("COMMODITY_PRICE_UPDATED", 100, G.quote[2] * 100) end
+local function answerQuote()
+  local unit = math.floor(G.market[1][1][1] * jump)
+  total = unit * G.quote[2]
+  G.fire("COMMODITY_PRICE_UPDATED", unit, total)
+end
 local function pay(o, total)
   local cash = math.floor(total * 0.95)
   paid, sales = paid + cash, sales + 1
@@ -149,6 +164,8 @@ local ACTS = {
     if G.ns.at.merchant then G.fire("MERCHANT_UPDATE") end
   end },
   { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
+  { 1, "material price", function() price(1, 60 + random(900), 500) end }, { 2, "material price recovers", function() price(1, 100, 500) end },
+  { 2, "quote jumps", function() jump = 0.5 + random(20) / 10 end }, { 2, "quote calm", function() jump = 1 end },
   { 4, "reload", function() -- changes nothing
     leave()
     local before = S.text()
@@ -240,21 +257,24 @@ for run = 1, RUNS do
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
-  cheapest, loss = 50, nil
+  cheapest, loss, dear, jump = 50, nil, nil, 1
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
+  local surprise = 0 -- goods that came back since the plan was made, at their cost
   local done = {}
   for step = 1, STEPS do
     local act = deck[random(#deck)]
     done[step] = act[2]
-    local before = G.gold
+    local before, worked, plan = G.gold, G.ns.AtWork(), char().plan
     local ok, why = pcall(function()
       act[3]()
       local work = char().limit and G.ns.AtWork() or 0
       if work > LIMIT * 0.8 then tight = tight + 1 end
-      -- Only spending can break it: goods that come back unexpectedly do too. A tenth more, as prices move.
-      if G.gold < before and work > LIMIT * 1.1 then return "spent over the limit" end
-      return soldAtLoss() or broken()
+      if char().plan ~= plan then surprise = 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
+      -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
+      -- unexpectedly, but no more of those goods are bought.
+      if G.gold < before and work > LIMIT * 1.1 + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
+      return dear or soldAtLoss() or broken()
     end)
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
