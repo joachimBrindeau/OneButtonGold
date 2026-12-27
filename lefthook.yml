@@ -4,4 +4,4 @@ pre-commit:
     - name: lint
       run: luacheck -q .
     - name: test
-      run: luajit tests/run.lua
+      run: lua5.1 tests/run.lua

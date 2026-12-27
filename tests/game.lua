@@ -260,7 +260,14 @@ local function world()
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
   C_Item.GetItemMaxStackSizeByID = function() return G.stack end
   G.family, G.cast = {}, 0 C_Item.GetItemFamily = function(id) return G.family[id] or 0 end
-  bit = bit or { band = function(a, b) return a & b end }
+  bit = bit or { band = function(a, b)
+    local both, place = 0, 1
+    while a > 0 and b > 0 do
+      if a % 2 == 1 and b % 2 == 1 then both = both + place end
+      a, b, place = math.floor(a / 2), math.floor(b / 2), place * 2
+    end
+    return both
+  end }
   C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
     GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
   ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
