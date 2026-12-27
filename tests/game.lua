@@ -40,7 +40,7 @@ function G.only(name) return function(f) return f == name end end
 local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetPoint", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
-  "EnableMouse", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
+  "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
   "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
@@ -59,6 +59,7 @@ function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
 function M:LockHighlight() self.lit = true end
 function M:UnlockHighlight() self.lit = false end
+function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
 function M:SetNumber(n) self.number = n end

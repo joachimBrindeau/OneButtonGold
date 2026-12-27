@@ -129,7 +129,8 @@ local function fill(row, d)
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and 20 or 4, 0)
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
-  row.sign:SetShown(d.phase ~= nil)
+  row.sign:SetShown(d.phase ~= nil and not d.empty)
+  row:EnableMouse(not d.empty) -- nothing to expand or open
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end

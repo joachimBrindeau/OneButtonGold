@@ -67,6 +67,7 @@ Built and tested in simulation only.
 | 124 | Limits follow the plan, not fixed amounts. A craft must earn at least half as much for its time as the average craft of the plan that ignores time. The most of one product is a third of the bag slots, like its third of the gold. The least profit of 1 silver is gone | 10 silver a minute (123), 200 items (22), 1 silver | done, changes 22 and 123. Replay with 10g: 162 crafts, about 26 minutes, +7.32g. It assumes stacks of 20 and mostly assumed cast times |
 | 125 | When not everything fits, mail and vendors give first what needs no empty slot, then materials of the best craft, the scarcest first so that it can be made, then goods to sell in plan order | The last mail, or the vendor's first item | done |
 | 126 | Each rule has one home: the price after the auction cut, goods ready to post, old prices, recipe keys, cooldown ends, materials to buy at the Auction House, bag space and loot order. The window uses Blizzard's own drag template | The same formulas and conditions in several files | done. Both test suites pass and the plans for his saved data are identical at six budgets |
+| 127 | A step without items shows no plus or minus sign and does not react to the mouse | He saw steps that expand to nothing | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
