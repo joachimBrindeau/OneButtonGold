@@ -75,6 +75,7 @@ Built and tested in simulation only.
 | 132 | "Spend, expect" follows the plan: skipped, sold out, shrunk, or a lower price at the check. A plan in progress also takes the prices of a new scan | The totals stayed as they were when the plan was made | done, please check |
 | 133 | The window keeps the place the game gave it back after a `/reload`, and is placed last | An empty window with a round hole. The game's log shows why: "SetPoint would result in anchor family connection" stopped it halfway. That the restored place is the trigger is likely, not proven | done, please check |
 | 134 | No answer about a price no longer puts goods on hold: they are posted at the price of the last scan, or the usual price without a recent one. The line above the button says so, and a late answer replaces it | On hold until the next visit. Only a price below your cost still holds goods | done, please check |
+| 135 | Gear and other goods sold one by one are looked up sorted by buyout, as Blizzard and Auctionator do | Sorted by unit price, which they do not have. The game's log shows no answer for ten seconds, then the next item answered at once. That the sorting was the cause is likely, not proven | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

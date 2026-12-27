@@ -47,7 +47,9 @@ local function lookup(phase, id)
   -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
   -- Not for what is sold in bulk, such as throwing weapons.
   local search = info.isEquipment and not info.isCommodity and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
-  search(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+  -- What is sold one by one has no unit price to sort by. Blizzard and Auctionator sort it by buyout.
+  local order = Enum.AuctionHouseSortOrder
+  search(key, { { sortOrder = info.isCommodity and order.Price or order.Buyout, reverseSort = false } }, false)
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.

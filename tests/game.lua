@@ -243,7 +243,7 @@ local function world()
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
-  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
+  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
   C_Item.GetItemMaxStackSizeByID = function() return 20 end
@@ -343,8 +343,8 @@ local function auctionHouse()
   end
   C_AuctionHouse = { IsThrottledMessageSystemReady = function() return not G.throttled end, MakeItemKey = function(id) return { itemID = id } end,
     GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or k.itemID == G.thrown, isCommodity = not G.items[k.itemID] } or nil end,
-    SendSearchQuery = function(k) assert(not G.items[k.itemID], "gear needs the other search") G.searches[#G.searches + 1] = k.itemID end,
-    SendSellSearchQuery = function(k) assert(G.items[k.itemID], "only for gear") G.searches[#G.searches + 1] = k.itemID end,
+    SendSearchQuery = function(k, sorts) assert(not G.items[k.itemID], "gear needs the other search") assert(sorts[1].sortOrder == 0, "sold in bulk: by unit price") G.searches[#G.searches + 1] = k.itemID end,
+    SendSellSearchQuery = function(k, sorts) assert(G.items[k.itemID], "only for gear") assert(sorts[1].sortOrder == 4, "sold one by one: by buyout") G.searches[#G.searches + 1] = k.itemID end,
     HasSearchResults = function() return true end, HasFullCommoditySearchResults = function() return not G.empty end, HasFullItemSearchResults = function() return not G.empty end,
     GetCommoditySearchResultsQuantity = function() return G.empty and 0 or 1 end, GetItemSearchResultsQuantity = function() return G.empty and 0 or 1 end,
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
