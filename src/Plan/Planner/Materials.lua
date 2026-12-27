@@ -44,7 +44,10 @@ function P.Shortages(lines, have)
     local l = lines[index]
     local n = l.part and need[l.output]
     if n then n.qty = n.qty - l.left * l.yield end
-    local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost / P.SLIPPAGE or 0
+    -- Leftovers can lower the average paid, but the next run may need every input.
+    local cost = 0
+    for _, i in ipairs(craftInputs(l, true)) do cost = cost + i.qty * i.unit end
+    local f = l.part and by[l.output] or l.price and P.Net(l.price) / math.max(l.unitCost, cost / l.yield) / P.SLIPPAGE or 0
     f = math.max(P.SLIPPAGE, math.min(P.MAX_SLIPPAGE, f))
     for _, i in ipairs(craftInputs(l, true)) do by[i.id] = math.min(by[i.id] or f, f) end
   end
