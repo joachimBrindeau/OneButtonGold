@@ -2,6 +2,9 @@
 local G = ...
 
 return function()
+  local filter = 1 -- not all goods, as the game may start
+  LE_LOOT_FILTER_ALL = 0
+  GetMerchantFilter = function() return filter end SetMerchantFilter = function(f) filter = f end
   GetMerchantNumItems = function() return #G.goods end
   GetMerchantItemID = function(i) return G.goods[i].id end
   GetMerchantItemMaxStack = function() return 20 end

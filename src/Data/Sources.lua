@@ -22,10 +22,8 @@ function ns.Sources.Price(id)
   return { now = math.min(now, live.price or now), low = low, median = median, days = #lows, listed = listed, single = ns.db.single[id], supply = live.supply }
 end
 
--- True when the vendor had none left the last time we looked. The game tells only while his window is open.
-function ns.Sources.SoldOut(id) return (ns.db.vendor[id] or {}).stock == 0 end
-
-function ns.Sources.VendorBlocked(id) return ns.Sources.SoldOut(id) or ns.char.refused[id] end
+-- True when the vendor had none left the last time we looked, or refused to sell. The game tells only while his window is open.
+function ns.Sources.VendorBlocked(id) return (ns.db.vendor[id] or {}).stock == 0 or ns.char.refused[id] end
 
 function ns.Sources.VendorPrice(id)
   local seen = ns.db.vendor[id]

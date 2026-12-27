@@ -8,22 +8,24 @@ local going -- the plan the player clicked to buy for: the next stacks follow by
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
 local function eachItem(fn)
-  local loaded = true
+  local loaded = GetMerchantNumItems() > 0
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
     if not id or not info then
       loaded = false
     elseif not info.hasExtendedCost and info.price > 0 then
-      local stock = info.numAvailable
-      fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil, info.isPurchasable == false)
+      fn(i, id, info.price / info.stackCount, (info.numAvailable or -1) >= 0 and info.numAvailable or nil, info.isPurchasable == false)
     end
   end
   return loaded
 end
 
 local function scan()
-  local who = UnitName("npc")
-  return eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
+  local who, offered = UnitName("npc"), {}
+  local loaded = eachItem(function(_, id, unit, stock) offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who } end)
+  -- What he sold before and no longer lists is gone too. An empty list, or one the player filters, tells nothing.
+  for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.vendor or {}) do if v.who == who and not offered[id] then v.stock = 0 end end
+  return loaded
 end
 
 -- resale: the line these goods are for, nil for materials.
@@ -59,25 +61,25 @@ local function buy(slot, id, want, unit, resale, red)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
 
--- Why we cannot buy it here. Nil when we can.
-local function obstacle(id)
-  local level = ns.char.refused[id]
+-- Why we cannot buy it here for this much. Nil when we can.
+local function obstacle(id, limit)
+  local level, seen = ns.char.refused[id], ns.db.vendor[id]
   if level then return level > 0 and "Needs level " .. level or "Vendor refused" end
-  if ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") then return "Sold out" end
+  if seen and seen.who == UnitName("npc") then return seen.stock == 0 and "Sold out" or seen.price > limit and "Now costs " .. ns.Money(seen.price) or nil end
 end
 
 -- What we cannot buy here leaves the plan, or the next step would lead here for ever.
 local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
-    local why = obstacle(l.output)
-    if why and l.kind == "vendor" and l.left > 0 then
+    local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, l.inputs[1].unit * ns.Planner.SLIPPAGE)
+    if why then
       ns.Planner.Cut(l, 0)
       ns.Changed(l.output, why)
     end
   end
   for _, s in ipairs(ns.Shortages()) do
-    local why = obstacle(s.id)
-    if why and s.source == "vendor" and not s.tool then
+    local why = s.source == "vendor" and not s.tool and obstacle(s.id, s.limit)
+    if why then
       ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
       ns.Changed(s.id, why)
     end
@@ -125,6 +127,7 @@ local function buyOnArrival(loaded)
 end
 
 ns.On("MERCHANT_SHOW", function()
+  SetMerchantFilter(LE_LOOT_FILTER_ALL) -- Blizzard's filter would hide goods from us too
   local loaded = scan()
   arrived = ns.char.plan
   ns.Opened("merchant", MerchantFrame)
@@ -142,9 +145,8 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   if not buying then return end
   local level = tonumber((message or ""):match(LEVEL))
   local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
-  if level or buying.red and not blocked then
-    ns.char.refused[buying.id] = level or 0
-  elseif not blocked then return end
+  if not (level or buying.red or blocked) then return end
+  if not blocked then ns.char.refused[buying.id] = level or 0 end
   buying, going = nil, nil
   ns.Refresh()
 end)

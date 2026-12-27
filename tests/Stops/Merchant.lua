@@ -22,12 +22,11 @@ has(text(), "Buy 7 Item5") C.Run() eq(line().left, 0, "never plans more than the
 flip(30) -- someone else bought most of it since the plan
 G.goods[1].stock = 3 G.fire("MERCHANT_UPDATE") has(text(), "Buy 3 Item5")
 
-C = flip() -- the vendor is now more than 10% dearer than planned
+flip() -- the vendor is now more than 10% dearer than planned
 G.goods[1].price = 56 G.fire("MERCHANT_UPDATE")
-eq(C.NextStep().run, nil, "a dearer vendor is not offered")
-C.Run() eq(G.gold, 1000000, "nothing spent")
-G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 5500c")
-line().inputs[1].unit, G.goods[1].price = 10, 11 has(text(), "Buy 100 Item5, 1100c") -- exactly 10%
+has(text(), "Make a plan") eq(line().left, 0, "a dearer vendor leaves the plan") eq(phase("changes")[1].why, "Now costs 56c", "with the new price") eq(G.gold, 1000000, "nothing spent")
+flip() G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 5500c")
+line().inputs[1].unit, G.goods[1].price = 10, 11 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 1100c") -- exactly 10%
 
 flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
@@ -52,9 +51,10 @@ C = flip(7) C.Run() G.add(5, 3) eq(line().left, 0, "never negative")
 C = flip() G.goods = { { id = 9, price = 1, stock = -1 }, { id = 5, price = 50, stock = -1 }, { id = 5, price = 54, stock = -1 } } -- only what is planned, first offer
 has(text(), "Buy 100 Item5, 5000c") C.Run() eq(G.bag[5], 100, "the right goods") eq(G.bag[9], nil, "nothing else")
 
-C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the same 10% limit
-G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "too dear, and Item3 is ours to craft")
-G.goods[2].price = 55 has(text(), "Buy 100 Item2, 5500c")
+materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the same 10% limit
+G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") text() eq(phase("changes")[1].why, "Now costs 56c", "too dear") eq(phase("vendor"), nil, "not asked for again")
+materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0
+G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true G.fire("MERCHANT_SHOW") has(text(), "Buying 0 of 20 Item2")
 
 C = G.start() -- small amounts of one item for a craft and for a flip
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan()
@@ -76,6 +76,17 @@ eq(phase("changes")[1].why, "Sold out", "listed with the reason") eq(logged("cha
 C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = 0 } } G.fire("MERCHANT_SHOW") text()
 eq(phase("vendor"), nil, "a material that is sold out is not asked for") eq(line().left, 0, "nor what needs it") eq(#phase("changes"), 1, "with one reason")
 
+-- What he no longer lists, or sells for something else than gold, would send us back for ever.
+for name, goods in pairs({ ["not listed"] = { id = 9, price = 5, stock = -1 }, ["another currency"] = { id = 5, price = 50, stock = -1, extended = true } }) do
+  for _, stock in ipairs({ 1, -1 }) do
+    flip(stock) G.fire("MERCHANT_CLOSED") G.goods = { goods } G.fire("MERCHANT_SHOW")
+    has(text(), "Make a plan") eq(line().left, 0, name .. ": off the plan") eq(phase("changes")[1].why, "Sold out", name .. ": says why")
+    G.fire("MERCHANT_CLOSED") has(text(), "Make a plan") eq(S.planned(), 0, name .. ": nor in the next plan")
+  end
+end
+flip() G.fire("MERCHANT_CLOSED") G.goods = {} G.fire("MERCHANT_SHOW") text() eq(line().left, 100, "an empty list tells nothing")
+SetMerchantFilter(1) G.goods = { { id = 9, price = 5, stock = -1 } } G.fire("MERCHANT_UPDATE") text() eq(line().left, 100, "nor does a filtered one")
+
 ---------------------------------------------------------------- a vendor opens
 do
   local function visit(before)
@@ -83,7 +94,7 @@ do
     G.fire("MERCHANT_SHOW") return line()
   end
   eq(visit().left, 0, "bought without a click") eq(G.gold, 995000, "all of it, once")
-  eq(visit(function() G.goods[1].price = 56 end).left, 100, "not above the limit") eq(G.gold, 1000000, "nothing paid")
+  eq(visit(function() G.goods[1].price = 56 end).left, 0, "above the limit: off the plan") eq(G.gold, 1000000, "nothing paid")
   eq(visit(function() G.gold = 1000 end).left, 80, "what the gold allows") G.gold = 1000000 G.fire("MERCHANT_UPDATE") eq(line().left, 80, "once per visit") C.Run() eq(line().left, 0, "the button buys the rest")
   visit(function() G.slow = true end) eq(G.gold, 999000, "one stack asked") G.fire("MERCHANT_UPDATE") eq(G.gold, 999000, "never twice")
   G.fire("MERCHANT_CLOSED") G.add(5, 20) eq(line().left, 80, "counted") eq(G.gold, 999000, "leaving stops it")
