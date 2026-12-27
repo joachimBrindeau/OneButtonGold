@@ -169,21 +169,22 @@ end
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
 local function fitBest(o, env, stock, left, share, swap)
-  local skip, best, bought = over(env.skip), nil, false
-  local known = setmetatable({ skip = skip }, { __index = env })
+  local known = setmetatable({ skip = over(env.skip) }, { __index = env })
+  local best
   while true do
-    local c, short = candidate(o, known), nil
+    local c = candidate(o, known)
+    local gold, short = c and min(left, room(c, share, env)), nil
     for n = c and c.runs or 0, 1, -1 do
-      local fit, by = try(c, n, stock, min(left, room(c, share, env)), env)
+      local fit, by = try(c, n, stock, gold, env)
       if fit then
         if not best or fit.value > best.value then best = fit end
         break
       end
-      short = by
+      short = by -- even when a smaller batch fits, a larger one may fit without this recipe
     end
-    if short and swap then skip[short] = true
-    elseif bought or not swap then return best
-    else known.recipes, bought = {}, true end
+    if not swap or known.recipes == false then return best
+    elseif short then known.skip[short] = true
+    else known.recipes = false end
   end
 end
 
@@ -216,7 +217,7 @@ end
 --       deposit(id) -> copper for one, asked only when some expired, skip = { [key] = true }
 local function planWith(opps, env, budget, swap)
   local candidates = {}
-  local buying = setmetatable({ recipes = {} }, { __index = env })
+  local buying = setmetatable({ recipes = false }, { __index = env })
   for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) or swap and candidate(o, buying) or nil end
   local share = budget * P.MAX_SHARE
   -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
@@ -303,7 +304,7 @@ end
 
 -- Lowest price worth posting at: anything below loses money after the cut.
 function P.Floor(line)
-  return math.ceil(line.unitCost / (1 - P.AH_CUT))
+  return ceil(line.unitCost / (1 - P.AH_CUT))
 end
 
 -- What the lines still need of each material, in the order they need it.
@@ -371,9 +372,8 @@ function P.Shrink(lines, id, available)
       for _, i in ipairs(l.inputs) do
         if i.id == id then
           local left = min(l.left, floor(available / i.qty))
-          l.left, l.runs = left, l.runs - l.left + left
-          available = available - l.left * i.qty
-          if l.part then l.runs = l.left end
+          l.left, l.runs = left, l.part and left or l.runs - l.left + left
+          available = available - left * i.qty
         end
       end
     end
