@@ -31,7 +31,7 @@ end
 -- A mode only changes which products are chosen: price limits stay the same.
 C.MODES = {
   { key = "balanced", label = "Balanced: the most gold per hour", craft = 1 },
-  { key = "crafter", label = "Crafter: crafting time does not count", craft = 0 },
+  { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
   { key = "runner", label = "Runner: resell vendor goods, no crafting", craft = 1, resell = true },
 }
 function C.Mode()
