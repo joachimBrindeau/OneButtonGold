@@ -146,13 +146,26 @@ local function unlimited()
     from = setmetatable({}, { __newindex = nothing.__index }) }
 end
 
+-- The price Craft.lua will record: old and new units of an item look the same in the bags.
+local function recorded(units, env, made, bought)
+  local cost, worst = 0, 0
+  for _, u in ipairs(units) do
+    local paid = env.paid and env.paid(u.id) or 0
+    local part = made[u.id]
+    local dearer = bought[u.id] and u.unit * P.SLIPPAGE or u.unit
+    cost = cost + u.qty * math.max(u.unit, paid, part and part.cost or 0)
+    worst = worst + u.qty * math.max(dearer, paid, part and part.worst or 0)
+  end
+  return cost, worst
+end
+
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
-    todo = over(stock.todo), bought = {}, used = {} }, {}
+    todo = over(stock.todo), made = over(stock.made), bought = {}, used = {} }, {}
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if spend > math.max(0, gold) then return end -- what we own already costs nothing more
@@ -160,14 +173,15 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
-  -- Paused: these goods could not be posted at what they cost. What we still buy may get dearer, as in AuctionChecks.lua.
-  local waits = income < paid + spend * (P.SLIPPAGE - 1)
-  if env.unused and spend == 0 and (waits or income <= worth) then
-    for u in pairs(after.used) do
-      env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
+  local recordedCost, worst = 0, 0
+  if c.o.kind == "craft" then
+    -- take() adds the parts of each part before that part, so their recorded costs are ready here.
+    for _, p in ipairs(parts) do
+      local costNow, costWorst = recorded(p.u.units, env, after.made, after.bought)
+      after.made[p.u.id] = { cost = costNow / p.u.recipe.yield, worst = costWorst / p.u.recipe.yield }
     end
+    recordedCost, worst = recorded(c.units, env, after.made, after.bought)
   end
-  if waits then return end
   if spend == 0 then cost = paid
   elseif not c.pays then return
   elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
@@ -175,7 +189,16 @@ local function try(c, n, stock, gold, env)
     cost, safe = take(c.units, n, unlimited(), {})
     if income <= safe * P.SLIPPAGE then return end
   end
-  cost = math.max(cost, paid)
+  cost = math.max(cost, paid, recordedCost * n)
+  -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
+  -- the recorded cost may also rise for owned copies of a material we buy more of.
+  local waits = income < math.max(worst * n, cost + spend * (P.SLIPPAGE - 1))
+  if env.unused and spend == 0 and (waits or income <= worth) then
+    for u in pairs(after.used) do
+      env.unused[u.id] = income < paid and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
+    end
+  end
+  if waits then return end
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
   local seconds = crafting(c.o, n, env)
   for _, p in ipairs(parts) do seconds = seconds + crafting(p.u.recipe, p.runs, env) end
@@ -235,7 +258,8 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
   local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
-  local stock = { supply = {}, casts = {}, from = {}, todo = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
+  local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {},
+    owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
     if budget > 0 and budget - left >= budget * P.FILLED then break end

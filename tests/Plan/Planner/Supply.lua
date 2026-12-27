@@ -68,6 +68,40 @@ do -- materials we own count at what selling them would bring
   local function mixed(paid) return using({ 1, 1, 6, 1 }, { [1] = 50, [3] = 200, [6] = 50 }, paid, 1000).lines end -- Item6 must be bought
   local l = mixed(120)[1] eq(l and l.unitCost >= 120 and l.spend > 0, true, "the rest is bought when the price covers all of it, at what we paid")
   eq(#mixed(180), 0, "nothing is bought when it does not cover what we paid")
+  -- A smaller batch can use the inexpensive stock without buying a dearer replacement.
+  local r = recipe(3, { 1, 1, 6, 1 })
+  local function withPaid(opps, recipes, prices, free, paid)
+    local env = { recipes = recipes, errand = function() end, seconds = function() return 0 end, most = function() return 200 end,
+      skip = {}, unused = {}, price = function(id) return prices[id] end, vendor = function() end, have = function() return 0 end,
+      free = function(id) return free[id] or 0 end, paid = function(id) return paid[id] end, sales = function() return 0, 0 end }
+    return P.Plan(opps, env, 100000), env.unused
+  end
+  p = withPaid({ r }, nil, { [1] = sale(100), [3] = sale(108), [6] = sale(1) }, { [1] = 1, [6] = 2 }, { [1] = 100 })
+  eq(p.lines[1].left, 1, "the already-owned craft still covers its floor") eq(p.spend, 0, "nothing bought for the larger batch")
+
+  -- A dear reagent in a part carries through to the product. A dear copy of the part itself does too.
+  local product, part, subpart = recipe(3, { 1, 2 }), recipe(1, { 7, 1 }), recipe(7, { 6, 1 })
+  local prices = { [3] = sale(350, 50), [6] = sale(100) }
+  local parts = { [1] = { part }, [7] = { subpart } }
+  p = withPaid({ product }, parts, prices, { [6] = 1 }, { [6] = 180 })
+  eq(#p.lines, 0, "the recorded cost of the innermost reagent carries through both parts")
+  p = withPaid({ product }, parts, prices, { [1] = 1 }, { [1] = 180 })
+  eq(#p.lines, 0, "the recorded cost of the old part applies to the new part as well")
+
+  -- The net at 385c covers the 350c recorded cost plus 10c of buying headroom,
+  -- but not 370c when both copies of Item1 are recorded at the new 110c limit.
+  local more = recipe(3, { 1, 2, 6, 1 })
+  local same = { [1] = sale(100), [6] = sale(10), [3] = sale(385, 50) }
+  p = withPaid({ more }, nil, same, { [1] = 1, [6] = 1 }, { [6] = 150 })
+  eq(#p.lines, 0, "buying a dearer copy raises the recorded cost of both copies at the limit")
+  same[3] = sale(390, 50)
+  p = withPaid({ more }, nil, same, { [1] = 1, [6] = 1 }, { [6] = 150 })
+  eq(p.spend, 100, "once both copies are covered, only the shortage costs more gold")
+
+  local _, reasons = withPaid({ product }, nil, { [1] = sale(100), [3] = sale(150) }, { [1] = 2 }, { [1] = 180 })
+  eq(reasons[1], "Waits for a better price", "paid materials are left to wait, with their reason")
+  _, reasons = withPaid({ product }, nil, { [1] = sale(110), [3] = sale(150) }, { [1] = 2 }, {})
+  eq(reasons[1], "Selling it brings more", "unpaid materials retain their selling reason")
 end
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
 
