@@ -1,7 +1,7 @@
 -- Supplies the prices a plan uses.
 local _, ns = ...
 
--- live: what our checks found since the last scan, { [id] = { price, supply } }, supply within our limit.
+-- live: what our checks found since a scan last read the item, { [id] = { price, supply } }, supply within our limit.
 -- OLD: seconds after which scanned prices are too old to plan with. NEW: seconds in which a visit does not scan again.
 ns.Sources = { live = {}, OLD = 86400, NEW = 900 }
 
@@ -23,6 +23,4 @@ function ns.Sources.VendorPrice(id)
 end
 
 -- Kept per character: each scans only what it can use.
--- items: how many it asked for. With more to ask, such as those of a new profession, it is time for another.
-function ns.Sources.Scanned(items) ns.char.scanned, ns.char.scannedItems, ns.Sources.live = time(), items, {} end
 function ns.Sources.ScanAge() return ns.char.scanned and time() - ns.char.scanned end

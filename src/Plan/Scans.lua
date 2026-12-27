@@ -10,7 +10,7 @@ local LOADING = 3 -- seconds that item levels get to load
 -- other: someone else searched meanwhile. since: the last answer. began: when it started, or went on after a break.
 -- note: what is kept of it in ns.char.scan, also when it is cut off: { at, items, found, lost, took, ended, done }.
 -- at: when it started. took: seconds of work, without breaks. ended: "done", "closed", "busy" or "lost", nil when the game was reloaded.
--- done: the items read so far, so that the next scan goes on from there. Nil once all are read.
+-- done: the items read so far, or known to be bound, so that the next scan asks only for others.
 local scan
 local asking -- true while we search ourselves
 
@@ -26,8 +26,8 @@ local function stop()
   note("done")
   local n = scan.note
   ns.Say(("Read the prices of %d items in %d seconds. %d are on sale."):format(n.items, n.took, n.found))
-  scan, n.done = nil, nil
-  ns.Sources.Scanned(n.items)
+  scan = nil
+  ns.char.scanned = time()
   ns.Sources.Prune()
   C.Recheck()
   C.Fresh()
@@ -82,7 +82,7 @@ local function keep()
     ns.Sources.Seen(id, f.price, f.listed)
     scan.note.found = scan.note.found + 1
   end
-  for id in pairs(scan.batch) do scan.note.done[id] = true end
+  for id in pairs(scan.batch) do scan.note.done[id], ns.Sources.live[id] = true, nil end
   note()
 end
 
@@ -108,11 +108,15 @@ local function answered(added)
   C.ScanOn()
 end
 
-function C.Scan()
+-- Reads all prices, or the rest when the last scan was cut off less than 15 minutes ago.
+-- missing: after a complete scan too, ask only for what it did not read, if anything.
+local function start(missing)
   if ns.at.ah and not scan then
-    local n, ids, wanted = ns.char.scan, {}, ns.Sources.Wanted()
-    if not (n and n.done and time() - n.at < ns.Sources.NEW) then n = { at = time(), found = 0, lost = 0, took = 0, done = {} } end
+    local n, ids, wanted, bound = ns.char.scan, {}, ns.Sources.Wanted()
+    if not (n and n.done and time() - n.at < ns.Sources.NEW and (missing or n.ended ~= "done")) then n = { at = time(), found = 0, lost = 0, took = 0, done = {} } end
+    for _, id in ipairs(bound) do n.done[id] = true end -- after a reload the game may not know that yet
     for _, id in ipairs(wanted) do if not n.done[id] then ids[#ids + 1] = id end end
+    if #ids == 0 and n.ended == "done" then return ns.Refresh() end
     ns.char.scan, n.items = n, #wanted
     scan = { ids = ids, note = n, began = time(), since = time(), from = 1, lost = 0, empty = 0 }
     note()
@@ -121,6 +125,8 @@ function C.Scan()
   end
   ns.Refresh()
 end
+
+function C.Scan() start() end
 
 -- Meanwhile we look up nothing else: the game answers one search at a time.
 function C.ScanStep()
@@ -134,9 +140,6 @@ end
 local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
 -- True when a new plan needs prices that only the Auction House has.
 function C.Outdated() return not ns.at.ah and tooOld() end
-local function freshen()
-  if (ns.Sources.ScanAge() or math.huge) >= ns.Sources.NEW or #ns.Sources.Wanted() > (ns.char.scannedItems or 0) then C.Scan() end
-end
 
 -- True when there are newer prices than those of this time.
 local function newer(at)
@@ -195,13 +198,13 @@ function C.Arrive()
   if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
   local stays = C.GoesOn()
   C.arrived = not stays and "planning" or nil
-  freshen()
+  start(true)
   if ns.char.plan and not stays then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.
 function C.NewPlan()
-  freshen()
+  start(true)
   C.MakePlan()
 end
 
