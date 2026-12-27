@@ -30,5 +30,8 @@ src/UI/Buttons.lua
 src/UI/Money.lua
 src/UI/Tooltips.lua
 src/UI/Rows.lua
+src/UI/PlanRows.lua
+src/UI/SetupRows.lua
 src/UI/Window.lua
+src/UI/StepButton.lua
 src/UI/LogWindow.lua

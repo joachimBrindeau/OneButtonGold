@@ -1,7 +1,6 @@
 -- The log window, attached to the main one: what was really earned, and what happened each day.
 local _, ns = ...
 
-local frame -- the main window
 local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
   skipped = "No tool" }
@@ -95,17 +94,16 @@ end
 -- At the right of the main window, or at its left when the screen ends there. As high, until the player gives it a size.
 function ns.UI.PlaceLog()
   if not ns.UI.log:IsShown() then return end
-  local fits = (frame:GetRight() or 0) + ns.UI.log:GetWidth() <= UIParent:GetRight()
+  local fits = (ns.UI.frame:GetRight() or 0) + ns.UI.log:GetWidth() <= UIParent:GetRight()
   local side, other, gap = fits and "LEFT" or "RIGHT", fits and "RIGHT" or "LEFT", fits and 4 or -4
   ns.UI.log:ClearAllPoints()
-  ns.UI.log:SetPoint("TOP" .. side, frame, "TOP" .. other, gap, 0)
-  if not ns.db.logSize then ns.UI.log:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. other, gap, 0) end
+  ns.UI.log:SetPoint("TOP" .. side, ns.UI.frame, "TOP" .. other, gap, 0)
+  if not ns.db.logSize then ns.UI.log:SetPoint("BOTTOM" .. side, ns.UI.frame, "BOTTOM" .. other, gap, 0) end
 end
 
 -- Looks like Blizzard's Transfer Log, in the currency tab.
 function ns.UI.CreateLog(main)
-  frame = main
-  ns.UI.log = ns.UI.NewWindow("NextGoldLogFrame", "Log", frame, "ButtonFrameTemplate", "logSize")
+  ns.UI.log = ns.UI.NewWindow("NextGoldLogFrame", "Log", main, "ButtonFrameTemplate", "logSize")
   ns.UI.log:SetDontSavePosition(true) -- resizing would make the game put it back by itself. Its place is beside the main window
   ns.UI.log.TopTileStreaks:Hide()
   ns.UI.log.Inset:ClearAllPoints()
@@ -121,5 +119,5 @@ function ns.UI.CreateLog(main)
     ns.UI.PlaceLog()
     ns.UI.DrawLog()
   end)
-  frame:HookScript("OnDragStop", ns.UI.PlaceLog)
+  main:HookScript("OnDragStop", ns.UI.PlaceLog)
 end

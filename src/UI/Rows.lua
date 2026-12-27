@@ -85,8 +85,8 @@ end
 -- Shows these rows in the list of a window. Rows are recycled: the one under the mouse may be another item now.
 function ns.UI.ShowRows(window, rows)
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
-  local under = hover.row and hover.row.data.item
-  if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
+  local row = hover.row
+  if row and not (row:IsShown() and row.data.item and row.data.item.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
