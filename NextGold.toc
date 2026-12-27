@@ -19,6 +19,8 @@ src/Stops/Merchant.lua
 src/Stops/AuctionLookup.lua
 src/Stops/AuctionPost.lua
 src/Stops/AuctionBuy.lua
+src/Stops/AuctionChecks.lua
+src/Stops/AuctionShopping.lua
 src/Stops/Auction.lua
 src/Stops/Craft.lua
 src/Stops/Mail.lua

@@ -60,14 +60,14 @@ ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() if A.live and not A.
 
 -- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
 local repeated -- the item we asked for twice
-local function empty(has, full, quantity)
+local function results(has, full, quantity)
   if has and (full or quantity > 0) or repeated == A.live.id then
     repeated = nil
-    return false
+    A.live.tiers = {}
+    return A.live.tiers
   end
   repeated, A.live = A.live.id, nil
   ns.Refresh()
-  return true
 end
 
 -- Not during a scan, which brings these events by the thousand.
@@ -81,12 +81,12 @@ ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
 
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   if not A.live or A.live.id ~= id then return end
-  if empty(C_AuctionHouse.HasSearchResults(C_AuctionHouse.MakeItemKey(id)), C_AuctionHouse.HasFullCommoditySearchResults(id),
-    C_AuctionHouse.GetCommoditySearchResultsQuantity(id)) then return end
-  A.live.tiers = {}
+  local tiers = results(C_AuctionHouse.HasSearchResults(C_AuctionHouse.MakeItemKey(id)), C_AuctionHouse.HasFullCommoditySearchResults(id),
+    C_AuctionHouse.GetCommoditySearchResultsQuantity(id))
+  if not tiers then return end
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
-    A.live.tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
+    tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
   end
   A.live.commodity = true
   ns.Refresh()
@@ -94,15 +94,15 @@ end)
 
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   if not A.live or A.live.id ~= key.itemID then return end
-  if empty(C_AuctionHouse.HasSearchResults(key), C_AuctionHouse.HasFullItemSearchResults(key),
-    C_AuctionHouse.GetItemSearchResultsQuantity(key)) then return end
-  A.live.tiers = {}
+  local tiers = results(C_AuctionHouse.HasSearchResults(key), C_AuctionHouse.HasFullItemSearchResults(key),
+    C_AuctionHouse.GetItemSearchResultsQuantity(key))
+  if not tiers then return end
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
     if r.buyoutAmount then -- not when it only takes bids
-      A.live.tiers[#A.live.tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity }
+      tiers[#tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity }
     end
   end
-  table.sort(A.live.tiers, function(a, b) return a.price < b.price end)
+  table.sort(tiers, function(a, b) return a.price < b.price end)
   ns.Refresh()
 end)
