@@ -46,9 +46,10 @@ function C.SetMode(key)
   if C.Mode().point then ns.char.read = {} end -- each profession is opened again, for the colors its recipes have now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
 end
--- A profession was read. After the last one, the plan the player asked for follows.
+-- A profession was read. After the last one, the plan the player asked for follows. With old prices, the next visit to the
+-- Auction House makes it.
 function C.Read()
   if not ns.char.reading or ns.Sources.UnreadProfession() then return end
   ns.char.reading = nil
-  C.MakePlan()
+  if not C.Outdated() then C.NewPlan() end
 end

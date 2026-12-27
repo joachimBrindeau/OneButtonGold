@@ -175,7 +175,7 @@ end
 
 -- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
 function C.Reset()
-  C.waiting, making = nil, nil
+  C.waiting, making, ns.char.reading = nil, nil, nil
   ns.char.plan, ns.char.learn = P.NewPlan(unposted()), nil
   ns.Auction.Reset()
   ns.Refresh()

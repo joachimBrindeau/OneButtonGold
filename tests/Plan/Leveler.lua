@@ -40,3 +40,12 @@ C.SetMode("balanced") eq(char.read.Leatherworking, true, "going back asks nothin
 -- A /reload before the profession is open does not lose the plan that was asked for.
 C.SetMode("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
 G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the last one")
+
+-- That plan does not follow on old prices, nor after the player dropped it.
+local function asked(change)
+  C.SetMode("balanced") C.SetMode("leveler") change() old = OneButtonGoldCharDB.plan
+  G.learn() return OneButtonGoldCharDB.plan ~= old
+end
+eq(asked(function() end), true, "planned")
+eq(asked(function() C.Reset() end), false, "dropped meanwhile")
+eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old") has(S.text(), "Go to the Auction House")
