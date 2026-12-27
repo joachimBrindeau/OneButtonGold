@@ -388,7 +388,7 @@ bought() line().unitCost, G.market[5] = 2000, {} arrive(5) text() -- the usual p
 eq(line().held, true, "held") eq(#G.posted, 0, "never below cost")
 
 bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
-bought() G.available = 40 arrive(5) has(text(), "Post 40 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
+bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
 bought() G.available = 0 arrive(5) eq(C.NextStep().run, nil, "nothing can be posted")
 bought() G.bag[5] = 130 G.asks = true arrive(5) has(text(), "Post 100 Item5") -- 30 are the player's own
 C.Run() G.add(5, -130) eq(line().toPost, 0, "never negative")
@@ -1254,26 +1254,26 @@ end
 -- Bag space: what does not fit waits, and one slot stays empty for crafting.
 do
   C = G.start() local R = G.ns.Room
-  G.slots = 3 eq(R(1), 40, "two slots, one stays empty") eq(R(1, true), 60, "for a craft all three") G.bag[1] = 25 eq(R(1), 55, "and a started stack") G.slots = 0 eq(R(1), 15, "only that") G.bag[1] = 40 eq(R(1), 0, "full") G.family[1] = 32 eq(R(1), 700, "herb bags take herbs") G.family[1] = 8 eq(R(1), 0, "and nothing else")
+  G.stack, G.slots = 20, 3 eq(R(1), 40, "two slots, one stays empty") eq(R(1, true), 60, "for a craft all three") G.bag[1] = 25 eq(R(1), 55, "and a started stack") G.slots = 0 eq(R(1), 15, "only that") G.bag[1] = 40 eq(R(1), 0, "full") G.family[1] = 32 eq(R(1), 700, "herb bags take herbs") G.family[1] = 8 eq(R(1), 0, "and nothing else")
   C_Item.GetItemMaxStackSizeByID = function() end eq(R(1), math.huge, "not loaded: no false alarm")
-  C = G.start() G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } plan() G.slots = 3
+  C = G.start() G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } plan() G.stack, G.slots = 20, 3
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.slots = 1
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.stack, G.slots = 20, 1
   local l = C.Lines()[1] NextGoldCharDB.mail[1] = 200
   G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
   NextGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Open ")
 end
 do
-  C = G.start() G.slots = 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  C = G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   eq(G.bag[5], 4, "takes what fits") eq(#G.inbox, 1, "leaves what does not") eq(text(), "Free 2 bag slots", "and says so")
   NextGoldCharDB.mail[6] = 60 G.fire("MAIL_CLOSED") eq(text(), "Free 2 bag slots", "not back to the mailbox before there is room") G.slots = 4 has(text(), "Collect your purchases") G.fire("MAIL_SHOW") has(text(), "Collect 1 auction mail")
 end
 -- Looting order: money, started stacks, the best craft's materials in balance, goods to sell.
 do
-  C = G.start() G.slots = 6 G.bag[7] = 5
+  C = G.start() G.stack, G.slots = 20, 6 G.bag[7] = 5
   local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, spend = 1, share = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
   NextGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
   local function m(id, n, kind) return { kind = kind or "buyer", id = id, n = n } end
@@ -1473,9 +1473,25 @@ do
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
+-- Bulk goods go in several auctions: as large as those of others, at least one full stack.
+do
+  local function first(market, stack) bought() G.stack, G.market[5] = stack, market arrive(5) return text() end
+  has(first({ { 1000, 90, 0, 3 }, { 1100, 5000, 0, 1 }, { 1200, 60, 0, 2 } }, 20), "Post 30 of 100 Item5 at 1000c") -- the median, not the huge one
+  has(first({ { 1000, 80, 40, 2 } }, 20), "Post 40 of 100") -- our own do not count
+  has(first({ { 1000, 5, 0, 5 } }, 20), "Post 20 of 100") -- others sell single ones
+  has(first({}, 20), "Post 20 of 100") -- nobody sells it
+  has(first({ { 1000, 500, 0, 1 } }, 20), "Post 100 Item5") -- never more than we have
+  first({ { 1000, 30, 0, 1 } }, 40)
+  local asked = #G.searches
+  for left = 100, 20, -40 do
+    has(text(), left > 40 and ("Post 40 of %d Item5 at 1000c"):format(left) or "Post 20 Item5 at 1000c") C.Run() eq(line().toPost, math.max(0, left - 40), "the rest waits")
+  end
+  eq(#G.posted, 3, "three auctions") eq(#G.searches, asked, "one lookup for all")
+  bought() G.stack, G.items[5], G.market[5] = 20, true, { { 1000, 1 } } arrive(5) has(text(), "Post 100 Item5") -- single auctions anyway
+end
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
   local l, from = C.Lines()[1], nil
   G.bag[2] = 1000 has(text(), "Auction House to buy")
   for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")

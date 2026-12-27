@@ -82,6 +82,7 @@ Built and tested in simulation only.
 | 139 | A purchase counts as on its way until the game says new mail came, or all of it shows in the mailbox, also after a `/reload` | Fixed waits of 90 seconds after a purchase and 10 seconds after a `/reload`, which were guesses | done, please check |
 | 140 | The game's own events end a wait: a failed cast, a full bag or missing gold at a vendor, a refused post, a dropped price request, failed mail, a cooldown that started | Fixed times. Ten seconds stay only as a safety net when the game says nothing at all, for vendor purchases, posts and Auction House answers | done, please check |
 | 141 | All money on one line at the top: Spend, Expect, Earned. Earned is the real profit of your sales so far. The age of the prices moved down, above the main button | Earned at the top, the plan at the bottom | done, changes 119, please check |
+| 142 | Bulk goods are posted in several auctions instead of one large one: as large as what other sellers usually list (the median), at least one full stack. The button says "Post 20 of 182", one click per auction, one price lookup for all. Your history: 75 of 83 bulk sales were paid as the whole auction, so a large one seems to pay only once all of it is sold | One auction of 182 | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

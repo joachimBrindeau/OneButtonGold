@@ -198,6 +198,7 @@ local function world()
   G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
   G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
   G.owned, G.asked, G.partial = {}, 0, false -- our auctions: { item, quantity, sold = true }, requests for them, true while the list is incomplete
+  G.stack = 200 -- how many fit in one slot
   G.quote = nil -- what the last purchase asked for: { id, quantity }
   G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
@@ -247,7 +248,7 @@ local function world()
   Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
-  C_Item.GetItemMaxStackSizeByID = function() return 20 end
+  C_Item.GetItemMaxStackSizeByID = function() return G.stack end
   G.family, G.cast = {}, 0 C_Item.GetItemFamily = function(id) return G.family[id] or 0 end
   bit = bit or { band = function(a, b) return a & b end }
   C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
@@ -352,7 +353,8 @@ local function auctionHouse()
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
     GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
       local m = G.market[id][i]
-      return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3] }
+      -- the fourth is how many sellers, us included. Without it nothing is known about them
+      return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3], totalNumberOfOwners = m[4] or 0, containsOwnerItem = m[4] and (m[3] or 0) > 0 }
     end,
     GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
     GetItemSearchResultInfo = function(k, i)

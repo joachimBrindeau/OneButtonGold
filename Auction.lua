@@ -78,6 +78,7 @@ local function findInBags(id)
 end
 
 local function post(line, loc, qty, unit)
+  local answer = live and live.tiers and live
   live = nil
   local id = line.output
   posting = { sent = time(), text = ("Posting %d %s..."):format(qty, ns.Name(id)) }
@@ -85,6 +86,7 @@ local function post(line, loc, qty, unit)
   ns.Watch(id, function(change)
     if change >= 0 then return end
     posting = nil
+    live = live or answer -- the next auction of these goods needs no new lookup
     recountListed()
     -- Now, because the Auction House can close before our auctions are counted again.
     ns.char.listed[id] = (ns.char.listed[id] or 0) - change
@@ -130,6 +132,14 @@ local function scanned(id)
   return seen and { { price = seen.now, qty = math.huge } } or {}
 end
 
+-- How many to post at once. The money of a bulk auction seems to come when all of it is sold, so it is only as large as
+-- what other sellers usually list, but at least one full stack, to save clicks. The game itself makes single auctions of
+-- all other goods.
+local function auctionSize(id, loc, ready)
+  if C_AuctionHouse.GetItemCommodityStatus(loc) ~= Enum.ItemCommodityStatus.Commodity then return math.huge end
+  return math.max(ready and live.usual or 0, C_Item.GetItemMaxStackSizeByID(id) or math.huge)
+end
+
 local function postStep()
   if posting and time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
   for _, line in ipairs(ns.Lines()) do
@@ -145,7 +155,9 @@ local function postStep()
       if unit then
         local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
         if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
-        return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
+        qty = math.min(qty, auctionSize(id, loc, ready))
+        local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
+        return ns.Step("post", ("Post %s %s at %s"):format(count, ns.Name(id), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
           from .. (". You earn %s each"):format(ns.Money(margin)))
       end
@@ -384,10 +396,16 @@ ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   if empty(C_AuctionHouse.HasSearchResults(C_AuctionHouse.MakeItemKey(id)), C_AuctionHouse.HasFullCommoditySearchResults(id),
     C_AuctionHouse.GetCommoditySearchResultsQuantity(id)) then return end
   live.tiers = {}
+  local lots = {} -- what one seller lists, at each price
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
-    live.tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
+    local others = r.quantity - (r.numOwnerItems or 0)
+    live.tiers[i] = { price = r.unitPrice, qty = others }
+    local sellers = r.totalNumberOfOwners - (r.containsOwnerItem and 1 or 0)
+    if others > 0 and sellers > 0 then lots[#lots + 1] = math.ceil(others / sellers) end
   end
+  table.sort(lots)
+  live.usual = lots[math.ceil(#lots / 2)] -- the median: one huge listing does not count for more
   live.commodity = true
   ns.Refresh()
 end)
