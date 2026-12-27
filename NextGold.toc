@@ -23,6 +23,7 @@ src/Stops/Auction.lua
 src/Stops/Craft.lua
 src/Stops/Mail.lua
 src/Plan/Core.lua
+src/Plan/Scans.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/Plan/Phases.lua
