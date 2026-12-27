@@ -10,8 +10,8 @@ local C
 C = bought() -- not a commodity
 G.items[5] = true G.market[5] = { { 900, 1 }, { 800, 1 }, { 950, 1 } }
 G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item5") G.results(5)
-has(text(), "Post 100 Item5 at 800c") C.Run()
-eq(G.posted[1].how, "item", "posted as an item") eq(G.posted[1][3], 800, "at the lowest buyout") eq(line().toPost, 0, "all posted")
+has(text(), "Post 100 Item5 at 799c") has(C.NextStep().about, "Cheapest now: 800c") C.Run()
+eq(G.posted[1].how, "item", "posted as an item") eq(G.posted[1][3], 799, "just below the lowest buyout") eq(line().toPost, 0, "all posted")
 
 for _, how in ipairs({ "commodity", "item" }) do -- Blizzard asks to confirm the post
   C = bought()
@@ -64,8 +64,11 @@ local function listed(market, item) C = bought() G.items[5] = item G.market[5] =
 
 has(listed({ { 40, 6 }, { 1000, 500 } }), "at 1000c") -- 6 of 506 are cheap
 has(listed({ { 40, 4 }, { 1000, 10 } }), "at 1000c") -- 4 cheap ones against our 100
-has(listed({ { false, 1 }, { 900, 1 } }, true), "at 900c") -- only a bid
-has(listed({ { 40, 30, true }, { 1000, 50 } }, true), "at 1000c") -- our own
+has(listed({ { false, 1 }, { 900, 1 } }, true), "at 899c") -- only a bid
+has(listed({ { 900, 1, true }, { 950, 1 } }, true), "at 900c") -- never below our own
+has(listed({ { 900, 1, true }, { 900, 1 } }, true), "at 899c") -- someone else asks the same as we do
+has(listed({ { 53, 1 } }, true), "at 53c") -- never below cost
+has(listed({ { 40, 30, true }, { 1000, 50 } }, true), "at 999c") -- our own
 listed({ { 40, 30 }, { 1000, 50 } }, true) eq(line().held ~= nil, true, "not our own") text() text()
 local holds = 0
 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "held" then holds = holds + 1 end end

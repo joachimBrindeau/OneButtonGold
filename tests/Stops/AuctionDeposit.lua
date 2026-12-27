@@ -36,7 +36,7 @@ do
   end
   for how, single in pairs({ commodity = false, item = true }) do
     local before, posted = post(single, 500)
-    eq(asked, how .. " 3 2 10", "asked for what we post") eq(OneButtonGoldDB.deposit[3], 50, "for one: " .. how) eq(posted, "1 3 10 1000 " .. how .. " 0", "posted")
+    eq(asked, how .. " 3 2 10", "asked for what we post") eq(OneButtonGoldDB.deposit[3], 50, "for one: " .. how) eq(posted, ("1 3 10 %d %s 0"):format(single and 999 or 1000, how), "posted, gear for 1 copper less")
     G.fire("PLAYER_LOGIN") eq(OneButtonGoldDB.deposit[3], 50, "kept after logging in again: " .. how)
     G.fire("AUCTION_HOUSE_CLOSED") G.bag[3], OneButtonGoldCharDB.listed[3], OneButtonGoldCharDB.plan = nil, nil, nil C.MakePlan()
     eq(before - line().profit / line().left, 25, "the next plan loses half of the deposits: " .. how)

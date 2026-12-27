@@ -44,7 +44,7 @@ function A.MatchPrice(line, qty, tiers)
   for _, t in ipairs(tiers) do
     listed = listed + t.qty
     if t.qty > 0 then cheapest = cheapest or t.price end
-    if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
+    if t.price < floor then below = below + t.qty else lowest = math.min(lowest or math.huge, math.max(floor, t.price - (t.under or 0))) end
   end
   if below >= 0.05 * math.max(qty, listed) then return nil, cheapest end
   -- Do not follow a lone absurd listing.
@@ -100,7 +100,8 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
     if r.buyoutAmount then -- not when it only takes bids
-      tiers[#tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity }
+      -- under: bulk goods sell newest first at the same price, but these may not. So ask 1 copper less than others.
+      tiers[#tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity, under = r.containsOwnerItem and 0 or 1 }
     end
   end
   table.sort(tiers, function(a, b) return a.price < b.price end)
