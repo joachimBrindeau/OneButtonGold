@@ -1,39 +1,84 @@
 # Next Gold
 
-World of Warcraft: Forever addon. One plan and one button: buy, craft and post in batches.
+[![CI](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml/badge.svg)](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml)
 
-Requires [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Optional:
+A gold-making addon for World of Warcraft: Forever. Say how much gold you want to invest, and Next Gold plans what to buy, craft
+and sell. Then one button takes you through it, step by step.
 
-- Questie, with QuestieDB: the way to vendors, mailboxes and auctioneers, and recipes worth learning
-- TomTom: its arrow leads to the next stop
-- TradeSkillMaster, with its desktop app: how well goods sell in your region
+The button always shows the next step. A plan could go like this:
 
-Open it in game with `/gold`.
-
-## Development
-
-```sh
-brew install luacheck lefthook
-lefthook install
-ln -s "$PWD" "/Applications/World of Warcraft/_forever_/Interface/AddOns/NextGold"
+```text
+Go to the Auction House to buy
+Buy 40 Linen Cloth, 1g 20s
+Confirm 40 Linen Cloth, 1g 20s
+Collect your purchases at a mailbox
+Craft 20 Bolt of Linen Cloth
+Go to the Auction House to post
+Post 20 Bolt of Linen Cloth at 9s 50c
 ```
 
-- The game runs Lua 5.1. Homebrew no longer has it: build it from [lua.org](https://www.lua.org/ftp/lua-5.1.5.tar.gz) and put it
-  on your path as `lua5.1`.
-- `lua5.1 tests/run.lua` runs the tests against a simulated game, `lua5.1 tests/size.lua` checks the limit of lines, and `luacheck .`
-  lints. All three run before each commit and in CI.
-- `/reload` in game loads your changes. Restart the game after adding or moving a file. BugSack and BugGrabber show the errors.
-- A new game function must be added to `.luacheckrc`.
-- Folders, modules and rules: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> [!NOTE]
+> There is no release yet. The addon is tested in a simulated game, and
+> [the checks in the real one](https://github.com/joachimBrindeau/NextGold/issues/14) are still open. Start with a small amount.
 
-## Release
+## Install
 
-```sh
-git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0
-```
+1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Next Gold needs it for prices.
+2. [Download Next Gold](https://github.com/joachimBrindeau/NextGold/archive/refs/heads/main.zip) and unzip it.
+3. Rename the folder `NextGold-main` to `NextGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
+4. Restart the game.
 
-This tests, packages and publishes a GitHub release. For CurseForge and Wago, add `X-Curse-Project-ID` and `X-Wago-ID` to
-`NextGold.toc`, and the secrets `CF_API_TOKEN` and `WAGO_API_TOKEN` to the repository.
+## Your first plan
+
+1. Type `/gold` to open the window.
+2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
+3. Click "Make a plan" and enter how much you want to invest.
+4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
+
+New to Auctionator? A product needs five days of prices before it can join a plan, so scan once a day until then.
+
+## What it does with your gold
+
+- It plans a product only when the expected return is at least 20% after the auction cut.
+- It puts about a third of your amount into one product at most.
+- It checks prices again before the first purchase, and drops or shrinks what no longer pays.
+- Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
+- It does not post goods below what they cost you. They wait, and the window says how much you would lose.
+
+These are estimates from listings and from your own sales, so goods can still stay unsold.
+
+Some things happen without a click:
+
+- Opening the Auction House scans prices when they are old.
+- Opening a vendor buys what your plan needs there, within the price limits.
+- Opening a mailbox collects your auction mail.
+
+## Your plan, your choice
+
+- Hover over a product and click its gear to skip it this time, or to never suggest it again.
+- The log shows what was bought, crafted, posted and sold, and what you really earned.
+- "Worth learning" lists recipes that should pay for themselves. It needs Questie.
+
+## Works better with
+
+| Addon | What it adds |
+|---|---|
+| [Questie](https://github.com/Questie/Questie) | The way to vendors, mailboxes and auctioneers, and recipes worth learning |
+| TomTom | An arrow to the next stop |
+| [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |
+| Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay |
+
+## Good to know
+
+- It does nothing at the neutral Auction House, which has its own prices and a bigger cut.
+- Plans, the log and earnings are kept for each character.
+
+## Help and development
+
+Found a bug, or have an idea? [Open an issue](https://github.com/joachimBrindeau/NextGold/issues). For an error, add the text that
+BugSack shows.
+
+To work on the code, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License
 
