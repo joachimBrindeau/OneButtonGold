@@ -67,6 +67,16 @@ do
   end
   G.fire("AUCTION_HOUSE_CLOSED")
 end
+-- After a reset, nothing is planned until the next visit. That one plans by itself.
+do
+  C = S.purchase() local char = OneButtonGoldCharDB
+  G.fire("AUCTION_HOUSE_CLOSED") C.Reset() local reset = char.plan
+  G.second() eq(char.plan, reset, "no plan right after a reset")
+  G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second()
+  eq(char.plan ~= reset, true, "the next visit plans again") eq(char.plan.at ~= nil, true, "a real plan")
+  eq(S.find(3) ~= nil, true, "with crafts")
+  G.fire("AUCTION_HOUSE_CLOSED")
+end
 -- The previous visit's checked plan may not buy before this visit has planned again.
 for _, banked in ipairs({ false, true }) do
   C = S.purchase()

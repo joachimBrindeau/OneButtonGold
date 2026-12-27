@@ -43,7 +43,7 @@ local function busy()
   return not C.arrived and C.InUse()
 end
 
--- A plan that newer prices may replace by themselves, also a finished one. Not after a reset: then it has no time.
+-- A plan that newer prices may replace by themselves, also a finished one. Not after a reset, until the next visit: then it has no time.
 local function open() return ns.char and ns.char.plan and not busy() end
 -- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
 local function reprice()
@@ -64,10 +64,10 @@ function C.Fresh()
   ns.Refresh()
 end
 
--- The first plan, and the one after a reset, need a click. A rolling plan waits for the visit before buying.
+-- Only the first plan needs a click. After a reset, the next visit makes a new one. A rolling plan waits for the visit before buying.
 local function arriving() return C.arrived == "new" and scanner() end
 function C.ArrivalStep()
-  if arriving() and ns.char.plan and ns.char.plan.at then return ns.Step("plan", "Making your plan...") end
+  if arriving() and ns.char.plan then return ns.Step("plan", "Making your plan...") end
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan.
@@ -75,7 +75,7 @@ function C.Arrive()
   if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
   C.arrived = "planning"
   freshen()
-  if ns.char.plan and ns.char.plan.at then C.MakePlan() else C.Fresh() end
+  if ns.char.plan then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.

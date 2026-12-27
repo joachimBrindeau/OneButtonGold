@@ -58,7 +58,7 @@ These are estimates from listings and from your own sales, so goods can still st
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted. The first plan needs a click.
+- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted, also after a reset. Only the first plan needs a click.
 - When prices or stock changed before the first purchase, a new plan is made.
 - Opening a vendor buys what your plan needs there, within the price limits.
 - Opening a mailbox collects your auction mail.
