@@ -12,10 +12,10 @@ local CANCELLED = (AUCTION_REMOVED_MAIL_SUBJECT or EXPIRED):gsub("%%s", "")
 
 -- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
 local function readMail(i)
-  local kind, item, _, bid, _, deposit, _, _, _, _, sold = GetInboxInvoiceInfo(i)
   local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
   cash = cash or 0
   if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
+  local kind, item, _, bid, _, deposit, _, _, _, _, sold = GetInboxInvoiceInfo(i)
   if kind ~= "seller" and kind ~= "buyer" then
     subject = subject or ""
     kind = subject:find(EXPIRED, 1, true) and "expired" or subject:find(CANCELLED, 1, true) and "cancelled"
@@ -24,7 +24,7 @@ local function readMail(i)
   local id, attached = nil, 0
   for slot = 1, ATTACHMENTS_MAX_RECEIVE do
     local _, other, _, n = GetInboxItem(i, slot)
-    if other and other == (id or other) then id, attached = other, attached + n end
+    if other and (not id or other == id) then id, attached = other, attached + n end
   end
   item = item or id and ns.Name(id)
   if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
@@ -38,15 +38,15 @@ local function fits(m) return m.kind == "seller" or not m.id or m.count <= ns.Ro
 local function tooBig(m) return not fits(m) end
 local function rank(m) return m.kind ~= "seller" and m.id and ns.Rank(m.id, m.count) or 0 end
 
--- Count the auction mails that pass the test, and pick the one to take first.
-local function scanMail(test)
+-- Count the auction mails that pass the test. Rank them only when we need to pick one.
+local function scanMail(test, pick)
   local n, index, mail, first = 0, nil, nil, math.huge
   for i = 1, GetInboxNumItems() do
     local m = readMail(i)
     if m and test(m) then
-      local r = rank(m)
       n = n + 1
-      if r <= first then index, mail, first = i, m, r end
+      local r = pick and rank(m)
+      if r and r <= first then index, mail, first = i, m, r end
     end
   end
   return n, index, mail
@@ -107,7 +107,7 @@ local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
   local done = collecting and collecting.done + 1 or 0
-  local n, i, mail = scanMail(fits)
+  local n, i, mail = scanMail(fits, true)
   if not i or not ns.at.mail then return stop() end
   local same = like(mail)
   local tries, before = 0, scanMail(same)
@@ -115,13 +115,15 @@ function M.Collect()
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     tries = tries + 1
-    if scanMail(same) < before then t:Cancel() applyMail(mail) M.Collect()
-    elseif not ns.at.mail then t:Cancel() stop()
-    elseif tries > 20 then
-      t:Cancel()
-      ns.Say("The mailbox stopped responding. Are your bags full?")
-      stop()
+    local taken = scanMail(same) < before
+    if not taken and ns.at.mail and tries <= 20 then return end
+    t:Cancel()
+    if taken then
+      applyMail(mail)
+      return M.Collect()
     end
+    if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
+    stop()
   end)
 end
 
@@ -135,7 +137,7 @@ end
 -- the player back there before there is room.
 local big
 function M.TooBig()
-  if ns.at.mail then big = select(3, scanMail(tooBig)) end
+  if ns.at.mail then big = select(3, scanMail(tooBig, true)) end
   if big and tooBig(big) then return big.id, big.count end
 end
 
