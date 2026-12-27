@@ -4,7 +4,9 @@ local A = ns.Auction
 
 local silent = {} -- goods to post whose price did not come in time
 local posting -- when we last asked to post and its button text, until the goods leave the bags
-function A.ForgetPosts() posting, silent = nil, {} end
+local waitingSince -- first unknown item data seen in this wait, independent of price lookups
+function A.ForgetPosts() posting, silent, waitingSince = nil, {}, nil end
+function A.WaitingForPostData() return waitingSince ~= nil end
 
 local function findInBags(id)
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
@@ -59,6 +61,7 @@ function A.PostStep()
   if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
     return ns.Step("post", posting.text)
   end
+  local unknown
   for _, line in ipairs(ns.Lines()) do
     local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
@@ -66,29 +69,32 @@ function A.PostStep()
       local id = line.output
       local status = C_AuctionHouse.GetItemCommodityStatus(loc)
       if status == Enum.ItemCommodityStatus.Unknown then
-        A.live = nil -- keep the Auction House ticker refreshing until we can check the price
-        return A.CheckingStep("post", id, "Waiting for item data")
+        unknown = unknown or id
+        waitingSince = waitingSince or time()
+      else
+        local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
+        if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
+        silent[id] = not ready or nil
+        -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
+        local seen = not ready and ns.Sources.Price(id)
+        local tiers = ready and A.live.tiers or seen and { { price = seen.now, qty = math.huge } } or {}
+        local unit, low = A.MatchPrice(line, line.toPost, tiers)
+        local margin = ns.Planner.Net(unit or low) - line.unitCost
+        if unit then
+          local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
+          if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
+          local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
+          return ns.Step("post", ("Post %s at %s"):format(ns.Goods(count, id), ns.Money(unit)),
+            function() post(line, loc, qty, unit, status) end,
+            ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
+        end
+        ns.Planner.Hold(line, -margin)
+        ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })
       end
-      local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
-      if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
-      silent[id] = not ready or nil
-      -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
-      local seen = not ready and ns.Sources.Price(id)
-      local tiers = ready and A.live.tiers or seen and { { price = seen.now, qty = math.huge } } or {}
-      local unit, low = A.MatchPrice(line, line.toPost, tiers)
-      local margin = ns.Planner.Net(unit or low) - line.unitCost
-      if unit then
-        local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
-        if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
-        local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
-        return ns.Step("post", ("Post %s at %s"):format(ns.Goods(count, id), ns.Money(unit)),
-          function() post(line, loc, qty, unit, status) end,
-          ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
-      end
-      ns.Planner.Hold(line, -margin)
-      ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })
     end
   end
+  if not unknown then waitingSince = nil
+  elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data") end
 end
 
 -- The game refused the post: no need to wait for an answer.

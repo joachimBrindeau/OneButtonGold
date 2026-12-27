@@ -53,6 +53,20 @@ has(C.NextStep().about, "Waiting for item data")
 G.unknownPost = nil S.lookUp(5) has(text(), "Post 100 Item5") C.Run()
 eq(G.posted[1].how, "commodity", "posted in the right form once known")
 
+C = two(true) G.fire("MERCHANT_CLOSED") G.scanner(false)
+local first, second = C.Lines()[1], C.Lines()[2]
+first.toPost, G.bag[first.output], second.toPost, G.bag[second.output] = 10, 10, 20, 20
+G.unknownPost = first.output
+local oldPlan = OneButtonGoldCharDB.plan
+arrive(second.output) has(text(), "Post 20 Item" .. second.output) C.Run()
+eq(G.posted[1][1], second.output, "the known product posts first")
+has(C.NextStep().about, "Waiting for item data")
+G.clock = G.clock + G.ns.ANSWER G.second()
+eq(OneButtonGoldCharDB.plan == oldPlan, false, "the visit plans after the wait expires")
+eq(#G.posted, 1, "never posted the unknown product")
+G.unknownPost = nil G.second() G.results(first.output)
+has(text(), "Post 10 Item" .. first.output)
+
 bought() -- goods that arrive while a post is on its way do not hide part of it
 ask()
 G.add(5, 10) G.add(5, -100)

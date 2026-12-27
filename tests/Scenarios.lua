@@ -73,8 +73,8 @@ function S.confirmed() S.quoted() G.ns.Core.Run() eq(G.confirmed, 1, "confirmed"
 function S.awaited(n, what) eq(OneButtonGoldCharDB.mail[1], n, what) end
 
 -- A craft of Item3 and a flip of Item5 in one plan.
-function S.two()
-  G.start() G.learn()
+function S.two(window)
+  G.start(window) G.learn()
   G.scan["5"], G.market[5], G.market[3] = 1000, { { 1000, 50 } }, { { 1000, 50 } }
   G.goods[2] = { id = 5, price = 50, stock = -1 }
   S.plan() eq(#G.ns.Core.Lines(), 2, "two products")

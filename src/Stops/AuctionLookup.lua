@@ -26,10 +26,10 @@ function A.Lookup(phase, id)
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
-function A.Settled(ready)
-  A.checkingSince = A.checkingSince or time()
-  if not ready and time() - A.checkingSince < ns.ANSWER then return false end
-  A.checkingSince = nil
+function A.Settled(ready, started)
+  if not started then A.checkingSince = A.checkingSince or time() end
+  if not ready and time() - (started or A.checkingSince) < ns.ANSWER then return false end
+  if not started then A.checkingSince = nil end
   return true
 end
 
