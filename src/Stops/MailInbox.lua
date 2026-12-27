@@ -35,9 +35,11 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
 local mails, mailsShown, seen
-function M.ResetInbox() mails, mailsShown, seen = {}, 0, {} end
--- How many goods of a cancelled auction the inbox still had when we last looked.
+local whole -- this visit showed all mail: what is not there is not in the mailbox
+function M.ResetInbox() mails, mailsShown, seen, whole = {}, 0, {}, false end
+-- How many goods of a cancelled auction the inbox still had when we last looked. Endless when we did not see all of it.
 function M.Cancelled(id)
+  if not whole then return math.huge end
   local left = mails and mails["cancelled" .. id]
   return left and left.n or 0
 end
@@ -81,6 +83,7 @@ function M.Track(collected)
     end
   end
   if only then return end
+  whole = not hidden
   -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
   local awaited = ns.char.mail
   for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end

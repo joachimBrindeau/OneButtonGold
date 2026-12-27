@@ -22,6 +22,9 @@ do
   S.bought() G.stack, G.slots = 20, 2 OneButtonGoldCharDB.returning = { [6] = 20, [7] = 20 }
   eq(text(), "Go to the Auction House to post", "each of them fits, but not both")
   G.slots = 3 has(text(), "Collect your cancelled goods", "both fit")
+  S.two() G.fire("MERCHANT_CLOSED") G.stack, G.slots, G.bag[5], G.bank[1], G.bank[2] = 20, 2, 20, 20, 20
+  S.find(5).left, S.find(5).toPost, S.find(3).left = 0, 20, 10
+  eq(text(), "Go to the Auction House to post", "the same for the bank") G.slots = 3 has(text(), "from your bank", "both materials fit")
 end
 
 do

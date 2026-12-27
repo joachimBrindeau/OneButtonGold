@@ -41,3 +41,12 @@ kept("the lost deposit eats the profit", { { 60, 50 } }, function() OneButtonGol
 kept("unknown deposit", { { 800, 50 } }, function() OneButtonGoldDB.deposit[5] = nil end)
 kept("not posted by us", { { 800, 50 } }, function() OneButtonGoldCharDB.posted = {} end)
 kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })
+
+do -- cancelled goods are only forgotten once the whole inbox was seen without them
+  local function left(hidden, loaded)
+    S.bought() OneButtonGoldCharDB.returning = { [5] = 100 } G.inbox, G.hidden = {}, hidden
+    G.fire("MAIL_SHOW") if loaded then G.fire("MAIL_INBOX_UPDATE") end G.fire("MAIL_CLOSED")
+    return OneButtonGoldCharDB.returning[5]
+  end
+  eq(left(0, false), 100, "closed before the mail was there") eq(left(3, true), 100, "hidden by other mail") eq(left(0, true), nil, "not in the mailbox")
+end

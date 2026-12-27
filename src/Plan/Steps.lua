@@ -41,18 +41,19 @@ local function directions()
     if fit > 0 then return fit end
     noRoom(id, qty)
   end
-  -- What does not all fit waits until the goods in the bags are posted.
-  local mail = atMailbox and {} or ns.ToCollect()
-  local makeRoom = not ns.FitAll(mail) and post(true)
-  for _, m in ipairs(mail) do
-    if fits(m.id, m.qty) then
-      return makeRoom or C.Go("collect", ("Collect your %s at a mailbox"):format(m.back and "cancelled goods" or "purchases"), ns.Nearest("Mailbox"))
+  -- The first of these that fits. What does not all fit waits until the goods in the bags are posted.
+  local function fetch(list, go)
+    for _, g in ipairs(list) do
+      local n = fits(g.id, g.qty)
+      if n then return not ns.FitAll(list) and post(true) or go(g, n) end
     end
   end
-  for _, s in ipairs(ns.ToWithdraw()) do
-    local n = fits(s.id, s.qty)
-    if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %s from your bank"):format(ns.Goods(n, s.id)), ns.Nearest("Banker")) end
-  end
+  local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "cancelled goods" or "purchases"), ns.Nearest("Mailbox"))
+  end) or fetch(ns.ToWithdraw(), function(g, n)
+    return C.Go(g.source, ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
+  end)
+  if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
       local n, cramped = ns.Craft.Craftable(line)
