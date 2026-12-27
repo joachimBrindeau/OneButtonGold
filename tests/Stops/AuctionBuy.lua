@@ -54,6 +54,7 @@ G.clock = G.clock + 1 has(text(), "Checking Item1") eq(G.cancelled, 1, "asked ag
 C = materials() -- a material that is not sold in bulk
 G.items[1] = true arrive(1) text()
 eq(logged("changed", "Not sold in bulk"), true, "says why") C.MakePlan() eq(#C.Lines(), 0, "not planned again")
+eq(OneButtonGoldDB.single[1], true, "remembered, also after the next scan")
 
 ---------------------------------------------------------------- limits of a purchase
 

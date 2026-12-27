@@ -205,7 +205,9 @@ do -- skipped goods come back as many as there still are
   end
   local core = S.bought() core.Skip(S.line()) G.bag[5] = 30 core.MakePlan() eq(S.find(5).toPost, 30, "the others were sold by hand")
   core = S.bought() core.Skip(S.line()) G.bag[5] = 0 core.MakePlan() local l = S.find(5) eq(l and l.toPost or 0, 0, "all sold by hand")
-  core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000 }
-  G.inbox = { { kind = "expired", id = 5, n = 20 } } G.fire("MAIL_SHOW") core.Run() G.deliver() G.fire("MAIL_CLOSED")
-  eq(S.find(5).toPost, 20, "others came back by mail") core.MakePlan() eq(S.find(5).toPost, 120, "all of them, counted once")
+  for _, have in ipairs({ 120, 50 }) do -- all of them, or some sold by hand
+    core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000 }
+    G.inbox = { { kind = "expired", id = 5, n = 20 } } G.fire("MAIL_SHOW") core.Run() G.deliver() G.fire("MAIL_CLOSED")
+    eq(S.find(5).toPost, 20, "others came back by mail") G.bag[5] = have core.MakePlan() eq(S.find(5).toPost, have, "all we have, counted once")
+  end
 end

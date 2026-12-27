@@ -27,6 +27,8 @@ G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
 G.inbox = { { kind = "expired", id = 5, n = 4 } }
 G.fire("MAIL_SHOW") C.Run() G.deliver()
 eq(line().toPost, 24, "counted once") eq(line().left, 76, "nobody knew of these 4: they replace as many purchases")
+flip() OneButtonGoldCharDB.listed[5], OneButtonGoldCharDB.posted.Item5 = 10, { id = 5, qty = 14, cost = 700 }
+G.ns.Mail.Returned({ kind = "expired", id = 5, item = "Item5" }, 4) eq(line().left, 96, "also while others are still on sale")
 
 C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }

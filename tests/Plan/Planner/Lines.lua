@@ -16,6 +16,7 @@ P.Retire(l, 2) eq(l.left + l.spend + l.profit + l.share, 0, "nothing left to do 
 local new = P.NewLine(craft, {}, 30, sale) P.Grow(new, 2, { cost = 60, spend = 60, profit = 9 }) P.Inherit(new, l) eq(new.toPost, 2, "taken over") eq(new.unitCost, 70, "at what they cost")
 eq(P.Made(new, 10), false, "one more to make") eq(new.toPost, 4, "two from each craft") P.Bought(new, 1, 10) eq(new.left, 1, "bought ones do not count as crafts") eq(P.Made(new, 10), true, "the last one")
 local part = P.NewLine(craft, {}, 30) P.Grow(part, 3) eq(part.part, true, "a part") P.Need(part, 3) eq(part.left, 2, "whole crafts") P.Need(part, 99) eq(part.left, 3, "never more than planned")
+local begun = P.NewLine(craft, {}, 30, sale) P.Grow(begun, 3, { cost = 90, spend = 90, profit = 9 }) P.Returned(begun, 2, 2) eq(begun.left, 3, "goods that come back replace no crafts: their materials may be paid")
 eq(P.Made(part, 30), false, "one of three") eq(part.runs, 2, "counted") eq(part.toPost, 0, "never posted")
 
 for _, file in ipairs(G.files()) do
