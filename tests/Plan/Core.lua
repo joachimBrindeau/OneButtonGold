@@ -69,6 +69,7 @@ eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "th
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
+C = flip() C.Reset() G.bag[5] = 1000 C.MakePlan() eq(#C.Lines(), 0, "enough of it to sell") G.bound[5] = true C.MakePlan() eq(#C.Lines(), 1, "what is soulbound is no stock")
 do -- gold at work: what we can still find, at what it cost
   C = flip() local char = OneButtonGoldCharDB
   char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [6] = 1 } char.posted = { Item6 = { qty = 1, cost = 100 } }

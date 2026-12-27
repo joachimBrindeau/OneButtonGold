@@ -9,6 +9,7 @@ function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - 
 -- gear the player has worn.
 function ns.Postable(id)
   local n, place = 0, nil
+  if ns.Bags(id) == 0 then return n end -- planning asks for many items
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)

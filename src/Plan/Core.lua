@@ -71,6 +71,8 @@ local function cached(read)
 end
 
 local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Returning(id) end
+-- Those of a product that count as stock to sell: not what is bound in the bags.
+local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
 
 local function moved(known, read)
   for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
@@ -119,7 +121,7 @@ local function make(job)
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
-  local have, held = cached(owned)
+  local have, held = cached(stock)
   local free, materials = cached(ns.Incoming)
   local mode, castTime = C.Mode(), cached(ns.Sources.CastTime)
   local env = {
@@ -138,7 +140,7 @@ local function make(job)
   local plan = mode.point and P.Level(opps, env, budget, ns.Sources.Points(), mode.point) or P.Plan(opps, env, budget)
   if making ~= job then return end
   -- A delivery between frames can change what still needs to be bought.
-  if moved(held, owned) or moved(materials, ns.Incoming) then
+  if moved(held, stock) or moved(materials, ns.Incoming) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
     making = nil
     arrived()
