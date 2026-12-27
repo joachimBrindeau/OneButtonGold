@@ -12,7 +12,6 @@ function ns.UI.Refresh()
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(not locked and all > 0 and ("One Button Gold: %d of %d done"):format(done, all) or "One Button Gold")
   ns.UI.frame.amount:SetShown(not locked)
-  ns.UI.frame.reset:SetShown(not locked and #ns.Lines() > 0)
   ns.UI.DrawLog()
 end
 
@@ -33,7 +32,7 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -52, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan with another amount", function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan with another amount, or to reset it", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
@@ -41,9 +40,7 @@ function ns.UI.Create()
   end)
   ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
   ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")
-  ns.UI.frame.reset = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", ns.Core.AskReset,
-    "Reset the plan", "Click to drop it. Goods ready to post stay")
-  ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -33, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
+  ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   ns.UI.CreateHover()

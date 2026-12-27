@@ -56,6 +56,13 @@ function G.invest(copper, enter)
   elseif not d.info.OnAccept(d) then d:Hide() end
 end
 
+-- The player clicks the third button of the popup, which is only there when the popup shows it.
+function G.third()
+  local d = assert(G.popup, "no popup")
+  assert(d.info.DisplayButton3(d), "no third button")
+  d.info.OnAlt(d) d:Hide()
+end
+
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
 end

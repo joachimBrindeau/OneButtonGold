@@ -57,17 +57,19 @@ end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 OneButtonGoldDB.scans.PvP = at or nil
   local plan = OneButtonGoldCharDB.plan eq(text(), "Go to the Auction House to plan", "no plan on old prices")
-  C.AskPlan() eq(G.popup, nil, "asks for no amount") eq(said("too old"), true, "says why") eq(OneButtonGoldCharDB.plan, plan, "the plan stays")
+  C.AskPlan() eq(said("too old"), false, "opens, to reset it") G.invest() eq(G.popup ~= nil, true, "but makes no plan") eq(said("too old"), true, "says why") eq(OneButtonGoldCharDB.plan, plan, "the plan stays")
+  G.third() eq(#C.Lines(), 0, "dropped, also with old prices") C.AskPlan() eq(G.popup, nil, "nothing to drop: asks for no amount")
 end
 
--- The red circle drops the plan, but never goods that are paid for.
+-- The popup for a plan also drops it, but never goods that are paid for.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() OneButtonGoldFrame:Show()
-  eq(OneButtonGoldFrame.reset.shown, true, "with a plan") OneButtonGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(OneButtonGoldFrame.reset.shown, false, "nothing to drop") eq(text(), "Make a plan", "ready for another")
+  local function click() C.AskPlan() G.third() end
+  click() eq(#C.Lines(), 0, "dropped") eq(G.popup, nil, "and closed") C.AskPlan() eq(G.popup.info.DisplayButton3(), false, "nothing to drop") G.popup:Hide() eq(text(), "Make a plan", "ready for another")
   OneButtonGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
   -- Paid materials are of no use without their plan, so then a click asks first.
-  C.MakePlan() OneButtonGoldCharDB.plan.bought = true local click, plan = OneButtonGoldFrame.reset.scripts.OnClick, OneButtonGoldCharDB.plan
+  C.MakePlan() OneButtonGoldCharDB.plan.bought = true local plan = OneButtonGoldCharDB.plan
   click() eq(OneButtonGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
   G.confirm() eq(OneButtonGoldCharDB.plan ~= plan, true, "dropped once confirmed")
   G.confirm = nil C.MakePlan() OneButtonGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.confirm, nil, "all made: nothing to ask")
