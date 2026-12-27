@@ -141,12 +141,12 @@ local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
 -- Goods shown in red are not tried again after any error.
 ns.On("UI_ERROR_MESSAGE", function(_, message)
-  local level = buying and tonumber((message or ""):match(LEVEL))
-  if level or buying and buying.red and message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
-    and message ~= ERR_ITEM_MAX_COUNT then
+  if not buying then return end
+  local level = tonumber((message or ""):match(LEVEL))
+  local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
+  if level or buying.red and not blocked then
     ns.char.refused[buying.id] = level or 0
-  elseif not buying or message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
-    and message ~= ERR_ITEM_MAX_COUNT then return end
+  elseif not blocked then return end
   buying, going = nil, nil
   ns.Refresh()
 end)
