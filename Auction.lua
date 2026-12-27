@@ -163,8 +163,8 @@ local function postStep()
           function() post(line, loc, qty, unit) end,
           from .. (". You earn %s each"):format(ns.Money(margin)))
       end
-      line.held = true
-      ns.Log("held", { id = id, why = ("Would lose %s each"):format(ns.Money(-margin)) })
+      line.held = -margin
+      ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })
     end
   end
 end
@@ -250,7 +250,7 @@ function A.Shop()
     if not name then return ns.Say("Item names are still loading. Click again in a moment.") end
     local seen, limit = ns.Sources.Price(s.id), limitOf(s)
     if ns.at.ah and seen and seen.now > limit then
-      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the bottom of the window for a new plan."):format(
+      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the top of the window for a new plan."):format(
         name, ns.Money(seen.now), ns.Money(limit)))
     end
     terms[#terms + 1] = { searchString = name, isExact = true, quantity = s.qty,

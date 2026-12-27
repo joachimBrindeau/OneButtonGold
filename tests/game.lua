@@ -135,9 +135,9 @@ local function frames()
   MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
   StaticPopup_Show = function(which)
     local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 } }
-    function d:Hide() info.OnHide(d) G.popup = nil end
+    function d:Hide() if info.OnHide then info.OnHide(d) end G.popup = nil end
     d.info, G.popup = info, d
-    info.OnShow(d)
+    if info.OnShow then info.OnShow(d) end
   end
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end

@@ -113,7 +113,7 @@ G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED"
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 53, 1 } } arrive(5) has(text(), "at 53c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Make a plan")
-eq(line().held, true, "held below cost") eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
+eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held)) -- the window shows the same loss eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil, "looks again on the next visit")
 
 bought() -- soulbound goods cannot be posted
@@ -384,12 +384,12 @@ has(listed({ { 40, 6 }, { 1000, 500 } }), "at 1000c") -- 6 of 506 are cheap
 has(listed({ { 40, 4 }, { 1000, 10 } }), "at 1000c") -- 4 cheap ones against our 100
 has(listed({ { false, 1 }, { 900, 1 } }, true), "at 900c") -- only a bid
 has(listed({ { 40, 30, true }, { 1000, 50 } }, true), "at 1000c") -- our own
-listed({ { 40, 30 }, { 1000, 50 } }, true) eq(line().held, true, "not our own") text() text()
+listed({ { 40, 30 }, { 1000, 50 } }, true) eq(line().held ~= nil, true, "not our own") text() text()
 local holds = 0
 for _, e in ipairs(NextGoldCharDB.log) do if e.kind == "held" then holds = holds + 1 end end
 eq(holds, 1, "says it once")
 bought() line().unitCost, G.market[5] = 2000, {} arrive(5) text() -- the usual price is below our cost
-eq(line().held, true, "held") eq(#G.posted, 0, "never below cost")
+eq(line().held ~= nil, true, "held") eq(#G.posted, 0, "never below cost")
 
 bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
 bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
@@ -399,7 +399,7 @@ C.Run() G.add(5, -130) eq(line().toPost, 0, "never negative")
 
 two() G.fire("MERCHANT_CLOSED") -- one product at a time
 find(3).toPost, G.bag[3], find(5).toPost, G.bag[5] = 10, 10, 20, 20 G.market[5] = { { 10, 500 } }
-arrive(5) has(text(), "Checking Item3") eq(find(5).held, true, "Item5 is held")
+arrive(5) has(text(), "Checking Item3") eq(find(5).held ~= nil, true, "Item5 is held")
 G.results(3) has(text(), "Post 10 Item3") C.Run() eq(find(3).toPost, 0, "posted") eq(find(5).toPost, 20, "the other is untouched")
 materials() line().toPost, G.bag[3] = 10, 10 has(text(), "Checking Item3") -- posting comes before buying
 materials() C.Run() line().toPost, G.bag[3] = 10, 10 has(text(), "Getting final price") -- but not before a pending purchase
@@ -442,7 +442,7 @@ for what, other in pairs({ item = { kind = "seller", id = 4, n = 60 }, count = {
   G.inbox = { sold } G.fire("MAIL_SHOW") C.Run() G.inbox, G.looted = { other }, nil G.tick()
   eq(NextGoldDB.sales.Item5.sold, 60, "a sale with another " .. what)
 end
-two() G.fire("MERCHANT_CLOSED") find(5).held = true
+two() G.fire("MERCHANT_CLOSED") find(5).held = 4
 G.inbox = { sold, sold, { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 5, n = 3 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
 eq(NextGoldDB.sales.Item5.sold, 120, "sales add up") eq(NextGoldDB.sales.Item5.expired, 7, "expiries add up")
 eq(find(5).toPost, 7, "to be posted again") eq(find(5).held, nil, "at a new price") eq(find(3).toPost, 0, "not the other product")
@@ -497,7 +497,7 @@ end
 materials() G.ns.Planner.MAX_SLIPPAGE = 2 -- costs 250, sells for 1000: a material may cost double
 G.bag[1] = 0 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 200.5, "dearer, and still a good profit") eq(said("above my limit"), false, "nothing to say")
 line().price = 330 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 114.5, "little profit, little room")
-G.scan["1"] = 190 G.ns.Auction.Shop() eq(said("above my limit"), true, "says why Auctionator shows none")
+G.scan["1"] = 190 G.ns.Auction.Shop() eq(said("above my limit"), true, "says why Auctionator shows none") eq(said("at the top of the window"), true, "and where to click")
 NextGoldCharDB.plan.bought = nil C_AuctionHouse.StartCommoditiesPurchase(4, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 1) eq(NextGoldCharDB.plan.bought, nil, "not for the plan")
 C_AuctionHouse.StartCommoditiesPurchase(1, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 1) eq(NextGoldCharDB.plan.bought, true, "a purchase by hand starts the plan too")
 
@@ -1294,6 +1294,14 @@ do
   eq(NextGoldFrame.reset.shown, true, "with a plan") NextGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(NextGoldFrame.reset.shown, false, "nothing to drop") eq(NextGoldFrame.gain.text, "", "no sums") eq(text(), "Make a plan", "ready for another")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
+  -- Paid materials are of no use without their plan, so then a click asks first.
+  C.MakePlan() NextGoldCharDB.plan.bought = true local click, plan = NextGoldFrame.reset.scripts.OnClick, NextGoldCharDB.plan
+  click() eq(NextGoldCharDB.plan, plan, "asks first") G.popup:Hide() eq(NextGoldCharDB.plan, plan, "cancel changes nothing")
+  click() G.popup.info.OnAccept(G.popup) G.popup:Hide() eq(NextGoldCharDB.plan ~= plan, true, "dropped once confirmed")
+  C.MakePlan() NextGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.popup, nil, "all made: nothing to ask")
+end
+do -- Saved by an older version, which did not keep the loss: looked at again on the next visit.
+  bought() line().held = true C = G.login(true) eq(line().held, nil, "no reason to show") C = nil
 end
 -- Every price check says what it is for and what it found.
 do
@@ -1544,7 +1552,7 @@ do
     has(text(), name .. " at 900c") has(C.NextStep().about, "from the last scan") eq(first.held, nil, "not on hold: " .. way)
     G.clock = G.clock + 1 has(text(), name, "does not go back to checking")
     G.age = 2 has(text(), name .. " at 1000c") has(C.NextStep().about, "usual price") G.age = 0
-    G.scan[tostring(first.output)] = 10 has(text(), "Checking Item" .. second.output) eq(first.held, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
+    G.scan[tostring(first.output)] = 10 has(text(), "Checking Item" .. second.output) eq(first.held ~= nil, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
   end
   goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 local late = C.Lines()[1].output has(text(), "Post 5 Item" .. late)
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
@@ -1641,7 +1649,7 @@ do
   for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")
   G.slots = 1 has(text(), "Free ") eq(C.NextStep().run, nil, "no trip for what does not fit")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post")
-  G.slots = 2 has(text(), "Auction House to post") l.held = true has(text(), "Auction House to buy") l.held = nil
+  G.slots = 2 has(text(), "Auction House to post") l.held = 4 has(text(), "Auction House to buy") l.held = nil
   G.slots = 1000 has(text(), "Auction House to buy")
 end
 -- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.

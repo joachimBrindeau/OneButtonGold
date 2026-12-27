@@ -221,6 +221,18 @@ function C.Reset()
   ns.Refresh()
 end
 
+-- Asks first when paid materials would be left without their plan.
+StaticPopupDialogs.NEXTGOLD_RESET = {
+  text = "You already paid for materials of this plan. Drop it?", button1 = "Drop the plan", button2 = CANCEL,
+  timeout = 0, hideOnEscape = 1, OnAccept = function() C.Reset() end,
+}
+function C.AskReset()
+  for _, l in ipairs(ns.Lines()) do
+    if l.left > 0 and ns.char.plan.bought then return StaticPopup_Show("NEXTGOLD_RESET") end
+  end
+  C.Reset()
+end
+
 function C.Skip(line, forever)
   if forever then ns.db.never[line.key] = true end
   for i, l in ipairs(ns.Lines()) do if l == line then table.remove(ns.char.plan.lines, i) break end end

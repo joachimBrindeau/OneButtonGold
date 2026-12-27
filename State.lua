@@ -24,7 +24,8 @@ function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 function ns.Line(id)
   for _, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l end end
 end
--- Goods to post now. Held ones wait for a better price.
+ns.LOSS = "Would lose %s each"
+-- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
 -- How a recipe is named in plans and in what the player never wants.
 function ns.RecipeKey(id) return "r" .. id end
@@ -209,6 +210,7 @@ ns.On("PLAYER_LOGIN", function()
   for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log" }) do char[k] = char[k] or {} end
   for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
     local counts = l.profit > 0
+    if l.held == true then l.held = nil end -- without the loss: looked at again on the next visit
     l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0
   end
   for id, level in pairs(char.refused) do if level == true then char.refused[id] = nil end end -- older versions never tried

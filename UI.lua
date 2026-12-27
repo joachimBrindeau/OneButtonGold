@@ -177,7 +177,7 @@ local function noteOf(phase, i)
   if i.never then return "" end
   if i.why then return i.why end
   if i.learn then return "+" .. ns.Money(i.learn.gain - i.learn.cost) end
-  if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode("On hold") end
+  if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) end
   local done = i.done or i.bags and i.bags + i.mail
   return done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty
 end
@@ -470,7 +470,7 @@ local function createFooter()
       .. "Products that earn little for their time, compared with the rest of the plan, are left out. "
       .. "Time is what is left to buy, collect, craft and post, with the way there. It learns your pace."
   end)
-  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
+  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.AskReset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
   explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)

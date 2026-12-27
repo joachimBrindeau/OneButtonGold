@@ -17,7 +17,7 @@ local C = { Planning = function() return false end, AskPlan = function() asked =
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
 local left = 0
-local ns = { Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 ns.InReach = function() return false end
 G.ns = ns G.load(ns, G.only("UI.lua"))
@@ -139,9 +139,9 @@ do
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c   Expect +500c", "cost and gain")
   -- Goods on hold are red, and only among what is to be posted.
-  local sold = { id = 1, qty = 4, line = { held = true, unitCost = 1, price = 2, usual = 3, days = 6 } }
+  local sold = { id = 1, qty = 4, line = { held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
-  at("post") click(3) eq(G.rows[2].note, "<red>On hold</red>", "held") eq(G.rows[4].note, "x4", "not a craft") click(3)
+  at("post") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") eq(G.rows[4].note, "x4", "not a craft") click(3)
   -- Products never suggested, and recipes the player does not want.
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, "", "no quantity") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
