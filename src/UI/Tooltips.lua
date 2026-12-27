@@ -1,0 +1,65 @@
+-- Describes the contents of a row under the mouse.
+local _, ns = ...
+
+local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
+local LEAVE_OUT = "Click the gear or right-click to leave it out"
+
+local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
+
+function ns.UI.RowTooltip(row)
+  local d = row.data
+  local item, e = d.item, d.item and d.item.logged
+  if not (d.id or e) then return end
+  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+  if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip:SetText(d.text) end
+  GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  if item.bags then
+    addValue("In bags", item.bags)
+    addValue("In mail", item.mail)
+    addValue("To buy", item.qty)
+    if item.limit then addValue("Pay at most", ns.Money(item.limit)) end
+  end
+  if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
+  local l = item.line
+  if l then
+    addValue("Costs you", ns.Money(l.unitCost))
+    addValue("Planned at", ns.Money(l.price))
+    addValue("Usual price", ns.Money(l.usual))
+    GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
+    GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
+    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
+  end
+  if item.craft then
+    GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
+  end
+  local learn = item.learn
+  if learn then
+    addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
+    if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
+    addValue("Adds to each plan", "+" .. ns.Money(learn.gain))
+    local plans = math.ceil(learn.cost / learn.gain)
+    addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
+    addValue("Learn from", LESSONS[learn.from])
+    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time is worth. Joins your plans once learned.")
+    if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
+    if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
+  end
+  if l or learn then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
+  if e then
+    local at = date("*t", e.at)
+    addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
+    if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
+    if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
+    if e.profit then addValue("Profit", ns.UI.Signed(e.profit, ns.Money)) end
+  end
+  local t = item.total
+  if t then
+    addValue("Sold", t.sold)
+    addValue("Came back unsold", t.unsold)
+    if t.sold > 0 then addValue("Profit for each sold", ns.UI.Signed(t.profit / t.sold, ns.UI.Rounded)) end
+    if t.gap then addValue("Sales against the plan", ns.UI.Signed(t.gap, ns.UI.Rounded)) end
+  end
+  if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
+  if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
+  GameTooltip:Show()
+end

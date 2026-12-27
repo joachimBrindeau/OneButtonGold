@@ -1,0 +1,148 @@
+-- Displays the interactive rows of both windows.
+local _, ns = ...
+
+local hover -- a secure button for the craft under the mouse: lies over its row
+
+local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local ROW_HEIGHT = 22
+
+local function clicked(row, button)
+  local d = row.data
+  local item = d.item
+  if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
+  if d.phase then
+    ns.UI.open[d.phase] = not ns.UI.open[d.phase]
+    ns.UI.log.drawn = nil -- it may be a section of the log
+    ns.UI.Refresh()
+  elseif item and button == "LeftButton" then
+    if item.shop then ns.Auction.Shop()
+    elseif item.craft then ns.Craft.Find(item.craft)
+    elseif item.learn then ns.Core.PinLesson(item.learn)
+    elseif item.never then ns.Core.Never(item.never)
+    elseif item.setKey and not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
+  elseif item and button == "RightButton" and (item.line or item.learn) then
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+      menu:CreateTitle(ns.Name(d.id))
+      if item.line then menu:CreateButton("Skip this time", function() ns.Core.Skip(item.line) end) end
+      menu:CreateButton("Never suggest", function()
+        if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.RecipeKey(item.learn.recipe), true) end
+      end)
+    end)
+  end
+end
+
+-- The gear in the empty space at the left opens the menu of a row. The game shows this layer only under the mouse.
+local GEAR_SPACE = 20
+local function addGear(owner)
+  owner.gear = owner:CreateTexture(nil, "HIGHLIGHT")
+  owner.gear:SetAtlas("questlog-icon-setting", true)
+  owner.gear:SetPoint("CENTER", owner, "LEFT", GEAR_SPACE / 2, 0)
+end
+
+function ns.UI.LeaveRow()
+  if InCombatLockdown() or not hover.row then return end
+  hover.row = nil
+  hover:ClearAllPoints()
+  hover:Hide()
+end
+
+local function enterRow(row)
+  ns.UI.RowTooltip(row)
+  local spell = row.data.item and row.data.item.spell
+  if not spell or InCombatLockdown() then return end
+  hover.row = row
+  hover:SetAttribute("spell", spell)
+  hover:SetAllPoints(row)
+  hover:SetHitRectInsets(row.menu:IsShown() and GEAR_SPACE or 0, 0, 0, 0) -- leaves the gear free
+  hover.gear:SetShown(row.menu:IsShown())
+  hover:Show()
+end
+
+local function build(row)
+  row.note = ns.UI.Text(row, "GameFontHighlight", "RIGHT", -6, 0)
+  row.lead = ns.UI.Text(row, "GameFontDisable", "LEFT", 20, 0) -- a column of its own, so that the names line up
+  row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
+  row.bar:SetAllPoints()
+  row.bar:SetAtlas("common-button-list-collapseExpand")
+  row.sign = row:CreateTexture(nil, "OVERLAY")
+  row.sign:SetPoint("CENTER", row, "LEFT", 13, 0)
+  ns.UI.OneLine(row, "LEFT"):SetPoint("RIGHT", row.note, "LEFT", -6, 0) -- fill sets the left edge
+  row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
+  row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  row:SetScript("OnClick", clicked)
+  row:SetScript("OnEnter", enterRow)
+  row:SetScript("OnLeave", GameTooltip_Hide)
+  addGear(row)
+  row.menu = CreateFrame("Button", nil, row)
+  row.menu:SetSize(GEAR_SPACE, ROW_HEIGHT)
+  row.menu:SetPoint("LEFT")
+  addGear(row.menu)
+  row.menu:SetScript("OnClick", function() clicked(row, "RightButton") end)
+  row.menu:SetScript("OnEnter", function() ns.UI.RowTooltip(row) end)
+  row.menu:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- Shows these rows in the list of a window. Rows are recycled: the one under the mouse may be another item now.
+function ns.UI.ShowRows(window, rows)
+  window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+  local under = hover.row and hover.row.data.item
+  if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
+end
+
+-- Rows are recycled while scrolling: build once, fill every time.
+local function fill(row, d)
+  local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
+  local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
+  row.data = d
+  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
+  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  if not row.note then build(row) end -- after SetText, which creates the button's label
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
+  row.lead:SetText(d.lead or "")
+  row.note:SetText(d.note or "")
+  row.bar:SetShown(d.phase ~= nil)
+  row.sign:SetShown(d.phase ~= nil)
+  row:EnableMouse(not d.done) -- nothing to open
+  local menu = d.item and (d.item.line or d.item.learn) ~= nil or false
+  row.menu:SetShown(menu)
+  row.gear:SetShown(menu)
+  -- The minus is thin: use its own atlas size.
+  if d.phase then row.sign:SetAtlas(ns.UI.open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
+end
+
+-- An item, the same everywhere: icon, name in its quality colour, note at the right. What happened to it (lead) has a column of its own.
+-- d: { id or name, qty, lead, note, item }. item: what its tooltip and clicks are about.
+function ns.UI.Item(d)
+  d.text = (d.name or ns.Name(d.id)) .. (d.qty and " x" .. d.qty or "")
+  d.icon = not d.id and ns.UI.NOTE_ICON or nil
+  return d
+end
+
+-- A header that opens and closes, with its lines under it.
+function ns.UI.Section(rows, key, text, note, lines, active)
+  rows[#rows + 1] = { phase = key, text = text, note = note, active = active }
+  for _, l in ipairs(ns.UI.open[key] and lines or {}) do rows[#rows + 1] = l end
+end
+
+function ns.UI.CreateList(window)
+  window.list = CreateFrame("Frame", nil, window, "WowScrollBoxList")
+  window.list:SetPoint("TOPLEFT", window.Inset, 6, -5)
+  window.list:SetPoint("BOTTOMRIGHT", window.Inset, -22, 5)
+  local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", window.list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", window.list, "BOTTOMRIGHT", 6, 0)
+  local view = CreateScrollBoxListLinearView()
+  view:SetElementExtent(ROW_HEIGHT)
+  view:SetElementInitializer("Button", fill)
+  ScrollUtil.InitScrollBoxListWithScrollBar(window.list, bar, view)
+end
+
+function ns.UI.CreateHover()
+  hover = ns.UI.SecureButton("NextGoldRowButton", "SecureActionButtonTemplate")
+  hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
+  hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
+  addGear(hover)
+  hover:SetScript("OnEnter", function(b) if b.row then ns.UI.RowTooltip(b.row) end end)
+  hover:SetScript("OnLeave", function() GameTooltip_Hide() ns.UI.LeaveRow() end)
+  hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
+end

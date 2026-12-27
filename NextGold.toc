@@ -25,6 +25,10 @@ src/Stops/Mail.lua
 src/Plan/Core.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
-src/UI/Components.lua
+src/UI/Frames.lua
+src/UI/Buttons.lua
+src/UI/Money.lua
+src/UI/Tooltips.lua
+src/UI/Rows.lua
 src/UI/Window.lua
 src/UI/LogWindow.lua

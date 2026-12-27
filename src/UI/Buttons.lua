@@ -1,0 +1,46 @@
+-- Builds the shared window buttons.
+local _, ns = ...
+
+-- Holds the label of a button between two edges: the game then cuts it with dots at any size.
+-- Without the anchor the game gave it, which would keep it from following the edges.
+function ns.UI.OneLine(button, justify)
+  local label = button:GetFontString()
+  label:ClearAllPoints()
+  label:SetJustifyH(justify)
+  label:SetWordWrap(false)
+  return label
+end
+
+function ns.UI.SecureButton(name, template)
+  local b = CreateFrame("Button", name, UIParent, template)
+  b:Hide()
+  b:SetFrameStrata("DIALOG")
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("useOnKeyDown", false) -- once per click, on release
+  return b
+end
+
+-- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, if anything.
+function ns.UI.Explain(button, title, hint, about)
+  button:SetMotionScriptsWhileDisabled(true)
+  button:SetScript("OnEnter", function()
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText(title)
+    local more = about and about()
+    if more then GameTooltip_AddNormalLine(GameTooltip, more) end
+    GameTooltip_AddInstructionLine(GameTooltip, hint())
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- An icon at the top right of a window, x from its edge.
+function ns.UI.IconButton(owner, x, texture, run, ...)
+  local button = CreateFrame("Button", nil, owner)
+  button:SetSize(16, 16)
+  button:SetPoint("TOPRIGHT", x, -34)
+  ns.UI.Explain(button, ...)
+  if texture then button:SetNormalTexture(texture) button:SetHighlightTexture(texture, "ADD") end
+  button:SetScript("OnClick", run)
+  return button
+end
