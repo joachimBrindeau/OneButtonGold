@@ -104,6 +104,7 @@ Built and tested in simulation only.
 | 161 | Do nothing at the neutral Auction House, and never point the arrow at its auctioneers | It takes 15% instead of 5%, and a scan there would mix its prices with those of the faction | done, tested in simulation only. How the game names the side of an auctioneer is still to check |
 | 162 | Keep sales and the time of the last scan per ruleset and faction | Sales of a character on another market changed the plan, and a scan there made old prices look new | done, tested in simulation only |
 | 163 | Post bulk goods in one auction again | 142 assumed that a large auction pays only once all of it is sold. One of 3800 arrows was paid for 870 while 2930 were still listed | done |
+| 164 | Time nothing: ways from a route planner, else on foot, and usual times for the rest | Whatever the player did in between ended up in the learned times, and telling it apart needed ever more rules | done, tested in simulation only. Replaces the learned trip times above |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

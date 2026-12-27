@@ -213,7 +213,6 @@ function M.Collect()
     if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
     t:Cancel()
     if taken then
-      ns.Time.Did("collect")
       local key = not ns.at.mail and keyOf(mail) -- we left just then: only what we took ourselves is sure
       if key then countMails(key) end
       return M.Collect()

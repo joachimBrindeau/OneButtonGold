@@ -86,7 +86,6 @@ local function post(line, loc, qty, unit)
   ns.Watch(id, function(change)
     if change >= 0 then return end
     posting = nil
-    ns.Time.Did("post")
     live = live or answer -- the next auction of these goods needs no new lookup
     recountListed()
     -- Now, because the Auction House can close before our auctions are counted again.
@@ -194,7 +193,6 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   ns.Mail.Bought()
-  ns.Time.Did("ah")
   if shortage(id) then -- by hand too
     ns.char.plan.bought = true
     local total = asked and asked.id == id and asked.qty == qty and asked.total

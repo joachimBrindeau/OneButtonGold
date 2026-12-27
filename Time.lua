@@ -1,54 +1,16 @@
--- How long things take: the game tells cast times, and the rest is learned from the player.
--- A route planner tells the ways the player has not gone yet.
+-- How long the plan takes: cast times from the game, ways from a route planner, and usual times for the rest.
+-- Nothing is timed or saved, so what the player does in between changes nothing.
 local _, ns = ...
 local T = {}
 ns.Time = T
 
--- Seconds for one of each, until the player has shown their own pace. ah: one purchase. trip: from one stop to the next.
-local START = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40 }
-local BREAK = 120 -- longer than this was a break, or something else than the plan
-local WEIGHT = 0.2 -- of the newest time in the average
-local RUN, FLIGHT = 7, 40 -- yards a second: on foot, and more than any flight path
-
-local function pace(kind) return ns.db.pace[kind] or START[kind] end
-
-local since, left, opened -- when the last thing ended, the stop we left, and the one whose window opened last
--- Something ended. stop: a window closed, so a trip may start here. It still does after crafting on the spot.
-function T.Mark(stop)
-  local here = ns.Here()
-  since = time()
-  if stop or not (left and here and ns.Far(left, here) <= ns.SAME) then left = stop and here or nil end
-end
--- Something was just done: learn how long it took since the thing before it.
-function T.Did(kind)
-  local took = since and time() - since
-  T.Mark()
-  if took and took <= BREAK and #ns.Lines() > 0 then ns.db.pace[kind] = pace(kind) + WEIGHT * (took - pace(kind)) end
-end
-
--- The player's own trip between two places.
-local function tripOf(from, to)
-  for _, t in ipairs(ns.char.trips) do if ns.Far(t.from, from) <= ns.SAME and ns.Far(t.to, to) <= ns.SAME then return t end end
-end
--- The window of a stop opened: learn where it is, and how long the way took. The same stop again was no trip.
-function T.Arrived(name)
-  ns.Learn(name)
-  if name == opened then return T.Mark() end
-  opened = name
-  local from, to, took = left, ns.Here(), since and time() - since or 0
-  local far = from and to and ns.Far(from, to) or math.huge
-  -- Faster was a teleport, which is not always ready. Slower was a break.
-  if #ns.Lines() > 0 and far < took * FLIGHT and took <= math.max(BREAK, 2 * far / RUN) then
-    local own = tripOf(from, to)
-    if own then own.seconds = own.seconds + WEIGHT * (took - own.seconds)
-    else table.insert(ns.char.trips, { from = from, to = to, seconds = took }) end
-  end
-  T.Did("trip")
-end
+-- Seconds for one of each. ah: one purchase. trip: the least from one stop to the next.
+local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40 }
+local RUN = 7 / 1.25 -- yards a second on foot, as roads are longer than the straight line
 
 -- todo: { [what] = seconds }, so that nothing counts twice.
 function T.Add(todo, kind, id)
-  todo[kind .. id] = pace(kind)
+  todo[kind .. id] = PACE[kind]
   if kind == "ah" then T.Add(todo, "collect", id) end -- it comes by mail
 end
 
@@ -60,18 +22,18 @@ local function planner()
   if nav and nav.version == 2 and nav.minor >= 13 then return nav, "player" end
 end
 
--- Seconds from one place to another. from: nil for where we stand. The player's own trip comes first, or the same way back.
--- Else the planner's: on foot, by the flights we know, by boat, and with the Hearthstone. Else what a trip usually takes.
+-- Seconds from one place to another. from: nil for where we stand. By the planner: on foot, by the flights we know, by boat,
+-- and with the Hearthstone. Without one: on foot. Without a known place: the least.
 local ways, born = {}, 0 -- the planner's answers, for five minutes: one can take 40 ms
 T.busy = false -- true once the planner had no time left in this frame: ask again
 local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME, s.at.y / ns.SAME) end
 local function way(from, to)
   local start = from or from == nil and ns.Here()
-  if not (start and to) then return pace("trip") end
-  local own = tripOf(start, to) or tripOf(to, start)
-  if own then return own.seconds end
+  if not (start and to) then return PACE.trip end
+  local far = ns.Far(start, to)
+  local walk = far < math.huge and math.max(PACE.trip, far / RUN) or PACE.trip
   local nav, here = planner()
-  if not (nav and to.map and (not from or from.map)) then return pace("trip") end
+  if not (nav and to.map and (not from or from.map)) then return walk end
   if time() - born > 300 then ways, born = {}, time() end
   local key = (from and "" or "me ") .. cell(start) .. ">" .. cell(to)
   if ways[key] == nil then
@@ -79,11 +41,11 @@ local function way(from, to)
     local seconds, why = nav.Estimate(at.map, at.x, at.y, to.map, to.x, to.y)
     if why == "busy" or why == "combat" or why == "loading" then -- no answer yet
       T.busy = T.busy or why == "busy"
-      return pace("trip")
+      return walk
     end
     ways[key] = seconds or false
   end
-  return ways[key] or pace("trip")
+  return ways[key] or walk
 end
 
 -- The vendor of an item: name, and place when known. from: as above.

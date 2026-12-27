@@ -106,7 +106,6 @@ end)
 
 -- Counts one craft of a line, at what its materials really cost.
 local function made(l)
-  ns.Time.Mark()
   ns.Settle()
   local cost = 0
   for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end

@@ -189,7 +189,6 @@ function C.MakePlan()
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
-  ns.Time.Mark() -- the scan and the choice of the amount are not part of it
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then new.toPost, new.unitCost = old.toPost, math.max(new.unitCost, old.unitCost)
