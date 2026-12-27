@@ -352,20 +352,20 @@ function P.Learn(opps, lessons, env, budget, plan)
 end
 
 -- What the lines still need of each material, in the order they need it.
+local function pendingInputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
+
 local function needs(lines)
   local need, order = {}, {}
   for _, l in ipairs(lines) do
-    if l.kind == "craft" and l.left > 0 then
-      for _, i in ipairs(l.inputs) do
-        local n = need[i.id]
-        if not n then
-          n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
-          need[i.id], order[#order + 1] = n, n
-        end
-        n.qty = n.qty + i.qty * l.left
-        -- A line that only uses what we own can plan to make it, while another buys: what is short is then bought.
-        if n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, nil end
+    for _, i in ipairs(pendingInputs(l)) do
+      local n = need[i.id]
+      if not n then
+        n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
+        need[i.id], order[#order + 1] = n, n
       end
+      n.qty = n.qty + i.qty * l.left
+      -- A line that only uses what we own can plan to make it, while another buys: what is short is then bought.
+      if n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, nil end
     end
   end
   return need, order
@@ -395,9 +395,7 @@ function P.Shortages(lines, have)
     if n then n.qty = n.qty - l.left * l.yield end
     local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost / P.SLIPPAGE or 0
     f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
-    if l.kind == "craft" and l.left > 0 then
-      for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end
-    end
+    for _, i in ipairs(pendingInputs(l)) do by[i.id] = min(by[i.id] or f, f) end
   end
   for _, n in ipairs(order) do
     n.qty, n.limit = n.qty - have(n.id), n.unit * by[n.id]
