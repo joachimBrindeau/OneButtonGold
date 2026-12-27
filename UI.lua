@@ -13,6 +13,7 @@ local hover -- the same for the craft under the mouse: lies over its row
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
+local IDLE = { { "Nothing to do yet", "" } }
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
@@ -123,14 +124,14 @@ local function fill(row, d)
   local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
   local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
-  row:SetNormalFontObject(d.active and GameFontNormal or d.empty and GameFontDisable or GameFontHighlight)
+  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
   row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and 20 or 4, 0)
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
-  row.sign:SetShown(d.phase ~= nil and not d.empty)
-  row:EnableMouse(not d.empty) -- nothing to expand or open
+  row.sign:SetShown(d.phase ~= nil)
+  row:EnableMouse(not d.done) -- nothing left to open
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
@@ -144,30 +145,23 @@ local function noteOf(phase, i)
   return done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty
 end
 
--- One row per phase, and one per item under the phases that are open. An empty plan says why instead of listing empty phases.
+-- One row per phase, and one per item under the phases that are open. An empty plan says why.
 local function listRows(active)
   if active ~= current then
     if open[current] == "auto" then open[current] = nil end
     current = active
     if active and not open[active] then open[active] = "auto" end
   end
-  local rows, why = {}
-  if #ns.Lines() == 0 then
-    why = C.Planning() and LOADING or ns.char.plan and ns.char.plan.why
-  end
-  for i, w in ipairs(why or {}) do
+  local rows, phases, plan = {}, C.Phases(), ns.char.plan
+  local why = #ns.Lines() == 0 and (C.Planning() and LOADING or plan and plan.why) or #phases == 0 and IDLE or {}
+  for i, w in ipairs(why) do
     rows[i] = { text = w[1], note = w[2], active = i == 1, icon = "Interface\\Icons\\INV_Misc_Note_01" }
   end
-  for _, p in ipairs(C.Phases()) do
+  for _, p in ipairs(phases) do
     local n = #p.items
-    if n > 0 or not why then
-      rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
-        note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
-      if open[p.key] then
-        for _, i in ipairs(p.items) do
-          rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
-        end
-      end
+    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, note = p.note or n == 1 and "1 item" or n .. " items" }
+    for _, i in ipairs(open[p.key] and p.items or {}) do
+      rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
     end
   end
   return rows
@@ -178,7 +172,7 @@ local function lockedRows(professions)
   local rows, done = {}, 0
   for i, p in ipairs(professions) do
     if p.read then done = done + 1 end
-    rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", empty = p.read,
+    rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", done = p.read,
       item = not p.read and p or nil,
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end

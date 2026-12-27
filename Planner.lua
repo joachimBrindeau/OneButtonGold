@@ -155,6 +155,11 @@ local function effort(o, n, env) return o.recipe and env.wage and env.seconds(o.
 local function over(t) return setmetatable({}, { __index = t }) end
 local nothing = { __index = function() return 0 end }
 local endless = { __index = function() return huge end }
+-- Owns nothing, can get everything: what goods cost when all of it must be paid.
+local function unlimited()
+  return { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless),
+    from = setmetatable({}, { __newindex = nothing.__index }) }
+end
 
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
@@ -168,7 +173,7 @@ local function try(c, n, stock, gold, env)
   local cost, profit = c.cost * n, c.profit * n
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
-    cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) }, {})
+    cost, safe = take(c.units, n, unlimited(), {})
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
     profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
   end

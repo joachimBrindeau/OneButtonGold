@@ -335,7 +335,33 @@ end
 ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
 ns.On("ZONE_CHANGED_NEW_AREA", ns.Refresh) -- another vendor may be nearer now
 
--- The rows of the window, one for each place to buy. qty is what is left to do, done what is behind us.
+-- Recipes worth learning that the player neither knows nor refused.
+local function lessons()
+  local out = {}
+  for _, l in ipairs(ns.char.learn or {}) do
+    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+      out[#out + 1] = { id = l.item or l.output, qty = 1, learn = l }
+    end
+  end
+  return out
+end
+
+-- What the player never wants, as far as this character knows it.
+local function refused()
+  local out = {}
+  for key in pairs(ns.db.never) do
+    local id = tonumber(key:sub(2))
+    if key == ns.RecipeKey(id) then
+      local recipe = ns.char.recipes[id] or ns.char.lessons[id]
+      id = recipe and recipe.output
+    end
+    if id then out[#out + 1] = { id = id, qty = 1, never = key } end
+  end
+  table.sort(out, function(a, b) return a.never < b.never end)
+  return out
+end
+
+-- The steps that have something in them, one for each place to buy. qty is what is left to do, done what is behind us.
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, mail = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}
@@ -345,7 +371,8 @@ function C.Phases()
   end
   local shown = ns.Sources.OpenProfession()
   for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, limit = not s.tool and math.floor(s.limit) or nil, tool = s.tool,
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, tool = s.tool,
+      limit = not s.tool and math.floor(s.limit) or nil,
       shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
   end
   for _, l in ipairs(ns.Lines()) do
@@ -353,34 +380,23 @@ function C.Phases()
       add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
     elseif l.left > 0 then
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil, craft = l,
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
+        done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
   for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
-  local learn, never = {}, {}
-  for _, l in ipairs(ns.char.learn or {}) do
-    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
-  end
-  for key in pairs(ns.db.never) do
-    local id = tonumber(key:sub(2))
-    local recipe = ns.char.recipes[id] or ns.char.lessons[id]
-    if key:sub(1, 1) == "r" then id = recipe and recipe.output end -- nil: of another character
-    if id then never[#never + 1] = { id = id, qty = 1, never = key } end
-  end
-  table.sort(never, function(a, b) return a.never < b.never end)
-  local phases = {
+  local phases = {}
+  for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
     { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
     { key = "collect", label = "Collect", items = mail },
     { key = "craft", label = "Craft", items = craft },
     { key = "post", label = "Post", items = post },
-  }
-  for _, p in ipairs({ -- only shown with something in them
     { key = "changes", label = "Changed by the price check", items = ns.char.plan and ns.char.plan.changes or {} },
-    { key = "learn", label = "Worth learning", items = learn },
-    { key = "never", label = "Never suggested", items = never },
+    { key = "learn", label = "Worth learning", items = lessons() },
+    { key = "never", label = "Never suggested", items = refused() },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end
   end

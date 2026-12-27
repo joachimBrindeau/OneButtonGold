@@ -6,6 +6,7 @@ local watch -- bag count we expect to change: { id, count, fn }
 
 function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
 ns.LOADING = "Loading..."
+ns.ANSWER = 10 -- seconds a purchase or a post gets to be answered
 local names = {} -- names the game had not loaded yet: true while we wait, false once it has answered
 function ns.Name(id)
   local name = C_Item.GetItemNameByID(id)

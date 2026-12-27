@@ -3,7 +3,6 @@ local _, ns = ...
 local A = {}
 ns.Auction = A
 
-local ANSWER = 10 -- seconds the server gets to answer a purchase or a post
 local live -- current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
@@ -113,7 +112,7 @@ local function matchPrice(line, qty)
 end
 
 local function postStep()
-  if posting and time() - posting.sent < ANSWER then return ns.Step("post", posting.text) end
+  if posting and time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
   for _, line in ipairs(ns.Lines()) do
     local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
@@ -248,7 +247,7 @@ local function checkStep()
     if uncheckedProduct(l) then
       local ready = lookup("ah", l.output)
       checkingSince = checkingSince or time()
-      if not ready and time() - checkingSince < ANSWER then return progress(l.output, "Does it still sell for enough?") end
+      if not ready and time() - checkingSince < ns.ANSWER then return progress(l.output, "Does it still sell for enough?") end
       checked[l], checkingSince = true, nil
       local price = ready and matchPrice(l, l.left * l.yield)
       if not ready then
@@ -303,7 +302,7 @@ function A.Step()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
   -- The server only holds a quoted price for a short time: look at the listings again once it expires.
   if purchase and (purchase.total and C_AuctionHouse.GetQuoteDurationRemaining() <= 0
-    or not purchase.total and time() - purchase.sent >= ANSWER) then
+    or not purchase.total and time() - purchase.sent >= ns.ANSWER) then
     dropQuote()
     purchase = nil
   end

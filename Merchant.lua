@@ -3,7 +3,6 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
-local ANSWER = 10 -- seconds the goods get to reach the bags
 local buying -- the current stack, until the goods arrive
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
@@ -51,11 +50,11 @@ local function buy(slot, id, want, unit, resale)
     if step and step.run then step.run() else going = nil end
   end)
   BuyMerchantItem(slot, want)
-  C_Timer.After(ANSWER, ns.Refresh) -- a refused purchase brings no event
+  C_Timer.After(ns.ANSWER, ns.Refresh) -- a refused purchase brings no event
 end
 
 function M.Step()
-  if buying and time() - buying.at < ANSWER then
+  if buying and time() - buying.at < ns.ANSWER then
     return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
   end
   local short = {}

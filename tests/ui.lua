@@ -12,7 +12,7 @@ local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local C = { Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
-  Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = {} } } end,
+  Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
@@ -30,8 +30,10 @@ SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan"
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.sign.atlas, "list-minus") G.has(G.rows[2].row.text, "Item1") eq(G.rows[2].row.sign.shown, false, "no sign on an item")
-eq(G.rows[3].row.sign.shown, false, "nothing to expand in an empty step") eq(G.rows[1].row.sign.shown, true, "a sign on a full one")
-eq(G.rows[3].row.mouse, false, "an empty step cannot be clicked") eq(G.rows[1].row.mouse, true, "a full one can")
+G.has(G.rows[3].row.sign.atlas, "list-plus") eq(G.rows[3].row.mouse, true, "a step can be clicked")
+local phases = C.Phases C.Phases = function() return {} end ns.UI.Refresh()
+eq(#G.rows, 1, "never an empty window") eq(G.rows[1].text, "Nothing to do yet", "says so") eq(G.rows[1].row.sign.shown, false, "nothing to expand")
+C.Phases = phases ns.UI.Refresh()
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
@@ -124,9 +126,10 @@ do
   at("plan") eq(#G.rows, 3, "only that one") click(1) eq(#G.rows, 2, "all closed")
   -- An empty plan says why, without empty steps. Later lines replace the reason.
   local kept, had = ns.char.plan, lines lines = {} ns.char.plan = { profit = 0, spend = 0, why = { { "Not enough profit", 7 } } }
-  C.Phases = function() return { { key = "a", label = "A", items = {} } } end
+  C.Phases = function() return {} end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
-  lines = had ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c, expect +500c", "cost and gain")
+  lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
+  ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c, expect +500c", "cost and gain")
   -- Goods on hold are red, and only among what is to be posted.
   local sold = { id = 1, qty = 4, line = { held = true, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end

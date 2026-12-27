@@ -79,34 +79,38 @@ ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit)
   castChanged(unit)
 end)
 
+local function countBatch()
+  batch.done, batch.at = batch.done + 1, time()
+  if batch.done < batch.total then return refreshAfterGap() end
+  if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
+    PlaySound(SOUNDKIT.READY_CHECK)
+    FlashClientIcon()
+  end
+  batch = nil
+end
+
+-- Counts one craft of a line, at what its materials really cost.
+local function made(l)
+  ns.Settle()
+  local cost = 0
+  for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
+  l.unitCost = math.max(l.unitCost, cost / l.yield)
+  ns.Pay(l.output, l.unitCost)
+  local r = ns.char.recipes[l.recipe]
+  if r then C_Timer.After(1, function() r.ready = ns.Sources.ReadyAt(l.recipe) end) end
+  -- Parts are not posted. P.Parts counts them from the bags.
+  if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+  -- All made: show the other recipes again, unless the player searched for something else.
+  local box = (l.part and l.runs or l.left) == 0 and searchBox()
+  if box and box:GetText() == C_TradeSkillUI.GetRecipeInfo(l.recipe).name then box:SetText("") end
+  ns.Refresh()
+end
+
 -- One successful cast is one craft.
 ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
-  if batch and batch.line.recipe == spell then
-    batch.done, batch.at = batch.done + 1, time()
-    if batch.done >= batch.total then
-      if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
-        PlaySound(SOUNDKIT.READY_CHECK)
-        FlashClientIcon()
-      end
-      batch = nil
-    else refreshAfterGap() end
-  end
+  if batch and batch.line.recipe == spell then countBatch() end
   for _, l in ipairs(ns.Lines()) do
-    if l.recipe == spell and l.left > 0 then
-      ns.Settle()
-      local cost = 0
-      for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
-      l.unitCost = math.max(l.unitCost, cost / l.yield)
-      ns.Pay(l.output, l.unitCost)
-      -- Parts are not posted. P.Parts counts them from the bags.
-      local r = ns.char.recipes[spell]
-      if r then C_Timer.After(1, function() r.ready = ns.Sources.ReadyAt(spell) end) end
-      if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
-      -- All made: show the other recipes again, unless the player searched for something else.
-      local box = (l.part and l.runs or l.left) == 0 and searchBox()
-      if box and box:GetText() == C_TradeSkillUI.GetRecipeInfo(spell).name then box:SetText("") end
-      return ns.Refresh()
-    end
+    if l.recipe == spell and l.left > 0 then return made(l) end
   end
 end)
