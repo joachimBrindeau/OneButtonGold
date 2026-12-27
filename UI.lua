@@ -11,6 +11,9 @@ local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
+local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+
+local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
 local function tooltip(row)
   local d = row.data
@@ -18,21 +21,20 @@ local function tooltip(row)
   local item = d.item
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetItemByID(d.id)
-  local function add(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
   if item.bags then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("In bags", item.bags)
-    add("In mail", item.mail)
-    add("To buy", item.qty)
-    if item.limit then add("Pay at most", ns.Money(item.limit)) end
+    addValue("In bags", item.bags)
+    addValue("In mail", item.mail)
+    addValue("To buy", item.qty)
+    if item.limit then addValue("Pay at most", ns.Money(item.limit)) end
   end
   if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
   local l = item.line
   if l then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("Costs you", ns.Money(l.unitCost))
-    add("Planned at", ns.Money(l.price))
-    add("Usual price", ns.Money(l.usual))
+    addValue("Costs you", ns.Money(l.unitCost))
+    addValue("Planned at", ns.Money(l.price))
+    addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((l.price * (1 - ns.Planner.AH_CUT) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
@@ -44,9 +46,9 @@ local function tooltip(row)
   local learn = item.learn
   if learn then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
-    add("Adds to this plan", "+" .. ns.Money(learn.gain))
-    add("Learn from", LESSONS[learn.from])
+    addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
+    addValue("Adds to this plan", "+" .. ns.Money(learn.gain))
+    addValue("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
@@ -81,7 +83,7 @@ local function clicked(row, button)
 end
 
 local function leaveRow()
-  if InCombatLockdown() then return end
+  if InCombatLockdown() or not hover.row then return end
   hover.row = nil
   hover:ClearAllPoints()
   hover:Hide()
@@ -109,7 +111,7 @@ local function build(row)
   label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
   label:SetJustifyH("LEFT")
   label:SetWordWrap(false)
-  row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
@@ -148,7 +150,7 @@ local function listRows(active)
     current, auto = active, not open[active] and active or nil
     if auto then open[auto] = true end
   end
-  local rows, why = {}, nil
+  local rows, why = {}
   if #ns.Lines() == 0 then
     why = C.Planning() and { { "Loading your items...", "" } } or ns.char.plan and ns.char.plan.why
   end
@@ -176,7 +178,7 @@ local function lockedRows(professions)
   for i, p in ipairs(professions) do
     if p.read then done = done + 1 end
     rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", empty = p.read,
-      item = not p.read and { spell = p.spell } or nil,
+      item = not p.read and p or nil,
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
   rows[1] = { text = "First, open each profession once", note = ("%d of %d"):format(done, #professions), active = true,
@@ -308,7 +310,7 @@ end
 local function createHover()
   hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
   hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
-  hover:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
   hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
