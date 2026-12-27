@@ -11,7 +11,7 @@ function ns.UI.SetupRows(todo)
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
   rows[1] = { text = "Set up to unlock planning", note = ("%d of %d"):format(done, #todo), active = true, icon = "Interface\\Icons\\INV_Misc_Book_09" }
-  if not GetBindingKey("NEXTGOLD_NEXT") then
+  if not GetBindingKey(ns.UI.NEXT_BINDING) then
     rows[#rows + 1] = { text = "Optional: key for the next step", note = "Click to set", item = { setKey = true },
       icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end

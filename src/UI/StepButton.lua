@@ -6,7 +6,7 @@ local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or t
 local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
 
 local function keyHint()
-  local key = GetBindingKey("NEXTGOLD_NEXT")
+  local key = GetBindingKey(ns.UI.NEXT_BINDING)
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
 end
 
@@ -39,7 +39,7 @@ end
 function ns.UI.OfferSpell(step)
   local spell = step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
-  local mine = GetBindingKey("NEXTGOLD_NEXT")
+  local mine = GetBindingKey(ns.UI.NEXT_BINDING)
   if InCombatLockdown() or offer == offered and mine == offeredKey then return end
   offered, offeredKey = offer, mine
   ClearOverrideBindings(cast)
@@ -50,7 +50,7 @@ function ns.UI.OfferSpell(step)
     cast:SetText(step.text)
     cast:SetAllPoints(ns.UI.frame.go)
   end
-  for _, key in ipairs(offer and { GetBindingKey("NEXTGOLD_NEXT") } or {}) do
+  for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do
     if spell then SetOverrideBindingClick(cast, true, key, "NextGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
   end
 end
@@ -61,7 +61,7 @@ function ns.UI.ShowStep()
   local step = ns.Core.NextStep()
   ns.UI.OfferSpell(step)
   ns.Core.Guide(step)
-  local key = offered == INTERACT and GetBindingKey("NEXTGOLD_NEXT")
+  local key = offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   ns.UI.frame.why = step.about
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
@@ -69,9 +69,9 @@ function ns.UI.ShowStep()
   return step
 end
 
--- The last moment it can be hidden: it must not float over a fight.
+-- The last moment they can be hidden: they must not float over a fight.
 ns.On("PLAYER_REGEN_DISABLED", function() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
-ns.On("UPDATE_BINDINGS", function() if GetBindingKey("NEXTGOLD_NEXT") ~= offeredKey then ns.UI.Refresh() end end)
+ns.On("UPDATE_BINDINGS", function() if GetBindingKey(ns.UI.NEXT_BINDING) ~= offeredKey then ns.UI.Refresh() end end)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", ns.UI.ShowStep) -- someone else is in reach of the interact key

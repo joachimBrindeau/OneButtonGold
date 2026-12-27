@@ -20,7 +20,7 @@ function ns.UI.SecureButton(name, template)
   return b
 end
 
--- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, if anything.
+-- One tooltip for all buttons. The hint can be fixed text or describe what a click does now.
 function ns.UI.Explain(button, title, hint, about)
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
@@ -28,7 +28,7 @@ function ns.UI.Explain(button, title, hint, about)
     GameTooltip:SetText(title)
     local more = about and about()
     if more then GameTooltip_AddNormalLine(GameTooltip, more) end
-    GameTooltip_AddInstructionLine(GameTooltip, hint())
+    GameTooltip_AddInstructionLine(GameTooltip, type(hint) == "string" and hint or hint())
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", GameTooltip_Hide)

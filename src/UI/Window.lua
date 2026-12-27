@@ -33,18 +33,18 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -52, nil, ns.Core.AskPlan, "Your plan", function() return "Click for a new plan with another amount" end, function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -52, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan with another amount", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
   end)
-  ns.UI.frame.amount:SetNormalAtlas("questlog-icon-setting")
-  ns.UI.frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
+  ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
+  ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")
   ns.UI.frame.reset = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", ns.Core.AskReset,
-    "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
+    "Reset the plan", "Click to drop it. Goods ready to post stay")
   ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -33, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
-    "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
+    "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)

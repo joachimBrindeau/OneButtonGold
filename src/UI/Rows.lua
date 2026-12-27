@@ -5,6 +5,7 @@ local hover -- a secure button for the craft under the mouse: lies over its row
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
+ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
 local function clicked(row, button)
   local d = row.data
@@ -35,7 +36,7 @@ end
 local GEAR_SPACE = 20
 local function addGear(owner)
   owner.gear = owner:CreateTexture(nil, "HIGHLIGHT")
-  owner.gear:SetAtlas("questlog-icon-setting", true)
+  owner.gear:SetAtlas(ns.UI.GEAR_ATLAS, true)
   owner.gear:SetPoint("CENTER", owner, "LEFT", GEAR_SPACE / 2, 0)
 end
 

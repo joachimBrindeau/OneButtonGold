@@ -1,8 +1,7 @@
 -- Creates the shared resizable window frame.
 local _, ns = ...
 
-ns.UI = { WIDTH = 440, NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
-ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
+ns.UI = { WIDTH = 440, NEXT_BINDING = "NEXTGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting", NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
 
 -- A hidden window with a list, that can be resized. saved: where ns.db keeps its size.
 function ns.UI.NewWindow(name, title, parent, template, saved)
