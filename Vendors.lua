@@ -31,18 +31,19 @@ end
 local function spotsOf(id)
   local ids = type(id) == "number" and (quests.Item.vendors(id) or {}) or service(id)
   if not ids then return end
-  local out, side = {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
+  local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
   local isObject = id == "Mailbox"
   local from = isObject and quests.Object or quests.Npc
   for _, who in ipairs(ids) do
     if isObject or (from.friendlyToFaction(who) or ""):find(side) then
+      folk[(isObject and "GameObject" or "Creature") .. who] = true
       for area, spots in pairs(from.spawns(who) or {}) do
         local map = zones[1][area] or zones[2][area]
         for _, spot in ipairs(map and map > 0 and spots or {}) do
           local x, y = spot[1] / 100, spot[2] / 100
           local continent, at
           if x >= 0 then continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end -- below 0: inside a dungeon
-          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at } end
+          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at, folk = folk } end
         end
       end
     end
@@ -114,6 +115,14 @@ function ns.VendorItem(name)
   end
   if named == "busy" then return nil, true end
   for _, id in ipairs(quests and quests.Item.IdsByName(name) or {}) do if #ns.Vendors(id) > 0 then return id end end
+end
+
+-- True when the game's interact key would now pick one of those who serve at this place, whichever is closest.
+function ns.InReach(near)
+  local guid = near and UnitGUID("softinteract")
+  if not guid or issecretvalue(guid) then return false end
+  local kind, _, _, _, _, id = strsplit("-", guid)
+  return near.folk[kind .. (id or "")] or false
 end
 
 -- The nearest vendor of an item, or "Mailbox", "Auctioneer" or "Banker", on this continent. Nil when unknown.

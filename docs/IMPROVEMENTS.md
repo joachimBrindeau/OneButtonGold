@@ -93,6 +93,7 @@ Built and tested in simulation only.
 | 150 | Count the time of the whole plan: buying, mail, bank, vendors, crafting, posting and the way there. Show what is left, and charge each product only the time it adds | Only cast times counted, and nothing showed how long a plan takes. Replay with every recipe, assumed times (3 seconds a craft): at 10g 7 minutes and +82.27g become 6 minutes and +79.97g, at 50g 15 minutes and +121.41g become 13 minutes and +117.42g. With the known recipes the plans stay the same | done, please check. The starting times are assumed until the player's own replace them |
 | 151 | Take travel times from the player's route planner, Polestar or Shortest Path Forever, stop by stop. Without one, the usual time of the player's own trips | A straight line on foot ignored flights, boats, the Hearthstone, walls and detours, and measured every stop from where the player stood | done, please check |
 | 152 | Opening a vendor buys what the plan needs there, once per visit, with the same checks for every stack | One click per vendor | done, tested in simulation only |
+| 153 | In reach of the vendor, auctioneer, banker or mailbox the plan leads to, the next step key is the game's own interact key | Finding and clicking the right one in a crowd | done, tested in simulation only. Which of the four work is still to check in the game |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

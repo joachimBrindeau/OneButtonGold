@@ -28,8 +28,8 @@ read_globals = {
   "MerchantFrame", "MoneyInputFrame_GetCopper", "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper",
   "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame",
   "QuestieLoader", "RED_FONT_COLOR", "SOUNDKIT", "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "ShortestPathForever",
-  "SetOverrideBindingClick", "StaticPopup_Show", "TSM_API", "TomTom", "UIParent", "UISpecialFrames", "UiMapPoint",
-  "UnitCastingInfo", "UnitFactionGroup", "UnitName", "UnitPosition", "bit", "date", "hooksecurefunc", "time",
+  "SetOverrideBinding", "SetOverrideBindingClick", "StaticPopup_Show", "TSM_API", "TomTom", "UIParent", "UISpecialFrames", "UiMapPoint",
+  "UnitCastingInfo", "UnitFactionGroup", "UnitGUID", "UnitName", "UnitPosition", "bit", "date", "hooksecurefunc", "issecretvalue", "strsplit", "time",
   "tinsert",
 }
 

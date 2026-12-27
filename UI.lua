@@ -8,7 +8,8 @@ local frame, current
 local log -- the log window, attached to the main one
 local open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
-local offered -- the spell it casts now
+local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
+local offered -- the spell it casts now, or INTERACT while the player's key does that
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
@@ -225,19 +226,22 @@ end
 
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
+-- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
 local function offerSpell(step)
   local spell = step and step.spell
-  if InCombatLockdown() or spell == offered then return end
-  offered = spell
+  local offer = spell or step and not ns.at.bank and ns.InReach(step.near) and INTERACT or nil
+  if InCombatLockdown() or offer == offered then return end
+  offered = offer
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
-  if not spell then return end
-  cast:SetAttribute("spell", spell)
-  cast:SetText(step.text)
-  cast:SetAllPoints(frame.go)
-  for _, key in ipairs({ GetBindingKey("NEXTGOLD_NEXT") }) do
-    SetOverrideBindingClick(cast, true, key, "NextGoldCastButton")
+  if spell then
+    cast:SetAttribute("spell", spell)
+    cast:SetText(step.text)
+    cast:SetAllPoints(frame.go)
+  end
+  for _, key in ipairs(offer and { GetBindingKey("NEXTGOLD_NEXT") } or {}) do
+    if spell then SetOverrideBindingClick(cast, true, key, "NextGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
   end
 end
 
@@ -332,7 +336,8 @@ function UI.ShowStep()
   offerSpell(step)
   C.Guide(step)
   frame.go:SetText(step.text)
-  frame.about:SetText(step.about or "")
+  local key = offered == INTERACT and GetBindingKey("NEXTGOLD_NEXT")
+  frame.about:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.about or "")
   frame.go:SetEnabled(step.run ~= nil)
   return step
 end
@@ -552,6 +557,9 @@ end
 -- The last moment it can be hidden: it must not float over a fight.
 ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
+ns.On("PLAYER_SOFT_INTERACT_CHANGED", UI.ShowStep) -- someone else is in reach of the interact key
+ns.On("BANKFRAME_OPENED", function() ns.at.bank = true UI.ShowStep() end)
+ns.On("BANKFRAME_CLOSED", function() ns.at.bank = nil UI.ShowStep() end)
 
 local function somethingToDo()
   local step = C.NextStep()
