@@ -28,11 +28,38 @@ local function service(name)
   return folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")].Mailbox
 end
 
+local function sliced(run, done)
+  local work = coroutine.create(run)
+  local function part()
+    local ok = coroutine.resume(work)
+    if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
+    if not ok then quests = false end -- it has changed
+    done()
+  end
+  part()
+end
+
+-- Everything with this name, in the language of the game. list: "Item" or "Object". Nil without any, or while QuestieDB still sorts its names.
+local named = {} -- by list: "busy" or "ready"
+local function idsByName(list, name)
+  if not library() or not quests[list].BuildNameIndexAsync then return end
+  if not named[list] then
+    named[list] = "busy"
+    sliced(quests[list].BuildNameIndexAsync, function()
+      named[list] = "ready"
+      ns.Refresh()
+    end)
+  end
+  if named[list] == "ready" then return quests and quests[list].IdsByName(name) end
+  ns.Sources.loading = true
+end
+
 local function spotsOf(id)
-  local ids = type(id) == "number" and (quests.Item.vendors(id) or {}) or service(id)
+  local ids, isObject = service(id), id == "Mailbox"
+  if type(id) == "number" then ids = quests.Item.vendors(id) or {} end
+  if not ids and not isObject then ids, isObject = idsByName("Object", id), true end -- a place to craft at, like an anvil
   if not ids then return end
   local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
-  local isObject = id == "Mailbox"
   local from = isObject and quests.Object or quests.Npc
   for _, who in ipairs(ids) do
     local friend = not isObject and from.friendlyToFaction(who) or ""
@@ -64,17 +91,6 @@ function ns.Vendors(id)
   return places[id]
 end
 
-local function sliced(run, done)
-  local work = coroutine.create(run)
-  local function part()
-    local ok = coroutine.resume(work)
-    if ok and coroutine.status(work) ~= "dead" then return C_Timer.After(0, part) end
-    if not ok then quests = false end -- it has changed
-    done()
-  end
-  part()
-end
-
 -- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
 -- does not know the spell. Some each frame, and saved with the recipe. Returns true while it is busy.
 local searching
@@ -88,35 +104,20 @@ function ns.FindRecipeItems(recipes)
   if not next(wanted) or not library() then return end
   searching = true
   sliced(function()
-    local at = 0
-    while true do
-      local ids, item = quests.Item.GetAllIds(), quests.Item.GetRaw
-      for i = at + 1, math.min(at + 250, #ids) do
-        local match = wanted[(item(ids[i], "name") or ""):match(": (.+)$")]
-        if match and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(match.items, ids[i]) end
-      end
-      at = at + 250
-      if at >= #ids then break end
-      coroutine.yield()
+    local item = quests.Item.GetRaw
+    for i, id in ipairs(quests.Item.GetAllIds()) do
+      local match = wanted[(item(id, "name") or ""):match(": (.+)$")]
+      if match and item(id, "class") == Enum.ItemClass.Recipe then table.insert(match.items, id) end
+      if i % 250 == 0 then coroutine.yield() end
     end
     for _, match in pairs(wanted) do match.recipe.items = match.items end
   end, function() searching = false end)
   return searching
 end
 
--- The item with this name that a friendly vendor sells. The second result is true while QuestieDB still sorts its names.
-local named -- nil, "busy" or "ready"
+-- The item with this name that a friendly vendor sells.
 function ns.VendorItem(name)
-  if not library() or not quests.Item.BuildNameIndexAsync then return end
-  if not named then
-    named = "busy"
-    sliced(quests.Item.BuildNameIndexAsync, function()
-      named = "ready"
-      ns.Refresh()
-    end)
-  end
-  if named == "busy" then return nil, true end
-  for _, id in ipairs(quests and quests.Item.IdsByName(name) or {}) do if #ns.Vendors(id) > 0 then return id end end
+  for _, id in ipairs(idsByName("Item", name) or {}) do if #ns.Vendors(id) > 0 then return id end end
 end
 
 -- What a unit is, as in the lists of QuestieDB: "Creature" or "GameObject", and its ID.
@@ -160,7 +161,7 @@ function ns.Learn(name)
   ns.char.spots[name] = spots
 end
 
--- The nearest vendor of an item, or "Mailbox", "Auctioneer" or "Banker", on this continent. Nil when unknown.
+-- The nearest vendor of an item, "Mailbox", "Auctioneer", "Banker", or a place to craft at by its name, on this continent. Nil when unknown.
 -- From QuestieDB and from where the player has been. from: another such place to start at, instead of where we stand.
 function ns.Nearest(id, from)
   from = from or ns.Here()

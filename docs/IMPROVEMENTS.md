@@ -109,6 +109,7 @@ Built and tested in simulation only.
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 | 166 | Confirm an Auction House purchase within the limit without a second click | Two clicks for each purchase | no, the game refuses it. In the game on 27 December a confirmation sent by a script as soon as the final price came did nothing: no purchase, no error, no answer, and the game's own window stayed open. Counting it as paid would be wrong, so the confirm click stays |
 | 167 | Ask to collect only the purchases the plan needs, in the step, the list and the time left | It sent the player to a mailbox for goods he bought for himself | done, tested in simulation only |
+| 168 | The place a craft needs, such as an anvil, is named before its profession is open, and the arrow leads to the nearest one. Tools and places are looked up by the same rule, by the name the game gives | Only named once the profession was open, and only tools were looked up | done, extends 165, tested in simulation only. Fewer lines than before. Open each profession once more, so that its places are read |
 
 ## Ten UX improvements
 

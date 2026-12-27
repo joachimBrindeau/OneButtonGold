@@ -3,8 +3,10 @@ local _, ns = ...
 local P, C = ns.Planner, ns.Core
 
 -- The window lets the player cast the spell: addon code may not open a profession.
-local function openProfession(prof, text, about)
-  return { phase = "craft", text = text or "Open " .. prof, about = about, spell = ns.Sources.OpeningSpell(prof) }
+local function openProfession(prof, text, about, near)
+  local step = C.Go("craft", text or "Open " .. prof, near, about)
+  step.spell = ns.Sources.OpeningSpell(prof)
+  return step
 end
 
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
@@ -30,9 +32,8 @@ local function directions()
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.Nearest(id)
-    local step = C.Go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
-    step.about = seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil
-    return step
+    return C.Go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near,
+      seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
   end
   for _, m in ipairs(ns.ToCollect()) do
     if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
@@ -46,7 +47,9 @@ local function directions()
     if line.kind == "craft" then
       local n, cramped = ns.Craft.Craftable(line)
       if n > 0 then -- the same click starts the craft
-        return openProfession(line.prof, ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)), "Opens " .. line.prof)
+        local places = (ns.char.recipes[line.recipe] or {}).places
+        return openProfession(line.prof, ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
+          "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]))
       end
       if cramped then noRoom(line.output, line.yield) end
     end

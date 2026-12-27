@@ -33,7 +33,7 @@ function M.Step()
         ns.Planner.Cut(line, 0)
         ns.Changed(line.output, "On cooldown")
       elseif places then -- Blizzard's own button is disabled then too
-        missing = missing or ns.Step("craft", "Missing: " .. table.concat(places, ", "), nil, "Needed nearby to craft " .. what)
+        missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what)
       else
         return ns.Step("craft", "Craft " .. what, function()
           batch = { line = line, done = 0, total = n }

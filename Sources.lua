@@ -141,11 +141,11 @@ function S.ReadyAt(id)
   return left > 0 and time() + left or nil
 end
 
--- Names of what the game says is not met now. Tools are carried, like Flint and Tinder. Else places, like an anvil.
-function S.Unmet(id, tools)
+-- Names of what the game says is not met now, or all. Tools are carried, like Flint and Tinder. Else places, like an anvil.
+function S.Unmet(id, tools, all)
   local out
   for _, r in ipairs(C_TradeSkillUI.GetRecipeRequirements(id) or {}) do
-    if not r.met and (r.type == Enum.RecipeRequirementType.Totem) == tools then out = out or {} table.insert(out, r.name) end
+    if (all or not r.met) and (r.type == Enum.RecipeRequirementType.Totem) == tools then out = out or {} table.insert(out, r.name) end
   end
   return out
 end
@@ -154,11 +154,7 @@ end
 function S.MissingTools(recipe)
   local out, r = {}, ns.char.recipes[recipe]
   for _, name in ipairs(r and r.tools or {}) do
-    if ns.Bags(name) == 0 then
-      local id, busy = ns.VendorItem(name)
-      if busy then S.loading = true end
-      out[#out + 1] = { name = name, id = id, busy = busy }
-    end
+    if ns.Bags(name) == 0 then out[#out + 1] = { name = name, id = ns.VendorItem(name) } end
   end
   return out
 end
@@ -182,7 +178,8 @@ local function readRecipe(id, prof)
   local _, running = S.Cooldown(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
-    ready = S.ReadyAt(id), yield = math.max(1, s.quantityMin or 1), inputs = inputs, tools = S.Unmet(id, true) }
+    ready = S.ReadyAt(id), yield = math.max(1, s.quantityMin or 1), inputs = inputs,
+    tools = S.Unmet(id, true), places = S.Unmet(id, false, true) }
 end
 
 local scanning
@@ -213,7 +210,7 @@ local told = {}
 local function hasTools(recipe)
   for _, tool in ipairs(S.MissingTools(recipe)) do
     if not tool.id then
-      if not tool.busy and not told[tool.name] then
+      if not S.loading and not told[tool.name] then
         told[tool.name] = true
         ns.Log("skipped", { name = tool.name, why = "No vendor known" })
       end
