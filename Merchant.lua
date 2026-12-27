@@ -12,9 +12,7 @@ local function eachItem(fn)
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
     if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and info.price > 0 then
       local stock = info.numAvailable
-      if stock and stock < 0 then stock = nil end
-      local step = fn(i, id, info.price / info.stackCount, stock)
-      if step then return step end
+      fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil)
     end
   end
 end
@@ -63,23 +61,25 @@ function M.Step()
   if buying and time() - buying.at < ANSWER then
     return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
   end
-  local slippage = ns.Planner.SLIPPAGE
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
-  local best, first = nil, math.huge -- the bags may not hold everything
+  local best, first -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock)
-    local needed, limit, line = 0, 0, nil
-    if short[id] then needed, limit = short[id].qty, short[id].limit end
-    local l = ns.Line(id)
-    if l and l.kind == "vendor" and l.left > 0 then needed, limit, line = l.left, l.inputs[1].unit * slippage, l end
-    needed = math.min(needed, stock or needed, math.floor(GetMoney() / unit))
-    local want, rank = math.min(needed, ns.Room(id)), ns.Rank(id, needed)
-    if want > 0 and unit <= limit and (not best or rank < first) then
+    local s, line = short[id], ns.Line(id)
+    local resale = line and line.kind == "vendor" and line.left > 0 and line or nil
+    if not resale and not s then return end
+    local limit = resale and resale.inputs[1].unit * ns.Planner.SLIPPAGE or s.limit
+    if not (unit <= limit) then return end
+    local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(GetMoney() / unit))
+    local want = math.min(needed, ns.Room(id))
+    if want <= 0 then return end
+    local rank = ns.Rank(id, needed)
+    if not first or rank < first then
       first = rank
       best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
-          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, line)
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
     end
   end)
