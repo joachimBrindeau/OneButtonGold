@@ -53,6 +53,21 @@ local function expectedProfit(income, cost, share, lost)
   return (income - cost) * share - lost
 end
 
+-- What selling one of a material we own would bring, never more than getting it costs. Nothing without a price.
+local function resale(u, env)
+  local sale = env.price(u.id)
+  return sale and math.min(u.unit, P.Net(P.Ask(sale))) or 0
+end
+
+-- How many runs the materials we own allow. What we could make ourselves is no limit here: try() finds out.
+local function ownedRuns(units, env)
+  local runs = math.huge
+  for _, u in ipairs(units) do
+    if not u.recipe then runs = math.min(runs, math.floor(env.free(u.id) / u.qty)) end
+  end
+  return runs
+end
+
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
 local function candidate(o, env)
   local sale = not env.skip[o.key] and env.price(o.output)
@@ -65,13 +80,14 @@ local function candidate(o, env)
   local share = P.Share(sold, expired, rate)
   local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
-  if income <= safe * P.SLIPPAGE then return end -- not when it only pays because a material is cheap today
+  local pays = income > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
   local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
+  if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- nothing is bought for it, but paid materials may be used up
   if runs <= 0 then return end
-  return { o = o, units = units, cost = cost, income = income, profit = expectedProfit(income, cost, share, lost),
+  return { o = o, units = units, cost = cost, income = income, pays = pays,
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
@@ -91,6 +107,7 @@ local function take(units, n, stock, parts)
   local cost, safe = 0, 0
   for _, u in ipairs(units) do
     local need = u.qty * n - stock.owned[u.id]
+    if stock.used then stock.used[u] = (stock.used[u] or 0) + math.min(u.qty * n, stock.owned[u.id]) end
     stock.owned[u.id] = math.max(0, -need)
     local r = u.recipe
     local source = r and r.key or "buy"
@@ -135,17 +152,24 @@ local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
-    todo = over(stock.todo), bought = {} }, {}
+    todo = over(stock.todo), bought = {}, used = {} }, {}
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if spend > math.max(0, gold) then return end -- what we own already costs nothing more
-  local cost, profit = c.cost * n, c.profit * n
-  if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
+  local income, cost, worth, paid = c.income * n, c.cost * n, spend, spend
+  for u, qty in pairs(after.used) do
+    worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
+  end
+  if spend == 0 then
+    if income < paid then return end -- paused: these goods could not be posted at what they cost
+    cost = paid
+  elseif not c.pays then return
+  elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
     cost, safe = take(c.units, n, unlimited(), {})
-    if c.income * n <= safe * P.SLIPPAGE then return end
-    profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
+    if income <= safe * P.SLIPPAGE then return end
   end
+  local profit = expectedProfit(income, worth, c.share, c.lost * n)
   local seconds = crafting(c.o, n, env)
   for _, p in ipairs(parts) do seconds = seconds + crafting(p.u.recipe, p.runs, env) end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
@@ -195,6 +219,7 @@ end
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
+--       paid(id) -> the most we paid for one we own | nil. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
 --       pause() -> called often, as a plan can take longer than a frame. Optional

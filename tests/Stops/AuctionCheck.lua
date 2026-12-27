@@ -11,7 +11,7 @@ do
     C = G.start()
     OneButtonGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, { id = 4, qty = 2, unit = 60, source = "ah" } },
-      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
+      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 1600, share = 0 } } }
     G.market[1], G.market[3], G.market[4] = { { 100, 5000 } }, { { 900, 500 } }, { { 60, 5000 } }
     G.fire("AUCTION_HOUSE_SHOW")
   end
@@ -28,6 +28,7 @@ do
     -- 320 * 1.1 / 0.95 = 370.5
     start() G.market[3] = { { 371, 500 } } answer(3) text() eq(left(), 5, "kept")
     start() G.market[3] = { { 370, 500 } } answer(3) text() eq(left(), 0, "dropped")
+    start() C.Lines()[1].spend = 0 G.market[3] = { { 370, 500 } } answer(3) text() eq(left(), 5, "kept when its materials are paid")
   end
   do -- the last material is short: shrunk before the first is bought
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)

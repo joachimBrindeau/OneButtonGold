@@ -1,5 +1,5 @@
 -- Exercises shared supply limits across the plan.
-local G, _, F = ...
+local G, P, F = ...
 local eq = G.eq
 local sale, recipe, find, chain, plan, follow = F.sale, F.recipe, F.find, F.chain, F.plan, F.follow
 local p
@@ -49,7 +49,20 @@ eq(bargain(100, 50, 115), 0, "the gain is counted from today's higher price") eq
 eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
 local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
-eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 0, "nor when we own the material")
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
+do -- materials we own count at what selling them would bring
+  local function owned(price, material, paid, n)
+    local r = recipe(3, { 1, 1 })
+    local p = P.Plan({ r }, { recipes = { [3] = { r } }, errand = function() end, seconds = function() return 0 end, most = function() return 200 end, skip = {},
+      price = function(id) return id == 3 and sale(price) or id == 1 and sale(material) or nil end, vendor = function() end, have = function() return 0 end,
+      free = function(id) return id == 1 and (n or 10) or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, 0)
+    return p.lines[1] and p.lines[1].left or 0, p
+  end
+  local n, p = owned(200, 100, 100) eq(n, 10, "only what we own, without gold") eq(p.spend, 0, "nothing bought") eq(math.floor(p.profit + 0.5), 950, "the gain over selling them")
+  eq(p.lines[1].unitCost, 100, "at what they cost")
+  eq(owned(106, 100, 100), 10, "finished with a small gain") eq(owned(200, 220, 100), 0, "selling them brings more")
+  eq(owned(150, 100, 180), 0, "paused below what they cost") eq(owned(200, 100, 180), 10, "until the price covers it")
+end
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
 
 -- few at the vendor, and goods we already have on sale

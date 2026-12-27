@@ -68,7 +68,7 @@ local function checkStep()
       local price, cheapest = A.MatchPrice(l, l.left * l.yield, ready and A.live.tiers or {})
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
-      elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
+      elseif not price or P.Net(price) < l.unitCost * (l.spend > 0 and P.SLIPPAGE or 1) then -- all paid: it only has to cover that
         ns.Drop(l, "Sells too low")
         ns.Sources.live[l.output], failed = { price = price or cheapest }, true
       else
