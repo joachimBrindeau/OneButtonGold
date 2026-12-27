@@ -10,17 +10,6 @@ function C.Setup()
   return todo
 end
 
--- Recipes worth learning that the player neither knows nor refused. above: those that need more skill first.
-local function lessons(above)
-  local out = {}
-  for _, l in ipairs(ns.char.learn or {}) do
-    if (l.skill ~= nil) == above and not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
-      out[#out + 1] = { id = l.item or l.output, qty = 1, learn = l }
-    end
-  end
-  return out
-end
-
 -- What the player never wants, as far as this character knows it.
 local function refused()
   local out = {}
@@ -74,18 +63,26 @@ function C.Phases()
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
+  -- Recipes worth learning that the player neither knows nor refused, grouped by the skill they need.
+  local lessons = { [false] = {}, [true] = {} }
+  for _, l in ipairs(ns.char.learn or {}) do
+    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, qty = 1, learn = l })
+    end
+  end
   local phases = {}
   for _, p in ipairs({
-    { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
-    { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
+    { key = "vendor", label = "Buy from vendor", items = buy.vendor },
+    { key = "ah", label = "Buy from Auction House", items = buy.ah },
     { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
-    { key = "learn", label = "Worth learning", items = lessons(false) },
-    { key = "level", label = "Worth more skill", items = lessons(true) },
+    { key = "learn", label = "Worth learning", items = lessons[false] },
+    { key = "level", label = "Worth more skill", items = lessons[true] },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
+    if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end
     if #p.items > 0 then phases[#phases + 1] = p end
   end
   return phases
