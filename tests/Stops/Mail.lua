@@ -29,6 +29,8 @@ G.fire("MAIL_SHOW") C.Run() G.deliver()
 eq(line().toPost, 24, "counted once") eq(line().left, 76, "nobody knew of these 4: they replace as many purchases")
 flip() OneButtonGoldCharDB.listed[5], OneButtonGoldCharDB.posted.Item5 = 10, { id = 5, qty = 14, cost = 700 }
 G.ns.Mail.Returned({ kind = "expired", id = 5, item = "Item5" }, 4) eq(line().left, 96, "also while others are still on sale")
+flip() OneButtonGoldCharDB.returning[5], OneButtonGoldCharDB.posted.Item5 = 4, { id = 5, qty = 4, cost = 200 }
+G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 4) eq(line().left, 100, "the plan knew of these: they replace no purchases") eq(line().toPost, 4, "to post again")
 
 C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }

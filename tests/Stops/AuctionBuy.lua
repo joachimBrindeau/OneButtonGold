@@ -69,6 +69,7 @@ C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 5000) C.Run() awaited(200, "both 
 
 materials() G.gold = 20000 has(text(), "Buy 200 Item1") -- exactly enough gold
 materials() G.market[1] = { { 90, 50 }, { 100, 5000 } } visit(1) has(text(), "Buy 200 Item1, 19500c", "the rest from the next price, and no more")
+materials() G.gold, G.market[1] = 10000, { { 90, 50 }, { 100, 5000 } } visit(1) has(text(), "Buy 105 Item1, 10000c", "what the gold still pays at the next price")
 materials() G.bag[1], G.bag[2] = 50, 0 -- the materials in Blizzard's list: only what is short and bought here
 eq(phase("ah")[1].shop, true, "offered at the Auction House") G.ns.Auction.Shop()
 eq(#G.wanted, 1, "no vendor goods") eq(G.wanted[1].itemID, 1, "the material") eq(G.shown, "buy", "where the list is") eq(G.started or 0, 0, "buys nothing by itself")
