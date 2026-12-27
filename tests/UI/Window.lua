@@ -73,14 +73,24 @@ eq(G.keys.G, "OneButtonGoldCastButton", "adding a second key casts too without c
 G.secondKey = "H" on.UPDATE_BINDINGS()
 eq(G.keys.G, nil, "the former second key is given back") eq(G.keys.H, "OneButtonGoldCastButton", "its replacement casts")
 G.secondKey = nil on.UPDATE_BINDINGS() eq(G.keys.H, nil, "removing the second key gives it back")
+eq(G.keys.F, "OneButtonGoldCastButton", "secondary key edits keep the primary override")
 eq(cast.over, OneButtonGoldFrame.go, "lies on the main button, so it follows every move and scale")
 cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
 eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
 eq(cast.shown, true, "still offered after docking") eq(cast.over, OneButtonGoldFrame.go, "still on the main button")
 on.PLAYER_REGEN_DISABLED() on.UPDATE_BINDINGS() eq(cast.shown, false, "hidden when a fight starts, also when giving the key back tells of new bindings") eq(G.keys.F, nil, "key given back")
 eq(cast.over, nil, "lets go of the window, or the fight would lock it")
-G.combat = true ns.UI.Refresh() OneButtonGold_Toggle() OneButtonGold_Toggle() eq(cast.shown, false, "left alone in combat")
+for _, b in ipairs({ cast, OneButtonGoldRowButton }) do
+  for _, name in ipairs({ "SetText", "SetAllPoints", "ClearAllPoints", "SetShown", "Show", "Hide", "SetHitRectInsets" }) do
+    local method = b[name]
+    b[name] = function(self, ...) assert(not G.combat, name .. " touched a secure control in combat") return method(self, ...) end
+  end
+end
+G.combat = true G.secondKey = "G" on.UPDATE_BINDINGS() OneButtonGold_Toggle() OneButtonGold_Toggle() eq(cast.shown, false, "left alone in combat")
 G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
+eq(G.keys.F, "OneButtonGoldCastButton", "the primary key is restored after combat")
+eq(G.keys.G, "OneButtonGoldCastButton", "the second key set in combat is applied after combat")
+G.secondKey = nil on.UPDATE_BINDINGS()
 OneButtonGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
 OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 -- Buy items: how far along each one is, and why a product was chosen.
