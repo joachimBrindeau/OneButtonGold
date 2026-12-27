@@ -1,0 +1,129 @@
+-- Simulates frames, widgets, bindings, popups, menus, tooltips.
+local G, none = ...
+
+-- Only these methods exist: a misspelled one fails the test.
+local M = {}
+G.Widget = M
+for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
+  "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
+  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
+function M:RegisterEvent(e) self.events[e] = true end
+GameFontNormal, GameFontHighlight, GameFontDisable = "normal", "highlight", "disable"
+function M:SetNormalFontObject(font) self.font = assert(font, "no such font") end
+function M:SetScript(e, f) self.scripts[e] = f end
+function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
+function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end
+function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
+function M:GetAttribute(k) return self.attributes and self.attributes[k] end
+function M:SetAllPoints(f) self.over = f end
+function M:ClearAllPoints() self.over, self.restored, self.points = nil, nil, {} end
+function M:GetNumPoints() return self.restored and 1 or 0 end
+function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
+function M:GetRight() return self.right or 500 end
+function M:GetWidth() return self.w or 380 end
+function M:SetPoint(point) self.point = point self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
+function M:SetShown(s) if s then self:Show() else self:Hide() end end
+function M:IsShown() return self.shown end
+function M:SetSize(w, h) self.w, self.h = w, h end
+function M:GetSize() return self.w, self.h end
+function M:SetOnResizeStoppedCallback(f) self.resized = f end
+function M:SetText(t) self.text = t end
+function M:SetTitle(t) self.title = t end
+function M:GetScript(name) return self.scripts[name] end
+function M:SetHitRectInsets(left) self.inset = left end
+function M:EnableMouse(e) self.mouse = e end
+function M:SetEnabled(e) self.enabled = e end
+function M:SetAlpha(a) self.alpha = a end
+function M:CreateFontString() return G.frame() end
+M.CreateTexture = M.CreateFontString
+function M:SetAtlas(name) self.atlas = name end
+function M:GetFontString() -- a button has no label before its first text. The game centers it
+  if self.text and not self.label then self.label = G.frame() self.label:SetPoint("CENTER") end
+  return self.label
+end
+function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
+  self.rows = p
+  if not NextGoldLogFrame or NextGoldLogFrame.list ~= self then G.rows = p end
+  for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
+end
+
+-- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
+function G.invest(copper, enter)
+  local d = assert(G.popup, "no popup")
+  if copper then d.MoneyInputFrame.copper = copper end
+  if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
+  elseif not d.info.OnAccept(d) then d:Hide() end
+end
+
+function G.fire(e, ...)
+  for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
+end
+
+return function()
+  G.rows, G.menu, G.made = {}, {}, {}
+  CreateFrame = function(_, name)
+    local f = G.frame()
+    f.Inset, f.TopTileStreaks = G.frame(), G.frame()
+    G.made[#G.made + 1] = f
+    if name then _G[name] = f end
+    f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
+    return f
+  end
+  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
+  HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
+  FormatShortDate = function(day, month) return month .. "/" .. day end
+  GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
+  G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
+  InCombatLockdown = function() return G.combat end
+  GetBindingKey = function() return G.key end
+  ADDONS, G.options = "AddOns", nil
+  Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id, part) G.options = { id, part } end }
+  GetBindingText = function(k) return "<" .. k .. ">" end
+  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
+  PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
+  FlashClientIcon = function() G.flashes = G.flashes + 1 end
+  ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
+  SetOverrideBinding = function(_, _, key, action) assert(not G.combat, "protected in combat") G.keys[key] = action end
+  G.reach = nil -- the GUID of who the interact key would pick
+  UnitGUID = function(unit) if unit == "npc" then return G.npc end assert(unit == "softinteract") return G.reach end
+  issecretvalue = function(v) return v == "secret" end
+  strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end
+  SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
+  UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
+  UIParent.right = 2000
+  G.search, G.list, G.held, G.charges = nil, nil, nil, nil
+  ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end, GetText = function() return G.search end } } }
+  UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
+  ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
+  GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
+  GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
+  GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
+  CreateDataProvider = function(t) return t end
+  ScrollBoxConstants = { RetainScrollPosition = true }
+  ScrollUtil = { InitScrollBoxListWithScrollBar = none }
+  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
+  ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
+  IsModifiedClick = function() return G.shift end
+  HandleModifiedItemClick = function(link) G.linked = link return true end
+  G.shift, G.linked = nil, nil
+  SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
+  NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
+  GRAY_FONT_COLOR, GREEN_FONT_COLOR = NORMAL_FONT_COLOR, NORMAL_FONT_COLOR
+  RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
+  GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
+    AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
+  CANCEL, StaticPopupDialogs, G.popup = "Cancel", {}, nil
+  MoneyInputFrame_GetCopper = function(f) return f.copper end
+  MoneyInputFrame_SetCopper = function(f, c) f.copper = c end
+  MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
+  StaticPopup_Show = function(which)
+    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 } }
+    function d:Hide() info.OnHide(d) G.popup = nil end
+    d.info, G.popup = info, d
+    info.OnShow(d)
+  end
+  StaticPopup_ShowGenericConfirmation = function(_, yes) G.confirm = yes end
+  G.confirm = nil
+  MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
+end
