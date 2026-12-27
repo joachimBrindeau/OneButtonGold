@@ -22,3 +22,20 @@ do
   end
   eq(#far(10).lines, 2, "a vendor nearby") eq(#far(5000).lines, 1, "too far for what it earns") eq(#far(5000, true).lines, 2, "the same vendor counts once")
 end
+
+-- A batch too small to pay for its trip is not tried: counting down one by one made planning slow.
+do
+  local _, planner, F = ...
+  local function world(trip)
+    local tried = 0
+    local w = { recipes = { F.recipe(3, { 1, 1 }), F.recipe(4, { 7, 1 }) }, prices = { [1] = F.sale(100), [3] = F.sale(1000), [4] = F.sale(110), [7] = F.sale(90) },
+      seconds = function(id) if id == 4 then tried = tried + 1 end return 0 end,
+      errand = function(todo, kind, id) todo[kind .. id] = id == 7 and trip or 0 end }
+    return F.find(F.plan(w), 4), tried
+  end
+  assert(planner.TRIPS == 300, "the trips below are chosen for this")
+  local line, tried = world(5000)
+  assert(not line, "never pays for its trip") assert(tried < 300, "tried " .. tried .. " batches")
+  line = world(1.5)
+  assert(line and line.runs == 200, "a full batch still pays for a short one")
+end

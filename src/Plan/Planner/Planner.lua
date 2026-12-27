@@ -215,16 +215,39 @@ local function try(c, n, stock, gold, env)
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds }
 end
 
+-- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
+-- or for many. Zero when we cannot tell: a part can be made for several runs at once, and what we own may need a reason why
+-- it stays unused, which try() gives.
+local function tooFew(c, stock, env)
+  local resold, todo, gain, buys = c.o.kind == "vendor" and c.o.output, {}, c.income, false
+  for _, u in ipairs(c.units) do
+    if u.recipe then return 0 end
+    if u.id == resold or stock.owned[u.id] <= 0 then
+      gain, buys = gain - u.qty * u.unit, true
+      env.errand(todo, u.source, u.id)
+    else gain = gain - u.qty * resale(u, env) end
+  end
+  if not buys then return 0 end
+  env.errand(todo, "post", c.o.output)
+  local wage, trips = env.wage or 0, 0
+  for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
+  gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
+  if gain <= 0 then return gain < -0.001 and math.huge or 0 end
+  return math.ceil(trips * wage / gain - 0.001) - 1 -- a hair less, as sums are rounded
+end
+
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
 local function fitBest(o, env, stock, left, share, swap)
   local known = setmetatable({ skip = over(env.skip) }, { __index = env })
   local best
   while true do
+    if env.pause then env.pause() end
     local c = candidate(o, known)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
     local gold, short = c and math.min(left, share - env.have(o.output) * c.cost / o.yield), nil
-    for n = c and c.runs or 0, 1, -1 do
+    for n = c and c.runs or 0, c and math.max(1, tooFew(c, stock, env) + 1) or 1, -1 do
+      if env.pause then env.pause() end
       local fit, by = try(c, n, stock, gold, env)
       if fit then
         if not best or fit.value > best.value then best = fit end
@@ -273,7 +296,6 @@ local function fill(opps, env, budget, swap)
     repeat
       best, still = nil, {}
       for _, o in ipairs(open) do
-        if env.pause then env.pause() end
         local line = lines[o.output]
         local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
         if fit then
