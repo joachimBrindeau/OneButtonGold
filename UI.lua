@@ -12,6 +12,7 @@ local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local LOADING = { { "Loading your items...", "" } }
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
@@ -151,7 +152,7 @@ local function listRows(active)
   end
   local rows, why = {}
   if #ns.Lines() == 0 then
-    why = C.Planning() and { { "Loading your items...", "" } } or ns.char.plan and ns.char.plan.why
+    why = C.Planning() and LOADING or ns.char.plan and ns.char.plan.why
   end
   for i, w in ipairs(why or {}) do
     rows[i] = { text = w[1], note = w[2], active = i == 1, icon = "Interface\\Icons\\INV_Misc_Note_01" }
@@ -345,9 +346,8 @@ end
 
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
-  frame.about = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
+  frame.about = text("GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
-  frame.about:SetJustifyH("LEFT")
   frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
   frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
