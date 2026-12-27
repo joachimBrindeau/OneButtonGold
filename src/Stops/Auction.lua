@@ -9,12 +9,18 @@ function A.Step()
     A.checkingSince = nil -- the wait for a price starts again after it
     return ns.Core.ScanStep()
   end
-  return A.PostStep() or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
+  local step = A.PostStep() or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
+  if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
+    A.Ahead("post", A.PostsSoon())
+    if not ns.Core.arrived then A.Ahead("ah", A.ChecksSoon()) end -- a new visit may still change the plan
+  end
+  return A.WhenReady(step)
 end
 
 -- The Auction House opened or closed: nothing asked before still counts.
 local function forget()
   A.live = nil
+  A.ForgetPrices()
   A.ForgetPosts()
   A.ForgetOwned()
   A.ForgetPurchase()
@@ -46,6 +52,6 @@ C_Timer.NewTicker(1, function()
   ns.Core.Arrive()
   if ns.Core.Scanning() then
     if ns.UI then ns.UI.ShowStep() end
-  elseif A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end
+  elseif A.Waits() or A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end
   if not ns.Core.Scanning() then A.Replan() end
 end)

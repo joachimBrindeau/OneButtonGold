@@ -97,6 +97,15 @@ local function uncheckedProduct(line)
   return not ns.char.plan.bought and line.kind == "craft" and not line.part and line.left > 0 and not checked[line]
 end
 
+-- What the checks below will ask for, in their order, for A.Ahead.
+function A.ChecksSoon()
+  local ids = {}
+  for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then ids[#ids + 1] = l.output end end
+  local short = unchecked()
+  for i = #short, 1, -1 do ids[#ids + 1] = short[i].id end
+  return ids
+end
+
 -- How far the checks below are. Everything checked, and what still has to be.
 local function progress(id, about)
   local done, total = 0, 0
@@ -108,7 +117,8 @@ end
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?
 -- Not after it: giving up then would strand what is already paid for. Only products that waited are not paid. Nil when all is checked.
 local function checkStep()
-  local P = ns.Planner
+  local P, plan = ns.Planner, ns.char.plan
+  if not plan.expected then P.Total(plan) plan.expected = plan.profit end -- before a check takes something off
   for _, l in ipairs(ns.Lines()) do
     if uncheckedProduct(l) then
       local ready = A.Lookup("ah", l.output)
@@ -138,6 +148,9 @@ local function checkStep()
     return checkStep()
   end
   if ns.char.plan.bought or failed and ns.Core.GoesOn() then failed = nil return end -- goes on with what is left of it
+  P.Total(plan)
+  -- Little was lost: buying now beats planning again.
+  if failed and plan.profit > 0 and plan.profit >= plan.expected * P.FILLED then failed = nil return end
   -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
   replan = failed and function() failed, replan = nil, nil ns.Core.NewPlan() end or nil
   return replan and ns.Step("plan", "Make a new plan", replan, "Prices or stock changed. Uses your gold for what pays now") or nil

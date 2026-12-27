@@ -39,6 +39,7 @@ end
 
 local function bought(id, qty, total, commodity)
   ns.Mail.Bought()
+  A.ForgetPrices(id)
   if A.Shortages(id) then
     if commodity then
       A.Paying(id)
