@@ -50,12 +50,12 @@ function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide t
 function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
 function M:GetAttribute(k) return self.attributes and self.attributes[k] end
 function M:SetAllPoints(f) self.over = f end
-function M:ClearAllPoints() self.over, self.restored = nil, nil end
+function M:ClearAllPoints() self.over, self.restored, self.points = nil, nil, {} end
 function M:GetNumPoints() return self.restored and 1 or 0 end
 function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
 function M:GetRight() return self.right or 500 end
 function M:GetWidth() return self.w or 380 end
-function M:SetPoint(point) self.point = point assert(not self.restored, "SetPoint would result in anchor family connection") end
+function M:SetPoint(point) self.point = point self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h) self.w, self.h = w, h end
@@ -68,7 +68,10 @@ function M:SetAlpha(a) self.alpha = a end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture = M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end
-function M:GetFontString() return self.text and G.frame() end -- a button has no label before its first text
+function M:GetFontString() -- a button has no label before its first text. The game centers it
+  if self.text and not self.label then self.label = G.frame() self.label:SetPoint("CENTER") end
+  return self.label
+end
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   self.rows = p
   if not NextGoldLogFrame or NextGoldLogFrame.list ~= self then G.rows = p end
@@ -116,7 +119,7 @@ local function frames()
   IsModifiedClick = function() return G.shift end
   HandleModifiedItemClick = function(link) G.linked = link return true end
   G.shift, G.linked = nil, nil
-  SecondsToTime = function(s) return s .. "s" end
+  SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,

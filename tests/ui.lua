@@ -44,6 +44,14 @@ G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when ther
 eq(NextGoldFrame.point, "RIGHT", "and never moves by itself")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
+local was = age age = 5 ns.UI.Refresh() G.has(NextGoldFrame.age.text, "Prices: 90s ago") age = was -- never without a number
+
+-- Labels are held by both edges and nothing else, so the game cuts them at any size of the window.
+for _, button in ipairs({ NextGoldFrame.go, NextGoldCastButton, G.rows[1].row }) do
+  local points = button:GetFontString().points
+  eq(points.LEFT and points.RIGHT, true, "both edges") eq(points.CENTER, nil, "not the center")
+end
+
 -- The line of the plan makes another one.
 local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil

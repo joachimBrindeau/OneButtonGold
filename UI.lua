@@ -129,6 +129,16 @@ local function enterRow(row)
   hover:Show()
 end
 
+-- Holds the label of a button between two edges: the game then cuts it with dots at any size.
+-- Without the anchor the game gave it, which would keep it from following the edges.
+local function oneLine(button, justify)
+  local label = button:GetFontString()
+  label:ClearAllPoints()
+  label:SetJustifyH(justify)
+  label:SetWordWrap(false)
+  return label
+end
+
 local function build(row)
   row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   row.note:SetPoint("RIGHT", -6, 0)
@@ -137,10 +147,7 @@ local function build(row)
   row.bar:SetAtlas("common-button-list-collapseExpand")
   row.sign = row:CreateTexture(nil, "OVERLAY")
   row.sign:SetPoint("CENTER", row, "LEFT", 13, 0)
-  local label = row:GetFontString()
-  label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
-  label:SetJustifyH("LEFT")
-  label:SetWordWrap(false)
+  oneLine(row, "LEFT"):SetPoint("RIGHT", row.note, "LEFT", -6, 0) -- fill sets the left edge
   row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
@@ -213,7 +220,7 @@ end
 local function ageText(age)
   if not age then return "Scan with Auctionator first" end
   local color = age > ns.Sources.OLD and "|cffff5050" or "|cff999999"
-  return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
+  return color .. "Prices: " .. SecondsToTime(math.max(90, age), true, false, 1) .. " ago|r" -- below 90 seconds the game says nothing
 end
 
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
@@ -450,10 +457,7 @@ local function createFooter()
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
   frame.gain:SetText(" ") -- creates its label
-  local label = frame.gain:GetFontString()
-  label:SetAllPoints()
-  label:SetJustifyH("LEFT")
-  label:SetWordWrap(false)
+  oneLine(frame.gain, "LEFT"):SetAllPoints()
   frame.gain:SetScript("OnClick", C.AskPlan)
   explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local budget = ns.char.plan and ns.char.plan.budget
@@ -479,6 +483,12 @@ local function createFooter()
   frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
+  for _, button in ipairs({ frame.go, cast }) do
+    button:SetText(" ") -- creates its label
+    local label = oneLine(button, "CENTER")
+    label:SetPoint("LEFT", 12, 0)
+    label:SetPoint("RIGHT", -12, 0)
+  end
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
   cast:SetScript("PostClick", function(_, _, down)
