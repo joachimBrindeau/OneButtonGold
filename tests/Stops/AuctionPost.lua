@@ -2,7 +2,7 @@
 local G, S = ...
 local eq, has = G.eq, G.has
 local text, line, entry, arrive = S.text, S.line, S.entry, S.arrive
-local plan, ask, bought, materials, find = S.plan, S.ask, S.bought, S.materials, S.find
+local ask, bought, materials, find = S.ask, S.bought, S.materials, S.find
 local two = S.two
 local C
 
@@ -92,71 +92,3 @@ C = bought() -- the new plan has its own line for goods that are being posted
 NextGoldDB.sales.PvP.Item5 = { sold = 100, expired = 0, at = G.clock } ask()
 C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 100, "more to buy") eq(line().toPost, 100, "goods kept")
 G.add(5, -100) eq(line().toPost, 0, "posted") eq(line().left, 100, "still to buy")
-
----------------------------------------------------------------- deposits lost on goods that expire
-do
-  -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
-  local P = G.planner()
-  local function plan(sold, expired, deposit, yield, made)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
-      recipes = made and { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},
-      sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end, have = function() return 0 end, free = function() return 0 end,
-      vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
-      price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
-  end
-  local function each(...) local l = plan(...) l = l[#l] return l and math.floor(l.profit / l.left + 0.5) end
-  eq(each(0, 0, 100), 370, "nothing expired yet: no deposit lost") eq(each(49, 50, 0), 185, "half sells")
-  eq(each(49, 50, 100), 135, "half of the deposits are lost") eq(each(49, 50, 100, 2), 370, "a deposit for each of the two goods")
-  eq(each(49, 50, 100, 1, true), 135, "same when the material is made") eq(#plan(49, 50, 400), 0, "deposits eat the profit")
-  eq(each(74, 25, 90), 255, "a quarter expires, so a quarter of the deposits")
-
-  -- Posts ten Item3. answer: the deposit for all ten, nil when the game gives none.
-  local asked
-  local function post(single, answer)
-    C = G.start() G.learn() asked = nil
-    C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, n) asked = ("commodity %d %d %d"):format(id, duration, n) return answer end
-    C_AuctionHouse.CalculateItemDeposit = function(l, duration, n) asked = ("item %d %d %d"):format(l.id, duration, n) return answer end
-    G.items[3] = single or nil NextGoldDB.sales.PvP.Item3 = { sold = 49, expired = 50, at = G.clock }
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
-    local before = line().profit / line().left
-    G.bag[3], line().left, line().toPost = 10, 0, 10 arrive(3) C.Run()
-    local p = G.posted[1] or {}
-    return before, table.concat({ #G.posted, tostring(p[1]), tostring(p[2]), tostring(p[3]), tostring(p.how), line().toPost }, " ")
-  end
-  for how, single in pairs({ commodity = false, item = true }) do
-    local before, posted = post(single, 500)
-    eq(asked, how .. " 3 2 10", "asked for what we post") eq(NextGoldDB.deposit[3], 50, "for one: " .. how) eq(posted, "1 3 10 1000 " .. how .. " 0", "posted")
-    G.fire("PLAYER_LOGIN") eq(NextGoldDB.deposit[3], 50, "kept after logging in again: " .. how)
-    G.fire("AUCTION_HOUSE_CLOSED") G.bag[3], NextGoldCharDB.listed[3], NextGoldCharDB.plan = nil, nil, nil C.MakePlan()
-    eq(before - line().profit / line().left, 25, "the next plan loses half of the deposits: " .. how)
-    local _, same = post(single, nil) eq(NextGoldDB.deposit[3], nil, "no answer, nothing recorded: " .. how) eq(same, posted, "no answer, same post: " .. how)
-  end
-end
-
--- A price that does not come back holds nothing: the last scan counts, then the usual price.
-do
-  local function goods()
-    C = G.start() G.scan = { ["5"] = 1000, ["6"] = 1000 } G.market[5], G.market[6] = { { 1000, 50 } }, { { 1000, 50 } }
-    G.goods = { { id = 5, price = 50, stock = -1 }, { id = 6, price = 50, stock = -1 } } plan() G.fire("MERCHANT_CLOSED")
-    for _, l in ipairs(C.Lines()) do l.left, l.toPost = 0, 5 G.bag[l.output] = 5 end
-  end
-  for _, way in ipairs({ "lost", "throttled" }) do
-    goods() G.throttled = way == "throttled" G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") local first, second = C.Lines()[1], C.Lines()[2]
-    if way == "lost" then local n = #G.searches G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(#G.searches, n + 1, "dropped: asked again at once") end
-    local asked = #G.searches G.clock = G.clock + 6 text() if way == "lost" then eq(#G.searches, asked + 1, "asked once more") end
-    G.clock = G.clock + 4 G.throttled = false G.scan[tostring(first.output)] = 900
-    local name = "Post 5 Item" .. first.output
-    has(text(), name .. " at 900c") has(C.NextStep().about, "from the last scan") eq(first.held, nil, "not on hold: " .. way)
-    G.clock = G.clock + 1 has(text(), name, "does not go back to checking")
-    G.age = 2 has(text(), name .. " at 1000c") has(C.NextStep().about, "usual price") G.age = 0
-    G.scan[tostring(first.output)] = 10 has(text(), "Checking Item" .. second.output) eq(first.held ~= nil, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
-  end
-  goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 local late = C.Lines()[1].output has(text(), "Post 5 Item" .. late)
-  G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
-  goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
-end
-
--- Bulk goods go in one auction, however small those of others are: it is paid part by part as it sells.
-do
-  C = bought() G.stack, G.market[5] = 20, { { 1000, 50, 0, 5 } } arrive(5) has(text(), "Post 100 Item5") C.Run() eq(#G.posted, 1, "one click") eq(line().toPost, 0, "all of it")
-end

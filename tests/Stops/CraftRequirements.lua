@@ -1,0 +1,37 @@
+-- Exercises which tools or nearby places a recipe needs.
+local G, S = ...
+local eq, has = G.eq, G.has
+local phase, text, line, logged = S.phase, S.text, S.line, S.logged
+local C
+
+-- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.
+do
+  local function start(vendor, needs)
+    C = G.start(true) G.needs = needs or { { "Item9", 1 } }
+    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+      Item = { vendors = function(id) return id == 9 and vendor and { 1 } or nil end, IdsByName = function(n) return n == "Item9" and { 9 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end },
+      Object = { IdsByName = function(n) return n == "Anvil" and { 5 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end, name = function() return "The Anvil" end, spawns = function() return { [10] = { { 60, 60 } } } end },
+      Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
+    G.goods = { { id = 9, price = 18, stock = -1 }, { id = 2, price = 50, stock = -1 } }
+    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() for _ = 1, 3 do G.second() G.retry() end
+  end
+  local function crafting() G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() return text() end
+  start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100
+  has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+  local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
+  G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
+  G.fire("MERCHANT_SHOW") eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
+  eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
+  start(true) G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "not for more than the plan earns") eq(G.bag[9] or 0, 0, "nor by itself")
+  start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
+  start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
+  start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 NextGoldFrame:Show() eq(crafting(), "Missing: Anvil", "a place is named") has(C.NextStep().about, "100 Item3")
+  C.Run() eq(G.bag[1], 200, "nothing made without it") G.near = "Anvil" G.second() eq(NextGoldFrame.go.text, "Craft 100 Item3", "there: offered by itself") eq(NextGoldFrame.go.enabled, true, "and can be clicked") G.near = nil
+  G.second() eq(NextGoldFrame.go.text, "Missing: Anvil", "gone again, like a fire that burned out")
+  -- Known before the profession is open, also when it was read beside one, and the arrow leads there.
+  G.profession = nil G.fire("TRADE_SKILL_CLOSE") eq(C.NextStep().about, "Opens Leatherworking. Needed nearby: Anvil", "said before") eq(C.NextStep().near.name, "The Anvil", "where it is") eq(C.NextStep().spell, "Leatherworking", "the click still opens it")
+  eq(G.pin.x, 0.6, "on the map") has(crafting(), "Missing: Anvil") eq(C.NextStep().near.name, "The Anvil", "and when it is open") eq(C.NextStep().run ~= nil, true, "a click marks it again")
+  G.near = "Anvil" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() G.near = nil eq(NextGoldCharDB.recipes[77].places[1], "Anvil", "kept when read beside one")
+  local first, other = line(), {} for k, v in pairs(first) do other[k] = v end other.recipe = 78 table.insert(C.Lines(), other)
+  has(text(), "Craft 100 Item3") C.NextStep().run() eq(G.bag[1], 0, "what needs no place goes first")
+end
