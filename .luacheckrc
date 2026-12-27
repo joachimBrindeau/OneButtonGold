@@ -1,6 +1,6 @@
 std = "lua51"
 max_line_length = false
-exclude_files = { ".release" }
+exclude_files = { ".release", ".lua", ".luarocks" } -- CI installs Lua in the last two
 
 -- Globals the addon sets or changes.
 globals = {
