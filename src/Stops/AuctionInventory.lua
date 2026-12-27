@@ -1,4 +1,4 @@
--- Counts the player’s auctions.
+-- Counts the player's auctions.
 local _, ns = ...
 local A = ns.Auction
 
