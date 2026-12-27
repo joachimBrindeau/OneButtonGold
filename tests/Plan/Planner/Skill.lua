@@ -35,6 +35,7 @@ end
 
 -- no more than can be gained
 p = world(gives({ [4] = 1 }, 10)) eq(p.points.X, 10, "up to the cap") eq(find(p, 4).runs, 10, "and no slow craft after it")
+p = world(gives({ [4] = 1 }, 10), { worth = 600 }) eq(find(p, 4).runs, 10, "nor when points are worth so much that they would pay for more")
 local both = { recipes = { recipe(4, { 1, 1 }), recipe(5, { 1, 1 }), recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800), [5] = sale(1800) },
   seconds = function(id) return id == 3 and 3 or 60 end }
 p = world(gives({ [4] = 1, [5] = 1 }, 10), both) eq(p.points.X, 10, "shared by two products")
@@ -43,6 +44,12 @@ p = world(gives({ [4] = 1, [5] = 1 }, 10, { [5] = "Y" }), both) eq(p.points.X, 1
 -- parts give points too
 p = F.plan({ recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(50) }, points = gives({ [1] = 1 }, 25) })
 eq(find(p, 1, true) ~= nil, true, "made") eq(p.points.X, 25, "the points of a part")
+local function viaPart(each, slow, part) -- Item4 is made from Item1, which we make too
+  return find(world(gives(each), { recipes = { recipe(3, { 7, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) },
+    prices = { [7] = sale(500), [3] = sale(2000), [4] = sale(1800), [6] = sale(500) }, seconds = function(id) return id == 4 and slow or id == 1 and part or 3 end }), 4)
+end
+eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the points of its part") eq(viaPart({}, 40, 3), nil, "not without them")
+eq(viaPart({}, 1, 1) ~= nil, true, "a quick product with a quick part") eq(viaPart({}, 1, 5), nil, "the time of a part counts")
 
 -- Random worlds: every plan can be followed within its limits, and each product pays without its points.
 local seed = 11
