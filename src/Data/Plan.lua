@@ -23,6 +23,13 @@ function ns.LineFor(old, unit)
   return l
 end
 ns.LOSS = "Would lose %s each"
+-- How many of an item wait to be posted, those skipped this time too: they are no materials.
+function ns.ToPost(id)
+  local line = ns.Line(id)
+  local n = line and line.toPost or 0
+  for _, l in ipairs(ns.char.plan and ns.char.plan.skipped or {}) do if l.output == id then n = n + l.toPost end end
+  return n
+end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
 -- How a recipe is named in plans and in what the player never wants.

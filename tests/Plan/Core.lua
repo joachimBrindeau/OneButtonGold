@@ -171,6 +171,11 @@ do -- goods skipped this time are posted with the next plan, those never wanted 
 end
 
 do -- skipped goods come back as many as there still are
+  for _, where in ipairs({ "bag", "bank" }) do -- and are no free materials for more of the same
+    local core = S.bought() core.Skip(S.line()) G.bag[5] = 0 G[where][5] = 100
+    eq(G.ns.Incoming(5), 0, "skipped goods are no materials, in the " .. where) eq(#G.ns.LeftOver(), 0, "nor left over")
+    core.MakePlan() local l = S.find(5) eq(l.left > 0 and l.spend == 0, false, "nothing to buy that the plan calls free")
+  end
   local core = S.bought() core.Skip(S.line()) G.bag[5] = 30 core.MakePlan() eq(S.find(5).toPost, 30, "the others were sold by hand")
   core = S.bought() core.Skip(S.line()) G.bag[5] = 0 core.MakePlan() local l = S.find(5) eq(l and l.toPost or 0, 0, "all sold by hand")
   core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000 }

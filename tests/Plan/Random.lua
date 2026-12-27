@@ -176,7 +176,7 @@ local function miscounted(id)
   local toPost = line and line.toPost or 0
   if toPost > have then return "more to post than we have" end
   if have > toPost + skipped then return "goods that nobody posts" end
-  if ns.Incoming(id) > have - toPost + (char().mail[id] or 0) then return "goods to post count as materials" end
+  if ns.Incoming(id) > math.max(0, have - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
 -- Once all sales are paid and their mail is taken, the log has the same money. Mail pays whole copper, so each sale

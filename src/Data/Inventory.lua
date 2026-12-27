@@ -6,10 +6,7 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - ns.Bags(id) end
 -- What crafting may use: goods waiting to be posted are not materials.
-function ns.Free(id)
-  local line = ns.Line(id)
-  return math.max(0, ns.Bags(id) - (line and line.toPost or 0))
-end
+function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
 -- Slots of the bags that take an item, counted by one of the game's functions.
 local function slots(id, all)
@@ -68,11 +65,8 @@ end
 local function mailed(id) return ns.char.mail[id] or 0 end
 local function beforeBank(id) return ns.Free(id) + mailed(id) end
 -- Goods to post that the player put in the bank, and what else is there: only that is material.
-local function bankedGoods(id)
-  local line = ns.Line(id)
-  return line and math.max(0, math.min(line.toPost - ns.Bags(id), ns.Bank(id))) or 0
-end
-local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id) end
+local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.Bags(id), ns.Bank(id))) end
+local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
 function ns.Owned(id) return ns.Bags(id) + mailed(id) + ns.Bank(id) end
@@ -119,7 +113,7 @@ end
 function ns.ToWithdraw()
   local out = toFetch(beforeBank, bankedMaterials)
   for _, l in ipairs(ns.Lines()) do
-    local qty = ns.ReadyToPost(l) and bankedGoods(l.output) or 0
+    local qty = ns.ReadyToPost(l) and bankedGoods(l.output, l.toPost) or 0
     if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, source = "post" } end
   end
   return out
@@ -161,8 +155,7 @@ function ns.LeftOver(lines)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
   for id in pairs(ns.char.paid) do
-    local line = ns.Line(id)
-    local qty = ns.Owned(id) - (line and line.toPost or 0) - (need[id] and need[id].qty or 0)
+    local qty = ns.Owned(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
     if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
   end
   table.sort(out, function(a, b) return a.id < b.id end)
