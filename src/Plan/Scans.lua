@@ -36,10 +36,10 @@ end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
--- Work in progress, which a new plan must not replace.
+-- Work in progress, which a new plan must not replace. Materials paid before this visit do not count: its plan uses them.
 local function busy()
   for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) then return true end end
-  return C.InUse()
+  return not C.arrived and C.InUse()
 end
 
 -- A plan that newer prices may replace by themselves, also a finished one. Not after a reset: then it has no time.
@@ -63,12 +63,13 @@ function C.Fresh()
   ns.Refresh()
 end
 
--- At the Auction House, once per visit: scan when prices are old, then plan. Goods are posted first.
+-- At the Auction House, once per visit: scan when prices are old, then plan, as gold, sales and stock have changed.
+-- Goods are posted first. The first plan, and the one after a reset, need a click.
 function C.Arrive()
   if C.arrived ~= "new" or not scanner() or busy() then return end
   C.arrived = "planning"
   freshen()
-  C.Fresh()
+  if open() and ns.char.plan.at then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.

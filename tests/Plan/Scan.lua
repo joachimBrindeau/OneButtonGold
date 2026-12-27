@@ -40,10 +40,11 @@ do
   newer() G.finish() eq(#C.Lines(), 0, "no first plan without a click") eq(OneButtonGoldFrame.go.text, "Make a plan", "offers one") scan.IsAutoscanReady = function() return false end
   OneButtonGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 0, "asks") G.invest(300000, true) eq(G.popup, nil, "Enter closes it") eq(C.Budget(), 300000, "the amount") eq(#C.Lines(), 1, "planned")
   local made = OneButtonGoldCharDB.plan newer() G.scanned() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.popup, nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
-  leave() scan.IsAutoscanReady = function() return false end made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan, made, "the same prices, the same plan")
-  scan.IsAutoscanReady = function() return true end made.bought = true leave() G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 1, "no scan after paying for materials")
-  made.bought = nil C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost = 0 OneButtonGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it")
-  newer() G.finish() eq(OneButtonGoldFrame:IsShown(), true, "opens with the new plan")
+  leave() scan.IsAutoscanReady = function() return false end made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan ~= made, true, "a new visit: a new plan, also at the same prices")
+  made = OneButtonGoldCharDB.plan G.second() eq(OneButtonGoldCharDB.plan, made, "once per visit")
+  scan.IsAutoscanReady = function() return true end made.bought = true leave() G.fire("AUCTION_HOUSE_SHOW") C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost = 0 OneButtonGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it, also with materials paid in an earlier visit")
+  newer() G.finish() eq(OneButtonGoldFrame:IsShown(), true, "opens with the new plan") eq(OneButtonGoldCharDB.plan ~= made, true, "which replaces the paid one")
+  made = OneButtonGoldCharDB.plan made.bought = true newer() G.scanned() eq(OneButtonGoldCharDB.plan, made, "but not after a purchase in this visit") made.bought = nil
   leave() C.Lines()[1].left = 0 OneButtonGoldFrame:Hide() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "all done: offers the next round")
   G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan ~= made, true, "which starts by itself") eq(G.popup, nil, "without asking") eq(C.Budget(), 300000, "with the last limit")
   made = OneButtonGoldCharDB.plan C.AskPlan() eq(G.popup.MoneyInputFrame.copper, 300000, "shows the limit")
