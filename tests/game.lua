@@ -64,7 +64,6 @@ function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
 function M:SetTitle(t) self.title = t end
 function M:IsMouseOver() return self.under or false end
-function M:EnableKeyboard() assert(not G.combat, "protected in combat") end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
@@ -91,7 +90,7 @@ local function frames()
     f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
-  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame, NextGoldKeyFrame = nil, nil, nil, nil
+  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
   HONOR_TODAY, HONOR_YESTERDAY = "Today", "Yesterday"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
@@ -99,14 +98,8 @@ local function frames()
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key end
-  G.bound_to, G.savedKeys = { SPACE = "JUMP" }, 0 -- what each key does
-  GetBindingAction = function(k) return G.bound_to[k] or "" end
-  GetBindingName = function(action) return "<" .. action .. ">" end
-  SetBinding = function(k, action) assert(not G.combat, "protected in combat") G.bound_to[k] = action if action == "NEXTGOLD_NEXT" then G.key = k end return true end
-  GetCurrentBindingSet = function() return 1 end
-  SaveBindings = function(set) assert(set == 1, "which set") G.savedKeys = G.savedKeys + 1 end
-  IsKeyPressIgnoredForBinding = function(k) return k == "LSHIFT" end
-  CreateKeyChordStringUsingMetaKeyState = function(k) return (G.shift and "SHIFT-" or "") .. k end
+  ADDONS, G.options = "AddOns", nil
+  Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id, part) G.options = { id, part } end }
   GetBindingText = function(k) return "<" .. k .. ">" end
   G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
   PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
@@ -146,10 +139,12 @@ local function frames()
   MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
   StaticPopup_Show = function(which)
     local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 } }
-    function d:Hide() if info.OnHide then info.OnHide(d) end G.popup = nil end
+    function d:Hide() info.OnHide(d) G.popup = nil end
     d.info, G.popup = info, d
-    if info.OnShow then info.OnShow(d) end
+    info.OnShow(d)
   end
+  StaticPopup_ShowGenericConfirmation = function(_, yes) G.confirm = yes end
+  G.confirm = nil
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end
 

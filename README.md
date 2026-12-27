@@ -2,8 +2,12 @@
 
 World of Warcraft: Forever addon. One plan and one button: buy, craft and post in batches.
 
-Requires [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Uses QuestieDB, TomTom and
-TradeSkillMaster, with the data of its desktop app, when installed.
+Requires [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Optional:
+
+- Questie, with QuestieDB: the way to vendors, mailboxes and auctioneers, and recipes worth learning
+- TomTom: its arrow leads to the next stop
+- TradeSkillMaster, with its desktop app: how well goods sell in your region
+
 Open it in game with `/gold`.
 
 ## Development

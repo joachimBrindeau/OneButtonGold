@@ -94,6 +94,12 @@ Built and tested in simulation only.
 | 151 | Take travel times from the player's route planner, Polestar or Shortest Path Forever, stop by stop. Without one, the usual time of the player's own trips | A straight line on foot ignored flights, boats, the Hearthstone, walls and detours, and measured every stop from where the player stood | done, please check |
 | 152 | Opening a vendor buys what the plan needs there, once per visit, with the same checks for every stack | One click per vendor | done, tested in simulation only |
 | 153 | In reach of the vendor, auctioneer, banker or mailbox the plan leads to, the next step key is the game's own interact key | Finding and clicking the right one in a crowd | done, tested in simulation only. Which of the four work is still to check in the game |
+| 154 | One "Set up" list: the professions, the first scan, and a row that opens the game's key bindings while the next step key is not set | Only professions, and tooltips for the rest | done, tested in simulation only |
+| 155 | An empty plan gives its main reason and what to do, with the days of prices still needed | Four counts, also those of 0 | done, tested in simulation only |
+| 156 | The title counts finished products, and Craft shows its time | Only what is left in each step | done, tested in simulation only |
+| 157 | A gear under the mouse opens the menu of a row, and one after the plan line shows that it can be clicked | Only tooltips said so | done, please check how it looks |
+| 158 | The red circle asks first when paid materials are left to use, and goods on hold show their loss in the list | One click dropped it, and "On hold" | done, changes 118, tested in simulation only |
+| 159 | One chat message, once per account, says what missing optional addons add | Only the README named them | done, tested in simulation only |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

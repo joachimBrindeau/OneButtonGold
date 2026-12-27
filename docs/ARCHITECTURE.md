@@ -78,10 +78,10 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
     never count.
 
 ## Core.lua: `ns.Core`, the plan and the next step
-Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases`.
+Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
-`plan.at` is when it was made, `plan.why` the rows that explain an empty one. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
+`plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 `Phases()` lists only the steps that have something in them. Their items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
@@ -97,7 +97,8 @@ A step that opens a profession has `spell`, which `UI.lua` offers on a secure bu
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
-While a crafting profession was never opened, `NextStep()` only opens those, with the list of them in `professions`. `UI.lua` then shows that list instead of the plan and disables planning. `MakePlan()` does nothing.
+While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. Its step then has `setup`, the list of both, which `UI.lua` shows instead of the plan.
+`Progress()` counts the products of the plan that are done, and all of them. `AskReset()` asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
 - The game first. Before writing code, look for it in this order: Blizzard's API, events, templates, mixins and global strings

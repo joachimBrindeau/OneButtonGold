@@ -1226,16 +1226,10 @@ do
   fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
   local function row() return G.rows[4] end
   local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
-  local function press(k) NextGoldKeyFrame.scripts.OnKeyDown(NextGoldKeyFrame, k) end
   eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
-  G.combat = true click() eq(NextGoldKeyFrame, nil, "not in a fight") G.combat = false
-  click() eq(row().note, "Press a key", "waits") press("LSHIFT") eq(row().note, "Press a key", "for a whole key")
-  press("ESCAPE") eq(row().note, "Click to set", "cancelled") eq(NextGoldKeyFrame.shown, false, "stops listening")
-  click() press("SPACE") eq(row().note, "Used by <JUMP>", "never taken") eq(G.bound_to.SPACE, "JUMP", "still the same") eq(G.savedKeys, 0, "nothing saved")
-  click() G.fire("PLAYER_REGEN_DISABLED") eq(NextGoldKeyFrame.shown, false, "a fight stops it")
-  click() NextGold_Toggle() eq(NextGoldKeyFrame.shown, false, "and closing the window") NextGold_Toggle()
-  click() G.shift = true press("G") G.shift = nil eq(G.bound_to["SHIFT-G"], "NEXTGOLD_NEXT", "set") eq(G.savedKeys, 1, "and saved") eq(#G.rows, 3, "the row is gone")
-  eq(G.keys["SHIFT-G"], "NextGoldCastButton", "it opens the profession at once")
+  G.combat = true click() eq(G.options, nil, "not in a fight") G.combat = false
+  click() eq(G.options[1], 7, "the game's own page") eq(G.options[2], "AddOns", "at our keys")
+  G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3, "set: the row is gone") eq(G.keys.G, "NextGoldCastButton", "and it works for the spell already offered")
 end
 
 C = G.start(true)
@@ -1329,9 +1323,9 @@ do
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
   -- Paid materials are of no use without their plan, so then a click asks first.
   C.MakePlan() NextGoldCharDB.plan.bought = true local click, plan = NextGoldFrame.reset.scripts.OnClick, NextGoldCharDB.plan
-  click() eq(NextGoldCharDB.plan, plan, "asks first") G.popup:Hide() eq(NextGoldCharDB.plan, plan, "cancel changes nothing")
-  click() G.popup.info.OnAccept(G.popup) G.popup:Hide() eq(NextGoldCharDB.plan ~= plan, true, "dropped once confirmed")
-  C.MakePlan() NextGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.popup, nil, "all made: nothing to ask")
+  click() eq(NextGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
+  G.confirm() eq(NextGoldCharDB.plan ~= plan, true, "dropped once confirmed")
+  G.confirm = nil C.MakePlan() NextGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.confirm, nil, "all made: nothing to ask")
 end
 do -- Saved by an older version, which did not keep the loss: looked at again on the next visit.
   bought() line().held = true C = G.login(true) eq(line().held, nil, "no reason to show") C = nil

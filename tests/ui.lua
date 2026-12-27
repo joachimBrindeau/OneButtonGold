@@ -2,7 +2,7 @@
 local print = print
 local G = dofile("tests/game.lua").new()
 local eq = G.eq
-local EDIT = " |A:Pencil-Icon:12:12|a" -- after the line of the plan: a click changes it
+local EDIT = " |A:questlog-icon-setting:12:12|a" -- after the line of the plan: a click changes it
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
