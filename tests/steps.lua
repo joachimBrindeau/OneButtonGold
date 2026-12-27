@@ -1757,6 +1757,16 @@ do
   local why = "loading" ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function(from) if why then return nil, why end return from == "player" and 50 or 100 end } }
   eq(T.Left(), walk, "Shortest Path Forever is still loading") why = nil eq(T.Left(), 383, "then its times count")
   ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), walk, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
+  -- Two vendors: the nearest first, whatever the order of the list
+  do
+    local all, near, far = G.ns.Shortages, { id = 4, qty = 1, unit = 1, limit = 1, source = "vendor" }, { id = 2, qty = 1, unit = 1, limit = 1, source = "vendor" }
+    at[4] = 5
+    G.ns.Shortages = function() return { far, near } end
+    local left = T.Left() has(C.NextStep().text, "from N5") eq(C.NextStep().about, nil, "nothing more to say")
+    G.ns.Shortages = function() return { near, far } end eq(T.Left(), left, "the time follows the same order")
+    G.place = { 900, 0, 0, 1 } has(C.NextStep().text, "from N9")
+    G.ns.Shortages, at[4], G.place = all, nil, { 0, 0, 0, 1 }
+  end
   -- No other addon: the places are those where the player opened a window
   materials() T, G.map = G.ns.Time, 11
   local function open(x, event, npc) G.place, G.npc = { x, 0, 0, 1 }, npc G.fire(event) end

@@ -177,3 +177,14 @@ function ns.Nearest(id, from)
   look(ns.char.spots[seen and seen.who or id], ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
   return best
 end
+
+-- Takes the item with the nearest vendor out of a list of { id }. Those with no known place come last, in their order.
+function ns.TakeNearest(list, from)
+  local best, least = 1, math.huge
+  for i, item in ipairs(list) do
+    local near = ns.Nearest(item.id, from)
+    local far = near and ns.Far(from or ns.Here(), near) or math.huge
+    if far < least then best, least = i, far end
+  end
+  return table.remove(list, best)
+end

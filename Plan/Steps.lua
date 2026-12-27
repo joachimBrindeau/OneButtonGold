@@ -53,25 +53,23 @@ local function directions()
       if cramped then noRoom(line.output, line.yield) end
     end
   end
-  local ah
+  local shops, ah = {}, {}
+  local function want(from, id, qty)
+    local fit = fits(id, qty)
+    if fit then from[#from + 1] = { id = id, qty = fit, part = fit < qty } end
+  end
   for _, s in ipairs(ns.Shortages()) do
-    local fit = fits(s.id, s.qty)
-    if fit and fit < s.qty and post(true) then return post(true) end
-    if fit and s.source == "vendor" then return buy(s.id, fit) end
-    ah = ah or fit
+    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty) end -- or it would not be bought there
   end
-  for _, line in ipairs(ns.Lines()) do
-    local fit = line.kind == "vendor" and fits(line.output, line.left)
-    if fit then return fit < line.left and post(true) or buy(line.output, fit) end
-  end
-  if ah then return C.Go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
+  for _, line in ipairs(ns.Lines()) do if line.kind == "vendor" then want(shops, line.output, line.left) end end
+  local shop = ns.TakeNearest(shops)
+  if shop then return shop.part and post(true) or buy(shop.id, shop.qty) end
+  if ah[1] then return ah[1].part and post(true) or C.Go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
   local posting = post()
-  if posting then return posting end
-  if tight then
-    local slots = ns.SlotsShort(tight, count)
-    return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
-      ("No room for %d %s"):format(count, ns.Name(tight)))
-  end
+  if posting or not tight then return posting end
+  local slots = ns.SlotsShort(tight, count)
+  return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
+    ("No room for %d %s"):format(count, ns.Name(tight)))
 end
 
 -- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.

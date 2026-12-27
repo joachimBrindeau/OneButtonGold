@@ -75,12 +75,12 @@ function T.Left()
   local vendors, buys = {}, false
   for _, s in ipairs(ns.Shortages()) do
     T.Add(todo, s.source, s.id)
-    if s.source == "ah" then buys = true else vendors[#vendors + 1] = s.id end
+    if s.source == "ah" then buys = true else vendors[#vendors + 1] = s end
   end
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "vendor" and l.left > 0 then
       T.Add(todo, "vendor", l.output)
-      vendors[#vendors + 1] = l.output
+      vendors[#vendors + 1] = { id = l.output }
     end
     if l.recipe then total = total + l.left * ns.Sources.CastTime(l.recipe) end
   end
@@ -92,7 +92,7 @@ function T.Left()
     T.Add(todo, "bank", s.id)
     go("Banker")
   end
-  for _, id in ipairs(vendors) do go(vendorOf(id, spot)) end
+  for _ = 1, #vendors do go(vendorOf(ns.TakeNearest(vendors, spot).id, spot)) end
   if buys then
     if not at.ah then go("Auctioneer") end
     go("Mailbox")
