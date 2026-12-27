@@ -27,13 +27,20 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
+-- What all of the plan should earn an hour, and the seconds it still takes. No rate once it is done.
+function ns.UI.PerHour(plan)
+  if not plan or plan.spend <= 0 then return nil, 0 end
+  local left = ns.Time.Left() -- also sets plan.time
+  return left > 0 and (plan.time or 0) > 0 and plan.profit * 3600 / plan.time or nil, left
+end
+
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 function ns.UI.LogPlanStats(plan)
   if not plan or plan.spend <= 0 then return {} end
-  local left = ns.Time.Left() -- also sets plan.time
+  local rate, left = ns.UI.PerHour(plan)
   return { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
     left > 0 and ns.UI.Line("Time", SecondsToTime(math.max(60, left), true, false, 2)) or nil,
-    left > 0 and (plan.time or 0) > 0 and ns.UI.Line("Expect per hour", ns.Signed(plan.profit * 3600 / plan.time, ns.Rounded)) or nil }
+    rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
 end
 
 -- Adds a section, open until clicked, with what it earned at the right. None when there is nothing to tell.

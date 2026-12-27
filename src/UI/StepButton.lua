@@ -12,8 +12,8 @@ end
 
 function ns.UI.CreateStepButton(frame)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
-  frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
+  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
+  frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
   frame.go:SetScript("OnClick", ns.Core.Run)
   cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")

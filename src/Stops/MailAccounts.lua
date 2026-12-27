@@ -5,6 +5,19 @@ local M = ns.Mail
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
+-- Money still to come, in copper: in the mailbox, and from auctions if all of them sell. As last seen, plus the sales
+-- that were paid out since.
+function M.Coming()
+  local seen, now, auctions = ns.char.cash or { copper = 0, at = 0 }, time(), 0
+  local mailbox = seen.copper
+  for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
+  for _, k in ipairs(ns.char.sold) do
+    local net = ns.Planner.Net(k.unit * k.left)
+    if k.due > now then auctions = auctions + net elseif k.due > seen.at then mailbox = mailbox + net end
+  end
+  return mailbox, auctions
+end
+
 -- Adds to Earned, and to what the log shows of this product under Status. profit: nil when unknown.
 local function tally(id, sold, unsold, profit, gap)
   if profit then ns.char.earned = (ns.char.earned or 0) + profit end

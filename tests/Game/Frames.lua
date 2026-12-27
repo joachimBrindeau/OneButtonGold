@@ -84,6 +84,7 @@ return function()
   CreateFrame = function(_, name)
     local f = G.frame()
     f.Inset, f.TopTileStreaks = G.frame(), G.frame()
+    f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name] = f end
     f.restored = name == "OneButtonGoldFrame" and G.restored -- put back by the game after a /reload
@@ -133,6 +134,7 @@ return function()
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
+  MoneyFrame_SetType = function(f, kind) f.moneyType = kind end
   CANCEL, StaticPopupDialogs, G.popup = "Cancel", {}, nil
   MoneyInputFrame_GetCopper = function(f) return f.copper end
   MoneyInputFrame_SetCopper = function(f, c) f.copper = c end
