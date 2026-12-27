@@ -1,0 +1,15 @@
+name: Idea
+description: Something the addon could do, or do better
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or annoying today?
+      description: Describe the moment in the game where you notice it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen instead?
