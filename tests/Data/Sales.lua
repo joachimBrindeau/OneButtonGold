@@ -1,0 +1,111 @@
+-- Exercises how sales history affects planning.
+local G, S = ...
+local eq, has = G.eq, G.has
+local text, line, why, plan, flip = S.text, S.line, S.why, S.plan, S.flip
+local C
+
+flip() NextGoldDB.sales.PvP.Item5 = { sold = 0, expired = 10, at = G.clock } S.planned() eq(line().left, 50, "did not sell")
+NextGoldDB.sales.PvP.Item5 = { sold = 60, expired = 0, at = G.clock } S.planned() eq(line().left, 120, "sold well")
+flip() G.learn() G.days = 4 eq(S.planned(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Visit the Auction House once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
+
+---------------------------------------------------------------- own sales, running auctions and stock elsewhere
+do
+  local DAY = 24 * 3600
+  local function left() C.MakePlan() return line() and line().left end
+  local function sales(s) C = flip() C.SetBudget(1000000) s.at = s.at or G.clock NextGoldDB.sales.PvP.Item5 = s end
+  sales({ sold = 80, expired = 0 }) eq(left(), 160, "sold today")
+  G.clock = G.clock + 14 * DAY eq(left(), 100, "half after 14 days, so the listings lead") eq(left(), 100, "reading does not fade it again")
+  G.clock = G.clock - 7 * DAY eq(left(), 113, "a week fades less")
+  sales({ sold = 80, expired = 40 }) left() G.clock = G.clock + 14 * DAY G.fire("MERCHANT_CLOSED")
+  G.inbox = { { kind = "seller", id = 5, n = 60 }, { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
+  eq(NextGoldDB.sales.PvP.Item5.sold, 100, "a new sale adds to the faded number") eq(NextGoldDB.sales.PvP.Item5.expired, 24, "so does an expiry")
+
+  sales({ sold = 80, expired = 0 }) NextGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
+  NextGoldCharDB.listed[5] = 160 eq(left(), nil, "enough on sale")
+  C = flip() C.SetBudget(10000) eq(left(), 68, "a third of the budget") NextGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
+
+  for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do
+    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+    if where == "bank" then G.bank[1] = 200 elseif where == "mail" then NextGoldCharDB.mail[1] = 200 end
+    C.MakePlan() eq(NextGoldCharDB.plan.spend, spend, "materials: " .. where) eq(line().unitCost, 250, "they still have their value: " .. where)
+  end
+
+  C = G.start() G.learn() G.goods = { { id = 1, price = 90, stock = 3 }, { id = 2, price = 50, stock = -1 } } plan() -- a vendor with a few of them
+  eq(line().left, 100, "planned at the Auction House") eq(line().inputs[1].source, "ah", "from there") eq(line().inputs[1].unit, 100, "at its price")
+  has(text(), "Buy 3 Item1, 270c")
+  C = G.start() G.learn() G.goods = { { id = 3, price = 50, stock = 3 }, { id = 2, price = 50, stock = -1 } } plan()
+  eq(line().kind, "craft", "making many gains more than reselling three") eq(line().left, 100, "all of them")
+end
+
+---------------------------------------------------------------- our own sales
+do
+  -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
+  local P = G.planner()
+  local function own(sold, expired, unit, now)
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
+      sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
+      price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
+  end
+  eq(own(0, 0).price, 600, "no sales: the low days") eq(own(50, 0, 800).price, 800, "proven at 800")
+  eq(own(50, 0, 800, 500).price, 500, "never above today's price") eq(own(50, 0, 210), nil, "our real price does not pay")
+  local all, some = own(50, 0, 800), own(50, 40, 800)
+  assert(some.profit / some.left < all.profit / all.left, "goods that often expire promise less")
+  assert(own(0, 0).profit > 0, "no sales yet: nothing held against it")
+
+  C = G.start() G.learn()
+  local function sell(n, bid, nocount)
+    G.inbox = { { kind = "seller", id = 3, n = n, bid = bid, nocount = nocount, cash = math.floor((bid or 0) * 0.95) } }
+    if not bid then G.inbox[1].cash = nil end
+    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+    return NextGoldDB.sales.PvP.Item3
+  end
+  local r = sell(20, 20 * 900) eq(r.sold, 20, "sold") eq(r.unit, 900, "price of one, before the cut")
+  eq(sell(20, 20 * 700).unit, 800, "the average") eq(sell(10).unit, 800, "a mail without a price changes nothing")
+  eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(NextGoldCharDB.paid), nil, "a sale is not a purchase")
+  local function price() C.MakePlan() return line().price end
+  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) eq(price(), 800, "the plan uses it")
+  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
+  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
+  eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
+  NextGoldDB.sales.PvP.Item3 = nil sell(20, 20 * 900) sell(10) eq(sell(10, 10 * 600).unit, 800, "by how many were sold at each price")
+  NextGoldDB.sales.PvP.Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock } eq(price(), 700, "ten recent ones")
+  G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
+
+  local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
+    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } }, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
+      sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
+      price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
+    eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
+  end
+  eq(viaPart(0), 370, "all sold") eq(viaPart(50), 185, "half sold, with a material we make")
+end
+
+---------------------------------------------------------------- the region's sale rate, from TradeSkillMaster
+do
+  local P = G.planner()
+  eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
+  eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
+
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+  -- Like the real one: whole numbers, and nothing for zero.
+  local rate, asked, daily = nil, nil, 500
+  local function api(source, item)
+    asked = item
+    if source == "DBRegionMarketAvg" then return rate and 900 end
+    if source == "DBRegionSoldPerDay * 1000" then return daily > 0 and daily * 1000 or nil end
+    eq(source, "DBRegionSaleRate * 1000", "in thousandths")
+    return rate and rate > 0 and math.floor(rate * 1000 + 0.5) or nil
+  end
+  local function planned(r, sales)
+    rate, NextGoldCharDB.plan, NextGoldDB.sales.PvP.Item3 = r, nil, sales C.MakePlan()
+    local l = line() if l then return l.left, l.profit / l.left end
+  end
+  local all, each = planned()
+  TSM_API = { GetCustomPriceValue = api }
+  local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
+  n, gain = planned(0.5) eq(n, 50, "a tenth of what sells in a day") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  daily = 200 eq(planned(0.5), 20, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), 1, "one when hardly any sell") daily = 500
+  eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
+  NextGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
+  TSM_API = nil
+end

@@ -1,0 +1,56 @@
+-- Exercises quote changes during Auction House purchases.
+local G, S = ...
+local eq, has = G.eq, G.has
+local text, line, said, visit = S.text, S.line, S.said, S.visit
+local materials, quoted, confirmed, awaited = S.materials, S.quoted, S.confirmed, S.awaited
+local C
+
+---------------------------------------------------------------- answers that come late, twice or for something else
+C = quoted() -- a second quote replaces the first, and is held to the same limit
+G.fire("COMMODITY_PRICE_UPDATED", 105, 21000) has(text(), "Confirm 200 Item1, 21000c")
+G.clock = G.clock + 60 has(text(), "Confirm 200 Item1, 21000c")
+G.fire("COMMODITY_PRICE_UPDATED", 111, 22200) eq(G.cancelled, 1, "too expensive after all") C.Run() eq(G.confirmed, 0, "not bought")
+
+C = quoted() -- the server no longer holds the price: a click on Confirm pays nothing, the listings are read again
+G.held = 1 has(text(), "Confirm 200 Item1") G.held = 0 C.Run() eq(G.confirmed, 0, "not paid") eq(G.cancelled, 1, "dropped") has(text(), "Checking Item1")
+G.results(1) has(text(), "Buy 200 Item1, 20000c") C.Run() eq(G.started, 2, "asked again") has(text(), "Getting final price")
+G.held = 30 G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run() eq(G.confirmed, 1, "then paid") G.held = 0 has(text(), "Buying 200 Item1") eq(G.cancelled, 1, "a paid purchase is never dropped")
+
+C = confirmed() -- a quote after the confirmation changes nothing
+G.fire("COMMODITY_PRICE_UPDATED", 900, 180000) eq(G.cancelled, 0, "too late to cancel") eq(said("cancelled that purchase"), false, "and does not say so") C.Run() eq(G.confirmed, 1, "bought once") awaited(200, "paid")
+G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "counted once")
+G.fire("COMMODITY_PURCHASE_FAILED") awaited(200, "a failure after the success is not ours")
+G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run() eq(G.confirmed, 1, "nothing left to confirm")
+
+C = confirmed() -- the answer to a confirmed purchase never comes
+G.clock = G.clock + 9 eq(C.NextStep().run, nil, "waits") G.clock = G.clock + 1 has(text(), "mailbox")
+eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited") C.Run() eq(G.confirmed, 1, "nor bought again")
+
+C = quoted() -- the ten seconds start at the confirmation
+G.clock = G.clock + 9 C.Run() G.clock = G.clock + 5 eq(C.NextStep().run, nil, "still waiting")
+G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "failed")
+
+C = materials() -- a failed quote leaves earlier purchases alone
+NextGoldCharDB.mail[1] = 30 visit(1) has(text(), "Buy 170 Item1") C.Run() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(30, "earlier purchase")
+C = materials() C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Getting final price") -- somebody else's success
+
+---------------------------------------------------------------- the plan changes during a purchase
+C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
+C = materials() C.MakePlan() has(text(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
+for _, change in ipairs({ function() C.MakePlan() end, function() C.Skip(line()) end }) do
+  C = confirmed() change() eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited")
+  C.Run() eq(G.confirmed, 1, "nor bought twice") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "its failure still counts")
+end
+
+---------------------------------------------------------------- limits that follow the profit
+C = materials() G.ns.Planner.MAX_SLIPPAGE = 2 -- costs 250, sells for 1000: a material may cost double
+G.bag[1] = 0 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 200.5, "dearer, and still a good profit") eq(said("above my limit"), false, "nothing to say")
+line().price = 331 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 114.5, "little profit, little room")
+G.scan["1"] = 190 G.ns.Auction.Shop() eq(said("above my limit"), true, "says why Auctionator shows none") eq(said("at the top of the window"), true, "and where to click")
+NextGoldCharDB.plan.bought = nil C_AuctionHouse.StartCommoditiesPurchase(4, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 1) eq(NextGoldCharDB.plan.bought, nil, "not for the plan")
+C_AuctionHouse.StartCommoditiesPurchase(1, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 1) eq(NextGoldCharDB.plan.bought, true, "a purchase by hand starts the plan too")
+
+---------------------------------------------------------------- a price above our limit, bought by hand
+C = materials() G.bag[1] = 0 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 110, 1100) eq(said("above my limit"), false, "at the limit")
+C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(said("above my limit"), true, "warned") eq(G.cancelled, 0, "the player decides")
+C = materials() C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 999, 9990) eq(said("above my limit"), false, "not in the plan")

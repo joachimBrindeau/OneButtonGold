@@ -1,0 +1,96 @@
+-- Exercises posting goods at the Auction House.
+local G, S = ...
+local eq, has = G.eq, G.has
+local text, line, entry, arrive, logged = S.text, S.line, S.entry, S.arrive, S.logged
+local ask, bought, materials, find = S.ask, S.bought, S.materials, S.find
+local two = S.two
+local C
+
+---------------------------------------------------------------- posting
+C = bought() -- not a commodity
+G.items[5] = true G.market[5] = { { 900, 1 }, { 800, 1 }, { 950, 1 } }
+G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item5") G.results(5)
+has(text(), "Post 100 Item5 at 800c") C.Run()
+eq(G.posted[1].how, "item", "posted as an item") eq(G.posted[1][3], 800, "at the lowest buyout") eq(line().toPost, 0, "all posted")
+
+for _, how in ipairs({ "commodity", "item" }) do -- Blizzard asks to confirm the post
+  C = bought()
+  G.items[5], G.asks = how == "item" or nil, true
+  arrive(5) C.Run()
+  eq(G.cached[how], 1, "handed to Blizzard's " .. how .. " frame") eq(line().toPost, 100, "not posted until it leaves the bags")
+  G.add(5, -100) eq(line().toPost, 0, "posted once confirmed")
+end
+
+bought() -- nobody else sells it, then one absurd listing, then one just below our floor
+G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
+G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
+G.market[5] = { { 53, 1 } } arrive(5) has(text(), "at 53c") G.fire("AUCTION_HOUSE_CLOSED")
+G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Make a plan")
+-- The window shows the same loss.
+eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held))
+eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
+G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil, "looks again on the next visit")
+
+bought() -- soulbound goods cannot be posted
+G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
+
+bought() -- goods that arrive while a post is on its way do not hide part of it
+ask()
+G.add(5, 10) G.add(5, -100)
+eq(line().toPost, 0, "all 100 were posted")
+
+C = bought() -- a new plan while a post is on its way
+ask()
+C.MakePlan() G.add(5, -100)
+for _, l in ipairs(C.Lines()) do eq(l.toPost, 0, "a new plan does not forget the post") end
+
+C = bought() -- a second click while the first post is on its way
+ask()
+has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
+G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
+for _, event in ipairs({ "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_POST_ERROR" }) do
+  bought() ask() has(text(), "Posting ") G.fire(event) has(text(), "Checking Item5") -- refused: offered again at once
+end
+
+for _, cheap in ipairs({ { 40, 1 }, { 40, 30, 30 } }) do -- one cheap unit, then our own cheap ones
+  bought()
+  G.market[5] = { cheap, { 1000, 50 } } arrive(5)
+  has(text(), "Post 100 Item5 at 1000c")
+end
+
+---------------------------------------------------------------- posting limits
+
+local function listed(market, item) C = bought() G.items[5] = item G.market[5] = market arrive(5) return text() end
+
+has(listed({ { 40, 6 }, { 1000, 500 } }), "at 1000c") -- 6 of 506 are cheap
+has(listed({ { 40, 4 }, { 1000, 10 } }), "at 1000c") -- 4 cheap ones against our 100
+has(listed({ { false, 1 }, { 900, 1 } }, true), "at 900c") -- only a bid
+has(listed({ { 40, 30, true }, { 1000, 50 } }, true), "at 1000c") -- our own
+listed({ { 40, 30 }, { 1000, 50 } }, true) eq(line().held ~= nil, true, "not our own") text() text()
+local holds = 0
+for _, e in ipairs(NextGoldCharDB.log) do if e.kind == "held" then holds = holds + 1 end end
+eq(holds, 1, "says it once")
+bought() line().unitCost, G.market[5] = 2000, {} arrive(5) text() -- the usual price is below our cost
+eq(line().held ~= nil, true, "held") eq(#G.posted, 0, "never below cost")
+
+bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
+C = bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
+C = bought() G.available = 0 arrive(5) eq(C.NextStep().run, nil, "nothing can be posted")
+C = bought() G.bag[5] = 130 G.asks = true arrive(5) has(text(), "Post 100 Item5") -- 30 are the player's own
+C.Run() G.add(5, -130) eq(line().toPost, 0, "never negative")
+
+C = two() G.fire("MERCHANT_CLOSED") -- one product at a time
+find(3).toPost, G.bag[3], find(5).toPost, G.bag[5] = 10, 10, 20, 20 G.market[5] = { { 10, 500 } }
+arrive(5) has(text(), "Checking Item3") eq(find(5).held ~= nil, true, "Item5 is held")
+G.results(3) has(text(), "Post 10 Item3") C.Run() eq(find(3).toPost, 0, "posted") eq(find(5).toPost, 20, "the other is untouched")
+materials() line().toPost, G.bag[3] = 10, 10 has(text(), "Checking Item3") -- posting comes before buying
+C = materials() C.Run() line().toPost, G.bag[3] = 10, 10 has(text(), "Getting final price") -- but not before a pending purchase
+
+bought() -- leaving without confirming the post
+ask() G.fire("AUCTION_HOUSE_CLOSED")
+arrive(5) has(text(), "Post 100 Item5") eq(line().toPost, 100, "still to post")
+
+C = bought() -- the new plan has its own line for goods that are being posted
+NextGoldDB.sales.PvP.Item5 = { sold = 100, expired = 0, at = G.clock } ask()
+C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 100, "more to buy") eq(line().toPost, 100, "goods kept")
+G.add(5, -100) eq(line().toPost, 0, "posted") eq(line().left, 100, "still to buy")

@@ -1,0 +1,90 @@
+-- Builds recipe chains for planner scenarios.
+local G, P = ...
+local eq = G.eq
+
+-- Items: 3, 4, 5 are goods; 1, 6, 7, 8 are materials.
+local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 100000 } end
+-- recipe(output, { item, count, ... }, yield, casts allowed)
+local function recipe(output, inputs, yield, stock)
+  local r = { key = "r" .. output, kind = "craft", output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
+  for i = 1, #inputs, 2 do r.inputs[#r.inputs + 1] = { inputs[i], inputs[i + 1] } end
+  return r
+end
+-- w: recipes, prices, vendor, stock (of the vendor), free, have, budget, skip
+local function plan(w)
+  local free = w.free or {}
+  local opps, recipes = {}, {}
+  for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
+  return P.Plan(opps, { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
+end
+local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
+
+-- Follows a plan as a player would: buys what is short, then crafts the first line it has the materials for, like Craft.lua. Every limit must hold for the whole of it.
+local function follow(w, p, what)
+  local free = w.free or {}
+  local function have(id) return free[id] or 0 end
+  local bags, spent, casts, atLimit, income, limit = {}, 0, {}, 0, 0, {}
+  for id, n in pairs(free) do bags[id] = n end
+  P.Parts(p.lines, have)
+  for _, s in ipairs(P.Shortages(p.lines, have)) do
+    local price, vendor = w.prices[s.id], w.vendor and w.vendor[s.id]
+    if s.source == "ah" then
+      assert(price, what .. ": buys what nobody sells") eq(s.unit, price.now, what .. ": today's price")
+      assert(s.qty <= math.floor(price.listed * P.SUPPLY_SHARE), what .. ": buys too much of the market")
+    else
+      eq(s.unit, vendor, what .. ": the vendor's price")
+      assert(s.qty <= (w.stock and w.stock[s.id] or math.huge), what .. ": more than the vendor has")
+    end
+    bags[s.id] = (bags[s.id] or 0) + s.qty
+    spent = spent + s.qty * s.unit atLimit = atLimit + s.qty * s.limit limit[s.id] = s.limit / s.unit
+  end
+  eq(math.floor(p.spend + 0.5), math.floor(spent + 0.5), what .. ": spend is what must be bought")
+  assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
+  for _, l in ipairs(p.lines) do
+    eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
+    if not l.part then income = income + P.Net(l.price) * l.yield * l.left end
+  end
+  -- Each product alone must profit too, with every material at its limit. A part costs what its own materials do.
+  local function worst(l)
+    local cost = 0
+    for _, i in ipairs(l.inputs) do
+      local part
+      if i.made then for _, q in ipairs(p.lines) do if q.part and q.output == i.id then part = q end end end
+      cost = cost + i.qty * (part and worst(part) or i.unit * (limit[i.id] or 1))
+    end
+    return cost / l.yield
+  end
+  for _, l in ipairs(p.lines) do
+    if not l.part and not next(free) then assert(P.Net(l.price) > worst(l), what .. ": a product that loses money at the limits") end
+  end
+  local todo, crafted = {}, true
+  for i, l in ipairs(p.lines) do todo[i] = l.left end
+  while crafted do
+    crafted = false
+    for i, l in ipairs(p.lines) do
+      local n = todo[i]
+      for _, m in ipairs(l.inputs) do n = math.min(n, math.floor((bags[m.id] or 0) / m.qty)) end
+      if n > 0 then
+        crafted, todo[i], casts[l.recipe] = true, todo[i] - n, (casts[l.recipe] or 0) + n
+        for _, m in ipairs(l.inputs) do bags[m.id] = bags[m.id] - m.qty * n end
+        if l.part then bags[l.output] = (bags[l.output] or 0) + n * l.yield end -- goods to post are no materials
+        break
+      end
+    end
+  end
+  for i, l in ipairs(p.lines) do assert(todo[i] == 0, ("%s: material missing for %d Item%d"):format(what, todo[i], l.output)) end
+  for _, r in ipairs(w.recipes) do assert(not r.stock or (casts[r.recipe] or 0) <= r.stock, what .. ": more casts than the cooldown allows") end
+  if #p.lines > 0 and not next(free) then assert(income > atLimit, what .. ": a loss when bought at the limit") end
+  return p
+end
+
+-- the cheapest source
+local function chain(ore, w)
+  w = w or {}
+  w.recipes = w.recipes or { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }
+  w.prices = w.prices or { [1] = sale(100), [3] = sale(1000), [6] = ore and sale(ore) }
+  return follow(w, plan(w), "ore at " .. tostring(ore)), w
+end
+
+return { sale = sale, recipe = recipe, plan = plan, find = find, follow = follow, chain = chain }

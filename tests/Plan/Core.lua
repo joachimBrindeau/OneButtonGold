@@ -1,0 +1,101 @@
+-- Exercises the lifecycle of the active plan.
+local G, S = ...
+local eq = G.eq
+local phase, text, line, said, why = S.phase, S.text, S.line, S.said, S.why
+local plan, flip, bought, materials, find = S.plan, S.flip, S.bought, S.materials, S.find
+local awaited, craftAndFlip = S.awaited, S.two
+local C
+
+-- A long plan is made over many frames: the game goes on, and nothing changes until it is done.
+do
+  local function slow() C = flip() G.learn() G.lag = 6 return NextGoldCharDB.plan end
+  local function finish() local n = 0 while C.Planning() do n = n + 1 assert(n < 5000, "never ends") G.frameEnds() end return n end
+  local old = slow() C.MakePlan() eq(NextGoldCharDB.plan, old, "not in the frame of the click") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+  eq(finish() > 1, true, "over many frames") eq(NextGoldCharDB.plan ~= old, true, "then the plan") eq(#C.Lines(), 1, "the same as at once")
+  slow() C.MakePlan() G.frameEnds() C.Reset() for _ = 1, 500 do G.frameEnds() end eq(#C.Lines(), 0, "a reset stops it") eq(C.Planning(), false, "for good")
+  slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = NextGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(NextGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
+end
+
+---------------------------------------------------------------- making the plan
+C = craftAndFlip()
+local items, note = phase("vendor") local auctions, paid = phase("ah")
+eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 .. "c", "what the vendor costs") eq(#auctions, 1, "the other material") eq(paid, 200 * 100 .. "c", "what the Auction House costs") eq(phase("craft")[1].qty, 100, "to craft")
+NextGoldCharDB.mail[1], find(5).toPost = 200, 8
+eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
+C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
+
+C = flip() C.SetBudget(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetBudget(nil) eq(C.Budget(), 500000, "half by default")
+C = bought() C.MakePlan() eq(line().left, 0, "enough of these") eq(line().toPost, 100, "goods kept")
+C = flip() G.slow = true C.Run() G.add(5, 20) C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "the rest") eq(line().toPost, 20, "goods kept")
+G.scan = {} C.MakePlan() eq(line().left, 0, "no longer worth buying") eq(line().profit, 0, "no profit promised") eq(line().toPost, 20, "but still to post")
+
+C = materials() -- goods waiting to be posted are not materials
+local mine = { kind = "vendor", output = 1, left = 0, toPost = 200, inputs = {}, unitCost = 1, usual = 100 }
+table.insert(C.Lines(), mine) G.bag[1] = 200 C.MakePlan() eq(NextGoldCharDB.plan.spend, 20000, "buys its own")
+G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") eq(C.NextStep().run, nil, "not crafted away")
+G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
+
+C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(NextGoldCharDB.recipes[77].output, 3, "recipes too")
+NextGoldCharDB.mail[1], NextGoldDB.sales.PvP.a, NextGoldDB.never.b, NextGoldDB.single[4] = 5, 1, 1, 1 G.login()
+awaited(5, "awaited mail too") eq(NextGoldDB.vendor[2].price, 50, "vendors too")
+eq(NextGoldDB.sales.PvP.a and NextGoldDB.never.b and NextGoldDB.single[4], 1, "all that was learned")
+
+-- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
+C = flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
+C = flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
+eq(why("Learning prices"), false, "does not blame the prices")
+
+-- An empty plan gives its main reason and one next move, never more.
+do
+  local function reason(part, move) eq(S.planned(), 0, part) eq(#NextGoldCharDB.plan.why, 2, "two rows") eq(why(part), true, part) eq(why(move), true, move) end
+  G.start() reason("Nothing to make or resell yet", "visit a vendor")
+  flip() G.scan = {} reason("Not in the last scan 1 of 1", "later scan")
+  flip() G.scan["5"] = 51 reason("Not enough profit 1 of 1", "later scan") eq(why("Learning prices"), false, "enough days")
+  flip() G.days = 1 reason("Learning prices: day 1 of 5", "Visit the Auction House once a day")
+end
+for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
+  C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 NextGoldDB.scans.PvP = at or nil
+  local plan = NextGoldCharDB.plan eq(text(), "Go to the Auction House to plan", "no plan on old prices")
+  C.AskPlan() eq(G.popup, nil, "asks for no amount") eq(said("too old"), true, "says why") eq(NextGoldCharDB.plan, plan, "the plan stays")
+end
+
+-- The red circle drops the plan, but never goods that are paid for.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldFrame:Show()
+  eq(NextGoldFrame.reset.shown, true, "with a plan") NextGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(NextGoldFrame.reset.shown, false, "nothing to drop") eq(text(), "Make a plan", "ready for another")
+  NextGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
+  C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
+  -- Paid materials are of no use without their plan, so then a click asks first.
+  C.MakePlan() NextGoldCharDB.plan.bought = true local click, plan = NextGoldFrame.reset.scripts.OnClick, NextGoldCharDB.plan
+  click() eq(NextGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
+  G.confirm() eq(NextGoldCharDB.plan ~= plan, true, "dropped once confirmed")
+  G.confirm = nil C.MakePlan() NextGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.confirm, nil, "all made: nothing to ask")
+end
+
+-- What a material may cost at most, newer prices than the plan, and products never suggested.
+do
+  materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "the same limit as in Auctionator")
+  C = flip() eq(NextGoldCharDB.plan.why, nil, "nothing to explain") eq(C.Stale(), false, "planned after the scan")
+  NextGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
+  C.Skip(line(), true) eq(S.planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
+  C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(S.planned(), 1, "and planned")
+  C = G.start() G.learn() C.Never("r77", true) p = C.Phases() eq(p[#p].items[1].id, 3, "a recipe shows what it makes") C.Never("r12345", true) p = C.Phases() eq(#p[#p].items, 1, "not one of another character")
+end
+
+-- What the plan costs and gains follows every change to it.
+do
+  local function total() text() local p = NextGoldCharDB.plan return p.spend, p.profit end
+  local function two()
+    C = G.start() G.scan = { ["5"] = 1000, ["6"] = 1000 } G.market[5], G.market[6] = { { 1000, 50 } }, { { 1000, 50 } }
+    G.goods = { { id = 5, price = 50, stock = -1 }, { id = 6, price = 50, stock = -1 } } plan()
+    return total()
+  end
+  local spend, profit = two() C.Skip(C.Lines()[1]) local s, p = total() eq(s, spend / 2, "skipped: half the cost") eq(p, profit / 2, "and half the gain")
+  two() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") s, p = total() eq(s, spend / 2, "sold out: half the cost") eq(p, profit / 2, "and half the gain")
+  -- A new scan while the plan is in progress: the same plan, at the new prices, once.
+  two() C.Run() G.fire("MERCHANT_CLOSED") local plan, lines = NextGoldCharDB.plan, #C.Lines()
+  G.clock = G.clock + 10 NextGoldDB.scans.PvP = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
+  s, p = total() eq(NextGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
+  local before = p G.scan["5"] = 400 C.Fresh() p = select(2, total()) eq(p, before, "once per scan")
+end

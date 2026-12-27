@@ -1,0 +1,30 @@
+-- Simulates time progression through the game timer queue.
+local G = ...
+
+-- A turn uses a snapshot: timers started by callbacks wait for the next turn.
+local function advance(matches)
+  local due = {}
+  for _, t in ipairs(G.tickers) do if not t.dead and matches(t.every) then due[#due + 1] = t end end
+  for _, t in ipairs(due) do t.f(t) end
+  return #due
+end
+
+local function mail(every) return every < 1 end
+local function auction(every) return every == 0 or every >= 1 end
+local function items(every) return every == 0.25 end
+local function frame(every) return every == 0 end
+function G.tick() return advance(mail) end
+function G.second() advance(auction) end
+function G.retry() advance(items) end
+function G.frameEnds() advance(frame) end
+
+return function()
+  G.lag, G.spent = 0, 0 -- lag: the ms that pass each time the addon looks at the clock
+  debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
+  C_Timer = { NewTicker = function(every, f)
+    local t = { f = f, every = every }
+    t.Cancel = function() t.dead = true end
+    G.tickers[#G.tickers + 1] = t
+    return t
+  end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
+end

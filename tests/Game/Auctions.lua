@@ -1,0 +1,63 @@
+-- Simulates Auction House searches, purchases, posts.
+local G, none = ...
+
+-- The Auction House answers the lookup of this item.
+function G.results(id)
+  if G.items[id] then G.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id }) else G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) end
+end
+
+return function()
+  hooksecurefunc = function(t, name, hook)
+    local original = t[name]
+    t[name] = function(...) local result = original(...) hook(...) return result end
+  end
+  AuctionHouseFrame = G.frame()
+  local function cache(how) -- must be given exactly what was posted
+    return { CachePendingPost = function(_, l, duration, n, a, b)
+      local p, unit = G.posted[#G.posted], a
+      if how == "item" then assert(a == nil, "no bid") unit = b end
+      assert(p.how == how and p[1] == l.id and p[2] == n and p[3] == unit and duration == 2, "not the post that was asked")
+      G.cached[how] = G.cached[how] + 1
+    end }
+  end
+  AuctionHouseFrame.CommoditiesSellFrame, AuctionHouseFrame.ItemSellFrame = cache("commodity"), cache("item")
+  local function post(how, l, duration, n, unit)
+    assert(duration == 2, "posted for 24 hours")
+    G.posted[#G.posted + 1] = { l.id, n, unit, how = how }
+    if G.asks then return true end
+    G.add(l.id, -n)
+  end
+  C_AuctionHouse = { IsThrottledMessageSystemReady = function() return not G.throttled end, MakeItemKey = function(id) return { itemID = id } end,
+    GetItemKeyFromItem = function(l) return { itemID = l.id } end, GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or k.itemID == G.thrown, isCommodity = not G.items[k.itemID] } or nil end,
+    SendSearchQuery = function(k, sorts) assert(not G.items[k.itemID], "gear needs the other search") assert(sorts[1].sortOrder == 0, "sold in bulk: by unit price") G.searches[#G.searches + 1] = k.itemID end,
+    SendSellSearchQuery = function(k, sorts) assert(G.items[k.itemID], "only for gear") assert(sorts[1].sortOrder == 4, "sold one by one: by buyout") G.searches[#G.searches + 1] = k.itemID end,
+    HasSearchResults = function() return true end, HasFullCommoditySearchResults = function() return not G.empty end, HasFullItemSearchResults = function() return not G.empty end,
+    GetCommoditySearchResultsQuantity = function() return G.empty and 0 or 1 end, GetItemSearchResultsQuantity = function() return G.empty and 0 or 1 end,
+    GetNumCommoditySearchResults = function(id) return #G.market[id] end,
+    GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
+      local m = G.market[id][i]
+      -- the fourth is how many sellers, us included. Without it nothing is known about them
+      return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3], totalNumberOfOwners = m[4] or 0, containsOwnerItem = m[4] and (m[3] or 0) > 0 }
+    end,
+    GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
+    GetItemSearchResultInfo = function(k, i)
+      local m = G.market[k.itemID][i]
+      return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
+    end,
+    QueryOwnedAuctions = function() G.asked = G.asked + 1 end, GetNumOwnedAuctions = function() return #G.owned end,
+    HasFullOwnedAuctionResults = function() return not G.partial end,
+    GetOwnedAuctionInfo = function(i) local o = G.owned[i] return { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0,
+      auctionID = o.auction or i, buyoutAmount = o.total, bidAmount = o.bid, timeLeftSeconds = o.wait } end,
+    PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
+    StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
+    GetQuoteDurationRemaining = function() return G.held or 30 end,
+    CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
+    ConfirmCommoditiesPurchase = function(id, n)
+      assert(G.quote[1] == id and G.quote[2] == n, "only what was quoted can be confirmed")
+      G.confirmed = G.confirmed + 1 G.inbox[#G.inbox + 1] = { kind = "buyer", id = id, n = n }
+    end,
+    GetAvailablePostCount = function(l) return math.min(G.bag[l.id], G.available or math.huge) end, GetItemCommodityStatus = function(l) return G.items[l.id] and 1 or 2 end,
+    PostCommodity = function(l, duration, n, unit) return post("commodity", l, duration, n, unit) end,
+    CalculateCommodityDeposit = function(_, _, n) return n end, CalculateItemDeposit = function(_, _, n) return n end,
+    PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
+end

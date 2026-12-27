@@ -1,0 +1,40 @@
+-- Resets the common state of the simulated game.
+local G, map, clock, bags = ...
+
+return function()
+  G.bank = {}
+  G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
+  G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
+  G.owned, G.asked, G.partial = {}, 0, false -- our auctions: { item, quantity, sold = true }, requests for them, true while the list is incomplete
+  G.stack = 200 -- how many fit in one slot
+  G.quote = nil -- what the last purchase asked for: { id, quantity }
+  G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
+  G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
+  G.asks = false -- true: Blizzard asks to confirm a post
+  G.pending, G.icon = nil, nil G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
+  G.bind, G.age, G.days, G.sells = 0, 0, 6, 25 -- of every item. bind = nil: not loaded yet. sells: what vendors pay
+  G.slow = false -- true: vendor goods arrive later, by G.add
+  G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
+  -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
+  G.items = {} -- item -> true when it is not a commodity
+  G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
+  G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden (shown in red), refused (the error when buying)
+  G.spell = nil -- the ID of the spell being cast
+  G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
+  G.professions = {} -- names of the professions this character has, false for an empty slot
+  G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
+  NextGoldDB, NextGoldCharDB, GetSpellBaseCooldown = { scans = { PvP = 900 } }, nil, nil
+
+  print = function(t) G.said[#G.said + 1] = t end
+  time = function() return G.clock end
+  date = os.date
+  wipe = function(t) for k in pairs(t) do t[k] = nil end end
+  GetMoney = function() return G.gold end
+  GetMoneyString = function(c) return c .. "c" end
+  UnitName = function() return "Trader Bob" end
+  UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end
+  map()
+  clock()
+  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
+  bags()
+end
