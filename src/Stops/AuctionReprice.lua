@@ -49,7 +49,7 @@ function A.RepriceStep()
   end
 end
 
--- The goods come back by mail. char.returning: how many of each, until the next visit to a mailbox.
+-- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
 ns.On("AUCTION_CANCELED", function()
   if not cancelling then return end
   local back = ns.char.returning
@@ -58,4 +58,10 @@ ns.On("AUCTION_CANCELED", function()
   ns.Refresh()
 end)
 ns.On("AUCTION_HOUSE_SHOW_ERROR", function() cancelling = nil end)
-ns.On("MAIL_CLOSED", function() ns.char.returning = {} end)
+ns.On("MAIL_CLOSED", function()
+  local back = ns.char.returning
+  for id, n in pairs(back) do
+    local left = math.min(n, ns.Mail.Cancelled(id))
+    back[id] = left > 0 and left or nil
+  end
+end)

@@ -94,8 +94,8 @@ function M.Returned(m, count)
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local l = ns.Line(m.id)
   if l then return ns.Planner.Returned(l, count) end
-  if m.kind ~= "cancelled" or n == 0 then return end
-  -- Cancelled to ask less, but no longer in the plan: a line of its own, only to post them again.
+  if n == 0 then return end
+  -- Ours, but no longer in the plan: a line of its own, only to post them again.
   local seen = ns.Sources.Price(m.id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = cost / n })
   l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, cost / n, { price = usual, usual = usual })

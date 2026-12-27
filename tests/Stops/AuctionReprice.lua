@@ -26,6 +26,8 @@ G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
 has(text(), "Collect your cancelled goods") C = G.login() has(text(), "Collect your cancelled goods") -- after a reload too
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.fire("MAIL_CLOSED") G.tick()
+eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your cancelled goods")
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")

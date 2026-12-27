@@ -38,6 +38,9 @@ do
 
   posted(10, 200, 1) expired(10) earned(-10, "expired: the deposit is lost")
   post(10, 300) sold(10, 5000) earned(1990, "posted again: the cost counts once")
+  posted(10, 200, 1) OneButtonGoldCharDB.plan.lines = {} expired(10) eq(#C.Lines(), 1, "expired, no longer in the plan: a line of its own")
+  eq(line().toPost, 10, "to post again") eq(line().unitCost, 200, "at the same cost") has(S.text(), "Go to the Auction House to post")
+  C.MakePlan() eq(S.find(3).toPost, 10, "also after a new plan")
   posted(10, 200, 5) expired(4) earned(-20, "a lost deposit before the first sale") sold(6, 3000) earned(1780, "that loss is kept")
   posted(10, 200, 5) sold(4, 2000) expired(6) earned(1170, "a lost deposit after a sale")
   posted(10, 200, 5) expired(25) earned(-50, "only for the units we posted")
