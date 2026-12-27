@@ -104,6 +104,7 @@ function T.Left()
     end
   end
   for _, seconds in pairs(todo) do total = total + seconds end
-  if T.busy then C_Timer.After(0, ns.Refresh) else last = total end
+  local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
+  if T.busy then C_Timer.After(0, ns.Refresh) else last, plan.time = total, plan.time or total end
   return last
 end

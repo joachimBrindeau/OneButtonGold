@@ -420,11 +420,11 @@ local function createFooter()
   frame.amount:SetNormalAtlas("questlog-icon-setting")
   frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
   explain(frame.amount, "Your plan", function() return "Click for a new plan with another amount" end, function()
-    local budget = ns.char.plan and ns.char.plan.budget
-    return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
+    local plan = ns.char.plan or {}
+    return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
+      .. ((plan.time or 0) > 0 and "Expected for your time: " .. UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded) .. " an hour. " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
-      .. "Products that earn little for their time, compared with the rest of the plan, are left out. "
-      .. "Time is what is left to buy, collect, craft and post, with the way there. It learns your pace."
+      .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.AskReset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)

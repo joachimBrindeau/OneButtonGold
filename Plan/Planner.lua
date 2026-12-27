@@ -280,10 +280,9 @@ local function fill(opps, env, budget, swap)
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
     if budget - left >= budget * P.FILLED then break end
     now.listed = percent / 100
-    local open, best = opps
+    local open, best, still = opps
     repeat
-      local still = {}
-      best = nil
+      best, still = nil, {}
       for _, o in ipairs(open) do
         local line = lines[o.output]
         local fit = (line and line.key == o.key or not line and products < P.MAX_LINES) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)

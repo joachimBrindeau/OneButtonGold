@@ -1718,10 +1718,10 @@ do
   materials() local T = G.ns.Time
   G.cast = 2000
   -- one purchase 15, its mail 3, the way to the mailbox 40, 100 crafts of 2 seconds, back to the Auction House 40, one post 10
-  eq(T.Left(), 308, "all that is left")
+  NextGoldCharDB.plan.time = nil eq(T.Left(), 308, "all that is left")
   G.fire("AUCTION_HOUSE_CLOSED") eq(T.Left(), 348, "elsewhere: also the way there")
   G.bag[1] = 200 eq(T.Left(), 250, "nothing to buy or collect") line().left, line().toPost = 50, 50 eq(T.Left(), 150, "less with every craft")
-  G.bag[3] = 100 line().left, line().toPost = 0, 100 G.fire("AUCTION_HOUSE_SHOW") eq(T.Left(), 10, "there: only the post") line().toPost = 0 eq(T.Left(), 0, "done")
+  G.bag[3] = 100 line().left, line().toPost = 0, 100 G.fire("AUCTION_HOUSE_SHOW") eq(T.Left(), 10, "there: only the post") line().toPost = 0 eq(T.Left(), 0, "done") eq(NextGoldCharDB.plan.time, 308, "the time of the whole plan stays")
   -- Polestar: each way from the stop before it, the first from where we stand
   materials() T = G.ns.Time G.cast = 0 G.bag[2] = 0 G.fire("AUCTION_HOUSE_CLOSED")
   local at, asked, busy = { Auctioneer = 1, Mailbox = 2, [2] = 9 }, {}, false

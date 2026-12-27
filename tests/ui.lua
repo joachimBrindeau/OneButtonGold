@@ -56,6 +56,7 @@ end
 local gain, amount = NextGoldFrame.gain, NextGoldFrame.amount eq(gain.scripts.OnClick, nil, "only text") amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
 ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c", "no coppers in a sum of gold") left = 1080 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c   Time 1080s", "and the time left") left = 0 ns.char.plan.spend = 1234567 ns.UI.Refresh() eq(gain.text, "Spend 1230000c   Expect +500c", "nor silver in a hundred") ns.char.plan.spend = 300
+do local plan = ns.char.plan plan.time = 1800 GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "+1000c an hour") plan.time = nil end
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
