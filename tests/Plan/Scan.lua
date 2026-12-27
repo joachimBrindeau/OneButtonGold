@@ -45,9 +45,10 @@ do
   made.bought = nil C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost = 0 OneButtonGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it")
   newer() G.finish() eq(OneButtonGoldFrame:IsShown(), true, "opens with the new plan")
   leave() C.Lines()[1].left = 0 OneButtonGoldFrame:Hide() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "all done: offers the next round")
-  G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan, made, "which waits for an amount") eq(OneButtonGoldFrame.go.text, "Make a plan", "asks") OneButtonGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 300000, "proposes the last one")
+  G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan ~= made, true, "which starts by itself") eq(G.popup, nil, "without asking") eq(C.Budget(), 300000, "with the last amount")
+  made = OneButtonGoldCharDB.plan C.AskPlan() eq(G.popup.MoneyInputFrame.copper, 300000, "proposes the last one")
   G.popup:Hide() eq(OneButtonGoldCharDB.plan, made, "cancel changes nothing")
-  G.progress(0.7) has(text(), "Reading prices for your next plan (70%)") leave() eq(OneButtonGoldFrame.go.text, "Make a plan", "leaving stops the wait")
+  G.progress(0.7) has(text(), "Reading prices for your next plan (70%)") leave() eq(OneButtonGoldFrame.go.text:find("Reading prices"), nil, "leaving stops the wait")
 end
 -- Asking for a plan reads old prices first. One click, then the plan follows.
 do

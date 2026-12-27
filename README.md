@@ -55,7 +55,8 @@ These are estimates from listings and from your own sales, so goods can still st
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old.
+- Opening the Auction House scans prices when they are old. When your plan is done, the next one follows with the same amount.
+- When prices or stock changed before the first purchase, a new plan is made.
 - Opening a vendor buys what your plan needs there, within the price limits.
 - Opening a mailbox collects your auction mail.
 
@@ -78,7 +79,7 @@ Auctionator is required. The others are optional:
 
 ## Good to know
 
-- It is not a bot. You do the walking, and every Auction House purchase, batch of crafts and post starts with your click.
+- It is not a bot. You do the walking, and every Auction House purchase, batch of crafts, post and cancelled auction starts with your click.
 - It does nothing at the neutral Auction House, which has its own prices and a bigger cut.
 - Plans, the log and earnings are kept for each character.
 

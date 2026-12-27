@@ -3,11 +3,12 @@ local _, ns = ...
 local A = ns.Auction
 
 local failed -- a check took something off the plan since it was made, or since we came here
+local replan -- all is checked and something failed: plan again with what we found
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
 
 -- The plan changed.
 function A.Reset()
-  checked, A.checkingSince, failed = {}, nil, nil
+  checked, A.checkingSince, failed, replan = {}, nil, nil, nil
   A.DropQuote()
 end
 
@@ -88,10 +89,12 @@ local function checkStep()
       end
     end
   end
-  -- One click plans again with what we found. When no plan can be made, we go on with what is left of this one.
-  return failed and ns.Step("plan", "Make a new plan", function() failed = nil ns.Core.NewPlan() end,
-    "Prices or stock changed. Uses your gold for what pays now") or nil
+  -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
+  replan = failed and function() failed, replan = nil, nil ns.Core.NewPlan() end or nil
+  return replan and ns.Step("plan", "Make a new plan", replan, "Prices or stock changed. Uses your gold for what pays now") or nil
 end
+-- Planning spends nothing, so it needs no click. Not once materials are paid, such as by hand meanwhile.
+function A.Replan() if replan and not ns.Core.InUse() then replan() end end
 
 function A.BuyStep()
   if not A.Shortages()[1] and not failed then return end

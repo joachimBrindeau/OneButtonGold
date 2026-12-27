@@ -45,4 +45,5 @@ C_Timer.NewTicker(1, function()
   if ns.Core.Scanning() then
     if ns.UI then ns.UI.ShowStep() end
   elseif not (A.live and A.live.tiers) then ns.Refresh() end
+  if not ns.Core.Scanning() then A.Replan() end
 end)

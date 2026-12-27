@@ -143,7 +143,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
   until the next visit to a mailbox. `MailAccounts.lua` gives them a line of their own when the plan has none, so that they are posted again.
-- When a check before the first purchase takes something off the plan, the next step is "Make a new plan". `ns.Sources.live` keeps
+- When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `CraftSearch.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
@@ -161,7 +161,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 ## `ns.Core`: the plan and the next step
 Used by the window files and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
 `MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
-The current plan stays until the new one is done, and `Planning()` is true meanwhile. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
+The current plan stays until the new one is done, and `Planning()` is true meanwhile. A finished plan is followed by the next one after a scan, with the last amount: only the first plan asks for it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.

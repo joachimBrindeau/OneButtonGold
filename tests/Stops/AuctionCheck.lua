@@ -36,6 +36,12 @@ do
     local old, make = OneButtonGoldCharDB.plan, C.MakePlan C.MakePlan = function() end C.Run() C.MakePlan = make -- it could not be made
     eq(OneButtonGoldCharDB.plan, old, "kept") has(text(), "Buy 4 Item1")
   end
+  do -- a failed check plans again by itself, but never drops what is paid
+    local made, make = 0, nil
+    local function fail() start() make, made = C.MakePlan, 0 C.MakePlan = function() made = made + 1 end G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") end
+    fail() G.second() eq(made, 1, "by itself") G.second() eq(made, 1, "once") C.MakePlan = make
+    fail() OneButtonGoldCharDB.plan.bought = true G.second() eq(made, 0, "not after paying") C.MakePlan = make
+  end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
   end
