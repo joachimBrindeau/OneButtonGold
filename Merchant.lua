@@ -69,9 +69,8 @@ function M.Step()
     local resale = line and line.kind == "vendor" and line.left > 0 and line or nil
     if not resale and not s then return end
     local limit = resale and resale.inputs[1].unit * ns.Planner.SLIPPAGE or s.limit
-    if not (unit <= limit) then return end
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(GetMoney() / unit))
-    local want = math.min(needed, ns.Room(id))
+    local want = unit <= limit and math.min(needed, ns.Room(id)) or 0
     if want <= 0 then return end
     local rank = ns.Rank(id, needed)
     if not first or rank < first then
