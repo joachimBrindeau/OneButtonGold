@@ -14,11 +14,10 @@ end
 local function library()
   if quests ~= nil then return quests end
   quests = GetLibQuestieDB and GetLibQuestieDB(6, "NextGold") or false
-  local read = quests and pcall(function()
+  if quests and not pcall(function()
     local z = quests.Support.Get("ZoneDB").private
     zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }
-  end)
-  if not read then quests = false end
+  end) then quests = false end
   return quests
 end
 
@@ -29,8 +28,11 @@ local function service(name)
   return folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")].Mailbox
 end
 
-local function spotsOf(ids, isObject)
+local function spotsOf(id)
+  local ids = type(id) == "number" and (quests.Item.vendors(id) or {}) or service(id)
+  if not ids then return end
   local out, side = {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
+  local isObject = id == "Mailbox"
   local from = isObject and quests.Object or quests.Npc
   for _, who in ipairs(ids) do
     if isObject or (from.friendlyToFaction(who) or ""):find(side) then
@@ -52,11 +54,8 @@ end
 function ns.Vendors(id)
   if not library() then return {} end
   if not places[id] then
-    local ok, found = pcall(function()
-      local ids = type(id) == "number" and (quests.Item.vendors(id) or {}) or service(id)
-      return ids and spotsOf(ids, id == "Mailbox")
-    end)
-    if ok and not found then return {} end -- Questie is still starting
+    local ok, found = pcall(spotsOf, id)
+    if ok and not found then return {} end -- Questie is still starting, try again next time
     places[id] = ok and found or {}
   end
   return places[id]
@@ -78,10 +77,10 @@ end
 local searching
 function ns.FindRecipeItems(recipes)
   if searching then return true end
-  local wanted, found = {}, {}
+  local wanted = {}
   for spell, r in pairs(recipes) do
     local name = not r.items and C_Spell.GetSpellName(spell)
-    if name then wanted[name], found[name] = r, {} end
+    if name then wanted[name] = { recipe = r, items = {} } end
   end
   if not next(wanted) or not library() then return end
   searching = true
@@ -90,14 +89,14 @@ function ns.FindRecipeItems(recipes)
     while true do
       local ids, item = quests.Item.GetAllIds(), quests.Item.GetRaw
       for i = at + 1, math.min(at + 250, #ids) do
-        local matches = found[(item(ids[i], "name") or ""):match(": (.+)$")]
-        if matches and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(matches, ids[i]) end
+        local match = wanted[(item(ids[i], "name") or ""):match(": (.+)$")]
+        if match and item(ids[i], "class") == Enum.ItemClass.Recipe then table.insert(match.items, ids[i]) end
       end
       at = at + 250
       if at >= #ids then break end
       coroutine.yield()
     end
-    for name, r in pairs(wanted) do r.items = found[name] end
+    for _, match in pairs(wanted) do match.recipe.items = match.items end
   end, function() searching = false end)
   return searching
 end

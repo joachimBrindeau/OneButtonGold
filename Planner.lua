@@ -43,15 +43,15 @@ local costOf
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
 local function cheapest(id, env, busy, depth)
   local vendor, stock = env.vendor(id)
-  local ah, best = env.price(id), nil
-  if vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
+  local ah = env.price(id)
+  local best
   -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
   if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor or stock and not busy[id]) then
     best = { unit = ah.now, safe = max(ah.now, ah.median), source = "ah", supply = floor(ah.listed * P.SUPPLY_SHARE) }
-  end
-  if depth == 0 or busy[id] then return best end
+  elseif vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
+  if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
-  for _, r in pairs(env.recipes or {}) do
+  for _, r in pairs(env.recipes) do
     if r.output == id and not env.skip[r.key] then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
       if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
@@ -81,7 +81,7 @@ local function expectedProfit(income, cost, share, lost)
 end
 
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
-local function candidate(o, env)
+local function candidate(o, env, budgetShare)
   local sale = not env.skip[o.key] and env.price(o.output)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costOf(o, env, { [o.output] = true }, P.MAX_DEPTH)
@@ -93,20 +93,20 @@ local function candidate(o, env)
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
-  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
-  local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
-  if o.stock then runs = min(runs, o.stock) end
+  local held = env.have(o.output)
+  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - held
+  if cap <= 0 then return end
+  local runs = min(o.stock or huge, max(1, floor(cap / o.yield)))
   if runs <= 0 then return end
+  -- The product's budget share also covers the goods we still have to sell, at today's cost.
   return { o = o, units = units, cost = cost, income = income, profit = expectedProfit(income, cost, share, lost),
-    share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
+    share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs,
+    room = budgetShare - held * cost / o.yield, buyOnly = env.recipes == false }
 end
-
--- What is left of one product's budget share after the goods we still have to sell, at today's cost.
-local function room(c, share, env) return share - env.have(c.o.output) * c.cost / c.o.yield end
 
 -- Take the materials of n runs out of stock, making what is cheaper to make. Stock: owned, supply and casts left,
 -- and where each material comes from: one source in the whole plan, so that it has one price.
--- Returns the gold to pay now and at usual prices. Adds what must be made to parts.
+-- Returns the gold to pay now and at usual prices. When given parts, records what must be made.
 -- When something runs out: nil, and the key of the recipe that needed it, if any.
 local function take(units, n, stock, parts)
   local cost, safe = 0, 0
@@ -124,7 +124,7 @@ local function take(units, n, stock, parts)
       if not c then return nil, s or r.key end
       cost, safe = cost + c, safe + s
       stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
-      parts[#parts + 1] = { u = u, runs = runs }
+      if parts then parts[#parts + 1] = { u = u, runs = runs } end
     elseif need > 0 then
       local supply = stock.supply[u.id] or u.supply
       if need > supply or (stock.from[u.id] or "buy") ~= "buy" then return end
@@ -146,20 +146,20 @@ local endless = { __index = function() return huge end }
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
-  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = over(stock.casts), from = over(stock.from) }, {}
-  local casts = after.casts[c.o.key] or c.o.stock or huge
+  local casts = stock.casts[c.o.key] or c.o.stock or huge
   if n > casts then return end
+  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = over(stock.casts), from = over(stock.from) }, {}
   after.casts[c.o.key] = casts - n
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if spend > gold then return end
-  local cost = c.cost * n
+  local cost, profit = c.cost * n, c.profit * n
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
-    cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) }, {})
+    cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) })
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
+    profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
   end
-  local profit = #parts > 0 and expectedProfit(c.income * n, cost, c.share, c.lost * n) or c.profit * n
   local value = profit - effort(c.o, n, env) -- what is left once our time is paid
   for _, p in ipairs(parts) do value = value - effort(p.u.recipe, p.runs, env) end
   if value <= 0 then return end
@@ -168,22 +168,24 @@ end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
-local function fitBest(o, env, stock, left, share, swap)
-  local skip, best, bought = over(env.skip), nil, false
-  local known = setmetatable({ skip = skip }, { __index = env })
+local function fitBest(c, env, stock, left, share, swap)
+  local o = c.o
+  local known = setmetatable({ skip = over(env.skip), recipes = not c.buyOnly and env.recipes }, { __index = env })
+  local best
   while true do
-    local c, short = candidate(o, known), nil
+    local gold, short = c and min(left, c.room), nil
     for n = c and c.runs or 0, 1, -1 do
-      local fit, by = try(c, n, stock, min(left, room(c, share, env)), env)
+      local fit, by = try(c, n, stock, gold, env)
       if fit then
         if not best or fit.value > best.value then best = fit end
         break
       end
-      short = by
+      short = by -- even when a smaller batch fits, a larger one may fit without this recipe
     end
-    if short and swap then skip[short] = true
-    elseif bought or not swap then return best
-    else known.recipes, bought = {}, true end
+    if not swap or known.recipes == false then return best
+    elseif short then known.skip[short] = true
+    else known.recipes = false end
+    c = candidate(o, known, share)
   end
 end
 
@@ -216,11 +218,11 @@ end
 --       deposit(id) -> copper for one, asked only when some expired, skip = { [key] = true }
 local function planWith(opps, env, budget, swap)
   local candidates = {}
-  local buying = setmetatable({ recipes = {} }, { __index = env })
-  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) or swap and candidate(o, buying) or nil end
+  local buying = setmetatable({ recipes = false }, { __index = env })
   local share = budget * P.MAX_SHARE
+  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env, share) or swap and candidate(o, buying, share) or nil end
   -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
-  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, env)) * min(c.runs, max(1, floor(room(c, share, env) / c.cost))) end
+  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, env)) * min(c.runs, max(1, floor(c.room / c.cost))) end
   table.sort(candidates, function(a, b)
     if a.score ~= b.score then return a.score > b.score end
     return a.o.key < b.o.key
@@ -233,7 +235,7 @@ local function planWith(opps, env, budget, swap)
   for _, c in ipairs(candidates) do
     if products >= P.MAX_LINES then break end
     if not planned[c.o.output] then
-      local fit = fitBest(c.o, env, stock, left, share, swap)
+      local fit = fitBest(c, env, stock, left, share, swap)
       if fit then top = max(top, fit.profit) end
       if fit and fit.profit >= min(least, top * P.MIN_OF_BEST) then
         c = fit.c
@@ -268,8 +270,12 @@ end
 
 -- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.
 function P.Plan(opps, env, budget)
-  env = setmetatable({ wage = wage(bestPlan(opps, env, budget), env) }, { __index = env })
   local best = bestPlan(opps, env, budget)
+  local rate = wage(best, env)
+  if rate and rate ~= env.wage then
+    env = setmetatable({ wage = rate }, { __index = env })
+    best = bestPlan(opps, env, budget)
+  end
   for percent = P.LISTED * 100 + 1, P.MAX_LISTED * 100 do
     if best.spend >= budget * P.FILLED then break end
     local more = bestPlan(opps, setmetatable({ listed = percent / 100 }, { __index = env }), budget)
@@ -303,7 +309,7 @@ end
 
 -- Lowest price worth posting at: anything below loses money after the cut.
 function P.Floor(line)
-  return math.ceil(line.unitCost / (1 - P.AH_CUT))
+  return ceil(line.unitCost / (1 - P.AH_CUT))
 end
 
 -- What the lines still need of each material, in the order they need it.
@@ -312,11 +318,11 @@ local function needs(lines)
   for _, l in ipairs(lines) do
     if l.kind == "craft" and l.left > 0 then
       for _, i in ipairs(l.inputs) do
-        if not need[i.id] then
-          need[i.id] = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
-          order[#order + 1] = need[i.id]
-        end
         local n = need[i.id]
+        if not n then
+          n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
+          need[i.id], order[#order + 1] = n, n
+        end
         n.qty = n.qty + i.qty * l.left
         -- A line that only uses what we own can plan to make it, while another buys: what is short is then bought.
         if n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, nil end
@@ -342,18 +348,16 @@ end
 -- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
 function P.Shortages(lines, have)
   local need, order = needs(lines)
-  for _, l in ipairs(lines) do
-    local n = l.part and need[l.output]
-    if n then n.qty = n.qty - l.left * l.yield end
-  end
   -- When all materials get dearer, every product still earns as much as one with the least return we plan
   -- does at SLIPPAGE. From the end: a part comes before what needs it.
   local out, by = {}, {}
-  for n = #lines, 1, -1 do
-    local l = lines[n]
-    local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
-    f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
+  for index = #lines, 1, -1 do
+    local l = lines[index]
+    local n = l.part and need[l.output]
+    if n then n.qty = n.qty - l.left * l.yield end
     if l.kind == "craft" and l.left > 0 then
+      local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
+      f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
       for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end
     end
   end
@@ -371,9 +375,8 @@ function P.Shrink(lines, id, available)
       for _, i in ipairs(l.inputs) do
         if i.id == id then
           local left = min(l.left, floor(available / i.qty))
-          l.left, l.runs = left, l.runs - l.left + left
-          available = available - l.left * i.qty
-          if l.part then l.runs = l.left end
+          l.left, l.runs = left, l.part and left or l.runs - l.left + left
+          available = available - left * i.qty
         end
       end
     end
