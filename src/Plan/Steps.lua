@@ -15,7 +15,7 @@ end
 -- inBags: only when some of it is in the bags, so that posting makes room.
 local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
-    if ns.ReadyToPost(line) and (ns.Bags(line.output) > 0 or not inBags and ns.Bank(line.output) == 0) then
+    if ns.ReadyToPost(line) and (ns.Postable(line.output) > 0 or not inBags and ns.Bank(line.output) == 0) then
       return auction("post", "post")
     end
   end

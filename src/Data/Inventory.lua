@@ -83,7 +83,7 @@ end
 local function mailed(id) return ns.char.mail[id] or 0 end
 local function beforeBank(id) return ns.Free(id) + mailed(id) end
 -- Goods to post that the player put in the bank, and what else is there: only that is material.
-local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.Bags(id), ns.Bank(id))) end
+local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.Postable(id), ns.Bank(id))) end
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.

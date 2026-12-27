@@ -52,6 +52,9 @@ bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
 eq(line().toPost, 0, "no longer to post") eq(text():find("to post"), nil, "not sent here again") G.fire("AUCTION_HOUSE_CLOSED") eq(text():find("to post"), nil, "nor from elsewhere")
 
+C = bought() G.bag[5], G.bank[5], G.bound[5] = 1, 100, true -- one was worn, the goods to post are in the bank
+has(text(), "Get 100 Item5 from your bank") eq(C.GoesOn(), false, "nothing here to post")
+
 C = bought() G.unknownPost = 5 arrive(5)
 C.Run() eq(#G.posted, 0, "no post until item data tells whether it is a commodity")
 eq(line().toPost, 100, "goods are still to post")

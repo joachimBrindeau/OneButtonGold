@@ -162,7 +162,7 @@ end
 -- and materials paid in this visit.
 local function busy()
   if C.GoesOn() then return true end
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Bags(l.output) > 0 then return true end end
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Postable(l.output) > 0 then return true end end
   return not C.arrived and C.InUse()
 end
 
