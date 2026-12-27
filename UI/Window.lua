@@ -12,6 +12,7 @@ local offered, offeredKey -- the spell it casts now, or INTERACT while the playe
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
+local LEAVE_OUT = "Click the gear or right-click to leave it out"
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
@@ -53,7 +54,7 @@ local function tooltip(row)
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
-    GameTooltip_AddInstructionLine(GameTooltip, "Click the gear or right-click to leave it out")
+    GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
   if item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
@@ -66,7 +67,7 @@ local function tooltip(row)
     addValue("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
-    GameTooltip_AddInstructionLine(GameTooltip, "Click the gear or right-click to leave it out")
+    GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
   local e = item.logged
   if e and (e.profit or e.unit) then
@@ -244,8 +245,8 @@ end
 local function ageText()
   local age = ns.Sources.ScanAge()
   if not age then return "Scan with Auctionator first" end
-  local color = age > ns.Sources.OLD and "|cffff5050" or "|cff999999"
-  return color .. "Prices: " .. SecondsToTime(math.max(90, age), true, false, 1) .. " ago|r" -- below 90 seconds the game says nothing
+  -- Below 90 seconds the game says nothing.
+  return (age > ns.Sources.OLD and RED_FONT_COLOR or GRAY_FONT_COLOR):WrapTextInColorCode("Prices: " .. SecondsToTime(math.max(90, age), true, false, 1) .. " ago")
 end
 
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.

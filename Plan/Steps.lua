@@ -38,10 +38,9 @@ local function directions()
   for _, m in ipairs(ns.ToCollect()) do
     if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
-  for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
-    local qty = math.min(s.qty, ns.Bank(s.id))
-    local n = fits(s.id, qty)
-    if n then return n < qty and post(true) or C.Go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
+  for _, s in ipairs(ns.ToWithdraw()) do
+    local n = fits(s.id, s.qty)
+    if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then

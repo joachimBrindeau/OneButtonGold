@@ -4,7 +4,7 @@ ns.at = {} -- which windows are open: ah, mail, merchant, craft
 
 local watch -- bag count we expect to change: { id, count, fn }
 
-function ns.Say(text) print("|cffffd100Next Gold:|r " .. text) end
+function ns.Say(text) print(NORMAL_FONT_COLOR:WrapTextInColorCode("Next Gold:") .. " " .. text) end
 ns.LOADING = "Loading..."
 ns.ANSWER = 10 -- seconds a purchase or a post gets to be answered
 local names = {} -- names the game had not loaded yet: true while we wait, false once it has answered
@@ -103,15 +103,18 @@ function ns.Shortages(have)
   end
   return out
 end
--- Purchases in the mail that the plan needs, before what is in the bank. The player may have bought others for himself.
-function ns.ToCollect()
+-- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
+local function toFetch(have, stock)
   local out = {}
-  for _, s in ipairs(ns.Shortages(ns.Free)) do
-    s.qty = math.min(s.qty, ns.char.mail[s.id] or 0)
-    if s.qty > 0 then out[#out + 1] = { id = s.id, qty = s.qty } end
+  for _, s in ipairs(ns.Shortages(have)) do
+    local qty = math.min(s.qty, stock(s.id))
+    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty, source = s.source } end
   end
   return out
 end
+-- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
+function ns.ToCollect() return toFetch(ns.Free, function(id) return ns.char.mail[id] or 0 end) end
+function ns.ToWithdraw() return toFetch(function(id) return ns.Incoming(id) - ns.Bank(id) end, ns.Bank) end
 -- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
 -- changed, held or skipped. e: { id or name, qty, copper (negative: spent), unit (price for one), profit, gain, why }.
 -- The same thing again, on the same day, adds to the newest entry.

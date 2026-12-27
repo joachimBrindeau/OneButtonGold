@@ -88,11 +88,9 @@ function T.Left()
   local mail = ns.ToCollect()
   for _, m in ipairs(mail) do T.Add(todo, "collect", m.id) end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
-  for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
-    if ns.Bank(s.id) > 0 then
-      T.Add(todo, "bank", s.id)
-      go("Banker")
-    end
+  for _, s in ipairs(ns.ToWithdraw()) do
+    T.Add(todo, "bank", s.id)
+    go("Banker")
   end
   for _, id in ipairs(vendors) do go(vendorOf(id, spot)) end
   if buys then

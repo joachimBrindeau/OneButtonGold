@@ -67,7 +67,8 @@ local function logRows()
     if UI.open[key] then
       local t = date("*t", e.at)
       rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e),
-        lead = ("|cff999999%s|r  %s %s"):format(GameTime_GetFormattedTime(t.hour, t.min, true), HAPPENED[e.kind], e.qty and ("%d "):format(e.qty) or ""),
+        lead = ("%s  %s %s"):format(GRAY_FONT_COLOR:WrapTextInColorCode(GameTime_GetFormattedTime(t.hour, t.min, true)), HAPPENED[e.kind],
+          e.qty and ("%d "):format(e.qty) or ""),
         text = e.kind == "planned" and UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name }
     end
   end
