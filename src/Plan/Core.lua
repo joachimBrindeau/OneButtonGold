@@ -4,9 +4,6 @@ local P = ns.Planner
 local C = {}
 ns.Core = C
 
-function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
-function C.SetBudget(copper) ns.char.budget = copper end
-
 -- Why a plan is empty and what to do, as two rows for the window: only the reason that most products share.
 local function whyEmpty(opps, price)
   if #opps == 0 then return { { "Nothing to make or resell yet" }, { "Learn a crafting profession or visit a vendor" } } end
@@ -31,29 +28,6 @@ local tries = 0 -- how often the plan being made has waited
 function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
--- Asks how much to invest, in the game's own money popup, and plans with it.
-local function accept(dialog)
-  local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
-  if copper <= 0 then return true end -- stays open
-  C.SetBudget(copper)
-  C.NewPlan()
-end
-StaticPopupDialogs.NEXTGOLD_PLAN = {
-  text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL,
-  hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
-  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, C.Budget()) end,
-  OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
-  OnAccept = accept,
-  EditBoxOnEnterPressed = function(box)
-    local dialog = box:GetParent():GetParent()
-    if not accept(dialog) then dialog:Hide() end
-  end,
-}
-function C.AskPlan()
-  if C.Outdated() then return ns.Say("Prices are too old for a new plan. Go to the Auction House first.") end
-  StaticPopup_Show("NEXTGOLD_PLAN")
-end
-
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
 local function advise(plan, opps, env, try)
   if ns.char.plan ~= plan then return end
