@@ -9,6 +9,7 @@ do
   G.start() local R = G.ns.Room
   G.stack, G.slots = 20, 3 eq(R(1), 40, "two slots, one stays empty") eq(R(1, true), 60, "for a craft all three") G.bag[1] = 25 eq(R(1), 55, "and a started stack") G.slots = 0 eq(R(1), 15, "only that") G.bag[1] = 40 eq(R(1), 0, "full") G.family[1] = 32 eq(R(1), 700, "herb bags take herbs") G.family[1] = 8 eq(R(1), 0, "and nothing else")
   C_Item.GetItemMaxStackSizeByID = function() end eq(R(1), math.huge, "not loaded: no false alarm")
+  G.start() G.stack = 20 eq(G.ns.Most(1), math.floor(30 * G.ns.Planner.MAX_SHARE) * 20, "a share of all slots, also the full ones")
   C = G.start() G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } plan() G.stack, G.slots = 20, 3
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end
@@ -35,6 +36,9 @@ do
 end
 
 do -- vendor goods that do not all fit: fill the bags, then go to the Auction House once
+  G.start() local short = G.ns.Shortages
+  local function buys(unit) G.ns.Shortages = function() return { { id = 1, qty = 1, unit = unit, limit = 50, source = "ah" } } end return #select(2, G.ns.ToBuy()) end
+  eq(buys(50), 1, "bought at our limit") eq(buys(51), 0, "not above it") G.ns.Shortages = short
   S.two() G.fire("MERCHANT_CLOSED") S.find(5).toPost, G.bag[5], G.bag[1] = 20, 20, 1000
   G.stack, G.slots = 100, 2 has(text(), "from Trader Bob", "room for one of two: fills the bags first")
   G.slots = 1 eq(text(), "Go to the Auction House to post", "no trip to top up a started stack")

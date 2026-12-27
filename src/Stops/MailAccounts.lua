@@ -5,17 +5,24 @@ local M = ns.Mail
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
--- Money still to come, in copper: in the mailbox, and from auctions if all of them sell. As last seen, plus the sales
--- that were paid out since.
+-- Money still to come, in copper: in the mailbox, from auctions if all of them sell, and from those that sold but whose
+-- money is not in the mail yet. As last seen, plus the sales that were paid out since.
+-- The last: { copper, { name, qty, copper }... }, one for each product, the first to come first.
 function M.Coming()
   local seen, now, auctions = ns.char.cash or { copper = 0, at = 0 }, time(), 0
-  local mailbox = seen.copper
+  local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
   for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
-  for _, k in ipairs(ns.char.sold) do
+  local sold = { unpack(ns.char.sold) }
+  table.sort(sold, function(a, b) return a.due < b.due end)
+  for _, k in ipairs(sold) do
     local net = ns.Planner.Net(k.unit * k.left)
-    if k.due > now then auctions = auctions + net elseif k.due > seen.at then mailbox = mailbox + net end
+    if k.due > now and k.left > 0 then
+      local s = byName[k.name]
+      if not s then s = { name = k.name, qty = 0, copper = 0 } byName[k.name], sales[#sales + 1] = s, s end
+      s.qty, s.copper, sales.copper = s.qty + k.left, s.copper + net, sales.copper + net
+    elseif k.due > seen.at then mailbox = mailbox + net end
   end
-  return mailbox, auctions
+  return mailbox, auctions, sales
 end
 
 -- Adds to Earned, and to what the log shows of this product under Status. profit: nil when unknown.

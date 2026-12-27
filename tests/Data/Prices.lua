@@ -12,4 +12,15 @@ do
   G.rules, OneButtonGoldCharDB = {}, nil G.login() source = G.ns.Sources
   eq((source.Sales("Item5")), 0, "not sold there") eq(source.ScanAge(), nil, "nor scanned") source.AddSales("Item5", 3, 0, 100)
   G.rules = { PvPRuleset = true } G.login() eq((G.ns.Sources.Sales("Item5")), 10, "kept apart")
+  for name, rules in pairs({ PvE = {}, PvP = { "PvP" }, RP = { "RP" }, RPPvP = { "PvP", "RP" }, HC = { "Hardcore" } }) do
+    G.rules = {} for _, rule in ipairs(rules) do G.rules[rule .. "Ruleset"] = true end
+    G.login() eq(G.ns.market, name .. " Horde", "the market of these realms")
+  end
+end
+
+-- What a check found since the scan counts when it is lower, never when it is higher.
+do
+  flip() local source = G.ns.Sources local scanned = source.Price(5).now
+  source.live[5] = { price = scanned - 1 } eq(source.Price(5).now, scanned - 1, "fell since the scan")
+  source.live[5] = { price = scanned + 1 } eq(source.Price(5).now, scanned, "rose since the scan")
 end

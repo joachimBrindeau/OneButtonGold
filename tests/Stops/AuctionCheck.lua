@@ -31,6 +31,8 @@ do
     start() G.market[3] = { { 371, 500 } } answer(3) text() eq(left(), 5, "kept")
     start() G.market[3] = { { 370, 500 } } answer(3) text() eq(left(), 0, "dropped")
     start() C.Lines()[1].spend = 0 G.market[3] = { { 370, 500 } } answer(3) text() eq(left(), 5, "kept when its materials are paid")
+    start() G.market[3] = { { 800, 500 } } answer(3) text() eq(C.Lines()[1].price, 800, "counts on the lower price")
+    start() G.market[3] = { { 950, 500 } } answer(3) text() eq(C.Lines()[1].price, 900, "but never on a higher one")
   end
   do -- the last material is short: shrunk before the first is bought
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
