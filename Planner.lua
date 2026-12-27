@@ -106,7 +106,7 @@ local function room(c, share, env) return share - env.have(c.o.output) * c.cost 
 
 -- Take the materials of n runs out of stock, making what is cheaper to make. Stock: owned, supply and casts left,
 -- and where each material comes from: one source in the whole plan, so that it has one price.
--- Returns the gold to pay now and at usual prices. When given parts, records what must be made.
+-- Returns the gold to pay now and at usual prices. Adds what must be made to parts.
 -- When something runs out: nil, and the key of the recipe that needed it, if any.
 local function take(units, n, stock, parts)
   local cost, safe = 0, 0
@@ -124,7 +124,7 @@ local function take(units, n, stock, parts)
       if not c then return nil, s or r.key end
       cost, safe = cost + c, safe + s
       stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
-      if parts then parts[#parts + 1] = { u = u, runs = runs } end
+      parts[#parts + 1] = { u = u, runs = runs }
     elseif need > 0 then
       local supply = stock.supply[u.id] or u.supply
       if need > supply or (stock.from[u.id] or "buy") ~= "buy" then return end
@@ -156,7 +156,7 @@ local function try(c, n, stock, gold, env)
   local cost, profit = c.cost * n, c.profit * n
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
-    cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) })
+    cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) }, {})
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
     profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
   end
@@ -269,12 +269,8 @@ end
 
 -- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.
 function P.Plan(opps, env, budget)
+  env = setmetatable({ wage = wage(bestPlan(opps, env, budget), env) }, { __index = env })
   local best = bestPlan(opps, env, budget)
-  local rate = wage(best, env)
-  if rate and rate ~= env.wage then
-    env = setmetatable({ wage = rate }, { __index = env })
-    best = bestPlan(opps, env, budget)
-  end
   for percent = P.LISTED * 100 + 1, P.MAX_LISTED * 100 do
     if best.spend >= budget * P.FILLED then break end
     local more = bestPlan(opps, setmetatable({ listed = percent / 100 }, { __index = env }), budget)
@@ -354,9 +350,9 @@ function P.Shortages(lines, have)
     local l = lines[index]
     local n = l.part and need[l.output]
     if n then n.qty = n.qty - l.left * l.yield end
+    local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
+    f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
     if l.kind == "craft" and l.left > 0 then
-      local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
-      f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
       for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end
     end
   end
