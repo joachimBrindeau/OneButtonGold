@@ -106,6 +106,15 @@ function A.RepriceStep()
 end
 
 ns.On("AUCTION_CANCELED", function(auctionID) cancelled(auctionID) ns.Refresh() end)
+function A.CollectedCancel(id, qty)
+  if ns.char.returning[id] then return end -- the mail may belong to a cancel already counted
+  local match -- mail has no auction ID, so require a unique match that the owned count no longer shows
+  for auctionID, c in pairs(cancelling) do
+    if c.id == id and (match or not c.gone or c.qty ~= qty) then return end
+    if c.id == id then match = auctionID end
+  end
+  if match then cancelling[match] = nil end
+end
 ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
   for _, c in pairs(cancelling) do c.sent = nil end -- no auction ID: stop waiting without discarding a real cancel
 end)

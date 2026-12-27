@@ -109,3 +109,39 @@ local button = OneButtonGoldFrame.go
 button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
 G.clock = G.clock + G.ns.ANSWER G.second()
 eq(button.enabled, true, "the window moves on when a cancellation gets no answer")
+
+-- A complete snapshot can omit a cancelled auction before its event arrives.
+for _, order in ipairs({ "after closing mail", "while mail is open", "before mail arrives", "no mailbox visit", "two pending", "partial collection" }) do
+  undercut({ { 1000, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+  end)
+  local db = OneButtonGoldCharDB
+  db.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  G.unanswered = true G.ns.Auction.Recount() G.second()
+  local asked = G.asked
+  G.clock = G.clock + G.ns.ANSWER - 1
+  C_AuctionHouse.CancelAuction(70)
+  if order == "two pending" then C_AuctionHouse.CancelAuction(72) end
+  G.clock = G.clock + 1 G.second() eq(G.asked, asked + 1, "retried with the cancel in flight")
+  G.unanswered = nil
+  table.remove(G.owned, 1) G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  G.clock = G.clock + G.ns.ANSWER G.fire("AUCTION_HOUSE_CLOSED")
+  local collected = order == "after closing mail" or order == "while mail is open"
+  if order ~= "no mailbox visit" then
+    local delivered = collected or order == "two pending" or order == "partial collection"
+    G.inbox = delivered and { { kind = "cancelled", id = 5, n = 40 } } or {}
+    if order == "partial collection" then G.inbox[1].stacks = 2 end
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    if order == "partial collection" then
+      G.inbox[1].n, G.inbox[1].stacks = 20, 1
+      G.add(5, 20)
+    else G.deliver() end
+    if order ~= "while mail is open" then G.fire("MAIL_CLOSED") end
+  end
+  G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_CANCELED", 70)
+  eq(db.listed[5], 60, order .. ": sibling still listed")
+  eq(db.returning[5], not collected and 40 or nil, order .. ": cancel counted exactly once")
+  if order == "before mail arrives" then
+    C.MakePlan() eq(S.find(5), nil, "the next plan does not buy replacements for these 40")
+  end
+end

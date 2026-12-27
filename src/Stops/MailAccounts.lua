@@ -103,6 +103,7 @@ function M.Paid(m)
 end
 
 function M.Returned(m, count)
+  if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(m.kind == "cancelled" and "returning" or "expired", m.id, -count) -- in the bags now
   local n, cost = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
