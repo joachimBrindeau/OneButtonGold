@@ -53,7 +53,7 @@ local function unposted()
     kept[#kept + 1], by[l.output] = l, l
   end
   for _, l in ipairs(ns.Lines()) do keep(l) end
-  for _, l in ipairs(ns.char.plan and ns.char.plan.skipped or {}) do -- some may be sold by hand since
+  for _, l in ipairs(ns.Skipped()) do -- some may be sold by hand since
     local other = by[l.output]
     P.Recheck(l, math.max(0, ns.AtHand(l.output) - (other and other.toPost or 0)))
     keep(l)

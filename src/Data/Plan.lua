@@ -7,6 +7,8 @@ ns.ANSWER = 10 -- seconds a purchase or a post gets to be answered
 -- about: one short line on what happens and why, shown in the tooltip of the button.
 function ns.Step(phase, text, run, about) return { phase = phase, text = text, run = run, about = about } end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- Lines with goods to post that the player skipped this time. They come back with the next plan.
+function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
 -- The line that sells an item. Not the one that makes it as a part: parts are never posted.
 function ns.Line(id)
   for n, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l, n end end
@@ -27,7 +29,7 @@ ns.LOSS = "Would lose %s each"
 function ns.ToPost(id)
   local line = ns.Line(id)
   local n = line and line.toPost or 0
-  for _, l in ipairs(ns.char.plan and ns.char.plan.skipped or {}) do if l.output == id then n = n + l.toPost end end
+  for _, l in ipairs(ns.Skipped()) do if l.output == id then n = n + l.toPost end end
   return n
 end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.

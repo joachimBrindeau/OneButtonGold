@@ -15,6 +15,11 @@ function A.DropQuote(expired)
 end
 function A.ForgetPurchase() purchase, unanswered = nil, 0 end
 
+-- What to say when the gold does not pay for these goods. Nil when it does.
+local function tooDear(goods, total)
+  return total > GetMoney() and ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total)) or nil
+end
+
 -- The purchase in progress, if any.
 function A.PurchaseStep()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
@@ -29,7 +34,8 @@ function A.PurchaseStep()
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
   if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
-  if purchase.total > GetMoney() then return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(purchase.total)) end
+  local poor = tooDear(goods, purchase.total)
+  if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
     function()
       ns.Pay(purchase.id, purchase.total / purchase.qty)
@@ -67,12 +73,12 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
 end)
 
 function A.OrderStep(id, qty, total, limit)
-  local affordable = total <= GetMoney()
+  local goods = ns.Goods(qty, id)
+  local poor = tooDear(goods, total)
+  if poor then return poor end
   -- A late answer could be taken for this price.
-  if affordable and unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
-  local goods = ns.Goods(qty, id) .. ", " .. ns.Money(total)
-  if not affordable then return ns.Step("ah", "Not enough gold for " .. goods) end
-  return ns.Step("ah", "Buy " .. goods, function()
+  if unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
+  return ns.Step("ah", "Buy " .. goods .. ", " .. ns.Money(total), function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
     A.live, purchase = nil, { id = id, qty = qty, limit = limit * qty, sent = time() }
   end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
