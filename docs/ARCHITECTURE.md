@@ -139,8 +139,6 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then undercut auctions, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
-- `AuctionBuy.lua`: one click asks for the final price, and pays by itself when that is within the limit and no other quote is unanswered. When the game
-  refuses to pay without a click, nothing counts as paid and the button asks to confirm, until the next /reload.
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
@@ -197,7 +195,8 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 - Smart means one general rule that replaces several cases, and a good default instead of a setting.
 - Least code: extend or delete before adding. There is no limit of lines, but `luacheck` limits their length.
   Never save code by cutting safety, tests or clarity.
-- Real gold is at stake. Never weaken a price limit, the check of the final price before paying, or the "never below cost" floor.
+- Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
+  The second click cannot go: tried in the real game, it ignores a payment without a click of its own and reports nothing (#13).
 - Every bug fix comes with a test that fails without it.
 - An improvement changes a decision, can be tested, and adds no setting. Replay a new pricing rule on recorded scans first,
   with early and late days compared separately.

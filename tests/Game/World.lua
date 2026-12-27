@@ -7,7 +7,6 @@ return function()
   G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0
   G.owned, G.asked, G.partial = {}, 0, false -- our auctions: { item, quantity, sold = true }, requests for them, true while the list is incomplete
   G.stack = 200 -- how many fit in one slot
-  G.refuses = false -- true: the game refuses the next payment, as it had no click
   G.quote = nil -- what the last purchase asked for: { id, quantity }
   G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation

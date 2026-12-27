@@ -25,7 +25,7 @@ has(text(), "Buy 200 Item1, 20000c") C.Run()
 has(text(), "Getting final price") G.fire("COMMODITY_PRICE_UPDATED", 200, 40000)
 eq(G.cancelled, 1, "a price jump cancels the purchase") eq(#G.inbox, 0, "nothing was bought")
 text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000)
-has(text(), "Buying 200 Item1") C.Run() C.Run() eq(#G.inbox, 1, "paid once, by itself")
+has(text(), "Confirm 200 Item1") C.Run() C.Run() eq(#G.inbox, 1, "a double click confirms once")
 G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
 has(text(), "mailbox")
 

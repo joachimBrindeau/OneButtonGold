@@ -61,7 +61,6 @@ return function()
     CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,
     ConfirmCommoditiesPurchase = function(id, n)
       assert(G.quote[1] == id and G.quote[2] == n, "only what was quoted can be confirmed")
-      if G.refuses then G.refuses = false return G.fire("ADDON_ACTION_BLOCKED", "OneButtonGold", "UNKNOWN()") end -- needs a click
       G.confirmed = G.confirmed + 1 G.inbox[#G.inbox + 1] = { kind = "buyer", id = id, n = n }
     end,
     GetAvailablePostCount = function(l) return math.min(G.bag[l.id], G.available or math.huge) end, GetItemCommodityStatus = function(l) return G.items[l.id] and 1 or 2 end,
