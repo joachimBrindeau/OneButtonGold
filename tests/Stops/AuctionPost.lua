@@ -78,9 +78,12 @@ eq(line().held ~= nil, true, "held") eq(#G.posted, 0, "never below cost")
 
 bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
 C = bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
+G.add(5, -1) -- the player destroys one of the remaining goods, not another auction
+eq(OneButtonGoldCharDB.listed[5], 40, "a later bag loss is not a new auction")
 C = bought() G.available = 0 arrive(5) eq(C.NextStep().run, nil, "nothing can be posted")
 C = bought() G.bag[5] = 130 G.asks = true arrive(5) has(text(), "Post 100 Item5") -- 30 are the player's own
 C.Run() G.add(5, -130) eq(line().toPost, 0, "never negative")
+eq(OneButtonGoldCharDB.listed[5], 100, "a combined bag update never credits more than we posted")
 
 C = two() G.fire("MERCHANT_CLOSED") -- one product at a time
 find(3).toPost, G.bag[3], find(5).toPost, G.bag[5] = 10, 10, 20, 20 G.market[5] = { { 10, 500 } }

@@ -5,11 +5,12 @@ local text, line, arrive, bought = S.text, S.line, S.arrive, S.bought
 local C
 
 -- We sell 100 Item5 that cost 50c each at 1000c, deposit 1c each. Then we come back to this market.
-local function undercut(market, change)
+local function undercut(market, change, window)
   C = bought() arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
+  if window then C = G.login(true) end
   G.withdrawn = nil
   G.market[5], G.scan["5"] = market, market[1][1]
-  G.owned = { { 5, 100, total = 1000, auction = 70 } }
+  G.owned = { { 5, 100, total = 1000, auction = 70 }, { 3, 1, total = 100, auction = 71 } }
   if change then change() end
   OneButtonGoldCharDB.plan.lines, G.searches = {}, {}
   G.fire("AUCTION_HOUSE_SHOW") C.arrived = nil G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
@@ -22,6 +23,8 @@ has(undercut({ { 800, 50 }, { 1000, 100, 100 } }), "Cancel 100 Item5 to repost a
 has(C.NextStep().about, "you ask 1000c") eq(G.withdrawn, nil, "only on a click")
 C.Run() eq(G.withdrawn, 70, "our auction") has(text(), "Cancelling 100 Item5")
 G.withdrawn = nil C.Run() eq(G.withdrawn, nil, "one click, one cancel")
+G.fire("AUCTION_CANCELED", 71) eq(OneButtonGoldCharDB.returning[5], nil, "a different auction does not answer our cancel")
+has(text(), "Cancelling 100 Item5")
 G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its way back") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale: counted once")
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
@@ -45,6 +48,10 @@ eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item
 
 kept("nobody is cheaper", { { 1000, 50 } }) eq(#G.searches, 0, "the scan already tells: no lookup")
 kept("someone bid on it", { { 800, 50 } }, function() G.owned[1].bidder = "Someone" end)
+undercut({ { 800, 50 } })
+-- A bid came in after the last owned-auction snapshot, and Blizzard now quotes a cancellation fee.
+C_AuctionHouse.GetCancelCost = function(id) return id == 70 and 5000 or 0 end
+C.Run() eq(G.withdrawn, nil, "a stale bidder snapshot does not let us pay a cancellation fee")
 kept("the same price: bulk goods sell newest first", { { 1000, 50 }, { 1000, 100, 100 } })
 kept("a few cheap ones sell out soon", { { 800, 4 }, { 1000, 500 } })
 kept("below our cost", { { 40, 50 } })
@@ -61,3 +68,8 @@ do -- cancelled goods are only forgotten once the whole inbox was seen without t
   end
   eq(left(0, false), 100, "closed before the mail was there") eq(left(3, true), 100, "hidden by other mail") eq(left(0, true), nil, "not in the mailbox")
 end
+undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
+local button = OneButtonGoldFrame.go
+button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
+G.clock = G.clock + G.ns.ANSWER G.second()
+eq(button.enabled, true, "the window moves on when a cancellation gets no answer")
