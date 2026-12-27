@@ -41,6 +41,7 @@ line().toPost, G.bag[5], G.gold = 3, 3, 49 has(text(), "Auction House to post") 
 C = flip() -- goods that leave the bags are not a purchase
 C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
 G.add(5, 4) eq(line().toPost, 100, "getting them back changes nothing")
+G.add(5, 3) eq(line().toPost, 100, "later bag additions are not part of the finished merchant purchase")
 
 C = G.start() -- one item both resold and used for crafting
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } }

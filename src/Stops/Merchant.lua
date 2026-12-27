@@ -34,6 +34,7 @@ local function buy(slot, id, want, unit, resale, red)
   local stack = { id = id, qty = want, due = want, at = time(), red = red }
   buying = stack
   ns.Watch(id, function(change)
+    if buying ~= stack then return end
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
