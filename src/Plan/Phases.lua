@@ -77,6 +77,7 @@ function C.Phases()
     { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
+    { key = "left", label = "Left over", items = ns.LeftOver() },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth learning", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },

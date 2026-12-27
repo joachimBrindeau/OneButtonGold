@@ -74,6 +74,7 @@ local function make(job)
     have = cached(function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) end),
     free = cached(ns.Incoming), vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end,
+    unused = {},
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
     seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
@@ -96,6 +97,7 @@ local function make(job)
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), budget
+  plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
@@ -132,10 +134,10 @@ function C.Reset()
   ns.Refresh()
 end
 
--- Asks first when paid materials would be left without their plan.
+-- Asks first while the player has paid materials.
 function C.AskReset()
-  if not C.InUse() then return C.Reset() end
-  StaticPopup_ShowGenericConfirmation("You already paid for materials of this plan. Drop it?", C.Reset)
+  if not ns.LeftOver({})[1] then return C.Reset() end
+  StaticPopup_ShowGenericConfirmation("You still have materials you paid for. Drop the plan?", C.Reset)
 end
 
 function C.Skip(line, forever)

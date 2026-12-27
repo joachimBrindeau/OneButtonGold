@@ -21,6 +21,7 @@ local function needs(lines)
   end
   return need, order
 end
+P.Needs = needs
 
 -- How often to make each part follows from what still needs it, so it shrinks with the goods it is for.
 function P.Parts(lines, have)

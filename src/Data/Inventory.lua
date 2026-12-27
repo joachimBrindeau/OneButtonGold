@@ -115,6 +115,19 @@ function ns.AtWork()
   return total
 end
 
+-- Paid materials that these lines do not use, by default those of the plan, and why. Goods to post are not materials.
+function ns.LeftOver(lines)
+  local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
+  local unused = ns.char.plan and ns.char.plan.unused or {}
+  for id in pairs(ns.char.paid) do
+    local line = ns.Line(id)
+    local qty = ns.Bags(id) + ns.Bank(id) + mailed(id) - (line and line.toPost or 0) - (need[id] and need[id].qty or 0)
+    if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+  end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
+
 local watch -- bag count we expect to change: { id, count, fn }
 
 function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end

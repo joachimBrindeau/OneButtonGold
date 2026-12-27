@@ -161,7 +161,13 @@ local function try(c, n, stock, gold, env)
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
   if spend == 0 then
-    if income < paid then return end -- paused: these goods could not be posted at what they cost
+    local waits = income < paid -- paused: these goods could not be posted at what they cost
+    if env.unused and (waits or income <= worth) then
+      for u in pairs(after.used) do
+        env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
+      end
+    end
+    if waits then return end
     cost = paid
   elseif not c.pays then return
   elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
@@ -220,6 +226,7 @@ end
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional
+--       unused: gets { [material] = why a craft we have all materials for was left out }. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
 --       pause() -> called often, as a plan can take longer than a frame. Optional

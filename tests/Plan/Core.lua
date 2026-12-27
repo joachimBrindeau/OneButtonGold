@@ -80,10 +80,12 @@ do
   OneButtonGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
   -- Paid materials are of no use without their plan, so then a click asks first.
-  C.MakePlan() OneButtonGoldCharDB.plan.bought = true local plan = OneButtonGoldCharDB.plan
+  C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 local plan = OneButtonGoldCharDB.plan
+  eq(phase("left"), nil, "the plan uses them")
   click() eq(OneButtonGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
   G.confirm() eq(OneButtonGoldCharDB.plan ~= plan, true, "dropped once confirmed")
-  G.confirm = nil C.MakePlan() OneButtonGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.confirm, nil, "all made: nothing to ask")
+  eq(phase("left")[1].id, 1, "then listed as left over") eq(phase("left")[1].qty, 10, "all of them") eq(phase("left")[1].why, "Not in this plan", "and why")
+  G.confirm = nil C.MakePlan() G.bag[1] = 0 click() eq(G.confirm, nil, "all used: nothing to ask")
 end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
