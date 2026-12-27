@@ -63,7 +63,7 @@ A module may read another module's table only inside functions, never while load
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
-- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`, a recipe at a time over several frames (`ns.Sliced`). `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -104,6 +104,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 
 ## Core.lua, Guide.lua, Steps.lua: `ns.Core`, the plan and the next step
 Used by `Window.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
+`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
+The current plan stays until the new one is done, and `Planning()` is true meanwhile. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.

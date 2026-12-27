@@ -26,7 +26,7 @@ local function whyEmpty(opps, price)
 end
 
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
-local tries = 0 -- how often the plan being made has waited
+local making -- the plan being made, while it is
 local waiting -- a plan was asked for during a scan: it is made when the scan is done
 local progress -- of a scan by Auctionator, in percent
 local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
@@ -134,20 +134,16 @@ function C.AskPlan()
   StaticPopup_Show("NEXTGOLD_PLAN")
 end
 
--- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
-local function advise(plan, opps, env, try)
-  if ns.char.plan ~= plan then return end
-  ns.Sources.loading = false
-  local lessons = ns.Sources.Learnable()
-  if ns.Sources.loading and try < TRIES then
-    return C_Timer.After(RETRY, function() advise(plan, opps, env, try + 1) end)
+-- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
+local function loaded(job, look)
+  while true do
+    ns.Sources.loading, ns.Time.busy = false, false -- the window asks too, between two frames
+    local found = look()
+    local again = ns.Sources.loading or ns.Time.busy
+    if not again or job.tries == 0 then return found, again end
+    job.tries = job.tries - 1
+    coroutine.yield(RETRY)
   end
-  local budget, learn = C.Budget(), nil
-  ns.Sliced(function() learn = P.Learn(opps, lessons, env, budget, plan) end, function(ok, why)
-    if not ok then error(why) end
-    if ns.char.plan == plan then ns.char.learn = learn end
-    ns.Refresh()
-  end)
 end
 
 -- Goods made earlier but not posted yet: they stay when the plan goes.
@@ -166,45 +162,32 @@ end
 local function cached(read)
   local known = {}
   return function(id)
-    if known[id] == nil then known[id] = read(id) or false end
-    return known[id] or nil
+    known[id] = known[id] or { read(id) }
+    return unpack(known[id], 1, 4)
   end
 end
 
-function C.Planning() return tries > 0 end
-function C.MakePlan()
-  waiting = C.Scanning()
-  if waiting or ns.Sources.UnreadProfession() then
-    tries = 0
-    return ns.Refresh()
-  end
-  local opps, price = ns.Sources.Opportunities(), cached(ns.Sources.Price)
-  local trip = cached(ns.Time.Trip)
-  ns.Time.busy = false
-  for _, o in ipairs(opps) do
-    for _, i in ipairs(o.inputs) do if ns.Sources.VendorPrice(i[1]) then trip(i[1]) end end
-  end
-  if (ns.Sources.loading or ns.Time.busy) and tries < TRIES then
-    tries = tries + 1
-    local try = tries
-    C_Timer.After(RETRY, function() if tries == try then C.MakePlan() end end)
-    return ns.Refresh()
-  end
-  tries = 0
+function C.Planning() return making ~= nil end
+-- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
+local function make(job)
+  local opps, loading = loaded(job, ns.Sources.Opportunities)
+  local price = cached(ns.Sources.Price)
+  local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local env = {
-    recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
-    have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
+    recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
+    have = cached(function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end), free = cached(ns.Incoming), vendor = cached(ns.Sources.VendorPrice),
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
-    seconds = ns.Sources.CastTime, most = ns.Most, pause = coroutine.yield,
+    seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
   local plan = P.Plan(opps, env, C.Budget())
+  if making ~= job then return end
+  making = nil
   if ns.Sources.changed then
-    ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.")
-    return ns.Refresh()
+    return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.")
   end
   local paid = ns.char.paid
   for id in pairs(paid) do
@@ -221,11 +204,25 @@ function C.MakePlan()
   end
   ns.Auction.Reset()
   if #plan.lines == 0 then
-    plan.why = ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
+    plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price)
   end
   if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
-  advise(plan, opps, env, 0)
+  ns.Refresh()
+  -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
+  job.tries = TRIES
+  local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
+  if ns.char.plan == plan then ns.char.learn = learn end
+end
+function C.MakePlan()
+  waiting = C.Scanning()
+  local job = not waiting and not ns.Sources.UnreadProfession() and { tries = TRIES } or nil
+  making = job
+  ns.Sliced(function() if job then make(job) end end, function(ok, why)
+    if making == job then making = nil end
+    ns.Refresh()
+    if not ok then error(why) end
+  end)
   ns.Refresh()
 end
 
@@ -245,7 +242,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function() waiting, progress, arrived = nil, nil, 
 
 -- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
 function C.Reset()
-  waiting, tries = nil, 0
+  waiting, making = nil, nil
   ns.char.plan, ns.char.learn = { lines = unposted(), spend = 0, profit = 0 }, nil
   ns.Auction.Reset()
   ns.Refresh()
