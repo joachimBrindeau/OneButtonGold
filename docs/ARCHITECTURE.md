@@ -167,7 +167,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 
 ## `ns.Core`: the plan and the next step
 Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
-`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
+`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`): only the first plan, and the one after a reset, need a click. A purchase in this visit keeps the plan, one from an earlier visit does not. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
