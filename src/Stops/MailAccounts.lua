@@ -92,13 +92,17 @@ function M.Returned(m, count)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
+  local unit = n > 0 and cost / n
   local l = ns.Line(m.id)
-  if l then return ns.Planner.Returned(l, count) end
-  if n == 0 then return end
+  if l then
+    if unit then ns.Planner.Paid(l, unit) end
+    return ns.Planner.Returned(l, count)
+  end
+  if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
   local seen = ns.Sources.Price(m.id)
-  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = cost / n })
-  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, cost / n, { price = usual, usual = usual })
+  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
+  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit, { price = usual, usual = usual })
   ns.Planner.Retire(l, n)
   ns.char.plan = ns.char.plan or { lines = {}, spend = 0, profit = 0 }
   table.insert(ns.char.plan.lines, l)
