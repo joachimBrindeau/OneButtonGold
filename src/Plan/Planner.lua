@@ -133,9 +133,6 @@ local function candidate(o, env)
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
--- What is left of one product's budget share after the goods we still have to sell, at today's cost.
-local function room(c, share, env) return share - env.have(c.o.output) * c.cost / c.o.yield end
-
 -- False when a recipe on cooldown has fewer casts left than this.
 local function reserveCasts(casts, recipe, runs)
   local left = casts[recipe.key] or recipe.stock or huge
@@ -180,7 +177,6 @@ end
 
 -- The time n runs take, and what time costs. Only used to choose: plans show real gold.
 local function crafting(o, n, env) return o.recipe and env.seconds(o.recipe) * n or 0 end
-local function effort(seconds, env) return seconds * (env.wage or 0) end
 
 local function over(t) return setmetatable({}, { __index = t }) end
 local nothing = { __index = function() return 0 end }
@@ -213,7 +209,7 @@ local function try(c, n, stock, gold, env)
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
   env.errand(after.todo, "post", c.o.output)
   for what, s in pairs(after.todo) do if not stock.todo[what] then seconds = seconds + s end end -- only what this product adds
-  local value = profit - effort(seconds, env) -- what is left once our time is paid
+  local value = profit - seconds * (env.wage or 0) -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds }
 end
@@ -225,7 +221,8 @@ local function fitBest(o, env, stock, left, share, swap)
   local best
   while true do
     local c = candidate(o, known)
-    local gold, short = c and min(left, room(c, share, env)), nil
+    -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
+    local gold, short = c and min(left, share - env.have(o.output) * c.cost / o.yield), nil
     for n = c and c.runs or 0, 1, -1 do
       local fit, by = try(c, n, stock, gold, env)
       if fit then
@@ -351,9 +348,9 @@ function P.Learn(opps, lessons, env, budget, plan)
   return out
 end
 
--- What the lines still need of each material, in the order they need it.
 local function pendingInputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
 
+-- What the lines still need of each material, in the order they need it.
 local function needs(lines)
   local need, order = {}, {}
   for _, l in ipairs(lines) do
