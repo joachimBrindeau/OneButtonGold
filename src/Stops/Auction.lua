@@ -1,4 +1,4 @@
--- The Auction House, last part: when it opens and closes, and which of the other parts has the next step.
+-- Coordinates the Auction House visit.
 local _, ns = ...
 local A = ns.Auction
 
@@ -19,12 +19,10 @@ local function forget()
   A.ForgetPurchase()
 end
 
--- The neutral Auction House takes a bigger cut and has its own prices. There ns.at.ah stays unset, so we do nothing.
-local function neutral() return UnitExists("npc") and UnitFactionGroup("npc") ~= UnitFactionGroup("player") end
-
 ns.On("AUCTION_HOUSE_SHOW", function()
   forget()
-  if neutral() then
+  -- The neutral Auction House takes a bigger cut and has its own prices. Keep ns.at.ah unset there.
+  if UnitExists("npc") and UnitFactionGroup("npc") ~= UnitFactionGroup("player") then
     return ns.Say("I do not buy or post at the neutral Auction House. Do not scan here: Auctionator would mix its prices with your faction's.")
   end
   A.Reset()

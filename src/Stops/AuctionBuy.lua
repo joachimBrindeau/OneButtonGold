@@ -128,7 +128,7 @@ local function progress(id, about)
   for _ in pairs(checked) do done = done + 1 end
   for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then total = total + 1 end end
   for _, s in ipairs(shortages()) do if not checked[s.id] then total = total + 1 end end
-  return ns.Step("ah", ("Checking %s (%d of %d)..."):format(ns.Name(id), done + 1, done + total), nil, about)
+  return A.CheckingStep("ah", id, about, (" (%d of %d)"):format(done + 1, done + total))
 end
 
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?

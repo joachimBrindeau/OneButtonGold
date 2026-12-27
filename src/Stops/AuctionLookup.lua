@@ -1,4 +1,4 @@
--- The Auction House, first part: what others ask for an item now, and the price that follows from it.
+-- Looks up current Auction House listings.
 local _, ns = ...
 local A = {}
 ns.Auction = A -- shared by the Auction files
@@ -33,8 +33,8 @@ function A.Settled(ready)
   return true
 end
 
-function A.CheckingStep(phase, id, about)
-  return ns.Step(phase, "Checking " .. ns.Name(id) .. "...", nil, about)
+function A.CheckingStep(phase, id, about, progress)
+  return ns.Step(phase, "Checking " .. ns.Name(id) .. (progress or "") .. "...", nil, about)
 end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
