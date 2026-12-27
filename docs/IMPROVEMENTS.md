@@ -56,7 +56,7 @@ Built and tested in simulation only.
 | 113 | The plan line shows how much of your amount it uses, and its tooltip says why it can be less | Forcing the whole amount into the plan | done. Each product is held to about 2% of what is listed until own sales prove demand. Replay with 10g, his recipes and empty bags: 5.17g spent, +4.21g. At 4% it would be 9.45g and +7.28g, at 10% 9.99g and +9.83g, if all of it sold, which nothing proves yet |
 | 114 | Gear is looked up with the search that Blizzard's sell window uses | The search for other goods | done. On 26 December "I could not check the price" came up three times in his game: once for Murloc Scale Breastplate, which is gear, and twice for Enchanted Lute, which may not be. The cause for the lute is not established. Not seen in the game yet |
 | 115 | One line above the main button says what it does and why: "Does it still sell for enough?", "Cheapest now: 5s. You earn 1s each", "90c each now, your limit is 1s" | Only an item name | done |
-| 116 | What the price check changes is listed in the window under "Changed by the price check", with the reason | Only in the chat | done |
+| 116 | What the price check changes is listed in the window under "Changed since planning", with the reason | Only in the chat | done |
 | 117 | A check starts as soon as the game accepts the next request, and an empty answer is asked once more | Looking again once a second, and trusting an empty answer | done |
 | 118 | A red barred circle drops the plan. Goods ready to post stay, and prices already paid are remembered | Only replacing it | done, one click |
 | 119 | The plan line is short: "Spend 4g 1s, expect +3g". The amount you invest is in its tooltip | All in one line | done, changes 113 |
@@ -70,6 +70,7 @@ Built and tested in simulation only.
 | 127 | The window lists only steps with something in them, so every step can be expanded. With nothing at all it says "Nothing to do yet" | He saw steps that expand to nothing. Empty lines tell nothing, and the main button already names the next step | done, please check |
 | 128 | Long functions split by job: the rows of the window, counting a craft, what goods cost without any stock. One waiting time for purchases and posts | Several jobs in one function, and the same number in two files | done, both test suites pass |
 | 129 | TomTom's arrow leads to the next stop too, named after the place. Next Gold only replaces and removes its own point | TomTom does not follow the game's map mark. Other navigation addons can, so they need no code here | done, please check with TomTom enabled |
+| 130 | What a vendor has sold out of leaves the plan when his window is open, with the reason. From afar the line above the button tells the stock we last saw. "Worth learning" offers no recipe from a vendor who had none left | The button stayed grey at the vendor: "Buy 1 Recipe: Great Rage Potion from Hagrus". The game tells the stock only while the window is open | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

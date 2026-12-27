@@ -102,6 +102,13 @@ function ns.Shortages(have)
   end
   return out
 end
+-- Something a check changed in the plan: in the list of the window, and in the chat.
+function ns.Changed(id, note, text)
+  local plan = ns.char.plan
+  plan.changes = plan.changes or {}
+  table.insert(plan.changes, { id = id, qty = 0, why = note })
+  ns.Say(ns.Name(id) .. text)
+end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)
   local n = (ns.char.mail[id] or 0) + qty

@@ -186,14 +186,6 @@ local function offer(s)
   return qty, total, limit
 end
 
--- Something the check changed in the plan: in the list of the window, and in the chat.
-local function changed(id, note, text)
-  local plan = ns.char.plan
-  plan.changes = plan.changes or {}
-  table.insert(plan.changes, { id = id, qty = 0, why = note })
-  ns.Say(ns.Name(id) .. text)
-end
-
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
   local note, why = "Too expensive", " is no longer cheap enough, so I shrank the plan."
@@ -203,7 +195,7 @@ local function shrink(s, qty)
   elseif qty > 0 then
     note, why = ("Only %d cheap enough"):format(qty), (": only %d are cheap enough, so I shrank the plan."):format(qty)
   end
-  changed(s.id, note, why)
+  ns.Changed(s.id, note, why)
   ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
 end
 
@@ -254,7 +246,7 @@ local function checkStep()
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
         l.left = 0
-        changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
+        ns.Changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
       else
         l.price = math.min(l.price, price) -- sells for less: its materials may cost less too
       end

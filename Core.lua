@@ -284,7 +284,9 @@ local function directions()
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.Nearest(id)
-    return go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
+    local step = go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
+    step.about = seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil
+    return step
   end
   for id, qty in pairs(ns.char.mail) do
     if not atMailbox and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
@@ -408,7 +410,7 @@ function C.Phases()
     { key = "collect", label = "Collect", items = mail },
     { key = "craft", label = "Craft", items = craft },
     { key = "post", label = "Post", items = post },
-    { key = "changes", label = "Changed by the price check", items = ns.char.plan and ns.char.plan.changes or {} },
+    { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth learning", items = lessons() },
     { key = "never", label = "Never suggested", items = refused() },
   }) do

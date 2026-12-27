@@ -53,10 +53,29 @@ local function buy(slot, id, want, unit, resale)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- a refused purchase brings no event
 end
 
+local function soldOutHere(id) return ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") end
+
+-- What this vendor has no more of leaves the plan, or the next step would lead here for ever.
+local function dropSoldOut()
+  for _, l in ipairs(ns.Lines()) do
+    if l.kind == "vendor" and l.left > 0 and soldOutHere(l.output) then
+      l.left = 0
+      ns.Changed(l.output, "Sold out", " is sold out here, so I took it off the plan.")
+    end
+  end
+  for _, s in ipairs(ns.Shortages()) do
+    if s.source == "vendor" and not s.tool and soldOutHere(s.id) then
+      ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
+      ns.Changed(s.id, "Sold out", " is sold out here, so I shrank the plan.")
+    end
+  end
+end
+
 function M.Step()
   if buying and time() - buying.at < ns.ANSWER then
     return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
   end
+  dropSoldOut()
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
   local best, first -- the bags may not hold everything

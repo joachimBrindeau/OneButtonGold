@@ -561,6 +561,13 @@ G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(NextGoldDB.vendor[id], nil, "not for
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "not after closing")
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out")
+-- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
+flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")
+G.goods[1].stock = 0 UnitName = function() return "Other Vendor" end G.goods, G.kept = {}, G.goods G.fire("MERCHANT_SHOW") text() eq(line().left, 1, "another vendor says nothing about it") G.fire("MERCHANT_CLOSED")
+UnitName = function() return "Trader Bob" end G.goods = G.kept G.fire("MERCHANT_SHOW") has(text(), "Make a plan") eq(line().left, 0, "off the plan")
+eq(phase("changes")[1].why, "Sold out", "listed with the reason") eq(said("Item5 is sold out here"), true, "and said") text() eq(#phase("changes"), 1, "once")
+materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = 0 } } G.fire("MERCHANT_SHOW") text()
+eq(phase("vendor"), nil, "a material that is sold out is not asked for") eq(line().left, 0, "nor what needs it") eq(#phase("changes"), 1, "with one reason")
 
 ---------------------------------------------------------------- vendor goods that arrive late
 flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 20 Item5...") eq(C.NextStep().run, nil, "no click")
@@ -1283,6 +1290,8 @@ do
   items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
   G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(NextGoldCharDB.lessons[90], nil, "forgotten") eq(NextGoldCharDB.recipes[90].output, 8, "and known")
   l = advise(function() NextGoldDB.vendor[50] = { price = 70 } end) eq(l.cost, 70, "the price we saw") eq(l.about, false, "is exact")
+  local function soldOut() NextGoldDB.vendor[50] = { price = 70, stock = 0 } end eq(advise(soldOut), nil, "not when the vendor sold out")
+  l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
   l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
   eq(advise(function() side = "A" end), nil, "not for sale")
   eq(advise(function() side = "A" G.scan["50"] = 499999 end), nil, "does not repay its cost")

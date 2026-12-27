@@ -21,9 +21,15 @@ function S.Price(id)
   return { now = now, low = low, median = median, days = #lows, listed = listed, single = ns.db.single[id] }
 end
 
+-- True when the vendor had none left the last time we looked. The game tells only while his window is open.
+function S.SoldOut(id)
+  local seen = ns.db.vendor[id]
+  return seen ~= nil and seen.stock == 0
+end
+
 function S.VendorPrice(id)
   local seen = ns.db.vendor[id]
-  if seen and seen.stock == 0 then return end -- sold out
+  if S.SoldOut(id) then return end
   if seen then return seen.price, seen.stock end
   return Auctionator.API.v1.GetVendorPriceByItemID(CALLER, id)
 end
@@ -245,7 +251,7 @@ end
 
 -- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item)
-  if #ns.Vendors(item) > 0 then
+  if #ns.Vendors(item) > 0 and not S.SoldOut(item) then
     -- Vendors ask four times what they pay, until we have seen the real price.
     local seen = S.VendorPrice(item)
     local cost = seen or select(11, C_Item.GetItemInfo(item))
