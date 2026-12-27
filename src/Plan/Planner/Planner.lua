@@ -160,8 +160,7 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
-  -- Paused: these goods could not be posted at what they cost. What we still buy may get dearer, as in AuctionChecks.lua.
-  local waits = income < paid + spend * (P.SLIPPAGE - 1)
+  local waits = not P.Covers(income, paid, spend) -- paused: these goods could not be posted at what they cost
   if env.unused and spend == 0 and (waits or income <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"

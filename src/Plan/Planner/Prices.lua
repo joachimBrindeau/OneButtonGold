@@ -14,6 +14,8 @@ P.PROVEN = 10 -- own sales with a known price needed before their price replaces
 -- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
 function P.Net(price) return price * (1 - AH_CUT) end
 function P.Floor(line) return math.ceil(line.unitCost / (1 - AH_CUT)) end
+-- Whether a sale covers what the goods cost. toBuy: the part of that cost still to pay, which may get dearer.
+function P.Covers(income, cost, toBuy) return income >= cost + toBuy * (P.SLIPPAGE - 1) end
 
 -- lows: the lowest price of each scanned day. Returns the low-end (25th percentile) and the median.
 -- Replaying real scans, planning on the low end lost money far less often than on today's price.
