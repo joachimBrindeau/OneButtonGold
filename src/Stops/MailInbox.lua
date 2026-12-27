@@ -23,7 +23,8 @@ function M.Read(i)
     if other and (not id or other == id) then id, attached = other, attached + n end
   end
   item = item or id and ns.Name(id)
-  if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
+  if kind == "cancelled" and not id then return nil, true end
+  if item == ns.LOADING then return nil, kind == "cancelled" end -- sales are kept by name: wait until it is known
   local count = sold or attached
   return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
     unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
@@ -34,12 +35,12 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
-local mails, mailsShown, seen, updated, hidden
-function M.ResetInbox() mails, mailsShown, seen, updated, hidden = {}, 0, {}, nil, nil end
+local mails, mailsShown, seen, updated, incomplete
+function M.ResetInbox() mails, mailsShown, seen, updated, incomplete = {}, 0, {}, nil, nil end
 ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then updated = true end end)
--- Nil until CheckInbox has answered and all mail is in view; zero means none are left.
+-- Nil until CheckInbox has answered and cancelled mail can be read in full; zero means none are left.
 function M.Cancelled(id)
-  if not updated or hidden then return end
+  if not updated or incomplete then return end
   local left = mails["cancelled" .. id]
   return left and left.n or 0
 end
@@ -59,10 +60,11 @@ end
 function M.Track(collected)
   local only = collected and keyOf(collected)
   if not only and not ns.at.mail then return end
-  local now, before, purchases, unread = {}, mails, {}, false
+  local now, before, purchases, unread, unreadReturn = {}, mails, {}, false, false
   local shown, total = GetInboxNumItems()
   for i = 1, shown do
-    local m = M.Read(i)
+    local m, pendingReturn = M.Read(i)
+    unreadReturn = unreadReturn or pendingReturn
     local key = m and keyOf(m)
     if key then
       local n = now[key] and now[key].n or 0
@@ -73,7 +75,8 @@ function M.Track(collected)
     end
   end
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
-  hidden = total and total > shown
+  local hidden = total and total > shown
+  incomplete = hidden or unreadReturn
   local taken = not hidden or shown < mailsShown
   mails, mailsShown = now, shown
   for key, o in pairs(before) do

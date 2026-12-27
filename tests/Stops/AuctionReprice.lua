@@ -31,6 +31,12 @@ eq(OneButtonGoldCharDB.returning[5], 100, "closed before the inbox loaded: still
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.hidden = 1
 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.hidden = 0
 eq(OneButtonGoldCharDB.returning[5], 100, "a return may be in the hidden mail")
+local name = C_Item.GetItemNameByID
+C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
+G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+eq(OneButtonGoldCharDB.returning[5], 100, "cancelled mail with a name still loading is not missing")
+C_Item.GetItemNameByID = name
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.fire("MAIL_CLOSED") G.tick()
 eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your cancelled goods")
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")
