@@ -143,7 +143,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
-  until a visit to a mailbox leaves none there. `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own
+  until a visit to a mailbox with a fully loaded inbox leaves none there. `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own
   when the plan has none, so that they are posted again.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.

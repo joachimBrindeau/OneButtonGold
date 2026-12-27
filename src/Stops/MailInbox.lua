@@ -34,11 +34,13 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
-local mails, mailsShown, seen
-function M.ResetInbox() mails, mailsShown, seen = {}, 0, {} end
--- How many goods of a cancelled auction the inbox still had when we last looked.
+local mails, mailsShown, seen, updated, hidden
+function M.ResetInbox() mails, mailsShown, seen, updated, hidden = {}, 0, {}, nil, nil end
+ns.On("MAIL_INBOX_UPDATE", function() if ns.at.mail then updated = true end end)
+-- Nil until CheckInbox has answered and all mail is in view; zero means none are left.
 function M.Cancelled(id)
-  local left = mails and mails["cancelled" .. id]
+  if not updated or hidden then return end
+  local left = mails["cancelled" .. id]
   return left and left.n or 0
 end
 
@@ -71,7 +73,7 @@ function M.Track(collected)
     end
   end
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
-  local hidden = total and total > shown
+  hidden = total and total > shown
   local taken = not hidden or shown < mailsShown
   mails, mailsShown = now, shown
   for key, o in pairs(before) do

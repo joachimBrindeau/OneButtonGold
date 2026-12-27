@@ -61,7 +61,7 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function() cancelling = nil end)
 ns.On("MAIL_CLOSED", function()
   local back = ns.char.returning
   for id, n in pairs(back) do
-    local left = math.min(n, ns.Mail.Cancelled(id))
-    back[id] = left > 0 and left or nil
+    local left = ns.Mail.Cancelled(id)
+    if left then back[id] = left > 0 and math.min(n, left) or nil end
   end
 end)
