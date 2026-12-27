@@ -12,8 +12,7 @@ function ns.Sources.Wanted()
   local function want(id)
     if not id or found[id] then return end
     found[id] = true
-    local bind = select(14, C_Item.GetItemInfo(id))
-    if bind == 1 or bind == 4 then return end -- cannot be sold
+    if ns.Sources.Bound(id) then return end
     if isGear(id) then
       if not C_Item.GetDetailedItemLevelInfo(id) then C_Item.RequestLoadItemDataByID(id) end
       gear[#gear + 1] = id

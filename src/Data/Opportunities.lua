@@ -7,11 +7,15 @@ function ns.Sources.RequestItem(id)
   ns.Sources.loading = true
 end
 
--- Bind on pickup goods cannot be sold.
-function ns.Sources.Sellable(id)
+-- Bind on pickup and quest goods cannot be sold. Nil while the item still loads.
+function ns.Sources.Bound(id)
   local bind = select(14, C_Item.GetItemInfo(id))
-  if bind == nil then ns.Sources.RequestItem(id) return false end
-  return bind ~= 1 and bind ~= 4
+  if bind ~= nil then return bind == 1 or bind == 4 end
+end
+function ns.Sources.Sellable(id)
+  local bound = ns.Sources.Bound(id)
+  if bound == nil then ns.Sources.RequestItem(id) end
+  return bound == false
 end
 
 -- Everything we could make or resell, for Planner.Plan.
