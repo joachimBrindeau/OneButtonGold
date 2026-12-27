@@ -10,6 +10,7 @@ local function char() return OneButtonGoldCharDB end
 ---------------------------------------------------------------- the market
 
 local lastAuction, unanswered -- unanswered: cancels the game still has to confirm
+local paid, sales -- the money of all sales mailed in this run, and how many
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
@@ -21,13 +22,14 @@ local function openMarket()
   C_AuctionHouse.CancelAuction = function(auction)
     cancel(auction)
     for i, o in ipairs(G.owned) do
-      if o.auction == auction then
+      if o.auction == auction and not o.sold then
         table.remove(G.owned, i)
         table.insert(G.inbox, { kind = "cancelled", id = o[1], n = o[2] })
         table.insert(unanswered, auction)
         return
       end
     end
+    G.fire("AUCTION_HOUSE_SHOW_ERROR") -- sold meanwhile: refused
   end
 end
 local function answerCancels()
@@ -37,12 +39,36 @@ local function answerCancels()
 end
 local function answerLookup() local live = G.ns.Auction.live if live and G.market[live.id] then G.results(live.id) end end
 local function answerQuote() G.fire("COMMODITY_PRICE_UPDATED", 100, G.quote[2] * 100) end
--- One of our auctions ends, and this comes by mail.
-local function ends(mail)
-  if #G.owned == 0 then return end
-  local o = table.remove(G.owned, random(#G.owned))
-  local paid = mail == "seller" and o.total * o[2] or nil
-  table.insert(G.inbox, { kind = mail, id = o[1], n = o[2], bid = paid, cash = paid and math.floor(paid * 0.95) })
+local function pay(o, total)
+  local cash = math.floor(total * 0.95)
+  paid, sales = paid + cash, sales + 1
+  table.insert(G.inbox, { kind = "seller", id = o[1], n = o[2], bid = total, cash = cash })
+end
+-- One of our running auctions, and its place in the list. Nil when there is none.
+local function running()
+  local places = {}
+  for i, o in ipairs(G.owned) do if not o.sold then places[#places + 1] = i end end
+  local i = #places > 0 and places[random(#places)]
+  if i then return G.owned[i], i end
+end
+-- It ends before we look at the Auction House again: only the mail tells.
+local function ends(sold)
+  local o, i = running()
+  if not o then return end
+  table.remove(G.owned, i)
+  if sold then pay(o, o.total * o[2]) else table.insert(G.inbox, { kind = "expired", id = o[1], n = o[2] }) end
+end
+-- It sells, and the Auction House shows that until the money is mailed. The price is then for all of them.
+local function sells()
+  local o = running()
+  if not o then return end
+  o.sold, o.total, o.wait = true, o.total * o[2], 3600
+  G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION")
+end
+local function payout()
+  answerCancels()
+  for i = #G.owned, 1, -1 do if G.owned[i].sold then pay(G.owned[i], G.owned[i].total) table.remove(G.owned, i) end end
+  G.clock = G.clock + 3600
 end
 
 ---------------------------------------------------------------- the player
@@ -79,12 +105,12 @@ local ACTS = {
   { 60, "follow", follow }, { 6, "click", click }, { 6, "lookup", answerLookup },
   { 3, "Auction House", auctionHouse }, { 3, "mailbox", mailbox }, { 3, "vendor", vendor }, { 3, "profession", profession }, { 1, "leave", leave },
   { 3, "wait", function() wait(1) end }, { 1, "long wait", function() answerCancels() wait(11) end }, { 2, "answer cancels", answerCancels },
-  { 4, "sold", function() ends("seller") end }, { 4, "expired", function() ends("expired") end },
+  { 4, "sold", function() ends(true) end }, { 4, "expired", function() ends() end }, { 5, "sale shows", sells }, { 3, "payout", payout },
   { 1, "undercut", function()
-    local o = G.owned[1]
+    local o = running()
     if o then G.market[o[1]] = { { math.max(60, o.total - random(50)), 50 } } G.scan[tostring(o[1])] = G.market[o[1]][1][1] end
   end },
-  { 4, "cancel by hand", function() if G.ns.at.ah and G.owned[1] then C_AuctionHouse.CancelAuction(G.owned[1].auction) end end },
+  { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
   { 1, "to the bank", function() toBank(random(5)) end }, { 1, "from the bank", fromBank },
   { 8, "bags", function() G.slots = random(7) - 1 end },
   { 1, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -109,18 +135,32 @@ end
 
 -- Goods we sell: away from the Auction House and the mailbox, our counts are those of the market.
 local function miscounted(id)
-  local ns, onSale, skipped = G.ns, 0, 0
-  for _, o in ipairs(G.owned) do if o[1] == id then onSale = onSale + o[2] end end
-  local listed = char().listed[id] or 0
+  local ns, onSale, sold, skipped = G.ns, 0, mailed("seller", id), 0
+  for _, o in ipairs(G.owned) do
+    if o[1] == id and o.sold then sold = sold + o[2] elseif o[1] == id then onSale = onSale + o[2] end
+  end
+  local listed, posted = char().listed[id] or 0, char().posted["Item" .. id]
   if (char().returning[id] or 0) ~= mailed("cancelled", id) then return "cancelled goods in the mail" end
   -- What ended since we looked is only known once its mail is taken.
-  if listed < onSale or listed > onSale + mailed("expired", id) + mailed("seller", id) then return "goods on sale" end
+  if listed < onSale or listed > onSale + mailed("expired", id) + sold then return "goods on sale" end
+  local unsold, known = onSale + mailed("expired", id) + mailed("cancelled", id), posted and posted.qty or 0
+  if known < unsold or known > unsold + sold then return "unsold goods" end
   for _, l in ipairs(char().plan and char().plan.skipped or {}) do if l.output == id then skipped = skipped + l.toPost end end
   local line, have = ns.Line(id), ns.Bags(id) + ns.Bank(id)
   local toPost = line and line.toPost or 0
   if toPost > have then return "more to post than we have" end
   if have > toPost + skipped then return "goods that nobody posts" end
   if ns.Incoming(id) > have - toPost + (char().mail[id] or 0) then return "goods to post count as materials" end
+end
+
+-- Once all sales are paid and their mail is taken, the log has the same money. Mail pays whole copper, so each sale
+-- counted before its mail can be off by a part of one.
+local function wrongMoney()
+  for _, o in ipairs(G.owned) do if o.sold then return end end
+  for _, m in ipairs(G.inbox) do if m.kind == "seller" then return end end
+  local logged = 0
+  for _, e in ipairs(char().log) do if e.kind == "sold" then logged = logged + e.copper end end
+  if math.abs(logged - paid) > sales then return ("sales of %d logged as %d"):format(paid, logged) end
 end
 
 -- What is wrong, nil when all is well.
@@ -145,12 +185,12 @@ local function broken()
   if text == "Go to the Auction House to post" and not ready then return "nothing to post" end
   if ns.at.ah or ns.at.mail then return end
   if (char().mail[1] or 0) ~= mailed("buyer", 1) then return "purchases in the mail" end
-  return miscounted(3) or miscounted(5)
+  return miscounted(3) or miscounted(5) or wrongMoney()
 end
 
-local posts, purchases, cancels = 0, 0, 0
+local posts, purchases, cancels, early = 0, 0, 0, 0
 for run = 1, RUNS do
-  state, lastAuction, unanswered, G.withdrawn = run, 100, {}, nil
+  state, lastAuction, unanswered, paid, sales, G.withdrawn = run, 100, {}, 0, 0, nil
   if run % 2 == 0 then S.two() else S.bought() end
   leave() openMarket() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
@@ -163,7 +203,9 @@ for run = 1, RUNS do
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
   posts, purchases, cancels = posts + #G.posted, purchases + G.confirmed, cancels + (G.withdrawn and 1 or 0)
+  early = early + #char().sold -- sales counted before their mail
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
-assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5, ("too little happened: %d posts, %d purchases, %d cancels"):format(posts, purchases, cancels))
+assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales"):format(posts, purchases, cancels, early))
