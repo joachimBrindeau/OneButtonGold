@@ -140,8 +140,6 @@ local function make(job)
     return ns.Say("Your bags kept changing, so I kept the current plan. Make a new one when they are still.")
   end
   making = nil
-  local paid = ns.char.paid
-  for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 then

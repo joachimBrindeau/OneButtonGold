@@ -192,7 +192,9 @@ local function try(c, n, stock, gold, env)
     cost, safe = take(c.units, n, unlimited(), {})
     if income <= safe * P.SLIPPAGE then return end
   end
-  cost = math.max(cost, paid, recordedCost * n)
+  -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
+  local dearest = env.paid and env.paid(c.o.output) or 0
+  cost = math.max(cost, paid, recordedCost * n, dearest * c.o.yield * n)
   -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
   -- the recorded cost may also rise for owned copies of a material we buy more of.
   local waits = income < worst * n or not P.Covers(income, cost, spend)
