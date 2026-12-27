@@ -137,7 +137,7 @@ local function checkStep()
     else silent[s.id] = time() end
     return checkStep()
   end
-  if ns.char.plan.bought then failed = nil return end
+  if ns.char.plan.bought or failed and ns.Core.GoesOn() then failed = nil return end -- goes on with what is left of it
   -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
   replan = failed and function() failed, replan = nil, nil ns.Core.NewPlan() end or nil
   return replan and ns.Step("plan", "Make a new plan", replan, "Prices or stock changed. Uses your gold for what pays now") or nil

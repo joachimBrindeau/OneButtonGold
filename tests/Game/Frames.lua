@@ -30,6 +30,13 @@ function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
 function M:SetTitle(t) self.title = t end
+function M:SetupMenu(f) G.dropdown = f end
+-- The choices of the dropdown in the popup: { key, chosen, pick } each.
+function G.choices()
+  local out = {}
+  G.dropdown(nil, { CreateRadio = function(_, _, is, set, key) out[#out + 1] = { key = key, chosen = is(key), pick = function() set(key) end } end })
+  return out
+end
 function M:GetScript(name) return self.scripts[name] end
 function M:SetHitRectInsets(left) self.inset = left end
 function M:EnableMouse(e) self.mouse = e end

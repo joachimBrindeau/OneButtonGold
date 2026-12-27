@@ -36,9 +36,24 @@ end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
--- Work in progress, which a new plan must not replace: goods in the bags to post, and materials paid in this visit.
--- Materials paid before it do not count: its plan uses them.
+-- True while a plan that was begun still leads to a vendor. It stays then, for a day at most: posting a full load is no
+-- reason to change it. What the Auction House sells needs a new plan at each visit, with its price checks.
+function C.GoesOn()
+  local plan, money = ns.char.plan, GetMoney()
+  if not plan or not plan.counted or time() - (plan.at or 0) > ns.Sources.OLD then return false end
+  local vendor = false
+  for _, s in ipairs(ns.Shortages()) do
+    if s.source == "ah" then return false end
+    vendor = vendor or s.unit <= math.min(s.limit, money)
+  end
+  for _, l in ipairs(plan.lines) do vendor = vendor or l.kind == "vendor" and l.left > 0 and l.unitCost <= money end
+  return vendor
+end
+
+-- Work in progress, which a new plan must not replace: goods in the bags to post, a plan that goes on,
+-- and materials paid in this visit.
 local function busy()
+  if C.GoesOn() then return true end
   for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Bags(l.output) > 0 then return true end end
   return not C.arrived and C.InUse()
 end
@@ -70,12 +85,13 @@ function C.ArrivalStep()
   if arriving() and ns.char.plan then return ns.Step("plan", "Making your plan...") end
 end
 
--- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan.
+-- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.
 function C.Arrive()
   if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
-  C.arrived = "planning"
+  local stays = C.GoesOn()
+  C.arrived = not stays and "planning" or nil
   freshen()
-  if ns.char.plan then C.MakePlan() else C.Fresh() end
+  if ns.char.plan and not stays then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.

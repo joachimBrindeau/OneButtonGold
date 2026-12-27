@@ -35,9 +35,10 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, to set a limit, or to reset the plan", function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a mode, a limit, or to reset the plan", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
+      .. ns.Core.Mode().label .. ". "
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
   end)
