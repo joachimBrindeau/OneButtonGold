@@ -72,7 +72,7 @@ A module may read another module's table only inside functions, never while load
 - Ways come from the public `Estimate` of the route planner the player has, Polestar or Shortest Path Forever: walking, known flights, boats and the Hearthstone. `planner()` is the one place that knows them. Without one: on foot. `Left()` follows the stops in the order of the steps, each way from the stop before it. Answers are kept for five minutes. When the planner has no time left in a frame, `busy` is true and we ask again.
 - `ns.Learn(name)` keeps where each stop is, in `ns.char.spots`, whenever its window opens. So places are known without Questie.
 - `Add(todo, kind, id)`: fills `{ [what] = seconds }`, so that a shared material counts once. `Trip(id)`: the vendor of an item, and the way there from the Auction House and back.
-- `Planner.Plan` adds the batch that gains the most, time paid, until nothing pays. A second costs `PACE` of what the plan that ignores time earns with it (`plan.wage`).
+- `Planner.Plan` adds the batch that gains the most, time paid, until nothing pays. It does so again with a second priced at what that plan earns with it (`plan.wage`), until gold per hour no longer rises. `TRIPS` stands for the trips every plan needs, or the best plan would be one tiny quick craft.
 - `plan.time` is the first full answer of `Left()` for a plan. The money line of the log divides the expected profit by it: gold per hour.
 - The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 

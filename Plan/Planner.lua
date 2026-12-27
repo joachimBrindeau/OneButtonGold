@@ -15,7 +15,7 @@ P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
 P.DAYS = 5 -- where the daily sales are known, those of this many days count instead of what is listed
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
-P.PACE = 0.75 -- what a second costs, relative to what the plan that ignores time earns with it
+P.TRIPS = 300 -- seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
@@ -322,13 +322,12 @@ local function bestPlan(opps, env, budget)
   return plain.value > swapped.value and plain or swapped
 end
 
--- A second costs what the plan that ignores time earns with it: so it follows the budget, the recipes and the prices.
--- That plan stays when it is worth more, time paid: products that share a trip can be worth it only together.
-function P.Plan(opps, env, budget)
-  local free = bestPlan(opps, env, budget)
-  free.wage = free.seconds > 0 and P.PACE * free.profit / free.seconds or nil
-  local timed = bestPlan(opps, setmetatable({ wage = free.wage }, { __index = env }), budget)
-  return timed.value < free.profit - effort(free.seconds, free) and free or timed
+-- The plan that earns the most for its time. A second costs what the best plan so far earns with it, until that no longer rises.
+function P.Plan(opps, env, budget, best)
+  local plan = bestPlan(opps, setmetatable({ wage = best and best.wage }, { __index = env }), budget)
+  plan.wage = plan.profit / (plan.seconds + P.TRIPS) -- also for the recipes worth learning
+  if best and plan.wage <= best.wage then return best end
+  return P.Plan(opps, env, budget, plan)
 end
 
 -- The recipes that repay their cost with the first plan that has them, best first. plan: the one without them.
