@@ -44,10 +44,16 @@ return function()
       local m = G.market[k.itemID][i]
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
-    QueryOwnedAuctions = function() G.asked = G.asked + 1 end, GetNumOwnedAuctions = function() return #G.owned end,
+    QueryOwnedAuctions = function() G.asked = G.asked + 1 end,
     HasFullOwnedAuctionResults = function() return not G.partial end,
-    GetOwnedAuctionInfo = function(i) local o = G.owned[i] return { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0,
-      auctionID = o.auction or i, buyoutAmount = o.total, bidAmount = o.bid, timeLeftSeconds = o.wait } end,
+    GetOwnedAuctions = function()
+      local out = {}
+      for i, o in ipairs(G.owned) do
+        out[i] = { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0,
+          auctionID = o.auction or i, buyoutAmount = o.total, bidAmount = o.bid, timeLeftSeconds = o.wait }
+      end
+      return out
+    end,
     PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
     StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
     GetQuoteDurationRemaining = function() return G.held or 30 end,

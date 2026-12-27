@@ -17,8 +17,7 @@ function A.CountListed()
   elseif recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
     recount = nil
     local listed, sold = {}, {}
-    for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
-      local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+    for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
       local id = a.itemKey.itemID
       if a.status == Enum.AuctionStatus.Active then listed[id] = (listed[id] or 0) + a.quantity else sold[#sold + 1] = a end
     end
