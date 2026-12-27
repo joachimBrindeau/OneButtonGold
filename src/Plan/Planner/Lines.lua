@@ -23,6 +23,9 @@ function P.Grow(l, n, batch)
   l.left, l.runs = l.left + n, l.runs + n
 end
 
+-- A plan that costs and gains nothing yet. lines: goods still to post, if any.
+function P.NewPlan(lines) return { lines = lines or {}, spend = 0, profit = 0 } end
+
 -- What a plan costs and gains: the sum of its lines.
 function P.Total(plan)
   plan.spend, plan.profit = 0, 0

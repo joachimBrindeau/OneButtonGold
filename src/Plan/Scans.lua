@@ -207,7 +207,7 @@ end
 
 -- Prices may have changed, at a new visit or after a scan: goods on hold are looked at again.
 function C.Recheck()
-  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
+  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.AtHand(l.output)) end
 end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() answered() end)

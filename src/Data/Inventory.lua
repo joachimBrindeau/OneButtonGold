@@ -5,6 +5,8 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - ns.Bags(id) end
+-- What can be posted without waiting for mail.
+function ns.AtHand(id) return ns.Bags(id) + ns.Bank(id) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
@@ -69,7 +71,7 @@ local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.B
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
-function ns.Owned(id) return ns.Bags(id) + mailed(id) + ns.Bank(id) end
+function ns.Owned(id) return ns.AtHand(id) + mailed(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
   ns.Planner.Parts(ns.Lines(), ns.Incoming)

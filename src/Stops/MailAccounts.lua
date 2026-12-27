@@ -149,6 +149,6 @@ function M.Returned(m, count)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
   l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit, { price = usual, usual = usual })
   ns.Planner.Retire(l, n)
-  ns.char.plan = ns.char.plan or { lines = {}, spend = 0, profit = 0 }
+  ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
   table.insert(ns.char.plan.lines, l)
 end

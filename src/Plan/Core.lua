@@ -55,7 +55,7 @@ local function unposted()
   for _, l in ipairs(ns.Lines()) do keep(l) end
   for _, l in ipairs(ns.char.plan and ns.char.plan.skipped or {}) do -- some may be sold by hand since
     local other = by[l.output]
-    P.Recheck(l, math.max(0, ns.Bags(l.output) + ns.Bank(l.output) - (other and other.toPost or 0)))
+    P.Recheck(l, math.max(0, ns.AtHand(l.output) - (other and other.toPost or 0)))
     keep(l)
   end
   return kept
@@ -148,8 +148,12 @@ local function make(job)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price, budget)
   end
-  local current = (job.anyway or not C.Poor(plan)) and plan or { lines = {}, spend = 0, profit = 0, at = plan.at, budget = budget, unused = plan.unused, rest = true,
-    why = { { "Nothing worth doing now" }, { "Come back later" } } }
+  local current = plan
+  if not job.anyway and C.Poor(plan) then
+    current = P.NewPlan()
+    current.at, current.budget, current.unused, current.rest = plan.at, budget, plan.unused, true
+    current.why = { { "Nothing worth doing now" }, { "Come back later" } }
+  end
   adopt(current)
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()
@@ -174,7 +178,7 @@ end
 -- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
 function C.Reset()
   C.waiting, making = nil, nil
-  ns.char.plan, ns.char.learn = { lines = unposted(), spend = 0, profit = 0 }, nil
+  ns.char.plan, ns.char.learn = P.NewPlan(unposted()), nil
   ns.Auction.Reset()
   ns.Refresh()
 end
