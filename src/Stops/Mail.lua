@@ -64,11 +64,11 @@ function M.Step()
   if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
 end
 
--- The goods of a mail that do not fit in the bags, and how many. Remembered away from the mailbox, or we would send
--- the player back there before there is room.
-local big
+-- The goods of a mail that do not fit in the bags, and how many. Saved in char.big, or away from the mailbox, or after
+-- a /reload, we would send the player back there before there is room.
 function M.TooBig()
-  if ns.at.mail then big = select(3, scanMail(tooBig, true)) end
+  if ns.at.mail then ns.char.big = select(3, scanMail(tooBig, true)) end
+  local big = ns.char.big
   if big and tooBig(big) then return big.id, big.count end
 end
 

@@ -31,7 +31,12 @@ local ACTS = {
   { "cancelled", function() back("cancelled") end },
   { "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { "plan", function() G.ns.Core.MakePlan() end },
-  { "reload", function() leave() G.login() end },
+  { "reload", function() -- changes nothing
+    leave()
+    local before = G.ns.Core.NextStep().text
+    G.login()
+    G.eq(G.ns.Core.NextStep().text, before, "the step after a reload")
+  end },
   { "bags", function() G.slots = random(7) - 1 end },
 }
 
