@@ -1,0 +1,44 @@
+-- Exercises which auctions the Auction House tracks.
+local G, S = ...
+local eq = G.eq
+local line, said, arrive, flip, bought = S.line, S.said, S.arrive, S.flip, S.bought
+local C
+
+---------------------------------------------------------------- our running auctions
+do
+  local function listed(n, what) eq(NextGoldCharDB.listed[5], n, what) end
+  local function own(...) G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() end -- the answer to our request
+  local function selling(...) C = flip() G.fire("AUCTION_HOUSE_SHOW") G.second() own(...) end
+  local function posted() C = bought() arrive(5) end
+
+  selling({ 5, 40 }, { 5, 10 }, { 5, 30, sold = true }) listed(50, "active only, summed") C.MakePlan() eq(line().left, 50, "a new plan leaves them out")
+  selling({ 5, 100 }) C.MakePlan() eq(#C.Lines(), 0, "enough on sale")
+  selling({ 5, 40 }) G.partial = true own() listed(40, "an incomplete answer keeps the old count") G.partial = false G.second() listed(nil, "read once complete")
+  selling({ 5, 40 }) own() listed(nil, "a complete empty list clears the count")
+
+  G.start() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.asked, 0, "throttled")
+  G.throttled = false G.second() G.second() eq(G.asked, 1, "asked once")
+  G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second() G.second() eq(G.asked, 2, "again after a post")
+  G.start() G.fire("AUCTION_HOUSE_SHOW") G.fire("AUCTION_HOUSE_CLOSED") G.second() eq(G.asked, 0, "not with the Auction House closed")
+
+  posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once") G.second() own({ 5, 100 }) listed(100, "not twice")
+  G.fire("AUCTION_HOUSE_CLOSED") G.login() listed(100, "after a reload")
+  posted() G.second() local before = G.asked C.Run() G.second() eq(G.asked, before + 1, "asked after the goods left the bags") own({ 5, 100 }) listed(100, "once")
+
+  selling({ 5, 40 }) G.throttled = true G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) own({ 5, 40 })
+  before = G.asked G.throttled = false G.second() eq(G.asked, before + 1, "an answer does not replace a request that still waits")
+  selling({ 5, 40 }) before = G.asked G.fire("AUCTION_CANCELED", 1) G.second() eq(G.asked, before + 1, "asked after a cancelled auction") own() listed(nil, "gone")
+end
+
+-- The neutral Auction House has a bigger cut and other prices: nothing is scanned, looked up, bought or posted there.
+for _, side in ipairs({ "Alliance", false }) do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
+  local scan = G.scanner(true) G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
+  eq(said("neutral Auction House"), true, "says so") C.Scan() eq(scan.runs, 0, "not scanned")
+  eq(#G.searches, 0, "nothing looked up") C.Run() eq(#G.posted + G.started, 0, "nothing posted or bought")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 990 G.finish() eq(NextGoldDB.scans.PvP, 900, "a scan by hand is not one of our market")
+  eq(NextGoldCharDB.spots.Auctioneer, nil, "its place is not learned")
+  G.fire("AUCTION_HOUSE_CLOSED") C.Lines()[1].toPost, G.side = 0, "Horde" scan.IsAutoscanReady = function() return false end
+  G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 1, "our own is scanned again after it")
+  G.finish() eq(NextGoldDB.scans.PvP, 990, "and noted")
+end

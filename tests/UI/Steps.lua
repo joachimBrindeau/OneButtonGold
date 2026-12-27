@@ -1,0 +1,87 @@
+-- Exercises the action button with real plan steps.
+local G, S = ...
+local eq, has = G.eq, G.has
+local said, plan = S.said, S.plan
+local C
+
+---------------------------------------------------------------- the real window on the real steps
+-- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
+do
+  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  G.bag, G.professions = { [1] = 20, [2] = 10 }, { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
+  local cast, asked, craft = NextGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
+  C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
+  has(cast.text, "Craft 10 ") eq(cast.attributes.spell, "Smelting", "opens it first")
+  cast.scripts.PostClick(cast, "LeftButton", false) eq(#asked, 0, "not when the profession did not open")
+  G.profession = "Mining"
+  cast.scripts.PostClick(cast, "LeftButton", true) eq(#asked, 0, "not on the press")
+  cast.scripts.PostClick(cast, "LeftButton", false) eq(#asked, 1, "one craft order") eq(asked[1], 10, "for the whole batch") eq(cast.shown, false, "no spell left to cast")
+  C_TradeSkillUI.CraftRecipe, G.profession = craft, nil
+end
+
+C = G.start(true)
+G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
+G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), false, "stays closed without a plan")
+C.SetBudget(500000) C.MakePlan()
+G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), true, "opens where there is something to do")
+eq(G.bag[5], 100, "and has bought it")
+G.fire("MERCHANT_CLOSED") eq(NextGoldFrame.go.enabled, false, "nothing to click on the way")
+G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(NextGoldFrame.go.text, "Post 100 Item5 at 1000c", "ready to post")
+NextGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(NextGoldFrame.go.text, "Make a plan", "done")
+
+for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2] = 100
+  NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick()
+  G.clock = G.clock + 10 G.second() G.results(1) eq(NextGoldFrame.go.text, "No answer yet. Reopen the Auction House to buy", "a late answer is still possible")
+  G.fire(event, 100, 20000) has(NextGoldFrame.go.text, "Buy 200 Item1") eq(G.confirmed, 0, "nothing bought by a late answer")
+end
+
+G.start(true) G.learn() -- a throttled lookup is tried again by itself
+plan() G.fire("MERCHANT_CLOSED") G.gold = 0 G.fire("MERCHANT_SHOW") NextGoldFrame:Show()
+G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.enabled, false, "no gold")
+G.gold = 1000000 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.text, "Buy 100 Item2, 5000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
+G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(#G.searches, 1, "tried again")
+G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
+
+-- Between the click and the plan, the window says what it waits for.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() G.bind = nil
+  C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(NextGoldFrame.go.text, "Making your plan...", "the button too") eq(NextGoldFrame.go.enabled, false, "waits")
+  G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
+end
+
+-- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldFrame:Show() G.scanner()
+  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") has(NextGoldFrame.go.text, "Checking") G.progress(0.1) G.second() local drawn = G.rows
+  for i = 11, 90 do G.progress(i / 100) G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
+  eq(G.rows, drawn, "drawn once") eq(NextGoldFrame.go.text, "Reading prices for your next plan (90%)...", "the button follows")
+  G.throttled = false G.finish() eq(G.rows ~= drawn, true, "drawn again when done") has(NextGoldFrame.go.text, "Checking")
+end
+
+-- Setting up: the professions and the first scan in one list, and the key as an extra.
+do
+  local function fresh(profs) C = G.start(true) G.professions = profs NextGoldDB.scans.PvP = nil NextGoldFrame:Show() G.fire("PLAYER_MONEY") end
+  fresh({ "Mining" }) eq(G.rows[1].note, "0 of 2", "both to do") eq(G.rows[3].text, "Scan prices at the Auction House", "the scan is listed")
+  G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(NextGoldFrame.go.text, "Go to the Auction House to plan", "then the scan")
+  local scan = G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(scan.runs, 1, "scans")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(NextGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
+  fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(NextGoldFrame.amount.shown, false, "no plan without prices")
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldDB.scans.PvP = nil
+  NextGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
+
+  fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
+  local function row() return G.rows[4] end
+  local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
+  eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
+  G.combat = true click() eq(G.options, nil, "not in a fight") G.combat = false
+  click() eq(G.options[1], 7, "the game's own page") eq(G.options[2], "AddOns", "at our keys")
+  G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3, "set: the row is gone") eq(G.keys.G, "NextGoldCastButton", "and it works for the spell already offered")
+end
+
+do
+  G.start(true) eq(said("Questie"), false, "not before the window opens") NextGoldFrame:Show()
+  eq(said("Questie: "), true, "what is missing") eq(said("TomTom: "), true, "and what it adds") eq(said("TradeSkillMaster"), true, "all three")
+  G.said = {} G.login(true) NextGoldFrame:Show() eq(#G.said, 0, "once, ever")
+  G.start(true) TomTom = {} NextGoldFrame:Show() eq(said("TomTom"), false, "not what is there") eq(said("Questie: "), true, "only the rest") TomTom = nil
+end

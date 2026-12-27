@@ -1,0 +1,54 @@
+-- Exercises how long the remaining plan takes.
+local G, S = ...
+local eq, has = G.eq, G.has
+local line, materials = S.line, S.materials
+local C
+
+---------------------------------------------------------------- how long the plan takes
+do
+  materials() local T = G.ns.Time
+  G.cast = 2000
+  -- one purchase 15, its mail 3, the way to the mailbox 40, 100 crafts of 2 seconds, back to the Auction House 40, one post 10
+  NextGoldCharDB.plan.time = nil eq(T.Left(), 308, "all that is left")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(T.Left(), 348, "elsewhere: also the way there")
+  G.bag[1] = 200 eq(T.Left(), 250, "nothing to buy or collect") line().left, line().toPost = 50, 50 eq(T.Left(), 150, "less with every craft")
+  G.bag[3] = 100 line().left, line().toPost = 0, 100 G.fire("AUCTION_HOUSE_SHOW") eq(T.Left(), 10, "there: only the post") line().toPost = 0 eq(T.Left(), 0, "done") eq(NextGoldCharDB.plan.time, 308, "the time of the whole plan stays")
+  -- Polestar: each way from the stop before it, the first from where we stand
+  C = materials() T = G.ns.Time G.cast = 0 G.bag[2] = 0 G.fire("AUCTION_HOUSE_CLOSED")
+  local at, asked, busy = { Auctioneer = 1, Mailbox = 2, [2] = 9 }, {}, false
+  G.ns.Nearest = function(id) return at[id] and { name = "N" .. at[id], map = at[id], x = 0.5, y = 0.5, continent = 1, at = { x = at[id] * 100, y = 0 } } end
+  Polestar = { Nav = { API = { version = 1, Estimate = function(from, _, _, to)
+    if busy then return nil, "busy" end
+    asked[#asked + 1] = (from or "me") .. ">" .. to
+    return 100
+  end } } }
+  -- vendor 5, purchase 15, mail 3, post 10, and four ways of 100
+  busy = true eq(T.Left(), 0, "nothing to show before the planner has answered") busy = false
+  eq(T.Left(), 433, "way by way") eq(table.concat(asked, " "), "me>9 9>1 1>2 2>1", "vendor, Auction House, mailbox, Auction House")
+  T.Left() eq(#asked, 4, "asked once") G.place = { 500, 0, 0, 1 } T.Left() eq(asked[5], "me>9", "again from elsewhere") eq(#asked, 5, "only the first way")
+  local trip = T.Trip(2) eq(trip.seconds, 200, "a product pays for the way to its vendor and back") eq(asked[6], "1>9", "the way back is known") eq(#asked, 6, "so one question")
+  G.clock = G.clock + 301 Polestar.Nav.API.Estimate = function() return nil, "unknown" end local walk = T.Left() eq(walk > 193 and walk < 433, true, "no way known: on foot")
+  Polestar = nil G.clock = G.clock + 301 eq(T.Left(), walk, "the same without a planner")
+  local why = "loading" ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function(from) if why then return nil, why end return from == "player" and 50 or 100 end } }
+  eq(T.Left(), walk, "Shortest Path Forever is still loading") why = nil eq(T.Left(), 383, "then its times count")
+  ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), walk, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
+  -- Two vendors: the nearest first, whatever the order of the list
+  do
+    local all, near, far = G.ns.Shortages, { id = 4, qty = 1, unit = 1, limit = 1, source = "vendor" }, { id = 2, qty = 1, unit = 1, limit = 1, source = "vendor" }
+    at[4] = 5
+    G.ns.Shortages = function() return { far, near } end
+    local left = T.Left() has(C.NextStep().text, "from N5") eq(C.NextStep().about, nil, "nothing more to say")
+    G.ns.Shortages = function() return { near, far } end eq(T.Left(), left, "the time follows the same order")
+    G.place = { 900, 0, 0, 1 } has(C.NextStep().text, "from N9")
+    G.ns.Shortages, at[4], G.place = all, nil, { 0, 0, 0, 1 }
+  end
+  -- No other addon: the places are those where the player opened a window
+  materials() T, G.map = G.ns.Time, 11
+  local function open(x, event, npc) G.place, G.npc = { x, 0, 0, 1 }, npc G.fire(event) end
+  open(0, "AUCTION_HOUSE_CLOSED") open(0, "AUCTION_HOUSE_SHOW", "Creature-0-1-2-3-55-0") open(0, "AUCTION_HOUSE_CLOSED") open(560, "MAIL_SHOW") open(560, "MAIL_CLOSED")
+  local auctioneer = G.ns.Nearest("Auctioneer") eq(auctioneer.x, 0, "knows where it was") eq(G.ns.Nearest("Mailbox").at.x, 560, "the mailbox too")
+  G.reach = "Creature-0-1-2-3-55-9" eq(G.ns.InReach(auctioneer), true, "and who serves there") G.reach, G.npc = nil, nil
+  G.place = { 0, 0, 0, 1 } local before = T.Left() eq(before, 268, "purchase 15, mail 3, post 10, the least to the Auction House, and 100 to the mailbox and back")
+  G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
+  G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")
+end

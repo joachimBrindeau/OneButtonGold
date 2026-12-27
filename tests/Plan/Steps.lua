@@ -1,0 +1,42 @@
+-- Exercises how available storage changes the next step.
+local G, S = ...
+local eq, has = G.eq, G.has
+local phase, text, materials = S.phase, S.text, S.materials
+local C
+
+---------------------------------------------------------------- materials in the bank
+C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
+has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click")
+G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
+G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
+G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow
+G.bank[1] = 0 has(text(), "Craft ") G.bank[1] = 30
+G.bag[1], NextGoldCharDB.mail[1] = 20, 80
+local item = phase("ah")[1]
+eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
+G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
+materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
+
+do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.stack, G.slots = 20, 1
+  local l = C.Lines()[1] NextGoldCharDB.mail[1] = 200
+  G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
+  l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
+  -- What the player bought for himself is no part of the plan.
+  local function collects() for _, p in ipairs(C.Phases()) do if p.key == "collect" then return p.items[1].id .. "x" .. p.items[1].qty .. "/" .. #p.items end end end
+  NextGoldCharDB.mail[1], NextGoldCharDB.mail[4] = 250, 7 eq(collects(), "1x200/1", "only what the plan needs")
+  NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(collects(), nil, "not in the list") has(text(), "Craft ", "no trip for it") NextGoldCharDB.mail[4], G.bag[1] = nil, 0
+  NextGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Craft ")
+end
+
+-- Full bags: no trip to buy what does not fit, and posting first when that makes room.
+do
+  C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  local l, from = C.Lines()[1], nil
+  G.bag[2] = 1000 has(text(), "Auction House to buy")
+  for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")
+  G.slots = 1 has(text(), "Free ") eq(C.NextStep().run, nil, "no trip for what does not fit")
+  l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post")
+  G.slots = 2 has(text(), "Auction House to post") l.held = 4 has(text(), "Auction House to buy") l.held = nil
+  G.slots = 1000 has(text(), "Auction House to buy")
+end

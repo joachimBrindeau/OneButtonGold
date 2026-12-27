@@ -1,6 +1,6 @@
--- lua tests/ui.lua : runs the window against simulated frames. Layout still needs the real client.
-local print = print
-local G = dofile("tests/game.lua").new()
+-- Exercises the main window against simulated frames. Layout still needs the real client.
+local G = ...
+G.new()
 local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
@@ -173,4 +173,3 @@ do
   G.has(G.rows[2].row.text, "<blue>Item3") local before = shops G.shift = true G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(G.linked, "link", "linked") eq(shops, before, "and nothing else") G.shift = nil
   eq(guided[1], step, "the arrow gets every step") eq(fresh > 0, true, "looks for newer prices when opened")
 end
-print("ui tests passed")
