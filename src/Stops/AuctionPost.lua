@@ -64,6 +64,13 @@ end
 hooksecurefunc(C_AuctionHouse, "ConfirmPostCommodity", confirmed)
 hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", confirmed)
 
+-- The goods we can post here, for A.Ahead.
+function A.PostsSoon()
+  local ids = {}
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and findInBags(l.output) then ids[#ids + 1] = l.output end end
+  return ids
+end
+
 function A.PostStep()
   if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
     return ns.Step("post", posting.text)

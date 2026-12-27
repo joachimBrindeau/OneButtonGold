@@ -43,6 +43,13 @@ do
     fail() G.second() eq(made, 1, "by itself") G.second() eq(made, 1, "once") C.MakePlan = make
     fail() OneButtonGoldCharDB.plan.bought = true G.second() eq(made, 0, "not after paying") C.MakePlan = make
   end
+  for profit, again in pairs({ [100] = true, [1000] = false }) do -- a small loss is no reason to plan again. Profit of the product that stays
+    start() C.Lines()[1].profit = 100
+    table.insert(C.Lines(), { key = "y", kind = "craft", output = 6, yield = 1, prof = "X", recipe = 78, inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } },
+      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = profit, spend = 0, share = 0 })
+    G.market[6], G.market[3] = { { 900, 500 } }, { { 340, 500 } } answer(3) answer(6) answer(1)
+    has(text(), again and "Make a new plan" or "Buy 10 Item1")
+  end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
   end
@@ -122,7 +129,7 @@ do
     start() second(5) add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0, spend = 0, share = 0,
       inputs = { { id = 2, qty = 1, unit = 60, source = "ah" } } })
     C.Lines()[3].inputs[2].made = true
-    answer(6) answer(3) answer(1) silence(2) answer(1) has(text(), "Buy 10 Item1", "only for the other one")
+    answer(6) answer(3) answer(1) silence(2) has(text(), "Buy 10 Item1", "only for the other one, at the price just answered")
   end
   do -- bought by hand meanwhile: paid, so its product is not dropped any more
     start() answer(3) silence(4) has(text(), "No complete prices") C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 60, 600) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 10)
@@ -143,7 +150,8 @@ do
   end
   do -- a changed plan is checked from the start
     start() local plan = OneButtonGoldCharDB.plan answer(3) answer(4) answer(1)
-    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking Item3")
+    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking Item1 (3 of 3)") -- the others were answered just now
+    C.MakePlan() OneButtonGoldCharDB.plan = plan G.clock = G.clock + 30 has(text(), "Checking Item3")
   end
   -- listings below our cost: no price to match at all
   start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
