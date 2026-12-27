@@ -67,6 +67,18 @@ do
   end
   G.fire("AUCTION_HOUSE_CLOSED")
 end
+-- Vendor goods left to buy: posting a full load does not change the plan.
+do
+  S.bought() local char = OneButtonGoldCharDB local plan = char.plan
+  local function visit() G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second() local same = char.plan == plan G.fire("AUCTION_HOUSE_CLOSED") return same end
+  G.bag[5], S.line().toPost, S.line().left = 0, 0, 50
+  eq(visit(), true, "the plan goes on") has(text(), "Buy 50 Item5", "back to the vendor")
+  plan.counted = nil eq(visit(), false, "a plan not begun is made again")
+  S.bought() char = OneButtonGoldCharDB plan = char.plan G.bag[5], S.line().toPost = 0, 0
+  eq(visit(), false, "all bought: a new plan")
+  S.bought() char = OneButtonGoldCharDB plan = char.plan G.bag[5], S.line().toPost, S.line().left = 0, 0, 50
+  plan.at = G.clock - 90000 eq(visit(), false, "over a day old: a new plan")
+end
 -- After a reset, nothing is planned until the next visit. That one plans by itself.
 do
   C = S.purchase() local char = OneButtonGoldCharDB

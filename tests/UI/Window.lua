@@ -11,7 +11,7 @@ local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local setup
-local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
+local C = { Mode = function() return { label = "Balanced" } end, Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -59,7 +59,7 @@ for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows
 end
 
 -- The gear beside the other icons makes another plan.
-local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "to set a limit") G.has(table.concat(GameTooltip.lines), "hard to sell")
+local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "a limit") G.has(table.concat(GameTooltip.lines), "Balanced") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
