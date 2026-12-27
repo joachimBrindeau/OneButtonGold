@@ -194,6 +194,21 @@ do
   eq(#plan({ recipes = { recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(1000) }, seconds = function() return 60 end }).lines, 1, "nothing better to do: slow is fine")
 end
 
+-- recipes worth learning: the most gain after their cost first, then by recipe
+do
+  local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, seconds = function() return 0 end,
+    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  local lessons = {}
+  for i, output in ipairs({ 5, 3, 4 }) do
+    lessons[i] = recipe(output, { 1, 1 })
+    lessons[i].learn = { recipe = output, cost = 100 }
+  end
+  local order = {}
+  for i, l in ipairs(P.Learn({}, lessons, env, 1000000, P.Plan({}, env, 1000000))) do order[i] = l.recipe end
+  eq(table.concat(order, " "), "4 3 5", "best first")
+end
+
 -- parts follow what is still needed, and never grow
 local function none() return 0 end
 p = chain(nil, { recipes = three, prices = { [3] = sale(1000), [7] = sale(10) } })
