@@ -39,6 +39,12 @@ C = materials() -- a failed quote leaves earlier purchases alone
 OneButtonGoldCharDB.mail[1] = 30 visit(1) has(text(), "Buy 170 Item1") C.Run() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(30, "earlier purchase")
 C = materials() C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Getting final price") -- somebody else's success
 
+---------------------------------------------------------------- materials arrive while a quote is open
+C = quoted() G.add(1, 150) -- already found most of it elsewhere, without another Auction House purchase
+C.Run() eq(G.confirmed, 0, "the old quote would buy 150 more than needed") eq(G.cancelled, 1, "the old quote is cancelled")
+G.results(1) has(text(), "Buy 50 Item1") C.Run() eq(G.started, 2, "ask for the smaller quantity")
+G.fire("COMMODITY_PRICE_UPDATED", 110, 5500) C.Run() eq(G.confirmed, 1, "pay the new quote on its own click") awaited(50, "only the shortage")
+
 ---------------------------------------------------------------- the plan changes during a purchase
 C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
 C = materials() C.MakePlan() has(text(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
