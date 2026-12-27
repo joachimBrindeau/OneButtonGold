@@ -102,6 +102,46 @@ local function sold(m)
   ns.Sources.AddSales(m.item, m.count, 0, m.unit)
 end
 
+-- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
+-- char.sold: { key, name, left, due }. left: units whose mail has not come. due: when it comes.
+local LATE, KEPT = 300, 30 * 24 * 3600 -- a sale may show a bit longer than told. Mail is kept for 30 days
+-- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
+function M.CountSold(auctions)
+  local now, known, seen, all = time(), {}, {}, true
+  for _, k in ipairs(ns.char.sold) do
+    if now < k.due + (k.left > 0 and KEPT or LATE) then known[#known + 1] = k end
+  end
+  ns.char.sold = known
+  for _, a in ipairs(auctions) do
+    local name, total, wait = ns.Name(a.itemKey.itemID), a.buyoutAmount, a.timeLeftSeconds or 0
+    local key = table.concat({ a.auctionID or 0, a.quantity, total or 0 }, ":")
+    local old
+    for _, k in ipairs(known) do old = old or not seen[k] and k.key == key and now < k.due + LATE and k end
+    if old then
+      seen[old] = true
+    elseif name == ns.LOADING then
+      all = false
+    -- Left to the mail: a sale by bid has another price, and a random suffix another name.
+    elseif total and wait > 0 and not a.bidAmount and (a.itemKey.itemSuffix or 0) == 0 then
+      local new = { key = key, name = name, left = a.quantity, due = now + wait }
+      known[#known + 1], seen[new] = new, true
+      sold({ item = name, count = a.quantity, unit = total / a.quantity, cash = ns.Planner.Net(total), deposit = 0 })
+    end
+  end
+  return all
+end
+
+-- A mail with the money of a sale: only what was not counted at the Auction House is new.
+local function paid(m)
+  local rest = m.count
+  for _, k in ipairs(m.unit and ns.char.sold or {}) do
+    local n = k.name == m.item and math.min(rest, k.left) or 0
+    k.left, rest = k.left - n, rest - n
+  end
+  local part = rest / m.count
+  if rest > 0 then sold({ item = m.item, count = rest, unit = m.unit, cash = m.cash * part, deposit = m.deposit * part }) end
+end
+
 local function cameBack(m, count)
   local n, deposit = settle(m.item, count), ns.db.deposit[m.id]
   if n > 0 then
@@ -140,7 +180,7 @@ local function countMails(only)
   for key, o in pairs(before) do
     local gone = o.n - (now[key] and now[key].n or 0)
     if taken and gone > 0 and (not only or key == only) then
-      if hasGoods(o.mail) then cameBack(o.mail, gone) else for _ = 1, gone do sold(o.mail) end end
+      if hasGoods(o.mail) then cameBack(o.mail, gone) else for _ = 1, gone do paid(o.mail) end end
     end
   end
 end

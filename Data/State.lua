@@ -209,10 +209,11 @@ ns.On("PLAYER_LOGIN", function()
   db.sales[ns.market] = db.sales[ns.market] or {}
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
+  -- char.sold: sales counted before their mail came, see Mail.lua.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots", "totals" }) do char[k] = char[k] or {} end
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots", "totals", "sold" }) do char[k] = char[k] or {} end
   trimLog()
   if ns.UI then ns.UI.Create() end
 end)

@@ -1188,6 +1188,18 @@ do
   mail({ kind = "cancelled", n = 2 }) eq(NextGoldDB.sales.PvP.Item3, nil, "name first: a cancel is not unsold")
   mail({ kind = "expired", n = 3 }) eq(NextGoldDB.sales.PvP.Item3.expired, 3, "name first: expired is")
 
+  -- Sold auctions count at the Auction House, before their mail. That mail does not count them again.
+  local function auctions(...) G.owned = {} G.fire("AUCTION_HOUSE_SHOW") G.second() G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED") end
+  local function sale(n, total, wait, auction) return { 3, n, sold = true, total = total, wait = wait, auction = auction or 7 } end
+  local function units() return NextGoldDB.sales.PvP.Item3 and math.floor(NextGoldDB.sales.PvP.Item3.sold + 0.5) or 0 end
+  posted(10, 200) auctions(sale(4, 2000, 3000), { 3, 6 }) earned(1100, "2000 minus the cut and the cost") eq(units(), 4, "four sold")
+  auctions(sale(4, 2000, 2990)) earned(1100, "seen again") C = G.login() auctions(sale(4, 2000, 2990)) earned(1100, "after a reload too")
+  auctions(sale(4, 2000, 2980), sale(4, 2000, 3500)) earned(2200, "another one just like it") eq(units(), 8, "eight sold")
+  G.clock = G.clock + 3550 sold(4, 2000) sold(4, 2000) earned(2200, "both mails were counted") eq(units(), 8, "still eight")
+  sold(2, 1000) earned(2800, "a sale only the mail told about") eq(units(), 10, "all ten")
+  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 sold(10, 5000) earned(1100 + 1800, "one mail for more: only the rest is new") eq(units(), 10, "each once")
+  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
+  posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
   posted(10, 200, 0.25, 1, true) NextGoldFrame:Show() expired(1) NextGoldFrame.log.scripts.OnClick() has(NextGoldLogFrame.list.rows[1].note, "Earned <red>-1c") -- whole copper
 end
 
