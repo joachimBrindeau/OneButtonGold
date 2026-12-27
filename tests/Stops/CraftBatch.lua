@@ -77,3 +77,14 @@ do
   C = bench() open("Leatherworking") text() C.Run() eq(G.sounds, 1, "once for the batch") eq(G.flashes, 1, "and the icon")
   C = bench() G.bag[1], G.bag[2] = 2, 1 open("Leatherworking") has(text(), "Craft 1 ") C.Run() eq(G.sounds, 0, "not for one craft")
 end
+
+-- Skipped during its batch: the goods made before and after that all come back with the next plan.
+for _, posted in ipairs({ 0, 10 }) do
+  C = bench(5) open("Leatherworking")
+  local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
+  C.Run() craft(77, 1) C.Skip(S.find(3)) craft(77, 2)
+  eq(S.find(3).toPost, 10, "made after the skip")
+  G.ns.Planner.Posted(S.find(3), posted) G.bag[3] = 15 - posted
+  C.MakePlan()
+  eq(S.find(3).toPost, 15 - posted, "all goods in the bags, after posting " .. posted)
+end

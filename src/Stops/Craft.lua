@@ -92,7 +92,7 @@ local function made(l, order)
   elseif not recipe.part then
     l = ns.Line(recipe.output)
     if not l then
-      l = recipe
+      l = ns.Planner.NewLine(recipe, recipe.inputs, unit, recipe) -- the old one may wait among the skipped goods
       ns.Planner.Retire(l, 0)
       table.insert(ns.Lines(), l)
     end
