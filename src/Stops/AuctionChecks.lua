@@ -21,13 +21,10 @@ function A.Shortages(id)
   return out
 end
 
--- The most we pay for one of a material.
-function A.BuyLimit(s) return math.floor(s.limit) end
-
 -- What the listings offer of a material: quantity, total price, and our unit limit.
 local function offer(s)
   if not A.live.commodity then return 0 end
-  local limit, qty, total = A.BuyLimit(s), 0, 0
+  local limit, qty, total = ns.BuyLimit(s), 0, 0
   for _, tier in ipairs(A.live.tiers) do
     if tier.price > limit or qty >= s.qty then break end
     local take = math.min(tier.qty, s.qty - qty)
@@ -39,7 +36,7 @@ end
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
   ns.db.single[s.id] = not A.live.commodity or nil
-  ns.Changed(s.id, A.live.commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(A.BuyLimit(s))) or "Not sold in bulk")
+  ns.Changed(s.id, A.live.commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
   ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
   ns.Sources.live[s.id], failed = { supply = qty }, true
 end

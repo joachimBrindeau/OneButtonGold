@@ -50,32 +50,10 @@ end
 -- The game has no event for coming near a fire or an anvil.
 C_Timer.NewTicker(1, function() if ns.at.craft and ns.UI then ns.UI.ShowStep() end end)
 
--- Leaves only this craft in Blizzard's recipe list, for the player to click. Selecting it from addon code
--- can block crafting until a /reload, and C_TradeSkillUI.OpenRecipe closes the window (found by SkillUpForever).
-local wanted, wantedAt
-local function searchBox() return ProfessionsFrame and ProfessionsFrame.CraftingPage.RecipeList.SearchBox end
-
-local function find()
-  if not wanted or wanted.prof ~= ns.Sources.OpenProfession() then return end
-  local info = time() - wantedAt < 10 and C_TradeSkillUI.GetRecipeInfo(wanted.recipe)
-  wanted = nil
-  local box = info and searchBox()
-  if box then box:SetText(info.name) end
-end
-
--- At once when the profession is open, else as soon as it opens.
-function M.Find(line)
-  wanted, wantedAt = line, time()
-  find()
-end
-
 local function castChanged(unit) if unit == "player" then ns.Refresh() end end
 local function stopBatch() batch = nil ns.Refresh() end
 
-ns.On("TRADE_SKILL_LIST_UPDATE", function()
-  ns.Opened("craft", ProfessionsFrame)
-  if wanted then C_Timer.After(0, find) end -- after Blizzard has set up its own window
-end)
+ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
 ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START", castChanged)
 ns.On("UNIT_SPELLCAST_STOP", castChanged)
@@ -116,9 +94,7 @@ local function made(l)
   cooling = l.recipe
   -- Parts are not posted. P.Parts counts them from the bags.
   if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
-  -- All made: show the other recipes again, unless the player searched for something else.
-  local box = (l.part and l.runs or l.left) == 0 and searchBox()
-  if box and box:GetText() == C_TradeSkillUI.GetRecipeInfo(l.recipe).name then box:SetText("") end
+  if (l.part and l.runs or l.left) == 0 then M.Unfind(l) end
   ns.Refresh()
 end
 

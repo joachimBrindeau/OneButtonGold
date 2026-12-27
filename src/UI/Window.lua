@@ -55,6 +55,8 @@ function ns.UI.Create()
   if ns.UI.frame:GetNumPoints() == 0 then ns.UI.frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
 end
 
+ns.On("PLAYER_LOGIN", ns.UI.Create)
+
 local function somethingToDo()
   local step = ns.Core.NextStep()
   -- Offer the next plan at the Auction House if done or empty, or open where there is work, including price checks.

@@ -24,7 +24,3 @@ end
 ns.On("PLAYER_MONEY", ns.Refresh)
 ns.On("BANKFRAME_OPENED", function() ns.Opened("bank") end)
 ns.On("BANKFRAME_CLOSED", function() ns.Closed("bank") end)
-
-ns.On("PLAYER_LOGIN", function()
-  if ns.UI then ns.UI.Create() end
-end)

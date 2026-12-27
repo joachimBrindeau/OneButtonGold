@@ -74,6 +74,8 @@ function ns.Shortages(have)
   end
   return out
 end
+-- The most we pay for one of a material, in whole copper as the Auction House asks.
+function ns.BuyLimit(s) return math.floor(s.limit) end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
 local function toFetch(have, stock)
   local out = {}

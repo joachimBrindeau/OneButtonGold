@@ -86,7 +86,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
     end
   elseif not purchase and asked then -- bought by hand: only a warning
     local s = A.Shortages(asked.id)
-    local limit = s and A.BuyLimit(s) * asked.qty
+    local limit = s and ns.BuyLimit(s) * asked.qty
     if limit and total > limit then
       ns.Say(("Careful: %s for %s is above my limit of %s."):format(ns.Money(total), ns.Goods(asked.qty, s.id), ns.Money(limit)))
     end

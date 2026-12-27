@@ -26,6 +26,7 @@ src/Data/Recipes.lua
 src/Data/Opportunities.lua
 src/Data/Lessons.lua
 src/Data/Time.lua
+src/Data/Slices.lua
 src/Data/Questie.lua
 src/Data/Places.lua
 src/Stops/Merchant.lua
@@ -37,6 +38,7 @@ src/Stops/AuctionChecks.lua
 src/Stops/AuctionShopping.lua
 src/Stops/Auction.lua
 src/Stops/Craft.lua
+src/Stops/CraftSearch.lua
 src/Stops/Mail.lua
 src/Stops/MailAccounts.lua
 src/Stops/MailInbox.lua

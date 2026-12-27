@@ -9,7 +9,7 @@ function A.Shop()
   for _, s in ipairs(A.Shortages()) do
     local name = C_Item.GetItemNameByID(s.id)
     if not name then return ns.Say("Item names are still loading. Click again in a moment.") end
-    local seen, limit = ns.Sources.Price(s.id), A.BuyLimit(s)
+    local seen, limit = ns.Sources.Price(s.id), ns.BuyLimit(s)
     if ns.at.ah and seen and seen.now > limit then
       ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the gear at the top of the window for a new plan."):format(
         name, ns.Money(seen.now), ns.Money(limit)))

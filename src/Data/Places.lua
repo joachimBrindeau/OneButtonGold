@@ -24,7 +24,7 @@ function ns.Here()
 end
 -- Yards between two places, in a straight line. Endless between continents.
 function ns.Far(a, b)
-  return a.continent == b.continent and ((a.at.x - b.at.x) ^ 2 + (a.at.y - b.at.y) ^ 2) ^ 0.5 or math.huge
+  return a.continent == b.continent and CalculateDistance(a.at.x, a.at.y, b.at.x, b.at.y) or math.huge
 end
 ns.SAME = 20 -- yards within which two places are the same
 
