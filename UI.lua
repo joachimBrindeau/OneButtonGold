@@ -4,85 +4,86 @@ local C = ns.Core
 local UI = {}
 ns.UI = UI
 
-local frame, open = nil, { changes = true }
-local current, auto -- the phase of the step, and the same when we opened its row: the player's own rows stay as they are
+local frame, current
+local open = { changes = true } -- only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
+local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local LOADING = { { "Loading your items...", "" } }
+
+local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
 local function tooltip(row)
   local d = row.data
   if not d.id then return end
+  local item = d.item
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetItemByID(d.id)
-  local function add(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
-  if d.item.bags then
+  if item.bags then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("In bags", d.item.bags)
-    add("In mail", d.item.mail)
-    add("To buy", d.item.qty)
-    if d.item.limit then add("Pay at most", ns.Money(d.item.limit)) end
+    addValue("In bags", item.bags)
+    addValue("In mail", item.mail)
+    addValue("To buy", item.qty)
+    if item.limit then addValue("Pay at most", ns.Money(item.limit)) end
   end
-  if d.item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
-  local l = d.line
+  if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
+  local l = item.line
   if l then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("Costs you", ns.Money(l.unitCost))
-    add("Planned at", ns.Money(l.price))
-    add("Usual price", ns.Money(l.usual))
+    addValue("Costs you", ns.Money(l.unitCost))
+    addValue("Planned at", ns.Money(l.price))
+    addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((l.price * (1 - ns.Planner.AH_CUT) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
-  if d.item.craft then
-    GameTooltip_AddInstructionLine(GameTooltip, d.item.spell and "Click to open " .. d.item.spell .. " and find it" or "Click to find it in the recipe list")
+  if item.craft then
+    GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
-  local learn = d.item.learn
+  local learn = item.learn
   if learn then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    add("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
-    add("Adds to this plan", "+" .. ns.Money(learn.gain))
-    add("Learn from", LESSONS[learn.from])
+    addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
+    addValue("Adds to this plan", "+" .. ns.Money(learn.gain))
+    addValue("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
-  if d.item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
-  if d.item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
+  if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
+  if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
 end
 
 local function clicked(row, button)
   local d = row.data
+  local item = d.item
   if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
   if d.phase then
     open[d.phase] = not open[d.phase]
-    if auto == d.phase then auto = nil end
     UI.Refresh()
-  elseif button == "LeftButton" and d.item.shop then
-    ns.Auction.Shop()
-  elseif button == "LeftButton" and d.item.craft then
-    ns.Craft.Find(d.item.craft)
-  elseif button == "LeftButton" and d.item.learn then
-    C.PinLesson(d.item.learn)
-  elseif button == "LeftButton" and d.item.never then
-    C.Never(d.item.never)
-  elseif button == "RightButton" and (d.line or d.item.learn) then
+  elseif item and button == "LeftButton" then
+    if item.shop then ns.Auction.Shop()
+    elseif item.craft then ns.Craft.Find(item.craft)
+    elseif item.learn then C.PinLesson(item.learn)
+    elseif item.never then C.Never(item.never) end
+  elseif item and button == "RightButton" and (item.line or item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
-      if d.line then menu:CreateButton("Skip this time", function() C.Skip(d.line) end) end
+      if item.line then menu:CreateButton("Skip this time", function() C.Skip(item.line) end) end
       menu:CreateButton("Never suggest", function()
-        if d.line then C.Skip(d.line, true) else C.Never("r" .. d.item.learn.recipe, true) end
+        if item.line then C.Skip(item.line, true) else C.Never("r" .. item.learn.recipe, true) end
       end)
     end)
   end
 end
 
 local function leaveRow()
-  if InCombatLockdown() then return end
+  if InCombatLockdown() or not hover.row then return end
   hover.row = nil
   hover:ClearAllPoints()
   hover:Hide()
@@ -110,7 +111,7 @@ local function build(row)
   label:SetPoint("RIGHT", row.note, "LEFT", -6, 0)
   label:SetJustifyH("LEFT")
   label:SetWordWrap(false)
-  row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
@@ -129,7 +130,8 @@ local function fill(row, d)
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
-  row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) -- true: at its own size, the minus is thin
+  -- The minus is thin: use its own atlas size.
+  if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
 
 local function noteOf(phase, i)
@@ -144,26 +146,26 @@ end
 -- One row per phase, and one per item under the phases that are open. An empty plan says why instead of listing empty phases.
 local function listRows(active)
   if active ~= current then
-    if auto then open[auto] = nil end
-    current, auto = active, not open[active] and active or nil
-    if auto then open[auto] = true end
+    if open[current] == "auto" then open[current] = nil end
+    current = active
+    if active and not open[active] then open[active] = "auto" end
   end
-  local rows, why = {}, nil
+  local rows, why = {}
   if #ns.Lines() == 0 then
-    why = C.Planning() and { { "Loading your items...", "" } } or ns.char.plan and ns.char.plan.why
+    why = C.Planning() and LOADING or ns.char.plan and ns.char.plan.why
   end
   for i, w in ipairs(why or {}) do
-    rows[i] = { text = w[1], note = w[2], active = i == 1, item = {}, icon = "Interface\\Icons\\INV_Misc_Note_01" }
+    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = "Interface\\Icons\\INV_Misc_Note_01" }
   end
   for _, p in ipairs(C.Phases()) do
     local n = #p.items
     if n > 0 or not why then
       rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
         note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
-    end
-    if open[p.key] then
-      for _, i in ipairs(p.items) do
-        rows[#rows + 1] = { id = i.id, line = i.line, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
+      if open[p.key] then
+        for _, i in ipairs(p.items) do
+          rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
+        end
       end
     end
   end
@@ -176,10 +178,10 @@ local function lockedRows(professions)
   for i, p in ipairs(professions) do
     if p.read then done = done + 1 end
     rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", empty = p.read,
-      item = { spell = not p.read and p.spell or nil },
+      item = not p.read and p or nil,
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
-  rows[1] = { text = "First, open each profession once", note = ("%d of %d"):format(done, #professions), active = true, item = {},
+  rows[1] = { text = "First, open each profession once", note = ("%d of %d"):format(done, #professions), active = true,
     icon = "Interface\\Icons\\INV_Misc_Book_09" }
   return rows
 end
@@ -245,16 +247,16 @@ function UI.Refresh()
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
-  local plan = ns.char.plan
   frame.gain:SetEnabled(not locked)
-  frame.gain:SetText(locked and "Planning unlocks when all are done."
-    or planText(plan))
+  frame.gain:SetText(locked and "Planning unlocks when all are done." or planText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
-  frame.age:SetText((locked or scanning) and "" or ageText(ns.Sources.ScanAge()))
-  frame.rescan:SetShown(not locked and not scanning)
-  frame.rescan:SetEnabled(C.CanScan())
-  frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
+  local showPrices = not locked and not scanning
+  frame.age:SetText(showPrices and ageText(ns.Sources.ScanAge()) or "")
+  frame.rescan:SetShown(showPrices)
+  local canScan = C.CanScan()
+  frame.rescan:SetEnabled(canScan)
+  frame.rescan:SetAlpha(canScan and 1 or 0.4)
 end
 
 local function text(font, ...)
@@ -264,7 +266,7 @@ local function text(font, ...)
 end
 
 local function createWindow()
-  frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate")
+  frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate,ClickToDragTemplate")
   frame:Hide()
   local size = ns.db.size or { 338, 344 }
   frame:SetSize(size[1], size[2])
@@ -272,14 +274,9 @@ local function createWindow()
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
-  frame:SetMovable(true)
   frame:EnableMouse(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
-  ButtonFrameTemplate_HideButtonBar(frame)
   frame.Inset:SetPoint("BOTTOMRIGHT", -6, 82)
   frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
   frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -313,7 +310,7 @@ end
 local function createHover()
   hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
   hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
-  hover:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
   hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
@@ -337,11 +334,20 @@ local function keyHint()
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
 end
 
+local function iconButton(texture, run, ...)
+  local button = CreateFrame("Button", nil, frame)
+  button:SetSize(16, 16)
+  button:SetPoint(...)
+  button:SetNormalTexture(texture)
+  button:SetHighlightTexture(texture, "ADD")
+  button:SetScript("OnClick", run)
+  return button
+end
+
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
-  frame.about = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
+  frame.about = text("GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
-  frame.about:SetJustifyH("LEFT")
   frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
   frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
@@ -358,21 +364,11 @@ local function createFooter()
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Crafts that earn little for their time, compared with the rest of the plan, are left out."
   end)
-  frame.reset = CreateFrame("Button", nil, frame)
-  frame.reset:SetSize(16, 16)
-  frame.reset:SetPoint("BOTTOMRIGHT", -14, 46)
-  frame.reset:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent")
-  frame.reset:SetHighlightTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", "ADD")
-  frame.reset:SetScript("OnClick", C.Reset)
+  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "BOTTOMRIGHT", -14, 46)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
-  frame.rescan = CreateFrame("Button", nil, frame)
-  frame.rescan:SetSize(16, 16)
-  frame.rescan:SetPoint("TOPRIGHT", -14, -34)
-  frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
-  frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
+  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "TOPRIGHT", -14, -34)
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
-  frame.rescan:SetScript("OnClick", C.Scan)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
   end)
