@@ -9,15 +9,22 @@ ns.Core = C
 function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
 function C.SetBudget(copper) ns.char.budget = copper end
 
--- Why a plan is empty, as rows for the window. Counted per product, so that the player knows what would help.
+-- Why a plan is empty and what to do, as two rows for the window: only the reason that most products share.
 local function whyEmpty(opps, price)
-  local unseen, young = 0, 0
+  if #opps == 0 then return { { "Nothing to make or resell yet" }, { "Learn a crafting profession or visit a vendor" } } end
+  local unseen, young, days = 0, 0, 0
   for _, o in ipairs(opps) do
     local sale = price(o.output)
-    if not sale then unseen = unseen + 1 elseif sale.days < P.MIN_DAYS then young = young + 1 end
+    if not sale then unseen = unseen + 1
+    elseif sale.days < P.MIN_DAYS then young, days = young + 1, math.max(days, sale.days) end
   end
-  return { { "Nothing to make or resell now", #opps .. " checked" }, { "Not in the last scan", unseen },
-    { ("Under %d days of prices"):format(P.MIN_DAYS), young }, { "Not enough profit", #opps - unseen - young } }
+  local poor = #opps - unseen - young
+  if young > 0 and young >= math.max(unseen, poor) then
+    return { { ("Learning prices: day %d of %d"):format(days, P.MIN_DAYS) }, { "Scan once a day" } }
+  end
+  local seen = poor >= unseen
+  return { { seen and "Not enough profit" or "Not in the last scan", ("%d of %d"):format(seen and poor or unseen, #opps) },
+    { "Try again after a later scan" } }
 end
 
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look

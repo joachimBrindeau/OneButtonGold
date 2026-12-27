@@ -577,13 +577,21 @@ for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(planned(), 0, "cannot
 flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
 G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
 flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
-eq(why("days of prices"), false, "does not blame the prices")
+eq(why("Learning prices"), false, "does not blame the prices")
 flip() NextGoldDB.sales.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
 NextGoldDB.sales.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
-flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(why("Under 5 days of prices 1"), true, "says why") eq(why("Scan at"), false, "the scan is recent")
+flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Scan once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
+-- An empty plan gives its main reason and one next move, never more.
+do
+  local function reason(part, move) eq(planned(), 0, part) eq(#NextGoldCharDB.plan.why, 2, "two rows") eq(why(part), true, part) eq(why(move), true, move) end
+  C = G.start() reason("Nothing to make or resell yet", "visit a vendor")
+  flip() G.scan = {} reason("Not in the last scan 1 of 1", "later scan")
+  flip() G.scan["5"] = 51 reason("Not enough profit 1 of 1", "later scan") eq(why("Learning prices"), false, "enough days")
+  flip() G.days = 1 reason("Learning prices: day 1 of 5", "Scan once a day")
+end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   flip() G.learn() G.age, AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 2, at or nil
-  eq(planned(), 0, "old prices") eq(why("Scan at"), true, "asks for a scan") eq(why("days of prices"), false, "not the wrong reason")
+  eq(planned(), 0, "old prices") eq(why("Scan at"), true, "asks for a scan") eq(why("Learning prices"), false, "not the wrong reason")
 end
 
 C = G.start() -- what a merchant really sells for gold
