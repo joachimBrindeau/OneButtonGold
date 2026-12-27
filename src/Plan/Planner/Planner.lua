@@ -160,15 +160,14 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
-  if spend == 0 then
-    local waits = income < paid -- paused: these goods could not be posted at what they cost
-    if env.unused and (waits or income <= worth) then
-      for u in pairs(after.used) do
-        env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
-      end
+  local waits = income < paid -- paused: these goods could not be posted at what they cost
+  if env.unused and spend == 0 and (waits or income <= worth) then
+    for u in pairs(after.used) do
+      env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
     end
-    if waits then return end
-    cost = paid
+  end
+  if waits then return end
+  if spend == 0 then cost = paid
   elseif not c.pays then return
   elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe

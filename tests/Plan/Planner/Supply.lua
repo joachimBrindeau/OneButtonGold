@@ -62,6 +62,12 @@ do -- materials we own count at what selling them would bring
   eq(p.lines[1].unitCost, 100, "at what they cost")
   eq(owned(106, 100, 100), 10, "finished with a small gain") eq(owned(200, 220, 100), 0, "selling them brings more")
   eq(owned(150, 100, 180), 0, "paused below what they cost") eq(owned(200, 100, 180), 10, "until the price covers it")
+  local function mixed(paid) -- Item1 is owned, Item6 must be bought
+    return #P.Plan({ recipe(3, { 1, 1, 6, 1 }) }, { errand = function() end, seconds = function() return 0 end, most = function() return 200 end, skip = {},
+      price = function(id) return sale(id == 3 and 200 or 50) end, vendor = function() end, have = function() return 0 end,
+      free = function(id) return id == 1 and 10 or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, 1000).lines
+  end
+  eq(mixed(100), 1, "the rest is bought when the price covers all of it") eq(mixed(180), 0, "nothing is bought when it does not cover what we paid")
 end
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
 
