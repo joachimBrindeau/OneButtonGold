@@ -22,13 +22,13 @@ function A.Shortages(id)
   return out
 end
 
--- What the listings offer of a material: quantity, total price, and our unit limit.
-local function offer(s)
+-- What the listings offer of a material: quantity, total price, and our unit limit. gold: the most to spend, if any.
+local function offer(s, gold)
   if not A.live.commodity then return 0 end
   local limit, qty, total = ns.BuyLimit(s), 0, 0
   for _, tier in ipairs(A.live.tiers) do
     if tier.price > limit or qty >= s.qty then break end
-    local take = math.min(tier.qty, s.qty - qty)
+    local take = math.min(tier.qty, s.qty - qty, math.floor(((gold or math.huge) - total) / tier.price))
     qty, total = qty + take, total + take * tier.price
   end
   return qty, total, limit
@@ -104,7 +104,11 @@ function A.BuyStep()
   if not s then return end
   if not A.Lookup("ah", s.id) then return A.CheckingStep("ah", s.id, "Looking up its price again before you buy") end
   local qty, total, limit = offer(s)
-  if qty ~= 0 then return A.OrderStep(s.id, qty, total, limit) end
+  if qty ~= 0 then
+    local part, cost = offer(s, GetMoney()) -- as at a vendor: what the gold allows
+    if part > 0 then qty, total = part, cost end
+    return A.OrderStep(s.id, qty, total, limit)
+  end
   shrink(s, qty)
   return A.BuyStep()
 end

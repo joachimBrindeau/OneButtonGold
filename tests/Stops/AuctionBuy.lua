@@ -30,7 +30,8 @@ G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) has(text(), "Confirm 200 Item1, 22
 C = materials()
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22001) eq(G.cancelled, 1, "one copper above the limit is cancelled")
 C = materials()
-G.gold = 19999 has(text(), "Not enough gold for 200 Item1, 20000c") C.Run() eq(G.started, 0, "no purchase without the gold")
+G.gold = 99 has(text(), "Not enough gold for 200 Item1, 20000c") C.Run() eq(G.started, 0, "no purchase without the gold")
+G.gold = 19999 has(text(), "Buy 199 Item1, 19900c") eq(line().left, 100, "what the gold allows, and the plan stays") C.Run() eq(G.started, 1, "asked")
 C = materials()
 C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item1") -- leaving forgets it
 
