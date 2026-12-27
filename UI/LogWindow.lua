@@ -35,50 +35,47 @@ local function planStats(plan)
     left > 0 and (plan.time or 0) > 0 and stat("Expect per hour", UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded)) or nil }
 end
 
--- The first section of the log, open until clicked: the plan, what was really earned, the cost of goods in auctions or
--- mail, and the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
-local function statusRows(stats)
-  local earned, tied, products = ns.Mail.Earned(), 0, {}
+-- Adds a section, open until clicked, with what it earned at the right.
+local function addSection(rows, key, text, earned, lines)
+  if UI.open[key] == nil then UI.open[key] = true end
+  rows[#rows + 1] = { phase = key, text = text, active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) }
+  for _, l in ipairs(UI.open[key] and lines or {}) do rows[#rows + 1] = l end
+end
+
+-- Status: the plan, what was really earned, and the cost of goods in auctions or mail.
+-- Items: the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
+local function addTotals(rows, stats)
+  local earned, tied, items, fromItems = ns.Mail.Earned(), 0, {}, 0
   for _, p in pairs(ns.char.posted) do tied = tied + p.cost end
-  local before = earned or 0 -- earned before products were counted
   for id, t in pairs(ns.char.totals) do
-    before = before - t.profit
-    products[#products + 1] = stat(("%s x%d"):format(ns.Name(id), t.sold), UI.Signed(t.profit, UI.Rounded), id, { total = t })
+    fromItems = fromItems + t.profit
+    items[#items + 1] = stat(("%s x%d"):format(ns.Name(id), t.sold), UI.Signed(t.profit, UI.Rounded), id, { total = t })
   end
-  if not (stats[1] or earned) and tied == 0 and #products == 0 then return {} end
-  local rows = { { phase = "logTotal", text = "Status", active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) } }
-  if not UI.open.logTotal then return rows end
-  for _, s in ipairs(stats) do rows[#rows + 1] = s end
-  if tied > 0 then rows[#rows + 1] = stat("Unsold goods", UI.Rounded(tied)) end
-  table.sort(products, function(a, b)
+  table.sort(items, function(a, b)
     local x, y = a.item.total.profit, b.item.total.profit
     if x ~= y then return x > y end
     return a.id < b.id
   end)
-  for _, p in ipairs(products) do rows[#rows + 1] = p end
-  if math.abs(before) > 1 then rows[#rows + 1] = stat("Earlier sales", UI.Signed(before, UI.Rounded)) end
-  return rows
+  if tied > 0 then stats[#stats + 1] = stat("Unsold goods", UI.Rounded(tied)) end
+  local before = (earned or 0) - fromItems -- earned before products were counted
+  if math.abs(before) > 1 then stats[#stats + 1] = stat("Earlier sales", UI.Signed(before, UI.Rounded)) end
+  if earned or stats[1] then addSection(rows, "logTotal", "Status", earned, stats) end
+  if items[1] then addSection(rows, "logItems", ITEMS, fromItems, items) end
 end
 
--- Under Status, newest first: one section for each day, open until clicked, with what that day earned.
+-- Under those, newest first: one section for each day.
 local function logRows(stats)
-  local rows, day, earned = statusRows(stats), nil, nil
+  local rows, lines, earned = {}, {}, nil
+  addTotals(rows, stats)
   for i = #ns.char.log, 1, -1 do
-    local e = ns.char.log[i]
-    local key = "log" .. ns.Day(e.at)
-    if not day or day.phase ~= key then
-      day, earned = { phase = key, text = dayName(e.at), active = true }, nil
-      if UI.open[key] == nil then UI.open[key] = true end
-      rows[#rows + 1] = day
-    end
-    if e.profit then
-      earned = (earned or 0) + e.profit
-      day.note = "Earned " .. UI.Signed(earned, UI.Rounded)
-    end
-    if UI.open[key] then
-      local name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name
-      rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e), lead = HAPPENED[e.kind], icon = not e.id and UI.NOTE_ICON,
-        text = name .. (e.qty and " x" .. e.qty or "") }
+    local e, older = ns.char.log[i], ns.char.log[i - 1]
+    local name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name
+    lines[#lines + 1] = { id = e.id, item = { logged = e }, note = outcome(e), lead = HAPPENED[e.kind], icon = not e.id and UI.NOTE_ICON,
+      text = name .. (e.qty and " x" .. e.qty or "") }
+    if e.profit then earned = (earned or 0) + e.profit end
+    if not older or ns.Day(older.at) ~= ns.Day(e.at) then
+      addSection(rows, "log" .. ns.Day(e.at), dayName(e.at), earned, lines)
+      lines, earned = {}, nil
     end
   end
   return rows

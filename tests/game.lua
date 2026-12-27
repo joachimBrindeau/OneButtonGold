@@ -94,7 +94,7 @@ local function frames()
     return f
   end
   NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
-  HONOR_TODAY, HONOR_YESTERDAY = "Today", "Yesterday"
+  HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered

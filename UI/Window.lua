@@ -5,7 +5,7 @@ local UI = {}
 ns.UI = UI
 
 local frame, current
-UI.open = { changes = true, logTotal = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
+UI.open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
