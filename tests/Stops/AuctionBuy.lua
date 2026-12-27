@@ -71,10 +71,14 @@ materials() G.gold = 20000 has(text(), "Buy 200 Item1") -- exactly enough gold
 materials() G.market[1] = { { 90, 50 }, { 100, 5000 } } visit(1) has(text(), "Buy 200 Item1, 19500c", "the rest from the next price, and no more")
 materials() G.gold, G.market[1] = 10000, { { 90, 50 }, { 100, 5000 } } visit(1) has(text(), "Buy 105 Item1, 10000c", "what the gold still pays at the next price")
 materials() G.bag[1], G.bag[2] = 50, 0 -- the materials in Blizzard's list: only what is short and bought here
-eq(phase("ah")[1].shop, true, "offered at the Auction House") G.ns.Auction.Shop()
+eq(phase("ah")[1].shop, true, "offered at the Auction House") eq(phase("vendor")[1].shop, nil, "not for vendor goods") G.ns.Auction.Shop() eq(S.said("in the last scan"), false, "cheap enough: no warning")
 eq(#G.wanted, 1, "no vendor goods") eq(G.wanted[1].itemID, 1, "the material") eq(G.shown, "buy", "where the list is") eq(G.started or 0, 0, "buys nothing by itself")
 C_AuctionHouse.StartCommoditiesPurchase(1, 150) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 150) awaited(150, "bought by hand: counted")
 G.wanted = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.wanted, nil, "not elsewhere") eq(phase("ah"), nil, "all bought")
+for price, warned in pairs({ [110] = false, [111] = true }) do -- the list knows no limits, so we say which cost too much
+  materials() G.bag[1] = 0 local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) local p = seen(id) if p and id == 1 then p.now = price end return p end
+  G.ns.Auction.Shop() eq(S.said("in the last scan, above my limit"), warned, "a price of " .. price)
+end
 materials() -- too expensive: what is in the bags or on its way is still crafted
 G.bag[1], OneButtonGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House

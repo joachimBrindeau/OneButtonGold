@@ -63,7 +63,7 @@ end
 ---------------------------------------------------------------- making the plan
 C = craftAndFlip()
 local items, note = phase("vendor") local auctions, paid = phase("ah")
-eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 .. "c", "what the vendor costs") eq(#auctions, 1, "the other material") eq(paid, 200 * 100 .. "c", "what the Auction House costs") eq(phase("craft")[1].qty, 100, "to craft")
+eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 .. "c", "what the vendor costs") eq(#auctions, 1, "the other material") eq(paid, 200 * 100 .. "c", "what the Auction House costs") eq(phase("craft")[1].qty, 100, "to craft") eq(phase("craft")[1].line, find(3), "and can be skipped")
 OneButtonGoldCharDB.mail[1], find(5).toPost = 200, 8
 eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
@@ -142,6 +142,7 @@ do
   G.confirm = nil C.MakePlan() G.bag[1] = 0 click() eq(G.confirm, nil, "all used: nothing to ask")
   C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 G.scan["3"] = 1 C.MakePlan() eq(line().left, 0, "its price fell")
   eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("left")[1].id, 1, "and what is left of it")
+  C.Reset() G.scan["3"] = 1000 C.MakePlan() G.bag[2] = 5 G.scan["3"] = 1 C.MakePlan() eq(phase("changes")[1].why, "Waits for a better price", "with the reason")
 end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
