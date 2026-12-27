@@ -18,7 +18,7 @@ for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAIL
     G.inbox = {} -- a failed purchase sends nothing
     G.fire(event)
     eq(said("did not go through"), true, "says it failed") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
-    has(text(), "Checking Item1") eq(#G.searches, 2, "looks the price up again")
+    has(S.checking(), "Checking Item1") eq(#G.searches, 2, "looks the price up again")
     G.results(1) has(text(), "Buy 200 Item1, 20000c")
     G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "an answer to nothing is ignored")
   end
@@ -33,7 +33,7 @@ C = materials()
 G.gold = 99 has(text(), "Not enough gold for 200 Item1, 20000c") C.Run() eq(G.started, 0, "no purchase without the gold")
 G.gold = 19999 has(text(), "Buy 199 Item1, 19900c") eq(line().left, 100, "what the gold allows, and the plan stays") C.Run() eq(G.started, 1, "asked")
 C = materials()
-C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item1") -- leaving forgets it
+C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item1") -- leaving forgets it
 
 C = quoted() -- leaving before the answer to a confirmed purchase
 C.Run()
@@ -49,7 +49,7 @@ C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail)
 
 C = materials() -- the price never comes
 C.Run() G.clock = G.clock + 9 has(text(), "Getting final price")
-G.clock = G.clock + 1 has(text(), "Checking Item1") eq(G.cancelled, 1, "asked again after 10 seconds")
+G.clock = G.clock + 1 has(S.checking(), "Checking Item1") eq(G.cancelled, 1, "asked again after 10 seconds")
 
 C = materials() -- a material that is not sold in bulk
 G.items[1] = true arrive(1) text()
@@ -61,9 +61,9 @@ eq(OneButtonGoldDB.single[1], true, "remembered, also after the next scan")
 C = materials() -- the market has less than we want: two purchases, each with its own limit
 G.market[1] = { { 90, 50 }, { 110, 100 }, { 111, 5000 } } visit(1)
 has(text(), "Buy 150 Item1, 15500c") C.Run() eq(G.quote[2], 150, "asks for what is cheap enough")
-G.fire("COMMODITY_PRICE_UPDATED", 111, 16501) eq(G.cancelled, 1, "the limit is for 150, not for 200") has(text(), "Checking Item1")
+G.fire("COMMODITY_PRICE_UPDATED", 111, 16501) eq(G.cancelled, 1, "the limit is for 150, not for 200") has(S.checking(), "Checking Item1")
 G.results(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 16500) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
-awaited(150, "first part") has(text(), "Checking Item1")
+awaited(150, "first part") has(S.checking(), "Checking Item1")
 G.market[1] = { { 100, 5000 } } G.results(1) has(text(), "Buy 50 Item1, 5000c")
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 5000) C.Run() awaited(200, "both parts")
 

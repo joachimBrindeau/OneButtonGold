@@ -9,7 +9,7 @@ local C
 ---------------------------------------------------------------- posting
 C = bought() -- not a commodity
 G.items[5] = true G.market[5] = { { 900, 1 }, { 800, 1 }, { 950, 1 } }
-G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item5") G.results(5)
+G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item5") G.results(5)
 has(text(), "Post 100 Item5 at 799c") has(C.NextStep().about, "Cheapest now: 800c") C.Run()
 eq(G.posted[1].how, "item", "posted as an item") eq(G.posted[1][3], 799, "just below the lowest buyout") eq(line().toPost, 0, "all posted")
 
@@ -85,8 +85,8 @@ for _, l in ipairs(C.Lines()) do eq(l.toPost, 0, "a new plan does not forget the
 C = bought() -- a second click while the first post is on its way
 ask()
 has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
-G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
-bought() ask() has(text(), "Posting ") G.fire("AUCTION_HOUSE_POST_ERROR") has(text(), "Checking Item5") -- refused: offered again at once
+G.clock = G.clock + 10 has(S.checking(), "Checking Item5") -- no answer: offered again
+bought() ask() has(text(), "Posting ") G.fire("AUCTION_HOUSE_POST_ERROR") has(S.checking(), "Checking Item5") -- refused: offered again at once
 G.add(5, -1) -- a refused post never removed stock, but the player still can
 eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
 
@@ -131,9 +131,9 @@ eq(OneButtonGoldCharDB.listed[5], 100, "a combined bag update never credits more
 
 C = two() G.fire("MERCHANT_CLOSED") -- one product at a time
 find(3).toPost, G.bag[3], find(5).toPost, G.bag[5] = 10, 10, 20, 20 G.market[5] = { { 10, 500 } }
-arrive(5) has(text(), "Checking Item3") eq(find(5).held ~= nil, true, "Item5 is held")
+arrive(5) has(S.checking(), "Checking Item3") eq(find(5).held ~= nil, true, "Item5 is held")
 G.results(3) has(text(), "Post 10 Item3") C.Run() eq(find(3).toPost, 0, "posted") eq(find(5).toPost, 20, "the other is untouched")
-materials() line().toPost, G.bag[3] = 10, 10 has(text(), "Checking Item3") -- posting comes before buying
+materials() line().toPost, G.bag[3] = 10, 10 has(S.checking(), "Checking Item3") -- posting comes before buying
 C = materials() C.Run() line().toPost, G.bag[3] = 10, 10 has(text(), "Getting final price") -- but not before a pending purchase
 
 bought() -- leaving without confirming the post

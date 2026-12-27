@@ -6,6 +6,11 @@ local eq, has = G.eq, G.has
 -- The items of a step in the window, and its note. Nil when it is not shown.
 function S.phase(key) for _, p in ipairs(G.ns.Core.Phases()) do if p.key == key then return p.items, p.note end end end
 function S.text() return G.ns.Core.NextStep().text end
+-- The same, with the item whose price is being checked, which only the tooltip tells: "Checking Item3: why".
+function S.checking()
+  local step = G.ns.Core.NextStep()
+  return step.text:find("^Checking prices") and "Checking " .. step.about or step.text
+end
 function S.planned() G.ns.Core.MakePlan() return #G.ns.Core.Lines() end
 function S.line() return G.ns.Core.Lines()[1] end
 function S.said(part)

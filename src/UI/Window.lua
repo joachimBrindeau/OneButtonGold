@@ -18,8 +18,9 @@ end
 
 local function showGold()
   local bar, rate = ns.UI.frame.gold, ns.UI.PerHour(ns.char.plan)
-  bar.rate:SetText(rate and ns.Signed(rate, ns.Rounded) .. " per hour" or "")
-  bar.earned:SetText("Earned " .. ns.Signed(ns.Mail.Earned() or 0, ns.Rounded))
+  bar.rate:SetText(rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
+  local earned = ns.Mail.Earned()
+  bar.earned:SetText(earned and "Earned " .. ns.Signed(earned, ns.Rounded) or "Nothing earned yet")
 end
 
 function ns.UI.Refresh()
@@ -55,9 +56,7 @@ function ns.UI.Create()
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a mode, a limit, or to reset the plan", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
-      .. ns.Core.Mode().label .. ". "
-      .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
-      .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
+      .. ns.Core.Mode().label .. "."
   end)
   ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
   ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")

@@ -16,7 +16,7 @@ do
     G.fire("AUCTION_HOUSE_SHOW")
   end
   local function left() return C.Lines()[1].left end
-  local function answer(id) has(text(), "Checking Item" .. id) G.results(id) end
+  local function answer(id) has(S.checking(), "Checking Item" .. id) G.results(id) end
 
   do -- product, then every material, then buy
     start() answer(3) answer(4) answer(1) has(text(), "Buy 10 Item1") eq(left(), 5, "whole plan")
@@ -58,14 +58,14 @@ do
   do -- no check after the first purchase
     start() answer(3) answer(4) answer(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
     G.fire("AUCTION_HOUSE_CLOSED") G.market[3] = { { 1, 500 } } G.fire("AUCTION_HOUSE_SHOW")
-    has(text(), "Checking Item4") eq(left(), 5, "kept")
+    has(S.checking(), "Checking Item4") eq(left(), 5, "kept")
     C = G.login() eq(OneButtonGoldCharDB.plan.bought, true, "after a reload too")
   end
   do -- asking a price is not a purchase: checked again on the next visit
-    start() answer(3) answer(4) answer(1) C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item3")
+    start() answer(3) answer(4) answer(1) C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item3")
   end
   do -- a product without an answer does not block
-    start() text() G.clock = G.clock + 9 has(text(), "Checking Item3") G.clock = G.clock + 1 has(text(), "Checking Item4") eq(left(), 5, "kept") eq(said("could not check"), true, "said")
+    start() text() G.clock = G.clock + 9 has(S.checking(), "Checking Item3") G.clock = G.clock + 1 has(S.checking(), "Checking Item4") eq(left(), 5, "kept") eq(said("could not check"), true, "said")
   end
   -- a new plan is checked
   start() answer(3) answer(4) answer(1) C.MakePlan() eq(OneButtonGoldCharDB.plan.bought, nil, "not started")
@@ -85,19 +85,19 @@ do
     answer(3) answer(1) has(text(), "Buy 10 Item1")
   end
   -- a finished product is not checked
-  start() second(0) has(text(), "Checking Item3")
+  start() second(0) has(S.checking(), "Checking Item3")
   do -- each product gets its own ten seconds
     start() second(5) text() G.clock = G.clock + 6 answer(6) text() G.clock = G.clock + 6
-    has(text(), "Checking Item3") eq(said("could not check"), false, "still waiting")
+    has(S.checking(), "Checking Item3") eq(said("could not check"), false, "still waiting")
   end
   do -- a craft that makes several counts them all
     start() C.Lines()[1].yield = 5 G.market[3] = { { 100, 1 }, { 900, 10 } } -- one cheap unit against 25 of ours
     answer(3) text() eq(left(), 5, "kept")
   end
   ---------------------------------------------------------------- a material whose prices never come
-  local function silence(id) has(text(), "Checking Item" .. id) G.clock = G.clock + G.ns.ANSWER G.second() end
+  local function silence(id) has(S.checking(), "Checking Item" .. id) G.clock = G.clock + G.ns.ANSWER G.second() end
   for _, response in ipairs({ "lost", "missing row" }) do
-    start() answer(3) has(text(), "Checking Item4")
+    start() answer(3) has(S.checking(), "Checking Item4")
     if response == "missing row" then G.market[4] = { { 60, 5000 }, false } G.results(4) end
     silence(4) has(text(), "No complete prices for Item4", response)
     C.Run() eq(G.started, 0, "no quote from an incomplete market") eq(left(), 5, "the product waits, it is not dropped")
@@ -121,7 +121,7 @@ do
   do -- a price that was there for the check, but does not come back before the purchase
     start() second(5) C.Lines()[1].inputs[1].id = 2 G.market[2] = { { 100, 5000 } }
     answer(6) answer(3) answer(4) answer(1) answer(2) has(text(), "Buy 10 Item2")
-    G.clock = G.clock + 31 silence(2) has(text(), "Item1", "the other product goes on") eq(S.find(6).left, 5, "kept")
+    G.clock = G.clock + 31 silence(2) has(S.checking(), "Item1", "the other product goes on") eq(S.find(6).left, 5, "kept")
   end
   do -- a shortage of what both need only shrinks the product that goes on
     start() second(5) G.market[1] = { { 100, 4 } } answer(6) answer(3) silence(4) answer(1) text()
@@ -147,13 +147,13 @@ do
   end
   do -- the wait for one item never shortens the wait for another
     start() answer(3) text() G.clock = G.clock + G.ns.ANSWER - 1 text()
-    C.Lines()[1].toPost = 1 G.add(3, 1) has(text(), "Checking Item3")
-    G.clock = G.clock + 2 has(text(), "Checking Item3", "not posted at an old price")
+    C.Lines()[1].toPost = 1 G.add(3, 1) has(S.checking(), "Checking Item3")
+    G.clock = G.clock + 2 has(S.checking(), "Checking Item3", "not posted at an old price")
   end
   do -- a changed plan is checked from the start
     start() local plan = OneButtonGoldCharDB.plan answer(3) answer(4) answer(1)
-    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking Item1 (3 of 3)") -- the others were answered just now
-    C.MakePlan() OneButtonGoldCharDB.plan = plan G.clock = G.clock + 30 has(text(), "Checking Item3")
+    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking prices (3 of 3)...") -- the others were answered just now
+    C.MakePlan() OneButtonGoldCharDB.plan = plan G.clock = G.clock + 30 has(S.checking(), "Checking Item3")
   end
   -- listings below our cost: no price to match at all
   start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
@@ -163,7 +163,7 @@ do
   start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") eq(left(), 1, "one craft") eq(G.started, 0, "nothing bought")
   -- prices for posting are not reused for buying: gear in the bags can have another key than the plain item
   start() G.items[3], G.market[3], C.Lines()[1].toPost = true, { { 900, 500 } }, 1 G.add(3, 1) answer(3) has(text(), "Post 1 Item3")
-  G.bound[3] = true local asked = #G.searches has(text(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")
+  G.bound[3] = true local asked = #G.searches has(S.checking(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")
   -- goods to resell are not checked: a vendor sells them, not the Auction House
-  start() second(5) C.Lines()[1].kind = "vendor" has(text(), "Checking Item3")
+  start() second(5) C.Lines()[1].kind = "vendor" has(S.checking(), "Checking Item3")
 end

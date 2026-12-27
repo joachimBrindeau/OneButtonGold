@@ -12,7 +12,7 @@ G.clock = G.clock + 60 has(text(), "Confirm 200 Item1, 21000c")
 G.fire("COMMODITY_PRICE_UPDATED", 111, 22200) eq(G.cancelled, 1, "too expensive after all") C.Run() eq(G.confirmed, 0, "not bought")
 
 C = quoted() -- the server no longer holds the price: a click on Confirm pays nothing, the listings are read again
-G.held = 1 has(text(), "Confirm 200 Item1") G.held = 0 C.Run() eq(G.confirmed, 0, "not paid") eq(G.cancelled, 1, "dropped") has(text(), "Checking Item1")
+G.held = 1 has(text(), "Confirm 200 Item1") G.held = 0 C.Run() eq(G.confirmed, 0, "not paid") eq(G.cancelled, 1, "dropped") has(S.checking(), "Checking Item1")
 G.results(1) has(text(), "Buy 200 Item1, 20000c") C.Run() eq(G.started, 2, "asked again") has(text(), "Getting final price")
 G.held = 30 G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run() eq(G.confirmed, 1, "then paid") G.held = 0 has(text(), "Buying 200 Item1") eq(G.cancelled, 1, "a paid purchase is never dropped")
 
@@ -46,8 +46,8 @@ G.results(1) has(text(), "Buy 50 Item1") C.Run() eq(G.started, 2, "ask for the s
 G.fire("COMMODITY_PRICE_UPDATED", 110, 5500) C.Run() eq(G.confirmed, 1, "pay the new quote on its own click") awaited(50, "only the shortage")
 
 ---------------------------------------------------------------- the plan changes during a purchase
-C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
-C = materials() C.MakePlan() has(text(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
+C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(S.checking(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
+C = materials() C.MakePlan() has(S.checking(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
 for _, change in ipairs({ function() C.MakePlan() end, function() C.Skip(line()) end }) do
   C = confirmed() change() eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited")
   C.Run() eq(G.confirmed, 1, "nor bought twice") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "its failure still counts")
