@@ -58,6 +58,7 @@ A module may read another module's table only inside functions, never while load
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
+- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average. From the same API.
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
@@ -111,8 +112,8 @@ posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts 
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
 replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's
-sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The same share scales the listings
-that the first batch is based on. Without a sale rate all goods should sell, until some expire.
+sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The first batch
+is a part of `DAYS` days of the region's sales, or of the listings when those are unknown. Without a sale rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.

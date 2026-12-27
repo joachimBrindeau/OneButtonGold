@@ -1076,10 +1076,11 @@ do
 
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
   -- Like the real one: whole numbers, and nothing for zero.
-  local rate, asked
+  local rate, asked, daily = nil, nil, 500
   local function api(source, item)
     asked = item
     if source == "DBRegionMarketAvg" then return rate and 900 end
+    if source == "DBRegionSoldPerDay * 1000" then return daily > 0 and daily * 1000 or nil end
     eq(source, "DBRegionSaleRate * 1000", "in thousandths")
     return rate and rate > 0 and math.floor(rate * 1000 + 0.5) or nil
   end
@@ -1090,7 +1091,8 @@ do
   local all, each = planned()
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
-  n, gain = planned(0.5) eq(n, all / 2, "half sells: half the first batch") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  n, gain = planned(0.5) eq(n, 50, "a tenth of what sells in a day") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  daily = 200 eq(planned(0.5), 20, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), 1, "one when hardly any sell") daily = 500
   eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
   NextGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
   TSM_API = nil

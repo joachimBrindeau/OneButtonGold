@@ -61,6 +61,9 @@ function S.SaleRate(id)
   return rate and rate / 1000
 end
 
+-- How many sell a day in an Auction House of the region, on average.
+function S.SoldPerDay(id) return (tsm("DBRegionSoldPerDay * 1000", id) or 0) / 1000 end
+
 -- Tell planning to retry after requesting missing item data.
 local function requestItem(id)
   C_Item.RequestLoadItemDataByID(id)

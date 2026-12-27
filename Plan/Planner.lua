@@ -13,6 +13,7 @@ P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
 P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big budget would empty the plan
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
+P.DAYS = 5 -- where the daily sales are known, those of this many days count instead of what is listed
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.PACE = 0.75 -- what a second costs, relative to what the plan that ignores time earns with it
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
@@ -126,8 +127,8 @@ local function candidate(o, env)
   local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
-  -- How many runs the market can take, on top of what we already have. Where the sale rate is known, only the listings that should sell count.
-  local cap = P.Target(sale.listed * (rate and share or 1), sold, expired, env.most(o.output), env.listed) - env.have(o.output)
+  -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
+  local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = min(o.stock or huge, max(1, floor(cap / o.yield)))
   if runs <= 0 then return end
@@ -271,6 +272,7 @@ end
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
+--       daily(id) -> how many sell a day, asked only when there is a rate
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
