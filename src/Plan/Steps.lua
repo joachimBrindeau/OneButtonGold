@@ -11,17 +11,27 @@ local function openProfession(prof, text, about, near)
   return step
 end
 
+-- inBags: only when some of it can be posted without the bank.
+local function post(inBags)
+  for _, line in ipairs(ns.Lines()) do
+    if ns.ReadyToPost(line) and (not inBags or ns.Bags(line.output) > 0) then
+      return auction("post", "post")
+    end
+  end
+end
+
+local function buy(id, qty)
+  local seen = ns.db.vendor[id]
+  -- With few in stock, only the vendor we saw is known to have them.
+  local near = not (seen and seen.stock) and ns.Nearest(id)
+  return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
+    seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
+end
+
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
 -- posting make room. So goods to post go before fetching what fits only in part. Only when nothing else is left, the
 -- player must make room.
 local function directions()
-  local function post(inBags)
-    for _, line in ipairs(ns.Lines()) do
-      if ns.ReadyToPost(line) and (not inBags or ns.Bags(line.output) > 0) then
-        return auction("post", "post")
-      end
-    end
-  end
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
@@ -29,13 +39,6 @@ local function directions()
     local fit = math.min(qty, ns.Room(id))
     if fit > 0 then return fit end
     noRoom(id, qty)
-  end
-  local function buy(id, qty)
-    local seen = ns.db.vendor[id]
-    -- With few in stock, only the vendor we saw is known to have them.
-    local near = not (seen and seen.stock) and ns.Nearest(id)
-    return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
-      seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
   end
   for _, m in ipairs(ns.ToCollect()) do
     if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
@@ -102,5 +105,5 @@ function C.Run()
   ns.Refresh()
 end
 
-ns.On("SKILL_LINES_CHANGED", ns.Refresh) -- a profession was learned
-ns.On("ZONE_CHANGED_NEW_AREA", ns.Refresh) -- another vendor may be nearer now
+-- A profession was learned, or another vendor may be nearer now.
+ns.On("SKILL_LINES_CHANGED ZONE_CHANGED_NEW_AREA", ns.Refresh)

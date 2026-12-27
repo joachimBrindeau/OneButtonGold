@@ -8,12 +8,15 @@ frame:SetScript("OnEvent", function(_, event, ...)
   for _, fn in ipairs(handlers[event]) do fn(...) end
 end)
 
-function ns.On(event, fn)
-  if not handlers[event] then
-    handlers[event] = {}
-    frame:RegisterEvent(event)
+-- events: one or more, with spaces between them.
+function ns.On(events, fn)
+  for event in events:gmatch("%S+") do
+    if not handlers[event] then
+      handlers[event] = {}
+      frame:RegisterEvent(event)
+    end
+    table.insert(handlers[event], fn)
   end
-  table.insert(handlers[event], fn)
 end
 
 ns.On("PLAYER_LOGIN", function()

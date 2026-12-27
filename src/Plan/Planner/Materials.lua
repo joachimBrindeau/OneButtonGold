@@ -27,10 +27,8 @@ function P.Parts(lines, have)
   for _ = 1, #lines do -- a part can need another part, and shared parts can make a chain longer than MAX_DEPTH
     local need = needs(lines)
     for _, l in ipairs(lines) do
-      if l.part then
-        local n = need[l.output]
-        l.left = n and math.max(0, math.min(l.runs, math.ceil((n.qty - have(l.output)) / l.yield))) or 0
-      end
+      local n = need[l.output]
+      if l.part then P.Need(l, n and n.qty - have(l.output) or 0) end
     end
   end
 end

@@ -6,9 +6,8 @@ local recount -- our running auctions must be counted again: "ask" for them, the
 function A.Recount() recount = "ask" end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
-ns.On("AUCTION_HOUSE_AUCTION_CREATED", A.Recount)
-ns.On("AUCTION_CANCELED", A.Recount)
-ns.On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", A.Recount) -- such as a sale
+-- A notification: such as a sale.
+ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", A.Recount)
 ns.On("OWNED_AUCTIONS_UPDATED", function() recount = recount or "read" end)
 function A.CountListed()
   if recount == "ask" and C_AuctionHouse.IsThrottledMessageSystemReady() then

@@ -10,25 +10,6 @@ P.PAYBACK = 10 -- plans within which a new recipe must repay its cost
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
--- What a plan costs and gains: the sum of its lines.
-function P.Total(plan)
-  plan.spend, plan.profit = 0, 0
-  for _, l in ipairs(plan.lines) do plan.spend, plan.profit = plan.spend + l.spend, plan.profit + l.profit end
-end
-
--- Leaves this many runs of a line to do, with its part of the cost and the gain. Runs already done still count.
-function P.Cut(l, left)
-  local runs = l.part and left or l.runs - l.left + left
-  local part = l.runs > 0 and runs / l.runs or 0
-  l.left, l.runs, l.spend, l.profit = left, runs, l.spend * part, l.profit * part
-end
-
--- A product now sells for another price.
-function P.Reprice(l, price)
-  l.profit = l.profit + P.Net(price - l.price) * l.yield * l.runs * l.share
-  l.price = price
-end
-
 local costOf
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
@@ -198,25 +179,13 @@ local function fitBest(o, env, stock, left, share, swap)
   end
 end
 
-local function newLine(o, n, units, unitCost)
-  local inputs = {}
-  for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
-  return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof,
-    left = n, runs = n, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, share = 0 }
-end
-
--- Lines of materials we make ourselves: part = true, never posted. One line per recipe.
-local function addParts(lines, parts)
-  for _, p in ipairs(parts) do
-    local line
-    for _, l in ipairs(lines) do if l.part and l.key == p.u.recipe.key then line = l end end
-    if line then line.left, line.runs = line.left + p.runs, line.runs + p.runs
-    else
-      line = newLine(p.u.recipe, p.runs, p.u.units, p.u.unit)
-      line.part = true
-      lines[#lines + 1] = line
-    end
+-- The line with this key in known, new at the end of the plan when there is none yet.
+local function lineOf(plan, known, key, ...)
+  if not known[key] then
+    known[key] = P.NewLine(...)
+    table.insert(plan.lines, known[key])
   end
+  return known[key]
 end
 
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
@@ -232,7 +201,7 @@ end
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
-  local plan, lines, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, budget
+  local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
@@ -252,16 +221,12 @@ local function fill(opps, env, budget, swap)
       end
       open = still
       if best then
-        local c, line = best.c, lines[best.c.o.output]
-        addParts(plan.lines, best.parts)
-        if not line then
-          line = newLine(c.o, 0, c.units, 0)
-          line.price, line.usual, line.days, line.share = c.price, c.usual, c.days, c.share
-          lines[c.o.output], plan.lines[#plan.lines + 1] = line, line
+        for _, p in ipairs(best.parts) do
+          local r = p.u.recipe
+          P.Grow(lineOf(plan, parts, r.key, r, p.u.units, p.u.unit), p.runs)
         end
-        local runs = line.runs + best.n
-        line.unitCost = (line.unitCost * line.runs + best.cost / c.o.yield) / runs
-        line.left, line.runs, line.spend, line.profit = runs, runs, line.spend + best.spend, line.profit + best.profit
+        local c = best.c
+        P.Grow(lineOf(plan, lines, c.o.output, c.o, c.units, 0, c), best.n, best)
         left = left - best.spend -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value

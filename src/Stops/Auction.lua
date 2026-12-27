@@ -27,10 +27,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
   end
   A.Reset()
   A.Recount()
-  for _, l in ipairs(ns.Lines()) do
-    l.held = nil
-    l.toPost = math.min(l.toPost, ns.Bags(l.output) + ns.Bank(l.output)) -- the player may have sold some by hand
-  end
+  for _, l in ipairs(ns.Lines()) do ns.Planner.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
   ns.Opened("ah", AuctionHouseFrame)
 end)
 

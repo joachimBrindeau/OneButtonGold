@@ -46,7 +46,7 @@ local function unposted()
   local kept = {}
   for _, l in ipairs(ns.Lines()) do
     if l.toPost > 0 then
-      l.left, l.spend, l.profit, l.share = 0, 0, 0, 0 -- no part of what the next plan costs and gains
+      P.Retire(l, l.toPost)
       kept[#kept + 1] = l
     end
   end
@@ -88,14 +88,13 @@ local function make(job)
   for id in pairs(paid) do
     if env.have(id) + ns.Bank(id) + (ns.char.mail[id] or 0) == 0 then paid[id] = nil end
   end
-  for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
+  for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
-    if new then new.toPost, new.unitCost = old.toPost, math.max(new.unitCost, old.unitCost)
-    else table.insert(plan.lines, old) end
+    if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
   end
   ns.Auction.Reset()
   if #plan.lines == 0 then

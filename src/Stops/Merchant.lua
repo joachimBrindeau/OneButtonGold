@@ -43,13 +43,11 @@ local function buy(slot, id, want, unit, resale, red)
       -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
       local line = ns.Line(id)
       if not line then
-        line, resale.left, resale.toPost = resale, 0, 0
-        resale.spend, resale.profit, resale.share = 0, 0, 0
+        line = resale
+        ns.Planner.Retire(line, 0)
         table.insert(ns.Lines(), line)
       end
-      if line.kind == "vendor" then line.left = math.max(0, line.left - net) end -- else it is crafted now
-      line.toPost = line.toPost + net
-      line.unitCost = math.max(line.unitCost, unit)
+      ns.Planner.Bought(line, net, unit)
     end
     net = 0
     if buying then return end

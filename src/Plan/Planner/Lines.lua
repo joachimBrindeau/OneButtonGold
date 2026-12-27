@@ -1,0 +1,74 @@
+-- The lines of a plan. Only this file changes one: the rest of the addon tells it what happened.
+local _, ns = ...
+local P = ns.Planner
+
+-- One recipe to make, or goods to resell. left: runs still to do. runs: those and the ones done. toPost: goods ready to sell.
+-- unitCost: the most one of them cost us. held: what one would lose now, while it waits for a better price.
+-- sale: how it sells. Without it the line is a part, a material we make ourselves: never posted.
+function P.NewLine(o, units, unitCost, sale)
+  local inputs = {}
+  for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
+  sale = sale or {}
+  return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
+    left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0,
+    price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0 }
+end
+
+-- Plans more runs. batch: what they cost and gain, nil for a part.
+function P.Grow(l, n, batch)
+  if batch then
+    l.unitCost = (l.unitCost * l.runs + batch.cost / l.yield) / (l.runs + n)
+    l.spend, l.profit = l.spend + batch.spend, l.profit + batch.profit
+  end
+  l.left, l.runs = l.left + n, l.runs + n
+end
+
+-- What a plan costs and gains: the sum of its lines.
+function P.Total(plan)
+  plan.spend, plan.profit = 0, 0
+  for _, l in ipairs(plan.lines) do plan.spend, plan.profit = plan.spend + l.spend, plan.profit + l.profit end
+end
+
+-- Leaves this many runs of a line to do, with its part of the cost and the gain. Runs already done still count.
+function P.Cut(l, left)
+  local runs = l.part and left or l.runs - l.left + left
+  local part = l.runs > 0 and runs / l.runs or 0
+  l.left, l.runs, l.spend, l.profit = left, runs, l.spend * part, l.profit * part
+end
+
+-- A product now sells for another price.
+function P.Reprice(l, price)
+  l.profit = l.profit + P.Net(price - l.price) * l.yield * l.runs * l.share
+  l.price = price
+end
+
+-- What still needs this many of a part decides how often to make it.
+function P.Need(l, qty) l.left = math.max(0, math.min(l.runs, math.ceil(qty / l.yield))) end
+
+-- Goods may have cost more than planned. Never less: old and new ones look the same in the bags.
+function P.Paid(l, unit) l.unitCost = math.max(l.unitCost, unit) end
+
+-- Bought to resell. A new plan may craft them instead: then its runs stay.
+function P.Bought(l, qty, unit)
+  if l.kind == "vendor" then l.left = math.max(0, l.left - qty) end
+  l.toPost = l.toPost + qty
+  P.Paid(l, unit)
+end
+
+-- One craft is done. Parts are counted from the bags, see P.Parts. Returns true when it was the last one.
+function P.Made(l, unit)
+  P.Paid(l, unit)
+  if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+  return (l.part and l.runs or l.left) == 0
+end
+
+function P.Posted(l, qty) l.toPost = math.max(0, l.toPost - qty) end
+function P.Returned(l, qty) l.toPost, l.held = l.toPost + qty, nil end
+function P.Hold(l, loss) l.held = loss end
+-- A new visit: look at the price again. owned: the player may have sold some by hand.
+function P.Recheck(l, owned) l.toPost, l.held = math.min(l.toPost, owned), nil end
+
+-- Only its goods stay, as no part of what the next plan costs and gains.
+function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share = 0, toPost, 0, 0, 0 end
+-- A new plan has a line for the same goods: it takes over those of the old one.
+function P.Inherit(l, old) l.toPost, l.unitCost = old.toPost, math.max(l.unitCost, old.unitCost) end

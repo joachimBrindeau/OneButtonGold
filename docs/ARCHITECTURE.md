@@ -35,6 +35,7 @@ To change something, open the file of that job:
 | | `Data/Lessons.lua` | Recipes that an item teaches |
 | `ns.Time` | `Data/Time.lua` | How long things take |
 | `ns.Planner` | `Plan/Planner/Prices.lua` | Prices to sell at, and how much to have on sale |
+| | `Plan/Planner/Lines.lua` | What happens to a line of the plan. The only file that changes one |
 | | `Plan/Planner/Planner.lua` | Which batches make the plan |
 | | `Plan/Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
@@ -75,7 +76,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
 - `ns.market`: Auctionator's name for the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.scans` are kept per market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft` and `bank`.
-- `ns.On(event, fn)`: adds a handler. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
+- `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
@@ -176,6 +177,7 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 `Progress()` counts the products of the plan that are done, and all of them. `AskReset()` asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
+- One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.
 - The game first. Before writing code, look for it in this order: Blizzard's API, events, templates, mixins and global strings
   (`wow-ui-source`), then our own helpers above, then the public API of an addon we already support. Write our own only when none does it.
 - Use Blizzard's frames, fonts, colors, sounds and texts. No own widgets, no copies of what the game already keeps or translates.

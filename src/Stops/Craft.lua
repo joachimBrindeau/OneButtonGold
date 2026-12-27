@@ -50,21 +50,17 @@ end
 -- The game has no event for coming near a fire or an anvil.
 C_Timer.NewTicker(1, function() if ns.at.craft and ns.UI then ns.UI.ShowStep() end end)
 
-local function castChanged(unit) if unit == "player" then ns.Refresh() end end
 local function stopBatch() batch = nil ns.Refresh() end
 
 ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
 ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
-ns.On("UNIT_SPELLCAST_START", castChanged)
-ns.On("UNIT_SPELLCAST_STOP", castChanged)
+ns.On("UNIT_SPELLCAST_START UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then ns.Refresh() end end)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
 
 -- Refused: the materials, a tool or the place are missing, or the bags are full.
-local function castFailed(unit, _, spell)
+ns.On("UNIT_SPELLCAST_FAILED UNIT_SPELLCAST_FAILED_QUIET", function(unit, _, spell)
   if unit == "player" and batch and batch.line.recipe == spell then stopBatch() end
-end
-ns.On("UNIT_SPELLCAST_FAILED", castFailed)
-ns.On("UNIT_SPELLCAST_FAILED_QUIET", castFailed)
+end)
 ns.On("UI_ERROR_MESSAGE", function() if batch and not UnitCastingInfo("player") then stopBatch() end end)
 
 local function countBatch()
@@ -88,13 +84,10 @@ local function made(l)
   ns.Settle()
   local cost = 0
   for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
-  l.unitCost = math.max(l.unitCost, cost / l.yield)
+  if ns.Planner.Made(l, cost / l.yield) then M.Unfind(l) end
   ns.Pay(l.output, l.unitCost)
   ns.Log("crafted", { id = l.output, qty = l.yield })
   cooling = l.recipe
-  -- Parts are not posted. P.Parts counts them from the bags.
-  if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
-  if (l.part and l.runs or l.left) == 0 then M.Unfind(l) end
   ns.Refresh()
 end
 

@@ -92,5 +92,5 @@ function M.Returned(m, count)
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local l = ns.Line(m.id)
-  if l then l.toPost, l.held = l.toPost + count, nil end
+  if l then ns.Planner.Returned(l, count) end
 end

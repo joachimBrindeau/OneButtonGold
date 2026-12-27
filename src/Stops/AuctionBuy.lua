@@ -94,7 +94,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   ns.Refresh()
 end)
 
-local function purchaseFailed()
+ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
   answered()
   if not purchase then return ns.Refresh() end
   -- When it may be about another purchase, keep waiting: that is better than buying twice.
@@ -105,9 +105,7 @@ local function purchaseFailed()
   purchase = nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
-end
-ns.On("COMMODITY_PRICE_UNAVAILABLE", purchaseFailed)
-ns.On("COMMODITY_PURCHASE_FAILED", purchaseFailed)
+end)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
   answered()

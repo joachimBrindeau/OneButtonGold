@@ -32,7 +32,7 @@ local function post(line, loc, qty, unit)
     ns.char.listed[id] = (ns.char.listed[id] or 0) - change
     -- By item, not by line: a new plan may have replaced the line meanwhile.
     local l = ns.Line(id)
-    if l then l.toPost = math.max(0, l.toPost + change) end
+    if l then ns.Planner.Posted(l, -change) end
     ns.Mail.Posted(id, -change, cost, gain)
     ns.Log("posted", { id = id, qty = -change, unit = unit })
   end)
@@ -74,17 +74,15 @@ function A.PostStep()
           function() post(line, loc, qty, unit) end,
           ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
       end
-      line.held = -margin
+      ns.Planner.Hold(line, -margin)
       ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })
     end
   end
 end
 
 -- The game refused the post: no need to wait for an answer.
-local function notPosted()
+ns.On("AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_POST_ERROR", function()
   if not posting then return end
   posting = nil
   ns.Refresh()
-end
-ns.On("AUCTION_HOUSE_SHOW_ERROR", notPosted)
-ns.On("AUCTION_HOUSE_POST_ERROR", notPosted)
+end)
