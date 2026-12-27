@@ -38,7 +38,7 @@ end
 local function shrink(s, qty)
   ns.db.single[s.id] = not A.live.commodity or nil
   ns.Changed(s.id, A.live.commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
-  ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
+  ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty, ns.Incoming)
   ns.Sources.live[s.id], failed = { supply = qty }, true
 end
 
