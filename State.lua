@@ -23,6 +23,10 @@ function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 function ns.Line(id)
   for _, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l end end
 end
+-- Goods to post now. Held ones wait for a better price.
+function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
+-- How a recipe is named in plans and in what the player never wants.
+function ns.RecipeKey(id) return "r" .. id end
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - C_Item.GetItemCount(id, false, false, false, false) end
 -- What crafting may use: goods waiting to be posted are not materials.
@@ -73,7 +77,8 @@ function ns.Rank(id, count)
       if i.id == id and covered < 1 then return n + covered end
     end
   end
-  for n, l in ipairs(lines) do if l.output == id and not l.part then return #lines + n end end
+  local selling = ns.Line(id)
+  for n, l in ipairs(lines) do if l == selling then return #lines + n end end
   return math.huge
 end
 

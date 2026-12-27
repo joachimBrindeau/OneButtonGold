@@ -20,8 +20,11 @@ A module may read another module's table only inside functions, never while load
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
+- `ns.ReadyToPost(line)`: has goods to post that are not on hold.
+- `ns.RecipeKey(id)`: how a recipe is named in plans and in `ns.db.never`.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Room(id, making)`: how many more fit in the bags, one slot kept free unless `making`. Unlimited while the item is not loaded.
+- `ns.SlotsShort(id, count)`: how many slots the player must free before that many fit.
 - `ns.Most(id)`: the most of one product to have, a third of the bag slots that take it.
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.

@@ -59,6 +59,7 @@ function S.Sellable(id)
   return bind ~= 1 and bind ~= 4
 end
 
+S.OLD = 86400 -- seconds after which scanned prices are too old to plan with
 function S.ScanAge()
   local t = math.max(AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan or 0, AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan or 0)
   return t > 0 and time() - t or nil
@@ -157,7 +158,7 @@ local function readRecipe(id, prof)
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
   local waiting, running = S.Cooldown(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
-  return { key = "r" .. id, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+  return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = waiting > 0 and time() + waiting or nil, -- when its cooldown ends
     yield = math.max(1, s.quantityMin or 1), inputs = inputs, tools = S.Unmet(id, true) }
 end

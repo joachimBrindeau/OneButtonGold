@@ -76,7 +76,7 @@ local function clicked(row, button)
       menu:CreateTitle(ns.Name(d.id))
       if item.line then menu:CreateButton("Skip this time", function() C.Skip(item.line) end) end
       menu:CreateButton("Never suggest", function()
-        if item.line then C.Skip(item.line, true) else C.Never("r" .. item.learn.recipe, true) end
+        if item.line then C.Skip(item.line, true) else C.Never(ns.RecipeKey(item.learn.recipe), true) end
       end)
     end)
   end
@@ -188,7 +188,7 @@ end
 
 local function ageText(age)
   if not age then return "Scan with Auctionator first" end
-  local color = age > 86400 and "|cffff5050" or "|cff999999"
+  local color = age > ns.Sources.OLD and "|cffff5050" or "|cff999999"
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 

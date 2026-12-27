@@ -47,7 +47,7 @@ end
 -- Work in progress, which a new plan must not replace: goods to post, or materials paid at the Auction House.
 local function busy()
   for _, l in ipairs(ns.Lines()) do
-    if l.toPost > 0 and not l.held or l.left > 0 and ns.char.plan.bought then return true end
+    if ns.ReadyToPost(l) or l.left > 0 and ns.char.plan.bought then return true end
   end
 end
 
@@ -144,7 +144,7 @@ function C.MakePlan()
   end
   local paid = ns.char.paid
   for id in pairs(paid) do
-    if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end
+    if env.have(id) + ns.Bank(id) + (ns.char.mail[id] or 0) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
   local kept = unposted()
@@ -157,7 +157,7 @@ function C.MakePlan()
   ns.Auction.Reset()
   if #plan.lines == 0 then
     local age = ns.Sources.ScanAge()
-    plan.why = (not age or age > 86400) and { { "Prices are too old" }, { "Scan at the Auction House for a new plan" } }
+    plan.why = (not age or age > ns.Sources.OLD) and { { "Prices are too old" }, { "Scan at the Auction House for a new plan" } }
       or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price)
   end
@@ -298,7 +298,7 @@ local function directions()
   end
   if ah then return go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
   for _, line in ipairs(ns.Lines()) do
-    if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
+    if ns.ReadyToPost(line) then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
   end
   if tight then
     local slots = ns.SlotsShort(tight, count)
@@ -361,7 +361,7 @@ function C.Phases()
   for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
   local learn, never = {}, {}
   for _, l in ipairs(ns.char.learn or {}) do
-    if not ns.Sources.Knows(l.recipe) and not ns.db.never["r" .. l.recipe] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
+    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
   end
   for key in pairs(ns.db.never) do
     local id = tonumber(key:sub(2))

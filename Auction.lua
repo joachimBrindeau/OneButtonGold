@@ -115,7 +115,7 @@ end
 local function postStep()
   if posting and time() - posting.sent < ANSWER then return ns.Step("post", posting.text) end
   for _, line in ipairs(ns.Lines()) do
-    local loc = line.toPost > 0 and not line.held and findInBags(line.output)
+    local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if qty > 0 then
       if not lookup("post", line.output) then return checkingStep("post", line.output, "Looking up what others ask for it now") end
