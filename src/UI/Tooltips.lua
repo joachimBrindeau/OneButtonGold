@@ -46,18 +46,14 @@ function ns.UI.RowTooltip(row)
   end
   if l or learn then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
   if e then
-    local at = date("*t", e.at)
-    addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
+    local at, t = e.at and date("*t", e.at), e.total
+    addValue(d.lead, at and GameTime_GetFormattedTime(at.hour, at.min, true) or e.qty)
     if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
     if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
     if e.profit then addValue("Profit", ns.Signed(e.profit, ns.Money)) end
-  end
-  local t = item.total
-  if t then
-    addValue("Sold", t.sold)
-    addValue("Expired", t.unsold)
-    if t.sold > 0 then addValue("Profit for each sold", ns.Signed(t.profit / t.sold, ns.Rounded)) end
-    if t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Rounded)) end
+    if e.profit and e.qty and e.kind == "sold" then addValue("Profit for each sold", ns.Signed(e.profit / e.qty, ns.Money)) end
+    if t and t.sold > 0 then addValue("Expired", t.unsold) end
+    if t and t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Money)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end

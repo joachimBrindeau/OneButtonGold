@@ -120,8 +120,9 @@ function ns.UI.Line(text, note, icon, d)
 end
 
 -- An item, the same everywhere: icon, name in its quality colour, note at the right. What happened to it (lead) has a column of its own.
--- d: { id or name, qty, lead, note, item }. item: what its tooltip and clicks are about.
+-- d: { id or name, qty, lead, note, item }. item: what its tooltip and clicks are about. The game may know the ID of a name.
 function ns.UI.Item(d)
+  d.id = d.id or C_Item.GetItemInfoInstant(d.name)
   d.text = (d.name or ns.Name(d.id)) .. (d.qty and " x" .. d.qty or "")
   d.icon = not d.id and ns.UI.NOTE_ICON or nil
   return d

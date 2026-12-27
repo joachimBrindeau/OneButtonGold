@@ -6,6 +6,7 @@ function G.add(id, n) G.bag[id] = (G.bag[id] or 0) + n G.fire("BAG_UPDATE_DELAYE
 return function()
   C_Item = { GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
+    GetItemInfoInstant = function(name) return tonumber(name:match("^Item(%d+)$")) end,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only

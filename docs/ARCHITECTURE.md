@@ -67,7 +67,7 @@ To change something, open the file of that job:
 
 The auction files share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 `Core.lua` and `Scans.lua` share `C.waiting`, a plan asked for during a scan, and `C.arrived`, how far a visit to the Auction House is.
-Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.frame`, `UI.log`, `UI.open`, the open sections, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
+Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, and every product in the log one `logItem()`, in a day or in Items, so the same thing looks and works the same everywhere. They share `UI.frame`, `UI.log`, `UI.open`, the open sections, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
