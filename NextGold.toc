@@ -9,20 +9,20 @@
 ## SavedVariablesPerCharacter: NextGoldCharDB
 ## AddonCompartmentFunc: NextGold_Toggle
 
-Planner.lua
-State.lua
-Sources.lua
-Time.lua
-Vendors.lua
-Merchant.lua
-AuctionLookup.lua
-AuctionPost.lua
-AuctionBuy.lua
-Auction.lua
-Craft.lua
-Mail.lua
-Core.lua
-Guide.lua
-Steps.lua
-UI.lua
-LogWindow.lua
+Plan/Planner.lua
+Data/State.lua
+Data/Sources.lua
+Data/Time.lua
+Data/Vendors.lua
+Stops/Merchant.lua
+Stops/AuctionLookup.lua
+Stops/AuctionPost.lua
+Stops/AuctionBuy.lua
+Stops/Auction.lua
+Stops/Craft.lua
+Stops/Mail.lua
+Plan/Core.lua
+Plan/Guide.lua
+Plan/Steps.lua
+UI/UI.lua
+UI/LogWindow.lua
