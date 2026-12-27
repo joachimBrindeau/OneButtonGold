@@ -39,7 +39,7 @@ function G.only(name) return function(f) return f == name end end
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 G.Widget = M
-for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetPoint", "SetFrameStrata", "SetClampedToScreen",
+for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
   "SetTitle",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
@@ -50,7 +50,9 @@ function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide t
 function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
 function M:GetAttribute(k) return self.attributes and self.attributes[k] end
 function M:SetAllPoints(f) self.over = f end
-function M:ClearAllPoints() self.over = nil end
+function M:ClearAllPoints() self.over, self.restored = nil, nil end
+function M:GetNumPoints() return self.restored and 1 or 0 end
+function M:SetPoint() assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h) self.w, self.h = w, h end
@@ -76,6 +78,7 @@ local function frames()
     f.Inset = G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name] = f end
+    f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
   NextGoldFrame, NextGoldCastButton = nil, nil

@@ -1107,6 +1107,7 @@ do
 end
 
 ---------------------------------------------------------------- the real window on the real steps
+G.restored = true C = G.start(true) NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
 eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0 of 1", "progress") eq(NextGoldFrame.gain.enabled, false, "no planning")

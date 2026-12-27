@@ -266,7 +266,6 @@ local function createWindow()
   local size = ns.db.size or { 338, 344 }
   frame:SetSize(size[1], size[2])
   frame:SetResizable(true)
-  frame:SetPoint("CENTER")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
@@ -385,6 +384,9 @@ function UI.Create()
   createHover()
   frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() end)
   frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) offerSpell() leaveRow() end)
+  -- After a /reload the game may have put it back where it was, and then refuses a second place.
+  -- Last, so that a refusal can never leave an empty window.
+  if frame:GetNumPoints() == 0 then frame:SetPoint("CENTER") end
 end
 
 -- The last moment it can be hidden: it must not float over a fight.

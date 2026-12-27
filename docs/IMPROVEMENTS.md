@@ -73,6 +73,7 @@ Built and tested in simulation only.
 | 130 | What a vendor has sold out of leaves the plan when his window is open, with the reason. From afar the line above the button tells the stock we last saw. "Worth learning" offers no recipe from a vendor who had none left | The button stayed grey at the vendor: "Buy 1 Recipe: Great Rage Potion from Hagrus". The game tells the stock only while the window is open | done, please check |
 | 131 | Goods to post wait at most ten seconds for a price, then go on hold until the next visit, and the next ones follow. Throwing weapons are looked up as goods sold in bulk | "Checking Deadly Throwing Axe" blocked everything behind it. That the wrong search was the cause is possible, not proven | done, please check |
 | 132 | "Spend, expect" follows the plan: skipped, sold out, shrunk, or a lower price at the check. A plan in progress also takes the prices of a new scan | The totals stayed as they were when the plan was made | done, please check |
+| 133 | The window keeps the place the game gave it back after a `/reload`, and is placed last | An empty window with a round hole. The game's log shows why: "SetPoint would result in anchor family connection" stopped it halfway. That the restored place is the trigger is likely, not proven | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
