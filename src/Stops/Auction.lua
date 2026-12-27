@@ -27,7 +27,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
     return ns.Say("I do not buy or post at the neutral Auction House. Do not scan here: Auctionator would mix its prices with your faction's.")
   end
   A.Reset()
-  A.Recount()
+  A.Recount(true)
   for _, l in ipairs(ns.Lines()) do ns.Planner.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
   ns.Core.arrived = "new"
   ns.Opened("ah", AuctionHouseFrame)
