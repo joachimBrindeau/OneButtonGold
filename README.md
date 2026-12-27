@@ -37,7 +37,11 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old.
+3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a mode:
+   - Balanced: the most gold per hour.
+   - Crafter: crafting time does not count, for when you craft while doing something else.
+   - Runner: trips do not count, and your bags are filled to the brim before you go to the Auction House.
+   - Patient: no time counts, only profit.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have
@@ -58,7 +62,7 @@ These are estimates from listings and from your own sales, so goods can still st
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted, also after a reset. Only the first plan needs a click.
+- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted, also after a reset. Only the first plan needs a click. A plan you began stays while only vendor goods are left to buy.
 - When prices or stock changed before the first purchase, a new plan is made.
 - Opening a vendor buys what your plan needs there, within the price limits.
 - Opening a mailbox collects your auction mail.

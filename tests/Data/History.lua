@@ -49,7 +49,7 @@ do -- a lost search is asked again, but not for ever
 end
 
 do -- recipes learned since the last scan have no prices yet: the next visit scans again
-  C = G.start() G.learn() G.scanner(false) open() G.second() eq(G.scans, 0, "just scanned")
+  G.start() G.learn() G.scanner(false) open() G.second() eq(G.scans, 0, "just scanned")
   G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.scannedItems = 1 G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 1, "more to ask")
 end
 
@@ -70,7 +70,7 @@ do -- prices per day: the lowest of each, for 21 days
   eq(now, 600, "the last price") eq(listed, 30, "the most listed that day") eq(#lows, 1, "one day") eq(lows[1], 400, "its lowest")
   G.clock = G.clock + day eq((G.realHistory(9)), 600, "yesterday's still counts")
   G.clock = G.clock + day eq(G.realHistory(9), nil, "older does not")
-  source.Seen(9, 700, 5) now, listed, lows = G.realHistory(9) eq(#lows, 2, "two days") eq(listed, 5, "listed today")
+  source.Seen(9, 700, 5) listed, lows = select(2, G.realHistory(9)) eq(#lows, 2, "two days") eq(listed, 5, "listed today")
   G.clock = G.clock + 21 * day source.Seen(9, 800, 5) eq(#select(3, G.realHistory(9)), 1, "old days go")
   G.clock = G.clock + 21 * day source.Prune() eq(prices()[9], nil, "so do goods nobody sells any more")
 end

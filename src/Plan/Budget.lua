@@ -15,11 +15,28 @@ local function tooOld()
 end
 local function canReset() return #ns.Lines() > 0 end
 
--- Asks for a limit, in the game's own money popup, and plans with it. The current plan can be dropped there too.
+-- The mode in the popup, saved only when a plan is made with it.
+local chosen, dropdown
+local function modes()
+  chosen = C.Mode().key
+  if not dropdown then
+    dropdown = CreateFrame("DropdownButton", nil, UIParent, "WowStyle1DropdownTemplate")
+    dropdown:SetWidth(280)
+    dropdown:SetupMenu(function(_, menu)
+      for _, m in ipairs(C.MODES) do
+        menu:CreateRadio(m.label, function(key) return chosen == key end, function(key) chosen = key end, m.key)
+      end
+    end)
+  end
+  return dropdown
+end
+
+-- Asks for a mode and a limit, in the game's own money popup, and plans with them. The current plan can be dropped there too.
 local function accept(dialog)
   if tooOld() then return true end -- stays open
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
   C.SetLimit(copper > 0 and copper or nil)
+  C.SetMode(chosen)
   C.NewPlan()
 end
 StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {
@@ -38,5 +55,5 @@ StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {
 }
 function C.AskPlan()
   if not canReset() and tooOld() then return end -- a plan can be dropped at any time
-  StaticPopup_Show("ONEBUTTONGOLD_PLAN")
+  StaticPopup_Show("ONEBUTTONGOLD_PLAN", nil, nil, nil, modes())
 end

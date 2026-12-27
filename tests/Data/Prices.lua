@@ -1,8 +1,7 @@
 -- Exercises which prices the plan uses.
 local G, S = ...
 local eq = G.eq
-local said, flip = S.said, S.flip
-local C
+local flip = S.flip
 
 flip() G.age = 1 eq(S.planned(), 1, "yesterday's price") G.age = 2 eq(S.planned(), 0, "an old price") G.age = nil eq(S.planned(), 0, "a price of unknown age")
 for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(S.planned(), 0, "cannot be sold: " .. bind) end

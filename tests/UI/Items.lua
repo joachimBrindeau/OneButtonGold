@@ -1,7 +1,7 @@
 -- Exercises item names while the game loads them.
 local G, S = ...
 local eq, has = G.eq, G.has
-local text, said = S.text, S.said
+local text = S.text
 local C
 
 -- Item names the game has not loaded yet.

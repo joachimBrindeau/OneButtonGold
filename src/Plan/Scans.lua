@@ -4,7 +4,7 @@ local P, C = ns.Planner, ns.Core
 
 local BATCH = 100 -- the most items the game takes in one search. More can disconnect the player
 local TRIES = 3 -- how often one search may get lost
--- The scan in progress: { ids, from, batch, sent, more, lost }. from: where the current search starts in ids.
+-- The scan in progress: { ids, began, found, from, batch, sent, more, lost }. found: how many are on sale. from: where the current search starts in ids.
 -- batch: its items. sent: when it was asked. more: the rest of its answer is still to ask.
 local scan
 
@@ -12,6 +12,7 @@ function C.Scanning() return ns.at.ah and scan ~= nil end
 
 local function stop()
   local items = #scan.ids
+  ns.Say(("Read the prices of %d items in %d seconds. %d are on sale."):format(items, time() - scan.began, scan.found))
   scan = nil
   ns.Sources.Scanned(items)
   ns.Sources.Prune()
@@ -58,7 +59,10 @@ local function answered()
   end
   scan.sent, scan.more = nil, not C_AuctionHouse.HasFullBrowseResults()
   if not scan.more then
-    for id, f in pairs(found) do ns.Sources.Seen(id, f.price, f.listed) end
+    for id, f in pairs(found) do
+      ns.Sources.Seen(id, f.price, f.listed)
+      scan.found = scan.found + 1
+    end
     scan.from, scan.lost = scan.from + BATCH, 0
     if scan.from > #scan.ids then return stop() end
   end
@@ -68,7 +72,7 @@ end
 
 function C.Scan()
   if ns.at.ah and not scan then
-    scan = { ids = ns.Sources.Wanted(), from = 1, lost = 0 }
+    scan = { ids = ns.Sources.Wanted(), began = time(), found = 0, from = 1, lost = 0 }
     if #scan.ids == 0 then return stop() end
     C.ScanOn()
   end
@@ -98,9 +102,24 @@ end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
--- Work in progress, which a new plan must not replace: goods in the bags to post, and materials paid in this visit.
--- Materials paid before it do not count: its plan uses them.
+-- True while a plan that was begun still leads to a vendor. It stays then, for a day at most: posting a full load is no
+-- reason to change it. What the Auction House sells needs a new plan at each visit, with its price checks.
+function C.GoesOn()
+  local plan, money = ns.char.plan, GetMoney()
+  if not plan or not plan.counted or time() - (plan.at or 0) > ns.Sources.OLD then return false end
+  local vendor = false
+  for _, s in ipairs(ns.Shortages()) do
+    if s.source == "ah" then return false end
+    vendor = vendor or s.unit <= math.min(s.limit, money)
+  end
+  for _, l in ipairs(plan.lines) do vendor = vendor or l.kind == "vendor" and l.left > 0 and l.unitCost <= money end
+  return vendor
+end
+
+-- Work in progress, which a new plan must not replace: goods in the bags to post, a plan that goes on,
+-- and materials paid in this visit.
 local function busy()
+  if C.GoesOn() then return true end
   for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Bags(l.output) > 0 then return true end end
   return not C.arrived and C.InUse()
 end
@@ -132,12 +151,13 @@ function C.ArrivalStep()
   if arriving() and ns.char.plan then return ns.Step("plan", "Making your plan...") end
 end
 
--- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan.
+-- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.
 function C.Arrive()
   if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
-  C.arrived = "planning"
+  local stays = C.GoesOn()
+  C.arrived = not stays and "planning" or nil
   freshen()
-  if ns.char.plan then C.MakePlan() else C.Fresh() end
+  if ns.char.plan and not stays then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.

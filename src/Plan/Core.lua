@@ -114,16 +114,19 @@ local function make(job)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(owned)
   local free, materials = cached(ns.Incoming)
+  local mode, castTime = C.Mode(), cached(ns.Sources.CastTime)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end,
     unused = {},
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
-    seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
+    seconds = function(id) return castTime(id) * mode.craft end, most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
-      ns.Time.Add(todo, kind, id)
-      if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
+      local own = {}
+      ns.Time.Add(own, kind, id)
+      if kind == "vendor" then own[trip(id).stop] = trip(id).seconds end
+      for what, seconds in pairs(own) do todo[what] = seconds * mode.trip end
     end,
   }
   local budget = C.Budget()
