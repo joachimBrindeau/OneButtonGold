@@ -75,7 +75,7 @@ do -- every cancel of our goods counts, whoever asked for it
   G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "a late answer does not count twice")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
-  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR") G.fire("AUCTION_HOUSE_CLOSED")
+  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.fire("AUCTION_HOUSE_CLOSED") -- ItemNotFound
   eq(returning(5), nil, "refused: still on sale") eq(OneButtonGoldCharDB.listed[5], 100, "still counted there")
   -- Two auctions of the same goods, and one is cancelled.
   local function pair()
@@ -95,6 +95,13 @@ do -- every cancel of our goods counts, whoever asked for it
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
   G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   eq(OneButtonGoldCharDB.listed[5], 100, "collected: the other one is still on sale") eq(returning(5), nil, "none left in the mail")
+  for _, close in ipairs({ true, false }) do
+    undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid, not an answer to a cancel
+    if close then G.clock = G.clock + G.ns.ANSWER G.fire("AUCTION_HOUSE_CLOSED") end
+    G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "late cancel after an unrelated auction error")
+    eq(OneButtonGoldCharDB.listed[5], nil, "the late cancel is no longer listed")
+    G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "the late cancel counts once")
+  end
 end
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
 local button = OneButtonGoldFrame.go

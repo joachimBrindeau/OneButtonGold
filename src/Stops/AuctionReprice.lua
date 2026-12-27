@@ -4,7 +4,7 @@ local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
 local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
-local function waiting(c) return time() - c.sent < ns.ANSWER end
+local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
 local function cancelled(auctionID)
@@ -22,10 +22,13 @@ function A.Owned(owned)
   for _, a in ipairs(owned) do if cancelling[a.auctionID] then cancelling[a.auctionID].gone = nil end end
 end
 
--- The answer can be lost when the Auction House closes: take it as a yes. The mailbox corrects it.
+-- The answer can be lost when the Auction House closes: take a recent, unchallenged request as a yes.
+-- Otherwise stop waiting, but the game can still confirm it later by ID.
 function A.ForgetOwned()
-  for auctionID, c in pairs(cancelling) do if waiting(c) then cancelled(auctionID) end end
-  A.owned, checked, cancelling = nil, {}, {}
+  for auctionID, c in pairs(cancelling) do
+    if waiting(c) then cancelled(auctionID) else c.sent = nil end
+  end
+  A.owned, checked = nil, {}
 end
 
 -- Every cancel: ours, and those made by hand in Blizzard's list. Only of goods we posted, others are the player's own.
@@ -83,7 +86,9 @@ function A.RepriceStep()
 end
 
 ns.On("AUCTION_CANCELED", function(auctionID) cancelled(auctionID) ns.Refresh() end)
-ns.On("AUCTION_HOUSE_SHOW_ERROR", function() cancelling = {} end)
+ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
+  for _, c in pairs(cancelling) do c.sent = nil end -- no auction ID: stop waiting without discarding a real cancel
+end)
 ns.On("MAIL_CLOSED", function()
   for id in pairs(ns.char.returning) do ns.CountAtMost("returning", id, ns.Mail.Cancelled(id)) end
 end)
