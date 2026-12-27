@@ -63,10 +63,15 @@ function C.Fresh()
   ns.Refresh()
 end
 
--- At the Auction House, once per visit: scan when prices are old, then plan, as gold, sales and stock have changed.
--- Goods are posted and our auctions counted first. The first plan, and the one after a reset, need a click.
+-- The first plan, and the one after a reset, need a click. A rolling plan waits for the visit before buying.
+local function arriving() return C.arrived == "new" and scanner() end
+function C.ArrivalStep()
+  if arriving() and ns.char.plan and ns.char.plan.at then return ns.Step("plan", "Making your plan...") end
+end
+
+-- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan.
 function C.Arrive()
-  if C.arrived ~= "new" or not scanner() or busy() or not ns.Auction.Counted() then return end
+  if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
   C.arrived = "planning"
   freshen()
   if ns.char.plan and ns.char.plan.at then C.MakePlan() else C.Fresh() end
@@ -91,5 +96,4 @@ Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
 end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
 Auctionator.API.v1.RegisterForDBUpdate("OneButtonGold", C.Fresh)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.
-ns.On("AUCTION_HOUSE_SHOW", function() C.arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() C.waiting, progress, C.arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan

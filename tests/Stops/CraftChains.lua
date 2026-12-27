@@ -38,6 +38,14 @@ do
   world() part = get("r80", true) local runs = part.runs G.add(6, runs) open("Mining") C_TradeSkillUI.CraftRecipe(80, 1)
   eq(part.runs, runs - 1, "one craft less to go") G.add(1, -1) text() eq(part.left, runs - 1, "a part that is gone again is not made twice")
 
+  world() G.add(6, 200) open("Mining")
+  local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
+  OneButtonGoldCharDB.paid[6] = 110
+  C.Run() C.Reset() craft(80, 1)
+  eq(G.bag[1], 1, "the completed part is in the bags")
+  eq(OneButtonGoldCharDB.paid[1], 110, "the part keeps its material cost")
+  eq(#C.Lines(), 0, "an orphaned part is not added as goods to sell")
+
   world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
   C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(phase("ah") or phase("vendor"), nil, "and nothing is bought for it")
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")

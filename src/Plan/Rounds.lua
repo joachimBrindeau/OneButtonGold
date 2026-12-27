@@ -13,8 +13,8 @@ local function usual()
 end
 
 -- Something was bought or crafted for the plan: its round counts, once.
-function C.Began()
-  local plan = ns.char.plan
+function C.Began(plan)
+  plan = plan or ns.char.plan
   if not plan or plan.counted or not plan.wage then return end
   local wage, n = usual()
   plan.counted, n = true, n + 1

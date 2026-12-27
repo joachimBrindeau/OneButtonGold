@@ -34,6 +34,44 @@ for _, first in ipairs({ "cast", "bags" }) do
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
 end
 
+-- Resetting or replanning does not cancel a cast already accepted by the game.
+for _, replace in ipairs({ false, true }) do
+  C = bench(5) open("Leatherworking")
+  local old = OneButtonGoldCharDB.plan
+  local craft = C_TradeSkillUI.CraftRecipe
+  C_TradeSkillUI.CraftRecipe = function() end
+  OneButtonGoldCharDB.paid[1] = 400
+  C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
+  if replace then G.scan["3"] = 1 C.MakePlan() else C.Reset() end
+  eq(S.find(3), nil, "the old work is no longer planned")
+  G.casting, G.spell = nil, nil craft(77, 1)
+  local goods = S.find(3)
+  eq(goods and goods.toPost or 0, 5, "a completed cast still leaves all its goods to post")
+  eq(goods.left, 0, "only the completed work comes back")
+  eq(goods.unitCost, 170, "the material cost follows the goods")
+  eq(G.ns.AtWork(), 998 * 400 + 850, "the finished goods and remaining materials count at their cost")
+  eq(S.entry("crafted").qty, 5, "logged once for the cast that completed")
+  eq(old.counted, true, "counts as work for the original round")
+  G.casting, G.spell = "Recipe77", 77
+  G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.clock = G.clock + 6
+  has(text(), "Crafting 10 of 100", "a cast still running past the wait for an answer")
+  G.casting, G.spell = nil, nil craft(77, 1)
+  eq(goods.toPost, 10, "the next cast of the batch counts too")
+  G.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", 77)
+  G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+  eq(goods.toPost, 10, "a subsequent manual cast is the player's own")
+end
+
+-- Replacing the plan with the same recipe does not count the same cast twice.
+do
+  C = bench() open("Leatherworking")
+  local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
+  C.Run() C.MakePlan()
+  local goods = S.find(3)
+  craft(77, 1)
+  eq(goods.left, 99, "one fewer craft remains in the new plan") eq(goods.toPost, 1, "one item to post")
+end
+
 -- The end of a batch can be heard, the end of a single craft cannot.
 do
   C = bench() open("Leatherworking") text() C.Run() eq(G.sounds, 1, "once for the batch") eq(G.flashes, 1, "and the icon")
