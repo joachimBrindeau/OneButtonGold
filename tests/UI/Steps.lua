@@ -59,22 +59,22 @@ end
 
 -- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show() G.scanner()
-  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Making your plan...", "waiting for the auction count") G.progress(0.1) G.second() local drawn = G.rows
-  for i = 11, 90 do G.progress(i / 100) G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
-  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (90%)...", "the button follows")
-  G.throttled = false G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show() G.scanner(true)
+  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Making your plan...", "waiting for the auction count") G.throttled = false G.second() G.second() eq(C.Scanning(), true, "scans") local drawn = G.rows
+  for i = 11, 90 do G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
+  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "the button follows")
+  G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
 end
 
 -- Setting up: the professions and the first scan in one list, and the key as an extra.
 do
-  local function fresh(profs) C = G.start(true) G.professions = profs OneButtonGoldDB.scans.PvP = nil OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY") end
+  local function fresh(profs) C = G.start(true) G.professions = profs OneButtonGoldCharDB.scanned = nil OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY") end
   fresh({ "Mining" }) eq(G.rows[1].note, "0 of 2", "both to do") eq(G.rows[3].text, "Scan prices at the Auction House", "the scan is listed")
   G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(OneButtonGoldFrame.go.text, "Go to the Auction House to plan", "then the scan")
-  local scan = G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(scan.runs, 1, "scans")
-  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(OneButtonGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
+  G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(G.scans, 1, "scans")
+  G.finish() eq(OneButtonGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
   fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(OneButtonGoldFrame.amount.shown, false, "no plan without prices")
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldDB.scans.PvP = nil
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
   fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")

@@ -37,5 +37,5 @@ body:
     attributes:
       label: Before you send it
       options:
-        - label: I use the latest version of One Button Gold and of Auctionator
+        - label: I use the latest version of One Button Gold
           required: true

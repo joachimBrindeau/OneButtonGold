@@ -24,10 +24,8 @@ ns.On("PLAYER_LOGIN", function()
   ns.db, ns.char, OneButtonGoldDB, OneButtonGoldCharDB = db, char, db, char
   char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
-  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "scans" }) do db[k] = db[k] or {} end
-  -- Prices and demand differ per ruleset and faction. Auctionator's name for this market, like "PvP Horde".
-  ns.market = Auctionator.State.CurrentRealm or "unknown"
-  db.sales[ns.market] = db.sales[ns.market] or {}
+  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
+  db.scans = nil -- scan times of Auctionator, from before our own scan: char.scanned
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.sold: sales counted before their mail came, see MailAccounts.lua.

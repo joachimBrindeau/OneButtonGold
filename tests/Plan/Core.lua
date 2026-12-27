@@ -40,9 +40,9 @@ end
 do -- if goods keep arriving, finish the Auction House visit without replacing the old plan
   C = flip() G.fire("MERCHANT_CLOSED") C.Skip(line())
   local old = OneButtonGoldCharDB.plan
-  local scan = G.scanner(true)
+  G.scanner(true)
   G.lag = 6 G.fire("AUCTION_HOUSE_SHOW") G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
-  eq(scan.runs, 1, "the visit asks for a scan")
+  eq(G.scans, 1, "the visit asks for a scan")
   G.finish() eq(C.Planning(), true, "the scan starts the plan")
   for frame = 1, 200 do
     if not C.Planning() then break end
@@ -92,9 +92,9 @@ G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKI
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
 C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(OneButtonGoldCharDB.recipes[77].output, 3, "recipes too")
-OneButtonGoldCharDB.mail[1], OneButtonGoldDB.sales.PvP.a, OneButtonGoldDB.never.b, OneButtonGoldDB.single[4] = 5, 1, 1, 1 G.login()
+OneButtonGoldCharDB.mail[1], OneButtonGoldDB.sales["PvP Horde"].a, OneButtonGoldDB.never.b, OneButtonGoldDB.single[4] = 5, 1, 1, 1 G.login()
 awaited(5, "awaited mail too") eq(OneButtonGoldDB.vendor[2].price, 50, "vendors too")
-eq(OneButtonGoldDB.sales.PvP.a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")
+eq(OneButtonGoldDB.sales["PvP Horde"].a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")
 
 -- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
 C = flip() local old = OneButtonGoldCharDB.plan G.bind = nil C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
@@ -111,7 +111,7 @@ do
   flip() G.days = 1 reason("Learning prices: day 1 of 5", "Visit the Auction House once a day")
 end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
-  C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 OneButtonGoldDB.scans.PvP = at or nil
+  C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 OneButtonGoldCharDB.scanned = at or nil
   local plan = OneButtonGoldCharDB.plan eq(text(), "Go to the Auction House to plan", "no plan on old prices")
   C.AskPlan() eq(said("too old"), false, "opens, to reset it") G.invest() eq(G.popup ~= nil, true, "but makes no plan") eq(said("too old"), true, "says why") eq(OneButtonGoldCharDB.plan, plan, "the plan stays")
   G.third() eq(#C.Lines(), 0, "dropped, also with old prices") C.AskPlan() eq(G.popup, nil, "nothing to drop: asks for no amount")
@@ -122,7 +122,7 @@ do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show()
   local function click() C.AskPlan() G.third() end
   click() eq(#C.Lines(), 0, "dropped") eq(G.popup, nil, "and closed") C.AskPlan() eq(G.popup.info.DisplayButton3(), false, "nothing to drop") G.popup:Hide() eq(text(), "Make a plan", "ready for another")
-  OneButtonGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
+  OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(#C.Lines(), 0, "stays dropped with newer prices")
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
   -- Paid materials are of no use without their plan, so then a click asks first.
   C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 local plan = OneButtonGoldCharDB.plan
@@ -137,9 +137,9 @@ end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
 do
-  materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "the same limit as in Auctionator")
+  materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "with our limit")
   C = flip() eq(OneButtonGoldCharDB.plan.why, nil, "nothing to explain") eq(C.Stale(), false, "planned after the scan")
-  OneButtonGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
+  OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
   C.Skip(line(), true) eq(S.planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
   C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(S.planned(), 1, "and planned")
   C = G.start() G.learn() C.Never("r77", true) p = C.Phases() eq(p[#p].items[1].id, 3, "a recipe shows what it makes") C.Never("r12345", true) p = C.Phases() eq(#p[#p].items, 1, "not one of another character")
@@ -157,7 +157,7 @@ do
   two() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") s, p = total() eq(s, spend / 2, "sold out: half the cost") eq(p, profit / 2, "and half the gain")
   -- A new scan while the plan is in progress: the same plan, at the new prices, once.
   two() C.Run() G.fire("MERCHANT_CLOSED") local plan, lines = OneButtonGoldCharDB.plan, #C.Lines()
-  G.clock = G.clock + 10 OneButtonGoldDB.scans.PvP = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
+  G.clock = G.clock + 10 OneButtonGoldCharDB.scanned = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
   s, p = total() eq(OneButtonGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
   local before = p G.scan["5"] = 400 C.Fresh() p = select(2, total()) eq(p, before, "once per scan")
 end

@@ -25,10 +25,10 @@ do
   -- Mail collected by hand counts too, and once.
   local function hand(m, left) G.inbox = { m } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.inbox = left or {} G.fire("MAIL_INBOX_UPDATE") G.tick() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.tick() end
   hand({ kind = "seller", id = 5, n = 60, cash = 60000, bid = 60000 })
-  eq(OneButtonGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "once")
+  eq(OneButtonGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "once")
   hand({ kind = "seller", id = 5, n = 10, cash = 10000, bid = 10000 }) eq(count("sold"), 1, "the same again adds up") eq(entry("sold").qty, 70, "both")
   eq(OneButtonGoldCharDB.totals[5].gap, 3500, "each earned 950, and the plan expected 900 after the cut")
-  hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(OneButtonGoldDB.sales.PvP.Item4.sold, 3, "but learned")
+  hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(OneButtonGoldDB.sales["PvP Horde"].Item4.sold, 3, "but learned")
   OneButtonGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
   hand({ kind = "expired", id = 5, n = 5 }) eq(entry("expired").qty, 10, "then the other") eq(entry("expired").copper, -20, "the deposit is lost") eq(line().toPost, 10, "to post again")
   local before = OneButtonGoldCharDB.earned

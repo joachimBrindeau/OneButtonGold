@@ -121,12 +121,12 @@ end
 -- The neutral Auction House has a bigger cut and other prices: nothing is scanned, looked up, bought or posted there.
 for _, side in ipairs({ "Alliance", false }) do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
-  local scan = G.scanner(true) G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
-  eq(said("neutral Auction House"), true, "says so") C.Scan() eq(scan.runs, 0, "not scanned")
+  G.scanner(true) local before = OneButtonGoldCharDB.scanned G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
+  eq(said("neutral Auction House"), true, "says so") C.Scan() eq(G.scans, 0, "not scanned")
   eq(#G.searches, 0, "nothing looked up") C.Run() eq(#G.posted + G.started, 0, "nothing posted or bought")
-  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 990 G.finish() eq(OneButtonGoldDB.scans.PvP, 900, "a scan by hand is not one of our market")
+  eq(OneButtonGoldCharDB.scanned, before, "nor noted")
   eq(OneButtonGoldCharDB.spots.Auctioneer, nil, "its place is not learned")
-  G.fire("AUCTION_HOUSE_CLOSED") C.Lines()[1].toPost, G.side = 0, "Horde" scan.IsAutoscanReady = function() return false end
-  G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 1, "our own is scanned again after it")
-  G.finish() eq(OneButtonGoldDB.scans.PvP, 990, "and noted")
+  G.fire("AUCTION_HOUSE_CLOSED") C.Lines()[1].toPost, G.side = 0, "Horde"
+  G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 1, "our own is scanned again after it")
+  G.finish() eq(OneButtonGoldCharDB.scanned, G.clock, "and noted")
 end

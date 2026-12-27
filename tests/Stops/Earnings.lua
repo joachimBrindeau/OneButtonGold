@@ -51,20 +51,20 @@ do
   -- A cancelled auction: the goods come back, the deposit does not.
   posted(10, 200, 5) eq(line().toPost, 0, "all posted") mail({ kind = "cancelled", n = 10 })
   eq(line().toPost, 10, "cancelled goods can be posted again") earned(-50, "the deposit is lost") eq(next(OneButtonGoldCharDB.posted), nil, "no longer on sale")
-  local sales = OneButtonGoldDB.sales.PvP.Item3 eq(sales and sales.sold or 0, 0, "nothing sold") eq(sales and sales.expired or 0, 0, "a cancel does not count as unsold")
+  local sales = OneButtonGoldDB.sales["PvP Horde"].Item3 eq(sales and sales.sold or 0, 0, "nothing sold") eq(sales and sales.expired or 0, 0, "a cancel does not count as unsold")
   G.inbox = { { kind = "letter", id = 3, n = 1 } } G.fire("MAIL_SHOW") C.Run() eq(G.looted, nil, "a letter is left alone")
   G.new() AUCTION_REMOVED_MAIL_SUBJECT = nil C = G.login() G.inbox = { { kind = "expired", id = 3, n = 1 } }
-  G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldDB.sales.PvP.Item3.expired, 1, "works without the text for cancelled auctions")
+  G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldDB.sales["PvP Horde"].Item3.expired, 1, "works without the text for cancelled auctions")
 
   -- The item name first: a cancelled mail and an expired one are still told apart.
   G.new() AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "%s: expired", "%s: cancelled" C = G.login()
-  mail({ kind = "cancelled", n = 2 }) eq(OneButtonGoldDB.sales.PvP.Item3, nil, "name first: a cancel is not unsold")
-  mail({ kind = "expired", n = 3 }) eq(OneButtonGoldDB.sales.PvP.Item3.expired, 3, "name first: expired is")
+  mail({ kind = "cancelled", n = 2 }) eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "name first: a cancel is not unsold")
+  mail({ kind = "expired", n = 3 }) eq(OneButtonGoldDB.sales["PvP Horde"].Item3.expired, 3, "name first: expired is")
 
   -- Sold auctions count at the Auction House, before their mail. That mail does not count them again.
   local function auctions(...) G.owned = {} G.fire("AUCTION_HOUSE_SHOW") G.second() G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED") end
   local function sale(n, total, wait, auction) return { 3, n, sold = true, total = total, wait = wait, auction = auction or 7 } end
-  local function units() return OneButtonGoldDB.sales.PvP.Item3 and math.floor(OneButtonGoldDB.sales.PvP.Item3.sold + 0.5) or 0 end
+  local function units() return OneButtonGoldDB.sales["PvP Horde"].Item3 and math.floor(OneButtonGoldDB.sales["PvP Horde"].Item3.sold + 0.5) or 0 end
   posted(10, 200) auctions(sale(4, 2000, 3000), { 3, 6 }) earned(1100, "2000 minus the cut and the cost") eq(units(), 4, "four sold")
   auctions(sale(4, 2000, 2990)) earned(1100, "seen again") C = G.login() auctions(sale(4, 2000, 2990)) earned(1100, "after a reload too")
   auctions(sale(4, 2000, 2980), sale(4, 2000, 3500)) earned(2200, "another one just like it") eq(units(), 8, "eight sold")

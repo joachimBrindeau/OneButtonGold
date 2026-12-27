@@ -2,30 +2,92 @@
 local _, ns = ...
 local P, C = ns.Planner, ns.Core
 
-local progress -- of a scan by Auctionator, in percent
+local BATCH = 100 -- the most items the game takes in one search. More can disconnect the player
+local TRIES = 3 -- how often one search may get lost
+-- The scan in progress: { ids, from, batch, sent, more, lost }. from: where the current search starts in ids.
+-- batch: its items. sent: when it was asked. more: the rest of its answer is still to ask.
+local scan
 
--- Auctionator's scan, which exists once the Auction House was open.
-local function scanner() return Auctionator.State.IncrementalScanFrameRef end
-function C.Scanning() return ns.at.ah and progress ~= nil end
+function C.Scanning() return ns.at.ah and scan ~= nil end
 
-function C.Scan()
-  if ns.at.ah and scanner() and not C.Scanning() then scanner():InitiateScan() end
+local function stop()
+  local items = #scan.ids
+  scan = nil
+  ns.Sources.Scanned(items)
+  ns.Sources.Prune()
+  C.Recheck()
+  C.Fresh()
+end
+
+local function fail()
+  scan, C.waiting, C.arrived = nil, nil, nil
+  ns.Say("The Auction House does not answer, so I could not read all prices. Try again in a moment.")
   ns.Refresh()
 end
 
--- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
+-- Asks what is next, when the game is ready for it. Names and icons are not needed, so we never wait for them.
+function C.ScanOn()
+  if not C.Scanning() or scan.sent and time() - scan.sent < ns.ANSWER then return end
+  if not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
+  if scan.sent then -- lost: search again from the start of this batch
+    scan.lost, scan.more = scan.lost + 1, nil
+    if scan.lost >= TRIES then return fail() end
+  end
+  scan.sent = time()
+  if scan.more then return C_AuctionHouse.RequestMoreBrowseResults() end
+  local keys = {}
+  scan.batch = {}
+  for i = scan.from, math.min(scan.from + BATCH - 1, #scan.ids) do
+    scan.batch[scan.ids[i]] = true
+    keys[#keys + 1] = ns.Sources.ItemKey(scan.ids[i])
+  end
+  C_AuctionHouse.SearchForItemKeys(keys, {})
+end
+
+local function answered()
+  if not C.Scanning() or not scan.sent then return end
+  local found = {}
+  for _, row in ipairs(C_AuctionHouse.GetBrowseResults()) do
+    local id = row.itemKey.itemID
+    if not scan.batch[id] then return end -- the answer to another search, such as one by hand
+    if row.totalQuantity > 0 and row.minPrice > 0 then
+      local f = found[id] or { price = row.minPrice, listed = 0 }
+      found[id] = f
+      f.price, f.listed = math.min(f.price, row.minPrice), f.listed + row.totalQuantity
+    end
+  end
+  scan.sent, scan.more = nil, not C_AuctionHouse.HasFullBrowseResults()
+  if not scan.more then
+    for id, f in pairs(found) do ns.Sources.Seen(id, f.price, f.listed) end
+    scan.from, scan.lost = scan.from + BATCH, 0
+    if scan.from > #scan.ids then return stop() end
+  end
+  if ns.UI then ns.UI.ShowStep() end -- the list stays the same
+  C.ScanOn()
+end
+
+function C.Scan()
+  if ns.at.ah and not scan then
+    scan = { ids = ns.Sources.Wanted(), from = 1, lost = 0 }
+    if #scan.ids == 0 then return stop() end
+    C.ScanOn()
+  end
+  ns.Refresh()
+end
+
+-- Meanwhile we look up nothing else: the game answers one search at a time.
 function C.ScanStep()
   local done, all = C.Progress()
-  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(progress), nil, C.waiting and "Your plan follows by itself"
-    or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Auctionator is reading all prices")
+  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (scan.from - 1) / #scan.ids), nil,
+    C.waiting and "Your plan follows by itself"
+    or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Only what you can make, buy or resell")
 end
 
 local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
 -- True when a new plan needs prices that only the Auction House has.
 function C.Outdated() return not ns.at.ah and tooOld() end
--- Scans when prices are old: over a day, of another market, or when Auctionator finds so.
 local function freshen()
-  if tooOld() or ns.Sources.ScannedElsewhere() or scanner() and scanner():IsAutoscanReady() then C.Scan() end
+  if (ns.Sources.ScanAge() or math.huge) >= ns.Sources.NEW or #ns.Sources.Wanted() > (ns.char.scannedItems or 0) then C.Scan() end
 end
 
 -- True when there are newer prices than those of this time.
@@ -65,7 +127,7 @@ function C.Fresh()
 end
 
 -- Only the first plan needs a click. After a reset, the next visit makes a new one. A rolling plan waits for the visit before buying.
-local function arriving() return C.arrived == "new" and scanner() end
+local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
   if arriving() and ns.char.plan then return ns.Step("plan", "Making your plan...") end
 end
@@ -89,17 +151,9 @@ function C.Recheck()
   for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
 end
 
--- Both kinds of scan, whoever started it. Before the next one, which must find the scan done.
-local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
-Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
-  local before = progress
-  local complete = event == summary.ScanComplete or event == full.ScanComplete
-  if ns.at.ah and complete then ns.Sources.Scanned() C.Recheck() end
-  progress = not complete and math.floor((part or 0) * 100) or nil
-  if before and progress then
-    if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
-  else ns.Refresh() end
-end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
-Auctionator.API.v1.RegisterForDBUpdate("OneButtonGold", C.Fresh)
+ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED AUCTION_HOUSE_BROWSE_RESULTS_ADDED", answered)
+ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", C.ScanOn)
+-- Refused: asked again on the next look.
+ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED AUCTION_HOUSE_BROWSE_FAILURE", function() if scan and scan.sent then scan.sent = 0 end end)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.
-ns.On("AUCTION_HOUSE_CLOSED", function() C.waiting, progress, C.arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
+ns.On("AUCTION_HOUSE_CLOSED", function() C.waiting, scan, C.arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan

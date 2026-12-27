@@ -4,8 +4,7 @@
 ## Version: @project-version@
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
-## RequiredDeps: Auctionator
-## OptionalDeps: Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
+## OptionalDeps: Auctionator, Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
 ## SavedVariables: OneButtonGoldDB
 ## SavedVariablesPerCharacter: OneButtonGoldCharDB
 ## AddonCompartmentFunc: OneButtonGold_Toggle
@@ -21,6 +20,8 @@ src/Data/Text.lua
 src/Data/Plan.lua
 src/Data/Inventory.lua
 src/Data/Sources.lua
+src/Data/History.lua
+src/Data/Wanted.lua
 src/Data/Sales.lua
 src/Data/Professions.lua
 src/Data/Recipes.lua

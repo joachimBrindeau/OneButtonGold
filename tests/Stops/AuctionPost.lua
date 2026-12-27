@@ -141,6 +141,6 @@ ask() G.fire("AUCTION_HOUSE_CLOSED")
 arrive(5) has(text(), "Post 100 Item5") eq(line().toPost, 100, "still to post")
 
 C = bought() -- the new plan has its own line for goods that are being posted
-OneButtonGoldDB.sales.PvP.Item5 = { sold = 100, expired = 0, at = G.clock } ask()
+OneButtonGoldDB.sales["PvP Horde"].Item5 = { sold = 100, expired = 0, at = G.clock } ask()
 C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 100, "more to buy") eq(line().toPost, 100, "goods kept")
 G.add(5, -100) eq(line().toPost, 0, "posted") eq(line().left, 100, "still to buy")

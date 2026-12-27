@@ -17,17 +17,18 @@ return function()
   G.slow = false -- true: vendor goods arrive later, by G.add
   G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
   -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
+  G.levels = {} -- item levels of gear
   G.items = {} -- item -> true when it is not a commodity
-  G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
+  G.scan = { ["1"] = 100, ["3"] = 1000 } -- what the last scan found
   G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden (shown in red), refused (the error when buying)
   G.spell = nil -- the ID of the spell being cast
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
-  OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = { scans = { PvP = 900 } }, nil, nil
+  OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = nil, { scanned = 900, scannedItems = 1000 }, nil
 
   print = function(t) G.said[#G.said + 1] = t end
-  time = function() return G.clock end
+  time = function(t) return t and 0 or G.clock end
   date = os.date
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   GetMoney = function() return G.gold end

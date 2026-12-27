@@ -137,9 +137,6 @@ local function make(job)
     return ns.Say("Your bags kept changing, so I kept the current plan. Make a new one when they are still.")
   end
   making = nil
-  if ns.Sources.changed then
-    return ns.Say("Auctionator has changed and I cannot read its price history. I need an update to make a new plan.")
-  end
   local paid = ns.char.paid
   for id in pairs(paid) do
     if owned(id) == 0 then paid[id] = nil end

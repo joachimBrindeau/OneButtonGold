@@ -93,11 +93,11 @@ local function leave()
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
   deliverGoods() -- they are faster than the way to the next place
 end
-local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() end
+local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() end
 local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
-local function wait(seconds) G.clock = G.clock + seconds G.second() G.tick() end
+local function wait(seconds) G.clock = G.clock + seconds G.second() G.finish() G.tick() end
 local function toBank(id) G.bag[id], G.bank[id] = 0, (G.bank[id] or 0) + (G.bag[id] or 0) end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
