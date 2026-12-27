@@ -100,8 +100,9 @@ local function applyMail(m)
   if l then l.toPost, l.held = l.toPost + m.count, nil end
 end
 
--- The mail of a purchase can take a moment.
-local function justBought() return time() - (ns.char.boughtAt or 0) < 90 end
+-- char.coming: something was bought, and the game has not told about new mail since. Saved, or a /reload right after
+-- buying would forget the purchase, and we would buy it again.
+function M.Bought() ns.char.coming = true end
 -- No other purchase is on its way: only what the inbox had when we last saw all of it still waits.
 local function onlyInbox()
   local inbox, awaited = ns.char.inbox, ns.char.mail
@@ -126,17 +127,28 @@ local function track()
   seen = now
   local shown, total = GetInboxNumItems()
   ns.char.inbox = not (unread or total and total > shown) and now -- false: we did not see all of it
-  if not justBought() then onlyInbox() end
+  local missing = false -- a purchase can come in several mails
+  for id, n in pairs(awaited) do missing = missing or n > (now[id] or 0) end
+  if not missing then ns.char.coming = nil end
+  if not ns.char.coming then onlyInbox() end
 end
 
 -- Away from the mailbox: without the mail icon of the minimap, nothing came since we last looked inside.
-local loaded = time() -- the game may not know about new mail right after login
+local told -- the game has told about mail since login. Until then a missing icon may be wrong
+local forgotten = {} -- what we forgot until then
 function M.Forget()
-  if ns.at.mail or HasNewMail() or justBought() or time() - loaded < ns.ANSWER then return end
+  if ns.at.mail or HasNewMail() or ns.char.coming then return end
+  if not told then for id, n in pairs(ns.char.mail) do forgotten[id] = n end end
   onlyInbox()
 end
-ns.On("UPDATE_PENDING_MAIL", ns.Refresh)
-ns.On("PLAYER_LOGIN", function() C_Timer.After(ns.ANSWER, ns.Refresh) end)
+ns.On("UPDATE_PENDING_MAIL", function()
+  if HasNewMail() then
+    ns.char.coming = nil
+    for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
+  end
+  told, forgotten = true, {}
+  ns.Refresh()
+end)
 
 local function stop() collecting = nil ns.Refresh() end
 

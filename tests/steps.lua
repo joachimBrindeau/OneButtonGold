@@ -228,8 +228,8 @@ G.inbox, G.hidden = {}, 1 eq(inboxUpdate(), 200, "more mail than shown: awaited"
 G.hidden = 0 eq(inboxUpdate(), nil, "gone from the mailbox: collected by hand")
 purchase()
 G.inbox = {}
-G.clock = G.clock + 89 eq(inboxUpdate(), 200, "just bought: the mail may still be on its way")
-G.clock = G.clock + 1 eq(inboxUpdate(), nil, "after 90 seconds it is not")
+G.clock = G.clock + 3600 eq(inboxUpdate(), 200, "the game has not told about its mail yet, however long it takes")
+G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "it came, and is gone from the mailbox")
 
 do -- collected by hand right after buying, one mail after the other
   local function update() G.fire("MAIL_INBOX_UPDATE") return NextGoldCharDB.mail[1] end
@@ -237,16 +237,17 @@ do -- collected by hand right after buying, one mail after the other
   G.fire("MAIL_SHOW") eq(update(), 200, "all there") eq(NextGoldCharDB.mail[4], 7, "one we did not know of")
   table.remove(G.inbox, 1) eq(update(), 50, "the first one is taken") eq(update(), 50, "counted once")
   table.remove(G.inbox, 1) eq(update(), nil, "all taken, although just bought") eq(NextGoldCharDB.mail[4], 7, "the other stays")
-  NextGoldCharDB.mail[1], G.clock = 30, G.clock + 90 eq(update(), nil, "forgotten although another purchase waits") eq(NextGoldCharDB.mail[4], 7, "that one stays")
+  NextGoldCharDB.mail[1] = 30 eq(update(), nil, "forgotten although another purchase waits") eq(NextGoldCharDB.mail[4], 7, "that one stays")
 end
 
 do -- no mail icon: no trip to an empty mailbox
   local function waits(n, what) text() eq(NextGoldCharDB.mail[1], n, what) end
   purchase() G.fire("AUCTION_HOUSE_CLOSED") G.icon = false waits(200, "just bought")
-  G.clock = G.clock + 90 G.icon = nil waits(200, "the icon shows") G.icon = false waits(nil, "nothing there")
-  NextGoldCharDB.mail[1] = 200 C = G.login() waits(200, "not right after login") G.clock = G.clock + 10 waits(nil, "a little later")
+  G.clock = G.clock + 3600 waits(200, "no mail yet") C = G.login() waits(200, "nor after a /reload") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon shows") G.icon = false waits(nil, "nothing there")
+  NextGoldCharDB.mail[1] = 200 C = G.login() waits(nil, "after a /reload too") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon came late")
+  G.icon = false waits(nil, "gone") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(nil, "other mail brings nothing back")
   for _, hidden in ipairs({ 0, 1 }) do -- seen but left in the mailbox, or not all in view
-    purchase() G.fire("AUCTION_HOUSE_CLOSED") G.slots, G.hidden = 0, hidden G.clock = G.clock + 90
+    purchase() G.fire("AUCTION_HOUSE_CLOSED") G.slots, G.hidden = 0, hidden
     G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false waits(200, "still in the mailbox")
   end
 end
@@ -659,7 +660,7 @@ do
   buying() C.Run() C_AuctionHouse.StartCommoditiesPurchase(4, 3) -- by hand, it replaces ours
   G.fire("COMMODITY_PRICE_UPDATED", 60, 180) noConfirm() eq(G.cancelled, 0, "the player's own quote is not cancelled")
 
-  buying() byHand(1, 10) awaited(10, "bought by hand") eq(NextGoldCharDB.boughtAt, G.clock, "just now")
+  buying() byHand(1, 10) awaited(10, "bought by hand")
   C = G.login() awaited(10, "after a reload") G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().run, nil, "nothing left to buy")
   buying() C = G.login() G.fire("AUCTION_HOUSE_SHOW") byHand(1, 6) awaited(6, "a reload does not count it twice")
   buying() byHand(1, 4) C.Run() eq(G.confirmed, 1, "waits for the answer")
@@ -682,7 +683,7 @@ do
 
   local function completed(auction, n, what) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", auction) eq(NextGoldCharDB.mail[8], n, what) end
   buying() C_AuctionHouse.PlaceBid(9, 500) eq(NextGoldCharDB.mail[8], nil, "a bid is not a purchase")
-  completed(5, nil, "another auction") completed(9, 1, "bought") eq(NextGoldCharDB.boughtAt, G.clock, "just now") completed(9, 1, "once")
+  completed(5, nil, "another auction") completed(9, 1, "bought") completed(9, 1, "once")
   C_AuctionHouse.PlaceBid(404, 500) completed(404, 1, "already sold")
 end
 
@@ -731,7 +732,7 @@ for _, refreshed in ipairs({ true, false }) do
   confirmed() G.clock = G.clock + 10 if refreshed then text() end
   G.fire("COMMODITY_PURCHASE_FAILED") awaited(refreshed and 200 or nil, refreshed and "given up waiting, so it stays awaited" or "still ours, so released")
 end
-G.fire("AUCTION_HOUSE_CLOSED") NextGoldCharDB.mail[1], G.inbox = 200, {} G.clock = G.clock + 90 eq(inboxUpdate(), nil, "an empty mailbox clears it")
+G.fire("AUCTION_HOUSE_CLOSED") NextGoldCharDB.mail[1], G.inbox = 200, {} G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "an empty mailbox clears it")
 
 purchase() G.inbox = { { kind = "buyer", id = 1, n = 100, other = { 4, 50 } } } -- two different items in one mail
 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same kind count")

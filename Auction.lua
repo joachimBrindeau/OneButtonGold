@@ -189,7 +189,7 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
-  ns.char.boughtAt = time()
+  ns.Mail.Bought()
   if shortage(id) then ns.char.plan.bought = true end -- by hand too
   ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
   ns.Refresh()
@@ -444,7 +444,8 @@ end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local id = buyouts[auction]
   if not id then return end
-  buyouts[auction], ns.char.boughtAt = nil, time()
+  buyouts[auction] = nil
+  ns.Mail.Bought()
   ns.Await(id, 1)
   ns.Refresh()
 end)

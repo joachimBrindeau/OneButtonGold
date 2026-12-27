@@ -79,6 +79,7 @@ Built and tested in simulation only.
 | 136 | With full bags you are no longer sent to the Auction House to buy. When what is needed fits only in part, goods to post go first, before the vendor, the bank or buying | Buying at the Auction House ignored bag space and came before posting | done, please check |
 | 137 | Purchases count as collected as soon as they leave the mailbox, whoever takes them: Next Gold, you, "Open All" or another addon | It sent you back to a mailbox you had emptied. By hand was noticed only 90 seconds after the last purchase, and only with no other purchase in the mailbox | done, please check |
 | 138 | Without the mail icon on the minimap, only purchases last seen inside the mailbox still count as waiting | It sent you to an empty mailbox for purchases collected earlier, until you opened it once more | done, please check |
+| 139 | A purchase counts as on its way until the game says new mail came, or all of it shows in the mailbox, also after a `/reload` | Fixed waits of 90 seconds after a purchase and 10 seconds after a `/reload`, which were guesses | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
