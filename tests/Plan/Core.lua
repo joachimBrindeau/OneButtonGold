@@ -1,6 +1,6 @@
 -- Exercises the lifecycle of the active plan.
 local G, S = ...
-local eq = G.eq
+local eq, has = G.eq, G.has
 local phase, text, line, said, why = S.phase, S.text, S.line, S.said, S.why
 local plan, flip, bought, materials, find = S.plan, S.flip, S.bought, S.materials, S.find
 local awaited, craftAndFlip = S.awaited, S.two
@@ -24,7 +24,18 @@ OneButtonGoldCharDB.mail[1], find(5).toPost = 200, 8
 eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
-C = flip() C.SetBudget(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetBudget(nil) eq(C.Budget(), 500000, "half by default")
+C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
+do -- gold at work: what we can still find, at what it cost
+  C = flip() local char = OneButtonGoldCharDB
+  char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [2] = 1 } eq(G.ns.AtWork(), 1600, "bags, mail and cancelled auctions")
+  char.listed = { [5] = 4 } char.posted = { Item5 = { qty = 8, cost = 4000 }, Item4 = { qty = 9, cost = 90000 } }
+  eq(G.ns.AtWork(), 3600, "running auctions at their saved cost, by name, and no record without an auction")
+  C.SetLimit(10000) eq(C.Budget(), 6400, "what is left of the limit")
+  C.SetLimit(3000) eq(C.Budget(), 0, "never below zero") C.SetLimit(nil) eq(C.Budget(), 500000, "no limit: goods at work do not count")
+  C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your cancelled goods", "collecting comes first")
+  char.returning, char.mail = {}, {} has(text(), "All your gold is at work", "nothing to do") eq(C.NextStep().run, nil, "waits")
+  char.budget = 14200 G.login(true) eq(OneButtonGoldCharDB.budget, nil, "an amount from before is cleared") eq(OneButtonGoldCharDB.limit, 3000, "a limit stays")
+end
 C = bought() C.MakePlan() eq(line().left, 0, "enough of these") eq(line().toPost, 100, "goods kept")
 C = flip() G.slow = true C.Run() G.add(5, 20) C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "the rest") eq(line().toPost, 20, "goods kept")
 G.scan = {} C.MakePlan() eq(line().left, 0, "no longer worth buying") eq(line().profit, 0, "no profit promised") eq(line().toPost, 20, "but still to post")
@@ -63,7 +74,7 @@ end
 
 -- The popup for a plan also drops it, but never goods that are paid for.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() OneButtonGoldFrame:Show()
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show()
   local function click() C.AskPlan() G.third() end
   click() eq(#C.Lines(), 0, "dropped") eq(G.popup, nil, "and closed") C.AskPlan() eq(G.popup.info.DisplayButton3(), false, "nothing to drop") G.popup:Hide() eq(text(), "Make a plan", "ready for another")
   OneButtonGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")

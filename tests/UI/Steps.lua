@@ -7,7 +7,7 @@ local C
 ---------------------------------------------------------------- the real window on the real steps
 -- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
 do
-  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   G.bag, G.professions = { [1] = 20, [2] = 10 }, { "Mining" } OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY")
   local cast, asked, craft = OneButtonGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
@@ -25,7 +25,7 @@ end
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
 G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "stays closed without a plan")
-C.SetBudget(500000) C.MakePlan()
+C.MakePlan()
 G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "opens where there is something to do")
 eq(G.bag[5], 100, "and has bought it")
 G.fire("MERCHANT_CLOSED") eq(OneButtonGoldFrame.go.enabled, false, "nothing to click on the way")
@@ -33,7 +33,7 @@ G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(OneButtonGoldFrame.go.text, "Post 1
 OneButtonGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(OneButtonGoldFrame.go.text, "Make a plan", "done")
 
 for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2] = 100
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
   OneButtonGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(3) G.results(1) OneButtonGoldFrame.go.scripts.OnClick()
   G.clock = G.clock + 10 G.second() G.results(1) eq(OneButtonGoldFrame.go.text, "No answer yet. Reopen the Auction House to buy", "a late answer is still possible")
   G.fire(event, 100, 20000) has(OneButtonGoldFrame.go.text, "Buy 200 Item1") eq(G.confirmed, 0, "nothing bought by a late answer")
@@ -55,7 +55,7 @@ end
 
 -- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() OneButtonGoldFrame:Show() G.scanner()
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show() G.scanner()
   G.throttled = true G.fire("AUCTION_HOUSE_SHOW") has(OneButtonGoldFrame.go.text, "Checking") G.progress(0.1) G.second() local drawn = G.rows
   for i = 11, 90 do G.progress(i / 100) G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
   eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (90%)...", "the button follows")
@@ -70,7 +70,7 @@ do
   local scan = G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(scan.runs, 1, "scans")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(OneButtonGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
   fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(OneButtonGoldFrame.amount.shown, false, "no plan without prices")
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() OneButtonGoldDB.scans.PvP = nil
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldDB.scans.PvP = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
   fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")

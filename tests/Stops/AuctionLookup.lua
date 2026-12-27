@@ -20,11 +20,11 @@ end
 
 -- Every price check says what it is for and what it found.
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.fire("AUCTION_HOUSE_SHOW")
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.fire("AUCTION_HOUSE_SHOW")
   eq(C.NextStep().about, "Does it still sell for enough?", "the product") G.results(3) eq(C.NextStep().about, "Are enough on sale at a good price?", "the material")
   G.throttled = true C.MakePlan() text() local asked = #G.searches G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.Core.NextStep() eq(#G.searches, asked + 1, "asks when the game is ready")
   G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(text():find("Item3"), nil, "once")
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
   G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too") G.results(3) has(C.NextStep().about, "Cheapest now: ")
   local l = C.Lines()[1] local each = G.ns.Planner.Net(999) - l.unitCost has(text(), "Post 2 Item3 at 999c")
   has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))

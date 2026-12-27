@@ -42,12 +42,8 @@ local function busy()
   return C.InUse()
 end
 
--- A plan that newer prices may replace by themselves, with the same amount. Also a finished one, once the player chose an amount.
-local function open()
-  if not (ns.char and ns.char.plan) or busy() then return false end
-  for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return true end end
-  return #ns.Lines() == 0 or ns.char.budget ~= nil
-end
+-- A plan that newer prices may replace by themselves, also a finished one. Not after a reset: then it has no time.
+local function open() return ns.char and ns.char.plan and not busy() end
 -- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
 local function reprice()
   local plan = ns.char and ns.char.plan

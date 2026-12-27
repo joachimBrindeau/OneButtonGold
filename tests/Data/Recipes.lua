@@ -14,7 +14,7 @@ G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.lea
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
 -- A recipe on cooldown is not planned until it is ready again, so that no materials are bought for it.
 do
-  C = G.start() G.cooldown = 600 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(80000)
+  C = G.start() G.cooldown = 600 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetLimit(80000)
   eq(S.planned(), 0, "on cooldown") G.clock = G.clock + 599 eq(S.planned(), 0, "still") G.clock = G.clock + 1 eq(S.planned(), 1, "ready again, without opening it") eq(line().left, 1, "once")
   G.charges = 1 G.learn() eq(S.planned(), 1, "it has a charge left") eq(line().left, 1, "and only one") G.charges = 0 G.learn() eq(S.planned(), 0, "none left") G.cooldown = nil G.learn() eq(S.planned(), 1, "over") eq(line().left > 1, true, "no limit")
   -- Making it starts the cooldown, also for the next plan.

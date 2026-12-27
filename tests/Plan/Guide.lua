@@ -15,7 +15,7 @@ do
     return function() folk.townsfolk, folk.factionSpecificTownsfolk = { Auctioneer = { 3 }, Banker = { 4 } }, { Horde = { Mailbox = { 2 } }, Alliance = {} } end
   end
   local function at() G.fire("PLAYER_MONEY") return G.pin and G.pin.x end
-  C = G.start(true) local started = questie() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start(true) local started = questie() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   eq(at(), nil, "not before the window is open") OneButtonGoldFrame:Show() eq(at(), 0.3, "the vendor, at the nearest of his spots") eq(G.tracked, true, "with an arrow") eq(said("is marked"), false, "without a word")
   G.pin = nil eq(at(), nil, "removed by the player: stays away") C.Run() eq(at(), 0.3, "a click brings it back")
   G.bag[2] = 100 eq(at(), nil, "done there, and Questie is still starting") started() eq(at(), 0.6, "the auctioneer")

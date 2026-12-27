@@ -138,7 +138,7 @@ local function try(c, n, stock, gold, env)
     todo = over(stock.todo), bought = {} }, {}
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
-  if spend > gold then return end
+  if spend > math.max(0, gold) then return end -- what we own already costs nothing more
   local cost, profit = c.cost * n, c.profit * n
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
@@ -205,7 +205,7 @@ local function fill(opps, env, budget, swap)
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
-    if budget - left >= budget * P.FILLED then break end
+    if budget > 0 and budget - left >= budget * P.FILLED then break end
     now.listed = percent / 100
     local open, best, still = opps
     repeat

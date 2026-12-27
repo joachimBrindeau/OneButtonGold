@@ -5,7 +5,8 @@ local C = {}
 ns.Core = C
 
 -- Why a plan is empty and what to do, as two rows for the window: only the reason that most products share.
-local function whyEmpty(opps, price)
+local function whyEmpty(opps, price, budget)
+  if budget <= 0 then return { { "All your gold is at work" }, { "Come back when goods have sold" } } end
   if #opps == 0 then return { { "Nothing to make or resell yet" }, { "Learn a crafting profession or visit a vendor" } } end
   local unseen, young, days = 0, 0, 0
   for _, o in ipairs(opps) do
@@ -79,7 +80,8 @@ local function make(job)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
-  local plan = P.Plan(opps, env, C.Budget())
+  local budget = C.Budget()
+  local plan = P.Plan(opps, env, budget)
   if making ~= job then return end
   making = nil
   if ns.Sources.changed then
@@ -92,7 +94,7 @@ local function make(job)
   for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
-  ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
+  ns.char.plan, plan.at, plan.budget = plan, time(), budget
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
@@ -100,7 +102,7 @@ local function make(job)
   ns.Auction.Reset()
   if #plan.lines == 0 then
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
-      or whyEmpty(opps, price)
+      or whyEmpty(opps, price, budget)
   end
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()

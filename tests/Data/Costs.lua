@@ -9,7 +9,7 @@ do
   local P = G.planner()
   -- Item3 takes 2 Item1 (Auction House, planned at 100) and 1 Item2 (vendor, 50): 250 as planned.
   local function made(price)
-    C = G.start() G.learn() G.fire("MERCHANT_SHOW") C.SetBudget(500000) C.MakePlan()
+    C = G.start() G.learn() G.fire("MERCHANT_SHOW") C.MakePlan()
     for _ = 1, 20 do local s = C.NextStep() if not (s.run and s.text:find("Item2")) then break end C.Run() end
     G.fire("MERCHANT_CLOSED") G.market[1] = { { price, 5000 } }
     G.fire("AUCTION_HOUSE_SHOW") lookUp(3) lookUp(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", price, price * G.quote[2]) C.Run()
@@ -34,7 +34,7 @@ do
   C = materials() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) C.Run() eq(OneButtonGoldCharDB.paid[1], 110, "known before the mail")
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED") G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
   G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(P.Floor(line()), 285, "own Item2 still has its planned value")
-  C = G.start() G.yield = 2 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start() G.yield = 2 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(line().unitCost, 125, "two for the price of one craft")
   for _, where in ipairs({ "bank", "mail", "listed" }) do
     C = G.start() OneButtonGoldCharDB.paid[1] = 110

@@ -17,7 +17,7 @@ do
   G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "nor asked again after the next login")
   G.start() G.professions = { false, "Mining", false } eq(text(), "Open Mining", "between empty slots")
 
-  C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
   eq(#phase("craft"), 1, "a craft is planned")
   eq(phase("craft")[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(phase("craft")[1].spell, nil, "not when it is open") G.profession = nil

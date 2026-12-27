@@ -32,7 +32,7 @@ end
 
 -- The neutral Auction House has a bigger cut and other prices: nothing is scanned, looked up, bought or posted there.
 for _, side in ipairs({ "Alliance", false }) do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
   local scan = G.scanner(true) G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
   eq(said("neutral Auction House"), true, "says so") C.Scan() eq(scan.runs, 0, "not scanned")
   eq(#G.searches, 0, "nothing looked up") C.Run() eq(#G.posted + G.started, 0, "nothing posted or bought")

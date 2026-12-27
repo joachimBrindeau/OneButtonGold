@@ -25,7 +25,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 > [!NOTE]
 > There is no release yet. The addon is tested in a simulated game, and
-> [the checks in the real one](https://github.com/joachimBrindeau/OneButtonGold/issues/14) are still open. Start with a small amount.
+> [the checks in the real one](https://github.com/joachimBrindeau/OneButtonGold/issues/14) are still open. Start with a low limit.
 
 ## Install the addon
 
@@ -38,7 +38,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. Click "Make a plan" and enter how much you want to invest. Prices are scanned first when they are old.
+3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 New to Auctionator? A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
@@ -46,7 +46,8 @@ New to Auctionator? A product needs five days of prices before it can join a pla
 ## How it picks crafts and Auction House trades
 
 - It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more.
-- It puts about a third of your amount into one product at most.
+- Without a limit, a plan spends up to half of the gold you carry. With one, it spends at most what your materials and unsold goods leave of it.
+- It puts about a third of what a plan may spend into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
 - It does not post goods below what they cost you. They wait, and the window says how much you would lose.
@@ -55,7 +56,7 @@ These are estimates from listings and from your own sales, so goods can still st
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old. When your plan is done, the next one follows with the same amount.
+- Opening the Auction House scans prices when they are old. When your plan is done, the next one follows.
 - When prices or stock changed before the first purchase, a new plan is made.
 - Opening a vendor buys what your plan needs there, within the price limits.
 - Opening a mailbox collects your auction mail.

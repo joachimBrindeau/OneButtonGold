@@ -1,27 +1,33 @@
--- The amount the player invests in a plan.
+-- How much a plan may spend.
 local _, ns = ...
 local C = ns.Core
 
-function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
-function C.SetBudget(copper) ns.char.budget = copper end
+-- Half of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
+function C.Budget()
+  local money, limit = GetMoney(), ns.char.limit
+  return limit and math.max(0, math.min(limit - ns.AtWork(), money)) or math.floor(money / 2)
+end
+-- The most gold at work, nil for no limit.
+function C.SetLimit(copper) ns.char.limit = copper end
 
 local function tooOld()
   if C.Outdated() then ns.Say("Prices are too old for a new plan. Go to the Auction House first.") return true end
 end
 local function canReset() return #ns.Lines() > 0 end
 
--- Asks how much to invest, in the game's own money popup, and plans with it. The current plan can be dropped there too.
+-- Asks for a limit, in the game's own money popup, and plans with it. The current plan can be dropped there too.
 local function accept(dialog)
+  if tooOld() then return true end -- stays open
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
-  if copper <= 0 or tooOld() then return true end -- stays open
-  C.SetBudget(copper)
+  C.SetLimit(copper > 0 and copper or nil)
   C.NewPlan()
 end
 StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {
-  text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL, button3 = "Reset the plan",
+  text = "Profits are invested again. Do you want a limit on the gold at work? Leave it empty for none.",
+  button1 = "Make a plan", button2 = CANCEL, button3 = "Reset the plan",
   hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
   DisplayButton3 = canReset,
-  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, C.Budget()) end,
+  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, ns.char.limit or 0) end,
   OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
   OnAccept = accept,
   OnAlt = function() C.AskReset() end, -- the third button

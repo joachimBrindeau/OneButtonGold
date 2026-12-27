@@ -18,7 +18,7 @@ G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.stack, G.slots = 20, 1
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1
   local l = C.Lines()[1] OneButtonGoldCharDB.mail[1] = 200
   G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
@@ -31,7 +31,7 @@ end
 
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
 do
-  C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   local l, from = C.Lines()[1], nil
   G.bag[2] = 1000 has(text(), "Auction House to buy")
   for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")

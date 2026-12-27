@@ -12,7 +12,7 @@ flip() G.learn() G.days = 4 eq(S.planned(), 0, "too little history") eq(why("Lea
 do
   local DAY = 24 * 3600
   local function left() C.MakePlan() return line() and line().left end
-  local function sales(s) C = flip() C.SetBudget(1000000) s.at = s.at or G.clock OneButtonGoldDB.sales.PvP.Item5 = s end
+  local function sales(s) C = flip() C.SetLimit(1000000) s.at = s.at or G.clock OneButtonGoldDB.sales.PvP.Item5 = s end
   sales({ sold = 80, expired = 0 }) eq(left(), 160, "sold today")
   G.clock = G.clock + 14 * DAY eq(left(), 100, "half after 14 days, so the listings lead") eq(left(), 100, "reading does not fade it again")
   G.clock = G.clock - 7 * DAY eq(left(), 113, "a week fades less")
@@ -22,10 +22,10 @@ do
 
   sales({ sold = 80, expired = 0 }) OneButtonGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
   OneButtonGoldCharDB.listed[5] = 160 eq(left(), nil, "enough on sale")
-  C = flip() C.SetBudget(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
+  C = flip() C.SetLimit(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
 
   for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do
-    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
     if where == "bank" then G.bank[1] = 200 elseif where == "mail" then OneButtonGoldCharDB.mail[1] = 200 end
     C.MakePlan() eq(OneButtonGoldCharDB.plan.spend, spend, "materials: " .. where) eq(line().unitCost, 250, "they still have their value: " .. where)
   end
@@ -63,7 +63,7 @@ do
   eq(sell(20, 20 * 700).unit, 800, "the average") eq(sell(10).unit, 800, "a mail without a price changes nothing")
   eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(OneButtonGoldCharDB.paid), nil, "a sale is not a purchase")
   local function price() C.MakePlan() return line().price end
-  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) eq(price(), 800, "the plan uses it")
+  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") eq(price(), 800, "the plan uses it")
   OneButtonGoldDB.sales.PvP.Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
   OneButtonGoldDB.sales.PvP.Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
@@ -86,7 +86,7 @@ do
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
 
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
   -- Like the real one: whole numbers, and nothing for zero.
   local rate, asked, daily = nil, nil, 500
   local function api(source, item)

@@ -22,6 +22,7 @@ end
 ns.On("PLAYER_LOGIN", function()
   local db, char = OneButtonGoldDB or {}, OneButtonGoldCharDB or {}
   ns.db, ns.char, OneButtonGoldDB, OneButtonGoldCharDB = db, char, db, char
+  char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "scans" }) do db[k] = db[k] or {} end
   -- Prices and demand differ per ruleset and faction. Auctionator's name for this market, like "PvP Horde".

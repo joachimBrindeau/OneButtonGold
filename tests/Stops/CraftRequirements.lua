@@ -13,7 +13,7 @@ do
       Object = { IdsByName = function(n) return n == "Anvil" and { 5 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end, name = function() return "The Anvil" end, spawns = function() return { [10] = { { 60, 60 } } } end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.goods = { { id = 9, price = 18, stock = -1 }, { id = 2, price = 50, stock = -1 } }
-    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() for _ = 1, 3 do G.second() G.retry() end
+    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() for _ = 1, 3 do G.second() G.retry() end
   end
   local function crafting() G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() return text() end
   start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100

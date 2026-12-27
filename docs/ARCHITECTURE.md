@@ -39,7 +39,7 @@ To change something, open the file of that job:
 | | `Plan/Planner/Planner.lua` | Which batches make the plan |
 | | `Plan/Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
-| | `Plan/Budget.lua` | The amount to invest |
+| | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
 | | `Plan/Scans.lua` | Follows Auctionator's scans, and plans or prices again after them |
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |
@@ -159,9 +159,9 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
     never count.
 
 ## `ns.Core`: the plan and the next step
-Used by the window files and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
+Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
 `MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
-The current plan stays until the new one is done, and `Planning()` is true meanwhile. A finished plan is followed by the next one after a scan, with the last amount: only the first plan asks for it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
+The current plan stays until the new one is done, and `Planning()` is true meanwhile. A finished plan is followed by the next one after a scan, with or without a limit (`ns.char.limit`): only the first plan needs a click. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
@@ -181,7 +181,7 @@ A click on the main button then also runs the craft step: the profession is open
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
 While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. With prices over a day old and nothing else to do, it leads to the Auction House, as `Outdated()` tells. There, asking for a plan scans first when prices are old, and the plan follows by itself. `Setup()` then gives the list of both, which `SetupRows.lua` shows instead of the plan.
-`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the amount, which also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
+`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the limit, where empty means none. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.

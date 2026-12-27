@@ -26,7 +26,7 @@ end
 function S.lookUp(id) S.text() G.results(id) end
 function S.arrive(id) G.fire("AUCTION_HOUSE_SHOW") S.lookUp(id) end
 function S.visit(id) G.fire("AUCTION_HOUSE_CLOSED") S.arrive(id) end
-function S.plan() G.fire("MERCHANT_SHOW") G.ns.Core.SetBudget(500000) G.ns.Core.MakePlan() end
+function S.plan() G.fire("MERCHANT_SHOW") G.ns.Core.MakePlan() end
 function S.ask() G.asks = true S.arrive(5) G.ns.Core.Run() end -- Blizzard asks to confirm the post of Item5
 
 -- A vendor sells Item5 for 50c, players sell it for 1000c.
@@ -52,7 +52,7 @@ function S.materials()
   G.start()
   G.learn()
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
-  G.ns.Core.SetBudget(500000) G.ns.Core.MakePlan()
+  G.ns.Core.MakePlan()
   G.bag[2] = 100
   OneButtonGoldCharDB.plan.bought = true -- prices were checked, see the checks before the first purchase
   S.arrive(1)
@@ -82,7 +82,7 @@ function S.two()
 end
 
 function S.bench(yield)
-  G.start() G.yield = yield or 1 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.SetBudget(500000) G.ns.Core.MakePlan()
+  G.start() G.yield = yield or 1 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
   G.bag[1], G.bag[2] = 1000, 1000
   return G.ns.Core
 end

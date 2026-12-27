@@ -9,7 +9,7 @@ do
   local function earned(copper, what) eq(OneButtonGoldCharDB.earned, copper, what) end
   -- Posts n Item3 that cost this much each. They leave the bags in one or more parts.
   local function post(n, cost, parts)
-    if #C.Lines() == 0 then G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() end
+    if #C.Lines() == 0 then G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() end
     local l = line()
     G.bag[3], l.left, l.toPost, l.unitCost, G.asks = n, 0, n, cost, true
     arrive(3) C.Run()

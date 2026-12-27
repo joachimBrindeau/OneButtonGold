@@ -7,7 +7,7 @@ local function text() return C.NextStep().text end
 eq(text(), "Make a plan", "starts with a plan")
 G.learn()
 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
-C.Run() eq(#C.Lines(), 0, "asks first") eq(G.popup.MoneyInputFrame.copper, 500000, "proposes half of the gold") G.invest()
+C.Run() eq(#C.Lines(), 0, "asks first") eq(G.popup.MoneyInputFrame.copper, 0, "no limit yet") G.invest() eq(OneButtonGoldCharDB.limit, nil, "empty is no limit")
 eq(#C.Lines(), 1, "only the learned recipe is planned")
 eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")
@@ -59,5 +59,5 @@ G.ns.Sources.Scanned() -- a new scan replaces what the checks found
 G.market[1] = { { 100, 5000 } } G.bag = {}
 GetSpellBaseCooldown = function() return 345600000 end
 G.learn()
-C.SetBudget(80000) C.MakePlan() eq(C.Lines()[1].left, 1, "cooldown recipe planned once")
+C.SetLimit(80000) C.MakePlan() eq(C.Lines()[1].left, 1, "cooldown recipe planned once")
 C.Skip(C.Lines()[1], true) C.MakePlan() eq(#C.Lines(), 0, "never suggest is respected")

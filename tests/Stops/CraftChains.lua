@@ -16,7 +16,7 @@ do
         G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
       end
     end
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   end
   local function get(key, part) for _, l in ipairs(C.Lines()) do if l.key == key and (l.part or false) == (part or false) then return l end end end
   local function close() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end

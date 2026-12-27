@@ -98,6 +98,23 @@ end
 -- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
 
+-- Gold at work: what we paid for all we can still find, in the bags, the bank, the mail and our auctions.
+-- Auctions are only counted at the Auction House. The records of unsold goods also know what the mail told since, and the cost.
+-- They are found by name: old ones have no item ID.
+function ns.AtWork()
+  local total = 0
+  for id, unit in pairs(ns.char.paid) do
+    total = total + unit * (ns.Bags(id) + ns.Bank(id) + mailed(id) + (ns.char.returning[id] or 0))
+  end
+  for id, qty in pairs(ns.char.listed) do
+    local name = ns.Name(id)
+    local p = ns.char.posted[name]
+    if p then total = total + math.min(qty, p.qty) * p.cost / p.qty
+    elseif name == ns.LOADING then total = total + qty * (ns.char.paid[id] or 0) end
+  end
+  return total
+end
+
 local watch -- bag count we expect to change: { id, count, fn }
 
 function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end

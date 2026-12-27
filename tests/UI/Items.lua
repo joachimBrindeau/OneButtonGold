@@ -6,7 +6,7 @@ local C
 
 -- Item names the game has not loaded yet.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   local missing, requests, name = { [1] = true, [2] = true }, {}, C_Item.GetItemNameByID
   C_Item.GetItemNameByID = function(id) return not missing[id] and name(id) or nil end
   C_Item.RequestLoadItemDataByID = function(id) requests[id] = (requests[id] or 0) + 1 end
