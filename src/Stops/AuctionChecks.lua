@@ -105,9 +105,7 @@ function A.BuyStep()
   if not s then return end
   if not A.Lookup("ah", s.id) then return A.CheckingStep("ah", s.id, "Looking up its price again before you buy") end
   local qty, total, limit = offer(s)
-  if qty == 0 then
-    shrink(s, 0)
-    return A.BuyStep()
-  end
-  return A.OrderStep(s.id, qty, total, limit)
+  if qty ~= 0 then return A.OrderStep(s.id, qty, total, limit) end
+  shrink(s, qty)
+  return A.BuyStep()
 end

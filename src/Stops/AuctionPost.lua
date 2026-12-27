@@ -53,12 +53,6 @@ local function post(line, loc, qty, unit)
   if deposit then ns.db.deposit[id] = deposit / qty end
 end
 
--- When the Auction House does not answer: the price of the last scan as the only listing. None: the usual price counts.
-local function scanned(id)
-  local seen = ns.Sources.Price(id)
-  return seen and { { price = seen.now, qty = math.huge } } or {}
-end
-
 function A.PostStep()
   if posting and time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
   for _, line in ipairs(ns.Lines()) do
@@ -69,7 +63,10 @@ function A.PostStep()
       local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
       if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
       silent[id] = not ready or nil
-      local unit, low = A.MatchPrice(line, line.toPost, ready and A.live.tiers or scanned(id))
+      -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
+      local seen = not ready and ns.Sources.Price(id)
+      local tiers = ready and A.live.tiers or seen and { { price = seen.now, qty = math.huge } } or {}
+      local unit, low = A.MatchPrice(line, line.toPost, tiers)
       local margin = ns.Planner.Net(unit or low) - line.unitCost
       if unit then
         local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"

@@ -20,8 +20,9 @@ function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
   if not prof then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
-  if batch and spell == batch.line.recipe then batch.at = time() end
-  if batch and (not casting or spell == batch.line.recipe) and time() - batch.at < ns.ANSWER / 2 then
+  local ours = batch and spell == batch.line.recipe
+  if ours then batch.at = time() end
+  if batch and (not casting or ours) and time() - batch.at < ns.ANSWER / 2 then
     local l = batch.line
     return ns.Step("craft", ("Crafting %d of %d %s..."):format((batch.done + 1) * l.yield, batch.total * l.yield, ns.Name(l.output)))
   end
