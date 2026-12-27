@@ -34,7 +34,7 @@ local function directions()
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.Nearest(id)
-    return C.Go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near,
+    return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
       seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
   end
   for _, m in ipairs(ns.ToCollect()) do
@@ -42,14 +42,14 @@ local function directions()
   end
   for _, s in ipairs(ns.ToWithdraw()) do
     local n = fits(s.id, s.qty)
-    if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
+    if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %s from your bank"):format(ns.Goods(n, s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
       local n, cramped = ns.Craft.Craftable(line)
       if n > 0 then -- the same click starts the craft
         local places = (ns.char.recipes[line.recipe] or {}).places
-        return openProfession(line.prof, ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)),
+        return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
           "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]))
       end
       if cramped then noRoom(line.output, line.yield) end
@@ -71,7 +71,7 @@ local function directions()
   if posting or not tight then return posting end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
-    ("No room for %d %s"):format(count, ns.Name(tight)))
+    "No room for " .. ns.Goods(count, tight))
 end
 
 function C.NextStep()

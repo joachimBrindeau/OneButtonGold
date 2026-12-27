@@ -228,6 +228,7 @@ end
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
+--       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
@@ -241,6 +242,7 @@ local function fill(opps, env, budget, swap)
     repeat
       best, still = nil, {}
       for _, o in ipairs(open) do
+        if env.pause then env.pause() end
         local line = lines[o.output]
         local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
         if fit then
@@ -260,7 +262,8 @@ local function fill(opps, env, budget, swap)
         local runs = line.runs + best.n
         line.unitCost = (line.unitCost * line.runs + best.cost / c.o.yield) / runs
         line.left, line.runs, line.spend, line.profit = runs, runs, line.spend + best.spend, line.profit + best.profit
-        stock, left = best.stock, left - best.spend
+        left = left - best.spend -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
+        for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
       end
     until not best
@@ -285,7 +288,7 @@ function P.Plan(opps, env, budget, best)
 end
 
 -- The recipes that repay their cost within some plans, time paid, best first. plan: the one without them.
--- learn.gain: what it adds to each plan. env.pause: called after each recipe, as many of them take long.
+-- learn.gain: what it adds to each plan.
 function P.Learn(opps, lessons, env, budget, plan)
   local out, all = {}, {}
   env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
@@ -299,7 +302,6 @@ function P.Learn(opps, lessons, env, budget, plan)
       l.gain, l.output = bestPlan(all, env, budget).value - before, o.output
       if l.gain * P.PAYBACK > l.cost then out[#out + 1] = l end
     end
-    env.pause()
   end
   table.sort(out, function(a, b)
     local x, y = a.gain * P.PAYBACK - a.cost, b.gain * P.PAYBACK - b.cost

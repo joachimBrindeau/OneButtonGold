@@ -8,13 +8,13 @@ local cast -- lies over the main button when the step casts a spell, which addon
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
 
-local function noteOf(phase, i)
-  if i.never then return "" end
-  if i.why then return i.why end
-  if i.learn then return "+" .. ns.Money(i.learn.gain) .. " a plan" end
-  if phase == "post" and i.line and i.line.held then return RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) end
+-- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
+local function noteOf(i)
+  if i.never or i.why then return i.why end
+  if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
   local done = i.done or i.bags and i.bags + i.mail
-  return done and ("%d of %d"):format(done, done + i.qty) or "x" .. i.qty
+  if done then return ("%d of %d"):format(done, done + i.qty) end
+  return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
 -- One row per phase, and one per item under the phases that are open. An empty plan says why.
@@ -25,33 +25,33 @@ local function listRows(active)
     if active and not UI.open[active] then UI.open[active] = "auto" end
   end
   local rows, phases, plan = {}, C.Phases(), ns.char.plan
-  local why = #ns.Lines() == 0 and (C.Planning() and { { "Loading your items..." } } or plan and plan.why) or #phases == 0 and { { "Nothing to do yet" } } or {}
-  for i, w in ipairs(why) do
-    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = UI.NOTE_ICON }
-  end
+  local why = #ns.Lines() == 0 and (C.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
+  for i, w in ipairs(why) do rows[i] = UI.Line(w[1], w[2], UI.NOTE_ICON, { active = i == 1 }) end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
     local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")
     local lines = {}
-    for at, i in ipairs(p.items) do lines[at] = UI.Item({ id = i.id, item = i, note = noteOf(p.key, i) }) end
+    for at, i in ipairs(p.items) do
+      local right, qty = noteOf(i)
+      lines[at] = UI.Item({ id = i.id, item = i, note = right, qty = qty })
+    end
     UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
   return rows
 end
 
+local TO_DO = "Interface\\RaidFrame\\ReadyCheck-Waiting"
 -- Instead of the plan, until all is set up. A click on a profession opens it.
 local function setupRows(todo)
   local rows, done = {}, 0
   for i, p in ipairs(todo) do
     if p.read then done = done + 1 end
-    rows[i + 1] = { text = p.name, note = p.read and "Done" or p.spell and "Click to open" or "To do", done = p.read,
-      item = not p.read and p or nil,
-      icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+    rows[i + 1] = UI.Line(p.name, p.read and "Done" or p.spell and "Click to open" or "To do",
+      p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or TO_DO, { done = p.read, item = not p.read and p or nil })
   end
-  rows[1] = { text = "Set up to unlock planning", note = ("%d of %d"):format(done, #todo), active = true, icon = "Interface\\Icons\\INV_Misc_Book_09" }
+  rows[1] = UI.Line("Set up to unlock planning", ("%d of %d"):format(done, #todo), "Interface\\Icons\\INV_Misc_Book_09", { active = true })
   if not GetBindingKey("NEXTGOLD_NEXT") then
-    rows[#rows + 1] = { text = "Optional: key for the next step", note = "Click to set", item = { setKey = true },
-      icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+    rows[#rows + 1] = UI.Line("Optional: key for the next step", "Click to set", TO_DO, { item = { setKey = true } })
   end
   return rows
 end
@@ -100,8 +100,8 @@ function UI.Refresh()
   end
   local step = UI.ShowStep()
   local locked = C.Setup()
-  local scanning = C.Scanning() -- the main button tells how far
-  UI.ShowRows(frame, locked and setupRows(locked) or listRows(scanning and current or step.phase))
+  -- During a scan the list stays as it is: the main button tells how far.
+  UI.ShowRows(frame, locked and setupRows(locked) or listRows(C.Scanning() and current or step.phase), "Nothing to do yet")
   local done, all = C.Progress()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.amount:SetShown(not locked)
@@ -140,6 +140,8 @@ local function createFooter()
     label:SetPoint("RIGHT", -12, 0)
     UI.Explain(button, "Next step", keyHint, function() return frame.why end)
   end
+  -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
+  cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
   cast:SetScript("PostClick", function(_, _, down)
