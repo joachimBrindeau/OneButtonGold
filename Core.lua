@@ -461,10 +461,22 @@ local function refused()
   return out
 end
 
+-- How many products of the plan are done, and of how many. Not parts, nor what a check took off before any was made.
+function C.Progress()
+  local done, all = 0, 0
+  for _, l in ipairs(ns.Lines()) do
+    if not l.part and (l.runs > 0 or l.toPost > 0) then
+      all = all + 1
+      if l.left == 0 and l.toPost == 0 then done = done + 1 end
+    end
+  end
+  return done, all
+end
+
 -- The steps that have something in them, one for each place to buy. qty is what is left to do, done what is behind us.
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
-  local buy, cost, craft, post, mail = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}
+  local buy, cost, craft, post, mail, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}, 0
   local function add(from, item, unit)
     table.insert(buy[from], item)
     cost[from] = cost[from] + item.qty * unit
@@ -479,6 +491,7 @@ function C.Phases()
     if l.kind == "vendor" and l.left > 0 then
       add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
     elseif l.left > 0 then
+      seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
         done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
@@ -492,7 +505,7 @@ function C.Phases()
     { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
     { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
     { key = "collect", label = "Collect", items = mail },
-    { key = "craft", label = "Craft", items = craft },
+    { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth learning", items = lessons() },

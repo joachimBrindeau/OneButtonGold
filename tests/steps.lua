@@ -1742,4 +1742,21 @@ do
   eq(T.Left(), 193, "Shortest Path Forever is still loading") why = nil eq(T.Left(), 383, "then its times count")
   ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), 193, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
 end
+---------------------------------------------------------------- how far the plan is, and what other addons add
+do
+  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() eq(NextGoldFrame.title, "Next Gold", "no plan")
+  C.SetBudget(500000) C.MakePlan() eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "nothing done yet")
+  local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
+  eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 4 min", "the time they take")
+  line().left = 31 G.fire("PLAYER_MONEY") eq(head(), "1 item, 2 min", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
+  line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "not before it is posted")
+  line().toPost = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 1 of 1 done", "posted")
+  C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold", "what a check took off does not count") G.cast = 0
+end
+do
+  C = G.start(true) eq(said("Questie"), false, "not before the window opens") NextGoldFrame:Show()
+  eq(said("Questie: "), true, "what is missing") eq(said("TomTom: "), true, "and what it adds") eq(said("TradeSkillMaster"), true, "all three")
+  G.said = {} C = G.login(true) NextGoldFrame:Show() eq(#G.said, 0, "once, ever")
+  C = G.start(true) TomTom = {} NextGoldFrame:Show() eq(said("TomTom"), false, "not what is there") eq(said("Questie: "), true, "only the rest") TomTom = nil
+end
 print("step tests passed")

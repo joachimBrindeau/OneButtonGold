@@ -2,6 +2,7 @@
 local print = print
 local G = dofile("tests/game.lua").new()
 local eq = G.eq
+local EDIT = " |A:Pencil-Icon:12:12|a" -- after the line of the plan: a click changes it
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
@@ -10,14 +11,14 @@ local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
-local C = { Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local C = { Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 ns.InReach = function() return false end
 G.ns = ns G.load(ns, G.only("UI.lua"))
@@ -54,7 +55,7 @@ end
 -- The line of the plan makes another one.
 local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
-ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c", "no coppers in a sum of gold") left = 1080 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c   Time 1080s", "and the time left") left = 0 ns.char.plan.spend = 1234567 ns.UI.Refresh() eq(gain.text, "Spend 1230000c   Expect +500c", "nor silver in a hundred") ns.char.plan.spend = 300
+ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c" .. EDIT, "no coppers in a sum of gold") left = 1080 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c   Time 1080s" .. EDIT, "and the time left") left = 0 ns.char.plan.spend = 1234567 ns.UI.Refresh() eq(gain.text, "Spend 1230000c   Expect +500c" .. EDIT, "nor silver in a hundred") ns.char.plan.spend = 300
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -95,6 +96,17 @@ hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") 
 hover() NextGold_Toggle() eq(over.shown, false, "closes with the window") NextGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
 sought = nil G.has(hover(), "Click to find it") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(sought, craft.craft, "found in the open window")
+-- The gear at the left of a row opens the same menu, and shows only under the mouse.
+do
+  hover() local r = G.rows[2].row eq(r.menu.shown, false, "not without the mouse")
+  r.under = true r.scripts.OnEnter(r) eq(r.menu.shown, true, "under the mouse")
+  r.scripts.OnLeave(r) eq(r.menu.shown, true, "stays while the mouse is on the gear itself")
+  G.menu = {} r.menu.scripts.OnClick(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
+  r.under = false r.menu.scripts.OnLeave(r.menu) eq(r.menu.shown, false, "gone with the mouse")
+  craft.spell = "Cooking" hover() r = G.rows[2].row r.under = true r.scripts.OnEnter(r) eq(over.shown, true, "also with the spell button over the row") eq(r.menu.shown, true, "still there")
+  r.under = false over.scripts.OnLeave(over) eq(r.menu.shown, false, "gone too") craft.spell = nil
+  r = G.rows[1].row r.under = true r.scripts.OnEnter(r) eq(r.menu.shown, false, "nothing to leave out on a step")
+end
 -- A material at the Auction House: a click shows the shopping list in Auctionator.
 local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
@@ -108,7 +120,7 @@ C.Phases = function() return { { key = "buy", label = "Worth learning", items = 
 G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "what is left after its cost")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
 -- The line of the plan is about the plan only: what was earned is in the log.
-do local plan = ns.char.plan ns.UI.Refresh() eq(gain.text, "Spend 300c   Expect +500c", "the plan") ns.char.plan = nil ns.UI.Refresh() eq(gain.text, "", "no plan") ns.char.plan = plan ns.UI.Refresh() end
+do local plan = ns.char.plan ns.UI.Refresh() eq(gain.text, "Spend 300c   Expect +500c" .. EDIT, "the plan") ns.char.plan = nil ns.UI.Refresh() eq(gain.text, "", "no plan") ns.char.plan = plan ns.UI.Refresh() end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
@@ -137,7 +149,7 @@ do
   C.Phases = function() return {} end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
-  ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c   Expect +500c", "cost and gain")
+  ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c   Expect +500c" .. EDIT, "cost and gain")
   -- Goods on hold are red, and only among what is to be posted.
   local sold = { id = 1, qty = 4, line = { held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
@@ -145,7 +157,7 @@ do
   -- Products never suggested, and recipes the player does not want.
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, "", "no quantity") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
-  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Right-click to leave it out")
+  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.

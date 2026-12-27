@@ -40,7 +40,7 @@ function G.only(name) return function(f) return f == name end end
 local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
-  "SetTitle", "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
+  "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
@@ -62,6 +62,8 @@ function M:SetSize(w, h) self.w, self.h = w, h end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
+function M:SetTitle(t) self.title = t end
+function M:IsMouseOver() return self.under or false end
 function M:EnableKeyboard() assert(not G.combat, "protected in combat") end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end

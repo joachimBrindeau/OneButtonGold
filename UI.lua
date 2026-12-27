@@ -58,7 +58,7 @@ local function tooltip(row)
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
     if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
-    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
+    GameTooltip_AddInstructionLine(GameTooltip, "Click the gear or right-click to leave it out")
   end
   if item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
@@ -71,7 +71,7 @@ local function tooltip(row)
     addValue("Learn from", LESSONS[learn.from])
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
-    GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
+    GameTooltip_AddInstructionLine(GameTooltip, "Click the gear or right-click to leave it out")
   end
   local e = item.logged
   if e and (e.profit or e.unit) then
@@ -149,8 +149,15 @@ local function clicked(row, button)
   end
 end
 
+-- The gear opens the menu of a row. Only under the mouse, in the empty space at the left.
+local function showMenu(row)
+  local item = row.data.item
+  row.menu:SetShown(item and (item.line or item.learn) and row:IsMouseOver() or false)
+end
+
 local function leaveRow()
   if InCombatLockdown() or not hover.row then return end
+  showMenu(hover.row)
   hover.row = nil
   hover:ClearAllPoints()
   hover:Hide()
@@ -158,6 +165,7 @@ end
 
 local function enterRow(row)
   tooltip(row)
+  showMenu(row)
   local spell = row.data.item and row.data.item.spell
   if not spell or InCombatLockdown() then return end
   hover.row = row
@@ -189,7 +197,16 @@ local function build(row)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
-  row:SetScript("OnLeave", GameTooltip_Hide)
+  local function leave() GameTooltip_Hide() showMenu(row) end
+  row:SetScript("OnLeave", leave)
+  row.menu = CreateFrame("Button", nil, row)
+  row.menu:SetSize(14, 14)
+  row.menu:SetPoint("LEFT", 3, 0)
+  row.menu:SetNormalAtlas("questlog-icon-setting")
+  row.menu:SetHighlightAtlas("questlog-icon-setting", "ADD")
+  row.menu:SetScript("OnClick", function() clicked(row, "RightButton") end)
+  row.menu:SetScript("OnEnter", function() tooltip(row) end)
+  row.menu:SetScript("OnLeave", leave)
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
@@ -205,6 +222,7 @@ local function fill(row, d)
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
   row:EnableMouse(not d.done) -- nothing to open
+  showMenu(row)
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
@@ -231,8 +249,9 @@ local function listRows(active)
     rows[i] = { text = w[1], note = w[2], active = i == 1, icon = "Interface\\Icons\\INV_Misc_Note_01" }
   end
   for _, p in ipairs(phases) do
-    local n = #p.items
-    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, note = p.note or n == 1 and "1 item" or n .. " items" }
+    local n, seconds = #p.items, p.seconds or 0
+    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and (", %d min"):format(math.ceil(seconds / 60)) or "")
+    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, note = note }
     for _, i in ipairs(open[p.key] and p.items or {}) do
       rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
     end
@@ -291,7 +310,7 @@ local function moneyText(plan)
   local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
   local left = ns.Time.Left()
   return label("Spend") .. rounded(plan.spend) .. "   " .. label("Expect") .. signed(plan.profit, rounded)
-    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "")
+    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "") .. " |A:Pencil-Icon:12:12|a"
 end
 
 -- What an entry of the log says at the right: money, or why.
@@ -395,6 +414,8 @@ function UI.Refresh()
   frame.list:SetDataProvider(CreateDataProvider(locked and setupRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
+  local done, all = C.Progress()
+  frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
@@ -457,6 +478,7 @@ local function createHover()
   hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
   hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
   hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
+  hover:SetHitRectInsets(20, 0, 0, 0) -- leaves the gear of the row free
   hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
   hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
@@ -577,13 +599,24 @@ local function createLog()
   frame:HookScript("OnDragStop", UI.PlaceLog)
 end
 
+-- Once per account: what the addons that are missing would add.
+local function tellAddons()
+  if ns.db.told then return end
+  ns.db.told = true
+  local missing = {}
+  if not (QuestieLoader and GetLibQuestieDB) then missing[1] = "Questie: the way to vendors, mailboxes and auctioneers, and recipes worth learning" end
+  if not TomTom then missing[#missing + 1] = "TomTom: its arrow leads to the next stop" end
+  if not TSM_API then missing[#missing + 1] = "TradeSkillMaster with its app: how well goods sell in your region" end
+  if #missing > 0 then ns.Say("Optional addons do more here. " .. table.concat(missing, ". ") .. ".") end
+end
+
 function UI.Create()
   createWindow()
   createList(frame)
   createFooter()
   createHover()
   createLog()
-  frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() end)
+  frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() tellAddons() end)
   frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) log:Hide() stopKey() offerSpell() leaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
