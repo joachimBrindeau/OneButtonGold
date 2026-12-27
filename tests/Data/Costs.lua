@@ -85,6 +85,15 @@ do
   }) do C = G.start() G.inbox = { t[1] } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(OneButtonGoldCharDB.paid[1], t[2], what) end
 end
 
+do -- goods bought at two prices look the same: those that come back count at the dearest, not at the average
+  S.bought() local mail = G.ns.Mail
+  mail.Posted(5, 100, 50) mail.Posted(5, 50, 65)
+  mail.Paid({ kind = "seller", item = "Item5", count = 90, unit = 1000, cash = 85500, deposit = 0 })
+  mail.Returned({ kind = "expired", id = 5, item = "Item5" }, 50)
+  eq(S.find(5).unitCost, 65, "never posted for less than the dearest cost") eq(OneButtonGoldCharDB.paid[5], 65, "nor counted for less")
+  eq(mail.UnitCost("Item5"), 65, "the others too") mail.Returned({ kind = "expired", id = 5, item = "Item5" }, 10) eq(mail.UnitCost("Item5"), nil, "until none are left")
+end
+
 -- The Auction House stops showing an expired lot before the player collects it.
 do
   C = S.bought() S.arrive(5) C.Run()

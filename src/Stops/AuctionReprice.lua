@@ -69,8 +69,8 @@ end)
 
 -- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know both.
 local function costOf(id)
-  local posted, deposit = ns.char.posted[ns.Name(id)], ns.db.deposit[id]
-  return posted and deposit and posted.cost / posted.qty + deposit
+  local unit, deposit = ns.Mail.UnitCost(ns.Name(id)), ns.db.deposit[id]
+  return unit and deposit and unit + deposit
 end
 
 -- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay.

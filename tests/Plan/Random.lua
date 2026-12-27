@@ -12,10 +12,13 @@ local function char() return OneButtonGoldCharDB end
 local lastAuction, unanswered -- unanswered: cancels the game still has to confirm
 local paid, sales -- the money of all sales mailed in this run, and how many
 local late -- vendor goods still on their way to the bags: { id, quantity } each
+local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
   BuyMerchantItem = function(i, n)
+    local g = G.goods[i]
+    if g.id == 5 then cheapest = math.min(cheapest or g.price, g.price) end
     buy(i, n)
     if G.slow then table.insert(late, { G.goods[i].id, n }) end
   end
@@ -27,6 +30,7 @@ local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
     lastAuction = lastAuction + 1
+    if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
     table.insert(G.owned, { loc.id, n, total = unit, auction = lastAuction })
     return post(loc, duration, n, unit)
   end
@@ -140,6 +144,11 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
+  { 3, "vendor price", function()
+    for _, g in ipairs(G.goods) do if g.id == 5 then g.price = 40 + random(30) end end
+    if G.ns.at.merchant then G.fire("MERCHANT_UPDATE") end
+  end },
+  { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
   { 4, "reload", function() -- changes nothing
     leave()
     local before = S.text()
@@ -179,6 +188,15 @@ local function miscounted(id)
   if ns.Incoming(id) > math.max(0, have - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
+-- Goods that cost different prices look the same, so only a post below the cheapest is a loss for certain.
+local function soldAtLoss()
+  local n = G.ns.Bags(5) + G.ns.Bank(5) + mailed("expired", 5) + mailed("cancelled", 5)
+  for _, o in ipairs(G.owned) do if o[1] == 5 then n = n + o[2] end end
+  for _, l in ipairs(late) do if l[1] == 5 then n = n + l[2] end end
+  if n == 0 then cheapest = nil end
+  return loss
+end
+
 -- Once all sales are paid and their mail is taken, the log has the same money. Mail pays whole copper, so each sale
 -- counted before its mail can be off by a part of one.
 local function wrongMoney()
@@ -214,7 +232,7 @@ local function broken()
   return miscounted(3) or miscounted(5) or wrongMoney()
 end
 
-local LIMIT = 12000 -- on the gold at work, in half of the runs
+local LIMIT = 6000 -- on the gold at work, in half of the runs
 local posts, purchases, cancels, early, tight = 0, 0, 0, 0, 0
 for run = 1, RUNS do
   state, lastAuction, unanswered, paid, sales, late, G.withdrawn = run, 100, {}, 0, 0, {}, nil
@@ -222,19 +240,21 @@ for run = 1, RUNS do
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
+  cheapest, loss = 50, nil
+  char().limit = run % 4 < 2 and LIMIT or nil
+  G.ns.Core.MakePlan() -- as when the player sets a limit
   local done = {}
   for step = 1, STEPS do
     local act = deck[random(#deck)]
     done[step] = act[2]
     local before = G.gold
-    char().limit = run % 4 < 2 and LIMIT or nil
     local ok, why = pcall(function()
       act[3]()
       local work = char().limit and G.ns.AtWork() or 0
       if work > LIMIT * 0.8 then tight = tight + 1 end
       -- Only spending can break it: goods that come back unexpectedly do too. A tenth more, as prices move.
       if G.gold < before and work > LIMIT * 1.1 then return "spent over the limit" end
-      return broken()
+      return soldAtLoss() or broken()
     end)
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end

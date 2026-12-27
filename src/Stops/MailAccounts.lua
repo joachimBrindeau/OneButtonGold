@@ -11,11 +11,19 @@ local function tally(id, sold, unsold, profit, gap)
   if id then ns.Total(id, sold, unsold, profit, gap) end
 end
 
+-- The most one of our unsold goods cost, by name: old and new ones look the same. Nil for goods we did not post.
+-- Records from before most was saved only know the average.
+function M.UnitCost(name)
+  local p = ns.char.posted[name]
+  return p and math.max(p.most or 0, p.cost / p.qty)
+end
+
 -- gain: what the plan expects of each one sold.
 function M.Posted(id, qty, unitCost, gain)
   local name = ns.Name(id)
+  local most = math.max(M.UnitCost(name) or 0, unitCost)
   local p = ns.char.posted[name] or { qty = 0, cost = 0 }
-  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, gain = gain }
+  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain }
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
@@ -26,7 +34,7 @@ local function settle(name, qty)
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain } or nil
   if p.id then ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id))) end
   return n, cost, p.id
 end
@@ -107,7 +115,8 @@ function M.Returned(m, count)
   local before = known()
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(m.kind == "cancelled" and "returning" or "expired", m.id, -count) -- in the bags now
-  local n, cost = settle(m.item, count)
+  local unit = M.UnitCost(m.item)
+  local n = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
   if n > 0 then
     local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
@@ -115,7 +124,6 @@ function M.Returned(m, count)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
-  local unit = n > 0 and cost / n
   if unit then ns.Pay(m.id, unit) end
   local l = ns.Line(m.id)
   if l then

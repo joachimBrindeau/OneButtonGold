@@ -153,7 +153,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Collecting a cancelled mail retires a late answer only if it matches the full amount of the only pending cancel for that item, an owned count no longer shows the auction, and no other return is already counted. An empty inbox or a partial attachment collection does not retire it.
   An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
   A complete, readable inbox reconciles both kinds separately. An auction that vanishes without an observed expiry is not assumed to be a return.
-  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor.
+  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor. `ns.Mail.UnitCost(name)` is the most one of our unsold goods cost: returns and reposts never ask for less.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - A material whose prices do not come within `ns.ANSWER` seconds is never bought. Only the products that need it wait, and the others go on, with their own share
