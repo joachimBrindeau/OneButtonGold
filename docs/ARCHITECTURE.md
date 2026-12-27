@@ -64,7 +64,7 @@ To change something, open the file of that job:
 | `ns.UI` | `UI/Frames.lua` | A window that can be resized |
 | | `UI/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
-| | `UI/Window.lua` | The main window |
+| | `UI/Window.lua` | The main window, and the gold bar at its bottom |
 | | `UI/PlanRows.lua`, `UI/SetupRows.lua` | Its rows: the plan, or what to do before one |
 | | `UI/StepButton.lua` | Its main button, and the key for it |
 | | `UI/LogWindow.lua`, `UI/LogRows.lua` | The log, and its rows |
@@ -178,6 +178,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
+  - `ns.Mail.Coming()`: money still to come, in the mailbox and from auctions if all sell, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`.
   - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
     never count.
 
@@ -187,6 +188,7 @@ Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`): only the first plan needs a click. After a reset, the next visit makes a new one. A purchase in this visit keeps the plan, one from an earlier visit does not. A plan that was begun and still leads to a vendor stays for up to a day (`GoesOn()`), unless it needs something from the Auction House, which needs new price checks. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scan()` asks for `Wanted()` with `C_AuctionHouse.SearchForItemKeys`, 100 items at a time, the most the game takes. It keeps only the lowest price and the quantity, and never waits for names.
 A search without an answer within `ns.ANSWER` seconds is asked again, three times at most. `ns.char.scanned` is when a scan was completed, for each character, as each asks for its own items.
+`ns.char.scan` is the last scan, also one that was cut off: how long it took, how it ended, and what it has read. Within 15 minutes of its start, the next scan asks only for the rest.
 A visit scans when that is 15 minutes ago, or when there are more items to ask for. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying, because the game answers one search at a time. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses.
@@ -209,9 +211,9 @@ The plan of a visit waits until they are counted and cancels are answered (`ns.A
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, new mail (`ns.Mail.News()`), "Make a plan".
-`directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left. Vendors come before posting while a full stack, or all we need of an item, still fits: fill the bags, then go to the Auction House once. When trips do not count (`Mode().trip`), any room is filled.
+`directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left. Vendors come before posting while a full stack, or all we need of an item, still fits: fill the bags, then go to the Auction House once.
 While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. With prices over a day old and nothing else to do, it leads to the Auction House, as `Outdated()` tells. There, asking for a plan scans first when prices are old, and the plan follows by itself. `Setup()` then gives the list of both, which `SetupRows.lua` shows instead of the plan.
-`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting and of trips counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
+`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.

@@ -38,9 +38,6 @@ do -- vendor goods that do not all fit: fill the bags, then go to the Auction Ho
   S.two() G.fire("MERCHANT_CLOSED") S.find(5).toPost, G.bag[5], G.bag[1] = 20, 20, 1000
   G.stack, G.slots = 100, 2 has(text(), "from Trader Bob", "room for one of two: fills the bags first")
   G.slots = 1 eq(text(), "Go to the Auction House to post", "no trip to top up a started stack")
-  G.ns.Core.SetMode("runner") G.bag[5], S.find(5).toPost = 30, 30 has(text(), "from Trader Bob", "a runner fills the bags to the brim")
-  G.bag[5], S.find(5).toPost = 100, 100 eq(text(), "Go to the Auction House to post", "until nothing fits")
-  G.ns.Core.SetMode("balanced") G.bag[5], S.find(5).toPost = 20, 20
   G.slots = 20 has(text(), "from Trader Bob", "room for both")
   G.slots, S.find(5).toPost = 2, 0 has(text(), "from Trader Bob", "nothing to post: buys what fits")
 end

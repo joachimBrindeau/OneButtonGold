@@ -25,7 +25,7 @@ read_globals = {
   "GetMerchantFilter", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
   "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",
-  "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "MoneyInputFrame_GetCopper",
+  "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings",

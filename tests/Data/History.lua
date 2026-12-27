@@ -72,6 +72,20 @@ do -- item levels of gear may still load
   C = G.start() G.learn() G.items[3], G.levels[3] = true, false open() C.Scan() G.clock = G.clock + 3 C.ScanOn() eq(G.scans, 1, "one item holds up nothing for long")
 end
 
+do -- a scan that was cut off goes on where it stopped, unless that was long ago
+  local function cut()
+    C = G.start() G.learn() vendor(250) for id = 1000, 1249 do G.scan[tostring(id)] = 1 end open() C.Scan()
+    G.clock = G.clock + 4 G.answer() G.fire("AUCTION_HOUSE_CLOSED") local n = OneButtonGoldCharDB.scan
+    eq(n.ended, "closed", "how it ended") eq(n.took, 4, "how long it took") eq(n.items, 253, "of how many")
+  end
+  cut() G.clock = G.clock + 60 G.fire("AUCTION_HOUSE_SHOW") C.Scan() local asked = 0
+  G.has(S.text(), "(39%)") for _ = 1, 2 do asked = asked + #G.wanted G.clock = G.clock + 1 G.answer() end
+  eq(asked, 153, "only the rest") eq(C.Scanning(), false, "done") eq(OneButtonGoldCharDB.scannedItems, 253, "all of them count")
+  eq(OneButtonGoldCharDB.scan.took, 6, "without the break") eq(OneButtonGoldCharDB.scan.ended, "done", "and says so") eq(OneButtonGoldCharDB.scan.done, nil, "nothing to go on with")
+  C.Scan() G.finish() eq(G.scans, 7, "the next one asks for all again: 2 before the break, 2 after it, 3 now")
+  cut() G.clock = G.clock + G.ns.Sources.NEW G.fire("AUCTION_HOUSE_SHOW") C.Scan() G.finish() eq(G.scans, 5, "too long ago: all of them, 3 after the first 2")
+end
+
 do -- recipes learned since the last scan have no prices yet: the next visit scans again
   G.start() G.learn() G.scanner(false) open() G.second() eq(G.scans, 0, "just scanned")
   G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.scannedItems = 1 G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 1, "more to ask")

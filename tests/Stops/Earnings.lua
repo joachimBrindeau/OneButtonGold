@@ -84,6 +84,15 @@ do
   posted(10, 200) auctions(sale(3, 1000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
   earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
+  -- Money still to come: running auctions, then sales, then the mailbox, each once.
+  do
+    local function coming(mailbox, listed, what) local m, a = G.ns.Mail.Coming() eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") end
+    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60)) coming(0, 2850 + 1900, "on sale and sold, after the cut")
+    G.clock = G.clock + 61 coming(1900, 2850, "paid out")
+    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(1900, 2850, "seen in the mailbox: counted once")
+    C = G.login() coming(1900, 2850, "after a reload")
+    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") coming(0, 2850, "collected")
+  end
   -- Two sales at different prices, and the mail of the one we did not see comes first.
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")

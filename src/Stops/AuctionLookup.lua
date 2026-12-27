@@ -3,28 +3,31 @@ local _, ns = ...
 local A = {}
 ns.Auction = A -- shared by the Auction files
 
--- A.live: current lookup: { id, key, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
+-- A.live: current lookup: { id, key, phase, sent, since }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 -- A.checkingSince: when we started to wait for the price of a product or of goods to post
 local looking -- what we wait for: each lookup has a wait of its own
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 local others = {} -- lookups of other items, by ID: asked ahead, or answered and still good
 local early, more = {}, false -- items asked ahead in this visit, and whether the button waits for the game to be ready
+local queued -- more to ask ahead, once the game is ready
 
 -- False once an answer is too old, or a request got lost.
 local function fresh(l) return l and time() - l.sent < (l.tiers and 30 or ns.ANSWER / 2) end
 
--- Asks for the listings of an item. Nil when the game is not ready.
-local function ask(phase, id)
+-- Asks for the listings of an item. Nil when the game is not ready. lost: the request before, when it got no answer.
+local function ask(phase, id, lost)
   local key = C_AuctionHouse.MakeItemKey(id)
   local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
   if not info then return end
   -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
   -- Not for what is sold in bulk, such as throwing weapons.
-  local search = info.isEquipment and not info.isCommodity and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
+  local gear = info.isEquipment and not info.isCommodity
+  if gear then key = AuctionHouseUtil.ConvertItemSellItemKey(key) end -- without an item level, or the game may not answer
+  local search = gear and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
   -- What is sold one by one has no unit price to sort by. Blizzard and Auctionator sort it by buyout.
   local order = Enum.AuctionHouseSortOrder
   search(key, { { sortOrder = info.isCommodity and order.Price or order.Buyout, reverseSort = false } }, false)
-  return { id = id, key = key, phase = phase, sent = time() }
+  return { id = id, key = key, phase = phase, sent = time(), since = lost and lost.sent }
 end
 
 -- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
@@ -35,6 +38,8 @@ function A.Lookup(phase, id)
     A.live, others[id] = others[id], nil
   end
   if A.live and A.live.phase ~= phase then A.live = nil end -- a price for posting is not reused for buying
+  -- Asked ahead twice without an answer: that wait counts, or each item would add its own.
+  if A.live and not A.live.tiers and A.live.since then A.checkingSince = A.checkingSince or A.live.since end
   if fresh(A.live) then blocked = nil return A.live.tiers ~= nil end
   if A.live and A.live.tiers then A.live = nil end -- too old. A late answer to a lost request still counts
   local asked = ask(phase, id)
@@ -43,14 +48,15 @@ function A.Lookup(phase, id)
 end
 
 -- Asks for prices we need soon, as fast as the game allows, so that they are there when it is their turn.
--- Once per visit for each item: the player may stay away from the button for long.
+-- Once per visit for each item, and once more when it got lost: the player may stay away from the button for long.
 function A.Ahead(phase, ids)
   if blocked then return end -- what we need now goes first
   for _, id in ipairs(ids) do
-    if not early[id] and not fresh(others[id]) and not (A.live and A.live.id == id) then
-      local asked = ask(phase, id)
-      if not asked then return end
-      early[id], others[id] = true, asked
+    local l = others[id]
+    local lost = l and l.phase == phase and not l.tiers and not l.since and l
+    if (lost or not early[id]) and not fresh(l) and not (A.live and A.live.id == id) then
+      local asked = ask(phase, id, lost)
+      if asked then early[id], others[id] = true, asked else queued = true end -- one that still loads does not hold up the rest
     end
   end
 end
@@ -63,7 +69,7 @@ end
 function A.Waits() return more end
 -- id: only the prices of this item, as we just bought some.
 function A.ForgetPrices(id)
-  if id then others[id] = nil else others, early, more, blocked = {}, {}, false, nil end
+  if id then others[id] = nil else others, early, more, blocked, queued = {}, {}, false, nil, nil end
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
@@ -120,8 +126,9 @@ local function lookupOf(id) return A.live and A.live.id == id and A.live or othe
 
 -- Not during a scan, which brings these events by the thousand.
 local function unblocked(id)
-  if not blocked or id and id ~= blocked or ns.Core.Scanning() then return end
-  blocked = nil
+  if ns.Core.Scanning() or not (queued or blocked and (not id or id == blocked)) then return end
+  if not id or id == blocked then blocked = nil end
+  queued = nil
   ns.Refresh()
 end
 ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()

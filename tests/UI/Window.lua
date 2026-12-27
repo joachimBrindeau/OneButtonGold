@@ -22,7 +22,7 @@ local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 local earned, tied = nil, 0
-ns.Mail, ns.AtWork = { Earned = function() return earned end }, function() return tied end
+ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50 end }, function() return tied end
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
@@ -31,10 +31,17 @@ OneButtonGoldFrame:SetSize(350, 600) OneButtonGoldFrame.grip.resized(OneButtonGo
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.ONEBUTTONGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
-eq(OneButtonGoldFrame.title, "One Button Gold", "nothing earned yet")
-earned, tied = 700, 300 ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: +700c earned, 300c at work", "earned and at work")
-ns.char.limit = 900 ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: +700c earned, 300c of 900c at work", "and the limit")
-earned, tied, ns.char.limit = nil, 0, nil
+do -- the gold bar
+  local bar = OneButtonGoldFrame.gold
+  local function tip() GameTooltip.lines = {} bar.scripts.OnEnter(bar) return table.concat(GameTooltip.lines, "\n") end
+  eq(bar.moneyType, "STATIC", "not the player's gold") eq(bar.GoldButton.shown, false, "nor its coins")
+  eq(bar.earned.text, "Earned +0c", "nothing earned yet") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
+  earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
+  eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "+1000c per hour", "of the plan")
+  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "still have 300c")
+  ns.char.limit = 900 G.has(tip(), "300c of 900c")
+  earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
+end
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.sign.atlas, "list-minus") G.has(G.rows[2].row.text, "Item1") eq(G.rows[2].row.sign.shown, false, "no sign on an item")

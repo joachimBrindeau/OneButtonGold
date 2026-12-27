@@ -26,13 +26,11 @@ function C.Poor(plan)
   return n >= FIRST and #plan.lines > 0 and plan.wage < wage * WORTH
 end
 
--- How the player likes to spend time. craft, trip: what a second of crafting, or of anything else, counts for. The first is the default.
+-- How the player likes to make gold. craft: what a second of crafting counts for. The first is the default.
 -- A mode only changes which products are chosen: price limits stay the same.
 C.MODES = {
-  { key = "balanced", label = "Balanced: the most gold per hour", craft = 1, trip = 1 },
-  { key = "crafter", label = "Crafter: crafting time does not count", craft = 0, trip = 1 },
-  { key = "runner", label = "Runner: trips do not count", craft = 1, trip = 0 },
-  { key = "patient", label = "Patient: no time counts, only profit", craft = 0, trip = 0 },
+  { key = "balanced", label = "Balanced: the most gold per hour", craft = 1 },
+  { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
 }
 function C.Mode()
   for _, m in ipairs(C.MODES) do if m.key == ns.char.mode then return m end end

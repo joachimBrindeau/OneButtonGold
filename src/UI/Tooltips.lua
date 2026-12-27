@@ -6,6 +6,22 @@ local LEAVE_OUT = "Click the gear or right-click to leave it out"
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
+-- The gold bar: what was earned is profit, the rest is where the gold is.
+function ns.UI.GoldTooltip(bar)
+  local mailbox, auctions = ns.Mail.Coming()
+  local tied, limit = ns.AtWork(), ns.char.limit
+  GameTooltip:SetOwner(bar, "ANCHOR_TOP")
+  GameTooltip:SetText("Your gold")
+  addValue("Earned so far", ns.Signed(ns.Mail.Earned() or 0, ns.Money))
+  GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  addValue("In your bags", ns.Money(GetMoney()))
+  addValue("In your mailbox", ns.Money(mailbox))
+  addValue("From auctions, if all sell", ns.Money(auctions))
+  if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
+  GameTooltip_AddDisabledLine(GameTooltip, "Mailbox and auctions are as last seen. Gold per hour is what this plan should earn.")
+  GameTooltip:Show()
+end
+
 function ns.UI.RowTooltip(row)
   local d = row.data
   local item, e = d.item, d.item and d.item.logged

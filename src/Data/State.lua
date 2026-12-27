@@ -28,11 +28,12 @@ ns.On("PLAYER_LOGIN", function()
   db.scans = nil -- scan times of Auctionator, from before our own scan: char.scanned
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
+  -- char.asked: what one of them brings after the cut, by item. char.cash: { copper, at }, the money in the mailbox when last seen.
   -- char.sold: sales counted before their mail came, see MailAccounts.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots", "totals", "sold",
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
     "returning", "expired" }) do char[k] = char[k] or {} end
 end)

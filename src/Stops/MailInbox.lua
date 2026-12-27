@@ -69,7 +69,9 @@ function M.Track(collected)
   if not only and not ns.at.mail then return end
   local now, before, purchases, unread = {}, mails, {}, {}
   local shown, total = GetInboxNumItems()
+  local cash = 0
   for i = 1, shown do
+    cash = cash + (select(5, GetInboxHeaderInfo(i)) or 0)
     local m, pending, header = M.Read(i)
     if pending then unread[pending], unread[header] = true, (unread[header] or 0) + 1 end
     local key = m and keyOf(m)
@@ -79,6 +81,7 @@ function M.Track(collected)
       if not only and m.kind == "buyer" and m.unit then ns.Pay(m.id, m.unit) end
     end
   end
+  ns.char.cash = { copper = cash, at = time() }
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
   local hidden = total and total > shown
   local taken = not hidden or shown < mailsShown

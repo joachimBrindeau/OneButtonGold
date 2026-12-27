@@ -125,10 +125,8 @@ local function make(job)
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
     seconds = function(id) return castTime(id) * mode.craft end, most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
-      local own = {}
-      ns.Time.Add(own, kind, id)
-      if kind == "vendor" then own[trip(id).stop] = trip(id).seconds end
-      for what, seconds in pairs(own) do todo[what] = seconds * mode.trip end
+      ns.Time.Add(todo, kind, id)
+      if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
   local budget = C.Budget()

@@ -1,6 +1,27 @@
 -- Manages the main window.
 local _, ns = ...
 
+-- The gold bar at the bottom: the box of the bags, with our own amounts in it.
+local function createGold(frame)
+  local bar = CreateFrame("Frame", nil, frame, "ContainerMoneyFrameTemplate")
+  MoneyFrame_SetType(bar, "STATIC") -- or it would show the player's gold
+  for _, coin in ipairs({ bar.GoldButton, bar.SilverButton, bar.CopperButton }) do coin:Hide() end
+  bar:SetPoint("BOTTOMLEFT", 20, 8)
+  bar:SetPoint("BOTTOMRIGHT", -22, 8) -- leaves room for the grip
+  bar.rate = ns.UI.Text(bar.Border, "NumberFontNormal", "LEFT", 8, 0) -- on the border, or it would cover them
+  bar.earned = ns.UI.Text(bar.Border, "NumberFontNormal", "RIGHT", -8, 0)
+  bar:EnableMouse(true)
+  bar:SetScript("OnEnter", ns.UI.GoldTooltip)
+  bar:SetScript("OnLeave", GameTooltip_Hide)
+  frame.gold = bar
+end
+
+local function showGold()
+  local bar, rate = ns.UI.frame.gold, ns.UI.PerHour(ns.char.plan)
+  bar.rate:SetText(rate and ns.Signed(rate, ns.Rounded) .. " per hour" or "")
+  bar.earned:SetText("Earned " .. ns.Signed(ns.Mail.Earned() or 0, ns.Rounded))
+end
+
 function ns.UI.Refresh()
   if not ns.UI.frame or not ns.UI.frame:IsShown() then -- the arrow still leads from place to place
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
@@ -9,11 +30,7 @@ function ns.UI.Refresh()
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
-  local earned, tied, limit = ns.Mail.Earned(), ns.AtWork(), ns.char.limit
-  local told = {}
-  if earned then told[1] = ns.Signed(earned, ns.Rounded) .. " earned" end
-  if tied > 0 or limit then told[#told + 1] = ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "") .. " at work" end
-  ns.UI.frame:SetTitle(not locked and told[1] and "One Button Gold: " .. table.concat(told, ", ") or "One Button Gold")
+  showGold()
   ns.UI.frame.amount:SetShown(not locked)
   ns.UI.DrawLog()
 end
@@ -33,7 +50,7 @@ function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", "One Button Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   ns.UI.frame:SetFrameStrata("HIGH")
   ns.UI.frame:SetClampedToScreen(true)
-  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
+  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a mode, a limit, or to reset the plan", function()
     local plan = ns.char.plan or {}
@@ -47,6 +64,7 @@ function ns.UI.Create()
   ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
+  createGold(ns.UI.frame)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
   ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)

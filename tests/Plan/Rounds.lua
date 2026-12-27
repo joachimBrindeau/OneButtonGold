@@ -27,13 +27,13 @@ flip() eq(OneButtonGoldCharDB.rounds, nil, "a plan alone is no round")
 bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(OneButtonGoldCharDB.rounds.wage, OneButtonGoldCharDB.plan.wage, "what it should earn")
 
 do -- the mode is chosen in the popup, and saved only with a plan
-  local core = flip() local char = OneButtonGoldCharDB local plan, wage = char.plan, char.plan.wage
+  local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
   local function pick(key) for _, c in ipairs(G.choices()) do if c.key == key then c.pick() end end end
   local function chosen() for _, c in ipairs(G.choices()) do if c.chosen then return c.key end end end
-  core.AskPlan() eq(chosen(), "balanced", "the default") pick("runner") eq(chosen(), "runner", "shown")
+  core.AskPlan() eq(chosen(), "balanced", "the default") pick("crafter") eq(chosen(), "crafter", "shown")
   G.popup:Hide() eq(core.Mode().key, "balanced", "cancel changes nothing") eq(char.plan, plan, "nor the plan")
-  core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("runner") char.rounds = { n = 9, wage = 1e9, at = G.clock }
-  G.invest() eq(char.mode, "runner", "saved") eq(char.plan ~= plan, true, "planned with it") eq(char.plan.wage > wage, true, "trips do not count")
+  core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("crafter") char.rounds = { n = 9, wage = 1e9, at = G.clock }
+  G.invest() eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it")
   eq(char.rounds, nil, "the usual gold per hour starts again") char.mode = "gone" eq(core.Mode().key, "balanced", "an unknown mode is the default")
 end
 do -- crafting time counts, but not for a crafter
