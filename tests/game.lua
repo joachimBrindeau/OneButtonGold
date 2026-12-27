@@ -107,7 +107,7 @@ local function frames()
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBinding = function(_, _, key, action) assert(not G.combat, "protected in combat") G.keys[key] = action end
   G.reach = nil -- the GUID of who the interact key would pick
-  UnitGUID = function(unit) assert(unit == "softinteract") return G.reach end
+  UnitGUID = function(unit) if unit == "npc" then return G.npc end assert(unit == "softinteract") return G.reach end
   issecretvalue = function(v) return v == "secret" end
   strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
@@ -255,7 +255,8 @@ local function world()
   UnitPosition = function() return unpack(G.place, 1, 4) end
   CreateVector2D = function(x, y) return { x = x, y = y } end
   UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
-  C_Map = { GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
+  G.map, G.npc = nil, nil -- the map we are on: without one, no place is learned
+  C_Map = { GetBestMapForUnit = function() return G.map end, GetPlayerMapPosition = function() return { x = G.place[1] / 100, y = G.place[2] / 100 } end, GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
     CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader = nil

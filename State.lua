@@ -167,14 +167,15 @@ function ns.Settle()
   settling = true
   C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
 end
+local STOPS = { ah = "Auctioneer", mail = "Mailbox", bank = "Banker" } -- named as in Questie. A vendor has its own name
 function ns.Opened(where, host)
-  if not ns.at[where] and where ~= "craft" then ns.Time.Arrived(where) end
+  if not ns.at[where] and where ~= "craft" then ns.Time.Arrived(STOPS[where] or UnitName("npc")) end
   ns.at[where] = true
   if ns.UI then ns.UI.Dock(host) end
 end
 function ns.Closed(where)
   ns.at[where] = nil
-  ns.Time.Mark()
+  ns.Time.Mark(where ~= "craft")
   ns.Refresh()
 end
 function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
@@ -203,11 +204,12 @@ ns.On("PLAYER_LOGIN", function()
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "pace" }) do db[k] = db[k] or {} end
   -- db.pace: seconds the player takes for each kind of action, see Time.lua.
+  -- char.spots: where the player found vendors and services, by name. char.trips: { from, to, seconds }, see Time.lua.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log" }) do char[k] = char[k] or {} end
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots", "trips" }) do char[k] = char[k] or {} end
   for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
     local counts = l.profit > 0
     if l.held == true then l.held = nil end -- without the loss: looked at again on the next visit
@@ -221,6 +223,8 @@ ns.On("PLAYER_LOGIN", function()
 end)
 
 ns.On("PLAYER_MONEY", ns.Refresh)
+ns.On("BANKFRAME_OPENED", function() ns.Opened("bank") end)
+ns.On("BANKFRAME_CLOSED", function() ns.Closed("bank") end)
 
 -- Names arrive one by one, and for other addons too: show ours together, on the next frame.
 local arriving

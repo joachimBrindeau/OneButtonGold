@@ -100,6 +100,7 @@ Built and tested in simulation only.
 | 157 | A gear under the mouse opens the menu of a row, and one after the plan line shows that it can be clicked | Only tooltips said so | done, please check how it looks |
 | 158 | The red circle asks first when paid materials are left to use, and goods on hold show their loss in the list | One click dropped it, and "On hold" | done, changes 118, tested in simulation only |
 | 159 | One chat message, once per account, says what missing optional addons add | Only the README named them | done, tested in simulation only |
+| 160 | Learn where the stops are and how long the player's own trips between them take. A route planner only fills in the ways not gone yet | Without Questie no place was known, and without a planner every trip took the same time | done, tested in simulation only. 40 more lines of code |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

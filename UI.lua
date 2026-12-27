@@ -602,8 +602,6 @@ ns.On("UPDATE_BINDINGS", function()
   UI.Refresh()
 end)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", UI.ShowStep) -- someone else is in reach of the interact key
-ns.On("BANKFRAME_OPENED", function() ns.at.bank = true UI.ShowStep() end)
-ns.On("BANKFRAME_CLOSED", function() ns.at.bank = nil UI.ShowStep() end)
 
 local function somethingToDo()
   local step = C.NextStep()
