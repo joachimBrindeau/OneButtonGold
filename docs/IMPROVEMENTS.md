@@ -12,6 +12,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
+- **Installed, please check:** the code was cleaned up without changing what it does (126). Look at dragging and resizing the window, the line above the main button, and the plus and minus signs.
 - **Installed, new:** steps respect bag space (122) and take the most useful goods first (125). Slow crafts that earn little are left out (123), and no limit is a fixed amount of gold or items any more (124). Make a new plan to see it.
 - **Installed, please check:** scanning should freeze the game less (121).
 - **Installed, new:** a plan uses more of the amount you invest (120).
@@ -65,6 +66,7 @@ Built and tested in simulation only.
 | 123 | Crafting time costs 10 silver a minute when choosing what to make, parts included. The profit shown stays real gold | Time was free, so 178 campfire kits for 61 silver looked good | done. Replay with 10g: 529 crafts, 73 minutes, +8.59g becomes 96 crafts, 18 minutes, +6.47g. Only two cast times in the replay are measured (10 and 12.5 seconds), the others are assumed. The addon asks the game for each |
 | 124 | Limits follow the plan, not fixed amounts. A craft must earn at least half as much for its time as the average craft of the plan that ignores time. The most of one product is a third of the bag slots, like its third of the gold. The least profit of 1 silver is gone | 10 silver a minute (123), 200 items (22), 1 silver | done, changes 22 and 123. Replay with 10g: 162 crafts, about 26 minutes, +7.32g. It assumes stacks of 20 and mostly assumed cast times |
 | 125 | When not everything fits, mail and vendors give first what needs no empty slot, then materials of the best craft, the scarcest first so that it can be made, then goods to sell in plan order | The last mail, or the vendor's first item | done |
+| 126 | Each rule has one home: the price after the auction cut, goods ready to post, old prices, recipe keys, cooldown ends, materials to buy at the Auction House, bag space and loot order. The window uses Blizzard's own drag template | The same formulas and conditions in several files | done. Both test suites pass and the plans for his saved data are identical at six budgets |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

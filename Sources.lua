@@ -118,6 +118,12 @@ function S.Cooldown(id)
   return (charges or 0) > 0 and 0 or left, left
 end
 
+-- When its cooldown ends, nil when it is ready.
+function S.ReadyAt(id)
+  local left = S.Cooldown(id)
+  return left > 0 and time() + left or nil
+end
+
 -- Names of what the game says is not met now. Tools are carried, like Flint and Tinder. Else places, like an anvil.
 function S.Unmet(id, tools)
   local out
@@ -156,11 +162,10 @@ local function readRecipe(id, prof)
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
-  local waiting, running = S.Cooldown(id)
+  local _, running = S.Cooldown(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
-    ready = waiting > 0 and time() + waiting or nil, -- when its cooldown ends
-    yield = math.max(1, s.quantityMin or 1), inputs = inputs, tools = S.Unmet(id, true) }
+    ready = S.ReadyAt(id), yield = math.max(1, s.quantityMin or 1), inputs = inputs, tools = S.Unmet(id, true) }
 end
 
 local scanning

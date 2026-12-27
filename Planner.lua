@@ -108,6 +108,7 @@ end
 -- What is left of one product's budget share after the goods we still have to sell, at today's cost.
 local function room(c, share, env) return share - env.have(c.o.output) * c.cost / c.o.yield end
 
+-- False when a recipe on cooldown has fewer casts left than this.
 local function reserveCasts(casts, recipe, runs)
   local left = casts[recipe.key] or recipe.stock or huge
   if runs > left then return false end

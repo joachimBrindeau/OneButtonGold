@@ -101,7 +101,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
       ns.Pay(l.output, l.unitCost)
       -- Parts are not posted. P.Parts counts them from the bags.
       local r = ns.char.recipes[spell]
-      if r then C_Timer.After(1, function() local left = ns.Sources.Cooldown(spell) r.ready = left > 0 and time() + left or nil end) end
+      if r then C_Timer.After(1, function() r.ready = ns.Sources.ReadyAt(spell) end) end
       if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
       -- All made: show the other recipes again, unless the player searched for something else.
       local box = (l.part and l.runs or l.left) == 0 and searchBox()
