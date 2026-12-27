@@ -533,7 +533,7 @@ function UI.Create()
   frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) log:Hide() offerSpell() leaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
-  if frame:GetNumPoints() == 0 then frame:SetPoint("CENTER") end
+  if frame:GetNumPoints() == 0 then frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
@@ -546,15 +546,10 @@ local function somethingToDo()
   return #ns.Lines() > 0 and step.here and (step.run or ns.at.ah) -- there, also while it checks prices
 end
 
--- Beside Blizzard's window. Opens by itself only when a plan has something to do there.
+-- One of Blizzard's windows opened. Ours opens by itself only when a plan has something to do there, and never moves:
+-- it stays where the player left it, which the game remembers.
 function UI.Dock(host)
   if host and not frame:IsShown() and somethingToDo() then frame:Show() end
-  if host and frame:IsShown() and frame.host ~= host then
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 8, 0)
-    frame.host = host
-    UI.PlaceLog()
-  end
   UI.Refresh()
 end
 

@@ -40,6 +40,7 @@ NextGold_Next() eq(ran, 1, "key does the next step when open")
 SlashCmdList.NEXTGOLD() NextGold_Next() eq(ran, 1, "key only opens the window when closed")
 SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
+eq(NextGoldFrame.point, "RIGHT", "and never moves by itself")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
 -- The line of the plan makes another one.
