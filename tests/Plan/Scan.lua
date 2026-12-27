@@ -42,7 +42,7 @@ do
   local made = OneButtonGoldCharDB.plan newer() G.scanned() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.popup, nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
   leave() scan.IsAutoscanReady = function() return false end made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan ~= made, true, "a new visit: a new plan, also at the same prices")
   made = OneButtonGoldCharDB.plan G.second() eq(OneButtonGoldCharDB.plan, made, "once per visit")
-  scan.IsAutoscanReady = function() return true end made.bought = true leave() G.fire("AUCTION_HOUSE_SHOW") C.Lines()[1].toPost = 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost = 0 OneButtonGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it, also with materials paid in an earlier visit")
+  scan.IsAutoscanReady = function() return true end made.bought = true leave() G.fire("AUCTION_HOUSE_SHOW") C.Lines()[1].toPost, G.bag[C.Lines()[1].output] = 1, 1 G.second() eq(scan.runs, 1, "not before posting") C.Lines()[1].toPost, G.bag[C.Lines()[1].output] = 0, 0 OneButtonGoldFrame:Hide() G.second() eq(scan.runs, 2, "but after it, also with materials paid in an earlier visit")
   newer() G.finish() eq(OneButtonGoldFrame:IsShown(), true, "opens with the new plan") eq(OneButtonGoldCharDB.plan ~= made, true, "which replaces the paid one")
   made = OneButtonGoldCharDB.plan made.bought = true newer() G.scanned() eq(OneButtonGoldCharDB.plan, made, "but not after a purchase in this visit") made.bought = nil
   leave() C.Lines()[1].left = 0 OneButtonGoldFrame:Hide() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "all done: offers the next round")
@@ -84,4 +84,13 @@ do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.scanner()
   G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") G.progress(0.3) eq(text(), "Reading prices for your next plan (30%)...", "not checking") eq(C.NextStep().run, nil, "waits")
   local said, log = #G.said, #OneButtonGoldCharDB.log G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(#G.said + #OneButtonGoldCharDB.log, said + log, "a long scan skips no check")
+end
+
+do -- goods to post hold up the plan of a visit only when they are in the bags
+  for _, where in ipairs({ "bag", "bank" }) do
+    S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100
+    local plan = OneButtonGoldCharDB.plan
+    G.fire("AUCTION_HOUSE_SHOW") G.second()
+    G.eq(OneButtonGoldCharDB.plan ~= plan, where == "bank", "planned with goods in the " .. where)
+  end
 end
