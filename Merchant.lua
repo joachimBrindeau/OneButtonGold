@@ -36,7 +36,8 @@ local function buy(slot, id, want, unit, resale)
       -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
       local line = ns.Line(id)
       if not line then
-        line, resale.left, resale.toPost, resale.profit = resale, 0, 0, 0
+        line, resale.left, resale.toPost = resale, 0, 0
+        resale.spend, resale.profit, resale.share = 0, 0, 0
         table.insert(ns.Lines(), line)
       end
       if line.kind == "vendor" then line.left = math.max(0, line.left - net) end -- else it is crafted now
@@ -59,7 +60,7 @@ local function soldOutHere(id) return ns.Sources.SoldOut(id) and ns.db.vendor[id
 local function dropSoldOut()
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "vendor" and l.left > 0 and soldOutHere(l.output) then
-      l.left = 0
+      ns.Planner.Cut(l, 0)
       ns.Changed(l.output, "Sold out", " is sold out here, so I took it off the plan.")
     end
   end

@@ -156,6 +156,10 @@ ns.On("PLAYER_LOGIN", function()
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet.
   for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed" }) do char[k] = char[k] or {} end
+  for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
+    local counts = l.profit > 0
+    l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0
+  end
   ns.db, ns.char = db, char
   if ns.UI then ns.UI.Create() end
 end)

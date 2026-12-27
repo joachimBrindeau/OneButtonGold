@@ -39,7 +39,7 @@ local function tooltip(row)
     addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
-    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
+    if l.held then GameTooltip_AddErrorLine(GameTooltip, l.held == "silent" and "On hold: no price came back." or "On hold: it now lists below your cost.") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
   if item.craft then
@@ -187,10 +187,10 @@ local function ageText(age)
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 
-local function earnedText(copper)
-  if not copper then return "" end
-  return "Earned: " .. (copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. ns.Money(-copper)) or "+" .. ns.Money(copper))
+local function signed(copper, money)
+  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
 end
+local function earnedText(copper) return copper and "Earned: " .. signed(copper, ns.Money) or "" end
 
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
@@ -214,8 +214,8 @@ end
 local function rounded(copper) return ns.Money(copper >= 10000 and math.floor(copper / 100 + 0.5) * 100 or copper) end
 
 local function planText(plan)
-  if not plan or plan.profit <= 0 then return "" end
-  return ("Spend %s, expect +%s"):format(rounded(plan.spend), rounded(plan.profit))
+  if not plan or plan.spend <= 0 then return "" end
+  return ("Spend %s, expect %s"):format(rounded(plan.spend), signed(plan.profit, rounded))
 end
 
 -- The main button and the line above it. Cheap, for what changes often. Returns the step.

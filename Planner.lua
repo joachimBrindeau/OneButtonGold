@@ -41,6 +41,28 @@ function P.Target(listed, sold, expired, most, share)
   return max(target, min(most, floor(sold * 2 - expired)))
 end
 
+-- The price to plan a sale at. unit: what our own sales brought, trusted once there are enough of them.
+function P.Ask(sale, unit, priced) return min(sale.now, unit and priced >= P.PROVEN and unit or sale.low) end
+
+-- What a plan costs and gains: the sum of its lines.
+function P.Total(plan)
+  plan.spend, plan.profit = 0, 0
+  for _, l in ipairs(plan.lines) do plan.spend, plan.profit = plan.spend + l.spend, plan.profit + l.profit end
+end
+
+-- Leaves this many runs of a line to do, with its part of the cost and the gain. Runs already done still count.
+function P.Cut(l, left)
+  local runs = l.part and left or l.runs - l.left + left
+  local part = l.runs > 0 and runs / l.runs or 0
+  l.left, l.runs, l.spend, l.profit = left, runs, l.spend * part, l.profit * part
+end
+
+-- A product now sells for another price.
+function P.Reprice(l, price)
+  l.profit = l.profit + P.Net(price - l.price) * l.yield * l.runs * l.share
+  l.price = price
+end
+
 local costOf
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
@@ -91,7 +113,7 @@ local function candidate(o, env)
   local cost, safe, units = costOf(o, env, { [o.output] = true }, P.MAX_DEPTH)
   if not cost or cost <= 0 then return end
   local sold, expired, unit, priced = env.sales(o.output)
-  local price = min(sale.now, unit and priced >= P.PROVEN and unit or sale.low)
+  local price = P.Ask(sale, unit, priced)
   local share = (sold + 1) / (sold + expired + 1) -- of our goods that sold. All of them, until some expire
   local lost = expired > 0 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
@@ -209,7 +231,7 @@ local function newLine(o, n, units, unitCost)
   local inputs = {}
   for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
   return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof,
-    left = n, runs = n, toPost = 0, unitCost = unitCost, profit = 0 }
+    left = n, runs = n, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, share = 0 }
 end
 
 -- Lines of materials we make ourselves: part = true, never posted. One line per recipe.
@@ -244,7 +266,7 @@ local function planWith(opps, env, budget, swap)
     return a.o.key < b.o.key
   end)
 
-  local plan = { lines = {}, spend = 0, profit = 0, value = 0 }
+  local plan = { lines = {}, value = 0 }
   local planned, products, left = {}, 0, budget
   local stock = { supply = {}, casts = {}, from = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local least, top = budget * P.MIN_GAIN, 0 -- top: the best gain so far
@@ -257,14 +279,15 @@ local function planWith(opps, env, budget, swap)
         c = fit.c
         addParts(plan.lines, fit.parts)
         local line = newLine(c.o, fit.n, c.units, fit.cost / fit.n / c.o.yield)
-        line.price, line.usual, line.days, line.profit = c.price, c.usual, c.days, fit.profit
+        line.price, line.usual, line.days = c.price, c.usual, c.days
+        line.spend, line.profit, line.share = fit.spend, fit.profit, c.share
         plan.lines[#plan.lines + 1] = line
         planned[c.o.output], products, stock, left = true, products + 1, fit.stock, left - fit.spend
-        plan.spend, plan.profit = plan.spend + fit.spend, plan.profit + fit.profit
         plan.value = plan.value + fit.value
       end
     end
   end
+  P.Total(plan)
   return plan
 end
 
@@ -382,7 +405,7 @@ function P.Shrink(lines, id, available)
       for _, i in ipairs(l.inputs) do
         if i.id == id then
           local left = min(l.left, floor(available / i.qty))
-          l.left, l.runs = left, l.part and left or l.runs - l.left + left
+          P.Cut(l, left)
           available = available - left * i.qty
         end
       end

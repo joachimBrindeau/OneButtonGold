@@ -32,7 +32,7 @@ function M.Step()
     if n > 0 then
       if ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
-        line.left, line.runs = 0, 0
+        ns.Planner.Cut(line, 0)
       else
         local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
         return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),

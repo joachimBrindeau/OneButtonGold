@@ -38,11 +38,13 @@ end
 -- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
 function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress), nil, "Auctionator is reading all prices") end
 
--- True when there are newer prices than the plan was made with.
-function C.Stale()
-  local at, age = ns.char.plan and ns.char.plan.at, ns.Sources.ScanAge()
+-- True when there are newer prices than those of this time.
+local function newer(at)
+  local age = ns.Sources.ScanAge()
   return at and age and not C.Scanning() and time() - age > at or false
 end
+-- True when there are newer prices than the plan was made with.
+function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
 -- Work in progress, which a new plan must not replace: goods to post, or materials paid at the Auction House.
 local function busy()
@@ -57,8 +59,23 @@ local function open()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return true end end
   return #ns.Lines() == 0
 end
+-- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
+local function reprice()
+  local plan = ns.char and ns.char.plan
+  if not plan or not newer(plan.priced or plan.at) then return end
+  plan.priced = time()
+  for _, l in ipairs(plan.lines) do
+    local sale = not l.part and ns.Sources.Price(l.output)
+    if sale then
+      local _, _, unit, sales = ns.Sources.Sales(ns.Name(l.output))
+      P.Reprice(l, P.Ask(sale, unit, sales))
+    end
+  end
+end
 function C.Fresh()
-  if waiting or open() and C.Stale() then C.MakePlan() else ns.Refresh() end
+  if waiting or open() and C.Stale() then return C.MakePlan() end
+  reprice()
+  ns.Refresh()
 end
 
 -- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
@@ -106,7 +123,7 @@ local function unposted()
   local kept = {}
   for _, l in ipairs(ns.Lines()) do
     if l.toPost > 0 then
-      l.left, l.profit = 0, 0
+      l.left, l.spend, l.profit, l.share = 0, 0, 0, 0 -- no part of what the next plan costs and gains
       kept[#kept + 1] = l
     end
   end
@@ -338,6 +355,7 @@ function C.NextStep()
     or (at.merchant and ns.Merchant.Step())
     or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
+  if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   return directions() or ns.Step("plan", "Make a plan", C.AskPlan)
 end

@@ -615,7 +615,7 @@ do
     C = G.start()
     local inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, two and { id = 4, qty = 2, unit = 60, source = "ah" } or nil }
     NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
-      inputs = inputs, left = 5, runs = 5, toPost = 0, unitCost = 200, price = 900, usual = 1000, profit = 0 } } }
+      inputs = inputs, left = 5, runs = 5, toPost = 0, unitCost = 200, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
     NextGoldCharDB.plan.bought = true
     G.market[1], G.market[4] = { { 100, 5000 } }, { { 60, 5000 } }
     arrive(1) has(text(), "Buy 10 Item1")
@@ -837,7 +837,7 @@ do
     C = G.start()
     NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, { id = 4, qty = 2, unit = 60, source = "ah" } },
-      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0 } } }
+      left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
     G.market[1], G.market[3], G.market[4] = { { 100, 5000 } }, { { 900, 500 } }, { { 60, 5000 } }
     G.fire("AUCTION_HOUSE_SHOW")
   end
@@ -882,12 +882,12 @@ do
     table.insert(C.Lines(), 1, line)
   end
   local function second(left)
-    add({ output = 6, yield = 1, left = left, runs = 5, unitCost = 320, price = 900, usual = 1000, profit = 0,
+    add({ output = 6, yield = 1, left = left, runs = 5, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 0, share = 0,
       inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } } })
     G.market[6] = { { 900, 500 } }
   end
   do -- a material we make ourselves is not checked as a product
-    start() add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0,
+    start() add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0, spend = 0, share = 0,
       inputs = { { id = 2, qty = 1, unit = 10, source = "vendor" } } })
     answer(3) answer(1) has(text(), "Buy 10 Item1")
   end
@@ -1241,7 +1241,7 @@ end
 -- Looting order: money, started stacks, the best craft's materials in balance, goods to sell.
 do
   C = G.start() G.slots = 6 G.bag[7] = 5
-  local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
+  local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, spend = 1, share = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
   NextGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
   local function m(id, n, kind) return { kind = kind or "buyer", id = id, n = n } end
   G.inbox = { m(6, 20), m(3, 20, "expired"), m(4, 20), m(1, 20), m(1, 20), m(2, 20), m(2, 20), m(7, 10, "expired"), m(9, 1, "seller") }
@@ -1400,6 +1400,39 @@ do
   G.bank[1], NextGoldCharDB.mail[1] = 0, 200 eq(shown(), "NextGold Place 2 0.5, Player Place 4 0.7", "and never removed")
   NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(shown(), "Player Place 4 0.7", "ours goes when we are there")
   TomTom = nil
+end
+-- What the plan costs and gains follows every change to it.
+do
+  local function total() text() local p = NextGoldCharDB.plan return p.spend, p.profit end
+  local function two()
+    C = G.start() G.scan = { ["5"] = 1000, ["6"] = 1000 } G.market[5], G.market[6] = { { 1000, 50 } }, { { 1000, 50 } }
+    G.goods = { { id = 5, price = 50, stock = -1 }, { id = 6, price = 50, stock = -1 } } plan()
+    return total()
+  end
+  local spend, profit = two() C.Skip(C.Lines()[1]) local s, p = total() eq(s, spend / 2, "skipped: half the cost") eq(p, profit / 2, "and half the gain")
+  two() C.Lines()[1].spend, C.Lines()[1].share = nil, nil C = G.login() s, p = total() eq(s, spend, "a plan of an older version keeps its cost") eq(p, profit, "and its gain")
+  two() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") s, p = total() eq(s, spend / 2, "sold out: half the cost") eq(p, profit / 2, "and half the gain")
+  -- A new scan while the plan is in progress: the same plan, at the new prices, once.
+  two() C.Run() G.fire("MERCHANT_CLOSED") local plan, lines = NextGoldCharDB.plan, #C.Lines()
+  G.clock = G.clock + 10 AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
+  s, p = total() eq(NextGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
+  local before = p G.scan["5"] = 400 C.Fresh() s, p = total() eq(p, before, "once per scan")
+end
+-- A price that never comes back holds one product, not all of them.
+do
+  local function goods()
+    C = G.start() G.scan = { ["5"] = 1000, ["6"] = 1000 } G.market[5], G.market[6] = { { 1000, 50 } }, { { 1000, 50 } }
+    G.goods = { { id = 5, price = 50, stock = -1 }, { id = 6, price = 50, stock = -1 } } plan() G.fire("MERCHANT_CLOSED")
+    for _, l in ipairs(C.Lines()) do l.left, l.toPost = 0, 5 G.bag[l.output] = 5 end
+  end
+  for _, way in ipairs({ "lost", "throttled" }) do
+    goods() G.throttled = way == "throttled" G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") local first, second = C.Lines()[1], C.Lines()[2]
+    local asked = #G.searches G.clock = G.clock + 6 text() if way == "lost" then eq(#G.searches, asked + 1, "asked once more") end
+    G.clock = G.clock + 4 G.throttled = false has(text(), "Checking Item" .. second.output) eq(first.held, "silent", "on hold: " .. way) eq(said("No price came back"), true, "says so")
+    G.results(second.output) has(text(), "Post 5 Item" .. second.output) eq(#G.posted, 0, "nothing posted without a price")
+    G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(first.held, nil, "tried again on the next visit")
+  end
+  goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
 -- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.
 do

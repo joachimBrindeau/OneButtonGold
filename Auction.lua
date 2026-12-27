@@ -8,7 +8,7 @@ local purchase -- commodity purchase waiting for an answer or a confirmation: { 
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
-local checkingSince -- when we started to wait for the price of a product
+local checkingSince -- when we started to wait for the price of a product or of goods to post
 local posting -- when we last asked to post and its button text, until the goods leave the bags
 local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
 local function recountListed() recount = "ask" end
@@ -35,7 +35,8 @@ end
 
 -- True when live.tiers has the listings of this item. Otherwise ask if the game is ready.
 local function lookup(phase, id)
-  local asked = live and live.id == id and live.phase == phase and time() - live.sent < 30
+  local lasts = live and live.tiers and 30 or ns.ANSWER / 2 -- a request that got lost is asked once more
+  local asked = live and live.id == id and live.phase == phase and time() - live.sent < lasts
   if asked then return live.tiers ~= nil end
   local key = C_AuctionHouse.MakeItemKey(id)
   local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
@@ -43,8 +44,17 @@ local function lookup(phase, id)
   if not info then return end
   live = { id = id, phase = phase, sent = time() }
   -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
-  local search = info.isEquipment and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
+  -- Not for what is sold in bulk, such as throwing weapons.
+  local search = info.isEquipment and not info.isCommodity and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
   search(key, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }, false)
+end
+
+-- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
+local function settled(ready)
+  checkingSince = checkingSince or time()
+  if not ready and time() - checkingSince < ns.ANSWER then return false end
+  checkingSince = nil
+  return true
 end
 
 local function checkingStep(phase, id, about)
@@ -117,17 +127,22 @@ local function postStep()
     local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if qty > 0 then
-      if not lookup("post", line.output) then return checkingStep("post", line.output, "Looking up what others ask for it now") end
-      local unit, low = matchPrice(line, line.toPost)
-      local margin = ns.Planner.Net(unit or low) - line.unitCost
+      local ready = lookup("post", line.output)
+      if not settled(ready) then return checkingStep("post", line.output, "Looking up what others ask for it now") end
+      local unit, low, margin
+      if ready then
+        unit, low = matchPrice(line, line.toPost)
+        margin = ns.Planner.Net(unit or low) - line.unitCost
+      end
       if unit then
         return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
           (low and "Cheapest now: " .. ns.Money(low) or "None on sale now") .. (". You earn %s each"):format(ns.Money(margin)))
       end
-      line.held = true
-      ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
-        ns.Money(low), ns.Money(-margin)))
+      line.held = ready or "silent"
+      ns.Say(ready and ("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
+        ns.Money(low), ns.Money(-margin))
+        or ("No price came back for %s, so I go on without it. I try again when you reopen the Auction House."):format(ns.Name(line.output)))
     end
   end
 end
@@ -238,17 +253,16 @@ local function checkStep()
   for _, l in ipairs(ns.Lines()) do
     if uncheckedProduct(l) then
       local ready = lookup("ah", l.output)
-      checkingSince = checkingSince or time()
-      if not ready and time() - checkingSince < ns.ANSWER then return progress(l.output, "Does it still sell for enough?") end
-      checked[l], checkingSince = true, nil
+      if not settled(ready) then return progress(l.output, "Does it still sell for enough?") end
+      checked[l] = true
       local price = ready and matchPrice(l, l.left * l.yield)
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
-        l.left = 0
+        P.Cut(l, 0)
         ns.Changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
       else
-        l.price = math.min(l.price, price) -- sells for less: its materials may cost less too
+        P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too
       end
     end
   end
