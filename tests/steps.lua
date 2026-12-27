@@ -1368,6 +1368,29 @@ do
   NextGoldFrame:Hide() NextGoldCharDB.mail[1] = nil eq(at(), 0.6, "goes on with the window closed")
   G.pin = { map = 11, x = 0.1, y = 0.1 } NextGoldCharDB.mail[1] = 200 eq(at(), 0.1, "a mark of the player stays") C.Run() eq(at(), 0.5, "until a click")
   C = G.login(true) eq(at(), 0.5, "a reload knows its own mark") NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(at(), nil, "and removes it")
+
+  -- TomTom gets the same point. As the real one, it returns the point that is already there.
+  local points = {}
+  local function key(p) return p[1] .. ":" .. p[2] .. ":" .. p[3] .. ":" .. p.title end
+  local function tomtom()
+    points = {}
+    TomTom = { RemoveWaypoint = function(_, p) points[key(p)] = nil end, AddWaypoint = function(_, map, x, y, o)
+      local p = { map, x, y, title = o.title, from = o.from }
+      points[key(p)] = points[key(p)] or p
+      return points[key(p)]
+    end }
+  end
+  local function shown() at() local out = {} for _, p in pairs(points) do out[#out + 1] = p.from .. " " .. p.title .. " " .. p[2] end table.sort(out) return table.concat(out, ", ") end
+  tomtom() NextGoldFrame:Show() NextGoldCharDB.mail[1], G.bag[1] = 200, 0 eq(shown(), "NextGold Place 2 0.5", "named after the place")
+  NextGoldCharDB.mail[1], G.bank[1] = nil, 200 eq(shown(), "NextGold Place 4 0.7", "one arrow, to the next step")
+  points = {} eq(shown(), "", "removed in TomTom: stays away") C.Run() eq(shown(), "NextGold Place 4 0.7", "a click brings it back")
+  C = G.login(true) tomtom() NextGoldFrame:Show() eq(shown(), "NextGold Place 4 0.7", "back after a reload")
+  local pin = G.pin G.pin = nil eq(shown(), "", "goes with the mark") G.pin = pin eq(shown(), "NextGold Place 4 0.7", "comes back with it")
+  G.pin = { map = 11, x = 0.1, y = 0.1 } eq(shown(), "", "not beside a mark of the player")
+  points["11:0.7:0.7:Place 4"] = { 11, 0.7, 0.7, title = "Place 4", from = "Player" } C.Run() eq(shown(), "Player Place 4 0.7", "the same point of the player is used")
+  G.bank[1], NextGoldCharDB.mail[1] = 0, 200 eq(shown(), "NextGold Place 2 0.5, Player Place 4 0.7", "and never removed")
+  NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(shown(), "Player Place 4 0.7", "ours goes when we are there")
+  TomTom = nil
 end
 -- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.
 do

@@ -69,6 +69,7 @@ Built and tested in simulation only.
 | 126 | Each rule has one home: the price after the auction cut, goods ready to post, old prices, recipe keys, cooldown ends, materials to buy at the Auction House, bag space and loot order. The window uses Blizzard's own drag template | The same formulas and conditions in several files | done. Both test suites pass and the plans for his saved data are identical at six budgets |
 | 127 | The window lists only steps with something in them, so every step can be expanded. With nothing at all it says "Nothing to do yet" | He saw steps that expand to nothing. Empty lines tell nothing, and the main button already names the next step | done, please check |
 | 128 | Long functions split by job: the rows of the window, counting a craft, what goods cost without any stock. One waiting time for purchases and posts | Several jobs in one function, and the same number in two files | done, both test suites pass |
+| 129 | TomTom's arrow leads to the next stop too, named after the place. Next Gold only replaces and removes its own point | TomTom does not follow the game's map mark. Other navigation addons can, so they need no code here | done, please check with TomTom enabled |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
