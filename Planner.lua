@@ -81,7 +81,7 @@ local function expectedProfit(income, cost, share, lost)
 end
 
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
-local function candidate(o, env, budgetShare)
+local function candidate(o, env)
   local sale = not env.skip[o.key] and env.price(o.output)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costOf(o, env, { [o.output] = true }, P.MAX_DEPTH)
@@ -93,16 +93,16 @@ local function candidate(o, env, budgetShare)
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
-  local held = env.have(o.output)
-  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - held
+  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = min(o.stock or huge, max(1, floor(cap / o.yield)))
   if runs <= 0 then return end
-  -- The product's budget share also covers the goods we still have to sell, at today's cost.
   return { o = o, units = units, cost = cost, income = income, profit = expectedProfit(income, cost, share, lost),
-    share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs,
-    room = budgetShare - held * cost / o.yield }
+    share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
+
+-- What is left of one product's budget share after the goods we still have to sell, at today's cost.
+local function room(c, share, env) return share - env.have(c.o.output) * c.cost / c.o.yield end
 
 -- Take the materials of n runs out of stock, making what is cheaper to make. Stock: owned, supply and casts left,
 -- and where each material comes from: one source in the whole plan, so that it has one price.
@@ -172,8 +172,8 @@ local function fitBest(o, env, stock, left, share, swap)
   local known = setmetatable({ skip = over(env.skip) }, { __index = env })
   local best
   while true do
-    local c = candidate(o, known, share)
-    local gold, short = c and min(left, c.room), nil
+    local c = candidate(o, known)
+    local gold, short = c and min(left, room(c, share, env)), nil
     for n = c and c.runs or 0, 1, -1 do
       local fit, by = try(c, n, stock, gold, env)
       if fit then
@@ -218,10 +218,10 @@ end
 local function planWith(opps, env, budget, swap)
   local candidates = {}
   local buying = setmetatable({ recipes = false }, { __index = env })
+  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) or swap and candidate(o, buying) or nil end
   local share = budget * P.MAX_SHARE
-  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env, share) or swap and candidate(o, buying, share) or nil end
   -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
-  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, env)) * min(c.runs, max(1, floor(c.room / c.cost))) end
+  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, env)) * min(c.runs, max(1, floor(room(c, share, env) / c.cost))) end
   table.sort(candidates, function(a, b)
     if a.score ~= b.score then return a.score > b.score end
     return a.o.key < b.o.key
