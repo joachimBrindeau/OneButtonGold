@@ -20,7 +20,7 @@ end
 local function kept(what, ...) eq(undercut(...):find("Cancel", 1, true), nil, what) eq(G.withdrawn, nil, what) end
 
 has(undercut({ { 800, 50 }, { 1000, 100, 100 } }), "Cancel 100 Item5 to repost at 800c")
-has(C.NextStep().about, "you ask 1000c") eq(G.withdrawn, nil, "only on a click")
+has(C.NextStep().about, "you ask 1000c") has(C.NextStep().about, "earns 709c each", "800c after the cut, minus the cost and the deposit") eq(G.withdrawn, nil, "only on a click")
 C.Run() eq(G.withdrawn, 70, "our auction") has(text(), "Cancelling 100 Item5")
 G.withdrawn = nil C.Run() eq(G.withdrawn, nil, "one click, one cancel")
 G.fire("AUCTION_CANCELED", 71) eq(OneButtonGoldCharDB.returning[5], nil, "a different auction does not answer our cancel")

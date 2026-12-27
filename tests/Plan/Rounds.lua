@@ -25,6 +25,8 @@ C.Anyway() eq(#C.Lines(), 1, "one line for the same goods") eq(line().toPost, 2,
 
 flip() eq(OneButtonGoldCharDB.rounds, nil, "a plan alone is no round")
 bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(OneButtonGoldCharDB.rounds.wage, OneButtonGoldCharDB.plan.wage, "what it should earn")
+G.ns.Core.Began({ wage = OneButtonGoldCharDB.plan.wage * 3 })
+eq(OneButtonGoldCharDB.rounds.n, 2, "another round") eq(math.abs(OneButtonGoldCharDB.rounds.wage / OneButtonGoldCharDB.plan.wage - 2) < 0.001, true, "the average of both")
 
 do -- the mode is chosen in the popup, and saved only with a plan
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
