@@ -65,16 +65,16 @@ local function directions()
       if cramped then noRoom(line.output, line.yield) end
     end
   end
-  local shops, ah, poor = {}, {}, nil -- { id, qty, fit } each. poor: the first item we cannot pay even one of
-  local function want(from, id, qty, unit)
-    if (from == shops and ns.Sources.VendorPrice(id) or unit) > GetMoney() then poor = poor or id return end
-    local fit = fits(id, qty)
-    if fit then from[#from + 1] = { id = id, qty = qty, fit = fit } end
+  local function fitting(list) -- { id, qty, fit } each
+    local out = {}
+    for _, g in ipairs(list) do
+      g.fit = fits(g.id, g.qty)
+      if g.fit then out[#out + 1] = g end
+    end
+    return out
   end
-  for _, s in ipairs(ns.Shortages()) do
-    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end -- or it would not be bought there
-  end
-  for _, line in ipairs(ns.Lines()) do if line.kind == "vendor" then want(shops, line.output, line.left, line.unitCost) end end
+  local shops, ah, poor = ns.ToBuy()
+  shops, ah = fitting(shops), fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
   for _ = 1, #shops do

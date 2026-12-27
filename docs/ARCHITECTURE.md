@@ -105,6 +105,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Most(id)`: the most of one product to have, a third of the bag slots that take it.
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
+- `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay. Decides both where to go and whether a plan goes on.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
 - `ns.Count(where, id, change)`: changes how many goods are in `mail` (purchases), `listed`, `returning` (cancelled), or `expired`. `ns.CountAtMost(where, id, most)` only lowers it. `ns.Returning(id)` adds both kinds of returning stock.

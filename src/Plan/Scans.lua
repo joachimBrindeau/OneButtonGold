@@ -149,15 +149,10 @@ function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 -- True while a plan that was begun still leads to a vendor. It stays then, for a day at most: posting a full load is no
 -- reason to change it. What the Auction House sells needs a new plan at each visit, with its price checks.
 function C.GoesOn()
-  local plan, money = ns.char.plan, GetMoney()
+  local plan = ns.char.plan
   if not plan or not plan.counted or time() - (plan.at or 0) > ns.Sources.OLD then return false end
-  local vendor = false
-  for _, s in ipairs(ns.Shortages()) do
-    if s.source == "ah" then return false end
-    vendor = vendor or s.unit <= math.min(s.limit, money)
-  end
-  for _, l in ipairs(plan.lines) do vendor = vendor or l.kind == "vendor" and l.left > 0 and l.unitCost <= money end
-  return vendor
+  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then return false end end
+  return ns.ToBuy()[1] ~= nil
 end
 
 -- Work in progress, which a new plan must not replace: goods in the bags to post, a plan that goes on,

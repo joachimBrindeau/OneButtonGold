@@ -76,6 +76,9 @@ do
   eq(visit(), false, "all bought: a new plan")
   S.bought() char = OneButtonGoldCharDB plan = char.plan G.bag[5], S.line().toPost, S.line().left = 0, 0, 50
   plan.at = G.clock - 90000 eq(visit(), false, "over a day old: a new plan")
+  S.bought() char = OneButtonGoldCharDB plan = char.plan G.bag[5], S.line().toPost, S.line().left = 0, 0, 50
+  G.gold, OneButtonGoldDB.vendor[5].price = 52, 54 has(text(), "Not enough gold for 1 Item5")
+  eq(visit(), false, "the vendor asks more than we have: a new plan")
 end
 -- After a reset, nothing is planned until the next visit. That one plans by itself.
 do

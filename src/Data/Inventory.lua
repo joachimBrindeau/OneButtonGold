@@ -87,6 +87,21 @@ function ns.Shortages(have)
 end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
+-- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
+-- Then the first item we cannot pay even one of.
+function ns.ToBuy()
+  local shops, ah, money, poor = {}, {}, GetMoney(), nil
+  local function want(from, id, qty, unit)
+    if qty <= 0 then return end
+    if (from == shops and ns.Sources.VendorPrice(id) or unit) > money then poor = poor or id return end
+    from[#from + 1] = { id = id, qty = qty }
+  end
+  for _, s in ipairs(ns.Shortages()) do
+    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
+  end
+  for _, l in ipairs(ns.Lines()) do if l.kind == "vendor" then want(shops, l.output, l.left, l.unitCost) end end
+  return shops, ah, poor
+end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
 local function toFetch(have, stock)
   local out = {}
