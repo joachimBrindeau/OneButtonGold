@@ -10,10 +10,9 @@ local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could 
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
   if e.kind == "planned" then return "Expect " .. UI.Signed(e.gain, UI.Rounded) end
-  if e.kind == "failed" then return "Purchase failed" end
   if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
-  if e.why or not e.copper then return e.why end
-  return e.copper < 0 and "-" .. ns.Money(-e.copper) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. ns.Money(e.copper))
+  if e.kind == "sold" then return e.profit and "Profit " .. UI.Signed(e.profit, UI.Rounded) or "Received " .. UI.Rounded(e.copper) end
+  return e.why or e.copper and "-" .. ns.Money(-e.copper)
 end
 
 local function dayName(at)

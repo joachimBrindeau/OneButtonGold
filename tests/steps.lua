@@ -1653,8 +1653,18 @@ do
   for i = 2, 7 do -- all lines look the same: a label, its value, and nothing else
     local b = NextGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
   end
-  NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows() has(r[2], "Today | Earned +") has(r[3], "Expired 10 Item5 | -20c") has(r[4], "Sold 70 Item5 | <green>+70000c") has(r[5], "Posted 100 Item5 | 1000c each") has(r[6], "Bought 100 Item5 | -5000c") has(r[7], "New plan for 5000c | Expect +")
-  local row = NextGoldLogFrame.list.rows[4].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit")
+  NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows() has(r[2], "Today | Earned +") has(r[3], "Expired 10 Item5 | -20c") has(r[4], "Sold 70 Item5 | Profit +66500c") has(r[5], "Posted 100 Item5 | 1000c each") has(r[6], "Bought 100 Item5 | -5000c") has(r[7], "New plan for 5000c | Expect +")
+  local row = NextGoldLogFrame.list.rows[4].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
+  -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
+  do
+    local kept = NextGoldCharDB.log NextGoldCharDB.log = {}
+    local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
+    G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() r = rows()
+    eq(#r, 5, "a row each") has(r[3], "Sold Item5 | Received 900c") has(r[4], "Sold 3 Item5 | Profit +1200c") has(r[5], "Sold 2 Item4 | Profit <red>-10c") eq(entry("sold").copper, 900, "the newest last")
+    local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
+    NextGoldCharDB.log = { a, b, c } C = G.login(true) eq(#NextGoldCharDB.log, 2, "put together") eq(NextGoldCharDB.log[2].qty, 3, "nothing lost") eq(NextGoldCharDB.log[2].profit, 1200, "nor its profit")
+    NextGoldCharDB.log = kept show() NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows()
+  end
   local drawn = NextGoldLogFrame.list.rows G.ns.Refresh() eq(NextGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
   -- Sections open and close. Status starts open, and has the results of each product.
   local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end

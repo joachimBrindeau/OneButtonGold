@@ -70,9 +70,10 @@ local function tooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
   local e = item.logged
-  if e and (e.profit or e.unit) then
+  if e and e.copper then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    if e.unit then addValue("Price of one", ns.Money(e.unit)) end
+    addValue(e.copper < 0 and "Paid" or "Received", ns.Money(math.abs(e.copper)))
+    if e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
     if e.profit then addValue("Profit", UI.Signed(e.profit, ns.Money)) end
   end
   local t = item.total

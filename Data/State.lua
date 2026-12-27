@@ -117,21 +117,21 @@ function ns.ToCollect() return toFetch(ns.Free, function(id) return ns.char.mail
 function ns.ToWithdraw() return toFetch(function(id) return ns.Incoming(id) - ns.Bank(id) end, ns.Bank) end
 -- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
 -- changed, held or skipped. e: { id or name, qty, copper (negative: spent), unit (price for one), profit, gain, why }.
--- The same thing again, on the same day, adds to the newest entry.
+-- The same thing again, on the same day, adds to its entry, which moves to the end.
 local LOG_DAYS = 14
 ns.logged = 0 -- goes up when the log must be drawn again
 function ns.Day(at) return date("%Y%m%d", at) end
 function ns.Log(kind, e)
-  local log, now = ns.char.log, time()
-  local last = log[#log]
+  local log = ns.char.log
   ns.logged = ns.logged + 1
-  if last and (e.qty or e.why) and last.kind == kind and last.id == e.id and last.name == e.name and last.unit == e.unit
-    and last.why == e.why and ns.Day(last.at) == ns.Day(now) then
-    for _, k in ipairs({ "qty", "copper", "profit" }) do last[k] = e[k] and (last[k] or 0) + e[k] or last[k] end
-    last.at = now
-    return
+  e.kind, e.at = kind, e.at or time()
+  for i, old in ipairs(log) do
+    if (e.qty or e.why) and old.kind == kind and old.id == e.id and old.name == e.name and old.unit == e.unit
+      and old.why == e.why and ns.Day(old.at) == ns.Day(e.at) then
+      for _, k in ipairs({ "qty", "copper", "profit" }) do e[k] = old[k] and old[k] + (e[k] or 0) or e[k] end
+      table.remove(log, i) -- the only one
+    end
   end
-  e.kind, e.at = kind, now
   log[#log + 1] = e
 end
 -- Since the start, by product: how many sold, how many came back unsold, and the real profit.
@@ -141,9 +141,9 @@ function ns.Total(id, sold, unsold, profit)
   totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0) }
 end
 local function trimLog()
-  local kept, oldest = {}, time() - LOG_DAYS * 24 * 3600
-  for _, e in ipairs(ns.char.log) do if e.at >= oldest then kept[#kept + 1] = e end end
-  ns.char.log = kept
+  local all, oldest = ns.char.log, time() - LOG_DAYS * 24 * 3600
+  ns.char.log = {}
+  for _, e in ipairs(all) do if e.at >= oldest then ns.Log(e.kind, e) end end
 end
 
 -- Something a check changed in the plan: in the list of the window, and in the log.

@@ -97,7 +97,6 @@ local function frames()
   HONOR_TODAY, HONOR_YESTERDAY = "Today", "Yesterday"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
-  GREEN_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<green>" .. t .. "</green>" end }
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key end
