@@ -1,7 +1,5 @@
 -- One window, one plan, one button. Built only from Blizzard templates.
 local _, ns = ...
-local C = ns.Core
-local UI = ns.UI
 
 local frame, current
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
@@ -20,21 +18,21 @@ end
 -- One row per phase, and one per item under the phases that are open. An empty plan says why.
 local function listRows(active)
   if active ~= current then
-    if UI.open[current] == "auto" then UI.open[current] = nil end
+    if ns.UI.open[current] == "auto" then ns.UI.open[current] = nil end
     current = active
-    if active and not UI.open[active] then UI.open[active] = "auto" end
+    if active and not ns.UI.open[active] then ns.UI.open[active] = "auto" end
   end
-  local rows, phases, plan = {}, C.Phases(), ns.char.plan
-  local why = #ns.Lines() == 0 and (C.Planning() and { { "Loading your items..." } } or plan and plan.why) or #phases == 0 and { { "Nothing to do yet" } } or {}
+  local rows, phases, plan = {}, ns.Core.Phases(), ns.char.plan
+  local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or #phases == 0 and { { "Nothing to do yet" } } or {}
   for i, w in ipairs(why) do
-    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = UI.NOTE_ICON }
+    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = ns.UI.NOTE_ICON }
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
     local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")
     local lines = {}
-    for at, i in ipairs(p.items) do lines[at] = UI.Item({ id = i.id, item = i, note = noteOf(p.key, i) }) end
-    UI.Section(rows, p.key, p.label, note, lines, p.key == active)
+    for at, i in ipairs(p.items) do lines[at] = ns.UI.Item({ id = i.id, item = i, note = noteOf(p.key, i) }) end
+    ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
   return rows
 end
@@ -79,11 +77,11 @@ local function offerSpell(step)
 end
 
 -- The main button. Cheap, for what changes often. Returns the step.
-function UI.ShowStep()
+function ns.UI.ShowStep()
   if not frame or not frame:IsShown() then return end
-  local step = C.NextStep()
+  local step = ns.Core.NextStep()
   offerSpell(step)
-  C.Guide(step)
+  ns.Core.Guide(step)
   local key = offered == INTERACT and GetBindingKey("NEXTGOLD_NEXT")
   frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   frame.why = step.about
@@ -92,21 +90,21 @@ function UI.ShowStep()
   return step
 end
 
-function UI.Refresh()
+function ns.UI.Refresh()
   if not frame then return end
   if not frame:IsShown() then -- the arrow still leads from place to place
-    if ns.char.marked and not ns.at.ah then C.Guide(C.NextStep()) end
+    if ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
   end
-  local step = UI.ShowStep()
-  local locked = C.Setup()
-  local scanning = C.Scanning() -- the main button tells how far
-  UI.ShowRows(frame, locked and setupRows(locked) or listRows(scanning and current or step.phase))
-  local done, all = C.Progress()
+  local step = ns.UI.ShowStep()
+  local locked = ns.Core.Setup()
+  local scanning = ns.Core.Scanning() -- the main button tells how far
+  ns.UI.ShowRows(frame, locked and setupRows(locked) or listRows(scanning and current or step.phase))
+  local done, all = ns.Core.Progress()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.amount:SetShown(not locked)
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
-  UI.DrawLog()
+  ns.UI.DrawLog()
 end
 
 local function keyHint()
@@ -115,7 +113,7 @@ local function keyHint()
 end
 
 local function createFooter()
-  frame.amount = UI.IconButton(frame, -52, nil, C.AskPlan, "Your plan", function() return "Click for a new plan with another amount" end, function()
+  frame.amount = ns.UI.IconButton(frame, -52, nil, ns.Core.AskPlan, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
@@ -123,28 +121,28 @@ local function createFooter()
   end)
   frame.amount:SetNormalAtlas("questlog-icon-setting")
   frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
-  frame.reset = UI.IconButton(frame, -14, "Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.AskReset,
+  frame.reset = ns.UI.IconButton(frame, -14, "Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", ns.Core.AskReset,
     "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
-  frame.log = UI.IconButton(frame, -33, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() UI.log:SetShown(not UI.log:IsShown()) end,
+  frame.log = ns.UI.IconButton(frame, -33, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
     "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
-  frame.go:SetScript("OnClick", C.Run)
-  cast = UI.SecureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  frame.go:SetScript("OnClick", ns.Core.Run)
+  cast = ns.UI.SecureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
   for _, button in ipairs({ frame.go, cast }) do
     button:SetText(" ") -- creates its label
-    local label = UI.OneLine(button, "CENTER")
+    local label = ns.UI.OneLine(button, "CENTER")
     label:SetPoint("LEFT", 12, 0)
     label:SetPoint("RIGHT", -12, 0)
-    UI.Explain(button, "Next step", keyHint, function() return frame.why end)
+    ns.UI.Explain(button, "Next step", keyHint, function() return frame.why end)
   end
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
   cast:SetScript("PostClick", function(_, _, down)
     if down or not ns.Sources.OpenProfession() then return end
-    if C.NextStep().phase == "craft" then C.Run() end
+    if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
     ns.Opened("craft", ProfessionsFrame)
   end)
 end
@@ -160,45 +158,45 @@ local function tellAddons()
   if #missing > 0 then ns.Say("Optional addons do more here. " .. table.concat(missing, ". ") .. ".") end
 end
 
-function UI.Create()
-  frame = UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
+function ns.UI.Create()
+  frame = ns.UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
   frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
   createFooter()
-  UI.CreateHover()
-  UI.CreateLog(frame)
-  frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() tellAddons() end)
-  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) UI.log:Hide() offerSpell() UI.LeaveRow() end)
+  ns.UI.CreateHover()
+  ns.UI.CreateLog(frame)
+  frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)
+  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) ns.UI.log:Hide() offerSpell() ns.UI.LeaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if frame:GetNumPoints() == 0 then frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
-ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() UI.LeaveRow() end)
-ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
+ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() ns.UI.LeaveRow() end)
+ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
-ns.On("UPDATE_BINDINGS", function() if GetBindingKey("NEXTGOLD_NEXT") ~= offeredKey then UI.Refresh() end end)
-ns.On("PLAYER_SOFT_INTERACT_CHANGED", UI.ShowStep) -- someone else is in reach of the interact key
+ns.On("UPDATE_BINDINGS", function() if GetBindingKey("NEXTGOLD_NEXT") ~= offeredKey then ns.UI.Refresh() end end)
+ns.On("PLAYER_SOFT_INTERACT_CHANGED", ns.UI.ShowStep) -- someone else is in reach of the interact key
 
 local function somethingToDo()
-  local step = C.NextStep()
+  local step = ns.Core.NextStep()
   if ns.at.ah and ns.char.plan and step.phase == "plan" then return true end -- done, or empty: offer the next one
   return #ns.Lines() > 0 and step.here and (step.run or ns.at.ah) -- there, also while it checks prices
 end
 
 -- One of Blizzard's windows opened. Ours opens by itself only when a plan has something to do there, and never moves:
 -- it stays where the player left it, which the game remembers.
-function UI.Dock(host)
+function ns.UI.Dock(host)
   if host and not frame:IsShown() and somethingToDo() then frame:Show() end
-  UI.Refresh()
+  ns.UI.Refresh()
 end
 
 function NextGold_Toggle() frame:SetShown(not frame:IsShown()) end
 function NextGold_Next()
-  if frame:IsShown() then C.Run() else frame:Show() end
+  if frame:IsShown() then ns.Core.Run() else frame:Show() end
 end
 
 BINDING_NAME_NEXTGOLD_TOGGLE = "Next Gold: open or close"

@@ -1,6 +1,5 @@
 -- The components both windows are made of. A new kind of row or button belongs here, never in a window.
 local _, ns = ...
-local C = ns.Core
 local UI = { WIDTH = 440, NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" } -- the smallest width, and the icon of a row without an item
 ns.UI = UI
 UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
@@ -93,15 +92,15 @@ local function clicked(row, button)
   elseif item and button == "LeftButton" then
     if item.shop then ns.Auction.Shop()
     elseif item.craft then ns.Craft.Find(item.craft)
-    elseif item.learn then C.PinLesson(item.learn)
-    elseif item.never then C.Never(item.never)
+    elseif item.learn then ns.Core.PinLesson(item.learn)
+    elseif item.never then ns.Core.Never(item.never)
     elseif item.setKey and not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
   elseif item and button == "RightButton" and (item.line or item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
-      if item.line then menu:CreateButton("Skip this time", function() C.Skip(item.line) end) end
+      if item.line then menu:CreateButton("Skip this time", function() ns.Core.Skip(item.line) end) end
       menu:CreateButton("Never suggest", function()
-        if item.line then C.Skip(item.line, true) else C.Never(ns.RecipeKey(item.learn.recipe), true) end
+        if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.RecipeKey(item.learn.recipe), true) end
       end)
     end)
   end
@@ -230,17 +229,16 @@ function UI.NewWindow(name, title, parent, template, saved)
   window.grip:SetPoint("BOTTOMRIGHT", -4, 4)
   window.grip:Init(window, UI.WIDTH, 240) -- the smallest size
   window.grip:SetOnResizeStoppedCallback(function() ns.db[saved] = { window:GetSize() } UI.PlaceLog() end)
-  local list = CreateFrame("Frame", nil, window, "WowScrollBoxList")
-  window.list = list
-  list:SetPoint("TOPLEFT", window.Inset, 6, -5)
-  list:SetPoint("BOTTOMRIGHT", window.Inset, -22, 5)
+  window.list = CreateFrame("Frame", nil, window, "WowScrollBoxList")
+  window.list:SetPoint("TOPLEFT", window.Inset, 6, -5)
+  window.list:SetPoint("BOTTOMRIGHT", window.Inset, -22, 5)
   local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
+  bar:SetPoint("TOPLEFT", window.list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", window.list, "BOTTOMRIGHT", 6, 0)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(ROW_HEIGHT)
   view:SetElementInitializer("Button", fill)
-  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
+  ScrollUtil.InitScrollBoxListWithScrollBar(window.list, bar, view)
   return window
 end
 
