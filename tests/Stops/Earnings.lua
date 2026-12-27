@@ -81,6 +81,13 @@ do
   earned(2200, "payout just before the local countdown estimate is not a new sale")
   eq(OneButtonGoldCharDB.sold[2].left, 0, "the auction due first is reconciled first")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
+  -- Two sales at different prices, and the mail of the one we did not see comes first.
+  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
+  mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")
+  eq(S.entry("sold").copper, -380, "the log has the difference") eq(S.entry("sold").qty, nil, "and nothing more sold")
+  mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) earned(1820, "both at what they paid") eq(units(), 8, "each once")
+  C = G.start() auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
+  mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(nil, "goods we did not post never count")
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
   posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() local note for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.phase == "logTotal" then note = r.note end end has(note, "Earned <red>-1c") -- whole copper
 end

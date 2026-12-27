@@ -31,11 +31,14 @@ local function settle(name, qty)
   return n, cost, p.id
 end
 
+-- Returns the ID of goods we posted, nil for others.
 local function sold(m)
   local p = ns.char.posted[m.item]
+  local ours
   if m.unit then
     local n, cost, id = settle(m.item, m.count)
     if n > 0 then
+      ours = id
       -- The money includes the deposit we paid when posting.
       local part = n / m.count
       local profit = (m.cash - m.deposit) * part - cost
@@ -44,10 +47,12 @@ local function sold(m)
     end
   elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too
   ns.Sources.AddSales(m.item, m.count, 0, m.unit)
+  return ours
 end
 
 -- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
--- char.sold: { key, name, left, due }. left: units whose mail has not come. due: when it comes.
+-- char.sold: { key, name, left, due, unit, id }. left: units whose mail has not come. due: when it comes.
+-- unit: the price we counted for one. id: only for goods we posted.
 local LATE, KEPT = 300, 30 * 24 * 3600 -- a sale may show a bit longer than told. Mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
 function M.CountSold(auctions)
@@ -67,9 +72,9 @@ function M.CountSold(auctions)
       all = false
     -- Left to the mail: a sale by bid has another price, and a random suffix another name.
     elseif total and wait > 0 and not a.bidAmount and (a.itemKey.itemSuffix or 0) == 0 then
-      local new = { key = key, name = name, left = a.quantity, due = now + wait }
+      local new = { key = key, name = name, left = a.quantity, due = now + wait, unit = total / a.quantity }
       known[#known + 1], seen[new] = new, true
-      sold({ item = name, count = a.quantity, unit = total / a.quantity, cash = ns.Planner.Net(total), deposit = 0 })
+      new.id = sold({ item = name, count = a.quantity, unit = new.unit, cash = ns.Planner.Net(total), deposit = 0 })
     end
   end
   return all
@@ -86,6 +91,12 @@ function M.Paid(m)
   for _, k in ipairs(matches) do
     local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
+    -- The mail of another sale of these goods can come first: its price is the one that was paid.
+    if n > 0 and k.id and k.unit ~= m.unit then
+      local change = ns.Planner.Net(m.unit * n) - ns.Planner.Net(k.unit * n)
+      tally(k.id, 0, 0, change, change)
+      ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- no quantity: nothing more was sold
+    end
   end
   local part = rest / m.count
   if rest > 0 then sold({ item = m.item, count = rest, unit = m.unit, cash = m.cash * part, deposit = m.deposit * part }) end

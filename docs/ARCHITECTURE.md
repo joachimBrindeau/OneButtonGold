@@ -155,7 +155,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The mail files are the only place that records sales and expiries.
   They count when they leave the open mailbox, whoever takes them, in `ns.Mail.Track()`.
   - `ns.Mail.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
-    `ns.char.sold` remembers them, so their mail adds only what was not counted. Sales by bid are left to the mail.
+    `ns.char.sold` remembers them, so their mail adds only what was not counted, and corrects the money when it tells another price. Sales by bid are left to the mail.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
