@@ -41,7 +41,6 @@ local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
 function S.Sales(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0, 0, nil, 0 end
-  s.at = s.at or time() -- saved before sales faded
   local fade = 0.5 ^ ((time() - s.at) / HALF_LIFE)
   return s.sold * fade, s.expired * fade, s.unit, (s.priced or 0) * fade
 end

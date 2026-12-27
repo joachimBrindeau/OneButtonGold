@@ -409,7 +409,7 @@ ask() G.fire("AUCTION_HOUSE_CLOSED")
 arrive(5) has(text(), "Post 100 Item5") eq(line().toPost, 100, "still to post")
 
 bought() -- the new plan has its own line for goods that are being posted
-NextGoldDB.sales.PvP.Item5 = { sold = 100, expired = 0 } ask()
+NextGoldDB.sales.PvP.Item5 = { sold = 100, expired = 0, at = G.clock } ask()
 C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 100, "more to buy") eq(line().toPost, 100, "goods kept")
 G.add(5, -100) eq(line().toPost, 0, "posted") eq(line().left, 100, "still to buy")
 
@@ -558,9 +558,6 @@ for _, first in ipairs({ "name", "list" }) do
   -- Even when they differ for longer, nothing is lost, and the next event puts it right.
   event("Cooking", "Leatherworking") G.frameEnds() eq(known(), 3, "kept") event("Leatherworking", "Leatherworking") G.frameEnds() eq(r[77].prof, "Leatherworking", "put right")
 end
--- A save of an older version, without the recipes we do not know: every profession is asked for once more.
-C = G.start() G.professions = { "Mining", "Tailoring" } G.learn("Mining") NextGoldCharDB.read.Tailoring, NextGoldCharDB.lessons = true, nil
-G.fire("PLAYER_LOGIN") eq(NextGoldCharDB.recipes[77] ~= nil, true, "recipes are kept") eq(NextGoldCharDB.read.Mining, nil, "read again") G.learn("Mining") eq(text(), "Open Tailoring", "this one too") G.learn("Tailoring") G.fire("PLAYER_LOGIN") eq(text(), "Make a plan", "only once")
 
 local function planned() C.MakePlan() return #C.Lines() end
 flip() G.age = 1 eq(planned(), 1, "yesterday's price") G.age = 2 eq(planned(), 0, "an old price") G.age = nil eq(planned(), 0, "a price of unknown age")
@@ -578,8 +575,8 @@ flip() local old = NextGoldCharDB.plan G.bind = nil C.MakePlan() eq(NextGoldChar
 G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(NextGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
 flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
 eq(why("Learning prices"), false, "does not blame the prices")
-flip() NextGoldDB.sales.PvP.Item5 = { sold = 0, expired = 10 } planned() eq(line().left, 50, "did not sell")
-NextGoldDB.sales.PvP.Item5 = { sold = 60, expired = 0 } planned() eq(line().left, 120, "sold well")
+flip() NextGoldDB.sales.PvP.Item5 = { sold = 0, expired = 10, at = G.clock } planned() eq(line().left, 50, "did not sell")
+NextGoldDB.sales.PvP.Item5 = { sold = 60, expired = 0, at = G.clock } planned() eq(line().left, 120, "sold well")
 flip() G.learn() G.days = 4 eq(planned(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Scan once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
 -- An empty plan gives its main reason and one next move, never more.
 do
@@ -777,8 +774,8 @@ G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same
 do
   local DAY = 24 * 3600
   local function left() C.MakePlan() return line() and line().left end
-  local function sales(s) flip() C.SetBudget(1000000) NextGoldDB.sales.PvP.Item5 = s end
-  sales({ sold = 80, expired = 0 }) eq(left(), 160, "saved by an older version")
+  local function sales(s) flip() C.SetBudget(1000000) s.at = s.at or G.clock NextGoldDB.sales.PvP.Item5 = s end
+  sales({ sold = 80, expired = 0 }) eq(left(), 160, "sold today")
   G.clock = G.clock + 14 * DAY eq(left(), 100, "half after 14 days, so the listings lead") eq(left(), 100, "reading does not fade it again")
   G.clock = G.clock - 7 * DAY eq(left(), 113, "a week fades less")
   sales({ sold = 80, expired = 40 }) left() G.clock = G.clock + 14 * DAY G.fire("MERCHANT_CLOSED")
@@ -1052,8 +1049,8 @@ do
   eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(NextGoldCharDB.paid), nil, "a sale is not a purchase")
   local function price() C.MakePlan() return line().price end
   G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) eq(price(), 800, "the plan uses it")
-  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 2 } eq(price(), 850, "a record from before prices still works")
-  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 0 } eq(sell(1, 700).sold, 41, "all sales count for demand")
+  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
+  NextGoldDB.sales.PvP.Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
   NextGoldDB.sales.PvP.Item3 = nil sell(20, 20 * 900) sell(10) eq(sell(10, 10 * 600).unit, 800, "by how many were sold at each price")
   NextGoldDB.sales.PvP.Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock } eq(price(), 700, "ten recent ones")
@@ -1091,7 +1088,7 @@ do
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
   n, gain = planned(0.5) eq(n, all / 2, "half sells: half the first batch") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
-  eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0 }) >= 120, "unless we do sell it")
+  eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
   NextGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
   TSM_API = nil
 end
@@ -1119,7 +1116,7 @@ do
     C = G.start() G.learn() asked = nil
     C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, n) asked = ("commodity %d %d %d"):format(id, duration, n) return answer end
     C_AuctionHouse.CalculateItemDeposit = function(l, duration, n) asked = ("item %d %d %d"):format(l.id, duration, n) return answer end
-    G.items[3] = single or nil NextGoldDB.sales.PvP.Item3 = { sold = 49, expired = 50 }
+    G.items[3] = single or nil NextGoldDB.sales.PvP.Item3 = { sold = 49, expired = 50, at = G.clock }
     G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
     local before = line().profit / line().left
     G.bag[3], line().left, line().toPost = 10, 0, 10 arrive(3) C.Run()
@@ -1326,9 +1323,6 @@ do
   click() eq(NextGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
   G.confirm() eq(NextGoldCharDB.plan ~= plan, true, "dropped once confirmed")
   G.confirm = nil C.MakePlan() NextGoldCharDB.plan.bought = true for _, x in ipairs(C.Lines()) do x.left = 0 end click() eq(G.confirm, nil, "all made: nothing to ask")
-end
-do -- Saved by an older version, which did not keep the loss: looked at again on the next visit.
-  bought() line().held = true C = G.login(true) eq(line().held, nil, "no reason to show") C = nil
 end
 -- Every price check says what it is for and what it found.
 do
@@ -1560,7 +1554,6 @@ do
     return total()
   end
   local spend, profit = two() C.Skip(C.Lines()[1]) local s, p = total() eq(s, spend / 2, "skipped: half the cost") eq(p, profit / 2, "and half the gain")
-  two() C.Lines()[1].spend, C.Lines()[1].share = nil, nil C = G.login() s, p = total() eq(s, spend, "a plan of an older version keeps its cost") eq(p, profit, "and its gain")
   two() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") s, p = total() eq(s, spend / 2, "sold out: half the cost") eq(p, profit / 2, "and half the gain")
   -- A new scan while the plan is in progress: the same plan, at the new prices, once.
   two() C.Run() G.fire("MERCHANT_CLOSED") local plan, lines = NextGoldCharDB.plan, #C.Lines()
@@ -1605,7 +1598,6 @@ do
   red("Another reason") text() eq(line().left, 0, "refused without a level") eq(logged("changed", "Vendor refused"), true, "says so")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
-  flip() NextGoldCharDB.refused[5] = true C = G.login() eq(NextGoldCharDB.refused[5], nil, "an older version never tried")
   materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
   G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") text()
   eq(line().left, 0, "a material too")
@@ -1645,10 +1637,9 @@ do
   local all = #r click(2) eq(#r, 2, "a day closes") has(r[2], "Today | Earned +") click(2) eq(#r, all, "and opens")
   click(1) eq(#r, all + 2, "All time opens") has(r[2], "Cost of goods in auctions or mail | 1000c") has(r[3], "Sold 70 of 80 Item5 | +66500c")
   row = NextGoldLogFrame.list.rows[3].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold")
-  G.ns.Total(NextGoldCharDB.totals, 4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
+  G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
   has(r[4], "Sold 0 of 2 Item4 | <red>-30c") has(r[5], "Earlier sales | +500c")
-  G.ns.Total(NextGoldCharDB.totals, 4, 0, -2, 0) click(1) click(1) has(r[4], "Cancelled Item4 | <red>-30c") click(1)
-  NextGoldCharDB.totals = nil C = G.login(true) eq(NextGoldCharDB.totals[5].sold, 70, "an older version: from the log") eq(NextGoldCharDB.totals[5].unsold, 10, "what came back too") show()
+  G.ns.Total(4, 0, -2, 0) click(1) click(1) has(r[4], "Cancelled Item4 | <red>-30c") click(1)
   G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[2], "Today | ") has(r[3], "Crafted 1 Item5") has(r[4], "Yesterday | Earned +")
   G.clock = G.clock + 13.5 * 24 * 3600 C = G.login(true) eq(#NextGoldCharDB.log, 1, "older than 14 days is gone") has(show()[2], "/") eq(NextGoldCharDB.totals[5].sold, 70, "but still counted")
 
@@ -1788,6 +1779,4 @@ do
   Auctionator.State.CurrentRealm = "PvE Horde" C = G.login() S = G.ns.Sources
   eq((S.Sales("Item5")), 0, "not sold there") eq(S.ScanAge(), nil, "nor scanned") S.AddSales("Item5", 3, 0, 100)
   Auctionator.State.CurrentRealm = "PvP" C = G.login() eq((G.ns.Sources.Sales("Item5")), 10, "kept apart")
-  NextGoldDB.sales, NextGoldDB.scans = { Item5 = { sold = 7, expired = 0, at = G.clock } }, nil
-  for _ = 1, 2 do C = G.login() eq((G.ns.Sources.Sales("Item5")), 7, "saved by an older version, moved once") eq(G.ns.Sources.ScanAge(), 100, "with the time of its scan") end
 end

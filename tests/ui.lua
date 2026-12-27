@@ -1,4 +1,4 @@
--- lua tests/ui.lua : runs UI.lua against simulated frames. Layout still needs the real client.
+-- lua tests/ui.lua : runs the window against simulated frames. Layout still needs the real client.
 local print = print
 local G = dofile("tests/game.lua").new()
 local eq = G.eq

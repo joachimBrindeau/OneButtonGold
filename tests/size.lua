@@ -1,9 +1,6 @@
 -- lua tests/size.lua: fails when the addon has more lines of code than MAX. Blank lines and comments are free.
 -- Make room by deleting or reusing first. Raise MAX only in the commit that needs it, and say why there.
--- 2880: setting up in one list, what to do about an empty plan, progress, and the visible row menu (#1 to #10).
--- 20 more for the Auction House, the steps, the map and the log in files of their own: only headers and shared names.
--- 5 more to collect only what the plan needs: one rule for the step, the list and the time.
-local MAX = 2891
+local MAX = 2871
 
 local total = 0
 for file in io.lines("NextGold.toc") do

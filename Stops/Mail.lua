@@ -68,7 +68,7 @@ function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 -- Adds to Earned, and to what the log shows of this product under All time. profit: nil when unknown.
 local function tally(id, sold, unsold, profit)
   if profit then ns.char.earned = (ns.char.earned or 0) + profit end
-  if id then ns.Total(ns.char.totals, id, sold, unsold, profit) end
+  if id then ns.Total(id, sold, unsold, profit) end
 end
 
 function M.Posted(id, qty, unitCost)

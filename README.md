@@ -20,10 +20,11 @@ ln -s "$PWD" "/Applications/World of Warcraft/_forever_/Interface/AddOns/NextGol
 
 - The game runs Lua 5.1. Homebrew no longer has it: build it from [lua.org](https://www.lua.org/ftp/lua-5.1.5.tar.gz) and put it
   on your path as `lua5.1`.
-- `lua5.1 tests/run.lua` runs the tests against a simulated game, `luacheck .` lints. Both run before each commit and in CI.
-- `/reload` in game loads your changes. Restart the game after adding a file. BugSack and BugGrabber show the errors.
+- `lua5.1 tests/run.lua` runs the tests against a simulated game, `lua5.1 tests/size.lua` checks the limit of lines, and `luacheck .`
+  lints. All three run before each commit and in CI.
+- `/reload` in game loads your changes. Restart the game after adding or moving a file. BugSack and BugGrabber show the errors.
 - A new game function must be added to `.luacheckrc`.
-- Module contract: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Folders, modules and rules: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Release
 

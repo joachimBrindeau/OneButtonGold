@@ -3,9 +3,15 @@
 One file per responsibility. Saved variables: `NextGoldDB` (account) and `NextGoldCharDB` (character).
 
 Every file starts with `local _, ns = ...`. Modules talk only through the functions below. State that is not
-listed here stays `local` to its file. Files load in this order (`NextGold.toc`):
+listed here stays `local` to its file. `NextGold.toc` has the order in which files load.
 
-`Planner, State, Sources, Time, Vendors, Merchant, AuctionLookup, AuctionPost, AuctionBuy, Auction, Craft, Mail, Core, Guide, Steps, UI, LogWindow`
+| Folder | What is in it |
+|---|---|
+| `Data/` | What we know: shared state and events, prices and recipes, times, places |
+| `Plan/` | What to do: the planner, the plan, the way there, the next step |
+| `Stops/` | What happens at each stop: vendor, Auction House, profession, mailbox |
+| `UI/` | What the player sees: the main window and the log |
+| `tests/` | The simulated game and its tests, and the limit of lines |
 
 Three modules are spread over several files, which share one table. To change something, open the file of that job:
 - `ns.Auction`: `AuctionLookup.lua` asks for listings and works out the price to match, `AuctionPost.lua` posts and counts our auctions,
@@ -13,7 +19,7 @@ Three modules are spread over several files, which share one table. To change so
   They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 - `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
   gives the window its lists.
-- `ns.UI`: `UI.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, and `UI.log`.
+- `ns.UI`: `Window.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, and `UI.log`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -21,15 +27,15 @@ A module may read another module's table only inside functions, never while load
 ## State.lua: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
 - `ns.market`: Auctionator's name for the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.scans` are kept per market.
-- `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft`, and `bank`, which only `UI.lua` sets and reads.
+- `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft` and `bank`.
 - `ns.On(event, fn)`: adds a handler. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
-  The same thing again on the same day adds to the newest entry. Trimmed to 14 days at login. `ns.logged` tells `UI.lua` to redraw.
-- `ns.Total(totals, id, sold, unsold, profit)`: adds to the results of one product. `ns.char.totals` keeps them for good,
+  The same thing again on the same day adds to the newest entry. Trimmed to 14 days at login. `ns.logged` tells `Window.lua` to redraw.
+- `ns.Total(id, sold, unsold, profit)`: adds to the results of one product. `ns.char.totals` keeps them for good,
   `{ [itemID] = { sold, unsold, profit } }`, for All time in the log window. `Mail.lua` adds to it whenever it adds to Earned.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
@@ -72,7 +78,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `ns.ToCollect()`: the purchases in the mail that the plan needs, `{ id, qty }` each. Others are the player's own.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Vendors.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Any other name is a place to craft at, such as "Anvil", found among the objects of QuestieDB. Tools are found by name the same way. Both also from the places the player has been to (`ns.Learn`), so it works without them. `C.Guide` in `Guide.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
-- `Vendors.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `UI.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
+- `Vendors.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `Window.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
@@ -89,7 +95,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
     never count.
 
 ## Core.lua, Guide.lua, Steps.lua: `ns.Core`, the plan and the next step
-Used by `UI.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
+Used by `Window.lua` and the tests: `Budget, SetBudget, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskReset`.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
@@ -104,11 +110,11 @@ that the first batch is based on. Without a sale rate all goods should sell, unt
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
-A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
+A step that opens a profession has `spell`, which `Window.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
-While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. `Setup()` then gives the list of both, which `UI.lua` shows instead of the plan.
+While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. `Setup()` then gives the list of both, which `Window.lua` shows instead of the plan.
 `Progress()` counts the products of the plan that are done, and all of them. `AskReset()` asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
 
 ## Rules

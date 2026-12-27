@@ -132,20 +132,10 @@ function ns.Log(kind, e)
   log[#log + 1] = e
 end
 -- All time, by product: how many sold, how many came back unsold, and the real profit.
-function ns.Total(totals, id, sold, unsold, profit)
+function ns.Total(id, sold, unsold, profit)
+  local totals = ns.char.totals
   local t = totals[id] or { sold = 0, unsold = 0, profit = 0 }
   totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0) }
-end
--- Saved before there were totals: start with what the log still knows.
-local function totalsOfLog()
-  local totals = {}
-  for _, e in ipairs(ns.char.log) do
-    local sold, unsold = e.kind == "sold", e.kind == "expired"
-    if e.id and e.qty and (sold or unsold or e.kind == "cancelled") then
-      ns.Total(totals, e.id, sold and e.qty or 0, unsold and e.qty or 0, e.profit)
-    end
-  end
-  return totals
 end
 local function trimLog()
   local kept, oldest = {}, time() - LOG_DAYS * 24 * 3600
@@ -209,27 +199,17 @@ ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
   ns.db, ns.char = db, char
-  if not char.lessons then char.read = nil end -- saved by an older version: read every profession again
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "scans" }) do db[k] = db[k] or {} end
   -- Prices and demand differ per ruleset and faction. Auctionator's name for this market, like "PvP Horde".
   ns.market = Auctionator.State.CurrentRealm or "unknown"
-  local _, first = next(db.sales)
-  if first and first.sold then db.sales = { [ns.market] = db.sales } ns.Sources.Scanned() end -- saved before they were kept per market
   db.sales[ns.market] = db.sales[ns.market] or {}
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots" }) do char[k] = char[k] or {} end
-  for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
-    local counts = l.profit > 0
-    if l.held == true then l.held = nil end -- without the loss: looked at again on the next visit
-    l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0
-  end
-  for id, level in pairs(char.refused) do if level == true then char.refused[id] = nil end end -- older versions never tried
-  char.totals = char.totals or totalsOfLog()
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log", "spots", "totals" }) do char[k] = char[k] or {} end
   trimLog()
   if ns.UI then ns.UI.Create() end
 end)
