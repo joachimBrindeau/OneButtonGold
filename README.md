@@ -1,6 +1,6 @@
 # One Button Gold Forever
 
-[![CI](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml/badge.svg)](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml)
+[![CI](https://github.com/joachimBrindeau/OneButtonGold/actions/workflows/ci.yml/badge.svg)](https://github.com/joachimBrindeau/OneButtonGold/actions/workflows/ci.yml)
 
 A profession and Auction House addon for making gold in World of Warcraft: Forever. Say how much gold you want to invest,
 and One Button Gold plans what to buy, craft and sell. Then one button takes you through it, step by step.
@@ -21,13 +21,13 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 > [!NOTE]
 > There is no release yet. The addon is tested in a simulated game, and
-> [the checks in the real one](https://github.com/joachimBrindeau/NextGold/issues/14) are still open. Start with a small amount.
+> [the checks in the real one](https://github.com/joachimBrindeau/OneButtonGold/issues/14) are still open. Start with a small amount.
 
 ## Install
 
 1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). One Button Gold needs it for prices.
-2. [Download One Button Gold](https://github.com/joachimBrindeau/NextGold/archive/refs/heads/main.zip) and unzip it.
-3. Rename the folder `NextGold-main` to `OneButtonGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
+2. [Download One Button Gold](https://github.com/joachimBrindeau/OneButtonGold/archive/refs/heads/main.zip) and unzip it.
+3. Rename the folder `OneButtonGold-main` to `OneButtonGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
 4. Restart the game.
 
 ## Your first plan
@@ -77,7 +77,7 @@ Some things happen without a click:
 
 ## Help and development
 
-Found a bug, or have an idea? [Open an issue](https://github.com/joachimBrindeau/NextGold/issues). For an error, add the text that
+Found a bug, or have an idea? [Open an issue](https://github.com/joachimBrindeau/OneButtonGold/issues). For an error, add the text that
 BugSack shows.
 
 To work on the code, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
