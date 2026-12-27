@@ -53,6 +53,16 @@ local function shortage(id)
   for _, s in ipairs(shortages()) do if s.id == id then return s end end
 end
 
+local function bought(id, qty, total, commodity)
+  ns.Mail.Bought()
+  if shortage(id) then
+    if commodity then ns.char.plan.bought = true end
+    ns.Log("bought", { id = id, qty = qty, copper = total and -total })
+  end
+  ns.Await(id, qty)
+  ns.Refresh()
+end
+
 -- These run after every purchase: ours, and those made by hand in another window.
 local asked -- what the newest quote is for: { id, qty }, then its total
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
@@ -63,14 +73,8 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
-  ns.Mail.Bought()
-  if shortage(id) then -- by hand too
-    ns.char.plan.bought = true
-    local total = asked and asked.id == id and asked.qty == qty and asked.total
-    ns.Log("bought", { id = id, qty = qty, copper = total and -total or nil })
-  end
-  ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
-  ns.Refresh()
+  local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
+  bought(id, qty, total, true) -- now, because the answer can be lost when the Auction House closes
 end)
 
 -- The most we pay for one of a material.
@@ -242,11 +246,8 @@ hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction, copper)
   buyouts[auction] = info and { id = info.itemKey.itemID, copper = copper }
 end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
-  local bought = buyouts[auction]
-  if not bought then return end
+  local order = buyouts[auction]
+  if not order then return end
   buyouts[auction] = nil
-  ns.Mail.Bought()
-  if shortage(bought.id) then ns.Log("bought", { id = bought.id, qty = 1, copper = bought.copper and -bought.copper }) end
-  ns.Await(bought.id, 1)
-  ns.Refresh()
+  bought(order.id, 1, order.copper)
 end)
