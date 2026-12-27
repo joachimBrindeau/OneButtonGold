@@ -25,6 +25,6 @@ return function()
     return both
   end }
   C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
-    GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
+    GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, stackCount = G.bag[s], isBound = G.bound[s], isLocked = G.locked[s] } end end }
   ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
 end

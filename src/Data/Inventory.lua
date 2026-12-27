@@ -5,8 +5,23 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - ns.Bags(id) end
--- What can be posted without waiting for mail.
-function ns.AtHand(id) return ns.Bags(id) + ns.Bank(id) end
+-- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound, such as
+-- gear the player has worn.
+function ns.Postable(id)
+  local n, place = 0, nil
+  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) do
+      local info = C_Container.GetContainerItemInfo(bag, slot)
+      if info and info.itemID == id and not info.isBound then
+        n = n + info.stackCount
+        place = place or not info.isLocked and ItemLocation:CreateFromBagAndSlot(bag, slot) or nil
+      end
+    end
+  end
+  return n, place
+end
+-- What can be posted without waiting for mail. The game does not tell what is bound in the bank.
+function ns.AtHand(id) return ns.Postable(id) + ns.Bank(id) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
@@ -71,7 +86,7 @@ local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.B
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
-function ns.Owned(id) return ns.AtHand(id) + mailed(id) end
+function ns.Owned(id) return ns.Bags(id) + ns.Bank(id) + mailed(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
   ns.Planner.Parts(ns.Lines(), ns.Incoming)

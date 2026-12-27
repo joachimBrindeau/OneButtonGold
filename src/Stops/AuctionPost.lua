@@ -8,16 +8,7 @@ local waitingSince -- first unknown item data seen in this wait, independent of 
 function A.ForgetPosts() posting, silent, waitingSince = nil, {}, nil end
 function A.WaitingForPostData() return waitingSince ~= nil end
 
-local function findInBags(id)
-  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == id and not info.isBound and not info.isLocked then
-        return ItemLocation:CreateFromBagAndSlot(bag, slot)
-      end
-    end
-  end
-end
+local function findInBags(id) return (select(2, ns.Postable(id))) end
 
 local function post(line, loc, qty, unit, status)
   local answer = A.live and A.live.tiers and A.live

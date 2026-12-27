@@ -108,7 +108,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay. Decides both where to go and whether a plan goes on.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
-- `ns.AtHand(id)`: bags and bank only, so what can be posted without waiting for mail.
+- `ns.Postable(id)`: how many in the bags can be posted, not what is bound, and where the first of them lies.
+- `ns.AtHand(id)`: those and the bank, so what can be posted without waiting for mail.
 - `ns.Count(where, id, change)`: changes how many goods are in `mail` (purchases), `listed`, `returning` (cancelled), or `expired`. `ns.CountAtMost(where, id, most)` only lowers it. `ns.Returning(id)` adds both kinds of returning stock.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor. The planner counts it too (`env.paid`), or the

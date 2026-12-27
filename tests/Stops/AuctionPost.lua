@@ -50,6 +50,7 @@ G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil,
 
 bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
+eq(line().toPost, 0, "no longer to post") eq(text():find("to post"), nil, "not sent here again") G.fire("AUCTION_HOUSE_CLOSED") eq(text():find("to post"), nil, "nor from elsewhere")
 
 C = bought() G.unknownPost = 5 arrive(5)
 C.Run() eq(#G.posted, 0, "no post until item data tells whether it is a commodity")
@@ -120,7 +121,7 @@ eq(holds, 1, "says it once")
 bought() line().unitCost, G.market[5] = 2000, {} arrive(5) text() -- the usual price is below our cost
 eq(line().held ~= nil, true, "held") eq(#G.posted, 0, "never below cost")
 
-bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
+bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods") eq(line().toPost, 100, "but still to post")
 C = bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") local asked = #G.searches C.Run() eq(line().toPost, 60, "the rest is still to post")
 has(text(), "Post 40 of 60 Item5") eq(#G.searches, asked, "at the price we just looked up")
 G.add(5, -1) -- the player destroys one of the remaining goods, not another auction
