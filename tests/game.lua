@@ -42,9 +42,11 @@ local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
   "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
-  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
+GameFontNormal, GameFontHighlight, GameFontDisable = "normal", "highlight", "disable"
+function M:SetNormalFontObject(font) self.font = assert(font, "no such font") end
 function M:SetScript(e, f) self.scripts[e] = f end
 function M:Show() if not self.shown then self.shown = true if self.scripts.OnShow then self.scripts.OnShow(self) end end end
 function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide then self.scripts.OnHide(self) end end end

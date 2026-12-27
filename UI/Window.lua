@@ -17,7 +17,7 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
 local ROW_HEIGHT = 22
-UI.WIDTH = 440 -- the smallest: the money line of the log fits
+UI.WIDTH = 440 -- the smallest
 
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
 function UI.Rounded(copper)
@@ -175,13 +175,13 @@ end
 
 -- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
-  local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
-  local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
+  local icon = d.icon or d.id and not d.plain and C_Item.GetItemIconByID(d.id)
+  local color = d.id and not d.plain and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
-  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or d.small and GameFontHighlightSmall or GameFontHighlight)
+  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
   row:SetText((d.lead or "") .. (icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or (d.id or d.lead) and 20 or 4, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or (d.id or d.lead or d.plain) and 20 or 4, 0)
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
