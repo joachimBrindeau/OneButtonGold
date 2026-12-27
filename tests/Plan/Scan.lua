@@ -145,6 +145,13 @@ do -- the plan of a visit waits for a cancel to be answered: its goods are neith
   eq(char.plan ~= old, true, "then plans") eq(char.returning[5], 100, "with the goods on their way back")
 end
 
+do -- which plans a visit keeps
+  C = S.materials() OneButtonGoldCharDB.plan.counted = true
+  eq(C.GoesOn(), false, "what the Auction House sells needs a new plan at each visit")
+  G.bag[1], G.bag[2] = 200, 0 eq(C.GoesOn(), true, "a begun plan that only needs a vendor stays")
+  OneButtonGoldCharDB.plan.counted = nil eq(C.GoesOn(), false, "not one that was never begun")
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100
