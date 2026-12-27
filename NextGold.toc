@@ -23,6 +23,7 @@ src/Stops/Auction.lua
 src/Stops/Craft.lua
 src/Stops/Mail.lua
 src/Stops/MailAccounts.lua
+src/Stops/MailInbox.lua
 src/Plan/Core.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua

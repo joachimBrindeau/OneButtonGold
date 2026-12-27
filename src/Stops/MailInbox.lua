@@ -1,0 +1,111 @@
+-- Tracks visible auction mail.
+local _, ns = ...
+local M = ns.Mail
+
+-- The text around the item name.
+local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
+local CANCELLED = (AUCTION_REMOVED_MAIL_SUBJECT or EXPIRED):gsub("%%s", "")
+
+-- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
+function M.Read(i)
+  local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
+  cash = cash or 0
+  if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
+  local kind, item, _, bid, _, deposit, _, _, _, _, sold = GetInboxInvoiceInfo(i)
+  if kind ~= "seller" and kind ~= "buyer" then
+    subject = subject or ""
+    kind = subject:find(EXPIRED, 1, true) and "expired" or subject:find(CANCELLED, 1, true) and "cancelled"
+    if not kind then return end
+  end
+  local id, attached = nil, 0
+  for slot = 1, ATTACHMENTS_MAX_RECEIVE do
+    local _, other, _, n = GetInboxItem(i, slot)
+    if other and (not id or other == id) then id, attached = other, attached + n end
+  end
+  item = item or id and ns.Name(id)
+  if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
+  local count = sold or attached
+  return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
+    unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
+    count = math.max(1, kind == "seller" and sold or attached) }
+end
+
+function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
+-- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
+-- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
+-- leave one attachment at a time.
+local mails, mailsShown, seen
+function M.ResetInbox() mails, mailsShown, seen = {}, 0, {} end
+M.ResetInbox()
+
+-- No other purchase is on its way: only goods visible in the last full inbox still wait.
+local function onlyInbox()
+  local inbox = ns.char.inbox
+  if inbox == false then return end
+  for id in pairs(ns.char.mail) do ns.char.mail[id] = inbox and inbox[id] end
+end
+
+local function keyOf(m)
+  if m.kind == "buyer" or not m.item then return end
+  return M.HasGoods(m) and m.kind .. m.id or table.concat({ m.item, m.cash, m.count }, ":")
+end
+-- Away from the inbox, reconcile only the proceeds we know we took.
+function M.Track(collected)
+  local only = collected and keyOf(collected)
+  if not only and not ns.at.mail then return end
+  local now, before, purchases, unread = {}, mails, {}, false
+  local shown, total = GetInboxNumItems()
+  for i = 1, shown do
+    local m = M.Read(i)
+    local key = m and keyOf(m)
+    if key then
+      local n = now[key] and now[key].n or 0
+      now[key] = { mail = m, n = n + (M.HasGoods(m) and m.count or 1) }
+    elseif not only and m and m.kind == "buyer" then
+      if m.id then purchases[m.id] = (purchases[m.id] or 0) + m.count else unread = true end
+      if m.id and m.unit then ns.Pay(m.id, m.unit) end
+    end
+  end
+  -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
+  local hidden = total and total > shown
+  local taken = not hidden or shown < mailsShown
+  mails, mailsShown = now, shown
+  for key, o in pairs(before) do
+    local gone = o.n - (now[key] and now[key].n or 0)
+    if taken and gone > 0 and (not only or key == only) then
+      if M.HasGoods(o.mail) then M.Returned(o.mail, gone) else for _ = 1, gone do M.Paid(o.mail) end end
+    end
+  end
+  if only then return end
+  -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
+  local awaited = ns.char.mail
+  for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+  for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
+  seen = purchases
+  ns.char.inbox = not (unread or hidden) and purchases -- false: we did not see all of it
+  if not ns.char.coming then return onlyInbox() end
+  -- A purchase can come in several mails. Until then, keep it awaited.
+  for id, n in pairs(awaited) do if n > (purchases[id] or 0) then return end end
+  ns.char.coming = nil
+end
+
+-- char.coming: something was bought, and the game has not told about new mail since. Saved, or a /reload right after
+-- buying would forget the purchase, and we would buy it again.
+function M.Bought() ns.char.coming = true end
+
+-- Away from the mailbox: without the mail icon of the minimap, nothing came since we last looked inside.
+local told -- the game has told about mail since login. Until then a missing icon may be wrong
+local forgotten = {} -- what we forgot until then
+function M.Forget()
+  if ns.at.mail or HasNewMail() or ns.char.coming then return end
+  if not told then for id, n in pairs(ns.char.mail) do forgotten[id] = n end end
+  onlyInbox()
+end
+ns.On("UPDATE_PENDING_MAIL", function()
+  if HasNewMail() then
+    ns.char.coming = nil
+    for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
+  end
+  told, forgotten = true, {}
+  ns.Refresh()
+end)

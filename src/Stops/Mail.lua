@@ -6,44 +6,15 @@ ns.Mail = M
 local collecting -- while we empty the inbox: { done, total }, in mails
 local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
 
--- The text around the item name.
-local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
-local CANCELLED = (AUCTION_REMOVED_MAIL_SUBJECT or EXPIRED):gsub("%%s", "")
-
--- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
-local function readMail(i)
-  local _, _, _, subject, cash, cod, _, items = GetInboxHeaderInfo(i)
-  cash = cash or 0
-  if (cod or 0) > 0 or (cash == 0 and (items or 0) == 0) then return end
-  local kind, item, _, bid, _, deposit, _, _, _, _, sold = GetInboxInvoiceInfo(i)
-  if kind ~= "seller" and kind ~= "buyer" then
-    subject = subject or ""
-    kind = subject:find(EXPIRED, 1, true) and "expired" or subject:find(CANCELLED, 1, true) and "cancelled"
-    if not kind then return end
-  end
-  local id, attached = nil, 0
-  for slot = 1, ATTACHMENTS_MAX_RECEIVE do
-    local _, other, _, n = GetInboxItem(i, slot)
-    if other and (not id or other == id) then id, attached = other, attached + n end
-  end
-  item = item or id and ns.Name(id)
-  if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
-  local count = sold or attached
-  return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
-    unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
-    count = math.max(1, kind == "seller" and sold or attached) }
-end
-
-local function hasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
-local function fits(m) return not hasGoods(m) or m.count <= ns.Room(m.id) end
+local function fits(m) return not M.HasGoods(m) or m.count <= ns.Room(m.id) end
 local function tooBig(m) return not fits(m) end
-local function rank(m) return hasGoods(m) and ns.Rank(m.id, m.count) or 0 end
+local function rank(m) return M.HasGoods(m) and ns.Rank(m.id, m.count) or 0 end
 
 -- Count the auction mails that pass the test. Rank them only when we need to pick one.
 local function scanMail(test, pick)
   local n, index, mail, first = 0, nil, nil, math.huge
   for i = 1, GetInboxNumItems() do
-    local m = readMail(i)
+    local m = M.Read(i)
     if m and test(m) then
       n = n + 1
       local r = pick and rank(m)
@@ -62,92 +33,10 @@ local function like(m)
   end
 end
 
--- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
--- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
--- leave one attachment at a time.
-local mails, mailsShown = {}, 0
-local function keyOf(m)
-  if m.kind == "buyer" or not m.item then return end -- track() counts purchases
-  return hasGoods(m) and m.kind .. m.id or table.concat({ m.item, m.cash, m.count }, ":")
-end
--- only: just the mails with this key.
-local function countMails(only)
-  local now, before = {}, mails
-  for i = 1, GetInboxNumItems() do
-    local m = readMail(i)
-    local key = m and keyOf(m)
-    if key then
-      local n = now[key] and now[key].n or 0
-      now[key] = { mail = m, n = n + (hasGoods(m) and m.count or 1) }
-    end
-  end
-  local shown, total = GetInboxNumItems()
-  -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
-  local taken = not (total and total > shown) or shown < mailsShown
-  mails, mailsShown = now, shown
-  for key, o in pairs(before) do
-    local gone = o.n - (now[key] and now[key].n or 0)
-    if taken and gone > 0 and (not only or key == only) then
-      if hasGoods(o.mail) then M.Returned(o.mail, gone) else for _ = 1, gone do M.Paid(o.mail) end end
-    end
-  end
-end
-
--- char.coming: something was bought, and the game has not told about new mail since. Saved, or a /reload right after
--- buying would forget the purchase, and we would buy it again.
-function M.Bought() ns.char.coming = true end
--- No other purchase is on its way: only what the inbox had when we last saw all of it still waits.
-local function onlyInbox()
-  local inbox, awaited = ns.char.inbox, ns.char.mail
-  if inbox == false then return end
-  for id in pairs(awaited) do awaited[id] = inbox and inbox[id] end
-end
-
--- Purchases in the inbox: what leaves it is collected, by us, by hand or by another addon.
-local seen = {} -- how many of each item the inbox had when we last looked
-local function track()
-  if not ns.at.mail then return end
-  countMails()
-  local awaited, now, unread = ns.char.mail, {}, false
-  for i = 1, GetInboxNumItems() do
-    local m = readMail(i)
-    if m and m.kind == "buyer" then
-      if m.id then now[m.id] = (now[m.id] or 0) + m.count else unread = true end
-      if m.id and m.unit then ns.Pay(m.id, m.unit) end
-    end
-  end
-  for id, n in pairs(seen) do ns.Await(id, math.min(0, (now[id] or 0) - n)) end
-  for id, n in pairs(now) do awaited[id] = math.max(awaited[id] or 0, n) end
-  seen = now
-  local shown, total = GetInboxNumItems()
-  ns.char.inbox = not (unread or total and total > shown) and now -- false: we did not see all of it
-  local missing = false -- a purchase can come in several mails
-  for id, n in pairs(awaited) do missing = missing or n > (now[id] or 0) end
-  if not missing then ns.char.coming = nil end
-  if not ns.char.coming then onlyInbox() end
-end
-
--- Away from the mailbox: without the mail icon of the minimap, nothing came since we last looked inside.
-local told -- the game has told about mail since login. Until then a missing icon may be wrong
-local forgotten = {} -- what we forgot until then
-function M.Forget()
-  if ns.at.mail or HasNewMail() or ns.char.coming then return end
-  if not told then for id, n in pairs(ns.char.mail) do forgotten[id] = n end end
-  onlyInbox()
-end
-ns.On("UPDATE_PENDING_MAIL", function()
-  if HasNewMail() then
-    ns.char.coming = nil
-    for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
-  end
-  told, forgotten = true, {}
-  ns.Refresh()
-end)
-
 local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
-  track()
+  M.Track()
   local done = collecting and collecting.done + 1 or 0
   local n, i, mail = scanMail(fits, true)
   if not i or not ns.at.mail then return stop() end
@@ -161,8 +50,7 @@ function M.Collect()
     if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
     t:Cancel()
     if taken then
-      local key = not ns.at.mail and keyOf(mail) -- we left just then: only what we took ourselves is sure
-      if key then countMails(key) end
+      if not ns.at.mail then M.Track(mail) end
       return M.Collect()
     end
     if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
@@ -185,10 +73,15 @@ function M.TooBig()
 end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
-ns.On("MAIL_SHOW", function() arrived, seen, mails, mailsShown = true, {}, {}, 0 ns.Watch(nil) ns.Opened("mail", MailFrame) end)
+ns.On("MAIL_SHOW", function()
+  arrived = true
+  M.ResetInbox()
+  ns.Watch(nil)
+  ns.Opened("mail", MailFrame)
+end)
 ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
-  track()
+  M.Track()
   if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
