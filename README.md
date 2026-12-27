@@ -5,6 +5,8 @@
 A gold-making addon for World of Warcraft: Forever. Say how much gold you want to invest, and Next Gold plans what to buy, craft
 and sell. Then one button takes you through it, step by step.
 
+![The Next Gold window: what to buy, craft and post, with the next step on the button at the bottom](docs/window.jpg)
+
 The button always shows the next step. A plan could go like this:
 
 ```text
