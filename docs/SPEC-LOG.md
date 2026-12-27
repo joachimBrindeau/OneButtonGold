@@ -73,7 +73,8 @@ per thing that really happened, newest first: the time, what happened, and the m
   first, has Earned (no longer in the main window), the cost of goods in auctions or mail, and for each product how many sold
   and the real profit, best first. These totals are kept for good.
 - **How long:** 14 days per character, trimmed at login, no clear button.
-- **Look:** the art of Blizzard's Transfer Log: its button, its background and its centered message when empty. Day names,
+- **Look:** the background of Blizzard's Transfer Log and its centered message when empty. The icon is a
+  flat gold note, like the icons beside it. Day names,
   short dates and the 12 or 24 hour clock come from the game.
 
 ## Testing Decisions

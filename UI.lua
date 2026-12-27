@@ -431,10 +431,8 @@ local function iconButton(texture, run, ...)
   local button = CreateFrame("Button", nil, frame)
   button:SetSize(16, 16)
   button:SetPoint(...)
-  if texture then
-    button:SetNormalTexture(texture)
-    button:SetHighlightTexture(texture, "ADD")
-  end
+  button:SetNormalTexture(texture)
+  button:SetHighlightTexture(texture, "ADD")
   button:SetScript("OnClick", run)
   return button
 end
@@ -463,10 +461,7 @@ local function createFooter()
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
-  frame.log = iconButton(nil, function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
-  frame.log:SetNormalAtlas("transfer-log-button-up") -- as Blizzard's own Transfer Log
-  frame.log:SetPushedAtlas("transfer-log-button-down")
-  frame.log:SetHighlightAtlas("transfer-log-button-up", "ADD")
+  frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
   explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 46)
