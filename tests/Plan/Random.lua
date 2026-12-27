@@ -214,7 +214,8 @@ local function broken()
   return miscounted(3) or miscounted(5) or wrongMoney()
 end
 
-local posts, purchases, cancels, early = 0, 0, 0, 0
+local LIMIT = 12000 -- on the gold at work, in half of the runs
+local posts, purchases, cancels, early, tight = 0, 0, 0, 0, 0
 for run = 1, RUNS do
   state, lastAuction, unanswered, paid, sales, late, G.withdrawn = run, 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
@@ -225,7 +226,16 @@ for run = 1, RUNS do
   for step = 1, STEPS do
     local act = deck[random(#deck)]
     done[step] = act[2]
-    local ok, why = pcall(function() act[3]() return broken() end)
+    local before = G.gold
+    char().limit = run % 4 < 2 and LIMIT or nil
+    local ok, why = pcall(function()
+      act[3]()
+      local work = char().limit and G.ns.AtWork() or 0
+      if work > LIMIT * 0.8 then tight = tight + 1 end
+      -- Only spending can break it: goods that come back unexpectedly do too. A tenth more, as prices move.
+      if G.gold < before and work > LIMIT * 1.1 then return "spent over the limit" end
+      return broken()
+    end)
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
   posts, purchases, cancels = posts + #G.posted, purchases + G.confirmed, cancels + (G.withdrawn and 1 or 0)
@@ -233,5 +243,5 @@ for run = 1, RUNS do
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
-assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales"):format(posts, purchases, cancels, early))
+assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit"):format(posts, purchases, cancels, early, tight))
