@@ -7,9 +7,7 @@ function ns.UI.DrawLog()
   for _, s in ipairs(stats) do state = state .. " " .. s.note end
   if not ns.UI.log:IsShown() or ns.UI.log.drawn == state then return end
   ns.UI.log.drawn = state
-  local rows = ns.UI.LogRows(stats)
-  ns.UI.log.empty:SetShown(#rows == 0)
-  ns.UI.ShowRows(ns.UI.log, rows)
+  ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats), "Nothing happened yet")
 end
 
 -- At the right of the main window, or at its left when the screen ends there. As high, until the player gives it a size.
@@ -33,8 +31,6 @@ function ns.UI.CreateLog(main)
   local background = ns.UI.log:CreateTexture(nil, "BACKGROUND")
   background:SetAtlas("transfer-log-background")
   background:SetAllPoints(ns.UI.log.Inset)
-  ns.UI.log.empty = ns.UI.Text(ns.UI.log, "GameFontNormalMed2", "CENTER")
-  ns.UI.log.empty:SetText("Nothing happened yet")
   ns.UI.log:SetScript("OnShow", function()
     ns.UI.log.drawn = nil -- the day may have changed
     ns.UI.PlaceLog()

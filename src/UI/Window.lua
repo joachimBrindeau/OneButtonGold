@@ -8,7 +8,7 @@ function ns.UI.Refresh()
   end
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
-  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase))
+  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   ns.UI.frame.amount:SetShown(not locked)

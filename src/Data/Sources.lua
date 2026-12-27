@@ -241,7 +241,6 @@ end
 -- Everything we could make or resell, for Planner.Plan.
 function S.Opportunities()
   local opps = {}
-  S.loading = false
   for id, recipes in pairs(S.Recipes()) do
     for _, r in ipairs(S.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
   end
@@ -291,6 +290,7 @@ function S.Learnable()
   if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
   local ranks = professionRanks(GetProfessions())
   for id, r in pairs(ns.char.lessons) do
+    ns.Pause()
     local best
     for _, item in ipairs(not S.Knows(id) and S.Price(r.output) and S.Sellable(r.output) and r.items or {}) do
       local cost, from, about = lesson(item)

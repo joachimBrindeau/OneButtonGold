@@ -27,7 +27,6 @@ src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/UI/Frames.lua
 src/UI/Buttons.lua
-src/UI/Money.lua
 src/UI/Tooltips.lua
 src/UI/Rows.lua
 src/UI/PlanRows.lua

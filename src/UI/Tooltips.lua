@@ -36,7 +36,7 @@ function ns.UI.RowTooltip(row)
   if learn then
     addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
-    addValue("Adds to each plan", "+" .. ns.Money(learn.gain))
+    addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded))
     local plans = math.ceil(learn.cost / learn.gain)
     addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     addValue("Learn from", LESSONS[learn.from])
@@ -50,14 +50,14 @@ function ns.UI.RowTooltip(row)
     addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
     if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
     if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
-    if e.profit then addValue("Profit", ns.UI.Signed(e.profit, ns.Money)) end
+    if e.profit then addValue("Profit", ns.Signed(e.profit, ns.Money)) end
   end
   local t = item.total
   if t then
     addValue("Sold", t.sold)
-    addValue("Came back unsold", t.unsold)
-    if t.sold > 0 then addValue("Profit for each sold", ns.UI.Signed(t.profit / t.sold, ns.UI.Rounded)) end
-    if t.gap then addValue("Sales against the plan", ns.UI.Signed(t.gap, ns.UI.Rounded)) end
+    addValue("Expired", t.unsold)
+    if t.sold > 0 then addValue("Profit for each sold", ns.Signed(t.profit / t.sold, ns.Rounded)) end
+    if t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Rounded)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end

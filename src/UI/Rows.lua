@@ -84,7 +84,8 @@ local function build(row)
 end
 
 -- Shows these rows in the list of a window. Rows are recycled: the one under the mouse may be another item now.
-function ns.UI.ShowRows(window, rows)
+function ns.UI.ShowRows(window, rows, empty)
+  if #rows == 0 then rows[1] = ns.UI.Line(empty, nil, ns.UI.NOTE_ICON, { active = true }) end
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   local row = hover.row
   if row and not (row:IsShown() and row.data.item and row.data.item.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
@@ -109,6 +110,13 @@ local function fill(row, d)
   row.gear:SetShown(menu)
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(ns.UI.open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
+end
+
+-- Anything but an item: a figure, a reason, something to set up. d: { active, done, item }, all optional.
+function ns.UI.Line(text, note, icon, d)
+  d = d or {}
+  d.text, d.note, d.icon = text, note, icon
+  return d
 end
 
 -- An item, the same everywhere: icon, name in its quality colour, note at the right. What happened to it (lead) has a column of its own.

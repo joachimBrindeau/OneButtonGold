@@ -14,7 +14,19 @@ function ns.Name(id)
   if names[id] == nil then names[id] = true C_Item.RequestLoadItemDataByID(id) end
   return names[id] and ns.LOADING or "item " .. id
 end
+-- An amount of an item, for the button and the chat. qty: a number, or a text such as "2 of 5".
+function ns.Goods(qty, id) return qty .. " " .. ns.Name(id) end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
+-- Coppers say nothing in a sum of gold, nor silver in a hundred.
+function ns.Rounded(copper)
+  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
+  return ns.Money(math.floor(copper / unit + 0.5) * unit)
+end
+
+-- Money gained is green, money lost is red.
+function ns.Signed(copper, money)
+  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. money(copper))
+end
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
 -- about: one short line on what happens and why, shown in the tooltip of the button.

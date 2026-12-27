@@ -7,10 +7,10 @@ local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought
 
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
-  if e.kind == "planned" then return "Expect " .. ns.UI.Signed(e.gain, ns.UI.Rounded) end
+  if e.kind == "planned" then return "Expect " .. ns.Signed(e.gain, ns.Rounded) end
   if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
-  if e.profit then return ns.UI.Signed(e.profit, ns.UI.Rounded) end
-  return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.UI.Rounded(math.abs(e.copper))
+  if e.profit then return ns.Signed(e.profit, ns.Rounded) end
+  return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.Rounded(math.abs(e.copper))
 end
 
 local function dayName(at)
@@ -21,23 +21,20 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
--- A figure: what it is at the left, the value at the right.
-local function stat(text, note) return { text = text, note = note } end
-
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 function ns.UI.LogPlanStats(plan)
   if not plan or plan.spend <= 0 then return {} end
   local left = ns.Time.Left() -- also sets plan.time
-  return { stat("Spend", ns.UI.Rounded(plan.spend)), stat("Expect", ns.UI.Signed(plan.profit, ns.UI.Rounded)),
-    left > 0 and stat("Time", SecondsToTime(math.max(60, left), true, false, 2)) or nil,
-    left > 0 and (plan.time or 0) > 0 and stat("Expect per hour", ns.UI.Signed(plan.profit * 3600 / plan.time, ns.UI.Rounded)) or nil }
+  return { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
+    left > 0 and ns.UI.Line("Time", SecondsToTime(math.max(60, left), true, false, 2)) or nil,
+    left > 0 and (plan.time or 0) > 0 and ns.UI.Line("Expect per hour", ns.Signed(plan.profit * 3600 / plan.time, ns.Rounded)) or nil }
 end
 
 -- Adds a section, open until clicked, with what it earned at the right. None when there is nothing to tell.
 local function addSection(rows, key, text, earned, lines)
   if not (earned or lines[1]) then return end
   if ns.UI.open[key] == nil then ns.UI.open[key] = true end
-  ns.UI.Section(rows, key, text, earned and "Earned " .. ns.UI.Signed(earned, ns.UI.Rounded), lines, true)
+  ns.UI.Section(rows, key, text, earned and "Earned " .. ns.Signed(earned, ns.Rounded), lines, true)
 end
 
 -- Status: what was really earned, and the cost of goods in auctions or mail.
@@ -49,15 +46,15 @@ local function addTotals(rows)
     fromItems = fromItems + t.profit
     local sold = t.sold > 0
     items[#items + 1] = ns.UI.Item({ id = id, qty = sold and t.sold or t.unsold, lead = sold and HAPPENED.sold or HAPPENED.expired,
-      note = ns.UI.Signed(t.profit, ns.UI.Rounded), item = { total = t } })
+      note = ns.Signed(t.profit, ns.Rounded), item = { total = t } })
   end
   table.sort(items, function(a, b)
     local x, y = a.item.total.profit, b.item.total.profit
     return x > y or x == y and a.id < b.id
   end)
-  if tied > 0 then stats[#stats + 1] = stat("Unsold goods", ns.UI.Rounded(tied)) end
+  if tied > 0 then stats[#stats + 1] = ns.UI.Line("Unsold goods", ns.Rounded(tied)) end
   local before = (earned or 0) - fromItems -- earned before products were counted
-  if math.abs(before) > 1 then stats[#stats + 1] = stat("Earlier sales", ns.UI.Signed(before, ns.UI.Rounded)) end
+  if math.abs(before) > 1 then stats[#stats + 1] = ns.UI.Line("Earlier sales", ns.Signed(before, ns.Rounded)) end
   addSection(rows, "logTotal", "Status", earned, stats)
   addSection(rows, "logItems", ITEMS, items[1] and fromItems, items)
 end
@@ -69,7 +66,7 @@ function ns.UI.LogRows(stats)
   addTotals(rows)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
-    lines[#lines + 1] = ns.UI.Item({ id = e.id, name = e.kind == "planned" and "Spend " .. ns.UI.Rounded(-e.copper) or not e.id and e.name or nil,
+    lines[#lines + 1] = ns.UI.Item({ id = e.id, name = e.kind == "planned" and "Spend " .. ns.Rounded(-e.copper) or not e.id and e.name or nil,
       qty = e.qty, lead = HAPPENED[e.kind], note = outcome(e), item = { logged = e } })
     if e.profit then earned = (earned or 0) + e.profit end
     if not older or ns.Day(older.at) ~= ns.Day(e.at) then
