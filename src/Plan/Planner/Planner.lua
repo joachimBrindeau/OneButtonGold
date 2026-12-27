@@ -350,10 +350,13 @@ local function bestPlan(opps, env, budget)
   return plain.value > swapped.value and plain or swapped
 end
 
+-- What a plan earns for each second it takes, trips included.
+local function wageOf(plan) return plan.profit / (plan.seconds + P.TRIPS) end
+
 -- The plan that earns the most for its time. A second costs what the best plan so far earns with it, until that no longer rises.
 function P.Plan(opps, env, budget, best)
   local plan = bestPlan(opps, setmetatable({ wage = best and best.wage }, { __index = env }), budget)
-  plan.wage = plan.profit / (plan.seconds + P.TRIPS) -- also for the recipes worth learning
+  plan.wage = wageOf(plan) -- also for the recipes worth learning
   if best and plan.wage <= best.wage then return best end
   return P.Plan(opps, env, budget, plan)
 end
@@ -365,7 +368,7 @@ function P.Level(opps, env, budget, points, seconds)
   local best = P.Plan(opps, env, budget)
   local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * seconds }, { __index = env }), budget)
   if not plan.points then return best end
-  plan.wage = plan.profit / (plan.seconds + P.TRIPS)
+  plan.wage = wageOf(plan)
   return plan
 end
 
