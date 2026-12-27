@@ -37,7 +37,7 @@ function A.RepriceStep()
       local ready = A.Lookup("post", id)
       if not A.Settled(ready) then return A.CheckingStep("post", id, "Did someone undercut your auction?") end
       local unit = ready and betterPrice(a, cost, A.live.tiers)
-      if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) then
+      if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) and C_AuctionHouse.GetCancelCost(a.auctionID) == 0 then
         return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
           checked[a.auctionID], cancelling = true, { auctionID = a.auctionID, id = id, qty = a.quantity, sent = time() }
           C_AuctionHouse.CancelAuction(a.auctionID)

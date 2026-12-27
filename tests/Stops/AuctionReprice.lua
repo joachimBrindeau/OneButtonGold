@@ -36,6 +36,10 @@ eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item
 
 kept("nobody is cheaper", { { 1000, 50 } }) eq(#G.searches, 0, "the scan already tells: no lookup")
 kept("someone bid on it", { { 800, 50 } }, function() G.owned[1].bidder = "Someone" end)
+undercut({ { 800, 50 } })
+-- A bid came in after the last owned-auction snapshot, and Blizzard now quotes a cancellation fee.
+C_AuctionHouse.GetCancelCost = function(id) return id == 70 and 5000 or 0 end
+C.Run() eq(G.withdrawn, nil, "a stale bidder snapshot does not let us pay a cancellation fee")
 kept("the same price: bulk goods sell newest first", { { 1000, 50 }, { 1000, 100, 100 } })
 kept("a few cheap ones sell out soon", { { 800, 4 }, { 1000, 500 } })
 kept("below our cost", { { 40, 50 } })
