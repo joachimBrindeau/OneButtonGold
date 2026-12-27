@@ -3,7 +3,7 @@ local _, ns = ...
 
 ns.UI = { WIDTH = 440, NEXT_BINDING = "NEXTGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting", NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
 
--- A hidden window with a list, that can be resized. saved: where ns.db keeps its size.
+-- Starts hidden. The saved key tells ns.db where to keep its size.
 function ns.UI.NewWindow(name, title, parent, template, saved)
   local window = CreateFrame("Frame", name, parent, template)
   window:Hide()

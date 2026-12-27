@@ -3,7 +3,7 @@ local _, ns = ...
 
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
+local offered, offeredKey -- the offered spell or interact action, plus the key when it was offered
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -25,7 +25,7 @@ function ns.UI.CreateStepButton(frame)
     ns.UI.Explain(button, "Next step", keyHint, function() return frame.why end)
   end
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
-  -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
+  -- Craft first to clear the offer before announcing that Blizzard's profession window is open.
   cast:SetScript("PostClick", function(_, _, down)
     if down or not ns.Sources.OpenProfession() then return end
     if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
