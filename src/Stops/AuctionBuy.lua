@@ -27,6 +27,9 @@ function A.PurchaseStep()
   local goods = ns.Goods(purchase.qty, purchase.id)
   if purchase.confirmed then return ns.Step("ah", "Buying " .. goods .. "...") end
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
+  local shortage = A.Shortages(purchase.id)
+  if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
+  if purchase.total > GetMoney() then return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(purchase.total)) end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
     function()
       ns.Pay(purchase.id, purchase.total / purchase.qty)

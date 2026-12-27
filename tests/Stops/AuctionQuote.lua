@@ -16,6 +16,11 @@ G.held = 1 has(text(), "Confirm 200 Item1") G.held = 0 C.Run() eq(G.confirmed, 0
 G.results(1) has(text(), "Buy 200 Item1, 20000c") C.Run() eq(G.started, 2, "asked again") has(text(), "Getting final price")
 G.held = 30 G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run() eq(G.confirmed, 1, "then paid") G.held = 0 has(text(), "Buying 200 Item1") eq(G.cancelled, 1, "a paid purchase is never dropped")
 
+C = materials() G.gold = 20500 C.Run()
+G.fire("COMMODITY_PRICE_UPDATED", 105, 21000) -- Blizzard's Buy Now is disabled when the quote exceeds current gold.
+C.Run() eq(G.confirmed, 0, "an unaffordable quote cannot be confirmed") awaited(nil, "nothing paid")
+G.gold = 21000 C.Run() eq(G.confirmed, 1, "exact gold is enough on the second click")
+
 C = confirmed() -- a quote after the confirmation changes nothing
 G.fire("COMMODITY_PRICE_UPDATED", 900, 180000) eq(G.cancelled, 0, "too late to cancel") eq(said("cancelled that purchase"), false, "and does not say so") C.Run() eq(G.confirmed, 1, "bought once") awaited(200, "paid")
 G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "counted once")
@@ -33,6 +38,12 @@ G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED") awaited(
 C = materials() -- a failed quote leaves earlier purchases alone
 OneButtonGoldCharDB.mail[1] = 30 visit(1) has(text(), "Buy 170 Item1") C.Run() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(30, "earlier purchase")
 C = materials() C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Getting final price") -- somebody else's success
+
+---------------------------------------------------------------- materials arrive while a quote is open
+C = quoted() G.add(1, 150) -- already found most of it elsewhere, without another Auction House purchase
+C.Run() eq(G.confirmed, 0, "the old quote would buy 150 more than needed") eq(G.cancelled, 1, "the old quote is cancelled")
+G.results(1) has(text(), "Buy 50 Item1") C.Run() eq(G.started, 2, "ask for the smaller quantity")
+G.fire("COMMODITY_PRICE_UPDATED", 110, 5500) C.Run() eq(G.confirmed, 1, "pay the new quote on its own click") awaited(50, "only the shortage")
 
 ---------------------------------------------------------------- the plan changes during a purchase
 C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(text(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")

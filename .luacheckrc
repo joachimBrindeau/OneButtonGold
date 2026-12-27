@@ -12,7 +12,7 @@ globals = {
 -- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
 read_globals = {
   "ADDONS", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "Auctionator",
-  "AUCTIONATOR_SAVEDVARS", "AuctionHouseFrame", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
+  "AUCTIONATOR_SAVEDVARS", "AuctionHouseFrame", "AuctionHouseUtil", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
   "BuyMerchantItem", "C_AuctionHouse", "C_Container", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "CalculateDistance", "CANCEL", "ClearOverrideBindings", "debugprofilestop",
   "ColorManager", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",

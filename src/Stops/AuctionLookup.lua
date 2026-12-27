@@ -3,7 +3,7 @@ local _, ns = ...
 local A = {}
 ns.Auction = A -- shared by the Auction files
 
--- A.live: current lookup: { id, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
+-- A.live: current lookup: { id, key, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 -- A.checkingSince: when we started to wait for the price of a product or of goods to post
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 
@@ -16,7 +16,7 @@ function A.Lookup(phase, id)
   local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
   blocked = not info and id or nil
   if not info then return end
-  A.live = { id = id, phase = phase, sent = time() }
+  A.live = { id = id, key = key, phase = phase, sent = time() }
   -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
   -- Not for what is sold in bulk, such as throwing weapons.
   local search = info.isEquipment and not info.isCommodity and C_AuctionHouse.SendSellSearchQuery or C_AuctionHouse.SendSearchQuery
@@ -96,7 +96,7 @@ ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
 end)
 
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
-  if not A.live or A.live.id ~= key.itemID then return end
+  if not A.live or not AuctionHouseUtil.CompareItemKeys(A.live.key, key) then return end
   local tiers = results(C_AuctionHouse.HasSearchResults(key), C_AuctionHouse.HasFullItemSearchResults(key),
     C_AuctionHouse.GetItemSearchResultsQuantity(key))
   if not tiers then return end
