@@ -46,10 +46,16 @@ function S.AddSales(name, sold, expired, unit)
   ns.db.sales[name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
 end
 
--- Bind on pickup goods cannot be sold. Items the game has not loaded yet are requested, and S.loading tells to try again.
+-- Tell planning to retry after requesting missing item data.
+local function requestItem(id)
+  C_Item.RequestLoadItemDataByID(id)
+  S.loading = true
+end
+
+-- Bind on pickup goods cannot be sold.
 function S.Sellable(id)
   local bind = select(14, C_Item.GetItemInfo(id))
-  if bind == nil then C_Item.RequestLoadItemDataByID(id) S.loading = true return false end
+  if bind == nil then requestItem(id) return false end
   return bind ~= 1 and bind ~= 4
 end
 
@@ -170,8 +176,8 @@ local function scanRecipes()
   if next(found) then -- else the list is not loaded yet
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id in pairs(unlearned) do
-      local r = readRecipe(id, prof)
-      if r and lessons[id] then r.items = lessons[id].items end
+      local r, before = readRecipe(id, prof), lessons[id]
+      if r and before then r.items = before.items end
       ns.char.recipes[id], lessons[id] = nil, r
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
@@ -239,9 +245,9 @@ local function lesson(item)
   if #ns.Vendors(item) > 0 then
     -- Vendors ask four times what they pay, until we have seen the real price.
     local seen = S.VendorPrice(item)
-    local sells = not seen and select(11, C_Item.GetItemInfo(item))
-    if not seen and not sells then C_Item.RequestLoadItemDataByID(item) S.loading = true return end
-    local cost = seen or sells * 4
+    local cost = seen or select(11, C_Item.GetItemInfo(item))
+    if not cost then requestItem(item) return end
+    if not seen then cost = cost * 4 end
     if cost > 0 then return cost, "vendor", not seen end
   end
   local ah = S.Price(item)
