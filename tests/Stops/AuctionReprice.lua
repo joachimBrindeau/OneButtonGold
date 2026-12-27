@@ -64,6 +64,7 @@ kept("the same price: bulk goods sell newest first", { { 1000, 50 }, { 1000, 100
 kept("a few cheap ones sell out soon", { { 800, 4 }, { 1000, 500 } })
 kept("below our cost", { { 40, 50 } })
 kept("the lost deposit eats the profit", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 10 end)
+kept("it would only break even", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 7 end)
 kept("unknown deposit", { { 800, 50 } }, function() OneButtonGoldDB.deposit[5] = nil end)
 kept("not posted by us", { { 800, 50 } }, function() OneButtonGoldCharDB.posted = {} end)
 kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })

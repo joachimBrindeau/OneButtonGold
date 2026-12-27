@@ -82,6 +82,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft` and `bank`.
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
+- `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
@@ -94,6 +95,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
+- `ns.Skipped()`: lines with goods to post that the player skipped this time.
+- `ns.Planner.Inputs(line)`: what a craft that is not finished still uses. `ns.Planner.Resells(line)`: goods to resell must still be bought.
 - `ns.LineFor(old, unit)`: the line for goods bought or made for `old`. Adds a new one when the plan no longer has any.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold. `ns.Core.Recheck()` looks at those on hold again, at each visit and after each scan.
 - `ns.RecipeKey(id)`: how a recipe is named in plans and in `ns.db.never`.
@@ -118,6 +121,7 @@ A module may read another module's table only inside functions, never while load
 
 ## `ns.Sources`, what we know about the world
 - `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
+- `VendorBlocked(id)`: why no vendor sells it to us, nil when one may.
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.

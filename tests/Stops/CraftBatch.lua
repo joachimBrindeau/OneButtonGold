@@ -30,7 +30,8 @@ for _, first in ipairs({ "cast", "bags" }) do
   for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
     G.fire(event, "player", "g", 8690) has(text(), "Crafting 1 of 49") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
   end
-  G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") has(text(), "Craft 49 Item3")
+  C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 1 of 49", "an error during a craft is about something else")
+  G.casting, G.spell = nil, nil G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") has(text(), "Craft 49 Item3")
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
 end
 
