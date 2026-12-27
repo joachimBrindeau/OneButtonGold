@@ -7,7 +7,6 @@ local eq, has = G.eq, G.has
 ---------------------------------------------------------------- planner
 G.new()
 local P = G.load({}, G.only("Plan/Planner.lua")).Planner
-assert(P.MIN_RETURN > P.SLIPPAGE - 1, "buying at the price limit must still profit")
 eq(P.Target(5000, 0, 0, math.huge), 100, "2% of listings") eq(P.Target(5000, 0, 0, math.huge, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 200, 0.05), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, math.huge, 0.05), 25, "expired goods lower that too")
 local most = P.MAX_LISTED P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
 eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
@@ -55,7 +54,7 @@ local function make(count, o)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
 eq(P.Target(1000000, 0, 0, 200), 200, "never more than the bags may hold")
-eq(#make(1, { now = 125 }).lines, 0, "less than 20% return") eq(#make(1, { now = 127 }).lines, 1, "more than 20%, with 5 days of history")
+eq(#make(1, { now = 115 }).lines, 0, "a loss when bought at the price limit") eq(#make(1, { now = 117 }).lines, 1, "any gain at that limit, with 5 days of history")
 eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
 eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")
 eq(#make(13, {}).lines, 13, "as many products as pay") eq(#make(2, { same = true }).lines, 1, "one line per product")
@@ -192,7 +191,7 @@ eq(find(p, 1, true).left, math.ceil(find(p, 3).left * 2 / 5), "five at a time") 
 
 p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(200) } })
 eq(find(p, 3).unitCost, 80, "one craft costs more than one item, but makes five")
-for listed, lines in pairs({ [300] = 0, [350] = 2 }) do -- one craft makes ten: six goods do not pay well enough for all of them, seven do
+for listed, lines in pairs({ [250] = 0, [300] = 2 }) do -- one craft makes ten: five goods do not pay for all of them, six do
   p = chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }, 10) }, prices = { [3] = sale(10000, listed), [6] = sale(50000) } })
   eq(#p.lines, lines, listed .. " listed: goods pay for what is left over too")
 end
@@ -284,7 +283,7 @@ local function bargain(now, median, price, w)
 end
 eq(bargain(50, 200, 200), 0, "only pays at today's price") eq(bargain(50, 200, 300), 1, "also pays at the usual one")
 eq(bargain(50, 60, 200), 1, "a small bargain is fine") eq(bargain(100, 50, 100), 0, "today's higher price counts")
-eq(bargain(100, 50, 120), 0, "the return is counted from today's higher price") eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
+eq(bargain(100, 50, 115), 0, "the gain is counted from today's higher price") eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
 eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
 local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")

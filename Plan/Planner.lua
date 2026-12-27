@@ -4,9 +4,8 @@ local P = {}
 ns.Planner = P
 
 local AH_CUT = 0.05
-P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price
+P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price. A product must still profit then
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
-P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
 P.MAX_SHARE = 0.34 -- most of the budget, and of the bags, one product may use
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
@@ -123,7 +122,7 @@ local function candidate(o, env)
   local share = P.Share(sold, expired, rate)
   local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
-  if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
+  if income <= safe * P.SLIPPAGE then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
   local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
@@ -205,7 +204,7 @@ local function try(c, n, stock, gold, env)
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
     cost, safe = take(c.units, n, unlimited(), {})
-    if c.income * n < safe * (1 + P.MIN_RETURN) then return end
+    if c.income * n <= safe * P.SLIPPAGE then return end
     profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
   end
   local seconds = crafting(c.o, n, env)
@@ -385,14 +384,13 @@ end
 -- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
 function P.Shortages(lines, have)
   local need, order = needs(lines)
-  -- When all materials get dearer, every product still earns as much as one with the least return we plan
-  -- does at SLIPPAGE. From the end: a part comes before what needs it.
+  -- A product that earns more may pay more, as long as it keeps a gain. From the end: a part comes before what needs it.
   local out, by = {}, {}
   for index = #lines, 1, -1 do
     local l = lines[index]
     local n = l.part and need[l.output]
     if n then n.qty = n.qty - l.left * l.yield end
-    local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
+    local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost / P.SLIPPAGE or 0
     f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
     if l.kind == "craft" and l.left > 0 then
       for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end

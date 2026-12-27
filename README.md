@@ -41,7 +41,7 @@ New to Auctionator? A product needs five days of prices before it can join a pla
 
 ## What it does with your gold
 
-- It plans a product only when the expected return is at least 20% after the auction cut.
+- It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more.
 - It puts about a third of your amount into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
