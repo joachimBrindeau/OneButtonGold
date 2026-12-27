@@ -66,8 +66,8 @@ local repeated -- the item we asked for twice
 local function results(has, full, quantity)
   if has and (full or quantity > 0) or repeated == A.live.id then
     repeated = nil
-    A.live.tiers = {}
-    return A.live.tiers
+    A.live.tiers = nil
+    return {}
   end
   repeated, A.live = A.live.id, nil
   ns.Refresh()
@@ -89,9 +89,10 @@ ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   if not tiers then return end
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) do
     local r = C_AuctionHouse.GetCommoditySearchResultInfo(id, i)
+    if not r then return ns.Refresh() end
     tiers[i] = { price = r.unitPrice, qty = r.quantity - (r.numOwnerItems or 0) }
   end
-  A.live.commodity = true
+  A.live.tiers, A.live.commodity = tiers, true
   ns.Refresh()
 end)
 
@@ -102,11 +103,13 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
   if not tiers then return end
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) do
     local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+    if not r then return ns.Refresh() end
     if r.buyoutAmount then -- not when it only takes bids
       -- under: bulk goods sell newest first at the same price, but these may not. So ask 1 copper less than others.
       tiers[#tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity, under = r.containsOwnerItem and 0 or 1 }
     end
   end
   table.sort(tiers, function(a, b) return a.price < b.price end)
+  A.live.tiers = tiers
   ns.Refresh()
 end)

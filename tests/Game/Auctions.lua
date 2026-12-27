@@ -40,12 +40,14 @@ return function()
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
     GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
       local m = G.market[id][i]
+      if not m then return end
       -- the fourth is how many sellers, us included. Without it nothing is known about them
       return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3], totalNumberOfOwners = m[4] or 0, containsOwnerItem = m[4] and (m[3] or 0) > 0 }
     end,
     GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
     GetItemSearchResultInfo = function(k, i)
       local m = G.market[k.itemID][i]
+      if not m then return end
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
     QueryOwnedAuctions = function() G.asked = G.asked + 1 if not G.unanswered then G.fire("OWNED_AUCTIONS_UPDATED") end end,

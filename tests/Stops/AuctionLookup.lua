@@ -18,6 +18,21 @@ for _, busy in ipairs({ "throttled", "loading" }) do -- the server is not ready 
   G[busy] = false text() eq(#G.searches, 2, "looked up as soon as possible")
 end
 
+-- The game can count a search row before its data is available. Do not use only part of the list.
+C = materials()
+G.market[1] = { { 100, 100 }, false, { 105, 100 } }
+G.results(1)
+has(text(), "Checking Item1") eq(C.NextStep().run, nil, "missing commodity row: no quote from incomplete prices")
+G.market[1][2] = { 101, 100 } G.results(1)
+has(text(), "Buy 200 Item1, 20100c")
+
+C = S.bought()
+G.items[5] = true G.market[5] = { { 900, 1 }, false, { 950, 1 } }
+G.fire("AUCTION_HOUSE_SHOW") text() G.results(5)
+has(text(), "Checking Item5") eq(C.NextStep().run, nil, "missing item row: do not match an incomplete list")
+G.market[5][2] = { 800, 1 } G.results(5)
+has(text(), "Post 100 Item5 at 799c")
+
 -- Every price check says what it is for and what it found.
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.fire("AUCTION_HOUSE_SHOW")
