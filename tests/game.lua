@@ -39,9 +39,9 @@ function G.only(name) return function(f) return f == name end end
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 G.Widget = M
-for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetPoint", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
-  "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetTitle", "SetAutoFocus", "SetNumeric",
-  "SetMaxLetters", "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetPoint", "SetFrameStrata", "SetClampedToScreen",
+  "SetTitle",
+  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
 function M:SetScript(e, f) self.scripts[e] = f end
@@ -57,16 +57,9 @@ function M:SetSize(w, h) self.w, self.h = w, h end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
-function M:LockHighlight() self.lit = true end
-function M:UnlockHighlight() self.lit = false end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
-function M:SetNumber(n) self.number = n end
-function M:GetNumber() return self.number or 0 end
-function M:HasFocus() return self.focus end
-function M:ClearFocus() if self.focus then self.focus = nil if self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end end end
-function M:HookScript(e, f) self.scripts[e] = f end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture = M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end
@@ -107,7 +100,6 @@ local function frames()
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = none }
   CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
-  CreateAtlasMarkup = function(name) return "<" .. name .. ">" end
   ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
   IsModifiedClick = function() return G.shift end
   HandleModifiedItemClick = function(link) G.linked = link return true end
