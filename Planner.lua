@@ -101,7 +101,7 @@ local function candidate(o, env, budgetShare)
   -- The product's budget share also covers the goods we still have to sell, at today's cost.
   return { o = o, units = units, cost = cost, income = income, profit = expectedProfit(income, cost, share, lost),
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs,
-    room = budgetShare - held * cost / o.yield, buyOnly = env.recipes == false }
+    room = budgetShare - held * cost / o.yield }
 end
 
 -- Take the materials of n runs out of stock, making what is cheaper to make. Stock: owned, supply and casts left,
@@ -168,11 +168,11 @@ end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
-local function fitBest(c, env, stock, left, share, swap)
-  local o = c.o
-  local known = setmetatable({ skip = over(env.skip), recipes = not c.buyOnly and env.recipes }, { __index = env })
+local function fitBest(o, env, stock, left, share, swap)
+  local known = setmetatable({ skip = over(env.skip) }, { __index = env })
   local best
   while true do
+    local c = candidate(o, known, share)
     local gold, short = c and min(left, c.room), nil
     for n = c and c.runs or 0, 1, -1 do
       local fit, by = try(c, n, stock, gold, env)
@@ -185,7 +185,6 @@ local function fitBest(c, env, stock, left, share, swap)
     if not swap or known.recipes == false then return best
     elseif short then known.skip[short] = true
     else known.recipes = false end
-    c = candidate(o, known, share)
   end
 end
 
@@ -235,7 +234,7 @@ local function planWith(opps, env, budget, swap)
   for _, c in ipairs(candidates) do
     if products >= P.MAX_LINES then break end
     if not planned[c.o.output] then
-      local fit = fitBest(c, env, stock, left, share, swap)
+      local fit = fitBest(c.o, env, stock, left, share, swap)
       if fit then top = max(top, fit.profit) end
       if fit and fit.profit >= min(least, top * P.MIN_OF_BEST) then
         c = fit.c
