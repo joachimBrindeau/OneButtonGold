@@ -61,7 +61,7 @@ A module may read another module's table only inside functions, never while load
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is the line above the button: what happens and why.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Vendors.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. `C.Guide` in `Core.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
-- `Merchant.lua`: `ns.Merchant.Step()`
+- `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it.

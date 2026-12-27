@@ -379,8 +379,8 @@ eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")
 
 G.fire("MERCHANT_SHOW")
-has(text(), "Buy 100 Item2, 5000c") C.Run()
-G.fire("MERCHANT_CLOSED") eq(G.bag[2], 100, "vendor materials")
+eq(G.bag[2], 100, "bought when the vendor opens")
+G.fire("MERCHANT_CLOSED")
 has(text(), "Auction House to buy")
 
 G.fire("AUCTION_HOUSE_SHOW")

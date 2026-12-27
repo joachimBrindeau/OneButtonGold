@@ -114,8 +114,36 @@ function M.Step()
   return best
 end
 
-ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)
-ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scan() ns.Refresh() end end)
+local function loaded()
+  for i = 1, GetMerchantNumItems() do
+    if not (GetMerchantItemID(i) and C_MerchantFrame.GetItemInfo(i)) then return false end
+  end
+  return true
+end
+
+-- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
+-- What is left after that, such as when the bags were full, takes a click.
+local arrived -- that plan, until then
+local function buyOnArrival()
+  if not arrived or not loaded() then return end
+  local same = arrived == ns.char.plan
+  arrived = nil
+  local step = same and ns.Core.NextStep()
+  if step and step.here and step.phase == "vendor" and step.run then ns.Core.Run() end
+end
+
+ns.On("MERCHANT_SHOW", function()
+  scan()
+  arrived = ns.char.plan
+  ns.Opened("merchant", MerchantFrame)
+  buyOnArrival()
+end)
+ns.On("MERCHANT_UPDATE", function()
+  if not ns.at.merchant then return end
+  scan()
+  buyOnArrival()
+  ns.Refresh()
+end)
 local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
 -- Goods shown in red are not tried again after any error.
@@ -130,4 +158,4 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
-ns.On("MERCHANT_CLOSED", function() going = nil ns.Closed("merchant") end)
+ns.On("MERCHANT_CLOSED", function() going, arrived = nil, nil ns.Closed("merchant") end)

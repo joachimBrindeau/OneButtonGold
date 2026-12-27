@@ -8,7 +8,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 ## Now
 
 - **Installed, new:** hands-off steps and a more native look (89 to 101). `/reload` is enough.
-- **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House, to open a profession and to start a craft. One click does both of the last two (149). Paying also keeps its separate confirm click, and spending at a vendor stays one click, by choice.
+- **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House, to open a profession and to start a craft. One click does both of the last two (149). Paying also keeps its separate confirm click. A vendor needs none (152), except for what is left after the first try.
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
@@ -92,6 +92,7 @@ Built and tested in simulation only.
 | 149 | One click opens a profession and starts its first batch. The button names the craft, and the line above it the profession it opens | Two clicks for each profession | done. In the game on 27 December one click started a craft. The full batch is tested in simulation only |
 | 150 | Count the time of the whole plan: buying, mail, bank, vendors, crafting, posting and the way there. Show what is left, and charge each product only the time it adds | Only cast times counted, and nothing showed how long a plan takes. Replay with every recipe, assumed times (3 seconds a craft): at 10g 7 minutes and +82.27g become 6 minutes and +79.97g, at 50g 15 minutes and +121.41g become 13 minutes and +117.42g. With the known recipes the plans stay the same | done, please check. The starting times are assumed until the player's own replace them |
 | 151 | Take travel times from the player's route planner, Polestar or Shortest Path Forever, stop by stop. Without one, the usual time of the player's own trips | A straight line on foot ignored flights, boats, the Hearthstone, walls and detours, and measured every stop from where the player stood | done, please check |
+| 152 | Opening a vendor buys what the plan needs there, once per visit, with the same checks for every stack | One click per vendor | done, tested in simulation only |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

@@ -600,6 +600,23 @@ eq(phase("changes")[1].why, "Sold out", "listed with the reason") eq(logged("cha
 materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = 0 } } G.fire("MERCHANT_SHOW") text()
 eq(phase("vendor"), nil, "a material that is sold out is not asked for") eq(line().left, 0, "nor what needs it") eq(#phase("changes"), 1, "with one reason")
 
+---------------------------------------------------------------- a vendor opens
+do
+  local function visit(before)
+    flip() G.fire("MERCHANT_CLOSED") if before then before() end
+    G.fire("MERCHANT_SHOW") return line()
+  end
+  eq(visit().left, 0, "bought without a click") eq(G.gold, 995000, "all of it, once")
+  eq(visit(function() G.goods[1].price = 56 end).left, 100, "not above the limit") eq(G.gold, 1000000, "nothing paid")
+  eq(visit(function() G.gold = 1000 end).left, 80, "what the gold allows") G.gold = 1000000 G.fire("MERCHANT_UPDATE") eq(line().left, 80, "once per visit") C.Run() eq(line().left, 0, "the button buys the rest")
+  visit(function() G.slow = true end) eq(G.gold, 999000, "one stack asked") G.fire("MERCHANT_UPDATE") eq(G.gold, 999000, "never twice")
+  G.fire("MERCHANT_CLOSED") G.add(5, 20) eq(line().left, 80, "counted") eq(G.gold, 999000, "leaving stops it")
+  visit(function() G.goods[1].refused = ERR_INV_FULL end) G.goods[1].refused = nil G.fire("MERCHANT_UPDATE") eq(line().left, 100, "not again by itself after full bags") C.Run() eq(line().left, 0, "but by a click")
+  local id = GetMerchantItemID
+  visit(function() GetMerchantItemID = function() end end) eq(line().left, 100, "waits for the goods to load") GetMerchantItemID = id G.fire("MERCHANT_UPDATE") eq(line().left, 0, "then buys")
+  flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
+end
+
 ---------------------------------------------------------------- vendor goods that arrive late
 flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 20 Item5...") eq(C.NextStep().run, nil, "no click")
 G.add(5, 12) eq(text(), "Buying 12 of 20 Item5...", "shows what arrived") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 0 of 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
@@ -611,7 +628,7 @@ G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none
 flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 flip() G.slow = true C.Run() G.add(5, 20) eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
 C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.slow = true NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
+plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(NextGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 100 Item5")
 
 C = G.start() -- materials that arrive are not goods to resell
@@ -1193,8 +1210,7 @@ G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.mar
 G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), false, "stays closed without a plan")
 C.SetBudget(500000) C.MakePlan()
 G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(NextGoldFrame:IsShown(), true, "opens where there is something to do")
-eq(NextGoldFrame.go.text, "Buy 100 Item5, 5000c", "the button names the step")
-for _ = 1, 5 do NextGoldFrame.go.scripts.OnClick() end
+eq(G.bag[5], 100, "and has bought it")
 G.fire("MERCHANT_CLOSED") eq(NextGoldFrame.go.enabled, false, "nothing to click on the way")
 G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(NextGoldFrame.go.text, "Post 100 Item5 at 1000c", "ready to post")
 NextGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(NextGoldFrame.go.text, "Make a plan", "done")
@@ -1207,8 +1223,8 @@ for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE
 end
 
 C = G.start(true) G.learn() -- a throttled lookup is tried again by itself
-plan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW")
-G.gold = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.enabled, false, "no gold")
+plan() G.fire("MERCHANT_CLOSED") G.gold = 0 G.fire("MERCHANT_SHOW") NextGoldFrame:Show()
+G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.enabled, false, "no gold")
 G.gold = 1000000 G.fire("PLAYER_MONEY") eq(NextGoldFrame.go.text, "Buy 100 Item2, 5000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
 G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(#G.searches, 1, "tried again")
 G.results(3) G.results(1) NextGoldFrame.go.scripts.OnClick() eq(NextGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
@@ -1338,7 +1354,7 @@ do
   -- a craft that is complete comes off the list
   eq(G.ns.Rank(1, 100), math.huge, "enough of it") eq(G.ns.Rank(3, 100), 3, "goods to sell after materials") eq(G.ns.Rank(99, 100), math.huge, "not in the plan: last")
   G.goods = { { id = 6, price = 1, stock = -1 }, { id = 4, price = 1, stock = -1 } } G.bag[4], G.bag[6] = 20, 0 G.slots = 5
-  G.fire("MAIL_CLOSED") G.fire("MERCHANT_SHOW") has(text(), "Item6")
+  G.slow = true G.fire("MAIL_CLOSED") G.fire("MERCHANT_SHOW") has(text(), "Item6")
 end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
@@ -1535,7 +1551,7 @@ do
   flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
   flip() NextGoldCharDB.refused[5] = true C = G.login() eq(NextGoldCharDB.refused[5], nil, "an older version never tried")
   materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
-  G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") C.Run() text()
+  G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") text()
   eq(line().left, 0, "a material too")
 end
 -- The log: what really happened, once, newest first.
@@ -1627,9 +1643,9 @@ do
   has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
   G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
-  G.fire("MERCHANT_SHOW") has(text(), "Buy 1 Item9, 18c") C.Run() eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
+  G.fire("MERCHANT_SHOW") eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
   eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
-  start(true) G.fire("MERCHANT_SHOW") G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_UPDATE") eq(C.NextStep().run, nil, "not for more than the plan earns")
+  start(true) G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "not for more than the plan earns") eq(G.bag[9] or 0, 0, "nor by itself")
   start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
   start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
   start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 eq(crafting(), "Craft 100 Item3 at: Anvil", "a place is named") eq(C.NextStep().run ~= nil, true, "and can be clicked")
