@@ -154,8 +154,8 @@ ns.On("PLAYER_LOGIN", function()
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single" }) do db[k] = db[k] or {} end
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
-  -- char.lessons: recipes we do not know yet.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed" }) do char[k] = char[k] or {} end
+  -- char.lessons: recipes we do not know yet. char.refused: goods vendors do not let this character buy.
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused" }) do char[k] = char[k] or {} end
   for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
     local counts = l.profit > 0
     l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0

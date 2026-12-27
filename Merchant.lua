@@ -6,19 +6,24 @@ ns.Merchant = M
 local buying -- the current stack, until the goods arrive
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
-local function eachItem(fn)
+-- refused: called for what the game does not let this character buy, such as goods for a higher level.
+local function eachItem(fn, refused)
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if id and info and not info.hasExtendedCost and info.isPurchasable ~= false and info.price > 0 then
+    if id and info and not info.hasExtendedCost and info.price > 0 then
       local stock = info.numAvailable
-      fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil)
+      if info.isPurchasable ~= false then fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil)
+      elseif refused and stock ~= 0 then refused(id) end
     end
   end
 end
 
 local function scan()
   local who = UnitName("npc")
-  eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
+  eachItem(function(_, id, unit, stock)
+    ns.db.vendor[id] = { price = unit, stock = stock, who = who }
+    ns.char.refused[id] = nil
+  end, function(id) ns.char.refused[id] = true end)
 end
 
 -- resale: the line these goods are for, nil for materials.
@@ -54,20 +59,26 @@ local function buy(slot, id, want, unit, resale)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
 
-local function soldOutHere(id) return ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") end
+-- Why we cannot buy it here: a note for the list, and a text for the chat. Nil when we can.
+local function obstacle(id)
+  if ns.char.refused[id] then return "Not for you yet", " cannot be bought by this character yet" end
+  if ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") then return "Sold out", " is sold out here" end
+end
 
--- What this vendor has no more of leaves the plan, or the next step would lead here for ever.
-local function dropSoldOut()
+-- What we cannot buy here leaves the plan, or the next step would lead here for ever.
+local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
-    if l.kind == "vendor" and l.left > 0 and soldOutHere(l.output) then
+    local note, why = obstacle(l.output)
+    if note and l.kind == "vendor" and l.left > 0 then
       ns.Planner.Cut(l, 0)
-      ns.Changed(l.output, "Sold out", " is sold out here, so I took it off the plan.")
+      ns.Changed(l.output, note, why .. ", so I took it off the plan.")
     end
   end
   for _, s in ipairs(ns.Shortages()) do
-    if s.source == "vendor" and not s.tool and soldOutHere(s.id) then
+    local note, why = obstacle(s.id)
+    if note and s.source == "vendor" and not s.tool then
       ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
-      ns.Changed(s.id, "Sold out", " is sold out here, so I shrank the plan.")
+      ns.Changed(s.id, note, why .. ", so I shrank the plan.")
     end
   end
 end
@@ -76,7 +87,7 @@ function M.Step()
   if buying and time() - buying.at < ns.ANSWER then
     return ns.Step("vendor", ("Buying %d of %d %s..."):format(buying.qty - buying.due, buying.qty, ns.Name(buying.id)))
   end
-  dropSoldOut()
+  dropBlocked()
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
   local best, first -- the bags may not hold everything
@@ -110,4 +121,5 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   buying, going = nil, nil
   ns.Refresh()
 end)
+ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- the next visit tells again
 ns.On("MERCHANT_CLOSED", function() going = nil ns.Closed("merchant") end)

@@ -29,7 +29,7 @@ end
 
 function S.VendorPrice(id)
   local seen = ns.db.vendor[id]
-  if S.SoldOut(id) then return end
+  if S.SoldOut(id) or ns.char.refused[id] then return end
   if seen then return seen.price, seen.stock end
   return Auctionator.API.v1.GetVendorPriceByItemID(CALLER, id)
 end
@@ -228,7 +228,7 @@ function S.Opportunities()
   S.loading = false
   for _, r in pairs(S.Recipes()) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
   for id, v in pairs(ns.db.vendor) do
-    if v.stock ~= 0 and S.Sellable(id) then
+    if v.stock ~= 0 and not ns.char.refused[id] and S.Sellable(id) then
       opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
     end
   end
@@ -251,7 +251,7 @@ end
 
 -- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item)
-  if #ns.Vendors(item) > 0 and not S.SoldOut(item) then
+  if #ns.Vendors(item) > 0 and not S.SoldOut(item) and not ns.char.refused[item] then
     -- Vendors ask four times what they pay, until we have seen the real price.
     local seen = S.VendorPrice(item)
     local cost = seen or select(11, C_Item.GetItemInfo(item))

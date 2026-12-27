@@ -1473,6 +1473,15 @@ do
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
+-- A vendor shows goods this character may not buy: off the plan, not sent back to the same vendor for ever.
+do
+  flip() eq(line().left, 100, "planned") G.goods[1].forbidden = true G.fire("MERCHANT_UPDATE")
+  has(text(), "Make a plan") eq(line().left, 0, "off the plan") eq(said("cannot be bought by this character yet"), true, "says why")
+  eq(planned(), 0, "nor in the next plan") C = G.login() eq(planned(), 0, "remembered")
+  G.fire("PLAYER_LEVEL_UP") G.goods[1].forbidden = nil G.fire("MERCHANT_SHOW") eq(planned() > 0, true, "after a level it can be")
+  materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = -1, forbidden = true } } G.fire("MERCHANT_SHOW") text()
+  eq(line().left, 0, "a material too")
+end
 -- Bulk goods go in several auctions: as large as those of others, at least one full stack.
 do
   local function first(market, stack) bought() G.stack, G.market[5] = stack, market arrive(5) return text() end
