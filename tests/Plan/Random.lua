@@ -19,6 +19,7 @@ local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 ma
 local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
 local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
 local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
+local leveled = 0 -- steps with a plan that gives skill points
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
@@ -183,6 +184,8 @@ local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", funct
 local function follow()
   local step = G.ns.Core.NextStep()
   if step.run then return click() end
+  local unread = step.text:match("^Open (%a+)$") -- the Leveler mode reads each profession again
+  if unread then leave() S.open(unread) return G.frameEnds() end
   if step.spell then leave() S.open(step.about:match("Opens (%a+)")) return click() end
   for _, p in ipairs(PLACES) do if step.text:find(p[1]) then return p[2]() end end
   answerLookup() wait(1)
@@ -208,7 +211,7 @@ local ACTS = {
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 1, "reset", function() G.ns.Core.Reset() end },
-  { 1, "mode", function() G.ns.Core.SetMode(random(2) == 1 and "crafter" or "balanced") end },
+  { 1, "mode", function() G.ns.Core.SetMode(({ "crafter", "balanced", "leveler" })[random(3)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
@@ -357,6 +360,7 @@ for run = 1, RUNS do
   price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
   if run % 6 == 0 then char().recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
+  if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
@@ -372,6 +376,7 @@ for run = 1, RUNS do
     local ok, why = pcall(function()
       act[3]()
       local work = char().limit and G.ns.AtWork() or 0
+      if char().plan and char().plan.points then leveled = leveled + 1 end
       if work > LIMIT * 0.8 then tight = tight + 1 end
       if char().plan ~= plan then surprise = 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
@@ -389,6 +394,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled))

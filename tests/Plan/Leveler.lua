@@ -36,3 +36,7 @@ eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it i
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 1, "planned as usual") eq(char.plan.points, nil, "without points")
 C.SetMode("balanced") eq(char.read.Leatherworking, true, "going back asks nothing")
+
+-- A /reload before the profession is open does not lose the plan that was asked for.
+C.SetMode("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
+G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the last one")
