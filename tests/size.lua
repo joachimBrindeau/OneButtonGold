@@ -1,7 +1,8 @@
 -- lua tests/size.lua: fails when the addon has more lines of code than MAX. Blank lines and comments are free.
 -- Make room by deleting or reusing first. Raise MAX only in the commit that needs it, and say why there.
 -- 7 more to visit the nearest vendor first.
-local MAX = 2908
+-- 1 more for the current plan in a section of its own.
+local MAX = 2909
 
 local total = 0
 for file in io.lines("NextGold.toc") do

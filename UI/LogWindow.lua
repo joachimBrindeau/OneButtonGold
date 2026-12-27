@@ -23,7 +23,7 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
--- Every line of Status looks the same: what it is at the left, the value at the right.
+-- Every line above the days looks the same: what it is at the left, the value at the right.
 local function stat(text, note, id, item) return { text = text, note = note, id = id, item = item, plain = true } end
 
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
@@ -35,17 +35,18 @@ local function planStats(plan)
     left > 0 and (plan.time or 0) > 0 and stat("Expect per hour", UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded)) or nil }
 end
 
--- Adds a section, open until clicked, with what it earned at the right.
+-- Adds a section, open until clicked, with what it earned at the right. None when there is nothing to tell.
 local function addSection(rows, key, text, earned, lines)
+  if not (earned or lines[1]) then return end
   if UI.open[key] == nil then UI.open[key] = true end
   rows[#rows + 1] = { phase = key, text = text, active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) }
   for _, l in ipairs(UI.open[key] and lines or {}) do rows[#rows + 1] = l end
 end
 
--- Status: the plan, what was really earned, and the cost of goods in auctions or mail.
+-- Status: what was really earned, and the cost of goods in auctions or mail.
 -- Items: the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
-local function addTotals(rows, stats)
-  local earned, tied, items, fromItems = ns.Mail.Earned(), 0, {}, 0
+local function addTotals(rows)
+  local stats, earned, tied, items, fromItems = {}, ns.Mail.Earned(), 0, {}, 0
   for _, p in pairs(ns.char.posted) do tied = tied + p.cost end
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
@@ -53,20 +54,20 @@ local function addTotals(rows, stats)
   end
   table.sort(items, function(a, b)
     local x, y = a.item.total.profit, b.item.total.profit
-    if x ~= y then return x > y end
-    return a.id < b.id
+    return x > y or x == y and a.id < b.id
   end)
   if tied > 0 then stats[#stats + 1] = stat("Unsold goods", UI.Rounded(tied)) end
   local before = (earned or 0) - fromItems -- earned before products were counted
   if math.abs(before) > 1 then stats[#stats + 1] = stat("Earlier sales", UI.Signed(before, UI.Rounded)) end
-  if earned or stats[1] then addSection(rows, "logTotal", "Status", earned, stats) end
-  if items[1] then addSection(rows, "logItems", ITEMS, fromItems, items) end
+  addSection(rows, "logTotal", "Status", earned, stats)
+  addSection(rows, "logItems", ITEMS, items[1] and fromItems, items)
 end
 
 -- Under those, newest first: one section for each day.
 local function logRows(stats)
   local rows, lines, earned = {}, {}, nil
-  addTotals(rows, stats)
+  addSection(rows, "logPlan", "Current plan", nil, stats)
+  addTotals(rows)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
     local name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name
