@@ -9,7 +9,7 @@ local function undercut(market, change)
   C = bought() arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
   G.withdrawn = nil
   G.market[5], G.scan["5"] = market, market[1][1]
-  G.owned = { { 5, 100, total = 1000, auction = 70 } }
+  G.owned = { { 5, 100, total = 1000, auction = 70 }, { 3, 1, total = 100, auction = 71 } }
   if change then change() end
   OneButtonGoldCharDB.plan.lines, G.searches = {}, {}
   G.fire("AUCTION_HOUSE_SHOW") C.arrived = nil G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
@@ -22,6 +22,8 @@ has(undercut({ { 800, 50 }, { 1000, 100, 100 } }), "Cancel 100 Item5 to repost a
 has(C.NextStep().about, "you ask 1000c") eq(G.withdrawn, nil, "only on a click")
 C.Run() eq(G.withdrawn, 70, "our auction") has(text(), "Cancelling 100 Item5")
 G.withdrawn = nil C.Run() eq(G.withdrawn, nil, "one click, one cancel")
+G.fire("AUCTION_CANCELED", 71) eq(OneButtonGoldCharDB.returning[5], nil, "a different auction does not answer our cancel")
+has(text(), "Cancelling 100 Item5")
 G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its way back")
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")

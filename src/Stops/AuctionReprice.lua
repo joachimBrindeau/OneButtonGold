@@ -3,7 +3,7 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
-local cancelling -- the auction being cancelled, until the game answers: { id, qty, sent }
+local cancelling -- the auction being cancelled, until the game answers: { auctionID, id, qty, sent }
 function A.ForgetOwned() A.owned, checked, cancelling = nil, {}, nil end
 
 -- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know both.
@@ -39,7 +39,7 @@ function A.RepriceStep()
       local unit = ready and betterPrice(a, cost, A.live.tiers)
       if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) then
         return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
-          checked[a.auctionID], cancelling = true, { id = id, qty = a.quantity, sent = time() }
+          checked[a.auctionID], cancelling = true, { auctionID = a.auctionID, id = id, qty = a.quantity, sent = time() }
           C_AuctionHouse.CancelAuction(a.auctionID)
         end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
           ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
@@ -50,8 +50,8 @@ function A.RepriceStep()
 end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
-ns.On("AUCTION_CANCELED", function()
-  if not cancelling then return end
+ns.On("AUCTION_CANCELED", function(auctionID)
+  if not cancelling or cancelling.auctionID ~= auctionID then return end
   local back = ns.char.returning
   back[cancelling.id] = (back[cancelling.id] or 0) + cancelling.qty
   cancelling = nil
