@@ -77,7 +77,7 @@ function A.PostStep()
         local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
         return ns.Step("post", ("Post %s %s at %s"):format(count, ns.Name(id), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
-          from .. (". You earn %s each"):format(ns.Money(margin)))
+          ("Estimated profit: %s (%s each)\n%s"):format(ns.Money(margin * qty), ns.Money(margin), from))
       end
       line.held = -margin
       ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })

@@ -282,6 +282,7 @@ function UI.ShowStep()
   frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   frame.why = step.about
   frame.go:SetEnabled(step.run ~= nil)
+  if GameTooltip:IsOwned(frame.go) then frame.go:GetScript("OnEnter")() end -- the mouse stays there from step to step
   return step
 end
 

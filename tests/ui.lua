@@ -133,6 +133,8 @@ do
   local function tip() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.go.scripts.OnEnter(NextGoldFrame.go) return GameTooltip.lines end
   eq(NextGoldFrame.about, nil, "no line above the button") eq(#tip(), 2, "a title and the key")
   step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key")
+  step.about = "No room for 2 Item1" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "follows the step under the mouse")
+  GameTooltip.owner = nil step.about = "Other" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "never takes the tooltip of something else")
   step = normal ns.UI.Refresh()
 end
 -- The row of the current step opens by itself and closes when the step is done. What the player opened stays.

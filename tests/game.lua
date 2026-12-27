@@ -66,6 +66,7 @@ function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
 function M:SetTitle(t) self.title = t end
+function M:GetScript(name) return self.scripts[name] end
 function M:SetHitRectInsets(left) self.inset = left end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
@@ -134,7 +135,7 @@ local function frames()
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   GRAY_FONT_COLOR, GREEN_FONT_COLOR = NORMAL_FONT_COLOR, NORMAL_FONT_COLOR
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
-  GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,
+  GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
   CANCEL, StaticPopupDialogs, G.popup = "Cancel", {}, nil
   MoneyInputFrame_GetCopper = function(f) return f.copper end
