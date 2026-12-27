@@ -113,6 +113,7 @@ function M.Returned(m, count)
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local unit = n > 0 and cost / n
+  if unit then ns.Pay(m.id, unit) end
   local l = ns.Line(m.id)
   if l then
     if unit then ns.Planner.Paid(l, unit) end
