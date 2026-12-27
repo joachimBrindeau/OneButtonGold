@@ -26,8 +26,7 @@ local function settle(name, qty)
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
-  local listed = p.id and ns.char.listed[p.id]
-  if listed then ns.char.listed[p.id] = n < p.qty and math.min(listed, p.qty - n) or nil end
+  if p.id then ns.CountAtMost("listed", p.id, p.qty - n) end
   return n, cost, p.id
 end
 
@@ -100,10 +99,7 @@ function M.Returned(m, count)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) -- a cancel says nothing about demand
-  else
-    local waiting = (ns.char.returning[m.id] or 0) - count -- in the bags now: no longer counted in the mail
-    ns.char.returning[m.id] = waiting > 0 and waiting or nil
-  end
+  else ns.Count("returning", m.id, -count) end -- in the bags now
   local unit = n > 0 and cost / n
   local l = ns.Line(m.id)
   if l then

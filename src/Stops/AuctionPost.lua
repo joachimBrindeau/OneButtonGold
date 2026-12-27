@@ -33,7 +33,7 @@ local function post(line, loc, qty, unit)
     A.live = A.live or answer -- the next auction of these goods needs no new lookup
     A.Recount()
     -- Now, because the Auction House can close before our auctions are counted again.
-    ns.char.listed[id] = (ns.char.listed[id] or 0) + done
+    ns.Count("listed", id, done)
     -- By item, not by line: a new plan may have replaced the line meanwhile.
     local l = ns.Line(id)
     if l then ns.Planner.Posted(l, done) end

@@ -91,7 +91,7 @@ function M.Track(collected)
   -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
   local awaited = ns.char.mail
   if taken then
-    for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+    for id, n in pairs(seen) do ns.Count("mail", id, math.min(0, (purchases[id] or 0) - n)) end
   end
   for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
   seen = purchases

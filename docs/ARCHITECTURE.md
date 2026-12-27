@@ -103,7 +103,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited mail and bank, goods to post too. Not what is on sale, nor cancelled goods in the mail.
-- `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
+- `ns.Count(where, id, change)`: changes how many goods are in the `mail` (purchases), `listed` or `returning`. `ns.CountAtMost(where, id, most)` only lowers it.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor.
 - `ns.Lines()`: lines of the current plan, or an empty table.

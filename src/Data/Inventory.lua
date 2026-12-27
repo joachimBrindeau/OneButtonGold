@@ -119,11 +119,14 @@ function ns.ToWithdraw()
   return out
 end
 
--- Purchases on their way by mail: add when paid, subtract when collected or failed.
-function ns.Await(id, qty)
-  local n = mailed(id) + qty
-  ns.char.mail[id] = n > 0 and n or nil
+-- Goods that are not in the bags or the bank. where: "mail" for purchases on their way, "listed" for our auctions,
+-- "returning" for cancelled goods in the mail. Never below zero.
+function ns.Count(where, id, change)
+  local n = (ns.char[where][id] or 0) + change
+  ns.char[where][id] = n > 0 and n or nil
 end
+-- No more than this many are left there.
+function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - (ns.char[where][id] or 0))) end
 
 -- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end

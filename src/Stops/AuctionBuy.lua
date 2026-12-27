@@ -44,7 +44,7 @@ local function bought(id, qty, total, commodity)
     ns.Core.Began()
     ns.Log("bought", { id = id, qty = qty, copper = total and -total })
   end
-  ns.Await(id, qty)
+  ns.Count("mail", id, qty)
   ns.Refresh()
 end
 
@@ -103,7 +103,7 @@ ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
   if not purchase then return ns.Refresh() end
   -- When it may be about another purchase, keep waiting: that is better than buying twice.
   if purchase.confirmed and unanswered == 0 then
-    ns.Await(purchase.id, -purchase.qty)
+    ns.Count("mail", purchase.id, -purchase.qty)
     ns.Log("failed", { id = purchase.id, qty = purchase.qty })
   end
   purchase = nil
