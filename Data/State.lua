@@ -134,7 +134,7 @@ function ns.Log(kind, e)
   e.kind, e.at = kind, now
   log[#log + 1] = e
 end
--- All time, by product: how many sold, how many came back unsold, and the real profit.
+-- Since the start, by product: how many sold, how many came back unsold, and the real profit.
 function ns.Total(id, sold, unsold, profit)
   local totals = ns.char.totals
   local t = totals[id] or { sold = 0, unsold = 0, profit = 0 }

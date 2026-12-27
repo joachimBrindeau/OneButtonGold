@@ -24,9 +24,19 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
--- The first section of the log, closed until clicked: what was really earned, the money still in goods, and each product
--- we sold or tried to, the best first.
-local function totalRows()
+-- The plan on one line: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
+local function moneyText(plan)
+  if not plan or plan.spend <= 0 then return end
+  local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
+  local left = ns.Time.Left() -- also sets plan.time
+  return label("Spend") .. UI.Rounded(plan.spend) .. "   " .. label("Expect") .. UI.Signed(plan.profit, UI.Rounded)
+    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "")
+    .. (left > 0 and (plan.time or 0) > 0 and (" (%s/h)"):format(UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded)) or "")
+end
+
+-- The first section of the log, open until clicked: the plan, what was really earned, the money still in goods, and each
+-- product we sold or tried to, the best first.
+local function statusRows(money)
   local earned, tied, products = ns.Mail.Earned(), 0, {}
   for _, p in pairs(ns.char.posted) do tied = tied + p.cost end
   local before = earned or 0 -- earned before products were counted
@@ -35,9 +45,10 @@ local function totalRows()
     products[#products + 1] = { id = id, item = { total = t }, note = UI.Signed(t.profit, UI.Rounded),
       lead = t.sold + t.unsold > 0 and ("Sold %d of %d "):format(t.sold, t.sold + t.unsold) or "Cancelled ", text = ns.Name(id) }
   end
-  if not earned and tied == 0 and #products == 0 then return {} end
-  local rows = { { phase = "logTotal", text = "All time", active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) } }
+  if not (money or earned) and tied == 0 and #products == 0 then return {} end
+  local rows = { { phase = "logTotal", text = "Status", active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) } }
   if not UI.open.logTotal then return rows end
+  if money then rows[2] = { text = money, small = true } end
   if tied > 0 then rows[#rows + 1] = { lead = "", text = "Cost of goods in auctions or mail", note = UI.Rounded(tied) } end
   table.sort(products, function(a, b)
     local x, y = a.item.total.profit, b.item.total.profit
@@ -49,9 +60,9 @@ local function totalRows()
   return rows
 end
 
--- Under All time, newest first: one section for each day, open until clicked, with what that day earned.
-local function logRows()
-  local rows, day, earned = totalRows(), nil, nil
+-- Under Status, newest first: one section for each day, open until clicked, with what that day earned.
+local function logRows(money)
+  local rows, day, earned = statusRows(money), nil, nil
   for i = #ns.char.log, 1, -1 do
     local e = ns.char.log[i]
     local key = "log" .. ns.Day(e.at)
@@ -76,9 +87,11 @@ local function logRows()
 end
 
 function UI.DrawLog()
-  if not log:IsShown() or log.drawn == ns.logged then return end
-  log.drawn = ns.logged
-  local rows = logRows()
+  local money = moneyText(ns.char.plan) -- also while closed: the time of the whole plan is known only at its start
+  local state = ns.logged .. (money or "")
+  if not log:IsShown() or log.drawn == state then return end
+  log.drawn = state
+  local rows = logRows(money)
   log.empty:SetShown(#rows == 0)
   log.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 end

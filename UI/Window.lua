@@ -5,7 +5,7 @@ local UI = {}
 ns.UI = UI
 
 local frame, current
-UI.open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
+UI.open = { changes = true, logTotal = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
@@ -17,7 +17,7 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
 local ROW_HEIGHT = 22
-UI.WIDTH = 403 -- the smallest: the money line fits
+UI.WIDTH = 440 -- the smallest: the money line of the log fits
 
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
 function UI.Rounded(copper)
@@ -178,7 +178,7 @@ local function fill(row, d)
   local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
   local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
-  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
+  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or d.small and GameFontHighlightSmall or GameFontHighlight)
   row:SetText((d.lead or "") .. (icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or (d.id or d.lead) and 20 or 4, 0)
@@ -234,7 +234,7 @@ local function setupRows(todo)
       item = not p.read and p or nil,
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
-  rows[1] = { text = "Set up", note = ("%d of %d"):format(done, #todo), active = true, icon = "Interface\\Icons\\INV_Misc_Book_09" }
+  rows[1] = { text = "Set up to unlock planning", note = ("%d of %d"):format(done, #todo), active = true, icon = "Interface\\Icons\\INV_Misc_Book_09" }
   if not GetBindingKey("NEXTGOLD_NEXT") then
     rows[#rows + 1] = { text = "Optional: key for the next step", note = "Click to set", item = { setKey = true },
       icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
@@ -271,15 +271,6 @@ local function offerSpell(step)
   end
 end
 
--- The plan on one line: what it costs and should earn, and the time it still takes. What was really earned is in the log.
-local function moneyText(plan)
-  if not plan or plan.spend <= 0 then return "" end
-  local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
-  local left = ns.Time.Left()
-  return label("Spend") .. UI.Rounded(plan.spend) .. "   " .. label("Expect") .. UI.Signed(plan.profit, UI.Rounded)
-    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "")
-end
-
 -- The main button and the line above it. Cheap, for what changes often. Returns the step.
 function UI.ShowStep()
   if not frame or not frame:IsShown() then return end
@@ -308,7 +299,6 @@ function UI.Refresh()
   local done, all = C.Progress()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.amount:SetShown(not locked)
-  frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
   frame.rescan:SetShown(not locked and not scanning)
   local canScan = C.CanScan()
@@ -412,17 +402,12 @@ local function createFooter()
   frame.about = UI.Text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 46)
   frame.about:SetWordWrap(false)
-  frame.gain = UI.Text(frame, "GameFontHighlightSmallLeft", "TOPLEFT", 16, -34) -- the money
-  frame.gain:SetPoint("TOPRIGHT", -90, -34)
-  frame.gain:SetHeight(16)
-  frame.gain:SetWordWrap(false)
   frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -71, -34)
   frame.amount:SetNormalAtlas("questlog-icon-setting")
   frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
   explain(frame.amount, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
-      .. ((plan.time or 0) > 0 and "Expected for your time: " .. UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded) .. " an hour. " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
   end)

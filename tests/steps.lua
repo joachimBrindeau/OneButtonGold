@@ -1330,7 +1330,7 @@ end
 -- The red circle drops the plan, but never goods that are paid for.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldFrame:Show()
-  eq(NextGoldFrame.reset.shown, true, "with a plan") NextGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(NextGoldFrame.reset.shown, false, "nothing to drop") eq(NextGoldFrame.gain.text, "", "no sums") eq(text(), "Make a plan", "ready for another")
+  eq(NextGoldFrame.reset.shown, true, "with a plan") NextGoldFrame.reset.scripts.OnClick() eq(#C.Lines(), 0, "dropped") eq(NextGoldFrame.reset.shown, false, "nothing to drop") eq(text(), "Make a plan", "ready for another")
   NextGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(#C.Lines(), 0, "stays dropped with newer prices")
   C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
   -- Paid materials are of no use without their plan, so then a click asks first.
@@ -1647,17 +1647,17 @@ do
   eq(NextGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.fire("MAIL_CLOSED") G.tick()
 
   -- What the window shows, after a /reload.
-  C = G.login(true) local r = show() has(r[1], "All time | Earned +") has(r[2], "Today | Earned +") has(r[3], "Expired 10 Item5 | -20c") has(r[4], "Sold 70 Item5 | <green>+70000c") has(r[5], "Posted 100 Item5 | 1000c each") has(r[6], "Bought 100 Item5 | -5000c") has(r[7], "New plan for 5000c | Expect +")
+  C = G.login(true) local r = show() has(r[1], "Status | Earned +") has(r[2], "Spend 5000c   Expect +") has(r[3], "Cost of goods in auctions or mail | 1000c") has(r[4], "Sold 70 of 80 Item5 | +66500c") NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows() has(r[2], "Today | Earned +") has(r[3], "Expired 10 Item5 | -20c") has(r[4], "Sold 70 Item5 | <green>+70000c") has(r[5], "Posted 100 Item5 | 1000c each") has(r[6], "Bought 100 Item5 | -5000c") has(r[7], "New plan for 5000c | Expect +")
   local row = NextGoldLogFrame.list.rows[4].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit")
   local drawn = NextGoldLogFrame.list.rows G.ns.Refresh() eq(NextGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
-  -- Sections open and close. All time starts closed, and has the results of each product.
+  -- Sections open and close. Status starts open, and has the results of each product.
   local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
   local all = #r click(2) eq(#r, 2, "a day closes") has(r[2], "Today | Earned +") click(2) eq(#r, all, "and opens")
-  click(1) eq(#r, all + 2, "All time opens") has(r[2], "Cost of goods in auctions or mail | 1000c") has(r[3], "Sold 70 of 80 Item5 | +66500c")
-  row = NextGoldLogFrame.list.rows[3].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold")
+  click(1) eq(#r, all + 3, "Status opens") has(r[3], "Cost of goods in auctions or mail | 1000c") has(r[4], "Sold 70 of 80 Item5 | +66500c")
+  row = NextGoldLogFrame.list.rows[4].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold")
   G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
-  has(r[4], "Sold 0 of 2 Item4 | <red>-30c") has(r[5], "Earlier sales | +500c")
-  G.ns.Total(4, 0, -2, 0) click(1) click(1) has(r[4], "Cancelled Item4 | <red>-30c") click(1)
+  has(r[5], "Sold 0 of 2 Item4 | <red>-30c") has(r[6], "Earlier sales | +500c")
+  G.ns.Total(4, 0, -2, 0) click(1) click(1) has(r[5], "Cancelled Item4 | <red>-30c") click(1)
   G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[2], "Today | ") has(r[3], "Crafted 1 Item5") has(r[4], "Yesterday | Earned +")
   G.clock = G.clock + 13.5 * 24 * 3600 C = G.login(true) eq(#NextGoldCharDB.log, 1, "older than 14 days is gone") has(show()[2], "/") eq(NextGoldCharDB.totals[5].sold, 70, "but still counted")
 
@@ -1755,11 +1755,15 @@ end
 do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() eq(NextGoldFrame.title, "Next Gold", "no plan")
   C.SetBudget(500000) C.MakePlan() eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "nothing done yet")
+  -- The money line, in the log: its time gets less with each step, but what the plan earns an hour stays.
+  local function money() NextGoldLogFrame:Hide() NextGoldFrame.log.scripts.OnClick() return NextGoldLogFrame.list.rows[2].text end
+  local plan, UI = NextGoldCharDB.plan, G.ns.UI eq(plan.time > 0, true, "timed while the log was closed")
+  local rate = "s (" .. UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded) .. "/h)" has(money(), "Time " .. plan.time .. rate)
   local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
   eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
-  line().left = 31 G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
+  line().left = 31 has(money(), "Time " .. G.ns.Time.Left() .. rate) eq(G.ns.Time.Left() < plan.time, true, "less left") G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
   line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "not before it is posted")
-  line().toPost = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 1 of 1 done", "posted")
+  line().toPost = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 1 of 1 done", "posted") eq(money():find("Time", 1, true), nil, "no time left")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold", "what a check took off does not count") G.cast = 0
 end
 do

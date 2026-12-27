@@ -65,7 +65,7 @@ end
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
--- Adds to Earned, and to what the log shows of this product under All time. profit: nil when unknown.
+-- Adds to Earned, and to what the log shows of this product under Status. profit: nil when unknown.
 local function tally(id, sold, unsold, profit)
   if profit then ns.char.earned = (ns.char.earned or 0) + profit end
   if id then ns.Total(id, sold, unsold, profit) end
