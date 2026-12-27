@@ -76,8 +76,8 @@ local function directions()
   end
   for _, line in ipairs(ns.Lines()) do if line.kind == "vendor" then want(shops, line.output, line.left, line.unitCost) end end
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
-  -- When trips do not count, any room is filled.
-  local makeRoom = shops[1] and C.Mode().trip > 0 and post(true)
+  -- Who only resells fills any room.
+  local makeRoom = shops[1] and not C.Mode().resell and post(true)
   for _ = 1, #shops do
     local shop = ns.TakeNearest(shops)
     if not makeRoom or shop.fit == shop.qty or shop.fit >= (C_Item.GetItemMaxStackSizeByID(shop.id) or 1) then return buy(shop.id, shop.fit) end
