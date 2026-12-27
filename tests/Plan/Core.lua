@@ -176,6 +176,22 @@ do -- what we paid for materials that are used up does not make the next ones de
   OneButtonGoldCharDB.paid[1], G.bag[1] = 150, 10 C.MakePlan() eq(find(3).unitCost > 250, true, "some left: what they cost")
 end
 
+do -- gold at work, before the game has loaded a name
+  local name = C_Item.GetItemNameByID
+  S.bought() OneButtonGoldCharDB.listed[5] = 10 C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
+  eq(G.ns.AtWork(), 5500, "auctions count at what we paid while their name still loads") C_Item.GetItemNameByID = name
+end
+
+do -- a finished product says nothing about what its materials may cost for another
+  local function product(left, price)
+    return { kind = "craft", output = price, left = left, yield = 1, unitCost = 100, price = price, inputs = { { id = 1, qty = 1, unit = 100, source = "ah" } } }
+  end
+  local function limit(...) return G.ns.Planner.Shortages({ ... }, function() return 0 end)[1].limit end
+  local most = G.ns.Planner.MAX_SLIPPAGE G.ns.Planner.MAX_SLIPPAGE = 2 -- the real one
+  eq(limit(product(0, 120), product(1, 1000)), 200, "the limit of the one still to make")
+  G.ns.Planner.MAX_SLIPPAGE = most
+end
+
 do -- goods we have are no free stock for buying more of the same
   local core = S.bought() core.Skip(S.line(), true) core.Never("v5") G.bag[5] = 60 core.MakePlan()
   local l = S.find(5) eq(l.left, 40, "allowed again: 40 more") eq(l.spend, 2000, "all of them to pay")

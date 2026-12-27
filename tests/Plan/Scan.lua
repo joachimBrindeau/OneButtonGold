@@ -121,7 +121,7 @@ end
 -- A scan stops our own searches, which would spoil it, but not a purchase that waits for the player.
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.scanner(false)
-  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking") C.Scan() eq(text(), "Reading prices for your next plan (0%)...", "not checking") eq(C.NextStep().run, nil, "waits")
+  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking Item3 (1 of 2)") C.Scan() eq(text(), "Reading prices for your next plan (0%)...", "not checking") eq(C.NextStep().run, nil, "waits")
   G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(S.said("could not check"), false, "a long scan skips no check") eq(S.said("in 60 seconds"), true, "says how long it took")
 end
 
