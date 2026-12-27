@@ -32,7 +32,7 @@ function G.load(ns, wanted)
   assert(found, "nothing to load from NextGold.toc")
   return ns
 end
-function G.window(f) return f:find("^UI/") ~= nil end
+function G.window(f) return f:find("^src/UI/") ~= nil end
 function G.only(name) return function(f) return f == name end end
 
 ---------------------------------------------------------------- frames

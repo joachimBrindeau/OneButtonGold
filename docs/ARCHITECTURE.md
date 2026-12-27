@@ -7,10 +7,10 @@ listed here stays `local` to its file. `NextGold.toc` has the order in which fil
 
 | Folder | What is in it |
 |---|---|
-| `Data/` | What we know: shared state and events, prices and recipes, times, places |
-| `Plan/` | What to do: the planner, the plan, the way there, the next step |
-| `Stops/` | What happens at each stop: vendor, Auction House, profession, mailbox |
-| `UI/` | What the player sees: the main window and the log |
+| `src/Data/` | What we know: shared state and events, prices and recipes, times, places |
+| `src/Plan/` | What to do: the planner, the plan, the way there, the next step |
+| `src/Stops/` | What happens at each stop: vendor, Auction House, profession, mailbox |
+| `src/UI/` | What the player sees: the main window and the log |
 | `tests/` | The simulated game and its tests, and the limit of lines |
 
 Three modules are spread over several files, which share one table. To change something, open the file of that job:

@@ -6,7 +6,7 @@ local eq, has = G.eq, G.has
 
 ---------------------------------------------------------------- planner
 G.new()
-local P = G.load({}, G.only("Plan/Planner.lua")).Planner
+local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
 eq(P.Target(5000, 0, 0, math.huge), 100, "2% of listings") eq(P.Target(5000, 0, 0, math.huge, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 200, 0.05), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, math.huge, 0.05), 25, "expired goods lower that too")
 local most = P.MAX_LISTED P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
 eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
