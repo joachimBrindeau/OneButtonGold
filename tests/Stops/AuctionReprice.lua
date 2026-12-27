@@ -86,7 +86,8 @@ do -- every cancel of our goods counts, whoever asked for it
     eq(OneButtonGoldCharDB.listed[5], 200, "both on sale")
     C_AuctionHouse.CancelAuction(70)
   end
-  pair() table.remove(G.owned, 1) G.ns.Auction.Recount() G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  pair() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid is unrelated to the pending cancel
+  table.remove(G.owned, 1) G.ns.Auction.Recount() G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
   eq(OneButtonGoldCharDB.listed[5], 100, "counted again before the answer")
   G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.listed[5], 100, "the other one is still on sale") eq(returning(5), 100, "one comes back")
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
