@@ -35,6 +35,7 @@ local function buy(slot, id, want, unit, resale)
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
+    ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net
     if stack.due <= 0 then buying = nil end
     if resale then
@@ -59,26 +60,26 @@ local function buy(slot, id, want, unit, resale)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
 
--- Why we cannot buy it here: a note for the list, and a text for the chat. Nil when we can.
+-- Why we cannot buy it here. Nil when we can.
 local function obstacle(id)
-  if ns.char.refused[id] then return "Not for you yet", " cannot be bought by this character yet" end
-  if ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") then return "Sold out", " is sold out here" end
+  if ns.char.refused[id] then return "Not sold to you" end
+  if ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") then return "Sold out" end
 end
 
 -- What we cannot buy here leaves the plan, or the next step would lead here for ever.
 local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
-    local note, why = obstacle(l.output)
-    if note and l.kind == "vendor" and l.left > 0 then
+    local why = obstacle(l.output)
+    if why and l.kind == "vendor" and l.left > 0 then
       ns.Planner.Cut(l, 0)
-      ns.Changed(l.output, note, why .. ", so I took it off the plan.")
+      ns.Changed(l.output, why)
     end
   end
   for _, s in ipairs(ns.Shortages()) do
-    local note, why = obstacle(s.id)
-    if note and s.source == "vendor" and not s.tool then
+    local why = obstacle(s.id)
+    if why and s.source == "vendor" and not s.tool then
       ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
-      ns.Changed(s.id, note, why .. ", so I shrank the plan.")
+      ns.Changed(s.id, why)
     end
   end
 end

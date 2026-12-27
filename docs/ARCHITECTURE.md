@@ -18,6 +18,9 @@ A module may read another module's table only inside functions, never while load
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
+- `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
+  The same thing again on the same day adds to the newest entry. Trimmed to 14 days at login. `ns.logged` tells `UI.lua` to redraw.
+- `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold.
@@ -56,10 +59,11 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
+  They count when they leave the open mailbox, whoever takes them, in `countMails()`.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
-  - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { qty, cost } }`. Other goods
+  - `ns.Mail.Posted(id, qty, unitCost)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost } }`. Other goods
     never count.
 
 ## Core.lua: `ns.Core`, the plan and the next step

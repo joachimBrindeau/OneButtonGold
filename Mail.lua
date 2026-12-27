@@ -70,34 +70,75 @@ local function earn(copper) ns.char.earned = (ns.char.earned or 0) + copper end
 function M.Posted(id, qty, unitCost)
   local name = ns.Name(id)
   local p = ns.char.posted[name] or { qty = 0, cost = 0 }
-  ns.char.posted[name] = { qty = p.qty + qty, cost = p.cost + qty * unitCost }
+  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost }
 end
 
--- Goods that sold or came back: how many of them we posted, and what those cost.
+-- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
 local function settle(name, qty)
   local p = ns.char.posted[name]
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { qty = p.qty - n, cost = p.cost - cost } or nil
-  return n, cost
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost } or nil
+  return n, cost, p.id
 end
 
-local function applyMail(m)
-  if m.kind == "buyer" or not m.item then return end -- track() counts purchases
-  if m.kind == "seller" then
-    if m.unit then -- without a count on the mail, the cost is unknown too
-      local n, cost = settle(m.item, m.count)
+local function sold(m)
+  local p = ns.char.posted[m.item]
+  if m.unit then
+    local n, cost, id = settle(m.item, m.count)
+    if n > 0 then
       -- The money includes the deposit we paid when posting.
-      if n > 0 then earn((m.cash - m.deposit) * n / m.count - cost) end
+      local part = n / m.count
+      local profit = (m.cash - m.deposit) * part - cost
+      earn(profit)
+      ns.Log("sold", { id = id, name = m.item, qty = n, copper = m.cash * part, profit = profit })
     end
-    return ns.Sources.AddSales(m.item, m.count, 0, m.unit)
+  elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too
+  ns.Sources.AddSales(m.item, m.count, 0, m.unit)
+end
+
+local function cameBack(m, count)
+  local n, deposit = settle(m.item, count), ns.db.deposit[m.id]
+  if n > 0 then
+    local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
+    if lost then earn(lost) end
+    ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
-  local n, deposit = settle(m.item, m.count), ns.db.deposit[m.id]
-  if n > 0 and deposit then earn(-n * deposit) end -- the goods keep their value, the deposit is gone
-  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, m.count) end -- a cancel says nothing about demand
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local l = ns.Line(m.id)
-  if l then l.toPost, l.held = l.toPost + m.count, nil end
+  if l then l.toPost, l.held = l.toPost + count, nil end
+end
+
+-- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
+-- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
+-- leave one attachment at a time.
+local mails, mailsShown = {}, 0
+local function keyOf(m)
+  if m.kind == "buyer" or not m.item then return end -- track() counts purchases
+  return hasGoods(m) and m.kind .. m.id or table.concat({ m.item, m.cash, m.count }, ":")
+end
+-- only: just the mails with this key.
+local function countMails(only)
+  local now, before = {}, mails
+  for i = 1, GetInboxNumItems() do
+    local m = readMail(i)
+    local key = m and keyOf(m)
+    if key then
+      local n = now[key] and now[key].n or 0
+      now[key] = { mail = m, n = n + (hasGoods(m) and m.count or 1) }
+    end
+  end
+  local shown, total = GetInboxNumItems()
+  -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
+  local taken = not (total and total > shown) or shown < mailsShown
+  mails, mailsShown = now, shown
+  for key, o in pairs(before) do
+    local gone = o.n - (now[key] and now[key].n or 0)
+    if taken and gone > 0 and (not only or key == only) then
+      if hasGoods(o.mail) then cameBack(o.mail, gone) else for _ = 1, gone do sold(o.mail) end end
+    end
+  end
 end
 
 -- char.coming: something was bought, and the game has not told about new mail since. Saved, or a /reload right after
@@ -114,6 +155,7 @@ end
 local seen = {} -- how many of each item the inbox had when we last looked
 local function track()
   if not ns.at.mail then return end
+  countMails()
   local awaited, now, unread = ns.char.mail, {}, false
   for i = 1, GetInboxNumItems() do
     local m = readMail(i)
@@ -167,7 +209,8 @@ function M.Collect()
     if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
     t:Cancel()
     if taken then
-      applyMail(mail)
+      local key = not ns.at.mail and keyOf(mail) -- we left just then: only what we took ourselves is sure
+      if key then countMails(key) end
       return M.Collect()
     end
     if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
@@ -190,7 +233,7 @@ function M.TooBig()
 end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
-ns.On("MAIL_SHOW", function() arrived, seen = true, {} ns.Watch(nil) ns.Opened("mail", MailFrame) end)
+ns.On("MAIL_SHOW", function() arrived, seen, mails, mailsShown = true, {}, {}, 0 ns.Watch(nil) ns.Opened("mail", MailFrame) end)
 ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
   track()

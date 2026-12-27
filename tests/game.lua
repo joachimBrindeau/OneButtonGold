@@ -40,7 +40,7 @@ function G.only(name) return function(f) return f == name end end
 local M = {}
 G.Widget = M
 for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
-  "SetTitle",
+  "SetTitle", "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHitRectInsets", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
@@ -52,7 +52,10 @@ function M:GetAttribute(k) return self.attributes and self.attributes[k] end
 function M:SetAllPoints(f) self.over = f end
 function M:ClearAllPoints() self.over, self.restored = nil, nil end
 function M:GetNumPoints() return self.restored and 1 or 0 end
-function M:SetPoint() assert(not self.restored, "SetPoint would result in anchor family connection") end
+function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
+function M:GetRight() return self.right or 500 end
+function M:GetWidth() return self.w or 380 end
+function M:SetPoint(point) self.point = point assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h) self.w, self.h = w, h end
@@ -67,7 +70,8 @@ M.CreateTexture = M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end
 function M:GetFontString() return self.text and G.frame() end -- a button has no label before its first text
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
-  G.rows = p
+  self.rows = p
+  if not NextGoldLogFrame or NextGoldLogFrame.list ~= self then G.rows = p end
   for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
 end
 
@@ -75,13 +79,17 @@ local function frames()
   G.rows, G.menu, G.made = {}, {}, {}
   CreateFrame = function(_, name)
     local f = G.frame()
-    f.Inset = G.frame()
+    f.Inset, f.TopTileStreaks = G.frame(), G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name] = f end
     f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
-  NextGoldFrame, NextGoldCastButton = nil, nil
+  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
+  HONOR_TODAY, HONOR_YESTERDAY = "Today", "Yesterday"
+  FormatShortDate = function(day, month) return month .. "/" .. day end
+  GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
+  GREEN_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<green>" .. t .. "</green>" end }
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key end
@@ -92,6 +100,7 @@ local function frames()
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
+  UIParent.right = 2000
   G.search, G.list, G.held, G.charges = nil, nil, nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end, GetText = function() return G.search end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
@@ -219,6 +228,7 @@ local function world()
 
   print = function(t) G.said[#G.said + 1] = t end
   time = function() return G.clock end
+  date = os.date
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   GetMoney = function() return G.gold end
   GetMoneyString = function(c) return c .. "c" end

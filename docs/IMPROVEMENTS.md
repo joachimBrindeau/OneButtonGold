@@ -84,6 +84,8 @@ Built and tested in simulation only.
 | 141 | All money on one line at the top: Spend, Expect, Earned. Earned is the real profit of your sales so far. The age of the prices moved down, above the main button | Earned at the top, the plan at the bottom | done, changes 119, please check |
 | 142 | Bulk goods are posted in several auctions instead of one large one: as large as what other sellers usually list (the median), at least one full stack. The button says "Post 20 of 182", one click per auction, one price lookup for all. Your history: 75 of 83 bulk sales were paid as the whole auction, so a large one seems to pay only once all of it is sold | One auction of 182 | done, please check |
 | 143 | Goods a vendor shows but does not let this character buy, such as Jagged Arrow (level 40) at level 39, leave the plan with the reason, and stay out of new plans until you gain a level and see them at a vendor again | "Buy 3800 Jagged Arrow from Asoran" while talking to Asoran | done, please check |
+| 144 | A log window, opened by the log icon left of the reset icon: what was planned, bought, made, posted and sold, what came back, and what left the plan or is on hold and why. Newest first, by day, with what each day earned. Looks like Blizzard's Transfer Log, keeps 14 days per character | Messages that scroll away in the chat | done, please check |
+| 145 | Sales and expired auctions also count when you or another addon collect them at the mailbox, in Earned and in the log | Only mail Next Gold collected | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

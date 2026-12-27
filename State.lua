@@ -102,12 +102,37 @@ function ns.Shortages(have)
   end
   return out
 end
--- Something a check changed in the plan: in the list of the window, and in the chat.
-function ns.Changed(id, note, text)
+-- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
+-- changed, held or skipped. e: { id or name, qty, copper (negative: spent), unit (price for one), profit, gain, why }.
+-- The same thing again, on the same day, adds to the newest entry.
+local LOG_DAYS = 14
+ns.logged = 0 -- goes up when the log must be drawn again
+function ns.Day(at) return date("%Y%m%d", at) end
+function ns.Log(kind, e)
+  local log, now = ns.char.log, time()
+  local last = log[#log]
+  ns.logged = ns.logged + 1
+  if last and (e.qty or e.why) and last.kind == kind and last.id == e.id and last.name == e.name and last.unit == e.unit
+    and last.why == e.why and ns.Day(last.at) == ns.Day(now) then
+    for _, k in ipairs({ "qty", "copper", "profit" }) do last[k] = e[k] and (last[k] or 0) + e[k] or last[k] end
+    last.at = now
+    return
+  end
+  e.kind, e.at = kind, now
+  log[#log + 1] = e
+end
+local function trimLog()
+  local kept, oldest = {}, time() - LOG_DAYS * 24 * 3600
+  for _, e in ipairs(ns.char.log) do if e.at >= oldest then kept[#kept + 1] = e end end
+  ns.char.log = kept
+end
+
+-- Something a check changed in the plan: in the list of the window, and in the log.
+function ns.Changed(id, why)
   local plan = ns.char.plan
   plan.changes = plan.changes or {}
-  table.insert(plan.changes, { id = id, qty = 0, why = note })
-  ns.Say(ns.Name(id) .. text)
+  table.insert(plan.changes, { id = id, qty = 0, why = why })
+  ns.Log("changed", { id = id, why = why })
 end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)
@@ -155,12 +180,13 @@ ns.On("PLAYER_LOGIN", function()
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet. char.refused: goods vendors do not let this character buy.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused" }) do char[k] = char[k] or {} end
+  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "refused", "log" }) do char[k] = char[k] or {} end
   for _, l in ipairs(char.plan and char.plan.lines or {}) do -- saved before lines had their own cost
     local counts = l.profit > 0
     l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0
   end
   ns.db, ns.char = db, char
+  trimLog()
   if ns.UI then ns.UI.Create() end
 end)
 
@@ -171,6 +197,7 @@ local arriving
 ns.On("ITEM_DATA_LOAD_RESULT", function(id)
   if not names[id] then return end
   names[id] = false
+  ns.logged = ns.logged + 1
   if not arriving then arriving = true C_Timer.After(0, function() arriving = nil ns.Refresh() end) end
 end)
 

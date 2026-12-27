@@ -164,6 +164,7 @@ function C.MakePlan()
     if env.have(id) + ns.Bank(id) + (ns.char.mail[id] or 0) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
+  if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
   for _, old in ipairs(kept) do

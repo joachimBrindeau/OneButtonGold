@@ -201,7 +201,7 @@ local function hasTools(recipe)
     if not tool.id then
       if not tool.busy and not told[tool.name] then
         told[tool.name] = true
-        ns.Say(("I leave out recipes that need %s: you have none, and I know no vendor for it."):format(tool.name))
+        ns.Log("skipped", { name = tool.name, why = "No vendor known" })
       end
       return false
     end

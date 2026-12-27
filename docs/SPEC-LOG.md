@@ -1,6 +1,6 @@
 # Spec: the log window
 
-Status: ready to build.
+Status: approved and built on 27 December 2026, items 144 and 145. Tested in the simulated game only.
 
 ## Problem Statement
 
@@ -60,26 +60,18 @@ per thing that really happened, newest first: the time, what happened, and the m
 - A sale mail gives the item name, not its ID.
 - The game's clock formatter follows the player's 12 or 24 hour setting, and the client has a short date formatter.
 
-### Proposed defaults, not yet approved
-- **One function to record.** The state module gets one function that adds an entry. The places above call it once the fact is
-  confirmed, never when a button is clicked.
-- **Entry shape:** time, kind, item ID or name, quantity, copper (negative when spent), and a reason where there is one.
-  Text is made when shown, not stored. Kinds: planned, bought, failed, crafted, posted, sold, expired, cancelled, changed, held.
-- **Storage:** a list in the character's saved variables.
-- **Merging:** the same kind and item as the newest entry, on the same day, adds to it. Posts merge only at the same price.
-- **Auction House purchases:** the confirmed purchase keeps its quoted total. The entry is added at confirmation, because the
-  answer can be lost when the Auction House closes. A failure adds its own row.
-- **Bought by hand:** purchases of plan materials made in another window are logged too. Without a known total, no amount.
-- **Sales** show the money received. The item ID is added when the plan or the vendor goods know that name, else name only.
-- **How long:** 14 days, the time after which the addon already halves the weight of old sales. Trimmed at login.
-- **Window:** same Blizzard frame template, list and scroll bar as the main window, as its child, attached to its right side
-  and as high. Not movable or resizable by itself. If there is no room on the right, it goes on the left.
-- **Rows:** the existing row code, with the time first and the money at the right. Money spent is plain, money received green.
-  Days are plain header rows that cannot expand.
-- **Icon:** the game's note icon, already used in the main list, at the size of the reset icon and left of it. It keeps its
-  place when the reset icon is hidden. The money line gets that much shorter.
-- **Chat** messages stay as they are.
-- "Changed since planning" stays in the main window: it explains the current plan.
+### Agreed in the interview
+- **Rows:** real events and decisions about Next Gold's own goods only. Not logged: clicks, price checks, skipped items,
+  dropped plans. Repeats add up in one row until something else happens. Posts at another price stay separate.
+- **Sales** show the money received, the tooltip shows the profit. Each day's header shows what that day earned.
+- **Mail** collected by hand or by another addon counts too, in the log and in Earned, when it leaves the open mailbox.
+- **Chat** keeps only what needs the player right away or answers a click. The rest goes to the log.
+- **Purchases** are logged when confirmed. One that fails gets its own row. By hand too, without an amount when unknown.
+- **Window:** a child of the main one, at its right and as high, or at its left when the screen ends there. It moves and
+  closes with it, and always starts closed. A row shows the item tooltip and can be linked in chat, nothing more.
+- **How long:** 14 days per character, trimmed at login, no clear button.
+- **Look:** the art of Blizzard's Transfer Log: its button, its background and its centered message when empty. Day names,
+  short dates and the 12 or 24 hour clock come from the game.
 
 ## Testing Decisions
 
@@ -106,5 +98,3 @@ per thing that really happened, newest first: the time, what happened, and the m
 - The main window once stayed empty because a refused `SetPoint` stopped its setup. The log must be created after the main
   window is complete, and only ever attached to it, never the other way round.
 - No open work by others: the working tree was clean when this was written.
-- Open question elsewhere: whether the game's "not purchasable" mark really stops a purchase, as for Jagged Arrow. It decides
-  the wording of one reason in the log, not its design.

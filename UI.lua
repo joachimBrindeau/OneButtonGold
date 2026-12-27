@@ -5,6 +5,7 @@ local UI = {}
 ns.UI = UI
 
 local frame, current
+local log -- the log window, attached to the main one
 local open = { changes = true } -- only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
@@ -14,6 +15,14 @@ local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
+local WIDTH = 380 -- the smallest: the money line fits
+local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could not buy", crafted = "Crafted", posted = "Posted",
+  sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
+  skipped = "Left out recipes that need" }
+
+local function signed(copper, money)
+  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
+end
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
@@ -54,6 +63,12 @@ local function tooltip(row)
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
+  end
+  local e = item.logged
+  if e and (e.profit or e.unit) then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    if e.unit then addValue("Price of one", ns.Money(e.unit)) end
+    if e.profit then addValue("Profit", signed(e.profit, ns.Money)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
@@ -125,13 +140,13 @@ local function fill(row, d)
   local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
-  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  row:SetText((d.lead or "") .. (icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and 20 or 4, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and not d.lead and 20 or 4, 0)
   row.note:SetText(d.note or "")
-  row.bar:SetShown(d.phase ~= nil)
+  row.bar:SetShown(d.phase ~= nil or d.day ~= nil)
   row.sign:SetShown(d.phase ~= nil)
-  row:EnableMouse(not d.done) -- nothing left to open
+  row:EnableMouse(not d.done and not d.day) -- nothing to open
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
@@ -187,10 +202,6 @@ local function ageText(age)
   return color .. "Prices: " .. SecondsToTime(math.max(60, age), true, false, 1) .. " ago|r"
 end
 
-local function signed(copper, money)
-  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
-end
-
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 local function offerSpell(step)
@@ -227,6 +238,52 @@ local function moneyText(plan, earned)
   return table.concat(parts, "   ")
 end
 
+-- What an entry of the log says at the right: money, or why.
+local function outcome(e)
+  if e.kind == "planned" then return "Expect " .. signed(e.gain, rounded) end
+  if e.kind == "failed" then return "Purchase failed" end
+  if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
+  if e.why or not e.copper then return e.why end
+  return e.copper < 0 and "-" .. ns.Money(-e.copper) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. ns.Money(e.copper))
+end
+
+local function dayName(at)
+  local day, now = ns.Day(at), time()
+  if day == ns.Day(now) then return HONOR_TODAY end
+  if day == ns.Day(now - 24 * 3600) then return HONOR_YESTERDAY end
+  local d = date("*t", at)
+  return FormatShortDate(d.day, d.month)
+end
+
+-- Newest first, under one header for each day with what that day earned.
+local function logRows()
+  local rows, day, earned = {}, nil, nil
+  for i = #ns.char.log, 1, -1 do
+    local e = ns.char.log[i]
+    if not day or day.day ~= ns.Day(e.at) then
+      day, earned = { day = ns.Day(e.at), text = dayName(e.at), active = true }, nil
+      rows[#rows + 1] = day
+    end
+    if e.profit then
+      earned = (earned or 0) + e.profit
+      day.note = "Earned " .. signed(earned, rounded)
+    end
+    local t = date("*t", e.at)
+    rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e),
+      lead = ("|cff999999%s|r  %s %s"):format(GameTime_GetFormattedTime(t.hour, t.min, true), HAPPENED[e.kind], e.qty and ("%d "):format(e.qty) or ""),
+      text = e.kind == "planned" and rounded(-e.copper) or e.id and ns.Name(e.id) or e.name }
+  end
+  return rows
+end
+
+local function drawLog()
+  if not log:IsShown() or log.drawn == ns.logged then return end
+  log.drawn = ns.logged
+  local rows = logRows()
+  log.empty:SetShown(#rows == 0)
+  log.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+end
+
 -- The main button and the line above it. Cheap, for what changes often. Returns the step.
 function UI.ShowStep()
   if not frame or not frame:IsShown() then return end
@@ -260,10 +317,11 @@ function UI.Refresh()
   local canScan = C.CanScan()
   frame.rescan:SetEnabled(canScan)
   frame.rescan:SetAlpha(canScan and 1 or 0.4)
+  drawLog()
 end
 
-local function text(font, ...)
-  local s = frame:CreateFontString(nil, "ARTWORK", font)
+local function text(owner, font, ...)
+  local s = owner:CreateFontString(nil, "ARTWORK", font)
   s:SetPoint(...)
   return s
 end
@@ -271,7 +329,7 @@ end
 local function createWindow()
   frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate,ClickToDragTemplate")
   frame:Hide()
-  local size = ns.db.size or { 338, 344 }
+  local size = ns.db.size or { WIDTH, 344 }
   frame:SetSize(size[1], size[2])
   frame:SetResizable(true)
   frame:SetFrameStrata("HIGH")
@@ -282,22 +340,23 @@ local function createWindow()
   frame.Inset:SetPoint("BOTTOMRIGHT", -6, 82)
   frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
   frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
-  frame.grip:Init(frame, 338, 240) -- the smallest size
-  frame.grip:SetOnResizeStoppedCallback(function() ns.db.size = { frame:GetSize() } end)
+  frame.grip:Init(frame, WIDTH, 240) -- the smallest size
+  frame.grip:SetOnResizeStoppedCallback(function() ns.db.size = { frame:GetSize() } UI.PlaceLog() end)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
-local function createList()
-  frame.list = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-  frame.list:SetPoint("TOPLEFT", frame.Inset, 6, -5)
-  frame.list:SetPoint("BOTTOMRIGHT", frame.Inset, -22, 5)
-  local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", frame.list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", frame.list, "BOTTOMRIGHT", 6, 0)
+local function createList(owner)
+  local list = CreateFrame("Frame", nil, owner, "WowScrollBoxList")
+  owner.list = list
+  list:SetPoint("TOPLEFT", owner.Inset, 6, -5)
+  list:SetPoint("BOTTOMRIGHT", owner.Inset, -22, 5)
+  local bar = CreateFrame("EventFrame", nil, owner, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
+  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(22)
   view:SetElementInitializer("Button", fill)
-  ScrollUtil.InitScrollBoxListWithScrollBar(frame.list, bar, view)
+  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
 end
 
 local function secureButton(name, template)
@@ -340,19 +399,21 @@ local function iconButton(texture, run, ...)
   local button = CreateFrame("Button", nil, frame)
   button:SetSize(16, 16)
   button:SetPoint(...)
-  button:SetNormalTexture(texture)
-  button:SetHighlightTexture(texture, "ADD")
+  if texture then
+    button:SetNormalTexture(texture)
+    button:SetHighlightTexture(texture, "ADD")
+  end
   button:SetScript("OnClick", run)
   return button
 end
 
 local function createFooter()
-  frame.about = text("GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
+  frame.about = text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
   frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the money. A click makes another plan
   frame.gain:SetPoint("TOPLEFT", 16, -34)
-  frame.gain:SetPoint("TOPRIGHT", -34, -34)
+  frame.gain:SetPoint("TOPRIGHT", -52, -34)
   frame.gain:SetHeight(16)
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
@@ -371,13 +432,18 @@ local function createFooter()
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
+  frame.log = iconButton(nil, function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
+  frame.log:SetNormalAtlas("transfer-log-button-up") -- as Blizzard's own Transfer Log
+  frame.log:SetPushedAtlas("transfer-log-button-down")
+  frame.log:SetHighlightAtlas("transfer-log-button-up", "ADD")
+  explain(frame.log, "Log", function() return "Click to see what was bought, made, posted and sold" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 46)
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
   end)
-  frame.age = text("GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
+  frame.age = text(frame, "GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
@@ -388,13 +454,50 @@ local function createFooter()
   explain(cast, "Next step", keyHint)
 end
 
+-- At the right of the main window and as high, or at its left when the screen ends there.
+function UI.PlaceLog()
+  if not log:IsShown() then return end
+  local fits = (frame:GetRight() or 0) + log:GetWidth() <= UIParent:GetRight()
+  local side, other, gap = fits and "LEFT" or "RIGHT", fits and "RIGHT" or "LEFT", fits and 4 or -4
+  log:ClearAllPoints()
+  log:SetPoint("TOP" .. side, frame, "TOP" .. other, gap, 0)
+  log:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. other, gap, 0)
+end
+
+-- Looks like Blizzard's Transfer Log, in the currency tab.
+local function createLog()
+  log = CreateFrame("Frame", "NextGoldLogFrame", frame, "ButtonFrameTemplate")
+  log:Hide()
+  log:SetWidth(WIDTH)
+  log:EnableMouse(true)
+  log:SetTitle("Log")
+  ButtonFrameTemplate_HidePortrait(log)
+  log.TopTileStreaks:Hide()
+  log.Inset:ClearAllPoints()
+  log.Inset:SetPoint("TOPLEFT", 11, -28)
+  log.Inset:SetPoint("BOTTOMRIGHT", -6, 10)
+  local background = log:CreateTexture(nil, "BACKGROUND")
+  background:SetAtlas("transfer-log-background")
+  background:SetAllPoints(log.Inset)
+  log.empty = text(log, "GameFontNormalMed2", "CENTER")
+  log.empty:SetText("Nothing happened yet")
+  createList(log)
+  log:SetScript("OnShow", function()
+    log.drawn = nil -- the day may have changed
+    UI.PlaceLog()
+    drawLog()
+  end)
+  frame:HookScript("OnDragStop", UI.PlaceLog)
+end
+
 function UI.Create()
   createWindow()
-  createList()
+  createList(frame)
   createFooter()
   createHover()
+  createLog()
   frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() end)
-  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) offerSpell() leaveRow() end)
+  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) log:Hide() offerSpell() leaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if frame:GetNumPoints() == 0 then frame:SetPoint("CENTER") end
@@ -417,6 +520,7 @@ function UI.Dock(host)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 8, 0)
     frame.host = host
+    UI.PlaceLog()
   end
   UI.Refresh()
 end

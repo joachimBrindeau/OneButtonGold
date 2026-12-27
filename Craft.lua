@@ -28,8 +28,8 @@ function M.Step()
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
       if ns.Sources.Cooldown(line.recipe) > 0 then
-        ns.Say(ns.Name(line.output) .. " is on cooldown, so I left it out.")
         ns.Planner.Cut(line, 0)
+        ns.Changed(line.output, "On cooldown")
       else
         local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
         return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),
@@ -111,6 +111,7 @@ local function made(l)
   for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
   l.unitCost = math.max(l.unitCost, cost / l.yield)
   ns.Pay(l.output, l.unitCost)
+  ns.Log("crafted", { id = l.output, qty = l.yield })
   cooling = l.recipe
   -- Parts are not posted. P.Parts counts them from the bags.
   if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end

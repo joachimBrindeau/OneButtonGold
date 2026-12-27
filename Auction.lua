@@ -94,6 +94,7 @@ local function post(line, loc, qty, unit)
     local l = ns.Line(id)
     if l then l.toPost = math.max(0, l.toPost + change) end
     ns.Mail.Posted(id, -change, cost)
+    ns.Log("posted", { id = id, qty = -change, unit = unit })
   end)
   local deposit -- asked after posting, so it can never stop a post
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
@@ -162,8 +163,7 @@ local function postStep()
           from .. (". You earn %s each"):format(ns.Money(margin)))
       end
       line.held = true
-      ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
-        ns.Money(low), ns.Money(-margin)))
+      ns.Log("held", { id = id, why = ("Would lose %s each"):format(ns.Money(-margin)) })
     end
   end
 end
@@ -192,7 +192,7 @@ local function shortage(id)
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
-local asked -- what the newest quote is for
+local asked -- what the newest quote is for: { id, qty }, then its total
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
   unanswered, asked = unanswered + 1, { id = id, qty = qty }
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
@@ -202,7 +202,11 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   ns.Mail.Bought()
-  if shortage(id) then ns.char.plan.bought = true end -- by hand too
+  if shortage(id) then -- by hand too
+    ns.char.plan.bought = true
+    local total = asked and asked.id == id and asked.qty == qty and asked.total
+    ns.Log("bought", { id = id, qty = qty, copper = total and -total or nil })
+  end
   ns.Await(id, qty) -- now, because the answer can be lost when the Auction House closes
   ns.Refresh()
 end)
@@ -224,14 +228,14 @@ end
 
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
-  local note, why = "Too expensive", " is no longer cheap enough, so I shrank the plan."
+  local why = "Too expensive"
   if not live.commodity then
     ns.db.single[s.id] = true
-    note, why = "Not sold in bulk", " is sold one by one, which I cannot buy, so I shrank the plan."
+    why = "Not sold in bulk"
   elseif qty > 0 then
-    note, why = ("Only %d cheap enough"):format(qty), (": only %d are cheap enough, so I shrank the plan."):format(qty)
+    why = ("Only %d cheap enough"):format(qty)
   end
-  ns.Changed(s.id, note, why)
+  ns.Changed(s.id, why)
   ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
 end
 
@@ -281,7 +285,7 @@ local function checkStep()
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
         P.Cut(l, 0)
-        ns.Changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
+        ns.Changed(l.output, "Sells too low")
       else
         P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too
       end
@@ -429,6 +433,7 @@ local function answered() unanswered = math.max(0, unanswered - 1) end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
+  if asked then asked.total = total end
   if purchase and not purchase.confirmed then
     if total > purchase.limit then
       dropQuote()
@@ -450,7 +455,10 @@ local function purchaseFailed()
   answered()
   if not purchase then return ns.Refresh() end
   -- When it may be about another purchase, keep waiting: that is better than buying twice.
-  if purchase.confirmed and unanswered == 0 then ns.Await(purchase.id, -purchase.qty) end
+  if purchase.confirmed and unanswered == 0 then
+    ns.Await(purchase.id, -purchase.qty)
+    ns.Log("failed", { id = purchase.id, qty = purchase.qty })
+  end
   purchase = nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
@@ -465,17 +473,18 @@ ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
 end)
 
 -- Items sold one by one, only ever bought by hand. A bid is not a purchase, so wait until it completes.
-local buyouts = {} -- auction -> item
-hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction)
+local buyouts = {} -- auction -> { id, copper }
+hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction, copper)
   local info = C_AuctionHouse.GetAuctionInfoByID(auction) -- nil when already sold
-  buyouts[auction] = info and info.itemKey.itemID
+  buyouts[auction] = info and { id = info.itemKey.itemID, copper = copper }
 end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
-  local id = buyouts[auction]
-  if not id then return end
+  local bought = buyouts[auction]
+  if not bought then return end
   buyouts[auction] = nil
   ns.Mail.Bought()
-  ns.Await(id, 1)
+  if shortage(bought.id) then ns.Log("bought", { id = bought.id, qty = 1, copper = bought.copper and -bought.copper }) end
+  ns.Await(bought.id, 1)
   ns.Refresh()
 end)
 
