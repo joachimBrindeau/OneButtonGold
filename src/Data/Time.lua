@@ -64,7 +64,7 @@ end
 local last = 0 -- the last full answer, shown while the planner is busy
 function T.Left()
   local todo, total, at = {}, 0, ns.at
-  local place, spot = at.ah and "Auctioneer" or at.mail and "Mailbox" or at.bank and "Banker" or at.merchant and UnitName("npc") or nil, nil
+  local place, spot = ns.StopHere(), nil
   local function go(name, to)
     if name == place then return end
     if to == nil then to = ns.Nearest(name, spot) or false end
@@ -77,7 +77,7 @@ function T.Left()
     if s.source == "ah" then buys = true else vendors[#vendors + 1] = s end
   end
   for _, l in ipairs(ns.Lines()) do
-    if l.kind == "vendor" and l.left > 0 then
+    if ns.Planner.Resells(l) then
       T.Add(todo, "vendor", l.output)
       vendors[#vendors + 1] = { id = l.output }
     end

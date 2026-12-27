@@ -52,7 +52,7 @@ function C.Phases()
       shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in the Auction House
   end
   for _, l in ipairs(ns.Lines()) do
-    if l.kind == "vendor" and l.left > 0 then
+    if ns.Planner.Resells(l) then
       add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
     elseif l.left > 0 then
       seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)

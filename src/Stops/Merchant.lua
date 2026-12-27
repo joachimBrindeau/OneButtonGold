@@ -71,7 +71,7 @@ local function arriving() return buying and time() - buying.at < ns.ANSWER end
 function M.DropBlocked()
   if arriving() then return end
   for _, l in ipairs(ns.Lines()) do
-    local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, resaleLimit(l))
+    local why = ns.Planner.Resells(l) and obstacle(l.output, resaleLimit(l))
     if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do
@@ -96,7 +96,7 @@ function M.Step()
   local best, first -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock, red)
     local s, line = short[id], ns.Line(id)
-    local resale = line and line.kind == "vendor" and line.left > 0 and line or nil
+    local resale = line and ns.Planner.Resells(line) and line or nil
     if not resale and not s then return end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(GetMoney() / unit))

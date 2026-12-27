@@ -4,6 +4,8 @@ local P = ns.Planner
 
 -- What a line still uses up: the materials of a craft that is not finished, for one craft each.
 function P.Inputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
+-- True while goods must still be bought from a vendor to sell as they are.
+function P.Resells(l) return l.kind == "vendor" and l.left > 0 end
 
 -- What the lines still need of each material, in the order they need it.
 local function needs(lines)

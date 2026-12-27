@@ -101,7 +101,7 @@ function ns.ToBuy()
   for _, s in ipairs(ns.Shortages()) do
     if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
   end
-  for _, l in ipairs(ns.Lines()) do if l.kind == "vendor" then want(shops, l.output, l.left, l.unitCost) end end
+  for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
   return shops, ah, poor
 end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.

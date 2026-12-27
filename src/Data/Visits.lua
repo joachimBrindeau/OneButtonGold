@@ -11,6 +11,11 @@ function ns.Settle()
   C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
 end
 local STOPS = { ah = "Auctioneer", mail = "Mailbox", bank = "Banker" } -- named as in Questie. A vendor has its own name
+-- The name of the stop whose window is open. Nil when none is.
+function ns.StopHere()
+  for where, name in pairs(STOPS) do if ns.at[where] then return name end end
+  return ns.at.merchant and UnitName("npc") or nil
+end
 function ns.Opened(where, host)
   if not ns.at[where] and where ~= "craft" then ns.Learn(STOPS[where] or UnitName("npc")) end
   ns.at[where] = true
