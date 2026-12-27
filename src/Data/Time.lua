@@ -1,4 +1,4 @@
--- How long the plan takes: cast times from the game, ways from a route planner, and usual times for the rest.
+-- Estimates the time remaining on the plan.
 -- Nothing is timed or saved, so what the player does in between changes nothing.
 local _, ns = ...
 local T = {}
@@ -25,7 +25,6 @@ end
 -- Seconds from one place to another. from: nil for where we stand. By the planner: on foot, by the flights we know, by boat,
 -- and with the Hearthstone. Without one: on foot. Without a known place: the least.
 local ways, born = {}, 0 -- the planner's answers, for five minutes: one can take 40 ms
-T.busy = false -- true once the planner had no time left in this frame: ask again
 local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME, s.at.y / ns.SAME) end
 local function way(from, to)
   local start = from or from == nil and ns.Here()
@@ -40,7 +39,7 @@ local function way(from, to)
     local at = from or { map = here }
     local seconds, why = nav.Estimate(at.map, at.x, at.y, to.map, to.x, to.y)
     if why == "busy" or why == "combat" or why == "loading" then -- no answer yet
-      T.busy = T.busy or why == "busy"
+      T.busy = T.busy or why == "busy" -- true once the planner had no time left in this frame: ask again
       return walk
     end
     ways[key] = seconds or false
@@ -72,7 +71,7 @@ function T.Left()
     total, place, spot = total + way(spot, to), name, to
   end
   T.busy = false
-  local vendors, buys = {}, false
+  local vendors, buys, posts = {}, false, false
   for _, s in ipairs(ns.Shortages()) do
     T.Add(todo, s.source, s.id)
     if s.source == "ah" then buys = true else vendors[#vendors + 1] = s end
@@ -83,8 +82,11 @@ function T.Left()
       vendors[#vendors + 1] = { id = l.output }
     end
     if l.recipe then total = total + l.left * ns.Sources.CastTime(l.recipe) end
+    if not l.part and (l.left > 0 or ns.ReadyToPost(l)) then
+      T.Add(todo, "post", l.output)
+      posts = true
+    end
   end
-  if buys and at.ah then go("Auctioneer") end
   local mail = ns.ToCollect()
   for _, m in ipairs(mail) do T.Add(todo, "collect", m.id) end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
@@ -97,12 +99,7 @@ function T.Left()
     if not at.ah then go("Auctioneer") end
     go("Mailbox")
   end
-  for _, l in ipairs(ns.Lines()) do
-    if not l.part and (l.left > 0 or ns.ReadyToPost(l)) then
-      T.Add(todo, "post", l.output)
-      go("Auctioneer")
-    end
-  end
+  if posts then go("Auctioneer") end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
   if T.busy then C_Timer.After(0, ns.Refresh) else last, plan.time = total, plan.time or total end

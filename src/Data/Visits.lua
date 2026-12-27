@@ -1,0 +1,30 @@
+-- Tracks the windows open at each stop.
+local _, ns = ...
+
+ns.at = {} -- which windows are open: ah, mail, merchant, craft
+
+local settling -- goods and counts change in separate events: between those, the lists would be wrong
+function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
+function ns.Settle()
+  if settling then return end
+  settling = true
+  C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
+end
+local STOPS = { ah = "Auctioneer", mail = "Mailbox", bank = "Banker" } -- named as in Questie. A vendor has its own name
+function ns.Opened(where, host)
+  if not ns.at[where] and where ~= "craft" then ns.Learn(STOPS[where] or UnitName("npc")) end
+  ns.at[where] = true
+  if ns.UI then ns.UI.Dock(host) end
+end
+function ns.Closed(where)
+  ns.at[where] = nil
+  ns.Refresh()
+end
+
+ns.On("PLAYER_MONEY", ns.Refresh)
+ns.On("BANKFRAME_OPENED", function() ns.Opened("bank") end)
+ns.On("BANKFRAME_CLOSED", function() ns.Closed("bank") end)
+
+ns.On("PLAYER_LOGIN", function()
+  if ns.UI then ns.UI.Create() end
+end)
