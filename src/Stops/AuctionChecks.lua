@@ -24,7 +24,7 @@ function A.Shortages(id)
 end
 
 local function uses(l, id)
-  for _, i in ipairs(l.kind == "craft" and l.left > 0 and l.inputs or {}) do if i.id == id then return true end end
+  for _, i in ipairs(ns.Planner.Inputs(l)) do if i.id == id then return true end end
 end
 
 -- The lines that need nothing without prices, and what to buy for them. All of them when no price is missing.

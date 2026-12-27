@@ -48,7 +48,9 @@ plan() G.fire("MERCHANT_CLOSED") G.gold = 0 G.fire("MERCHANT_SHOW") OneButtonGol
 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.go.enabled, false, "no gold")
 G.gold = 1000000 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.go.text, "Buy 100 Item2, 5000c", "gold again") G.fire("MERCHANT_CLOSED") G.bag[2] = 100
 G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(table.concat(G.searches, " "), "3 1", "tried again, with the material it needs next")
-G.results(3) G.results(1) OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
+G.results(3) G.results(1) G.throttled = true G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.go.enabled, false, "no click while the game is busy")
+G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") eq(OneButtonGoldFrame.go.enabled, true, "at once when it is ready")
+OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
 
 -- Between the click and the plan, the window says what it waits for.
 do

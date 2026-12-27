@@ -2,13 +2,14 @@
 local _, ns = ...
 local P = ns.Planner
 
-local function craftInputs(l, unfinished) return l.kind == "craft" and (not unfinished or l.left > 0) and l.inputs or {} end
+-- What a line still uses up: the materials of a craft that is not finished, for one craft each.
+function P.Inputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
 
 -- What the lines still need of each material, in the order they need it.
 local function needs(lines)
   local need, order = {}, {}
   for _, l in ipairs(lines) do
-    for _, i in ipairs(craftInputs(l, true)) do
+    for _, i in ipairs(P.Inputs(l)) do
       local n = need[i.id]
       if not n then
         n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
@@ -47,10 +48,10 @@ function P.Shortages(lines, have)
     if n then n.qty = n.qty - l.left * l.yield end
     -- Leftovers can lower the average paid, but the next run may need every input.
     local cost = 0
-    for _, i in ipairs(craftInputs(l, true)) do cost = cost + i.qty * i.unit end
+    for _, i in ipairs(P.Inputs(l)) do cost = cost + i.qty * i.unit end
     local f = l.part and by[l.output] or l.price and P.Net(l.price) / math.max(l.unitCost, cost / l.yield) / P.SLIPPAGE or 0
     f = math.max(P.SLIPPAGE, math.min(P.MAX_SLIPPAGE, f))
-    for _, i in ipairs(craftInputs(l, true)) do by[i.id] = math.min(by[i.id] or f, f) end
+    for _, i in ipairs(P.Inputs(l)) do by[i.id] = math.min(by[i.id] or f, f) end
   end
   for _, n in ipairs(order) do
     n.qty, n.limit = n.qty - have(n.id), n.unit * by[n.id]
@@ -72,10 +73,10 @@ function P.Shrink(lines, id, available, have)
     end
     for _, l in ipairs(lines) do
       local runs = l.left
-      for _, i in ipairs(craftInputs(l)) do
+      for _, i in ipairs(P.Inputs(l)) do
         if left[i.id] then runs = math.min(runs, math.max(0, math.floor(left[i.id] / i.qty))) end
       end
-      for _, i in ipairs(craftInputs(l)) do
+      for _, i in ipairs(P.Inputs(l)) do
         if left[i.id] then left[i.id] = left[i.id] - runs * i.qty end
       end
       if runs < l.left then

@@ -54,7 +54,7 @@ function ns.Rank(id, count)
   if count <= started(id) then return 0 end
   local lines = ns.Lines()
   for n, l in ipairs(lines) do
-    for _, i in ipairs(l.kind == "craft" and l.left > 0 and l.inputs or {}) do
+    for _, i in ipairs(ns.Planner.Inputs(l)) do
       local covered = ns.Free(id) / (i.qty * l.left)
       if i.id == id and covered < 1 then return n + covered end
     end

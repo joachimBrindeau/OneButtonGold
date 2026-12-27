@@ -49,6 +49,7 @@ do
   first = two() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "the game is busy")
   G.throttled = false G.second() text() eq(#G.searches, 2, "then both") G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(G.searches[3], first, "a dropped one is asked again")
   G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() text() eq(#G.searches, 5, "a new visit starts over")
+  two() G.fire("AUCTION_HOUSE_SHOW") G.ns.Core.Lines()[2].held = 5 text() G.second() text() eq(#G.searches, 1, "goods on hold are not looked up ahead")
   -- no answers at all: both waits run at the same time
   first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text() eq(#G.searches, 2, "both asked")
   G.clock = G.clock + 5 text() eq(#G.searches, 4, "both once more") G.clock = G.clock + 4 has(S.checking(), "Checking Item" .. first)

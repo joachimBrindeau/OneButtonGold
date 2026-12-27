@@ -82,7 +82,7 @@ function C.Planning() return making ~= nil end
 local function begun()
   local out = {}
   for _, l in ipairs(ns.Lines()) do
-    for _, i in ipairs(l.kind == "craft" and not l.part and l.left > 0 and l.inputs or {}) do
+    for _, i in ipairs(not l.part and P.Inputs(l) or {}) do
       if ns.char.paid[i.id] and ns.Incoming(i.id) > 0 then out[#out + 1] = { id = l.output, material = i.id } break end
     end
   end
@@ -106,6 +106,11 @@ local function adopt(plan)
 end
 -- Does the round that was set aside as not worth it. Planned again, as gold and stock may have changed since.
 function C.Anyway() C.MakePlan(true) end
+
+-- The planning of a new visit to the Auction House is over: the window may open now.
+local function arrived()
+  if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
+end
 
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
@@ -136,7 +141,7 @@ local function make(job)
   if moved(held, owned) or moved(materials, ns.Incoming) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
     making = nil
-    if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
+    arrived()
     return ns.Say("Your bags kept changing, so I kept the current plan. Make a new one when they are still.")
   end
   making = nil
@@ -153,7 +158,7 @@ local function make(job)
     current.why = { { "Nothing worth doing now" }, { "Come back later" } }
   end
   adopt(current)
-  if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
+  arrived()
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
