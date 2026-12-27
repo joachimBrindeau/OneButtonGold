@@ -11,8 +11,9 @@ function G.answer(rows, more)
       if price then rows[#rows + 1] = { itemKey = key, minPrice = price, totalQuantity = 5000 } end
     end
   end
+  local added = G.more
   G.wanted, G.found, G.more = more and asked or nil, rows, more
-  G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  if added then G.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", rows) else G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end
 end
 -- Answers until the scan is done.
 function G.finish()

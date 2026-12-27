@@ -17,7 +17,7 @@ return function()
   G.slow = false -- true: vendor goods arrive later, by G.add
   G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
   -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
-  G.levels = {} -- item levels of gear
+  G.levels = {} -- item levels of gear, false while they load
   G.items = {} -- item -> true when it is not a commodity
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- what the last scan found
   G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden (shown in red), refused (the error when buying)

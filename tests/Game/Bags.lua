@@ -10,7 +10,7 @@ return function()
       local id = tonumber(item) or tonumber(item:match("^Item(%d+)$"))
       return id, nil, nil, nil, nil, G.items[id] and 4 or 7
     end,
-    GetDetailedItemLevelInfo = function(id) return G.levels[id] end,
+    GetDetailedItemLevelInfo = function(id) if G.levels[id] == nil then return 1 end return G.levels[id] or nil end,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only

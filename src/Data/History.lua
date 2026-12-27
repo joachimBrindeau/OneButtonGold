@@ -13,7 +13,7 @@ local function marketName()
   return rules .. " " .. UnitFactionGroup("player")
 end
 
--- What Auctionator knew when we first came to this market, so that nobody waits five days for a plan again.
+-- What Auctionator knew before we had prices of this market, so that nobody waits five days for a plan again.
 local function import()
   local out, known = {}, Auctionator and Auctionator.Database and Auctionator.Database.db
   for key, item in pairs(type(known) == "table" and known or {}) do
@@ -22,7 +22,7 @@ local function import()
       local seen = { now = item.m, day = 0, listed = 0, lows = {} }
       for text, high in pairs(item.h) do
         local day = tonumber(text)
-        if day and day > today() - KEEP then
+        if day and day > today() - KEEP and day <= today() then
           seen.lows[day] = item.l and item.l[text] or high
           if day > seen.day then seen.day, seen.listed = day, item.a and item.a[text] or 0 end
         end
@@ -37,8 +37,8 @@ ns.On("PLAYER_LOGIN", function()
   local db = ns.db
   ns.market = marketName()
   db.sales[ns.market] = db.sales[ns.market] or {}
-  db.prices[ns.market] = db.prices[ns.market] or import()
-  if not db.asks then -- what vendors ask, for goods we have not seen ourselves
+  if not next(db.prices[ns.market] or {}) then db.prices[ns.market] = import() end
+  if not next(db.asks or {}) then -- what vendors ask, for goods we have not seen ourselves
     db.asks = {}
     for key, price in pairs(AUCTIONATOR_VENDOR_PRICE_CACHE or {}) do
       if tonumber(key) then db.asks[tonumber(key)] = price end

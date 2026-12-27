@@ -2,12 +2,23 @@
 local _, ns = ...
 local A = ns.Auction
 
--- All materials still to buy, in Blizzard's own list. What the player buys there is counted by the purchase hooks.
+local MOST = 100 -- the most items the game takes in one search
+-- The materials still to buy, in Blizzard's own list, which knows no price limits: we say which cost too much.
+-- What the player buys there is counted by the purchase hooks.
 function A.Shop()
   if not ns.at.ah or ns.Core.Scanning() then return end
   local keys = {}
   for _, s in ipairs(A.Shortages()) do
-    if #keys < 100 then keys[#keys + 1] = ns.Sources.ItemKey(s.id) end -- the most the game takes
+    local seen, limit = ns.Sources.Price(s.id), ns.BuyLimit(s)
+    if seen and seen.now > limit then
+      ns.Say(("%s cost %s in the last scan, above my limit of %s. Click the gear at the top of the window for a new plan."):format(
+        ns.Name(s.id), ns.Money(seen.now), ns.Money(limit)))
+    end
+    if #keys == MOST then
+      ns.Say(("The list shows the first %d materials. Click again when you have bought some."):format(MOST))
+      break
+    end
+    keys[#keys + 1] = (ns.Sources.ItemKey(s.id))
   end
   if #keys == 0 then return end
   AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
