@@ -6,12 +6,12 @@ local eq = G.eq
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
 local lines = {}
-local canScan, scanningNow, scans = false, false, 0
+local scanningNow = false
 local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local setup
-local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -126,12 +126,7 @@ for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.s
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
 step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(amount.shown, true, "planning again")
--- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
-local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
-do local was = age age = 5 G.has(icon(), "Prices: 90s ago") age = nil G.has(icon(), "Scan with Auctionator first") age = was end -- never without a number
-G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
-canScan = true G.has(icon(), "Click to scan again") eq(NextGoldFrame.rescan.enabled, true, "at the Auction House") NextGoldFrame.rescan.scripts.OnClick() eq(scans, 1, "scans")
-canScan, scanningNow = false, true ns.UI.Refresh() eq(NextGoldFrame.rescan.shown, false, "not during a scan") scanningNow = false
+eq(NextGoldFrame.rescan, nil, "nothing about scans to look after")
 -- The row of the current step opens by itself and closes when the step is done. What the player opened stays.
 do
   C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end

@@ -34,10 +34,10 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. Click "Make a plan" and enter how much you want to invest.
+3. Click "Make a plan" and enter how much you want to invest. Prices are scanned first when they are old.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
-New to Auctionator? A product needs five days of prices before it can join a plan, so scan once a day until then.
+New to Auctionator? A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
 ## What it does with your gold
 

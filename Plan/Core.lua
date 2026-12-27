@@ -18,7 +18,7 @@ local function whyEmpty(opps, price)
   end
   local poor = #opps - unseen - young
   if young > 0 and young >= math.max(unseen, poor) then
-    return { { ("Learning prices: day %d of %d"):format(days, P.MIN_DAYS) }, { "Scan once a day" } }
+    return { { ("Learning prices: day %d of %d"):format(days, P.MIN_DAYS) }, { "Visit the Auction House once a day" } }
   end
   local seen = poor >= unseen
   return { { seen and "Not enough profit" or "Not in the last scan", ("%d of %d"):format(seen and poor or unseen, #opps) },
@@ -34,14 +34,25 @@ local arrived -- the Auction House was just opened: "new" until prices and plan 
 -- Auctionator's scan, which exists once the Auction House was open.
 local function scanner() return Auctionator.State.IncrementalScanFrameRef end
 function C.Scanning() return ns.at.ah and progress ~= nil end
-function C.CanScan() return ns.at.ah and scanner() and not C.Scanning() or false end
 function C.Scan()
-  if C.CanScan() then scanner():InitiateScan() end
+  if ns.at.ah and scanner() and not C.Scanning() then scanner():InitiateScan() end
   ns.Refresh()
 end
 
 -- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
-function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress), nil, "Auctionator is reading all prices") end
+function C.ScanStep()
+  local done, all = C.Progress()
+  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(progress), nil, waiting and "Your plan follows by itself"
+    or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Auctionator is reading all prices")
+end
+
+local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
+-- True when a new plan needs prices that only the Auction House has.
+function C.Outdated() return not ns.at.ah and tooOld() end
+-- Scans when prices are old: over a day, of another market, or when Auctionator finds so.
+local function freshen()
+  if tooOld() or ns.Sources.ScannedElsewhere() or scanner() and scanner():IsAutoscanReady() then C.Scan() end
+end
 
 -- True when there are newer prices than those of this time.
 local function newer(at)
@@ -86,12 +97,18 @@ function C.Fresh()
   ns.Refresh()
 end
 
--- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
+-- At the Auction House, once per visit: scan when prices are old, then plan. Goods are posted first.
 function C.Arrive()
   if arrived ~= "new" or not scanner() or busy() then return end
   arrived = "planning"
-  if ns.Sources.ScannedElsewhere() or scanner():IsAutoscanReady() then C.Scan() end
+  freshen()
   C.Fresh()
+end
+
+-- A plan the player asks for. After a scan when prices are old.
+function C.NewPlan()
+  freshen()
+  C.MakePlan()
 end
 
 -- Asks how much to invest, in the game's own money popup, and plans with it.
@@ -99,7 +116,7 @@ local function accept(dialog)
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
   if copper <= 0 then return true end -- stays open
   C.SetBudget(copper)
-  C.MakePlan()
+  C.NewPlan()
 end
 StaticPopupDialogs.NEXTGOLD_PLAN = {
   text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL,
@@ -112,7 +129,10 @@ StaticPopupDialogs.NEXTGOLD_PLAN = {
     if not accept(dialog) then dialog:Hide() end
   end,
 }
-function C.AskPlan() StaticPopup_Show("NEXTGOLD_PLAN") end
+function C.AskPlan()
+  if C.Outdated() then return ns.Say("Prices are too old for a new plan. Go to the Auction House first.") end
+  StaticPopup_Show("NEXTGOLD_PLAN")
+end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
 local function advise(plan, opps, env, try)
@@ -197,9 +217,7 @@ function C.MakePlan()
   end
   ns.Auction.Reset()
   if #plan.lines == 0 then
-    local age = ns.Sources.ScanAge()
-    plan.why = (not age or age > ns.Sources.OLD) and { { "Prices are too old" }, { "Scan at the Auction House for a new plan" } }
-      or ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
+    plan.why = ns.Sources.loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price)
   end
   if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window

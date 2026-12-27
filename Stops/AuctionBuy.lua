@@ -163,7 +163,7 @@ local function checkStep()
     end
   end
   -- One click plans again with what we found. When no plan can be made, we go on with what is left of this one.
-  return failed and ns.Step("plan", "Make a new plan", function() failed = nil ns.Core.MakePlan() end,
+  return failed and ns.Step("plan", "Make a new plan", function() failed = nil ns.Core.NewPlan() end,
     "Prices or stock changed. Uses your gold for what pays now") or nil
 end
 

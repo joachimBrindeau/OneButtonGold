@@ -80,11 +80,10 @@ function C.Setup()
   return todo
 end
 
--- Without any scan there is nothing to plan with.
-local function firstScan()
-  if ns.Sources.ScanAge() then return end
-  if C.CanScan() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
-  return C.Go("plan", "Go to the Auction House to scan prices", ns.Nearest("Auctioneer"))
+-- A plan needs prices. Only the first scan has a step of its own: later ones come with the plan.
+local function getPrices()
+  if C.Outdated() then return C.Go("plan", "Go to the Auction House to plan", ns.Nearest("Auctioneer")) end
+  if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
 end
 
 function C.NextStep()
@@ -101,7 +100,7 @@ function C.NextStep()
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
-  return directions() or firstScan() or ns.Step("plan", "Make a plan", C.AskPlan)
+  return directions() or getPrices() or ns.Step("plan", "Make a plan", C.AskPlan)
 end
 
 function C.Run()

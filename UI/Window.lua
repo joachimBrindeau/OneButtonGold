@@ -245,13 +245,6 @@ local function setupRows(todo)
   return rows
 end
 
-local function ageText()
-  local age = ns.Sources.ScanAge()
-  if not age then return "Scan with Auctionator first" end
-  -- Below 90 seconds the game says nothing.
-  return (age > ns.Sources.OLD and RED_FONT_COLOR or GRAY_FONT_COLOR):WrapTextInColorCode("Prices: " .. SecondsToTime(math.max(90, age), true, false, 1) .. " ago")
-end
-
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 -- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
@@ -303,10 +296,6 @@ function UI.Refresh()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.amount:SetShown(not locked)
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
-  frame.rescan:SetShown(not locked and not scanning)
-  local canScan = C.CanScan()
-  frame.rescan:SetEnabled(canScan)
-  frame.rescan:SetAlpha(canScan and 1 or 0.4)
   UI.DrawLog()
 end
 
@@ -405,7 +394,7 @@ local function createFooter()
   frame.about = UI.Text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 46)
   frame.about:SetWordWrap(false)
-  frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -71, -34)
+  frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -52, -34)
   frame.amount:SetNormalAtlas("questlog-icon-setting")
   frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
   explain(frame.amount, "Your plan", function() return "Click for a new plan with another amount" end, function()
@@ -418,10 +407,6 @@ local function createFooter()
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() UI.log:SetShown(not UI.log:IsShown()) end, "TOPRIGHT", -33, -34)
   explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
-  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "TOPRIGHT", -52, -34)
-  explain(frame.rescan, "Prices of Auctionator's last scan", function()
-    return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
-  end, ageText)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
