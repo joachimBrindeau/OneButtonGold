@@ -2,7 +2,8 @@
 -- Make room by deleting or reusing first. Raise MAX only in the commit that needs it, and say why there.
 -- 2880: setting up in one list, what to do about an empty plan, progress, and the visible row menu (#1 to #10).
 -- 20 more for the Auction House, the steps, the map and the log in files of their own: only headers and shared names.
-local MAX = 2887
+-- 5 more to collect only what the plan needs: one rule for the step, the list and the time.
+local MAX = 2892
 
 local total = 0
 for file in io.lines("NextGold.toc") do

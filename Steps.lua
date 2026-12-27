@@ -34,8 +34,8 @@ local function directions()
     step.about = seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil
     return step
   end
-  for id, qty in pairs(ns.char.mail) do
-    if not atMailbox and fits(id, qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+  for _, m in ipairs(ns.ToCollect()) do
+    if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local qty = math.min(s.qty, ns.Bank(s.id))
@@ -154,7 +154,7 @@ end
 -- The steps that have something in them, one for each place to buy. qty is what is left to do, done what is behind us.
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
-  local buy, cost, craft, post, mail, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, {}, 0
+  local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
   local function add(from, item, unit)
     table.insert(buy[from], item)
     cost[from] = cost[from] + item.qty * unit
@@ -177,12 +177,11 @@ function C.Phases()
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
-  for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
   local phases = {}
   for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
     { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
-    { key = "collect", label = "Collect", items = mail },
+    { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },

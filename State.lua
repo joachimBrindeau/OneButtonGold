@@ -103,6 +103,15 @@ function ns.Shortages(have)
   end
   return out
 end
+-- Purchases in the mail that the plan needs, before what is in the bank. The player may have bought others for himself.
+function ns.ToCollect()
+  local out = {}
+  for _, s in ipairs(ns.Shortages(ns.Free)) do
+    s.qty = math.min(s.qty, ns.char.mail[s.id] or 0)
+    if s.qty > 0 then out[#out + 1] = { id = s.id, qty = s.qty } end
+  end
+  return out
+end
 -- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
 -- changed, held or skipped. e: { id or name, qty, copper (negative: spent), unit (price for one), profit, gain, why }.
 -- The same thing again, on the same day, adds to the newest entry.

@@ -85,8 +85,9 @@ function T.Left()
     if l.recipe then total = total + l.left * ns.Sources.CastTime(l.recipe) end
   end
   if buys and at.ah then go("Auctioneer") end
-  for id in pairs(ns.char.mail) do T.Add(todo, "collect", id) end
-  if next(ns.char.mail) and not (buys and at.ah) then go("Mailbox") end
+  local mail = ns.ToCollect()
+  for _, m in ipairs(mail) do T.Add(todo, "collect", m.id) end
+  if mail[1] and not (buys and at.ah) then go("Mailbox") end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     if ns.Bank(s.id) > 0 then
       T.Add(todo, "bank", s.id)

@@ -108,6 +108,7 @@ Built and tested in simulation only.
 | 165 | A craft whose place is missing, such as a fire or an anvil, shows "Missing: Anvil" without a click, and is offered by itself once the game says the place is near. Crafts that need no place go first | 106 named the place, but still offered a click that the game refuses | done, changes 106, tested in simulation only |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 | 166 | Confirm an Auction House purchase within the limit without a second click | Two clicks for each purchase | no, the game refuses it. In the game on 27 December a confirmation sent by a script as soon as the final price came did nothing: no purchase, no error, no answer, and the game's own window stayed open. Counting it as paid would be wrong, so the confirm click stays |
+| 167 | Ask to collect only the purchases the plan needs, in the step, the list and the time left | It sent the player to a mailbox for goods he bought for himself | done, tested in simulation only |
 
 ## Ten UX improvements
 
