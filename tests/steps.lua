@@ -1419,7 +1419,7 @@ do
   s, p = total() eq(NextGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
   local before = p G.scan["5"] = 400 C.Fresh() s, p = total() eq(p, before, "once per scan")
 end
--- A price that never comes back holds one product, not all of them.
+-- A price that does not come back holds nothing: the last scan counts, then the usual price.
 do
   local function goods()
     C = G.start() G.scan = { ["5"] = 1000, ["6"] = 1000 } G.market[5], G.market[6] = { { 1000, 50 } }, { { 1000, 50 } }
@@ -1429,10 +1429,15 @@ do
   for _, way in ipairs({ "lost", "throttled" }) do
     goods() G.throttled = way == "throttled" G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") local first, second = C.Lines()[1], C.Lines()[2]
     local asked = #G.searches G.clock = G.clock + 6 text() if way == "lost" then eq(#G.searches, asked + 1, "asked once more") end
-    G.clock = G.clock + 4 G.throttled = false has(text(), "Checking Item" .. second.output) eq(first.held, "silent", "on hold: " .. way) eq(said("No price came back"), true, "says so")
-    G.results(second.output) has(text(), "Post 5 Item" .. second.output) eq(#G.posted, 0, "nothing posted without a price")
-    G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(first.held, nil, "tried again on the next visit")
+    G.clock = G.clock + 4 G.throttled = false G.scan[tostring(first.output)] = 900
+    local name = "Post 5 Item" .. first.output
+    has(text(), name .. " at 900c") has(C.NextStep().about, "from the last scan") eq(first.held, nil, "not on hold: " .. way)
+    G.clock = G.clock + 1 has(text(), name, "does not go back to checking")
+    G.age = 2 has(text(), name .. " at 1000c") has(C.NextStep().about, "usual price") G.age = 0
+    G.scan[tostring(first.output)] = 10 has(text(), "Checking Item" .. second.output) eq(first.held, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
   end
+  goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 local late = C.Lines()[1].output has(text(), "Post 5 Item" .. late)
+  G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
 -- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.

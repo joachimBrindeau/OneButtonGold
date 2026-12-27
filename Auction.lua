@@ -9,6 +9,7 @@ local unanswered = 0 -- quotes and payments the server still has to answer. Its 
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 local checkingSince -- when we started to wait for the price of a product or of goods to post
+local silent = {} -- goods to post whose price did not come in time
 local posting -- when we last asked to post and its button text, until the goods leave the bags
 local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
 local function recountListed() recount = "ask" end
@@ -23,7 +24,7 @@ local function dropQuote()
 end
 
 -- The Auction House opened or closed: nothing asked before still counts.
-local function forget() live, purchase, posting, unanswered = nil, nil, nil, 0 end
+local function forget() live, purchase, posting, unanswered, silent = nil, nil, nil, 0, {} end
 
 -- The plan changed.
 function A.Reset()
@@ -107,9 +108,9 @@ end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
 -- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
-local function matchPrice(line, qty)
+local function matchPrice(line, qty, tiers)
   local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
-  for _, t in ipairs(live.tiers) do
+  for _, t in ipairs(tiers) do
     listed = listed + t.qty
     if t.qty > 0 then cheapest = cheapest or t.price end
     if t.price < floor then below = below + t.qty else lowest = lowest or t.price end
@@ -121,28 +122,34 @@ local function matchPrice(line, qty)
   return nil, unit
 end
 
+-- When the Auction House does not answer: the price of the last scan as the only listing. None: the usual price counts.
+local function scanned(id)
+  local seen = ns.Sources.Price(id)
+  return seen and { { price = seen.now, qty = math.huge } } or {}
+end
+
 local function postStep()
   if posting and time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
   for _, line in ipairs(ns.Lines()) do
     local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if qty > 0 then
-      local ready = lookup("post", line.output)
-      if not settled(ready) then return checkingStep("post", line.output, "Looking up what others ask for it now") end
-      local unit, low, margin
-      if ready then
-        unit, low = matchPrice(line, line.toPost)
-        margin = ns.Planner.Net(unit or low) - line.unitCost
-      end
+      local id = line.output
+      local ready = lookup("post", id) -- keeps asking: an answer that comes late still counts
+      if not silent[id] and not settled(ready) then return checkingStep("post", id, "Looking up what others ask for it now") end
+      silent[id] = not ready or nil
+      local unit, low = matchPrice(line, line.toPost, ready and live.tiers or scanned(id))
+      local margin = ns.Planner.Net(unit or low) - line.unitCost
       if unit then
+        local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
+        if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
         return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
-          (low and "Cheapest now: " .. ns.Money(low) or "None on sale now") .. (". You earn %s each"):format(ns.Money(margin)))
+          from .. (". You earn %s each"):format(ns.Money(margin)))
       end
-      line.held = ready or "silent"
-      ns.Say(ready and ("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
-        ns.Money(low), ns.Money(-margin))
-        or ("No price came back for %s, so I go on without it. I try again when you reopen the Auction House."):format(ns.Name(line.output)))
+      line.held = true
+      ns.Say(("Holding %s: at %s you would lose %s each. Wait, or sell it yourself."):format(ns.Name(line.output),
+        ns.Money(low), ns.Money(-margin)))
     end
   end
 end
@@ -255,7 +262,7 @@ local function checkStep()
       local ready = lookup("ah", l.output)
       if not settled(ready) then return progress(l.output, "Does it still sell for enough?") end
       checked[l] = true
-      local price = ready and matchPrice(l, l.left * l.yield)
+      local price = ready and matchPrice(l, l.left * l.yield, live.tiers)
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then

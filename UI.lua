@@ -39,7 +39,7 @@ local function tooltip(row)
     addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("Chosen for a %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
-    if l.held then GameTooltip_AddErrorLine(GameTooltip, l.held == "silent" and "On hold: no price came back." or "On hold: it now lists below your cost.") end
+    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
     GameTooltip_AddInstructionLine(GameTooltip, "Right-click to leave it out")
   end
   if item.craft then
