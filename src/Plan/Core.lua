@@ -104,7 +104,7 @@ local function make(job)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
-    have = cached(function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) end),
+    have = cached(function(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) end),
     free = cached(ns.Incoming), vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end,
     unused = {},
@@ -124,7 +124,7 @@ local function make(job)
   end
   local paid = ns.char.paid
   for id in pairs(paid) do
-    if ns.Owned(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) == 0 then paid[id] = nil end
+    if env.have(id) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   plan.at, plan.budget = time(), budget
