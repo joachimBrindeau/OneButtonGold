@@ -170,7 +170,8 @@ The current plan stays until the new one is done, and `Planning()` is true meanw
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses.
-`plan.rest` is a round set aside because it earns less than half of the usual (`ns.char.rounds`, once five rounds are counted). `Anyway()` does it after all. A round counts once something is bought or crafted for it (`Began()`).
+`plan.rest` is true when a round was set aside because it earns less than half of the usual (`ns.char.rounds`, once five rounds are counted). `Anyway()` plans it again and does it after all. A round counts once something is bought or crafted for it (`Began()`).
+`plan.skipped` has the lines skipped this time that still had goods to post. The next plan brings back those goods that are still there.
 `Phases()` lists only the steps that have something in them. Their items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
