@@ -1,0 +1,96 @@
+-- Accounts for the proceeds of posted goods.
+local _, ns = ...
+local M = ns.Mail
+
+-- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
+function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
+
+-- Adds to Earned, and to what the log shows of this product under Status. profit: nil when unknown.
+local function tally(id, sold, unsold, profit, gap)
+  if profit then ns.char.earned = (ns.char.earned or 0) + profit end
+  if id then ns.Total(id, sold, unsold, profit, gap) end
+end
+
+-- gain: what the plan expects of each one sold.
+function M.Posted(id, qty, unitCost, gain)
+  local name = ns.Name(id)
+  local p = ns.char.posted[name] or { qty = 0, cost = 0 }
+  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, gain = gain }
+end
+
+-- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
+local function settle(name, qty)
+  local p = ns.char.posted[name]
+  if not p then return 0, 0 end
+  local n = math.min(qty, p.qty)
+  local cost = p.cost * n / p.qty
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
+  return n, cost, p.id
+end
+
+local function sold(m)
+  local p = ns.char.posted[m.item]
+  if m.unit then
+    local n, cost, id = settle(m.item, m.count)
+    if n > 0 then
+      -- The money includes the deposit we paid when posting.
+      local part = n / m.count
+      local profit = (m.cash - m.deposit) * part - cost
+      tally(id, n, 0, profit, p.gain and profit - p.gain * n)
+      ns.Log("sold", { id = id, name = m.item, qty = n, copper = m.cash * part, profit = profit })
+    end
+  elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too
+  ns.Sources.AddSales(m.item, m.count, 0, m.unit)
+end
+
+-- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
+-- char.sold: { key, name, left, due }. left: units whose mail has not come. due: when it comes.
+local LATE, KEPT = 300, 30 * 24 * 3600 -- a sale may show a bit longer than told. Mail is kept for 30 days
+-- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
+function M.CountSold(auctions)
+  local now, known, seen, all = time(), {}, {}, true
+  for _, k in ipairs(ns.char.sold) do
+    if now < k.due + (k.left > 0 and KEPT or LATE) then known[#known + 1] = k end
+  end
+  ns.char.sold = known
+  for _, a in ipairs(auctions) do
+    local name, total, wait = ns.Name(a.itemKey.itemID), a.buyoutAmount, a.timeLeftSeconds or 0
+    local key = table.concat({ a.auctionID or 0, a.quantity, total or 0 }, ":")
+    local old
+    for _, k in ipairs(known) do old = old or not seen[k] and k.key == key and now < k.due + LATE and k end
+    if old then
+      seen[old] = true
+    elseif name == ns.LOADING then
+      all = false
+    -- Left to the mail: a sale by bid has another price, and a random suffix another name.
+    elseif total and wait > 0 and not a.bidAmount and (a.itemKey.itemSuffix or 0) == 0 then
+      local new = { key = key, name = name, left = a.quantity, due = now + wait }
+      known[#known + 1], seen[new] = new, true
+      sold({ item = name, count = a.quantity, unit = total / a.quantity, cash = ns.Planner.Net(total), deposit = 0 })
+    end
+  end
+  return all
+end
+
+-- A mail with the money of a sale: only what was not counted at the Auction House is new.
+function M.Paid(m)
+  local rest = m.count
+  for _, k in ipairs(m.unit and ns.char.sold or {}) do
+    local n = k.name == m.item and math.min(rest, k.left) or 0
+    k.left, rest = k.left - n, rest - n
+  end
+  local part = rest / m.count
+  if rest > 0 then sold({ item = m.item, count = rest, unit = m.unit, cash = m.cash * part, deposit = m.deposit * part }) end
+end
+
+function M.Returned(m, count)
+  local n, deposit = settle(m.item, count), ns.db.deposit[m.id]
+  if n > 0 then
+    local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
+    tally(m.id, 0, m.kind == "expired" and n or 0, lost)
+    ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
+  end
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
+  local l = ns.Line(m.id)
+  if l then l.toPost, l.held = l.toPost + count, nil end
+end
