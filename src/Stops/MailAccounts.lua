@@ -84,7 +84,8 @@ function M.Paid(m)
 end
 
 function M.Returned(m, count)
-  local n, deposit = settle(m.item, count), ns.db.deposit[m.id]
+  local n, cost = settle(m.item, count)
+  local deposit = ns.db.deposit[m.id]
   if n > 0 then
     local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
     tally(m.id, 0, m.kind == "expired" and n or 0, lost)
@@ -92,5 +93,13 @@ function M.Returned(m, count)
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local l = ns.Line(m.id)
-  if l then ns.Planner.Returned(l, count) end
+  if l then return ns.Planner.Returned(l, count) end
+  if m.kind ~= "cancelled" or n == 0 then return end
+  -- Cancelled to ask less, but no longer in the plan: a line of its own, only to post them again.
+  local seen = ns.Sources.Price(m.id)
+  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = cost / n })
+  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, cost / n, { price = usual, usual = usual })
+  ns.Planner.Retire(l, n)
+  ns.char.plan = ns.char.plan or { lines = {}, spend = 0, profit = 0 }
+  table.insert(ns.char.plan.lines, l)
 end

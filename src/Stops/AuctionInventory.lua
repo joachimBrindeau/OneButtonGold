@@ -15,12 +15,14 @@ function A.CountListed()
     C_AuctionHouse.QueryOwnedAuctions({})
   elseif recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
     recount = nil
-    local listed, sold = {}, {}
+    local listed, sold, owned = {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
       local id = a.itemKey.itemID
-      if a.status == Enum.AuctionStatus.Active then listed[id] = (listed[id] or 0) + a.quantity else sold[#sold + 1] = a end
+      if a.status == Enum.AuctionStatus.Active then
+        listed[id], owned[#owned + 1] = (listed[id] or 0) + a.quantity, a
+      else sold[#sold + 1] = a end
     end
-    ns.char.listed = listed
+    ns.char.listed, A.owned = listed, owned
     if not ns.Mail.CountSold(sold) then recount = "read" end
   end
 end

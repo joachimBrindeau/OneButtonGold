@@ -43,6 +43,9 @@ local function directions()
   for _, m in ipairs(ns.ToCollect()) do
     if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
+  for id, qty in pairs(not ns.at.mail and ns.char.returning or {}) do
+    if not atMailbox and fits(id, qty) then return C.Go("collect", "Collect your cancelled goods at a mailbox", ns.Nearest("Mailbox")) end
+  end
   for _, s in ipairs(ns.ToWithdraw()) do
     local n = fits(s.id, s.qty)
     if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %s from your bank"):format(ns.Goods(n, s.id)), ns.Nearest("Banker")) end

@@ -45,12 +45,13 @@ return function()
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
     QueryOwnedAuctions = function() G.asked = G.asked + 1 end,
+    CanCancelAuction = function() return true end, CancelAuction = function(auction) G.withdrawn = auction end,
     HasFullOwnedAuctionResults = function() return not G.partial end,
     GetOwnedAuctions = function()
       local out = {}
       for i, o in ipairs(G.owned) do
         out[i] = { itemKey = { itemID = o[1] }, quantity = o[2], status = o.sold and 1 or 0,
-          auctionID = o.auction or i, buyoutAmount = o.total, bidAmount = o.bid, timeLeftSeconds = o.wait }
+          auctionID = o.auction or i, buyoutAmount = o.total, bidAmount = o.bid, bidder = o.bidder, timeLeftSeconds = o.wait }
       end
       return out
     end,

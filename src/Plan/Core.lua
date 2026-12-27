@@ -70,7 +70,8 @@ local function make(job)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
-    have = cached(function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end), free = cached(ns.Incoming), vendor = cached(ns.Sources.VendorPrice),
+    have = cached(function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) end),
+    free = cached(ns.Incoming), vendor = cached(ns.Sources.VendorPrice),
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
     seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice

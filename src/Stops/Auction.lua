@@ -9,13 +9,14 @@ function A.Step()
     A.checkingSince = nil -- the wait for a price starts again after it
     return ns.Core.ScanStep()
   end
-  return A.PostStep() or A.BuyStep()
+  return A.PostStep() or A.RepriceStep() or A.BuyStep()
 end
 
 -- The Auction House opened or closed: nothing asked before still counts.
 local function forget()
   A.live = nil
   A.ForgetPosts()
+  A.ForgetOwned()
   A.ForgetPurchase()
 end
 

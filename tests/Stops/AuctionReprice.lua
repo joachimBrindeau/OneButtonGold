@@ -1,0 +1,41 @@
+-- Exercises taking back undercut auctions and posting them again.
+local G, S = ...
+local eq, has = G.eq, G.has
+local text, line, arrive, bought = S.text, S.line, S.arrive, S.bought
+local C
+
+-- We sell 100 Item5 that cost 50c each at 1000c, deposit 1c each. Then we come back to this market.
+local function undercut(market, change)
+  C = bought() arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
+  G.withdrawn = nil
+  G.market[5], G.scan["5"] = market, market[1][1]
+  G.owned = { { 5, 100, total = 1000, auction = 70 } }
+  if change then change() end
+  OneButtonGoldCharDB.plan.lines, G.searches = {}, {}
+  G.fire("AUCTION_HOUSE_SHOW") C.arrived = nil G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  text() G.results(5)
+  return text()
+end
+local function kept(what, ...) eq(undercut(...):find("Cancel", 1, true), nil, what) eq(G.withdrawn, nil, what) end
+
+has(undercut({ { 800, 50 }, { 1000, 100, 100 } }), "Cancel 100 Item5 to repost at 800c")
+has(C.NextStep().about, "you ask 1000c") eq(G.withdrawn, nil, "only on a click")
+C.Run() eq(G.withdrawn, 70, "our auction") has(text(), "Cancelling 100 Item5")
+G.withdrawn = nil C.Run() eq(G.withdrawn, nil, "one click, one cancel")
+G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its way back")
+G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
+C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
+has(text(), "Collect your cancelled goods") C = G.login() has(text(), "Collect your cancelled goods") -- after a reload too
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
+eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
+
+kept("nobody is cheaper", { { 1000, 50 } }) eq(#G.searches, 0, "the scan already tells: no lookup")
+kept("someone bid on it", { { 800, 50 } }, function() G.owned[1].bidder = "Someone" end)
+kept("the same price: bulk goods sell newest first", { { 1000, 50 }, { 1000, 100, 100 } })
+kept("a few cheap ones sell out soon", { { 800, 4 }, { 1000, 500 } })
+kept("below our cost", { { 40, 50 } })
+kept("the lost deposit eats the profit", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 10 end)
+kept("unknown deposit", { { 800, 50 } }, function() OneButtonGoldDB.deposit[5] = nil end)
+kept("not posted by us", { { 800, 50 } }, function() OneButtonGoldCharDB.posted = {} end)
+kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })

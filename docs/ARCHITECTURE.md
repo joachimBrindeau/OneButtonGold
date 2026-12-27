@@ -48,6 +48,7 @@ To change something, open the file of that job:
 | `ns.Auction` | `Stops/AuctionLookup.lua` | Asks for listings, and works out the price to match |
 | | `Stops/AuctionPost.lua` | Posts |
 | | `Stops/AuctionInventory.lua` | Counts our auctions |
+| | `Stops/AuctionReprice.lua` | Takes back undercut auctions, to post them for less |
 | | `Stops/AuctionBuy.lua` | Buys, and follows a purchase until it is answered |
 | | `Stops/AuctionChecks.lua` | Checks the plan against live prices |
 | | `Stops/AuctionShopping.lua` | Shows the materials in Auctionator |
@@ -135,9 +136,13 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Places.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `StepButton.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
   What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever.
-- `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
+- `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then undercut auctions, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
+- Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
+- `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
+  at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
+  until the next visit to a mailbox. `MailAccounts.lua` gives them a line of their own when the plan has none, so that they are posted again.
 - When a check before the first purchase takes something off the plan, the next step is "Make a new plan". `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
