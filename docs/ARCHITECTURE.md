@@ -52,8 +52,9 @@ A module may read another module's table only inside functions, never while load
 
 ## Time.lua: `ns.Time`, how long things take
 - `Left()`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
-- Cast times come from the game, long ways from the distance on the map (straight, on foot). The rest is `ns.db.pace`, seconds for each kind of action. It starts at `START` and follows the player: `Did(kind)` learns from the time since the last `Mark()`, and ignores breaks. The bank keeps its starting value.
-- `Add(todo, kind, id)`, `AddTrip(todo, trip)`: fill `{ [what] = seconds }`, so that a shared stop or material counts once.
+- Cast times come from the game. The rest is `ns.db.pace`, seconds for each kind of action. It starts at `START` and follows the player: `Did(kind)` learns from the time since the last `Mark()`, and ignores breaks. The bank keeps its starting value.
+- Travel comes from the public `Estimate` of the route planner the player has, Polestar or Shortest Path Forever: walking, known flights, boats and the Hearthstone. `planner()` is the one place that knows them. `Left()` follows the stops in the order of the steps, each way from the stop before it. Answers are kept for five minutes. When the planner has no time left in a frame, `busy` is true and we ask again. Without a planner, or a place from Questie, each stop takes the learned time of a trip.
+- `Add(todo, kind, id)`: fills `{ [what] = seconds }`, so that a shared material counts once. `Trip(id)`: the vendor of an item, and the way there from the Auction House and back.
 - The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 
 ## Step modules

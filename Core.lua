@@ -147,14 +147,18 @@ function C.MakePlan()
     return ns.Refresh()
   end
   local opps, price = ns.Sources.Opportunities(), cached(ns.Sources.Price)
-  if ns.Sources.loading and tries < TRIES then
+  local trip = cached(ns.Time.Trip)
+  ns.Time.busy = false
+  for _, o in ipairs(opps) do
+    for _, i in ipairs(o.inputs) do if ns.Sources.VendorPrice(i[1]) then trip(i[1]) end end
+  end
+  if (ns.Sources.loading or ns.Time.busy) and tries < TRIES then
     tries = tries + 1
     local try = tries
     C_Timer.After(RETRY, function() if tries == try then C.MakePlan() end end)
     return ns.Refresh()
   end
   tries = 0
-  local trip = cached(function(id) return ns.Time.Trip("vendor", id) end)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
@@ -162,7 +166,7 @@ function C.MakePlan()
     seconds = ns.Sources.CastTime, most = ns.Most,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
-      if kind == "vendor" then ns.Time.AddTrip(todo, trip(id)) end
+      if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
   local plan = P.Plan(opps, env, C.Budget())

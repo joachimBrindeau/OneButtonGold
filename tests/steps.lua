@@ -1649,9 +1649,24 @@ do
   pace.post = nil took("post", 20) eq(pace.post, 12, "learns the player's pace") took("post", 600) eq(pace.post, 12, "a break does not count")
   pace.trip = nil G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 90 G.fire("AUCTION_HOUSE_SHOW") eq(pace.trip, nil, "the same window again is no trip")
   G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 90 G.fire("MAIL_SHOW") eq(pace.trip, 50, "the mailbox after it is one")
-  local nearest = G.ns.Nearest G.ns.Nearest = function() return { name = "Ann", at = { x = 700, y = 0 } } end pace.trip = nil
-  local todo = {} T.AddTrip(todo, T.Trip("ah")) T.AddTrip(todo, T.Trip("collect")) local sum = 0 for _, s in pairs(todo) do sum = sum + s end
-  eq(sum, 140, "100 seconds into town once, then one more stop") local trip = T.Trip("vendor", 2) eq(trip.far + 40, 200, "a vendor: there and back")
-  G.ns.Nearest = nearest G.cast = 0
+  -- Polestar: each way from the stop before it, the first from where we stand
+  materials() for k in pairs(NextGoldDB.pace) do NextGoldDB.pace[k] = nil end T = G.ns.Time G.cast = 0 G.bag[2] = 0 G.fire("AUCTION_HOUSE_CLOSED")
+  local at, asked, busy = { Auctioneer = 1, Mailbox = 2, [2] = 9 }, {}, false
+  G.ns.Nearest = function(id) return at[id] and { name = "N" .. at[id], map = at[id], x = 0.5, y = 0.5, continent = 1, at = { x = 0, y = 0 } } end
+  Polestar = { Nav = { API = { version = 1, Estimate = function(from, _, _, to)
+    if busy then return nil, "busy" end
+    asked[#asked + 1] = (from or "me") .. ">" .. to
+    return 100
+  end } } }
+  -- vendor 5, purchase 15, mail 3, post 10, and four ways of 100
+  busy = true eq(T.Left(), 0, "nothing to show before the planner has answered") busy = false
+  eq(T.Left(), 433, "way by way") eq(table.concat(asked, " "), "me>9 9>1 1>2 2>1", "vendor, Auction House, mailbox, Auction House")
+  T.Left() eq(#asked, 4, "asked once") G.place = { 500, 0, 0, 1 } T.Left() eq(asked[5], "me>9", "again from elsewhere") eq(#asked, 5, "only the first way")
+  local trip = T.Trip(2) eq(trip.seconds, 200, "a product pays for the way to its vendor and back") eq(asked[6], "1>9", "the way back is known") eq(#asked, 6, "so one question")
+  G.clock = G.clock + 301 Polestar.Nav.API.Estimate = function() return nil, "unknown" end eq(T.Left(), 193, "no way known: the usual time of a trip")
+  Polestar = nil G.clock = G.clock + 301 eq(T.Left(), 193, "the same without a planner")
+  local why = "loading" ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function(from) if why then return nil, why end return from == "player" and 50 or 100 end } }
+  eq(T.Left(), 193, "Shortest Path Forever is still loading") why = nil eq(T.Left(), 383, "then its times count")
+  ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), 193, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
 end
 print("step tests passed")

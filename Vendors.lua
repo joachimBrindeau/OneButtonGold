@@ -117,8 +117,10 @@ function ns.VendorItem(name)
 end
 
 -- The nearest vendor of an item, or "Mailbox", "Auctioneer" or "Banker", on this continent. Nil when unknown.
-function ns.Nearest(id)
+-- from: another such place to start at, instead of where we stand.
+function ns.Nearest(id, from)
   local x, y, _, continent = UnitPosition("player") -- nil inside a dungeon
+  if from then x, y, continent = from.at.x, from.at.y, from.continent end
   if not x then return end
   local best, least
   for _, v in ipairs(ns.Vendors(id)) do
