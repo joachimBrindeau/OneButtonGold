@@ -129,6 +129,9 @@ bought() -- a second click while the first post is on its way
 ask()
 has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
 G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
+for _, event in ipairs({ "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_POST_ERROR" }) do
+  bought() ask() has(text(), "Posting ") G.fire(event) has(text(), "Checking Item5") -- refused: offered again at once
+end
 
 for _, cheap in ipairs({ { 40, 1 }, { 40, 30, 30 } }) do -- one cheap unit, then our own cheap ones
   bought()
@@ -199,6 +202,8 @@ G.fire("MAIL_SHOW") has(text(), "Collect ") C.Run()
 for _ = 1, 20 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
 eq(said("bags full"), false, "patient for 20 checks")
 G.tick() eq(said("Are your bags full?"), true, "then says so") eq(G.tick(), 0, "and stops checking")
+C.Run() G.pending = true for _ = 1, 40 do G.tick() end has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
+G.said = {} G.fire("MAIL_FAILED") G.tick() eq(said("Are your bags full?"), true, "at once when the game says it failed")
 eq(NextGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
 C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(NextGoldCharDB.mail), nil, "nothing awaited")
 
@@ -531,7 +536,8 @@ do
   eq(planned(), 0, "on cooldown") G.clock = G.clock + 599 eq(planned(), 0, "still") G.clock = G.clock + 1 eq(planned(), 1, "ready again, without opening it") eq(line().left, 1, "once")
   G.charges = 1 G.learn() eq(planned(), 1, "it has a charge left") eq(line().left, 1, "and only one") G.charges = 0 G.learn() eq(planned(), 0, "none left") G.cooldown = nil G.learn() eq(planned(), 1, "over") eq(line().left > 1, true, "no limit")
   -- Making it starts the cooldown, also for the next plan.
-  G.cooldown = 600 G.charges = 1 G.learn() C.MakePlan() G.charges = 0 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) G.second() eq(line().toPost > 0, true, "made")
+  G.cooldown = 600 G.charges = 1 G.learn() C.MakePlan() G.charges = 0 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) G.fire("SPELL_UPDATE_COOLDOWN") eq(line().toPost > 0, true, "made")
+  G.cooldown = nil G.fire("SPELL_UPDATE_COOLDOWN") G.cooldown = 600 -- of another spell: ours is not forgotten
   G.bag[3] = 0 line().toPost = 0 eq(planned(), 0, "not twice")
 end
 -- The player switches professions without closing the window: for a moment the name and the list are of different ones.
@@ -594,6 +600,7 @@ eq(phase("vendor"), nil, "a material that is sold out is not asked for") eq(line
 flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 20 Item5...") eq(C.NextStep().run, nil, "no click")
 G.add(5, 12) eq(text(), "Buying 12 of 20 Item5...", "shows what arrived") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 0 of 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
 flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 0 of 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
+flip() G.slow = true C.Run() G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") has(text(), "Buying 0 of 20") G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) has(text(), "Buy 100 Item5") -- the game says no
 flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
 flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
 G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
@@ -1197,7 +1204,11 @@ for _, first in ipairs({ "cast", "bags" }) do
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
   G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again
-  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 2 has(text(), "Craft 49 Item3") -- refused
+  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 60 has(text(), "Crafting 1 of 49", "however slow the server is")
+  for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
+    G.fire(event, "player", "g", 8690) has(text(), "Crafting 1 of 49") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
+  end
+  G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") has(text(), "Craft 49 Item3")
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
 end
 -- Scanning again from the window, with Auctionator's own scan.
@@ -1449,6 +1460,7 @@ do
   end
   for _, way in ipairs({ "lost", "throttled" }) do
     goods() G.throttled = way == "throttled" G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking") local first, second = C.Lines()[1], C.Lines()[2]
+    if way == "lost" then local n = #G.searches G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(#G.searches, n + 1, "dropped: asked again at once") end
     local asked = #G.searches G.clock = G.clock + 6 text() if way == "lost" then eq(#G.searches, asked + 1, "asked once more") end
     G.clock = G.clock + 4 G.throttled = false G.scan[tostring(first.output)] = 900
     local name = "Post 5 Item" .. first.output

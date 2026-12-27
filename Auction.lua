@@ -347,6 +347,17 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
   ns.Closed("ah")
 end)
 
+-- The game refused the post, or dropped the lookup: no need to wait for an answer.
+local function notPosted()
+  if not posting then return end
+  posting = nil
+  ns.Refresh()
+end
+ns.On("AUCTION_HOUSE_SHOW_ERROR", notPosted)
+ns.On("AUCTION_HOUSE_POST_ERROR", notPosted)
+-- Asked again on the next look, not here: that could be dropped too, without end.
+ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() if live and not live.tiers then live = nil end end)
+
 -- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
 local repeated -- the item we asked for twice
 local function empty(has, full, quantity)

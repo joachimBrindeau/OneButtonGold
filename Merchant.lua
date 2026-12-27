@@ -51,7 +51,7 @@ local function buy(slot, id, want, unit, resale)
     if step and step.run then step.run() else going = nil end
   end)
   BuyMerchantItem(slot, want)
-  C_Timer.After(ns.ANSWER, ns.Refresh) -- a refused purchase brings no event
+  C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
 
 local function soldOutHere(id) return ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") end
@@ -103,4 +103,11 @@ end
 
 ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)
 ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scan() ns.Refresh() end end)
+-- Only what is about buying: after any other error the goods may still come, and we would pay twice.
+ns.On("UI_ERROR_MESSAGE", function(_, message)
+  if not buying or message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
+    and message ~= ERR_ITEM_MAX_COUNT then return end
+  buying, going = nil, nil
+  ns.Refresh()
+end)
 ns.On("MERCHANT_CLOSED", function() going = nil ns.Closed("merchant") end)

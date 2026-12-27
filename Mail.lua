@@ -162,9 +162,9 @@ function M.Collect()
   collecting = { done = done, total = done + n }
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
-    tries = tries + 1
+    if not C_Mail.IsCommandPending() then tries = tries + 1 end -- the server is still busy with it
     local taken = scanMail(same) < before
-    if not taken and ns.at.mail and tries <= 20 then return end
+    if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
     t:Cancel()
     if taken then
       applyMail(mail)
@@ -197,4 +197,5 @@ ns.On("MAIL_INBOX_UPDATE", function()
   if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
+ns.On("MAIL_FAILED", function() if collecting then collecting.failed = true end end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)

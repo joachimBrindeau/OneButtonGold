@@ -12,16 +12,13 @@ function M.Craftable(line)
   return math.min(n, room), room < n
 end
 
-local GAP = 2 -- seconds between two crafts of a batch, at most
-local batch -- the crafts the player asked for: { line, done, total, at }
-
-local function refreshAfterGap() C_Timer.After(GAP + 0.1, ns.Refresh) end -- a refused craft brings no event
+local batch -- the crafts the player asked for, until they are made or the game says it stopped: { line, done, total }
 
 function M.Step()
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
-  if batch and (spell == batch.line.recipe or not casting and time() - batch.at < GAP) then
+  if batch and (not casting or spell == batch.line.recipe) then
     local l = batch.line
     return ns.Step("craft", ("Crafting %d of %d %s..."):format((batch.done + 1) * l.yield, batch.total * l.yield, ns.Name(l.output)))
   end
@@ -37,8 +34,7 @@ function M.Step()
         local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
         return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),
           function()
-            batch = { line = line, done = 0, total = n, at = time() }
-            refreshAfterGap()
+            batch = { line = line, done = 0, total = n }
             C_TradeSkillUI.CraftRecipe(line.recipe, n)
           end)
       end
@@ -71,7 +67,7 @@ ns.On("TRADE_SKILL_LIST_UPDATE", function()
   ns.Opened("craft", ProfessionsFrame)
   if wanted then C_Timer.After(0, find) end -- after Blizzard has set up its own window
 end)
-ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
+ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START", castChanged)
 ns.On("UNIT_SPELLCAST_STOP", castChanged)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit)
@@ -79,15 +75,34 @@ ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit)
   castChanged(unit)
 end)
 
+-- Refused: the materials, a tool or the place are missing, or the bags are full.
+local function refused()
+  if not batch then return end
+  batch = nil
+  ns.Refresh()
+end
+local function castFailed(unit, _, spell)
+  if unit == "player" and batch and batch.line.recipe == spell then refused() end
+end
+ns.On("UNIT_SPELLCAST_FAILED", castFailed)
+ns.On("UNIT_SPELLCAST_FAILED_QUIET", castFailed)
+ns.On("UI_ERROR_MESSAGE", function() if not UnitCastingInfo("player") then refused() end end)
+
 local function countBatch()
-  batch.done, batch.at = batch.done + 1, time()
-  if batch.done < batch.total then return refreshAfterGap() end
+  batch.done = batch.done + 1
+  if batch.done < batch.total then return end
   if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
     PlaySound(SOUNDKIT.READY_CHECK)
     FlashClientIcon()
   end
   batch = nil
 end
+
+local cooling -- the recipe made last: the game tells its cooldown a little later
+ns.On("SPELL_UPDATE_COOLDOWN", function()
+  local r = cooling and ns.char.recipes[cooling]
+  if r then r.ready = ns.Sources.ReadyAt(cooling) or r.ready end -- other spells bring this event too
+end)
 
 -- Counts one craft of a line, at what its materials really cost.
 local function made(l)
@@ -96,8 +111,7 @@ local function made(l)
   for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
   l.unitCost = math.max(l.unitCost, cost / l.yield)
   ns.Pay(l.output, l.unitCost)
-  local r = ns.char.recipes[l.recipe]
-  if r then C_Timer.After(1, function() r.ready = ns.Sources.ReadyAt(l.recipe) end) end
+  cooling = l.recipe
   -- Parts are not posted. P.Parts counts them from the bags.
   if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
   -- All made: show the other recipes again, unless the player searched for something else.

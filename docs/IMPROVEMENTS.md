@@ -80,6 +80,7 @@ Built and tested in simulation only.
 | 137 | Purchases count as collected as soon as they leave the mailbox, whoever takes them: Next Gold, you, "Open All" or another addon | It sent you back to a mailbox you had emptied. By hand was noticed only 90 seconds after the last purchase, and only with no other purchase in the mailbox | done, please check |
 | 138 | Without the mail icon on the minimap, only purchases last seen inside the mailbox still count as waiting | It sent you to an empty mailbox for purchases collected earlier, until you opened it once more | done, please check |
 | 139 | A purchase counts as on its way until the game says new mail came, or all of it shows in the mailbox, also after a `/reload` | Fixed waits of 90 seconds after a purchase and 10 seconds after a `/reload`, which were guesses | done, please check |
+| 140 | The game's own events end a wait: a failed cast, a full bag or missing gold at a vendor, a refused post, a dropped price request, failed mail, a cooldown that started | Fixed times. Ten seconds stay only as a safety net when the game says nothing at all, for vendor purchases, posts and Auction House answers | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
