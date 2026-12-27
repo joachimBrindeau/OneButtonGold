@@ -68,7 +68,7 @@ Some things happen without a click:
 ## Your plan, your choice
 
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
-- The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions.
+- The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
 - "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
 

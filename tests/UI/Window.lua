@@ -22,7 +22,7 @@ local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 local earned, tied = nil, 0
-ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50 end }, function() return tied end
+ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
@@ -38,7 +38,7 @@ do -- the gold bar
   eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
   eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
-  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 90 .. "c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
+  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
   ns.char.limit = 900 G.has(tip(), "300c of 900c")
   earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
 end

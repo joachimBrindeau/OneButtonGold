@@ -88,8 +88,15 @@ do
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 3000, 8)) earned(2200, "another auction just like it, soon after") eq(units(), 8, "both sold")
   -- Money still to come: running auctions, then sales, then the mailbox, each once.
   do
-    local function coming(mailbox, listed, what) local m, a = G.ns.Mail.Coming() eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") end
-    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60)) coming(0, 2850 + 1900, "on sale and sold, after the cut")
+    local function coming(mailbox, listed, what, sold)
+      local m, a, s = G.ns.Mail.Coming()
+      eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") eq(math.floor(s.copper + 0.5), sold or 0, what .. ": sold")
+      return s
+    end
+    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60)) local s = coming(0, 2850, "on sale and sold, after the cut", 1900)
+    eq(#s, 1, "one product") eq(s[1].name, "Item3", "which") eq(s[1].qty, 4, "how many")
+    auctions({ 3, 4, total = 500 }, sale(4, 2000, 60), sale(2, 1000, 50, 8)) s = coming(0, 1900, "two sales", 2850) eq(#s, 1, "of one product: together") eq(s[1].qty, 6, "all of them")
+    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60))
     G.clock = G.clock + 61 coming(1900, 2850, "paid out")
     G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(1900, 2850, "seen in the mailbox: counted once")
     C = G.login() coming(1900, 2850, "after a reload")

@@ -8,14 +8,16 @@ local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, ni
 
 -- The gold bar: where the gold is and its sum, then what was earned, which is profit.
 function ns.UI.GoldTooltip(bar)
-  local mailbox, auctions = ns.Mail.Coming()
+  local mailbox, auctions, sales = ns.Mail.Coming()
   local tied, limit = ns.AtWork(), ns.char.limit
   GameTooltip:SetOwner(bar, "ANCHOR_TOP")
   GameTooltip:SetText("Your gold")
   addValue("In your bags", ns.Money(GetMoney()))
   addValue("In your mailbox", ns.Money(mailbox))
-  addValue("From auctions, if all sell", ns.Money(auctions))
-  addValue("Together", ns.Money(GetMoney() + mailbox + auctions))
+  addValue("Sold, not delivered yet", ns.Money(sales.copper))
+  for _, s in ipairs(sales) do GameTooltip:AddDoubleLine("   " .. s.name .. " x" .. s.qty, ns.Money(s.copper), 1, 1, 1, 1, 1, 1) end
+  addValue("Still on sale, if all sell", ns.Money(auctions))
+  addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   addValue("Profit so far", ns.Signed(ns.Mail.Earned() or 0, ns.Money))
   if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end

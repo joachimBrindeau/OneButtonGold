@@ -182,7 +182,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
-  - `ns.Mail.Coming()`: money still to come, in the mailbox and from auctions if all sell, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`.
+  - `ns.Mail.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`.
   - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
     never count.
 
