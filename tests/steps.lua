@@ -1329,6 +1329,15 @@ do
   eq(NextGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "the same prices")
   NextGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(NextGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
+-- A long plan is made over many frames: the game goes on, and nothing changes until it is done.
+do
+  local function slow() flip() G.learn() G.lag = 6 return NextGoldCharDB.plan end
+  local function finish() local n = 0 while C.Planning() do n = n + 1 assert(n < 5000, "never ends") G.frameEnds() end return n end
+  local old = slow() C.MakePlan() eq(NextGoldCharDB.plan, old, "not in the frame of the click") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+  eq(finish() > 1, true, "over many frames") eq(NextGoldCharDB.plan ~= old, true, "then the plan") eq(#C.Lines(), 1, "the same as at once")
+  slow() C.MakePlan() G.frameEnds() C.Reset() for _ = 1, 500 do G.frameEnds() end eq(#C.Lines(), 0, "a reset stops it") eq(C.Planning(), false, "for good")
+  slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = NextGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(NextGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
+end
 -- Between the click and the plan, the window says what it waits for.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() G.bind = nil
@@ -1744,7 +1753,7 @@ do
   G.fire("MERCHANT_SHOW") eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
   eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
   start(true) G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "not for more than the plan earns") eq(G.bag[9] or 0, 0, "nor by itself")
-  start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
+  start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() for _ = 1, 3 do G.second() G.retry() end eq(#C.Lines(), 1, "planned once we have it")
   start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
   start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 NextGoldFrame:Show() eq(crafting(), "Missing: Anvil", "a place is named") has(C.NextStep().about, "100 Item3")
   C.Run() eq(G.bag[1], 200, "nothing made without it") G.near = "Anvil" G.second() eq(NextGoldFrame.go.text, "Craft 100 Item3", "there: offered by itself") eq(NextGoldFrame.go.enabled, true, "and can be clicked") G.near = nil

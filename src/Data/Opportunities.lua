@@ -17,7 +17,6 @@ end
 -- Everything we could make or resell, for Planner.Plan.
 function ns.Sources.Opportunities()
   local opps = {}
-  ns.Sources.loading = false
   for id, recipes in pairs(ns.Sources.Recipes()) do
     for _, r in ipairs(ns.Sources.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
   end

@@ -35,6 +35,7 @@ function ns.Sources.Learnable()
   if ns.FindRecipeItems(ns.char.lessons) then ns.Sources.loading = true return out end
   local ranks = ns.Sources.ProfessionRanks()
   for id, r in pairs(ns.char.lessons) do
+    ns.Pause()
     local best
     for _, item in ipairs(not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) and r.items or {}) do
       local cost, from, about = lesson(item)
