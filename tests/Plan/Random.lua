@@ -15,6 +15,7 @@ local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
+local scans = 0 -- searches of a scan that were answered
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
@@ -116,7 +117,13 @@ local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.
 local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
-local function wait(seconds) G.clock = G.clock + seconds G.second() G.finish() G.tick() end
+local function wait(seconds) G.clock = G.clock + seconds G.second() G.tick() end
+-- A scan takes a few steps, so that other things can happen meanwhile.
+local function answerScan()
+  if not (G.ns.Core.Scanning() and G.wanted) then return wait(1) end
+  scans = scans + 1
+  G.answer()
+end
 local function toBank(id) G.bag[id], G.bank[id] = 0, (G.bank[id] or 0) + (G.bag[id] or 0) end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
@@ -131,7 +138,7 @@ end
 local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
 
 -- Does what the button says.
-local PLACES = { { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
+local PLACES = { { "^Reading prices", answerScan }, { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
   { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels } }
 local function follow()
@@ -155,6 +162,7 @@ local ACTS = {
   { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
   { 1, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end },
   { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
+  { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
   { 8, "bags", function() G.slots = random(7) - 1 end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -283,5 +291,6 @@ for run = 1, RUNS do
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
-assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit"):format(posts, purchases, cancels, early, tight))
+assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans"):format(
+    posts, purchases, cancels, early, tight, scans))
