@@ -130,7 +130,7 @@ local function make(job)
     end,
   }
   local budget = C.Budget()
-  local plan = P.Plan(opps, env, budget)
+  local plan = mode.point and P.Level(opps, env, budget, ns.Sources.Points(), mode.point) or P.Plan(opps, env, budget)
   if making ~= job then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, owned) or moved(materials, ns.Incoming) then

@@ -34,7 +34,17 @@ function ns.Sources.MissingTools(recipe)
   return out
 end
 
-local function readRecipe(id, prof)
+-- The skill points one craft should give, nil for none, and the skill at which it gives no more.
+-- The game tells only the color: what yellow and green give is an estimate.
+local function pointsOf(info)
+  local color = Enum.TradeskillRelativeDifficulty
+  local points = info.canSkillUp and ({ [color.Optimal] = math.max(1, info.numSkillUps or 1), [color.Medium] = 0.75,
+    [color.Easy] = 0.25 })[info.relativeDifficulty] or nil
+  local grey = info.maxTrivialLevel or 0
+  return points, grey > 0 and grey or nil
+end
+
+local function readRecipe(id, prof, info)
   local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
   if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
   local inputs = {}
@@ -52,7 +62,8 @@ local function readRecipe(id, prof)
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
   local ready, running = ns.Sources.ReadyAt(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
-  return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+  local points, grey = pointsOf(info)
+  return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
@@ -66,17 +77,18 @@ local function scanRecipes()
   local found, unlearned, lessons = {}, {}, ns.char.lessons
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)
-    if info and info.learned then found[id] = readRecipe(id, prof) elseif info then unlearned[id] = true end
+    if info and info.learned then found[id] = readRecipe(id, prof, info) elseif info then unlearned[id] = info end
   end
   if next(found) then -- else the list is not loaded yet
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
-    for id in pairs(unlearned) do
-      local r, before = readRecipe(id, prof), lessons[id]
+    for id, info in pairs(unlearned) do
+      local r, before = readRecipe(id, prof, info), lessons[id]
       if r and before then r.items, r.itemsLocale = before.items, before.itemsLocale end
       ns.char.recipes[id], lessons[id] = nil, r
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
   end
+  ns.Core.Read()
   ns.Refresh()
 end
 

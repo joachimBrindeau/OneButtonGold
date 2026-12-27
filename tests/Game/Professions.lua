@@ -17,9 +17,10 @@ return function()
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end
     return unpack(t, 1, #G.professions)
   end
-  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300, 0, 0, 100 + i end
+  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, G.rank or 300, G.cap or 300, 0, 0, 100 + i end
   C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
   C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
+  G.skill, G.rank, G.cap = nil, nil, nil -- skill: { color, ups, grey } of every recipe, none by default
   G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags, or the place is G.near
   C_TradeSkillUI = { GetRecipeRequirements = function(id)
       local out = {}
@@ -29,7 +30,7 @@ return function()
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
     GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,
-    GetRecipeInfo = function(id) return { learned = G.learned[id], name = "Recipe" .. id } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
+    GetRecipeInfo = function(id) local s = G.skill or {} return { learned = G.learned[id], name = "Recipe" .. id, relativeDifficulty = s.color, canSkillUp = s.color ~= nil and s.color < 3, numSkillUps = s.ups or 1, maxTrivialLevel = s.grey or 0 } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
     GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
       { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } }, G.slot } } end,
     CraftRecipe = function(id, n)

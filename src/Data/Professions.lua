@@ -17,13 +17,25 @@ function ns.Sources.OpeningSpell(prof)
   return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
 end
 
+-- The rank of each profession, and the cap it can reach before a trainer raises it. Mining also by the name of its spell.
 function ns.Sources.ProfessionRanks()
-  local ranks = {}
+  local ranks, caps = {}, {}
   for _, index in pairs({ GetProfessions() }) do -- not ipairs: an empty slot is nil
-    local prof, _, rank = GetProfessionInfo(index)
-    ranks[prof] = rank
+    local prof, _, rank, cap = GetProfessionInfo(index)
+    for _, name in ipairs({ prof, ns.Sources.OpeningSpell(prof) }) do ranks[name], caps[name] = rank, cap end
   end
-  return ranks
+  return ranks, caps
+end
+
+-- For Planner.Level: the skill points one craft of a recipe should give, its profession, and how many it can still give:
+-- up to the cap, or until it turns grey.
+function ns.Sources.Points()
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  return function(r)
+    local rank = ranks[r.prof]
+    if not (rank and r.points) then return 0, r.prof, 0 end
+    return r.points, r.prof, math.min(caps[r.prof], r.grey or math.huge) - rank
+  end
 end
 
 -- The crafting professions of this character. read: was open once, so its recipes are known.
