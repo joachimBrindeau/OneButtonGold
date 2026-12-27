@@ -8,18 +8,18 @@ local eq, has = G.eq, G.has
 G.new()
 local P = G.load({}, G.only("Planner.lua")).Planner
 assert(P.MIN_RETURN > P.SLIPPAGE - 1, "buying at the price limit must still profit")
-eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 0.05, 200), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
+eq(P.Target(5000, 0, 0, math.huge), 100, "2% of listings") eq(P.Target(5000, 0, 0, math.huge, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 200, 0.05), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, math.huge, 0.05), 25, "expired goods lower that too")
 local most = P.MAX_LISTED P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
-eq(P.Target(63, 0, 0), 1, "thin market starts at one")
-eq(P.Target(63, 10, 0), 20, "own sales raise the target")
-eq(P.Target(5000, 0, 5), 50, "expired goods lower it")
-eq(P.Target(5000, 5000, 0, nil, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50), 70, "expired goods count against sales")
-eq(P.Target(63, 10, 40), 1, "mostly expired") eq(P.Target(63, 2.6, 0), 5, "whole numbers")
+eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
+eq(P.Target(63, 10, 0, math.huge), 20, "own sales raise the target")
+eq(P.Target(5000, 0, 5, math.huge), 50, "expired goods lower it")
+eq(P.Target(5000, 5000, 0, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50, math.huge), 70, "expired goods count against sales")
+eq(P.Target(63, 10, 40, math.huge), 1, "mostly expired") eq(P.Target(63, 2.6, 0, math.huge), 5, "whole numbers")
 local low, median = P.History({ 500, 100, 900, 200, 300 })
 eq(low, 200, "low end") eq(median, 300, "median")
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { skip = {},
+  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { most = function() return math.huge end, seconds = function() return 0 end, skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
 end
@@ -36,11 +36,11 @@ local function make(count, o)
     opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
-  return P.Plan(opps, { skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
+  return P.Plan(opps, { most = function() return math.huge end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
     have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
-eq(P.Target(1000000, 0, 0, nil, 200), 200, "never more than the bags may hold")
+eq(P.Target(1000000, 0, 0, 200), 200, "never more than the bags may hold")
 eq(#make(1, { now = 125 }).lines, 0, "less than 20% return") eq(#make(1, { now = 127 }).lines, 1, "more than 20%, with 5 days of history")
 eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
 eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")
@@ -81,7 +81,7 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
-  return P.Plan(opps, { recipes = recipes, seconds = w.seconds, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+  return P.Plan(opps, { recipes = recipes, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
@@ -327,7 +327,7 @@ if dir then
     local opps = {}
     for id, r in pairs(recipes) do if set == "every" or known[id] then opps[#opps + 1] = r end end
     for _, budget in ipairs({ 20000, 500000, 5000000 }) do
-      local p = P.Plan(opps, { skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
+      local p = P.Plan(opps, { most = function() return math.huge end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
         have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, budget)
       assert(#p.lines > 0 and p.spend <= budget, "a plan within budget")
       for _, l in ipairs(p.lines) do

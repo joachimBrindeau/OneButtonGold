@@ -35,27 +35,30 @@ local function readMail(i)
 end
 
 local function fits(m) return m.kind == "seller" or not m.id or m.count <= ns.Room(m.id) end
+local function tooBig(m) return not fits(m) end
+local function rank(m) return m.kind ~= "seller" and m.id and ns.Rank(m.id, m.count) or 0 end
 
--- What to take first: what needs no empty slot, then by ns.Rank.
-local function rank(m)
-  if m.kind == "seller" or not m.id or m.count <= -ns.Bags(m.id) % (C_Item.GetItemMaxStackSizeByID(m.id) or 1) then return 0 end
-  return ns.Rank(m.id)
-end
-
--- Count the auction mails that fit in the bags, and pick the one to take first. When taking one, count only mails like it: new mail can arrive meanwhile.
--- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
-local function scanMail(m)
-  local n, index, mail, first = 0, nil, nil, nil
+-- Count the auction mails that pass the test, and pick the one to take first.
+local function scanMail(test)
+  local n, index, mail, first = 0, nil, nil, math.huge
   for i = 1, GetInboxNumItems() do
-    local o = readMail(i)
-    if o and (not m and fits(o) or m and o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
-      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count)) then
-      local r = m and 0 or rank(o)
+    local m = readMail(i)
+    if m and test(m) then
+      local r = rank(m)
       n = n + 1
-      if not first or r <= first then index, mail, first = i, o, r end
+      if r <= first then index, mail, first = i, m, r end
     end
   end
   return n, index, mail
+end
+
+-- Mails like the one we are taking: new mail can arrive meanwhile.
+-- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
+local function like(m)
+  return function(o)
+    return o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
+      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count)
+  end
 end
 
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
@@ -104,14 +107,15 @@ local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
   local done = collecting and collecting.done + 1 or 0
-  local n, i, mail = scanMail()
+  local n, i, mail = scanMail(fits)
   if not i or not ns.at.mail then return stop() end
-  local tries, before = 0, scanMail(mail)
+  local same = like(mail)
+  local tries, before = 0, scanMail(same)
   collecting = { done = done, total = done + n }
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     tries = tries + 1
-    if scanMail(mail) < before then t:Cancel() applyMail(mail) M.Collect()
+    if scanMail(same) < before then t:Cancel() applyMail(mail) M.Collect()
     elseif not ns.at.mail then t:Cancel() stop()
     elseif tries > 20 then
       t:Cancel()
@@ -123,22 +127,16 @@ end
 
 function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
-  local n = scanMail()
+  local n = scanMail(fits)
   if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
 end
 
--- The mail to take first of those whose goods do not fit in the bags. Remembered away from the mailbox, or we would send the player
--- back there before there is room.
+-- The goods of a mail that do not fit in the bags, and how many. Remembered away from the mailbox, or we would send
+-- the player back there before there is room.
 local big
 function M.TooBig()
-  if ns.at.mail then
-    big = nil
-    for i = 1, GetInboxNumItems() do
-      local m = readMail(i)
-      if m and not fits(m) and (not big or rank(m) < rank(big)) then big = m end
-    end
-  end
-  if big and not fits(big) then return big.id, big.count end
+  if ns.at.mail then big = select(3, scanMail(tooBig)) end
+  if big and tooBig(big) then return big.id, big.count end
 end
 
 -- Read as soon as a purchase shows, because the player may collect it by hand.
@@ -165,7 +163,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
   learnCosts()
   reconcile()
-  if arrived and not collecting and scanMail() > 0 then arrived = nil M.Collect() end
+  if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
 ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)

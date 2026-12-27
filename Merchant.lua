@@ -66,17 +66,14 @@ function M.Step()
   local slippage = ns.Planner.SLIPPAGE
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
-  local best, first -- the bags may not hold everything
+  local best, first = nil, math.huge -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock)
-    local want, limit, line = 0, 0, nil
-    if short[id] then want, limit = short[id].qty, short[id].limit end
+    local needed, limit, line = 0, 0, nil
+    if short[id] then needed, limit = short[id].qty, short[id].limit end
     local l = ns.Line(id)
-    if l and l.kind == "vendor" and l.left > 0 then want, limit, line = l.left, l.inputs[1].unit * slippage, l end
-    if stock then want = math.min(want, stock) end
-    want = math.min(want, math.floor(GetMoney() / unit))
-    local needed = want
-    want = math.min(want, ns.Room(id))
-    local rank = ns.Rank(id)
+    if l and l.kind == "vendor" and l.left > 0 then needed, limit, line = l.left, l.inputs[1].unit * slippage, l end
+    needed = math.min(needed, stock or needed, math.floor(GetMoney() / unit))
+    local want, rank = math.min(needed, ns.Room(id)), ns.Rank(id, needed)
     if want > 0 and unit <= limit and (not best or rank < first) then
       first = rank
       best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),

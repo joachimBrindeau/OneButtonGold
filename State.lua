@@ -30,6 +30,9 @@ function ns.Free(id)
   local line = ns.Line(id)
   return math.max(0, ns.Bags(id) - (line and line.toPost or 0))
 end
+
+---------------------------------------------------------------- bag space
+
 -- Slots of the bags that take an item, counted by one of the game's functions.
 local function slots(id, count)
   local n, kind = 0, C_Item.GetItemFamily(id) or 0
@@ -39,21 +42,30 @@ local function slots(id, count)
   end
   return n
 end
--- How many more of an item fit in the bags: started stacks, and empty slots.
--- One slot stays empty, or a craft would have no place to go. making: for that craft, which may use it.
+-- Endless while the item is not loaded: better than sending the player to clean up for nothing.
+local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
+-- How many more fit in the stacks we already have.
+local function started(id)
+  local stack = stackSize(id)
+  return stack < math.huge and -ns.Bags(id) % stack or stack
+end
+-- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.
+-- making: for that craft, which may use it.
 function ns.Room(id, making)
-  local stack = C_Item.GetItemMaxStackSizeByID(id)
-  if not stack then return math.huge end -- not loaded yet: do not send the player to clean up for nothing
   local free = slots(id, C_Container.GetContainerNumFreeSlots) - (making and 0 or 1)
-  return math.max(0, free) * stack + -ns.Bags(id) % stack
+  return started(id) + (free > 0 and free * stackSize(id) or 0)
 end
--- The most of one product to have: the same share of all bags as of the gold.
+-- How many slots the player must free before this many fit.
+function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
+-- The most of one product to have: the same share of the bags as of the gold.
 function ns.Most(id)
-  return math.max(1, math.floor(slots(id, C_Container.GetContainerNumSlots) * ns.Planner.MAX_SHARE)) * (C_Item.GetItemMaxStackSizeByID(id) or 1)
+  return math.max(1, math.floor(slots(id, C_Container.GetContainerNumSlots) * ns.Planner.MAX_SHARE)) * stackSize(id)
 end
--- What to take first when not everything fits, lowest first: materials of the best craft, the one we have least of
--- before the others, so that it can be made and gives its room back. Then goods to sell, in the order of the plan.
-function ns.Rank(id)
+-- What to take first when not everything fits, lowest first: what needs no empty slot, then materials of the best
+-- craft, the one we have least of before the others, so that it can be made and gives its room back. Then goods to
+-- sell, in the order of the plan.
+function ns.Rank(id, count)
+  if count <= started(id) then return 0 end
   local lines = ns.Lines()
   for n, l in ipairs(lines) do
     for _, i in ipairs(l.kind == "craft" and l.left > 0 and l.inputs or {}) do
@@ -64,6 +76,9 @@ function ns.Rank(id)
   for n, l in ipairs(lines) do if l.output == id and not l.part then return #lines + n end end
   return math.huge
 end
+
+---------------------------------------------------------------- goods and materials
+
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.

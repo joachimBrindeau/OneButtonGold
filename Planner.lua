@@ -7,7 +7,7 @@ P.AH_CUT = 0.05
 P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
-P.MAX_SHARE = 0.34 -- most of the budget one product may use
+P.MAX_SHARE = 0.34 -- most of the budget, and of the bags, one product may use
 P.MAX_LINES = 12
 P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
 P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big budget would empty the plan
@@ -30,11 +30,11 @@ function P.History(lows)
 end
 
 -- How many of a product to have on sale: small until our own sales prove demand.
--- share: of what is listed, when not the least. most: what the bags may hold of it.
-function P.Target(listed, sold, expired, share, most)
-  local target = max(1, min(most or huge, floor(listed * (share or P.LISTED))))
+-- most: what the bags may hold of it. share: of what is listed, when not the least.
+function P.Target(listed, sold, expired, most, share)
+  local target = max(1, min(most, floor(listed * (share or P.LISTED))))
   if expired > sold then target = max(1, floor(target / 2)) end
-  return max(target, min(most or huge, floor(sold * 2 - expired)))
+  return max(target, min(most, floor(sold * 2 - expired)))
 end
 
 local costOf
@@ -93,7 +93,7 @@ local function candidate(o, env)
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
-  local cap = P.Target(sale.listed, sold, expired, env.listed, env.most and env.most(o.output)) - env.have(o.output)
+  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
   if o.stock then runs = min(runs, o.stock) end
   if runs <= 0 then return end
@@ -136,12 +136,8 @@ local function take(units, n, stock, parts)
   return cost, safe
 end
 
--- What the crafting time of n runs, and of the parts for them, costs. Only used to choose: plans show real gold.
-local function effort(o, n, parts, env)
-  local cost = o.recipe and env.seconds and env.seconds(o.recipe) * n * (env.wage or 0) or 0
-  for _, p in ipairs(parts) do cost = cost + effort(p.u.recipe, p.runs, {}, env) end
-  return cost
-end
+-- What the time of n runs costs. Only used to choose: plans show real gold.
+local function effort(o, n, env) return o.recipe and env.wage and env.seconds(o.recipe) * n * env.wage or 0 end
 
 local function over(t) return setmetatable({}, { __index = t }) end
 local nothing = { __index = function() return 0 end }
@@ -164,8 +160,10 @@ local function try(c, n, stock, gold, env)
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
   end
   local profit = #parts > 0 and expectedProfit(c.income * n, cost, c.share, c.lost * n) or c.profit * n
-  local value = profit - effort(c.o, n, parts, env) -- what is left once our time is paid
-  return value > 0 and { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value } or nil
+  local value = profit - effort(c.o, n, env) -- what is left once our time is paid
+  for _, p in ipairs(parts) do value = value - effort(p.u.recipe, p.runs, env) end
+  if value <= 0 then return end
+  return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value }
 end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
@@ -214,6 +212,7 @@ end
 -- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: every known recipe, to make materials with,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
+--       seconds(recipe) -> time of one craft, most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some expired, skip = { [key] = true }
 local function planWith(opps, env, budget, swap)
   local candidates = {}
@@ -221,7 +220,7 @@ local function planWith(opps, env, budget, swap)
   for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) or swap and candidate(o, buying) or nil end
   local share = budget * P.MAX_SHARE
   -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
-  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, {}, env)) * min(c.runs, max(1, floor(room(c, share, env) / c.cost))) end
+  for _, c in ipairs(candidates) do c.score = (c.profit - effort(c.o, 1, env)) * min(c.runs, max(1, floor(room(c, share, env) / c.cost))) end
   table.sort(candidates, function(a, b)
     if a.score ~= b.score then return a.score > b.score end
     return a.o.key < b.o.key
@@ -262,9 +261,9 @@ end
 local function wage(plan, env)
   local profit, seconds = 0, 0
   for _, l in ipairs(plan.lines) do
-    if l.recipe then profit, seconds = profit + l.profit, seconds + (env.seconds and env.seconds(l.recipe) or 0) * l.runs end
+    if l.recipe then profit, seconds = profit + l.profit, seconds + env.seconds(l.recipe) * l.runs end
   end
-  return seconds > 0 and P.PACE * profit / seconds or 0
+  return seconds > 0 and P.PACE * profit / seconds or nil
 end
 
 -- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.

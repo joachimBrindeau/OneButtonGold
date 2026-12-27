@@ -965,7 +965,7 @@ do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
   local P = G.load({}, G.only("Planner.lua")).Planner
   local function own(sold, expired, unit, now)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, skip = {},
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, seconds = function() return 0 end, skip = {},
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
       price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
   end
@@ -995,7 +995,7 @@ do
   G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, skip = {},
+    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, most = function() return math.huge end, seconds = function() return 0 end, skip = {},
       sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
       price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
@@ -1008,7 +1008,7 @@ do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
   local P = G.load({}, G.only("Planner.lua")).Planner
   local function plan(sold, expired, deposit, yield, made)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { skip = {},
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, seconds = function() return 0 end, skip = {},
       recipes = made and { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } or {},
       sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end, have = function() return 0 end, free = function() return 0 end,
       vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
@@ -1250,8 +1250,8 @@ do
   eq(rest == "1 2 1 2 4" or rest == "2 1 2 1 4" or rest == "2 1 1 2 4" or rest == "1 2 2 1 4" or rest == "2 1 2 1 6" or rest == "2 1 1 2 6" or rest == "1 2 1 2 6" or rest == "1 2 2 1 6", true, "the best craft complete, then the next: " .. got)
   eq(G.slots, 1, "one slot stays free") eq(C.NextStep().run, nil, "crafting is next, not more mail")
   -- a craft that is complete comes off the list
-  eq(G.ns.Rank(1), math.huge, "enough of it") eq(G.ns.Rank(3), 3, "goods to sell after materials") eq(G.ns.Rank(99), math.huge, "not in the plan: last")
-  G.goods = { { id = 6, price = 1, stock = -1 }, { id = 4, price = 1, stock = -1 } } G.bag[4], G.bag[6] = 30, 0 G.slots = 5
+  eq(G.ns.Rank(1, 100), math.huge, "enough of it") eq(G.ns.Rank(3, 100), 3, "goods to sell after materials") eq(G.ns.Rank(99, 100), math.huge, "not in the plan: last")
+  G.goods = { { id = 6, price = 1, stock = -1 }, { id = 4, price = 1, stock = -1 } } G.bag[4], G.bag[6] = 20, 0 G.slots = 5
   G.fire("MAIL_CLOSED") G.fire("MERCHANT_SHOW") has(text(), "Item6")
 end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.

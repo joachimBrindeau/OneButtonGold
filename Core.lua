@@ -260,11 +260,12 @@ end
 -- posting make room. Only when nothing else is left, the player must.
 local function directions()
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
-  local stuck = tight -- at the mailbox, so going there does not help
-  local function fits(id, qty)
+  local atMailbox = tight -- so going there does not help
+  local function noRoom(id, qty) if not tight then tight, count = id, qty end end
+  local function fits(id, qty) -- how many of them, or nil
     local fit = math.min(qty, ns.Room(id))
-    if fit >= 1 then return fit end
-    if not tight then tight, count = id, qty end
+    if fit > 0 then return fit end
+    noRoom(id, qty)
   end
   local function buy(id, qty)
     local seen = ns.db.vendor[id]
@@ -273,7 +274,7 @@ local function directions()
     return go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
   end
   for id, qty in pairs(ns.char.mail) do
-    if not stuck and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+    if not atMailbox and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
@@ -282,9 +283,9 @@ local function directions()
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
-      local n, full = ns.Craft.Craftable(line)
+      local n, cramped = ns.Craft.Craftable(line)
       if n > 0 then return openProfession(line.prof) end
-      if full and not tight then tight, count = line.output, line.yield end
+      if cramped then noRoom(line.output, line.yield) end
     end
   end
   local ah
@@ -302,7 +303,7 @@ local function directions()
     if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
   end
   if tight then
-    local slots = math.max(1, math.ceil((count - ns.Room(tight)) / (C_Item.GetItemMaxStackSizeByID(tight) or 1)))
+    local slots = ns.SlotsShort(tight, count)
     return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
       ("No room for %d %s"):format(count, ns.Name(tight)))
   end
