@@ -21,6 +21,18 @@ for _, how in ipairs({ "commodity", "item" }) do -- Blizzard asks to confirm the
   G.add(5, -100) eq(line().toPost, 0, "posted once confirmed")
 end
 
+bought() ask() G.warnPost()
+G.clock = G.clock + G.ns.ANSWER + 1
+G.fire("AUCTION_HOUSE_SHOW_ERROR", 24) -- unrelated FavoritesMaxed, not a post refusal
+has(text(), "Posting 100 Item5")
+G.ns.Core.Run() eq(#G.posted, 1, "cannot offer a second post over the native confirmation")
+G.postWarning = nil G.add(5, -100)
+eq(line().toPost, 0, "late native confirmation still counts")
+
+bought() ask() G.warnPost()
+G.clock = G.clock + G.ns.ANSWER + 1 G.postWarning = nil
+S.lookUp(5) has(text(), "Post 100 Item5")
+
 bought() -- nobody else sells it, then one absurd listing, then one just below our floor
 G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")

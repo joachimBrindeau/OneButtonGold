@@ -7,6 +7,12 @@ function G.results(id)
 end
 
 return function()
+  G.postWarning = nil
+  StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end
+  function G.warnPost()
+    G.postWarning = {} -- the native popup has timeout = 0
+    G.fire("AUCTION_HOUSE_POST_WARNING")
+  end
   hooksecurefunc = function(t, name, hook)
     local original = t[name]
     t[name] = function(...) local result = original(...) hook(...) return result end

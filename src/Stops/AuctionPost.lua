@@ -56,7 +56,9 @@ local function post(line, loc, qty, unit, status)
 end
 
 function A.PostStep()
-  if posting and time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
+  if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
+    return ns.Step("post", posting.text)
+  end
   for _, line in ipairs(ns.Lines()) do
     local loc = ns.ReadyToPost(line) and findInBags(line.output)
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
