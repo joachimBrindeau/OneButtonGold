@@ -69,7 +69,7 @@ function C.Arrive()
   if C.arrived ~= "new" or not scanner() or busy() then return end
   C.arrived = "planning"
   freshen()
-  if open() and ns.char.plan.at then C.MakePlan() else C.Fresh() end
+  if ns.char.plan and ns.char.plan.at then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan the player asks for. After a scan when prices are old.

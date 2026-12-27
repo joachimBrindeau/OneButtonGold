@@ -51,22 +51,21 @@ local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
 do -- materials we own count at what selling them would bring
-  local function owned(price, material, paid, n)
-    local r = recipe(3, { 1, 1 })
-    local p = P.Plan({ r }, { recipes = { [3] = { r } }, errand = function() end, seconds = function() return 0 end, most = function() return 200 end, skip = {},
-      price = function(id) return id == 3 and sale(price) or id == 1 and sale(material) or nil end, vendor = function() end, have = function() return 0 end,
-      free = function(id) return id == 1 and (n or 10) or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, 0)
+  -- Ten of Item1 are owned, at this price each.
+  local function using(inputs, prices, paid, gold)
+    return P.Plan({ recipe(3, inputs) }, { errand = function() end, seconds = function() return 0 end, most = function() return 200 end, skip = {},
+      price = function(id) return prices[id] and sale(prices[id]) end, vendor = function() end, have = function() return 0 end,
+      free = function(id) return id == 1 and 10 or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, gold)
+  end
+  local function owned(price, material, paid)
+    local p = using({ 1, 1 }, { [1] = material, [3] = price }, paid, 0)
     return p.lines[1] and p.lines[1].left or 0, p
   end
   local n, p = owned(200, 100, 100) eq(n, 10, "only what we own, without gold") eq(p.spend, 0, "nothing bought") eq(math.floor(p.profit + 0.5), 950, "the gain over selling them")
   eq(p.lines[1].unitCost, 100, "at what they cost")
   eq(owned(106, 100, 100), 10, "finished with a small gain") eq(owned(200, 220, 100), 0, "selling them brings more")
   eq(owned(150, 100, 180), 0, "paused below what they cost") eq(owned(200, 100, 180), 10, "until the price covers it")
-  local function mixed(paid) -- Item1 is owned, Item6 must be bought
-    return P.Plan({ recipe(3, { 1, 1, 6, 1 }) }, { errand = function() end, seconds = function() return 0 end, most = function() return 200 end, skip = {},
-      price = function(id) return sale(id == 3 and 200 or 50) end, vendor = function() end, have = function() return 0 end,
-      free = function(id) return id == 1 and 10 or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, 1000).lines
-  end
+  local function mixed(paid) return using({ 1, 1, 6, 1 }, { [1] = 50, [3] = 200, [6] = 50 }, paid, 1000).lines end -- Item6 must be bought
   local l = mixed(120)[1] eq(l and l.unitCost >= 120 and l.spend > 0, true, "the rest is bought when the price covers all of it, at what we paid")
   eq(#mixed(180), 0, "nothing is bought when it does not cover what we paid")
 end
