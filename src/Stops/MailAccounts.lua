@@ -77,9 +77,14 @@ end
 
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
 function M.Paid(m)
-  local rest = m.count
+  local rest, latest, matches = m.count, time() + LATE, {}
   for _, k in ipairs(m.unit and ns.char.sold or {}) do
-    local n = k.name == m.item and math.min(rest, k.left) or 0
+    if k.name == m.item and k.left > 0 and k.due <= latest then matches[#matches + 1] = k end
+  end
+  -- A cached Auction House result can make our estimate late. The oldest payout comes first.
+  table.sort(matches, function(a, b) return a.due < b.due end)
+  for _, k in ipairs(matches) do
+    local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
   end
   local part = rest / m.count
@@ -99,13 +104,17 @@ function M.Returned(m, count)
     local waiting = (ns.char.returning[m.id] or 0) - count -- in the bags now: no longer counted in the mail
     ns.char.returning[m.id] = waiting > 0 and waiting or nil
   end
+  local unit = n > 0 and cost / n
   local l = ns.Line(m.id)
-  if l then return ns.Planner.Returned(l, count) end
-  if n == 0 then return end
+  if l then
+    if unit then ns.Planner.Paid(l, unit) end
+    return ns.Planner.Returned(l, count)
+  end
+  if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
   local seen = ns.Sources.Price(m.id)
-  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = cost / n })
-  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, cost / n, { price = usual, usual = usual })
+  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
+  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit, { price = usual, usual = usual })
   ns.Planner.Retire(l, n)
   ns.char.plan = ns.char.plan or { lines = {}, spend = 0, profit = 0 }
   table.insert(ns.char.plan.lines, l)

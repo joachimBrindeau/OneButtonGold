@@ -23,7 +23,8 @@ function M.Read(i)
     if other and (not id or other == id) then id, attached = other, attached + n end
   end
   item = item or id and ns.Name(id)
-  if item == ns.LOADING then return end -- sales are kept by name: this mail shows once it is known
+  if kind == "cancelled" and not id then return nil, true end
+  if item == ns.LOADING then return nil, kind == "cancelled" end -- sales are kept by name: wait until it is known
   local count = sold or attached
   return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
     unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
@@ -35,12 +36,14 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
 local mails, mailsShown, seen
-local whole -- this visit showed all mail: what is not there is not in the mailbox
-function M.ResetInbox() mails, mailsShown, seen, whole = {}, 0, {}, false end
+local updated -- the inbox has answered in this visit
+local whole -- all mail was in view and readable: what is not there is not in the mailbox
+function M.ResetInbox() mails, mailsShown, seen, updated, whole = {}, 0, {}, false, false end
+ns.On("MAIL_INBOX_UPDATE", function() updated = ns.at.mail end)
 -- How many goods of a cancelled auction the inbox still had when we last looked. Endless when we did not see all of it.
 function M.Cancelled(id)
-  if not whole then return math.huge end
-  local left = mails and mails["cancelled" .. id]
+  if not (updated and whole) then return math.huge end
+  local left = mails["cancelled" .. id]
   return left and left.n or 0
 end
 
@@ -59,10 +62,11 @@ end
 function M.Track(collected)
   local only = collected and keyOf(collected)
   if not only and not ns.at.mail then return end
-  local now, before, purchases, unread = {}, mails, {}, false
+  local now, before, purchases, unread, unreadReturn = {}, mails, {}, false, false
   local shown, total = GetInboxNumItems()
   for i = 1, shown do
-    local m = M.Read(i)
+    local m, pendingReturn = M.Read(i)
+    unreadReturn = unreadReturn or pendingReturn
     local key = m and keyOf(m)
     if key then
       local n = now[key] and now[key].n or 0
@@ -83,10 +87,12 @@ function M.Track(collected)
     end
   end
   if only then return end
-  whole = not hidden
+  whole = not (hidden or unreadReturn)
   -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
   local awaited = ns.char.mail
-  for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+  if taken then
+    for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+  end
   for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
   seen = purchases
   ns.char.inbox = not (unread or hidden) and purchases -- false: we did not see all of it
