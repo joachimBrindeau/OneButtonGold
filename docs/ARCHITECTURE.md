@@ -172,6 +172,8 @@ Materials we own count at what selling them would bring (`resale` in `Planner.lu
 `Phases()` lists only the steps that have something in them. Their items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
 A material that is cheaper to make than to buy gets its own plan line with `part = true`: it has no `price`, is never
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
+`Planner.Shrink(lines, id, available, have)` cuts the crafts that a shortage leaves without materials, including those that use a short part.
+`available` is the total already owned and still available to buy for `id`; `have` counts owned or incoming stock for other materials.
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
 replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's

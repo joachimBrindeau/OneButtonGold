@@ -81,7 +81,7 @@ local function dropBlocked()
       for _, l in ipairs(s.tool and ns.Lines() or {}) do -- no craft without its tool
         for _, t in ipairs(l.recipe and ns.Sources.MissingTools(l.recipe) or {}) do if t.id == s.id then ns.Planner.Cut(l, 0) end end
       end
-      ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
+      ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id), ns.Incoming)
       ns.Changed(s.id, why)
     end
   end

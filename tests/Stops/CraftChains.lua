@@ -55,6 +55,24 @@ do
   G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
   eq(own.toPost, sell + 4, "returned goods are posted again") eq(part.toPost, 0, "and counted once, not for the part too")
 
+  -- A material for the part runs out after planning, at either kind of seller.
+  for _, source in ipairs({ "ah", "vendor" }) do
+    world() G.bag[1], OneButtonGoldCharDB.paid[1], G.bag[2] = 2, 100, 100
+    if source == "vendor" then
+      C.Reset() G.scan["1"], G.scan["6"] = nil, nil G.goods[2] = { id = 6, price = 90, stock = 200 }
+      G.fire("MERCHANT_SHOW") C.MakePlan() G.fire("MERCHANT_CLOSED")
+      G.goods[2].stock = 0 G.fire("MERCHANT_SHOW")
+    else
+      C.MakePlan() G.market[6] = { { 1000, 5000 } } G.fire("AUCTION_HOUSE_SHOW")
+      S.lookUp(3) S.lookUp(6)
+    end
+    text()
+    eq(get("r77").left, 1, source .. ": only the craft covered by paid parts remains")
+    eq(get("r80", true).left, 0, source .. ": no crafts of the short part")
+    eq(phase("ah") or phase("vendor"), nil, source .. ": does not ask to buy the part at its make cost")
+    eq(G.gold, 1000000, source .. ": nothing spent on the broken chain")
+  end
+
   world(true) OneButtonGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
   for _, r in ipairs(rows) do if r.phase and r.row.sign.atlas:find("list%-plus") then r.row.scripts.OnClick(r.row, "LeftButton") end end

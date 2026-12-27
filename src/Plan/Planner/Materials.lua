@@ -60,14 +60,29 @@ function P.Shortages(lines, have)
 end
 
 -- A material became too expensive or ran out: shrink the plan to what we can still make.
-function P.Shrink(lines, id, available)
-  for _, l in ipairs(lines) do
-    for _, i in ipairs(craftInputs(l)) do
-      if i.id == id then
-        local left = math.min(l.left, math.floor(available / i.qty))
-        P.Cut(l, left)
-        available = available - left * i.qty
+-- available already counts what we own and can still buy of the material, not what the plan makes.
+function P.Shrink(lines, id, available, have)
+  local caps, changed = { [id] = available }, { [id] = true }
+  while next(changed) do
+    local left = {}
+    for item in pairs(changed) do left[item] = caps[item] or have(item) end
+    changed = {}
+    for _, l in ipairs(lines) do
+      if l.part and left[l.output] then left[l.output] = left[l.output] + l.left * l.yield end
+    end
+    for _, l in ipairs(lines) do
+      local runs = l.left
+      for _, i in ipairs(craftInputs(l)) do
+        if left[i.id] then runs = math.min(runs, math.max(0, math.floor(left[i.id] / i.qty))) end
+      end
+      for _, i in ipairs(craftInputs(l)) do
+        if left[i.id] then left[i.id] = left[i.id] - runs * i.qty end
+      end
+      if runs < l.left then
+        P.Cut(l, runs)
+        if l.part then changed[l.output] = true end
       end
     end
   end
+  P.Parts(lines, have)
 end
