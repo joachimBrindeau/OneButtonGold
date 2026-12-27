@@ -64,3 +64,5 @@ C_AuctionHouse.StartCommoditiesPurchase(1, 1) C_AuctionHouse.ConfirmCommoditiesP
 C = materials() G.bag[1] = 0 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 110, 1100) eq(said("above my limit"), false, "at the limit")
 C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(said("above my limit"), true, "warned") eq(G.cancelled, 0, "the player decides")
 C = materials() C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 999, 9990) eq(said("above my limit"), false, "not in the plan")
+C = materials() G.market[1] = { { 100, 150 } } visit(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 15000) C.Run() awaited(150, "a part is paid")
+G.fire("COMMODITY_PRICE_UPDATED", 900, 135000) eq(said("above my limit"), false, "a late quote for what we paid ourselves")

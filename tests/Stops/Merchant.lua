@@ -121,7 +121,7 @@ do
   visit(function() G.goods[1].refused = ERR_INV_FULL end) G.goods[1].refused = nil G.fire("MERCHANT_UPDATE") eq(line().left, 100, "not again by itself after full bags") C.Run() eq(line().left, 0, "but by a click")
   local id = GetMerchantItemID
   visit(function() GetMerchantItemID = function() end end) eq(line().left, 100, "waits for the goods to load") GetMerchantItemID = id G.fire("MERCHANT_UPDATE") eq(line().left, 0, "then buys")
-  flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
+  flip() eq(line().left, 100, "a plan made at the vendor waits for a click") eq(G.ns.Core.NextStep().about, nil, "all of it fits: nothing to say about the bags") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
   C = S.bench() local ran = 0 C.Run = function() ran = ran + 1 end
   G.fire("MERCHANT_SHOW") eq(ran, 0, "nothing to buy here: no click by itself")
   G.fire("MERCHANT_CLOSED") C.NextStep = function() return { phase = "vendor", text = "Buy from another vendor", run = function() end } end
