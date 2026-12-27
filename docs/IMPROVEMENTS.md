@@ -8,7 +8,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 ## Now
 
 - **Installed, new:** hands-off steps and a more native look (89 to 101). `/reload` is enough.
-- **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House, to open a profession and to start a craft. One click does both of the last two (149). Paying also keeps its separate confirm click. A vendor needs none (152), except for what is left after the first try.
+- **Clicks that remain:** the game only accepts a real click to buy or post at the Auction House, to open a profession and to start a craft. One click does both of the last two (149). Paying also keeps its separate confirm click: without it the game does nothing and does not say so (166). A vendor needs none (152), except for what is left after the first try.
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
@@ -107,6 +107,7 @@ Built and tested in simulation only.
 | 164 | Time nothing: ways from a route planner, else on foot, and usual times for the rest | Whatever the player did in between ended up in the learned times, and telling it apart needed ever more rules | done, tested in simulation only. Replaces the learned trip times above |
 | 165 | A craft whose place is missing, such as a fire or an anvil, shows "Missing: Anvil" without a click, and is offered by itself once the game says the place is near. Crafts that need no place go first | 106 named the place, but still offered a click that the game refuses | done, changes 106, tested in simulation only |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
+| 166 | Confirm an Auction House purchase within the limit without a second click | Two clicks for each purchase | no, the game refuses it. In the game on 27 December a confirmation sent by a script as soon as the final price came did nothing: no purchase, no error, no answer, and the game's own window stayed open. Counting it as paid would be wrong, so the confirm click stays |
 
 ## Ten UX improvements
 
