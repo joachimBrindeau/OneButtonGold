@@ -88,5 +88,6 @@ end
 ns.On("AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_POST_ERROR", function()
   if not posting then return end
   posting = nil
+  ns.Watch(nil)
   ns.Refresh()
 end)

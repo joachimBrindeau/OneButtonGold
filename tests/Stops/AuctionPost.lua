@@ -50,6 +50,8 @@ has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
 G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
 for _, event in ipairs({ "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_POST_ERROR" }) do
   bought() ask() has(text(), "Posting ") G.fire(event) has(text(), "Checking Item5") -- refused: offered again at once
+  G.add(5, -1) -- a refused post never removed stock, but the player still can
+  eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
 end
 
 for _, cheap in ipairs({ { 40, 1 }, { 40, 30, 30 } }) do -- one cheap unit, then our own cheap ones
