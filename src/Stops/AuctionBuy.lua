@@ -40,7 +40,10 @@ end
 local function bought(id, qty, total, commodity)
   ns.Mail.Bought()
   if A.Shortages(id) then
-    if commodity then ns.char.plan.bought = true end
+    if commodity then
+      A.Paying(id)
+      ns.char.plan.bought = true
+    end
     ns.Core.Began()
     ns.Log("bought", { id = id, qty = qty, copper = total and -total })
   end
