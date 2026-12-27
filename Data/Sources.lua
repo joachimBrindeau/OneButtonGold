@@ -4,6 +4,7 @@ local P = ns.Planner
 local CALLER = "NextGold"
 local S = {}
 ns.Sources = S
+S.live = {} -- what our checks found since the last scan: { [id] = { price, supply } }, supply within our limit
 
 function S.Price(id)
   local api = Auctionator.API.v1
@@ -17,8 +18,8 @@ function S.Price(id)
     return history[1].available or 0
   end)
   if not read then S.changed = true return end
-  local low, median = P.History(lows)
-  return { now = now, low = low, median = median, days = #lows, listed = listed, single = ns.db.single[id] }
+  local live, low, median = S.live[id] or {}, P.History(lows)
+  return { now = math.min(now, live.price or now), low = low, median = median, days = #lows, listed = listed, single = ns.db.single[id], supply = live.supply }
 end
 
 -- True when the vendor had none left the last time we looked. The game tells only while his window is open.
@@ -76,7 +77,7 @@ end
 S.OLD = 86400 -- seconds after which scanned prices are too old to plan with
 -- Auctionator keeps one time for all markets, so ns.db.scans has the time of each.
 local function lastScan() return math.max(AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan or 0, AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan or 0) end
-function S.Scanned() ns.db.scans[ns.market] = lastScan() end
+function S.Scanned() ns.db.scans[ns.market], S.live = lastScan(), {} end
 -- True when the last scan was of another market, or was not finished.
 function S.ScannedElsewhere() return ns.db.scans[ns.market] ~= lastScan() end
 function S.ScanAge()

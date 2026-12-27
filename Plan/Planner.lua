@@ -79,8 +79,8 @@ local function cheapest(id, env, busy, depth)
   local ah = env.price(id)
   local best
   -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
-  if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor or stock and not busy[id]) then
-    best = { unit = ah.now, safe = max(ah.now, ah.median), source = "ah", supply = floor(ah.listed * P.SUPPLY_SHARE) }
+  if ah and not ah.single and ah.now > 0 and (not vendor or ah.supply ~= 0 and (ah.now < vendor or stock and not busy[id])) then
+    best = { unit = ah.now, safe = max(ah.now, ah.median), source = "ah", supply = ah.supply or floor(ah.listed * P.SUPPLY_SHARE) }
   elseif vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
   if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
@@ -264,7 +264,7 @@ local function addParts(lines, parts)
 end
 
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
--- env:  price(id) -> { now, low, median, days, listed, single } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
+-- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: every known recipe, to make materials with,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
@@ -411,18 +411,15 @@ end
 
 -- A material became too expensive or ran out: shrink the plan to what we can still make.
 function P.Shrink(lines, id, available)
-  local cuts = {} -- what is made less of: { id, now, was }
   for _, l in ipairs(lines) do
     if l.kind == "craft" then
       for _, i in ipairs(l.inputs) do
         if i.id == id then
           local left = min(l.left, floor(available / i.qty))
-          if left < l.left then cuts[#cuts + 1] = { id = l.output, now = left * l.yield, was = l.left * l.yield } end
           P.Cut(l, left)
           available = available - left * i.qty
         end
       end
     end
   end
-  return cuts
 end

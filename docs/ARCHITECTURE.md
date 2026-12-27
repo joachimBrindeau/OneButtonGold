@@ -37,8 +37,7 @@ A module may read another module's table only inside functions, never while load
   The same thing again on the same day adds to the newest entry. Trimmed to 14 days at login. `ns.logged` tells `Window.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit)`: adds to the results of one product. `ns.char.totals` keeps them for good,
   `{ [itemID] = { sold, unsold, profit } }`, for All time in the log window. `Mail.lua` adds to it whenever it adds to Earned.
-- `ns.Changed(id, why, cuts)`: something a check took off the plan, for the main list and the log. `cuts`, from `Planner.Shrink`,
-  are the products made less of, for the tooltip.
+- `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold.
@@ -84,6 +83,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
+- When a check before the first purchase takes something off the plan, the next step is "Make a new plan". `ns.Sources.live` keeps
+  what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionBuy.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open.

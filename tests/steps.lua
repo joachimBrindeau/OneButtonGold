@@ -911,9 +911,10 @@ do
   end
   do -- the last material is short: shrunk before the first is bought
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
-    has(text(), "Buy 4 Item1") eq(left(), 2, "two crafts")
+    has(text(), "Make a new plan") eq(left(), 2, "two crafts") eq(G.started, 0, "nothing bought") eq(G.ns.Sources.live[4].supply, 4, "what a new plan can get")
     local c = phase("changes")[1] eq(c.why, "4 of 10 at 66c or less", "how many of how many, and our limit") eq(logged("changed", c.why), true, "logged")
-    eq(#c.cuts, 1, "one product") eq(c.cuts[1].id, 3, "which") eq(c.cuts[1].now, 2, "made now") eq(c.cuts[1].was, 5, "made before")
+    local old, make = NextGoldCharDB.plan, C.MakePlan C.MakePlan = function() end C.Run() C.MakePlan = make -- it could not be made
+    eq(NextGoldCharDB.plan, old, "kept") has(text(), "Buy 4 Item1")
   end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
@@ -964,9 +965,9 @@ do
   -- listings below our cost: no price to match at all
   start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
   -- the material we buy first is short: the plan shrinks before it is bought
-  start() G.market[1] = { { 100, 4 } } answer(3) answer(4) answer(1) has(text(), "Buy 4 Item1") eq(left(), 2, "two crafts")
+  start() G.market[1] = { { 100, 4 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") eq(left(), 2, "two crafts")
   -- both are short: the second is still checked after the first shrank the plan
-  start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Buy 2 Item1") eq(left(), 1, "one craft")
+  start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") eq(left(), 1, "one craft") eq(G.started, 0, "nothing bought")
   -- prices for posting are not reused for buying: gear in the bags can have another key than the plain item
   start() G.items[3], G.market[3], C.Lines()[1].toPost = true, { { 900, 500 } }, 1 G.add(3, 1) answer(3) has(text(), "Post 1 Item3")
   G.bound[3] = true local asked = #G.searches has(text(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")

@@ -4,6 +4,7 @@ local A = ns.Auction
 
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
+local failed -- a check took something off the plan since it was made, or since we came here
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
 
 -- Drop a quote nobody confirmed. A confirmed purchase is already paid for.
@@ -18,7 +19,7 @@ function A.ForgetPurchase() purchase, unanswered = nil, 0 end
 
 -- The plan changed.
 function A.Reset()
-  checked, A.checkingSince = {}, nil
+  checked, A.checkingSince, failed = {}, nil, nil
   dropQuote()
 end
 
@@ -89,12 +90,10 @@ end
 
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
-  local why = ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(limitOf(s)))
-  if not A.live.commodity then
-    ns.db.single[s.id] = true
-    why = "Not sold in bulk"
-  end
-  ns.Changed(s.id, why, ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty))
+  ns.db.single[s.id] = not A.live.commodity or nil
+  ns.Changed(s.id, A.live.commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(limitOf(s))) or "Not sold in bulk")
+  ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
+  ns.Sources.live[s.id], failed = { supply = qty }, true
 end
 
 -- All materials still to buy, in Auctionator's Shopping tab: exact names, quantities and our price limits.
@@ -106,7 +105,7 @@ function A.Shop()
     if not name then return ns.Say("Item names are still loading. Click again in a moment.") end
     local seen, limit = ns.Sources.Price(s.id), limitOf(s)
     if ns.at.ah and seen and seen.now > limit then
-      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the top of the window for a new plan."):format(
+      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the gear at the top of the window for a new plan."):format(
         name, ns.Money(seen.now), ns.Money(limit)))
     end
     terms[#terms + 1] = { searchString = name, isExact = true, quantity = s.qty,
@@ -138,12 +137,13 @@ local function checkStep()
       local ready = A.Lookup("ah", l.output)
       if not A.Settled(ready) then return progress(l.output, "Does it still sell for enough?") end
       checked[l] = true
-      local price = ready and A.MatchPrice(l, l.left * l.yield, A.live.tiers)
+      local price, cheapest = A.MatchPrice(l, l.left * l.yield, ready and A.live.tiers or {})
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
         P.Cut(l, 0)
         ns.Changed(l.output, "Sells too low")
+        ns.Sources.live[l.output], failed = { price = price or cheapest }, true
       else
         P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too
       end
@@ -162,10 +162,13 @@ local function checkStep()
       end
     end
   end
+  -- One click plans again with what we found. When no plan can be made, we go on with what is left of this one.
+  return failed and ns.Step("plan", "Make a new plan", function() failed = nil ns.Core.MakePlan() end,
+    "Prices or stock changed. Uses your gold for what pays now") or nil
 end
 
 function A.BuyStep()
-  if not shortages()[1] then return end
+  if not shortages()[1] and not failed then return end
   local checking = checkStep()
   if checking then return checking end
   local s = shortages()[1] -- the check may have shrunk the plan

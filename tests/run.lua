@@ -18,6 +18,20 @@ eq(P.Target(63, 10, 40, math.huge), 1, "mostly expired") eq(P.Target(63, 2.6, 0,
 local low, median = P.History({ 500, 100, 900, 200, 300 })
 eq(low, 200, "low end") eq(median, 300, "median")
 
+do -- what a check found within our limit is all that a new plan buys: the rest of the gold goes elsewhere
+  local function runs(supply)
+    local function sale(now) return { now = now, low = now, median = now, days = 9, listed = 5000 } end
+    local prices = { [1] = sale(1000), [2] = sale(100), [3] = sale(900), [4] = sale(100) }
+    prices[2].supply = supply
+    local out = {}
+    for _, l in ipairs(P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", kind = "craft", output = 3, yield = 1, inputs = { { 4, 1 } } } },
+      { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() end,
+        have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 10000).lines) do out[l.key] = l.runs end
+    return out
+  end
+  eq(runs().a, 34, "a third of the gold") eq(runs(5).a, 5, "only what was found") eq(runs(0).a, nil, "nothing found") eq(runs(0).b, 34, "the other product stays")
+end
+
 local function plan(sale)
   return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
@@ -63,7 +77,7 @@ local lines = { { kind = "craft", left = 3, runs = 9, inputs = { { id = 2, qty =
   { kind = "craft", left = 4, runs = 4, inputs = { { id = 2, qty = 1, unit = 1 } } }, { kind = "craft", left = 5, runs = 5, inputs = { { id = 4, qty = 1, unit = 1 } } } }
 local short = P.Shortages(lines, function(id) return id == 2 and 1 or 5 end)
 eq(#short, 1, "one material is short") eq(short[1].qty, 9, "for what is left to craft")
-lines[1].yield, lines[3].yield = 1, 1 lines[1].spend, lines[1].profit, lines[3].spend, lines[3].profit = 90, 45, 40, 20
+lines[1].spend, lines[1].profit, lines[3].spend, lines[3].profit = 90, 45, 40, 20
 P.Shrink(lines, 2, 8)
 for i, left in ipairs({ 3, 7, 2, 5 }) do eq(lines[i].left, left, "shrunk line " .. i) end
 eq(lines[1].spend, 90, "a line that is not shrunk keeps its cost") eq(lines[3].spend, 20, "half the runs, half the cost") eq(lines[3].profit, 10, "and half the gain")
@@ -419,6 +433,8 @@ eq(next(NextGoldCharDB.listed), nil, "sold and expired goods are no longer on sa
 G.bag = {} C.Lines()[1].toPost = 0 C.MakePlan() G.bag[2] = 500 G.market[1] = { { 500, 5000 } }
 G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) text()
 eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad price")
+has(text(), "Make a new plan") C.Run() eq(#C.Lines(), 0, "the new plan knows that Item1 is too expensive")
+G.ns.Sources.Scanned() -- a new scan replaces what the checks found
 -- a recipe with a long cooldown is planned once, whatever the market could take
 G.market[1] = { { 100, 5000 } } G.bag = {}
 GetSpellBaseCooldown = function() return 345600000 end

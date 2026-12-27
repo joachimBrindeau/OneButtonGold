@@ -58,7 +58,6 @@ local function tooltip(row)
   if item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
-  for _, c in ipairs(item.cuts or {}) do addValue("Now making " .. ns.Name(c.id), ("%d instead of %d"):format(c.now, c.was)) end
   local learn = item.learn
   if learn then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
