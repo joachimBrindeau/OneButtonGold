@@ -47,6 +47,10 @@ do -- no way to a vendor who is known not to sell it
 end
 
 C = flip() -- goods that leave the bags are not a purchase
+for _, why in ipairs({ ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT }) do -- the vendor would still sell it
+  G.slow = true C.Run() has(text(), "Buying 0 of 20") G.fire("UI_ERROR_MESSAGE", 1, why)
+  has(text(), "Buy 100 Item5", why) eq(next(OneButtonGoldCharDB.refused), nil, why .. ": not refused for good") C = flip()
+end
 C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
 G.add(5, 4) eq(line().toPost, 100, "getting them back changes nothing")
 G.add(5, 3) eq(line().toPost, 100, "later bag additions are not part of the finished merchant purchase")

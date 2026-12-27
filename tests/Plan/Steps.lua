@@ -43,6 +43,11 @@ end
 
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
 do
+  S.bought() G.stack, G.slots, G.bag[5], G.bank[5] = 20, 0, 0, 100
+  eq(text(), "Free 5 bag slots", "goods in the bank cannot be posted before there is room to fetch them")
+  G.bank[5] = 0 eq(text(), "Go to the Auction House to post", "found nowhere: the Auction House tells")
+end
+do
   C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   local l, from = C.Lines()[1], nil
   G.bag[2] = 1000 has(text(), "Auction House to buy")
