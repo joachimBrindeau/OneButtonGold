@@ -348,13 +348,13 @@ function P.Learn(opps, lessons, env, budget, plan)
   return out
 end
 
-local function pendingInputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
+local function craftInputs(l, unfinished) return l.kind == "craft" and (not unfinished or l.left > 0) and l.inputs or {} end
 
 -- What the lines still need of each material, in the order they need it.
 local function needs(lines)
   local need, order = {}, {}
   for _, l in ipairs(lines) do
-    for _, i in ipairs(pendingInputs(l)) do
+    for _, i in ipairs(craftInputs(l, true)) do
       local n = need[i.id]
       if not n then
         n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
@@ -392,7 +392,7 @@ function P.Shortages(lines, have)
     if n then n.qty = n.qty - l.left * l.yield end
     local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost / P.SLIPPAGE or 0
     f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
-    for _, i in ipairs(pendingInputs(l)) do by[i.id] = min(by[i.id] or f, f) end
+    for _, i in ipairs(craftInputs(l, true)) do by[i.id] = min(by[i.id] or f, f) end
   end
   for _, n in ipairs(order) do
     n.qty, n.limit = n.qty - have(n.id), n.unit * by[n.id]
@@ -404,13 +404,11 @@ end
 -- A material became too expensive or ran out: shrink the plan to what we can still make.
 function P.Shrink(lines, id, available)
   for _, l in ipairs(lines) do
-    if l.kind == "craft" then
-      for _, i in ipairs(l.inputs) do
-        if i.id == id then
-          local left = min(l.left, floor(available / i.qty))
-          P.Cut(l, left)
-          available = available - left * i.qty
-        end
+    for _, i in ipairs(craftInputs(l)) do
+      if i.id == id then
+        local left = min(l.left, floor(available / i.qty))
+        P.Cut(l, left)
+        available = available - left * i.qty
       end
     end
   end
