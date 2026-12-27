@@ -74,9 +74,14 @@ end
 
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
 function M.Paid(m)
-  local rest, now = m.count, time()
+  local rest, latest, matches = m.count, time() + LATE, {}
   for _, k in ipairs(m.unit and ns.char.sold or {}) do
-    local n = k.name == m.item and now >= k.due and math.min(rest, k.left) or 0
+    if k.name == m.item and k.left > 0 and k.due <= latest then matches[#matches + 1] = k end
+  end
+  -- A cached Auction House result can make our estimate late. The oldest payout comes first.
+  table.sort(matches, function(a, b) return a.due < b.due end)
+  for _, k in ipairs(matches) do
+    local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
   end
   local part = rest / m.count
