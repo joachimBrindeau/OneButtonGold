@@ -40,6 +40,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a mode:
    - Balanced: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
+   - Leveler: levels your professions with crafts that should still make a profit. It accepts less gold per hour for skill points, but never a loss. When no such craft gives skill, it plans like Balanced.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have
@@ -68,7 +69,7 @@ Some things happen without a click:
 ## Your plan, your choice
 
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
-- The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions.
+- The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
 - "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
 

@@ -21,22 +21,35 @@ function C.Began(plan)
   ns.char.rounds = { n = n, wage = wage + (plan.wage - wage) / math.min(n, MEMORY), at = time() }
 end
 
+-- A plan that gives skill points is what a leveler asked for, whatever it earns.
 function C.Poor(plan)
   local wage, n = usual()
-  return n >= FIRST and #plan.lines > 0 and plan.wage < wage * WORTH
+  return n >= FIRST and #plan.lines > 0 and not plan.points and plan.wage < wage * WORTH
 end
 
 -- How the player likes to make gold. craft: what a second of crafting counts for. The first is the default.
+-- point: the seconds of work that a skill point is worth. Only crafts that pay are planned, in every mode.
 -- A mode only changes which products are chosen: price limits stay the same.
 C.MODES = {
   { key = "balanced", label = "Balanced: the most gold per hour", craft = 1 },
   { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
+  { key = "leveler", label = "Leveler: profession skill, from crafts that pay", craft = 1, point = 60 },
 }
 function C.Mode()
   for _, m in ipairs(C.MODES) do if m.key == ns.char.mode then return m end end
   return C.MODES[1]
 end
 -- For the next plan. What a round usually earns was counted in the old mode, so that starts again.
+local reading -- true until all professions are open once for the new mode
 function C.SetMode(key)
-  if key ~= C.Mode().key then ns.char.mode, ns.char.rounds = key, nil end
+  if key == C.Mode().key then return end
+  ns.char.mode, ns.char.rounds = key, nil
+  if C.Mode().point then ns.char.read = {} end -- each profession is opened again, for the colors its recipes have now
+  reading = ns.Sources.UnreadProfession() ~= nil
+end
+-- A profession was read. After the last one, the plan the player asked for follows.
+function C.Read()
+  if not reading or ns.Sources.UnreadProfession() then return end
+  reading = nil
+  C.MakePlan()
 end

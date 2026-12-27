@@ -127,6 +127,7 @@ A module may read another module's table only inside functions, never while load
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
 - `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name in the client's language (`ns.FindRecipeItems`) and caches matches for that language. It accepts both ordinary and full-width colons between the item prefix and the spell name. The item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
+- `Points()`: a function for `Planner.Level` that tells what skill a recipe should give. The game tells only its color, so `Recipes.lua` estimates yellow and green, and keeps `points` and `grey`, the skill where they end, with each recipe.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -137,6 +138,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Learn(name)` keeps where each stop is, in `ns.char.spots`, whenever its window opens. So places are known without Questie.
 - `Add(todo, kind, id)`: fills `{ [what] = seconds }`, so that a shared material counts once. `Trip(id)`: the vendor of an item, and the way there from the Auction House and back.
 - `Planner.Plan` adds the batch that gains the most, time paid, until nothing pays. It does so again with a second priced at what that plan earns with it (`plan.wage`), until gold per hour no longer rises. `TRIPS` stands for the trips every plan needs, or the best plan would be one tiny quick craft. `Planner.Learn` pays for time at the same rate.
+- `Planner.Level` first makes that plan. Its gold per second prices the time and the skill points of a second one, which is kept when it gives points (`plan.points`, by profession). A batch must still profit without them, and `plan.wage` is real gold.
 - `plan.time` is the first full answer of `Left()` for a plan. Current plan in the log divides the expected profit by it: gold per hour.
 - The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 
@@ -182,7 +184,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
-  - `ns.Mail.Coming()`: money still to come, in the mailbox and from auctions if all sell, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`.
+  - `ns.Mail.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`.
   - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
     never count.
 
@@ -217,7 +219,7 @@ A click on the main button then also runs the craft step: the profession is open
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, new mail (`ns.Mail.News()`), "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left. Vendors come before posting while a full stack, or all we need of an item, still fits: fill the bags, then go to the Auction House once.
 While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. With prices over a day old and nothing else to do, it leads to the Auction House, as `Outdated()` tells. There, asking for a plan scans first when prices are old, and the plan follows by itself. `Setup()` then gives the list of both, which `SetupRows.lua` shows instead of the plan.
-`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
+`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. `point` is how many seconds of work a skill point is worth in a mode. Choosing such a mode asks to open each profession again, for today's colors, and `Read()` plans after the last one. A plan that gives points is never set aside. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.
