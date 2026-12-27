@@ -41,6 +41,7 @@ function A.RepriceStep()
         return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
           checked[a.auctionID], cancelling = true, { auctionID = a.auctionID, id = id, qty = a.quantity, sent = time() }
           C_AuctionHouse.CancelAuction(a.auctionID)
+          C_Timer.After(ns.ANSWER, ns.Refresh) -- move on even when the game never answers
         end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
           ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
       end

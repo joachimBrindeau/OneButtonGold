@@ -5,8 +5,9 @@ local text, line, arrive, bought = S.text, S.line, S.arrive, S.bought
 local C
 
 -- We sell 100 Item5 that cost 50c each at 1000c, deposit 1c each. Then we come back to this market.
-local function undercut(market, change)
+local function undercut(market, change, window)
   C = bought() arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
+  if window then C = G.login(true) end
   G.withdrawn = nil
   G.market[5], G.scan["5"] = market, market[1][1]
   G.owned = { { 5, 100, total = 1000, auction = 70 }, { 3, 1, total = 100, auction = 71 } }
@@ -47,3 +48,9 @@ kept("the lost deposit eats the profit", { { 60, 50 } }, function() OneButtonGol
 kept("unknown deposit", { { 800, 50 } }, function() OneButtonGoldDB.deposit[5] = nil end)
 kept("not posted by us", { { 800, 50 } }, function() OneButtonGoldCharDB.posted = {} end)
 kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })
+
+undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
+local button = OneButtonGoldFrame.go
+button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
+G.clock = G.clock + G.ns.ANSWER G.second()
+eq(button.enabled, true, "the window moves on when a cancellation gets no answer")
