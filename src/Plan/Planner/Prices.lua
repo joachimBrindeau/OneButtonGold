@@ -16,6 +16,8 @@ function P.Net(price) return price * (1 - AH_CUT) end
 function P.Floor(line) return math.ceil(line.unitCost / (1 - AH_CUT)) end
 -- Whether a sale covers what the goods cost. toBuy: the part of that cost still to pay, which may get dearer.
 function P.Covers(income, cost, toBuy) return income >= cost + toBuy * (P.SLIPPAGE - 1) end
+-- What one of a material counts for in a craft: old and new ones look the same in the bags, so the highest price paid.
+function P.MaterialCost(unit, paid) return math.max(unit, paid or 0) end
 
 -- lows: the lowest price of each scanned day. Returns the low-end (25th percentile) and the median.
 -- Replaying real scans, planning on the low end lost money far less often than on today's price.

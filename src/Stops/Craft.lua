@@ -85,7 +85,7 @@ local function made(l, order)
   ns.Core.Began(order and order.plan)
   local recipe = order and order.line or l
   local cost = 0
-  for _, i in ipairs(recipe.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
+  for _, i in ipairs(recipe.inputs) do cost = cost + i.qty * ns.Planner.MaterialCost(i.unit, ns.char.paid[i.id]) end
   local unit = math.max(recipe.unitCost, cost / recipe.yield)
   if l then
     if ns.Planner.Made(l, unit) then M.Unfind(l) end

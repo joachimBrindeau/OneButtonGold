@@ -146,15 +146,15 @@ local function unlimited()
     from = setmetatable({}, { __newindex = nothing.__index }) }
 end
 
--- The price Craft.lua will record: old and new units of an item look the same in the bags.
+-- The cost that crafting will record, now and when what we still buy gets dearer.
 local function recorded(units, env, made, bought)
   local cost, worst = 0, 0
   for _, u in ipairs(units) do
-    local paid = env.paid and env.paid(u.id) or 0
+    local paid = env.paid and env.paid(u.id)
     local part = made[u.id]
     local dearer = bought[u.id] and u.unit * P.SLIPPAGE or u.unit
-    cost = cost + u.qty * math.max(u.unit, paid, part and part.cost or 0)
-    worst = worst + u.qty * math.max(dearer, paid, part and part.worst or 0)
+    cost = cost + u.qty * math.max(P.MaterialCost(u.unit, paid), part and part.cost or 0)
+    worst = worst + u.qty * math.max(P.MaterialCost(dearer, paid), part and part.worst or 0)
   end
   return cost, worst
 end
