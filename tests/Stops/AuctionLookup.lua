@@ -25,7 +25,15 @@ do
   G.throttled = true C.MakePlan() text() local asked = #G.searches G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.Core.NextStep() eq(#G.searches, asked + 1, "asks when the game is ready")
   G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(text():find("Item3"), nil, "once")
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
-  G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too") G.results(3) has(C.NextStep().about, "Cheapest now: ")
+  G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too")
+  local result = C_AuctionHouse.GetItemSearchResultInfo
+  C_AuctionHouse.GetItemSearchResultInfo = function(key, i)
+    if key.itemLevel ~= 0 then return { buyoutAmount = 5000, quantity = 50 } end
+    return result(key, i)
+  end
+  G.fire("ITEM_SEARCH_RESULTS_UPDATED", C_AuctionHouse.MakeItemKey(3, 60)) -- the manual buy search is for one specific variant
+  has(text(), "Checking Item3")
+  G.results(3) has(C.NextStep().about, "Cheapest now: ")
   local l = C.Lines()[1] local each = G.ns.Planner.Net(999) - l.unitCost has(text(), "Post 2 Item3 at 999c")
   has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))
 end
