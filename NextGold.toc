@@ -34,4 +34,5 @@ src/UI/PlanRows.lua
 src/UI/SetupRows.lua
 src/UI/Window.lua
 src/UI/StepButton.lua
+src/UI/LogRows.lua
 src/UI/LogWindow.lua
