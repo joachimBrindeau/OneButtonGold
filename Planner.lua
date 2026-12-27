@@ -43,15 +43,15 @@ local costOf
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
 local function cheapest(id, env, busy, depth)
   local vendor, stock = env.vendor(id)
-  local ah, best = env.price(id), nil
-  if vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
+  local ah = env.price(id)
+  local best
   -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
   if ah and not ah.single and ah.now > 0 and (not vendor or ah.now < vendor or stock and not busy[id]) then
     best = { unit = ah.now, safe = max(ah.now, ah.median), source = "ah", supply = floor(ah.listed * P.SUPPLY_SHARE) }
-  end
-  if depth == 0 or busy[id] then return best end
+  elseif vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
+  if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
-  for _, r in pairs(env.recipes or {}) do
+  for _, r in pairs(env.recipes) do
     if r.output == id and not env.skip[r.key] then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
       if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
@@ -94,8 +94,8 @@ local function candidate(o, env)
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
   local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
-  local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
-  if o.stock then runs = min(runs, o.stock) end
+  if cap <= 0 then return end
+  local runs = min(o.stock or huge, max(1, floor(cap / o.yield)))
   if runs <= 0 then return end
   return { o = o, units = units, cost = cost, income = income, profit = expectedProfit(income, cost, share, lost),
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
@@ -146,20 +146,20 @@ local endless = { __index = function() return huge end }
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
-  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = over(stock.casts), from = over(stock.from) }, {}
-  local casts = after.casts[c.o.key] or c.o.stock or huge
+  local casts = stock.casts[c.o.key] or c.o.stock or huge
   if n > casts then return end
+  local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = over(stock.casts), from = over(stock.from) }, {}
   after.casts[c.o.key] = casts - n
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if spend > gold then return end
-  local cost = c.cost * n
+  local cost, profit = c.cost * n, c.profit * n
   if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
     cost, safe = take(c.units, n, { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), from = setmetatable({}, { __newindex = nothing.__index }) }, {})
     if c.income * n < safe * (1 + P.MIN_RETURN) then return end
+    profit = expectedProfit(c.income * n, cost, c.share, c.lost * n)
   end
-  local profit = #parts > 0 and expectedProfit(c.income * n, cost, c.share, c.lost * n) or c.profit * n
   local value = profit - effort(c.o, n, env) -- what is left once our time is paid
   for _, p in ipairs(parts) do value = value - effort(p.u.recipe, p.runs, env) end
   if value <= 0 then return end
