@@ -19,6 +19,8 @@ function G.retry() advance(items) end
 function G.frameEnds() advance(frame) end
 
 return function()
+  G.lag, G.spent = 0, 0 -- lag: the ms that pass each time the addon looks at the clock
+  debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
     t.Cancel = function() t.dead = true end

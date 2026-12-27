@@ -8,7 +8,6 @@ do
   local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
   local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
-  env.pause = function() end
   local lessons = {}
   for i, output in ipairs({ 5, 3, 4 }) do
     lessons[i] = recipe(output, { 1, 1 })

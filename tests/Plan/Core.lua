@@ -6,6 +6,16 @@ local plan, flip, bought, materials, find = S.plan, S.flip, S.bought, S.material
 local awaited, craftAndFlip = S.awaited, S.two
 local C
 
+-- A long plan is made over many frames: the game goes on, and nothing changes until it is done.
+do
+  local function slow() C = flip() G.learn() G.lag = 6 return NextGoldCharDB.plan end
+  local function finish() local n = 0 while C.Planning() do n = n + 1 assert(n < 5000, "never ends") G.frameEnds() end return n end
+  local old = slow() C.MakePlan() eq(NextGoldCharDB.plan, old, "not in the frame of the click") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+  eq(finish() > 1, true, "over many frames") eq(NextGoldCharDB.plan ~= old, true, "then the plan") eq(#C.Lines(), 1, "the same as at once")
+  slow() C.MakePlan() G.frameEnds() C.Reset() for _ = 1, 500 do G.frameEnds() end eq(#C.Lines(), 0, "a reset stops it") eq(C.Planning(), false, "for good")
+  slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = NextGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(NextGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
+end
+
 ---------------------------------------------------------------- making the plan
 C = craftAndFlip()
 local items, note = phase("vendor") local auctions, paid = phase("ah")
