@@ -122,6 +122,8 @@ do
   local id = GetMerchantItemID
   visit(function() GetMerchantItemID = function() end end) eq(line().left, 100, "waits for the goods to load") GetMerchantItemID = id G.fire("MERCHANT_UPDATE") eq(line().left, 0, "then buys")
   flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
+  C = S.bench() local ran = 0 C.Run = function() ran = ran + 1 end
+  G.fire("MERCHANT_SHOW") eq(ran, 0, "nothing to buy here: no click by itself")
 end
 
 ---------------------------------------------------------------- vendor goods that arrive late

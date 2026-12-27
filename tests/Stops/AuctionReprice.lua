@@ -96,6 +96,9 @@ do -- every cancel of our goods counts, whoever asked for it
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
   G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   eq(OneButtonGoldCharDB.listed[5], 100, "collected: the other one is still on sale") eq(returning(5), nil, "none left in the mail")
+  undercut({ { 800, 50 } }) C.Run()
+  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "an older mail does not answer a cancel of an auction still on show")
   for _, close in ipairs({ true, false }) do
     undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid, not an answer to a cancel
     if close then G.clock = G.clock + G.ns.ANSWER G.fire("AUCTION_HOUSE_CLOSED") end

@@ -49,6 +49,10 @@ eq(bargain(100, 50, 115), 0, "the gain is counted from today's higher price") eq
 eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
 local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
+local function tenfold(median) -- one craft of the part makes ten, and we need one
+  return bargain(nil, nil, nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }, 10) }, prices = { [3] = sale(150, 20), [6] = sale(50, nil, median) } })
+end
+eq(tenfold(200), 0, "one product must pay for all of a part at its usual price") eq(tenfold(60) > 0, true, "and it can")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
 do -- materials we own count at what selling them would bring
   -- Ten of Item1 are owned, at this price each.
