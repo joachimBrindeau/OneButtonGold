@@ -71,8 +71,9 @@ C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
 do -- gold at work: what we can still find, at what it cost
   C = flip() local char = OneButtonGoldCharDB
-  char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [2] = 1 } eq(G.ns.AtWork(), 1600, "bags, mail and cancelled auctions")
-  char.listed = { [5] = 4 } char.posted = { Item5 = { qty = 8, cost = 4000 }, Item4 = { qty = 9, cost = 90000 } }
+  char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [6] = 1 } char.posted = { Item6 = { qty = 1, cost = 100 } }
+  eq(G.ns.AtWork(), 1600, "bags, mail and cancelled auctions, also when a new plan forgot what we paid for them")
+  char.listed = { [5] = 4 } char.posted.Item5, char.posted.Item4 = { qty = 8, cost = 4000 }, { qty = 9, cost = 90000 }
   eq(G.ns.AtWork(), 3600, "running auctions at their saved cost, by name, and no record without an auction")
   C.SetLimit(10000) eq(C.Budget(), 6400, "what is left of the limit")
   C.SetLimit(3000) eq(C.Budget(), 0, "never below zero") C.SetLimit(nil) eq(C.Budget(), 500000, "no limit: goods at work do not count")

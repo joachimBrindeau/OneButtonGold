@@ -196,13 +196,13 @@ local function broken()
   for _, where in ipairs({ "mail", "listed", "returning", "expired" }) do
     for _, n in pairs(char()[where]) do if n <= 0 then return "a count of nothing: " .. where end end
   end
+  local text = S.text() -- first: it can put goods on hold
   for _, l in ipairs(ns.Lines()) do
     if l.left < 0 or l.toPost < 0 or l.runs < l.left then return "the counts of a line" end
     if not l.part and seen[l.output] then return "two lines for one product" end
     seen[l.output] = seen[l.output] or not l.part
     if ns.ReadyToPost(l) then ready, inBags = true, inBags or ns.Bags(l.output) > 0 end
   end
-  local text = S.text()
   if text:find("at a mailbox", 1, true) then
     if #ns.ToCollect() == 0 or #G.inbox == 0 then return "nothing to collect" end
     if inBags and not ns.FitAll(ns.ToCollect()) then return "to the mailbox with full bags" end

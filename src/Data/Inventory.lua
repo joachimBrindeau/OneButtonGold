@@ -138,21 +138,21 @@ function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - 
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
 
 -- Gold at work: what we paid for all we can still find, in the bags, the bank, the mail and our auctions.
--- The records of unsold goods know what listed and expired auctions cost, including those from before prices were saved.
+-- The records of unsold goods know what auctions cost, also cancelled and expired ones: a new plan may forget what we paid.
 -- They are found by name: old ones have no item ID.
 function ns.AtWork()
   local total = 0
-  for id, unit in pairs(ns.char.paid) do
-    total = total + unit * (ns.Owned(id) + (ns.char.returning[id] or 0))
+  for id, unit in pairs(ns.char.paid) do total = total + unit * ns.Owned(id) end
+  local unsold = {}
+  for _, where in ipairs({ "listed", "returning", "expired" }) do
+    for id, qty in pairs(ns.char[where]) do unsold[id] = (unsold[id] or 0) + qty end
   end
-  local function atAuction(id, qty)
+  for id, qty in pairs(unsold) do
     local name = ns.Name(id)
     local p = ns.char.posted[name]
-    return p and math.min(qty, math.max(0, p.qty - (ns.char.returning[id] or 0))) * p.cost / p.qty
-      or name == ns.LOADING and qty * (ns.char.paid[id] or 0) or 0
+    if p then total = total + math.min(qty, p.qty) * p.cost / p.qty
+    elseif name == ns.LOADING then total = total + qty * (ns.char.paid[id] or 0) end
   end
-  for id, qty in pairs(ns.char.listed) do total = total + atAuction(id, qty + (ns.char.expired[id] or 0)) end
-  for id, qty in pairs(ns.char.expired) do if not ns.char.listed[id] then total = total + atAuction(id, qty) end end
   return total
 end
 
