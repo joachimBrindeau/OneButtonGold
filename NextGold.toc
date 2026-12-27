@@ -10,6 +10,7 @@
 ## SavedVariablesPerCharacter: NextGoldCharDB
 ## AddonCompartmentFunc: NextGold_Toggle
 
+src/Plan/Planner/Prices.lua
 src/Plan/Planner/Planner.lua
 src/Plan/Planner/Materials.lua
 src/Data/State.lua
