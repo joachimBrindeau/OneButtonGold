@@ -9,7 +9,7 @@ do
   -- 5 crafts of Item3 from 2 Item1 (100c) and 2 Item4 (60c) each. They cost 320c and sell for about 900c.
   local function start()
     C = G.start()
-    NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
+    OneButtonGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, { id = 4, qty = 2, unit = 60, source = "ah" } },
       left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
     G.market[1], G.market[3], G.market[4] = { { 100, 5000 } }, { { 900, 500 } }, { { 60, 5000 } }
@@ -33,8 +33,8 @@ do
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
     has(text(), "Make a new plan") eq(left(), 2, "two crafts") eq(G.started, 0, "nothing bought") eq(G.ns.Sources.live[4].supply, 4, "what a new plan can get")
     local c = phase("changes")[1] eq(c.why, "4 of 10 at 66c or less", "how many of how many, and our limit") eq(logged("changed", c.why), true, "logged")
-    local old, make = NextGoldCharDB.plan, C.MakePlan C.MakePlan = function() end C.Run() C.MakePlan = make -- it could not be made
-    eq(NextGoldCharDB.plan, old, "kept") has(text(), "Buy 4 Item1")
+    local old, make = OneButtonGoldCharDB.plan, C.MakePlan C.MakePlan = function() end C.Run() C.MakePlan = make -- it could not be made
+    eq(OneButtonGoldCharDB.plan, old, "kept") has(text(), "Buy 4 Item1")
   end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
@@ -43,7 +43,7 @@ do
     start() answer(3) answer(4) answer(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
     G.fire("AUCTION_HOUSE_CLOSED") G.market[3] = { { 1, 500 } } G.fire("AUCTION_HOUSE_SHOW")
     has(text(), "Checking Item4") eq(left(), 5, "kept")
-    C = G.login() eq(NextGoldCharDB.plan.bought, true, "after a reload too")
+    C = G.login() eq(OneButtonGoldCharDB.plan.bought, true, "after a reload too")
   end
   do -- asking a price is not a purchase: checked again on the next visit
     start() answer(3) answer(4) answer(1) C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), "Checking Item3")
@@ -52,7 +52,7 @@ do
     start() text() G.clock = G.clock + 9 has(text(), "Checking Item3") G.clock = G.clock + 1 has(text(), "Checking Item4") eq(left(), 5, "kept") eq(said("could not check"), true, "said")
   end
   -- a new plan is checked
-  start() answer(3) answer(4) answer(1) C.MakePlan() eq(NextGoldCharDB.plan.bought, nil, "not started")
+  start() answer(3) answer(4) answer(1) C.MakePlan() eq(OneButtonGoldCharDB.plan.bought, nil, "not started")
   -- One more line in the plan, before the others.
   local function add(line)
     line.kind, line.key, line.prof, line.recipe, line.toPost = "craft", "x", "X", 78, 0
@@ -79,8 +79,8 @@ do
     answer(3) text() eq(left(), 5, "kept")
   end
   do -- a changed plan is checked from the start
-    start() local plan = NextGoldCharDB.plan answer(3) answer(4) answer(1)
-    C.MakePlan() NextGoldCharDB.plan = plan has(text(), "Checking Item3")
+    start() local plan = OneButtonGoldCharDB.plan answer(3) answer(4) answer(1)
+    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking Item3")
   end
   -- listings below our cost: no price to match at all
   start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")

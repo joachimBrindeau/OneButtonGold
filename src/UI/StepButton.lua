@@ -15,7 +15,7 @@ function ns.UI.CreateStepButton(frame)
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
   frame.go:SetScript("OnClick", ns.Core.Run)
-  cast = ns.UI.SecureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
   for _, button in ipairs({ frame.go, cast }) do
     button:SetText(" ") -- creates its label
@@ -53,7 +53,7 @@ function ns.UI.OfferSpell(step)
     cast:SetAllPoints(ns.UI.frame.go)
   end
   for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do
-    if spell then SetOverrideBindingClick(cast, true, key, "NextGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
+    if spell then SetOverrideBindingClick(cast, true, key, "OneButtonGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
   end
 end
 

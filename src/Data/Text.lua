@@ -1,7 +1,7 @@
 -- Formats item names, money, or messages for the player.
 local _, ns = ...
 
-function ns.Say(text) print(NORMAL_FONT_COLOR:WrapTextInColorCode("Next Gold:") .. " " .. text) end
+function ns.Say(text) print(NORMAL_FONT_COLOR:WrapTextInColorCode("One Button Gold:") .. " " .. text) end
 ns.LOADING = "Loading..."
 
 local names = {} -- names the game had not loaded yet: true while we wait, false once it has answered

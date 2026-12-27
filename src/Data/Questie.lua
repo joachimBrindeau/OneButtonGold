@@ -1,4 +1,4 @@
--- Adapts the Questie database for Next Gold.
+-- Adapts the Questie database for One Button Gold.
 local _, ns = ...
 
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
@@ -11,7 +11,7 @@ end
 
 local function library()
   if quests ~= nil or not GetLibQuestieDB then return quests end
-  quests = GetLibQuestieDB(6, "NextGold") or false
+  quests = GetLibQuestieDB(6, "OneButtonGold") or false
   if quests and not pcall(function()
     local z = quests.Support.Get("ZoneDB").private
     zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }

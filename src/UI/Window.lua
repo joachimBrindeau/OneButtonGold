@@ -10,7 +10,7 @@ function ns.UI.Refresh()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
   local done, all = ns.Core.Progress()
-  ns.UI.frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
+  ns.UI.frame:SetTitle(not locked and all > 0 and ("One Button Gold: %d of %d done"):format(done, all) or "One Button Gold")
   ns.UI.frame.amount:SetShown(not locked)
   ns.UI.frame.reset:SetShown(not locked and #ns.Lines() > 0)
   ns.UI.DrawLog()
@@ -28,11 +28,11 @@ local function tellAddons()
 end
 
 function ns.UI.Create()
-  ns.UI.frame = ns.UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
+  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", "One Button Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   ns.UI.frame:SetFrameStrata("HIGH")
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
-  tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
+  tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -52, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan with another amount", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
@@ -70,12 +70,12 @@ function ns.UI.Dock(host)
   ns.UI.Refresh()
 end
 
-function NextGold_Toggle() ns.UI.frame:SetShown(not ns.UI.frame:IsShown()) end
-function NextGold_Next()
+function OneButtonGold_Toggle() ns.UI.frame:SetShown(not ns.UI.frame:IsShown()) end
+function OneButtonGold_Next()
   if ns.UI.frame:IsShown() then ns.Core.Run() else ns.UI.frame:Show() end
 end
 
-BINDING_NAME_NEXTGOLD_TOGGLE = "Next Gold: open or close"
-BINDING_NAME_NEXTGOLD_NEXT = "Next Gold: do the next step"
-SLASH_NEXTGOLD1, SLASH_NEXTGOLD2 = "/gold", "/nextgold"
-SlashCmdList.NEXTGOLD = NextGold_Toggle
+BINDING_NAME_ONEBUTTONGOLD_TOGGLE = "One Button Gold: open or close"
+BINDING_NAME_ONEBUTTONGOLD_NEXT = "One Button Gold: do the next step"
+SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = "/gold", "/onebuttongold"
+SlashCmdList.ONEBUTTONGOLD = OneButtonGold_Toggle

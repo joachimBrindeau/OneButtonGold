@@ -44,7 +44,7 @@ function M:GetFontString() -- a button has no label before its first text. The g
 end
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   self.rows = p
-  if not NextGoldLogFrame or NextGoldLogFrame.list ~= self then G.rows = p end
+  if not OneButtonGoldLogFrame or OneButtonGoldLogFrame.list ~= self then G.rows = p end
   for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
 end
 
@@ -67,10 +67,10 @@ return function()
     f.Inset, f.TopTileStreaks = G.frame(), G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name] = f end
-    f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
+    f.restored = name == "OneButtonGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
-  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
+  OneButtonGoldFrame, OneButtonGoldCastButton, OneButtonGoldLogFrame = nil, nil, nil
   HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end

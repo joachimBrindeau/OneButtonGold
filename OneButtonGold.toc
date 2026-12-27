@@ -1,14 +1,14 @@
 ## Interface: 16001
-## Title: Next Gold
+## Title: One Button Gold Forever
 ## Notes: One plan and one button: buy, craft and post in batches.
 ## Version: @project-version@
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## RequiredDeps: Auctionator
 ## OptionalDeps: Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
-## SavedVariables: NextGoldDB
-## SavedVariablesPerCharacter: NextGoldCharDB
-## AddonCompartmentFunc: NextGold_Toggle
+## SavedVariables: OneButtonGoldDB
+## SavedVariablesPerCharacter: OneButtonGoldCharDB
+## AddonCompartmentFunc: OneButtonGold_Toggle
 
 src/Plan/Planner/Prices.lua
 src/Plan/Planner/Lines.lua

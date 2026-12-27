@@ -147,7 +147,7 @@ function ns.UI.CreateList(window)
 end
 
 function ns.UI.CreateHover()
-  hover = ns.UI.SecureButton("NextGoldRowButton", "SecureActionButtonTemplate")
+  hover = ns.UI.SecureButton("OneButtonGoldRowButton", "SecureActionButtonTemplate")
   hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
   hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   addGear(hover)

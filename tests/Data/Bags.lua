@@ -16,6 +16,6 @@ end
 do
   C = G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   eq(G.bag[5], 4, "takes what fits") eq(#G.inbox, 1, "leaves what does not") eq(text(), "Free 2 bag slots", "and says so")
-  G.fire("MAIL_CLOSED") G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2], NextGoldCharDB.mail[1] = 100, 200
+  G.fire("MAIL_CLOSED") G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[2], OneButtonGoldCharDB.mail[1] = 100, 200
   eq(text(), "Free 2 bag slots", "not back to the mailbox before there is room") G.slots = 4 has(text(), "Collect your purchases") G.fire("MAIL_SHOW") has(text(), "Collect 1 auction mail")
 end

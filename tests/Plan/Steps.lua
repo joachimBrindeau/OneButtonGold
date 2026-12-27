@@ -11,7 +11,7 @@ G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than need
 G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
 G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow
 G.bank[1] = 0 has(text(), "Craft ") G.bank[1] = 30
-G.bag[1], NextGoldCharDB.mail[1] = 20, 80
+G.bag[1], OneButtonGoldCharDB.mail[1] = 20, 80
 local item = phase("ah")[1]
 eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
 G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
@@ -19,14 +19,14 @@ materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays fo
 
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.stack, G.slots = 20, 1
-  local l = C.Lines()[1] NextGoldCharDB.mail[1] = 200
+  local l = C.Lines()[1] OneButtonGoldCharDB.mail[1] = 200
   G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
   -- What the player bought for himself is no part of the plan.
   local function collects() for _, p in ipairs(C.Phases()) do if p.key == "collect" then return p.items[1].id .. "x" .. p.items[1].qty .. "/" .. #p.items end end end
-  NextGoldCharDB.mail[1], NextGoldCharDB.mail[4] = 250, 7 eq(collects(), "1x200/1", "only what the plan needs")
-  NextGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(collects(), nil, "not in the list") has(text(), "Craft ", "no trip for it") NextGoldCharDB.mail[4], G.bag[1] = nil, 0
-  NextGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Craft ")
+  OneButtonGoldCharDB.mail[1], OneButtonGoldCharDB.mail[4] = 250, 7 eq(collects(), "1x200/1", "only what the plan needs")
+  OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(collects(), nil, "not in the list") has(text(), "Craft ", "no trip for it") OneButtonGoldCharDB.mail[4], G.bag[1] = nil, 0
+  OneButtonGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Craft ")
 end
 
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.

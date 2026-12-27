@@ -1,7 +1,7 @@
 -- Creates the shared resizable window frame.
 local _, ns = ...
 
-ns.UI = { WIDTH = 440, NEXT_BINDING = "NEXTGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting", NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
+ns.UI = { WIDTH = 440, NEXT_BINDING = "ONEBUTTONGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting", NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
 
 -- Starts hidden. The saved key tells ns.db where to keep its size.
 function ns.UI.NewWindow(name, title, parent, template, saved)

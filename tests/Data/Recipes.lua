@@ -5,13 +5,13 @@ local line = S.line
 local C
 
 ---------------------------------------------------------------- what we learn
-local function known() local n = 0 for _ in pairs(NextGoldCharDB.recipes) do n = n + 1 end return n end
+local function known() local n = 0 for _ in pairs(OneButtonGoldCharDB.recipes) do n = n + 1 end return n end
 for _, who in ipairs({ "linked", "guild", "npc" }) do G.start() G.viewing = who G.learn() eq(known(), 0, "recipes of others: " .. who) end
 G.start() G.slot = { reagentType = 2, required = true } G.learn() eq(known(), 0, "a special reagent is needed")
 G.slot.required = false G.learn() eq(known(), 1, "or not")
 G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
-G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(NextGoldCharDB.recipes[77], nil, "unlearned")
-G.start() G.cooldown = 100 G.learn() eq(NextGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
+G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
+G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
 -- A recipe on cooldown is not planned until it is ready again, so that no materials are bought for it.
 do
   C = G.start() G.cooldown = 600 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(80000)
@@ -31,7 +31,7 @@ for _, first in ipairs({ "name", "list" }) do
     if old then if first == "name" then event(new, old) else event(old, new) end end
     event(new, new) G.frameEnds() old = new
   end
-  local r = NextGoldCharDB.recipes
+  local r = OneButtonGoldCharDB.recipes
   eq(known(), 3, "nothing lost, new first: " .. first) eq(r[77].prof, "Leatherworking", first) eq(r[88].prof, "First Aid", first) eq(r[99].prof, "Cooking", first)
   -- Even when they differ for longer, nothing is lost, and the next event puts it right.
   event("Cooking", "Leatherworking") G.frameEnds() eq(known(), 3, "kept") event("Leatherworking", "Leatherworking") G.frameEnds() eq(r[77].prof, "Leatherworking", "put right")

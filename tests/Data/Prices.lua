@@ -8,10 +8,10 @@ flip() G.age = 1 eq(S.planned(), 1, "yesterday's price") G.age = 2 eq(S.planned(
 -- Auctionator's price history has changed shape: keep the plan we have, and say so.
 for what, history in pairs({ gone = false, ["nothing"] = function() end, empty = function() return {} end,
   ["other names"] = function() return { { lowest = 1000, available = 5000 } } end, ["an error"] = function() error("changed") end }) do
-  C = flip() local before = NextGoldCharDB.plan
+  C = flip() local before = OneButtonGoldCharDB.plan
   Auctionator.Database.GetPriceHistory = history or nil
   local ok = pcall(C.MakePlan)
-  eq(ok, true, "no Lua error: " .. what) eq(said("Auctionator has changed"), true, "says so: " .. what) eq(NextGoldCharDB.plan, before, "keeps the plan: " .. what)
+  eq(ok, true, "no Lua error: " .. what) eq(said("Auctionator has changed"), true, "says so: " .. what) eq(OneButtonGoldCharDB.plan, before, "keeps the plan: " .. what)
 end
 for _, bind in ipairs({ 1, 4 }) do flip() G.bind = bind eq(S.planned(), 0, "cannot be sold: " .. bind) end
 

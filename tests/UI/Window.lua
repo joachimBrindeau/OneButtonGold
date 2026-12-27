@@ -24,11 +24,11 @@ ns.InReach = function() return false end
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
-eq(NextGoldFrame.w, 450, "opens as wide as it was left") eq(NextGoldFrame.h, 500, "and as high")
-NextGoldFrame:SetSize(350, 600) NextGoldFrame.grip.resized(NextGoldFrame) eq(ns.db.size[2], 600, "a new size is kept")
+eq(OneButtonGoldFrame.w, 450, "opens as wide as it was left") eq(OneButtonGoldFrame.h, 500, "and as high")
+OneButtonGoldFrame:SetSize(350, 600) OneButtonGoldFrame.grip.resized(OneButtonGoldFrame) eq(ns.db.size[2], 600, "a new size is kept")
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
-SlashCmdList.NEXTGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
+SlashCmdList.ONEBUTTONGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.sign.atlas, "list-minus") G.has(G.rows[2].row.text, "Item1") eq(G.rows[2].row.sign.shown, false, "no sign on an item")
@@ -39,39 +39,39 @@ C.Phases = phases ns.UI.Refresh()
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
-NextGold_Next() eq(ran, 1, "key does the next step when open")
-SlashCmdList.NEXTGOLD() NextGold_Next() eq(ran, 1, "key only opens the window when closed")
-SlashCmdList.NEXTGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
+OneButtonGold_Next() eq(ran, 1, "key does the next step when open")
+SlashCmdList.ONEBUTTONGOLD() OneButtonGold_Next() eq(ran, 1, "key only opens the window when closed")
+SlashCmdList.ONEBUTTONGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
-eq(NextGoldFrame.point, "RIGHT", "and never moves by itself")
+eq(OneButtonGoldFrame.point, "RIGHT", "and never moves by itself")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
 -- Labels are held by both edges and nothing else, so the game cuts them at any size of the window.
-for _, button in ipairs({ NextGoldFrame.go, NextGoldCastButton, G.rows[1].row }) do
+for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows[1].row }) do
   local points = button:GetFontString().points
   eq(points.LEFT and points.RIGHT, true, "both edges") eq(points.CENTER, nil, "not the center")
 end
 
 -- The gear beside the other icons makes another plan.
-local amount = NextGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
+local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
-local cast = NextGoldCastButton
+local cast = OneButtonGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
 step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring" } ns.UI.Refresh()
 eq(cast.shown, true, "spell button offered") eq(cast.attributes.spell, "Tailoring", "casts the profession")
 eq(cast.attributes.type, "spell", "as a spell") eq(cast.text, "Open Tailoring", "says what it does")
-eq(G.keys.F, "NextGoldCastButton", "the next-step key casts too")
-eq(cast.over, NextGoldFrame.go, "lies on the main button, so it follows every move and scale")
+eq(G.keys.F, "OneButtonGoldCastButton", "the next-step key casts too")
+eq(cast.over, OneButtonGoldFrame.go, "lies on the main button, so it follows every move and scale")
 cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
 eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
-eq(cast.shown, true, "still offered after docking") eq(cast.over, NextGoldFrame.go, "still on the main button")
+eq(cast.shown, true, "still offered after docking") eq(cast.over, OneButtonGoldFrame.go, "still on the main button")
 on.PLAYER_REGEN_DISABLED() on.UPDATE_BINDINGS() eq(cast.shown, false, "hidden when a fight starts, also when giving the key back tells of new bindings") eq(G.keys.F, nil, "key given back")
 eq(cast.over, nil, "lets go of the window, or the fight would lock it")
-G.combat = true ns.UI.Refresh() NextGold_Toggle() NextGold_Toggle() eq(cast.shown, false, "left alone in combat")
+G.combat = true ns.UI.Refresh() OneButtonGold_Toggle() OneButtonGold_Toggle() eq(cast.shown, false, "left alone in combat")
 G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
-NextGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
-NextGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
+OneButtonGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
+OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 -- Buy items: how far along each one is, and why a product was chosen.
 local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
@@ -80,7 +80,7 @@ G.has(hover(), "90% return") eq(G.rows[2].text, "Item1 x7", "the amount after th
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].text, "Item1", "progress says the amount") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
-local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, NextGoldRowButton
+local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, OneButtonGoldRowButton
 local sought ns.Craft = { Find = function(l) sought = l end }
 C.Phases = function() return { { key = "buy", label = "Craft", items = { craft } } } end
 G.has(hover(), "Click to open Cooking and find it") eq(over.shown, true, "offered on the row") eq(over.over, G.rows[2].row, "over it")
@@ -92,7 +92,7 @@ ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release change
 over.row.data = { id = 2, item = { spell = "Tailoring" } } ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false
-hover() NextGold_Toggle() eq(over.shown, false, "closes with the window") NextGold_Toggle()
+hover() OneButtonGold_Toggle() eq(over.shown, false, "closes with the window") OneButtonGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
 sought = nil G.has(hover(), "Click to find it") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(sought, craft.craft, "found in the open window")
 -- The gear at the left of a row opens the same menu. The game shows it under the mouse.
@@ -126,11 +126,11 @@ for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.s
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
 step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(amount.shown, true, "planning again")
-eq(NextGoldFrame.rescan, nil, "nothing about scans to look after")
+eq(OneButtonGoldFrame.rescan, nil, "nothing about scans to look after")
 -- Why the step is what it is: only in the tooltip of the button, and no empty line without a reason.
 do
-  local function tip() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.go.scripts.OnEnter(NextGoldFrame.go) return GameTooltip.lines end
-  eq(NextGoldFrame.about, nil, "no line above the button") eq(#tip(), 2, "a title and the key")
+  local function tip() ns.UI.Refresh() GameTooltip.lines = {} OneButtonGoldFrame.go.scripts.OnEnter(OneButtonGoldFrame.go) return GameTooltip.lines end
+  eq(OneButtonGoldFrame.about, nil, "no line above the button") eq(#tip(), 2, "a title and the key")
   step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key")
   step.about = "No room for 2 Item1" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "follows the step under the mouse")
   GameTooltip.owner = nil step.about = "Other" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "never takes the tooltip of something else")
@@ -161,7 +161,7 @@ do
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.
-  for _, b in ipairs({ NextGoldFrame.go, cast }) do
+  for _, b in ipairs({ OneButtonGoldFrame.go, cast }) do
     GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
   end
 end

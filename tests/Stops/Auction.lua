@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- our running auctions
 do
-  local function listed(n, what) eq(NextGoldCharDB.listed[5], n, what) end
+  local function listed(n, what) eq(OneButtonGoldCharDB.listed[5], n, what) end
   local function own(...) G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() end -- the answer to our request
   local function selling(...) C = flip() G.fire("AUCTION_HOUSE_SHOW") G.second() own(...) end
   local function posted() C = bought() arrive(5) end
@@ -36,9 +36,9 @@ for _, side in ipairs({ "Alliance", false }) do
   local scan = G.scanner(true) G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
   eq(said("neutral Auction House"), true, "says so") C.Scan() eq(scan.runs, 0, "not scanned")
   eq(#G.searches, 0, "nothing looked up") C.Run() eq(#G.posted + G.started, 0, "nothing posted or bought")
-  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 990 G.finish() eq(NextGoldDB.scans.PvP, 900, "a scan by hand is not one of our market")
-  eq(NextGoldCharDB.spots.Auctioneer, nil, "its place is not learned")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = 990 G.finish() eq(OneButtonGoldDB.scans.PvP, 900, "a scan by hand is not one of our market")
+  eq(OneButtonGoldCharDB.spots.Auctioneer, nil, "its place is not learned")
   G.fire("AUCTION_HOUSE_CLOSED") C.Lines()[1].toPost, G.side = 0, "Horde" scan.IsAutoscanReady = function() return false end
   G.fire("AUCTION_HOUSE_SHOW") G.second() eq(scan.runs, 1, "our own is scanned again after it")
-  G.finish() eq(NextGoldDB.scans.PvP, 990, "and noted")
+  G.finish() eq(OneButtonGoldDB.scans.PvP, 990, "and noted")
 end

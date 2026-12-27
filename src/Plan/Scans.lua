@@ -92,7 +92,7 @@ Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
     if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
   else ns.Refresh() end
 end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
-Auctionator.API.v1.RegisterForDBUpdate("NextGold", C.Fresh)
+Auctionator.API.v1.RegisterForDBUpdate("OneButtonGold", C.Fresh)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.
 ns.On("AUCTION_HOUSE_SHOW", function() C.arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() C.waiting, progress, C.arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan

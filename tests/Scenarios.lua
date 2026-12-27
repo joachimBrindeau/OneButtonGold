@@ -14,12 +14,12 @@ function S.said(part)
 end
 
 -- The newest log entry of this kind, and whether its reason or name has this part.
-function S.entry(kind) local log = NextGoldCharDB.log for i = #log, 1, -1 do if log[i].kind == kind then return log[i] end end end
+function S.entry(kind) local log = OneButtonGoldCharDB.log for i = #log, 1, -1 do if log[i].kind == kind then return log[i] end end end
 function S.logged(kind, part) local e = S.entry(kind) return e ~= nil and ((e.why or "") .. " " .. (e.name or "")):find(part, 1, true) ~= nil end
 
 -- The reason of an empty plan, as the window shows it.
 function S.why(part)
-  for _, w in ipairs(NextGoldCharDB.plan.why or {}) do if (w[1] .. " " .. (w[2] or "")):find(part, 1, true) then return true end end
+  for _, w in ipairs(OneButtonGoldCharDB.plan.why or {}) do if (w[1] .. " " .. (w[2] or "")):find(part, 1, true) then return true end end
   return false
 end
 
@@ -54,7 +54,7 @@ function S.materials()
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
   G.ns.Core.SetBudget(500000) G.ns.Core.MakePlan()
   G.bag[2] = 100
-  NextGoldCharDB.plan.bought = true -- prices were checked, see the checks before the first purchase
+  OneButtonGoldCharDB.plan.bought = true -- prices were checked, see the checks before the first purchase
   S.arrive(1)
   has(S.text(), "Buy 200 Item1, 20000c")
   return G.ns.Core
@@ -63,14 +63,14 @@ function S.quoted() S.materials() G.ns.Core.Run() G.fire("COMMODITY_PRICE_UPDATE
 function S.purchase()
   S.quoted() G.ns.Core.Run()
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
-  eq(NextGoldCharDB.mail[1], 200, "the purchase is awaited")
+  eq(OneButtonGoldCharDB.mail[1], 200, "the purchase is awaited")
   return G.ns.Core
 end
 
-function S.inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = NextGoldCharDB.mail[1] G.fire("MAIL_CLOSED") G.tick() G.looted = nil return n end -- leaves before anything is collected
+function S.inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = OneButtonGoldCharDB.mail[1] G.fire("MAIL_CLOSED") G.tick() G.looted = nil return n end -- leaves before anything is collected
 function S.find(id) for _, l in ipairs(G.ns.Core.Lines()) do if l.output == id then return l end end end
 function S.confirmed() S.quoted() G.ns.Core.Run() eq(G.confirmed, 1, "confirmed") return G.ns.Core end
-function S.awaited(n, what) eq(NextGoldCharDB.mail[1], n, what) end
+function S.awaited(n, what) eq(OneButtonGoldCharDB.mail[1], n, what) end
 
 -- A craft of Item3 and a flip of Item5 in one plan.
 function S.two()

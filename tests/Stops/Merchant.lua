@@ -64,9 +64,9 @@ eq(G.bag[2], 10, "five for each") eq(find(2).toPost, 5, "five to post")
 
 G.start() -- what a merchant really sells for gold
 G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, extended = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
-G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(NextGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(NextGoldDB.vendor[8].price, 50, "price of one")
-G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "a new price")
-G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "not after closing")
+G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(OneButtonGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(OneButtonGoldDB.vendor[8].price, 50, "price of one")
+G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
+G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
 C = flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")
@@ -104,8 +104,8 @@ G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none
 C = flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 C = flip() G.slow = true C.Run() G.add(5, 20) eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
 G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(NextGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
-G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 100 Item5")
+plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
+G.clock = G.clock + 10 G.second() has(OneButtonGoldFrame.go.text, "Buy 100 Item5")
 
 C = G.start() -- materials that arrive are not goods to resell
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan() find(2).left, G.slow = 0, true
@@ -125,7 +125,7 @@ do
     C = flip() G.goods[1].forbidden, G.goods[1].refused = true, refused
     has(text(), "Buy 100 Item5") C.Run()
   end
-  red() eq(G.bag[5] > 0, true, "bought although red") eq(next(NextGoldCharDB.refused), nil, "not refused")
+  red() eq(G.bag[5] > 0, true, "bought although red") eq(next(OneButtonGoldCharDB.refused), nil, "not refused")
   red(LEVEL) eq(G.gold, 1000000, "nothing paid") has(text(), "Make a plan") eq(line().left, 0, "off the plan")
   eq(logged("changed", "Needs level 40"), true, "says why")
   eq(S.planned(), 0, "nor in the next plan") C = G.login() eq(S.planned(), 0, "remembered")

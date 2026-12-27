@@ -22,7 +22,7 @@ end
 
 -- Looks like Blizzard's Transfer Log, in the currency tab.
 function ns.UI.CreateLog(main)
-  ns.UI.log = ns.UI.NewWindow("NextGoldLogFrame", "Log", main, "ButtonFrameTemplate", "logSize")
+  ns.UI.log = ns.UI.NewWindow("OneButtonGoldLogFrame", "Log", main, "ButtonFrameTemplate", "logSize")
   ns.UI.log:SetDontSavePosition(true) -- resizing would make the game put it back by itself. Its place is beside the main window
   ns.UI.log.TopTileStreaks:Hide()
   ns.UI.log.Inset:ClearAllPoints()

@@ -4,8 +4,8 @@ exclude_files = { ".release", ".lua", ".luarocks" } -- CI installs Lua in the la
 
 -- Globals the addon sets or changes.
 globals = {
-  "BINDING_NAME_NEXTGOLD_NEXT", "BINDING_NAME_NEXTGOLD_TOGGLE", "NextGoldCharDB", "NextGoldDB",
-  "NextGold_Next", "NextGold_Toggle", "SLASH_NEXTGOLD1", "SLASH_NEXTGOLD2", "SlashCmdList",
+  "BINDING_NAME_ONEBUTTONGOLD_NEXT", "BINDING_NAME_ONEBUTTONGOLD_TOGGLE", "OneButtonGoldCharDB", "OneButtonGoldDB",
+  "OneButtonGold_Next", "OneButtonGold_Toggle", "SLASH_ONEBUTTONGOLD1", "SLASH_ONEBUTTONGOLD2", "SlashCmdList",
   "StaticPopupDialogs",
 }
 

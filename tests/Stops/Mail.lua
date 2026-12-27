@@ -13,14 +13,14 @@ eq(said("bags full"), false, "patient for 20 checks")
 G.tick() eq(said("Are your bags full?"), true, "then says so") eq(G.tick(), 0, "and stops checking")
 C.Run() G.pending = true for _ = 1, 40 do G.tick() end has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
 G.said = {} G.fire("MAIL_FAILED") G.tick() eq(said("Are your bags full?"), true, "at once when the game says it failed")
-eq(NextGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
-C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(NextGoldCharDB.mail), nil, "nothing awaited")
+eq(OneButtonGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
+C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
 
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.tick()
-eq(G.tick(), 0, "stops checking") eq(NextGoldDB.sales.PvP.Item3, nil, "a mail not taken is not recorded")
-eq(NextGoldCharDB.mail[1], 200, "still awaited")
+eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales.PvP.Item3, nil, "a mail not taken is not recorded")
+eq(OneButtonGoldCharDB.mail[1], 200, "still awaited")
 
 C = flip() -- expired goods collected after buying the same item from a vendor
 G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
@@ -32,7 +32,7 @@ C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }
 G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "letter", id = 4, n = 1 } }, nil G.tick()
-eq(NextGoldDB.sales.PvP.Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
+eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
 
 ---------------------------------------------------------------- mail collected by hand
 
@@ -46,19 +46,19 @@ G.clock = G.clock + 3600 eq(inboxUpdate(), 200, "the game has not told about its
 G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "it came, and is gone from the mailbox")
 
 do -- collected by hand right after buying, one mail after the other
-  local function update() G.fire("MAIL_INBOX_UPDATE") return NextGoldCharDB.mail[1] end
+  local function update() G.fire("MAIL_INBOX_UPDATE") return OneButtonGoldCharDB.mail[1] end
   purchase() G.slots = 0 G.inbox = { { kind = "buyer", id = 1, n = 150 }, { kind = "buyer", id = 1, n = 50 }, { kind = "buyer", id = 4, n = 7 } }
-  G.fire("MAIL_SHOW") eq(update(), 200, "all there") eq(NextGoldCharDB.mail[4], 7, "one we did not know of")
+  G.fire("MAIL_SHOW") eq(update(), 200, "all there") eq(OneButtonGoldCharDB.mail[4], 7, "one we did not know of")
   table.remove(G.inbox, 1) eq(update(), 50, "the first one is taken") eq(update(), 50, "counted once")
-  table.remove(G.inbox, 1) eq(update(), nil, "all taken, although just bought") eq(NextGoldCharDB.mail[4], 7, "the other stays")
-  NextGoldCharDB.mail[1] = 30 eq(update(), nil, "forgotten although another purchase waits") eq(NextGoldCharDB.mail[4], 7, "that one stays")
+  table.remove(G.inbox, 1) eq(update(), nil, "all taken, although just bought") eq(OneButtonGoldCharDB.mail[4], 7, "the other stays")
+  OneButtonGoldCharDB.mail[1] = 30 eq(update(), nil, "forgotten although another purchase waits") eq(OneButtonGoldCharDB.mail[4], 7, "that one stays")
 end
 
 do -- no mail icon: no trip to an empty mailbox
-  local function waits(n, what) text() eq(NextGoldCharDB.mail[1], n, what) end
+  local function waits(n, what) text() eq(OneButtonGoldCharDB.mail[1], n, what) end
   purchase() G.fire("AUCTION_HOUSE_CLOSED") G.icon = false waits(200, "just bought")
   G.clock = G.clock + 3600 waits(200, "no mail yet") G.login() waits(200, "nor after a /reload") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon shows") G.icon = false waits(nil, "nothing there")
-  NextGoldCharDB.mail[1] = 200 G.login() waits(nil, "after a /reload too") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon came late")
+  OneButtonGoldCharDB.mail[1] = 200 G.login() waits(nil, "after a /reload too") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon came late")
   G.icon = false waits(nil, "gone") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(nil, "other mail brings nothing back")
   for _, hidden in ipairs({ 0, 1 }) do -- seen but left in the mailbox, or not all in view
     purchase() G.fire("AUCTION_HOUSE_CLOSED") G.slots, G.hidden = 0, hidden
@@ -80,23 +80,23 @@ local sold = { kind = "seller", id = 5, n = 60 }
 for what, other in pairs({ item = { kind = "seller", id = 4, n = 60 }, count = { kind = "seller", id = 5, n = 50 }, cash = { kind = "seller", id = 5, n = 60, cash = 7 } }) do
   C = bought() -- another sale arrives in the same moment
   G.inbox = { sold } G.fire("MAIL_SHOW") C.Run() G.inbox, G.looted = { other }, nil G.tick()
-  eq(NextGoldDB.sales.PvP.Item5.sold, 60, "a sale with another " .. what)
+  eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "a sale with another " .. what)
 end
 C = two() G.fire("MERCHANT_CLOSED") find(5).held = 4
 G.inbox = { sold, sold, { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 5, n = 3 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
-eq(NextGoldDB.sales.PvP.Item5.sold, 120, "sales add up") eq(NextGoldDB.sales.PvP.Item5.expired, 7, "expiries add up")
+eq(OneButtonGoldDB.sales.PvP.Item5.sold, 120, "sales add up") eq(OneButtonGoldDB.sales.PvP.Item5.expired, 7, "expiries add up")
 eq(find(5).toPost, 7, "to be posted again") eq(find(5).held, nil, "at a new price") eq(find(3).toPost, 0, "not the other product")
 
 C = bought() -- a purchase that looks like the expired goods being collected
 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run()
-G.inbox, G.looted = { { kind = "buyer", id = 5, n = 4 } }, nil G.tick() eq(NextGoldDB.sales.PvP.Item5.expired, 4, "told apart")
+G.inbox, G.looted = { { kind = "buyer", id = 5, n = 4 } }, nil G.tick() eq(OneButtonGoldDB.sales.PvP.Item5.expired, 4, "told apart")
 C = bought() C_Item.GetItemNameByID = function() return "Ore" end -- two qualities of one item have the same name
 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "expired", id = 4, n = 4 } }, nil G.tick() eq(line().toPost, 104, "the right quality is back")
 
 C = bought() -- the mail arrives just as the player walks away
 G.inbox = { sold, sold } G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.inbox, G.looted = { sold }, nil G.tick()
-eq(NextGoldDB.sales.PvP.Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
+eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
 G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Make a plan") -- nothing in it
 
 ---------------------------------------------------------------- one mail with many attachments
@@ -108,7 +108,7 @@ G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: s
 G.deliver() awaited(nil, "every attachment counts")
 C = purchase() G.inbox[1].invoice, G.inbox[1].n = 200, 80 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(120, "what is attached counts, not the invoice")
 
-G.fire("AUCTION_HOUSE_CLOSED") NextGoldCharDB.mail[1], G.inbox = 200, {} G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "an empty mailbox clears it")
+G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mail[1], G.inbox = 200, {} G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "an empty mailbox clears it")
 
 C = purchase() G.inbox = { { kind = "buyer", id = 1, n = 100, other = { 4, 50 } } } -- two different items in one mail
 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same kind count")
@@ -117,7 +117,7 @@ G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same
 do
   C = G.start() G.stack, G.slots = 20, 6 G.bag[7] = 5
   local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, spend = 1, share = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
-  NextGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
+  OneButtonGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
   local function m(id, n, kind) return { kind = kind or "buyer", id = id, n = n } end
   G.inbox = { m(6, 20), m(3, 20, "expired"), m(4, 20), m(1, 20), m(1, 20), m(2, 20), m(2, 20), m(7, 10, "expired"), m(9, 1, "seller") }
   local order, take = {}, AutoLootMailItem

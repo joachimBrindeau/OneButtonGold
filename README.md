@@ -1,11 +1,11 @@
-# Next Gold
+# One Button Gold Forever
 
 [![CI](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml/badge.svg)](https://github.com/joachimBrindeau/NextGold/actions/workflows/ci.yml)
 
-A gold-making addon for World of Warcraft: Forever. Say how much gold you want to invest, and Next Gold plans what to buy, craft
-and sell. Then one button takes you through it, step by step.
+A profession and Auction House addon for making gold in World of Warcraft: Forever. Say how much gold you want to invest,
+and One Button Gold plans what to buy, craft and sell. Then one button takes you through it, step by step.
 
-![The Next Gold window: what to buy, craft and post, with the next step on the button at the bottom](docs/window.jpg)
+![The One Button Gold window: what to buy, craft and post, with the next step on the button at the bottom](docs/window.jpg)
 
 The button always shows the next step. A plan could go like this:
 
@@ -25,9 +25,9 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 ## Install
 
-1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Next Gold needs it for prices.
-2. [Download Next Gold](https://github.com/joachimBrindeau/NextGold/archive/refs/heads/main.zip) and unzip it.
-3. Rename the folder `NextGold-main` to `NextGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
+1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). One Button Gold needs it for prices.
+2. [Download One Button Gold](https://github.com/joachimBrindeau/NextGold/archive/refs/heads/main.zip) and unzip it.
+3. Rename the folder `NextGold-main` to `OneButtonGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
 4. Restart the game.
 
 ## Your first plan

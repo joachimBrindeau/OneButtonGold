@@ -27,7 +27,7 @@ do
     C = G.start() G.learn() asked = nil
     C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, n) asked = ("commodity %d %d %d"):format(id, duration, n) return answer end
     C_AuctionHouse.CalculateItemDeposit = function(l, duration, n) asked = ("item %d %d %d"):format(l.id, duration, n) return answer end
-    G.items[3] = single or nil NextGoldDB.sales.PvP.Item3 = { sold = 49, expired = 50, at = G.clock }
+    G.items[3] = single or nil OneButtonGoldDB.sales.PvP.Item3 = { sold = 49, expired = 50, at = G.clock }
     G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
     local before = line().profit / line().left
     G.bag[3], line().left, line().toPost = 10, 0, 10 arrive(3) C.Run()
@@ -36,10 +36,10 @@ do
   end
   for how, single in pairs({ commodity = false, item = true }) do
     local before, posted = post(single, 500)
-    eq(asked, how .. " 3 2 10", "asked for what we post") eq(NextGoldDB.deposit[3], 50, "for one: " .. how) eq(posted, "1 3 10 1000 " .. how .. " 0", "posted")
-    G.fire("PLAYER_LOGIN") eq(NextGoldDB.deposit[3], 50, "kept after logging in again: " .. how)
-    G.fire("AUCTION_HOUSE_CLOSED") G.bag[3], NextGoldCharDB.listed[3], NextGoldCharDB.plan = nil, nil, nil C.MakePlan()
+    eq(asked, how .. " 3 2 10", "asked for what we post") eq(OneButtonGoldDB.deposit[3], 50, "for one: " .. how) eq(posted, "1 3 10 1000 " .. how .. " 0", "posted")
+    G.fire("PLAYER_LOGIN") eq(OneButtonGoldDB.deposit[3], 50, "kept after logging in again: " .. how)
+    G.fire("AUCTION_HOUSE_CLOSED") G.bag[3], OneButtonGoldCharDB.listed[3], OneButtonGoldCharDB.plan = nil, nil, nil C.MakePlan()
     eq(before - line().profit / line().left, 25, "the next plan loses half of the deposits: " .. how)
-    local _, same = post(single, nil) eq(NextGoldDB.deposit[3], nil, "no answer, nothing recorded: " .. how) eq(same, posted, "no answer, same post: " .. how)
+    local _, same = post(single, nil) eq(OneButtonGoldDB.deposit[3], nil, "no answer, nothing recorded: " .. how) eq(same, posted, "no answer, same post: " .. how)
   end
 end

@@ -6,7 +6,7 @@
 local MAX = 2920
 
 local total = 0
-for file in io.lines("NextGold.toc") do
+for file in io.lines("OneButtonGold.toc") do
   file = file:match("^%s*([^#%s]+%.lua)%s*$")
   if file then
     for line in io.lines(file) do
@@ -14,7 +14,7 @@ for file in io.lines("NextGold.toc") do
     end
   end
 end
-assert(total > 0, "NextGold.toc lists no Lua files")
+assert(total > 0, "OneButtonGold.toc lists no Lua files")
 print(total .. " of " .. MAX .. " lines of code")
 if total > MAX then
   io.stderr:write("Too much code. Delete, reuse, or call the game instead. See Rules in docs/ARCHITECTURE.md.\n")

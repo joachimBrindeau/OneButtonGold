@@ -9,7 +9,7 @@ local C
 do
   local function world(window, ore)
     C = G.start(window) G.scan["6"] = ore or 90 G.market[6] = { { ore or 90, 5000 } } G.learn() -- at 90 Item1 is worth making, not selling
-    NextGoldCharDB.recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } }
+    OneButtonGoldCharDB.recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } }
     C_TradeSkillUI.CraftRecipe = function(id, n)
       for _ = 1, n do
         if id == 80 then G.bag[6] = G.bag[6] - 1 G.add(1, 1) else G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1 G.add(3, 1) end
@@ -25,7 +25,7 @@ do
 
   world() local part, goods = get("r80", true), get("r77")
   local n = goods.left
-  eq(#C.Lines(), 2, "one part, one product") eq(goods.unitCost, 230, "two at 90 and one at 50") eq(part.left, 2 * n, "just enough") eq(NextGoldCharDB.plan.spend, n * 230, "what it costs")
+  eq(#C.Lines(), 2, "one part, one product") eq(goods.unitCost, 230, "two at 90 and one at 50") eq(part.left, 2 * n, "just enough") eq(OneButtonGoldCharDB.plan.spend, n * 230, "what it costs")
   eq(#phase("ah"), 1, "one material") eq(phase("ah")[1].id, 6, "the ore: Item1 is made, not bought") eq(#phase("vendor"), 1, "and one") eq(phase("vendor")[1].id, 2, "from the vendor")
   G.add(6, 2 * n) G.add(2, n) eq(C.NextStep().about, "Opens Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
   C_TradeSkillUI.CraftRecipe(80, 10) text() eq(part.left, 2 * n - 10, "ten made")
@@ -41,9 +41,9 @@ do
   world() part, goods = get("r80", true), get("r77") G.add(1, 50) text() eq(part.left, 2 * goods.left - 50, "found parts need not be made")
   C.Skip(goods) text() eq(part.left, 0, "nothing needs the part any more") eq(phase("ah") or phase("vendor"), nil, "and nothing is bought for it")
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
-  world() G.scan["1"], NextGoldDB.vendor[1] = nil, { price = 50, stock = 0 } C.MakePlan() eq(get("r80", true) ~= nil, true, "made when the vendor is sold out")
-  world() NextGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
-  world() NextGoldCharDB.recipes[81] = { key = "r81", kind = "craft", recipe = 81, prof = "Mining", output = 6, yield = 1, inputs = { { 1, 1 } } }
+  world() G.scan["1"], OneButtonGoldDB.vendor[1] = nil, { price = 50, stock = 0 } C.MakePlan() eq(get("r80", true) ~= nil, true, "made when the vendor is sold out")
+  world() OneButtonGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
+  world() OneButtonGoldCharDB.recipes[81] = { key = "r81", kind = "craft", recipe = 81, prof = "Mining", output = 6, yield = 1, inputs = { { 1, 1 } } }
   G.scan["6"] = nil C.MakePlan() eq(#C.Lines(), 1, "a circle is no source")
 
   world(false, 20) part, goods = get("r80", true), get("r77") -- cheap ore: Item1 is sold too, made by the same recipe
@@ -55,7 +55,7 @@ do
   G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
   eq(own.toPost, sell + 4, "returned goods are posted again") eq(part.toPost, 0, "and counted once, not for the part too")
 
-  world(true) NextGoldFrame:Show() -- every row of the real window can be hovered and clicked
+  world(true) OneButtonGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local rows = {} for i, r in ipairs(G.rows) do rows[i] = r end
   for _, r in ipairs(rows) do if r.phase and r.row.sign.atlas:find("list%-plus") then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local hovered = 0

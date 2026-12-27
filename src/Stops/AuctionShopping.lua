@@ -17,5 +17,5 @@ function A.Shop()
     terms[#terms + 1] = { searchString = name, isExact = true, quantity = s.qty,
       maxPrice = limit + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
   end
-  if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
+  if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("One Button Gold", terms) end
 end

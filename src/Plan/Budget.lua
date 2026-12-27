@@ -12,7 +12,7 @@ local function accept(dialog)
   C.SetBudget(copper)
   C.NewPlan()
 end
-StaticPopupDialogs.NEXTGOLD_PLAN = {
+StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {
   text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL,
   hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
   OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, C.Budget()) end,
@@ -25,5 +25,5 @@ StaticPopupDialogs.NEXTGOLD_PLAN = {
 }
 function C.AskPlan()
   if C.Outdated() then return ns.Say("Prices are too old for a new plan. Go to the Auction House first.") end
-  StaticPopup_Show("NEXTGOLD_PLAN")
+  StaticPopup_Show("ONEBUTTONGOLD_PLAN")
 end

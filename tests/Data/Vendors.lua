@@ -11,7 +11,7 @@ do
     [5] = { "In a dungeon", "H", { [10] = { { -1, -1 } } } }, [6] = { "No map", "H", { [30] = { { 1, 1 } }, [40] = { { 1, 1 } } } }, [7] = { "Nobody's" } }
   local function questie(zones)
     local function get(field) return function(id) return npcs[id][field] end end
-    GetLibQuestieDB = function(_, who) eq(who, "NextGold", "says who asks")
+    GetLibQuestieDB = function(_, who) eq(who, "OneButtonGold", "says who asks")
       return { Item = { vendors = function(id) return id == 2 and { 1, 2, 3, 4, 5, 6, 7 } or nil end },
         Npc = { name = get(1), friendlyToFaction = get(2), spawns = get(3) },
         Support = { Get = function() return zones or { private = { areaIdToUiMapIdOverride = "return { [30] = 0 }", areaIdToUiMapId = "return { [10] = 11, [20] = 120, [30] = 11 }" } } end } }
@@ -23,8 +23,8 @@ do
   G.place = { 90, 90, 0, 1 } has(text(), "from Far Bob") -- the nearest from where we stand now
   G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().run ~= nil, true, "another continent")
   G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().run, nil, "inside a dungeon: the vendor we saw")
-  G.place = { 0, 0, 0, 1 } NextGoldDB.vendor[2].stock = 5 has(text(), "from Trader Bob") -- others may not have a limited item
-  NextGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
+  G.place = { 0, 0, 0, 1 } OneButtonGoldDB.vendor[2].stock = 5 has(text(), "from Trader Bob") -- others may not have a limited item
+  OneButtonGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
   has(text(), "from Near Ann") eq(C.NextStep().run, nil, "named, when the map takes no pin")
   away() questie({}) has(text(), "from Trader Bob") -- its data changed shape
   away() questie() npcs[2][3] = 5 has(text(), "from Trader Bob") -- a broken entry

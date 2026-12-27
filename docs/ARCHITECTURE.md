@@ -1,9 +1,9 @@
-# Next Gold: module contract
+# One Button Gold: module contract
 
-One file per responsibility. Saved variables: `NextGoldDB` (account) and `NextGoldCharDB` (character).
+One file per responsibility. Saved variables: `OneButtonGoldDB` (account) and `OneButtonGoldCharDB` (character).
 
 Every file starts with `local _, ns = ...`. Modules talk only through the functions below. State that is not
-listed here stays `local` to its file. `NextGold.toc` has the order in which files load.
+listed here stays `local` to its file. `OneButtonGold.toc` has the order in which files load.
 
 | Folder | What is in it |
 |---|---|

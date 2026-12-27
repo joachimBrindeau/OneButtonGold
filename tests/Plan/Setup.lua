@@ -30,24 +30,24 @@ do
   G.ns.Craft.Find(craft) eq(G.search, "Recipe" .. craft.recipe, "at once when open") closes()
   G.search = nil G.ns.Craft.Find(craft) opens("Tailoring") eq(G.search, nil, "not in another profession") closes()
   G.clock = G.clock + 10 opens("Mining") eq(G.search, nil, "forgotten after ten seconds") closes()
-  NextGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
-  eq(text(), "Open Tailoring", "before the plan we have") NextGoldCharDB.read.Tailoring = true
-  step = C.NextStep() has(step.text, "Craft ") eq(step.about, "Opens Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") NextGoldCharDB.read.Tailoring = nil
+  OneButtonGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
+  eq(text(), "Open Tailoring", "before the plan we have") OneButtonGoldCharDB.read.Tailoring = true
+  step = C.NextStep() has(step.text, "Craft ") eq(step.about, "Opens Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") OneButtonGoldCharDB.read.Tailoring = nil
 
   -- No new plan before every profession is read. The old one stays.
-  local old = NextGoldCharDB.plan
+  local old = OneButtonGoldCharDB.plan
   G.professions = { "Mining", "Tailoring", "Cooking" } C.MakePlan()
-  eq(NextGoldCharDB.plan, old, "no new plan yet")
+  eq(OneButtonGoldCharDB.plan, old, "no new plan yet")
   step = C.NextStep() eq(step.text, "Open Tailoring", "before the old plan") eq(step.spell, "Tailoring", "one click opens it")
-  G.learn("Tailoring") eq(text(), "Open Cooking", "then the next one") C.MakePlan() eq(NextGoldCharDB.plan, old, "still not")
-  G.learn("Cooking") eq(C.NextStep().about, "Opens Mining", "all read: on with the old plan") C.MakePlan() eq(NextGoldCharDB.plan ~= old, true, "and a new one can be made")
+  G.learn("Tailoring") eq(text(), "Open Cooking", "then the next one") C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "still not")
+  G.learn("Cooking") eq(C.NextStep().about, "Opens Mining", "all read: on with the old plan") C.MakePlan() eq(OneButtonGoldCharDB.plan ~= old, true, "and a new one can be made")
   G.start() G.professions = { "Mining" } G.learn("Smelting") eq(text(), "Make a plan", "a window named after its spell locks nobody out")
 end
 
-G.restored = true G.start(true) NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
-G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
-eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
-eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(NextGoldFrame.amount.shown, false, "no planning")
-G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
-eq(#G.rows, 1, "unlocked") eq(G.rows[1].text, "Nothing to do yet", "no plan was made") eq(NextGoldFrame.amount.shown, true, "planning")
-G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.amount.shown, false, "a new profession locks it again")
+G.restored = true G.start(true) OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
+G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY")
+eq(OneButtonGoldCastButton.shown, true, "offers the spell") eq(OneButtonGoldCastButton.attributes.spell, "Smelting", "the right one")
+eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(OneButtonGoldFrame.amount.shown, false, "no planning")
+G.learn("Mining") eq(OneButtonGoldCastButton.shown, false, "read, so no spell") eq(OneButtonGoldFrame.go.text, "Make a plan", "next")
+eq(#G.rows, 1, "unlocked") eq(G.rows[1].text, "Nothing to do yet", "no plan was made") eq(OneButtonGoldFrame.amount.shown, true, "planning")
+G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(OneButtonGoldFrame.amount.shown, false, "a new profession locks it again")

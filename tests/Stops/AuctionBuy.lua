@@ -17,10 +17,10 @@ for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAIL
     end
     G.inbox = {} -- a failed purchase sends nothing
     G.fire(event)
-    eq(said("did not go through"), true, "says it failed") eq(next(NextGoldCharDB.mail), nil, "nothing is awaited")
+    eq(said("did not go through"), true, "says it failed") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
     has(text(), "Checking Item1") eq(#G.searches, 2, "looks the price up again")
     G.results(1) has(text(), "Buy 200 Item1, 20000c")
-    G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(NextGoldCharDB.mail), nil, "an answer to nothing is ignored")
+    G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "an answer to nothing is ignored")
   end
 end
 
@@ -36,7 +36,7 @@ C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(text(), 
 
 C = quoted() -- leaving before the answer to a confirmed purchase
 C.Run()
-G.fire("AUCTION_HOUSE_CLOSED") eq(NextGoldCharDB.mail[1], 200, "paid goods are awaited")
+G.fire("AUCTION_HOUSE_CLOSED") eq(OneButtonGoldCharDB.mail[1], 200, "paid goods are awaited")
 G.fire("AUCTION_HOUSE_SHOW") has(text(), "mailbox") eq(G.confirmed, 1, "never bought twice")
 
 C = quoted() -- skipping a product drops its quote
@@ -44,7 +44,7 @@ C.Skip(line())
 eq(G.cancelled, 1, "quote cancelled") has(text(), "Make a plan")
 
 C = materials() -- a purchase made elsewhere is not ours
-C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(NextGoldCharDB.mail), nil, "nothing is awaited")
+C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
 
 C = materials() -- the price never comes
 C.Run() G.clock = G.clock + 9 has(text(), "Getting final price")
@@ -73,7 +73,7 @@ eq(G.shopped[1].quantity, 150, "what is missing") eq(G.shopped[1].maxPrice, 110.
 C_AuctionHouse.StartCommoditiesPurchase(1, 150) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 150) awaited(150, "bought in Auctionator: counted")
 G.shopped = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.shopped, nil, "not elsewhere") eq(phase("ah"), nil, "all bought")
 materials() -- too expensive: what is in the bags or on its way is still crafted
-G.bag[1], NextGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
+G.bag[1], OneButtonGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House
 G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
 has(text(), "Buy 100 Item2 from Trader Bob") eq(#G.searches, 1, "not looked up")

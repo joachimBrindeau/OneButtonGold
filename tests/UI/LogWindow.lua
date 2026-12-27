@@ -7,17 +7,17 @@ local C
 
 -- The log: what really happened, once, newest first.
 do
-  local function rows() local out = {} for i, r in ipairs(NextGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
-  local function show() NextGoldLogFrame:Hide() NextGoldFrame:Show() NextGoldFrame.log.scripts.OnClick() return rows() end
-  local function count(kind) local n = 0 for _, e in ipairs(NextGoldCharDB.log) do if e.kind == kind then n = n + 1 end end return n end
-  G.start(true) eq(NextGoldLogFrame.shown, false, "starts closed") eq(show()[1], "Nothing happened yet | ", "says so") eq(#rows(), 1, "in a row, as the main window")
-  NextGoldFrame.log.scripts.OnClick() eq(NextGoldLogFrame.shown, false, "a second click closes it")
-  show() NextGoldFrame:Hide() eq(NextGoldLogFrame.shown, false, "closes with the main window")
-  NextGoldFrame:Show() eq(NextGoldLogFrame.shown, false, "and stays closed") show() eq(NextGoldLogFrame.point, "BOTTOMLEFT", "at the right")
-  NextGoldFrame.right = 1900 show() eq(NextGoldLogFrame.point, "BOTTOMRIGHT", "at the left when the screen ends") NextGoldFrame:Hide()
-  NextGoldFrame.right = nil show() NextGoldLogFrame:SetSize(600, 500) NextGoldLogFrame.grip.resized(NextGoldLogFrame) eq(NextGoldLogFrame.points.BOTTOMLEFT, nil, "resized: no longer as high as the main window") eq(NextGoldLogFrame.points.TOPLEFT, true, "still beside it")
-  eq(NextGoldDB.size, nil, "the main window keeps its own size") NextGoldFrame.right = 1500 show() eq(NextGoldLogFrame.point, "TOPRIGHT", "too wide for the right side now")
-  G.login(true) eq(NextGoldLogFrame.w, 600, "as wide after a /reload") eq(NextGoldLogFrame.h, 500, "and as high") G.start(true)
+  local function rows() local out = {} for i, r in ipairs(OneButtonGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
+  local function show() OneButtonGoldLogFrame:Hide() OneButtonGoldFrame:Show() OneButtonGoldFrame.log.scripts.OnClick() return rows() end
+  local function count(kind) local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == kind then n = n + 1 end end return n end
+  G.start(true) eq(OneButtonGoldLogFrame.shown, false, "starts closed") eq(show()[1], "Nothing happened yet | ", "says so") eq(#rows(), 1, "in a row, as the main window")
+  OneButtonGoldFrame.log.scripts.OnClick() eq(OneButtonGoldLogFrame.shown, false, "a second click closes it")
+  show() OneButtonGoldFrame:Hide() eq(OneButtonGoldLogFrame.shown, false, "closes with the main window")
+  OneButtonGoldFrame:Show() eq(OneButtonGoldLogFrame.shown, false, "and stays closed") show() eq(OneButtonGoldLogFrame.point, "BOTTOMLEFT", "at the right")
+  OneButtonGoldFrame.right = 1900 show() eq(OneButtonGoldLogFrame.point, "BOTTOMRIGHT", "at the left when the screen ends") OneButtonGoldFrame:Hide()
+  OneButtonGoldFrame.right = nil show() OneButtonGoldLogFrame:SetSize(600, 500) OneButtonGoldLogFrame.grip.resized(OneButtonGoldLogFrame) eq(OneButtonGoldLogFrame.points.BOTTOMLEFT, nil, "resized: no longer as high as the main window") eq(OneButtonGoldLogFrame.points.TOPLEFT, true, "still beside it")
+  eq(OneButtonGoldDB.size, nil, "the main window keeps its own size") OneButtonGoldFrame.right = 1500 show() eq(OneButtonGoldLogFrame.point, "TOPRIGHT", "too wide for the right side now")
+  G.login(true) eq(OneButtonGoldLogFrame.w, 600, "as wide after a /reload") eq(OneButtonGoldLogFrame.h, 500, "and as high") G.start(true)
 
   C = bought() eq(count("planned"), 1, "the plan") eq(count("bought"), 1, "five stacks, one row") eq(entry("bought").qty, 100, "all of them") eq(entry("bought").copper, -5000, "what they cost")
   arrive(5) C.Run() eq(entry("posted").qty, 100, "posted") eq(entry("posted").unit, 1000, "for this much") G.fire("AUCTION_HOUSE_CLOSED")
@@ -25,48 +25,48 @@ do
   -- Mail collected by hand counts too, and once.
   local function hand(m, left) G.inbox = { m } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.inbox = left or {} G.fire("MAIL_INBOX_UPDATE") G.tick() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.tick() end
   hand({ kind = "seller", id = 5, n = 60, cash = 60000, bid = 60000 })
-  eq(NextGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(NextGoldDB.sales.PvP.Item5.sold, 60, "once")
+  eq(OneButtonGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "once")
   hand({ kind = "seller", id = 5, n = 10, cash = 10000, bid = 10000 }) eq(count("sold"), 1, "the same again adds up") eq(entry("sold").qty, 70, "both")
-  eq(NextGoldCharDB.totals[5].gap, 3500, "each earned 950, and the plan expected 900 after the cut")
-  hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(NextGoldDB.sales.PvP.Item4.sold, 3, "but learned")
-  NextGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
+  eq(OneButtonGoldCharDB.totals[5].gap, 3500, "each earned 950, and the plan expected 900 after the cut")
+  hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(OneButtonGoldDB.sales.PvP.Item4.sold, 3, "but learned")
+  OneButtonGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
   hand({ kind = "expired", id = 5, n = 5 }) eq(entry("expired").qty, 10, "then the other") eq(entry("expired").copper, -20, "the deposit is lost") eq(line().toPost, 10, "to post again")
-  local before = NextGoldCharDB.earned
+  local before = OneButtonGoldCharDB.earned
   G.inbox = { { kind = "seller", id = 5, n = 1, cash = 9, bid = 9 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted, G.hidden = nil, 9 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_INBOX_UPDATE")
-  eq(NextGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.fire("MAIL_CLOSED") G.tick()
+  eq(OneButtonGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.fire("MAIL_CLOSED") G.tick()
 
   -- What the window shows, after a /reload.
   G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") has(r[6], "Status | Earned +") eq(r[7], "Unsold goods | 1000c") eq(r[8], "Items | Earned +66500c", "a section of their own") eq(r[9], "Sold Item5 x70 | +66500c")
-  local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
+  local function click(i) local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
   for _, i in ipairs({ 2, 3, 4, 5, 7 }) do -- all figures look the same: a label, its value, and nothing else
-    local b = NextGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
+    local b = OneButtonGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
   end
-  for _, i in ipairs({ 8, 6, 1 }) do local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
+  for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
   do -- an item looks the same in Items and in a day
-    local day = NextGoldLogFrame.list.rows[6].row click(3) local item = NextGoldLogFrame.list.rows[4].row
+    local day = OneButtonGoldLogFrame.list.rows[6].row click(3) local item = OneButtonGoldLogFrame.list.rows[4].row
     eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it") click(3)
   end
-  local row = NextGoldLogFrame.list.rows[6].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
+  local row = OneButtonGoldLogFrame.list.rows[6].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
   -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
   do
-    local kept = NextGoldCharDB.log NextGoldCharDB.log = {}
+    local kept = OneButtonGoldCharDB.log OneButtonGoldCharDB.log = {}
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
     G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() r = rows()
-    eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = NextGoldLogFrame.list.rows[5].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
+    eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
-    NextGoldCharDB.log = { a, b, c } G.login(true) eq(#NextGoldCharDB.log, 2, "put together") eq(NextGoldCharDB.log[2].qty, 3, "nothing lost") eq(NextGoldCharDB.log[2].profit, 1200, "nor its profit")
-    NextGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows()
+    OneButtonGoldCharDB.log = { a, b, c } G.login(true) eq(#OneButtonGoldCharDB.log, 2, "put together") eq(OneButtonGoldCharDB.log[2].qty, 3, "nothing lost") eq(OneButtonGoldCharDB.log[2].profit, 1200, "nor its profit")
+    OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows()
   end
-  local drawn = NextGoldLogFrame.list.rows G.ns.Refresh() eq(NextGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
+  local drawn = OneButtonGoldLogFrame.list.rows G.ns.Refresh() eq(OneButtonGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
   -- Sections open and close. All start open. Items has the results of each product.
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
   click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
-  row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Expired") has(table.concat(GameTooltip.lines), "Sales against the plan")
-  G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
+  row = OneButtonGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Expired") has(table.concat(GameTooltip.lines), "Sales against the plan")
+  G.ns.Total(4, 0, 2, -30) OneButtonGoldCharDB.earned = OneButtonGoldCharDB.earned + 470 click(1) click(1)
   eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
   click(9) click(6) click(1)
   G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[4], "Today | ") has(r[5], "Crafted Item5 x1") has(r[6], "Yesterday | Earned +")
-  G.clock = G.clock + 13.5 * 24 * 3600 G.login(true) eq(#NextGoldCharDB.log, 1, "older than 14 days is gone") has(show()[12], "/") eq(NextGoldCharDB.totals[5].sold, 70, "but still counted")
+  G.clock = G.clock + 13.5 * 24 * 3600 G.login(true) eq(#OneButtonGoldCharDB.log, 1, "older than 14 days is gone") has(show()[12], "/") eq(OneButtonGoldCharDB.totals[5].sold, 70, "but still counted")
 
   -- Purchases at the Auction House, with the price that was confirmed. One that fails says so.
   purchase() eq(entry("bought").qty, 200, "logged when paid") eq(entry("bought").copper < 0, true, "with the price")
@@ -76,20 +76,20 @@ end
 
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
-  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() eq(NextGoldFrame.title, "Next Gold", "no plan")
-  C.SetBudget(500000) C.MakePlan() eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "nothing done yet")
+  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold", "no plan")
+  C.SetBudget(500000) C.MakePlan() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.
   local function stat(name)
-    NextGoldLogFrame:Hide() NextGoldFrame.log.scripts.OnClick()
-    for _, r in ipairs(NextGoldLogFrame.list.rows) do if r.text == name then return r.note end end
+    OneButtonGoldLogFrame:Hide() OneButtonGoldFrame.log.scripts.OnClick()
+    for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == name then return r.note end end
   end
-  local plan, ns = NextGoldCharDB.plan, G.ns eq(plan.time > 0, true, "timed while the log was closed")
+  local plan, ns = OneButtonGoldCharDB.plan, G.ns eq(plan.time > 0, true, "timed while the log was closed")
   local rate = ns.Signed(plan.profit * 3600 / plan.time, ns.Rounded) eq(stat("Time"), plan.time .. "s") eq(stat("Expect per hour"), rate)
   eq(ns.Rounded(40087), "40100c", "no coppers in a sum of gold") eq(ns.Rounded(1234567), "1230000c", "nor silver in a hundred")
   local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
   eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
   line().left = 31 eq(stat("Time"), G.ns.Time.Left() .. "s") eq(stat("Expect per hour"), rate, "the same") eq(G.ns.Time.Left() < plan.time, true, "less left") G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
-  line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "not before it is posted")
-  line().toPost = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 1 of 1 done", "posted") eq(stat("Time"), nil, "no time left")
-  C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold", "what a check took off does not count") G.cast = 0
+  line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "not before it is posted")
+  line().toPost = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold: 1 of 1 done", "posted") eq(stat("Time"), nil, "no time left")
+  C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold", "what a check took off does not count") G.cast = 0
 end

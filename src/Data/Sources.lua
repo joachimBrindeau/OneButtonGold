@@ -1,7 +1,7 @@
 -- Supplies the prices a plan uses.
 local _, ns = ...
 
-local CALLER = "NextGold"
+local CALLER = "OneButtonGold"
 -- live: what our checks found since the last scan, { [id] = { price, supply } }, supply within our limit.
 -- OLD: seconds after which scanned prices are too old to plan with.
 ns.Sources = { live = {}, OLD = 86400 }

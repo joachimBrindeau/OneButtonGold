@@ -7,8 +7,8 @@ local arrow -- our point in TomTom, which does not save it
 local function point(near)
   if arrow then TomTom:RemoveWaypoint(arrow) end
   local uid = near and TomTom and TomTom:AddWaypoint(near.map, near.x, near.y,
-    { title = near.name, from = "NextGold", persistent = false, silent = true })
-  arrow = uid and uid.from == "NextGold" and uid or nil -- TomTom returns the point of another when it is the same
+    { title = near.name, from = "OneButtonGold", persistent = false, silent = true })
+  arrow = uid and uid.from == "OneButtonGold" and uid or nil -- TomTom returns the point of another when it is the same
 end
 
 -- ours: a mark that follows the steps. Saved, to tell it from one of the player.
