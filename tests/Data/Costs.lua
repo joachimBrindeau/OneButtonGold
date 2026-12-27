@@ -21,7 +21,38 @@ do
     return line()
   end
   eq(P.Floor(made(100)), 264, "bought as planned: 250 / 0.95") eq(P.Floor(made(110)), 285, "bought at the limit: 270 / 0.95")
-  G.scan["1"] = 40 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  -- One of the two identical reagents is already paid at 180c. Buying the other at 100c
+  -- looks profitable at 350c, but the craft and posting floor count both at 180c, plus the 50c vendor reagent.
+  local function mixed(price)
+    C = G.start() G.learn() G.bag[1] = 1 OneButtonGoldCharDB.paid[1] = 180
+    G.scan["3"], G.market[3] = price, { { price, 50 } }
+    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+    if price == 440 then
+      local planned = OneButtonGoldCharDB.plan
+      G.fire("AUCTION_HOUSE_SHOW")
+      if line() then lookUp(3) end
+      for _ = 1, 3 do C.NextStep() G.ns.Auction.Replan() end
+      eq(OneButtonGoldCharDB.plan == planned, true, "no replan at the same live price")
+    end
+    if not line() then return false end
+    if price == 500 then
+      eq(line().unitCost, 410, "the floor is what crafting will record")
+      eq(line().spend, 250 * line().runs - 100, "only the missing reagents cost more gold")
+    end
+    G.fire("MERCHANT_SHOW") C.Run() G.fire("MERCHANT_CLOSED")
+    G.fire("AUCTION_HOUSE_SHOW") lookUp(3) lookUp(1)
+    C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 100) C.Run()
+    G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+    G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run()
+    G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    G.fire("AUCTION_HOUSE_SHOW") lookUp(3) C.NextStep()
+    return line() and line().held and "held" or line() and line().toPost > 0 and "ready" or "not crafted"
+  end
+  eq(mixed(500), "ready", "a mixed batch that covers its posting floor still goes ahead")
+  eq(mixed(350), false, "do not buy and craft goods that would be held at the unchanged price")
+  eq(mixed(440), false, "440c covers the craft but not the unchanged live headroom rule")
+  made(110) G.scan["1"] = 40 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
   local kept
   for _, l in ipairs(C.Lines()) do if l.output == 3 and l.toPost > 0 then kept = true assert(P.Floor(l) >= 285, "a new, cheaper plan keeps the floor of goods already made") end end
   eq(kept, true, "the goods are still to be posted")
