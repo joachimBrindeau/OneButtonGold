@@ -205,8 +205,9 @@ do
   end
   for _, scale in ipairs({ 1, 10, 100 }) do
     eq(#timed(3, scale).lines, 2, "as quick as the other") eq(#timed(60, scale).lines, 1, "slow for little, whatever the amounts")
+    eq(#timed(10, scale).lines, 1, "three times as slow for less")
   end
-  eq(timed(3, 1).profit, timed(0, 1).profit, "the profit shown stays the same")
+  eq(timed(3, 1).profit, 200 * (1400 + 925), "the profit shown stays the same")
   eq(#plan({ recipes = { recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(1000) }, seconds = function() return 60 end }).lines, 1, "nothing better to do: slow is fine")
   local function far(way, shared) -- the second product needs an item from another vendor
     return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { shared and 1 or 6, 1 }) }, prices = { [3] = sale(2000), [4] = sale(1500) }, vendor = { [1] = 500, [6] = 500 }, seconds = function() return 1 end,

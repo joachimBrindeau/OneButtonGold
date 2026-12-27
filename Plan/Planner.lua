@@ -14,7 +14,7 @@ P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big 
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
-P.PACE = 0.5 -- least a product must earn for its time, relative to the average of the same plan
+P.PACE = 0.75 -- what a second costs, relative to what the plan that ignores time earns with it
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
@@ -155,11 +155,11 @@ local function take(units, n, stock, parts)
   for _, u in ipairs(units) do
     local need = u.qty * n - stock.owned[u.id]
     stock.owned[u.id] = max(0, -need)
+    local r = u.recipe
+    local source = r and r.key or "buy"
+    if (stock.from[u.id] or source) ~= source then return nil, r and r.key end
+    stock.from[u.id] = source
     if need > 0 then
-      local r = u.recipe
-      local source = r and r.key or "buy"
-      if (stock.from[u.id] or source) ~= source then return nil, r and r.key end
-      stock.from[u.id] = source
       if r then
         local runs = ceil(need / r.yield)
         if not reserveCasts(stock.casts, r, runs) then return nil, r.key end
@@ -271,38 +271,44 @@ end
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
-local function planWith(opps, env, budget, swap)
-  local candidates = {}
-  local buying = setmetatable({ recipes = false }, { __index = env })
-  for _, o in ipairs(opps) do candidates[#candidates + 1] = candidate(o, env) or swap and candidate(o, buying) or nil end
-  local share = budget * P.MAX_SHARE
-  -- Best first, by total gain within one product's budget share: favours deep markets over many tiny ones.
-  for _, c in ipairs(candidates) do c.score = (c.profit - effort(crafting(c.o, 1, env), env)) * min(c.runs, max(1, floor(room(c, share, env) / c.cost))) end
-  table.sort(candidates, function(a, b)
-    if a.score ~= b.score then return a.score > b.score end
-    return a.o.key < b.o.key
-  end)
-
-  local plan = { lines = {}, value = 0, seconds = 0 }
-  local planned, products, left = {}, 0, budget
+-- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
+-- Few of each product first. More of them only while much of the gold would stay unused.
+local function fill(opps, env, budget, swap)
+  local plan, lines, products, left, top = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, 0, budget, 0 -- top: the best gain so far
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
-  local least, top = budget * P.MIN_GAIN, 0 -- top: the best gain so far
-  for _, c in ipairs(candidates) do
-    if products >= P.MAX_LINES then break end
-    if not planned[c.o.output] then
-      local fit = fitBest(c.o, env, stock, left, share, swap)
-      if fit then top = max(top, fit.profit) end
-      if fit and fit.profit >= min(least, top * P.MIN_OF_BEST) then
-        c = fit.c
-        addParts(plan.lines, fit.parts)
-        local line = newLine(c.o, fit.n, c.units, fit.cost / fit.n / c.o.yield)
-        line.price, line.usual, line.days = c.price, c.usual, c.days
-        line.spend, line.profit, line.share = fit.spend, fit.profit, c.share
-        plan.lines[#plan.lines + 1] = line
-        planned[c.o.output], products, stock, left = true, products + 1, fit.stock, left - fit.spend
-        plan.value, plan.seconds = plan.value + fit.value, plan.seconds + fit.seconds
+  local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
+  for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
+    if budget - left >= budget * P.FILLED then break end
+    now.listed = percent / 100
+    local open, best = opps
+    repeat
+      local still = {}
+      best = nil
+      for _, o in ipairs(open) do
+        local line = lines[o.output]
+        local fit = (line and line.key == o.key or not line and products < P.MAX_LINES) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
+        if fit then
+          still[#still + 1] = o -- what does not fit now will not fit later
+          if (line or fit.profit >= min(budget * P.MIN_GAIN, top * P.MIN_OF_BEST))
+            and (not best or fit.value > best.value or fit.value == best.value and o.key < best.c.o.key) then best = fit end
+        end
       end
-    end
+      open = still
+      if best then
+        local c, line = best.c, lines[best.c.o.output]
+        addParts(plan.lines, best.parts)
+        if not line then
+          line = newLine(c.o, 0, c.units, 0)
+          line.price, line.usual, line.days, line.share = c.price, c.usual, c.days, c.share
+          lines[c.o.output], products, plan.lines[#plan.lines + 1] = line, products + 1, line
+        end
+        local runs = line.runs + best.n
+        line.unitCost = (line.unitCost * line.runs + best.cost / c.o.yield) / runs
+        line.left, line.runs, line.spend, line.profit = runs, runs, line.spend + best.spend, line.profit + best.profit
+        top, stock, left = max(top, line.profit), best.stock, left - best.spend
+        plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
+      end
+    until not best
   end
   P.Total(plan)
   return plan
@@ -311,30 +317,23 @@ end
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
 local function bestPlan(opps, env, budget)
-  local swapped, plain = planWith(opps, env, budget, true), planWith(opps, env, budget, false)
+  local swapped, plain = fill(opps, env, budget, true), fill(opps, env, budget)
   return plain.value > swapped.value and plain or swapped
 end
 
--- What a second must earn, from the plan that ignores time: so it follows the budget, the recipes and the prices.
-local function wage(plan) return plan.seconds > 0 and P.PACE * plan.profit / plan.seconds or nil end
-
--- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.
+-- A second costs what the plan that ignores time earns with it: so it follows the budget, the recipes and the prices.
+-- That plan stays when it is worth more, time paid: products that share a trip can be worth it only together.
 function P.Plan(opps, env, budget)
-  env = setmetatable({ wage = wage(bestPlan(opps, env, budget)) }, { __index = env })
-  local best = bestPlan(opps, env, budget)
-  for percent = P.LISTED * 100 + 1, P.MAX_LISTED * 100 do
-    if best.spend >= budget * P.FILLED then break end
-    local more = bestPlan(opps, setmetatable({ listed = percent / 100 }, { __index = env }), budget)
-    if more.value > best.value then best, more.listed = more, percent / 100 end
-  end
-  best.wage = env.wage
-  return best
+  local free = bestPlan(opps, env, budget)
+  free.wage = free.seconds > 0 and P.PACE * free.profit / free.seconds or nil
+  local timed = bestPlan(opps, setmetatable({ wage = free.wage }, { __index = env }), budget)
+  return timed.value < free.profit - effort(free.seconds, free) and free or timed
 end
 
 -- The recipes that repay their cost with the first plan that has them, best first. plan: the one without them.
 function P.Learn(opps, lessons, env, budget, plan)
   local out, all = {}, {}
-  env = setmetatable({ listed = plan.listed, wage = plan.wage }, { __index = env }) -- the same limits, so that only the recipe makes a difference
+  env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
