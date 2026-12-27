@@ -97,11 +97,8 @@ local function adopt(plan)
   end
   ns.Auction.Reset()
 end
--- Does the round that was set aside as not worth it.
-function C.Anyway()
-  adopt(ns.char.plan.rest)
-  ns.Refresh()
-end
+-- Does the round that was set aside as not worth it. Planned again, as gold and stock may have changed since.
+function C.Anyway() C.MakePlan(true) end
 
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
@@ -139,7 +136,7 @@ local function make(job)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price, budget)
   end
-  local current = not C.Poor(plan) and plan or { lines = {}, spend = 0, profit = 0, at = plan.at, budget = budget, unused = plan.unused, rest = plan,
+  local current = (job.anyway or not C.Poor(plan)) and plan or { lines = {}, spend = 0, profit = 0, at = plan.at, budget = budget, unused = plan.unused, rest = true,
     why = { { "Nothing worth doing now" }, { "Come back later" } } }
   adopt(current)
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
@@ -149,9 +146,10 @@ local function make(job)
   local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
   if ns.char.plan == current then ns.char.learn = learn end
 end
-function C.MakePlan()
+-- anyway: also when it earns less than usual.
+function C.MakePlan(anyway)
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
-  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES } or nil
+  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, anyway = anyway } or nil
   making = job
   ns.Sliced(function() if job then make(job) end end, function(ok, why)
     if making == job then making = nil end

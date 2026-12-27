@@ -25,3 +25,9 @@ C.Anyway() eq(#C.Lines(), 1, "one line for the same goods") eq(line().toPost, 2,
 
 flip() eq(OneButtonGoldCharDB.rounds, nil, "a plan alone is no round")
 bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(OneButtonGoldCharDB.rounds.wage, OneButtonGoldCharDB.plan.wage, "what it should earn")
+
+do -- a round done anyway uses the gold and the goods of now, not of when it was set aside
+  local function aside() local core = S.flip() OneButtonGoldCharDB.rounds = { n = 9, wage = 1e9, at = G.clock } core.MakePlan() G.eq(#core.Lines(), 0, "set aside") return core end
+  local core = aside() G.gold = 1000 core.Anyway() G.eq(OneButtonGoldCharDB.plan.spend <= core.Budget(), true, "within the gold of now")
+  core = aside() G.bag[5] = 100 core.Anyway() G.eq(#core.Lines(), 0, "enough of it by now")
+end

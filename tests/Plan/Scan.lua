@@ -101,3 +101,12 @@ do
   G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking") G.progress(0.3) eq(text(), "Reading prices for your next plan (30%)...", "not checking") eq(C.NextStep().run, nil, "waits")
   local said, log = #G.said, #OneButtonGoldCharDB.log G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(#G.said + #OneButtonGoldCharDB.log, said + log, "a long scan skips no check")
 end
+
+do -- goods to post hold up the plan of a visit only when they are in the bags
+  for _, where in ipairs({ "bag", "bank" }) do
+    S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100
+    local plan = OneButtonGoldCharDB.plan
+    G.fire("AUCTION_HOUSE_SHOW") G.second()
+    G.eq(OneButtonGoldCharDB.plan ~= plan, where == "bank", "planned with goods in the " .. where)
+  end
+end

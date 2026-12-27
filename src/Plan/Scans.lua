@@ -36,9 +36,10 @@ end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
--- Work in progress, which a new plan must not replace. Materials paid before this visit do not count: its plan uses them.
+-- Work in progress, which a new plan must not replace: goods in the bags to post, and materials paid in this visit.
+-- Materials paid before it do not count: its plan uses them.
 local function busy()
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) then return true end end
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Bags(l.output) > 0 then return true end end
   return not C.arrived and C.InUse()
 end
 
