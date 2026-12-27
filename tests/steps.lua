@@ -1483,6 +1483,8 @@ do
   reach(creature(3)) G.fire("PLAYER_REGEN_DISABLED") eq(G.keys.F, nil, "given back before a fight") G.combat = true reach(creature(3)) G.combat = false eq(reach(creature(3), "PLAYER_REGEN_ENABLED"), "INTERACTTARGET", "back after it")
   NextGoldFrame:Hide() eq(G.keys.F, nil, "given back with the window closed") NextGoldFrame:Show()
   G.bank[1] = 200 eq(reach(creature(4)), "INTERACTTARGET", "the banker") G.fire("BANKFRAME_OPENED") eq(G.keys.F, nil, "not once the bank is open") G.fire("BANKFRAME_CLOSED") eq(G.keys.F, "INTERACTTARGET", "again after it")
+  G.bank[1], G.bag[2] = 0, 0 eq(reach(creature(1)), "INTERACTTARGET", "the vendor") local goods = G.goods G.goods = {} G.fire("MERCHANT_SHOW") eq(G.keys.F, nil, "not once his window is open, even when he has nothing for us")
+  G.fire("MERCHANT_CLOSED") eq(G.keys.F, "INTERACTTARGET", "again after it") G.goods, G.bank[1], G.bag[2] = goods, 200, 100
   G.key = nil reach(nil) reach(creature(4)) eq(next(G.keys), nil, "no key set: nothing is bound") eq(NextGoldFrame.about.text, "", "nor said") G.key = "F"
   reach(nil) G.bank[1], G.bag[1] = 0, 200
 

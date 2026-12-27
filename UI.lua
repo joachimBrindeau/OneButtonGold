@@ -229,7 +229,7 @@ end
 -- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
 local function offerSpell(step)
   local spell = step and step.spell
-  local offer = spell or step and not ns.at.bank and ns.InReach(step.near) and INTERACT or nil
+  local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
   if InCombatLockdown() or offer == offered then return end
   offered = offer
   ClearOverrideBindings(cast)

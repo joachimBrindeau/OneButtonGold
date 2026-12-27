@@ -12,7 +12,7 @@ A module may read another module's table only inside functions, never while load
 
 ## State.lua: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
-- `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft`.
+- `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft`, and `bank`, which only `UI.lua` sets and reads.
 - `ns.On(event, fn)`: adds a handler. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
