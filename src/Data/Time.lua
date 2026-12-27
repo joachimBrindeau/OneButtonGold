@@ -25,7 +25,6 @@ end
 -- Seconds from one place to another. from: nil for where we stand. By the planner: on foot, by the flights we know, by boat,
 -- and with the Hearthstone. Without one: on foot. Without a known place: the least.
 local ways, born = {}, 0 -- the planner's answers, for five minutes: one can take 40 ms
-T.busy = false -- true once the planner had no time left in this frame: ask again
 local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME, s.at.y / ns.SAME) end
 local function way(from, to)
   local start = from or from == nil and ns.Here()
@@ -40,7 +39,7 @@ local function way(from, to)
     local at = from or { map = here }
     local seconds, why = nav.Estimate(at.map, at.x, at.y, to.map, to.x, to.y)
     if why == "busy" or why == "combat" or why == "loading" then -- no answer yet
-      T.busy = T.busy or why == "busy"
+      T.busy = T.busy or why == "busy" -- true once the planner had no time left in this frame: ask again
       return walk
     end
     ways[key] = seconds or false

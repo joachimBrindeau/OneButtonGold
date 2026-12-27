@@ -18,8 +18,14 @@ src/Data/Text.lua
 src/Data/Plan.lua
 src/Data/Inventory.lua
 src/Data/Sources.lua
+src/Data/Sales.lua
+src/Data/Professions.lua
+src/Data/Recipes.lua
+src/Data/Opportunities.lua
+src/Data/Lessons.lua
 src/Data/Time.lua
-src/Data/Vendors.lua
+src/Data/Questie.lua
+src/Data/Places.lua
 src/Stops/Merchant.lua
 src/Stops/AuctionLookup.lua
 src/Stops/AuctionPost.lua

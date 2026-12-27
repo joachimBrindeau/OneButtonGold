@@ -1,0 +1,118 @@
+-- Reads recipes from the profession window.
+local _, ns = ...
+
+-- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.
+function ns.Sources.Cooldown(id)
+  local left, _, charges = C_TradeSkillUI.GetRecipeCooldown(id)
+  left = left or 0
+  return (charges or 0) > 0 and 0 or left, left
+end
+
+-- When its cooldown ends, nil when it is ready.
+function ns.Sources.ReadyAt(id)
+  local left, running = ns.Sources.Cooldown(id)
+  return left > 0 and time() + left or nil, running
+end
+
+-- Names of what the game says is not met now, or all. Tools are carried, like Flint and Tinder. Else places, like an anvil.
+function ns.Sources.Unmet(id, tools, all)
+  local out
+  for _, r in ipairs(C_TradeSkillUI.GetRecipeRequirements(id) or {}) do
+    if (all or not r.met) and (r.type == Enum.RecipeRequirementType.Totem) == tools then out = out or {} table.insert(out, r.name) end
+  end
+  return out
+end
+
+-- The tools of a recipe that are not in the bags: { name, id }. id: what a vendor sells, nil when unknown.
+function ns.Sources.MissingTools(recipe)
+  local out, r = {}, ns.char.recipes[recipe]
+  for _, name in ipairs(r and r.tools or {}) do
+    if ns.Bags(name) == 0 then out[#out + 1] = { name = name, id = ns.VendorItem(name) } end
+  end
+  return out
+end
+
+local function readRecipe(id, prof)
+  local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
+  if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
+  local inputs = {}
+  for _, slot in ipairs(s.reagentSlotSchematics) do
+    if slot.reagentType == Enum.CraftingReagentType.Basic then
+      local first = slot.reagents and slot.reagents[1]
+      if not first or not first.itemID or (slot.quantityRequired or 0) < 1 then return end
+      inputs[#inputs + 1] = { first.itemID, slot.quantityRequired }
+    elseif slot.required then
+      return
+    end
+  end
+  if #inputs == 0 then return end
+  -- A recipe with a cooldown can be made once per plan: never buy materials for more.
+  local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
+  local ready, running = ns.Sources.ReadyAt(id)
+  local once = (cooldown > 60000 or running > 60) and 1 or nil
+  return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+    ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
+    tools = ns.Sources.Unmet(id, true), places = ns.Sources.Unmet(id, false, true) }
+end
+
+local scanning
+local function scanRecipes()
+  scanning = nil
+  local prof = ns.Sources.OpenProfession()
+  if not prof then return end
+  ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
+  local found, unlearned, lessons = {}, {}, ns.char.lessons
+  for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+    local info = C_TradeSkillUI.GetRecipeInfo(id)
+    if info and info.learned then found[id] = readRecipe(id, prof) elseif info then unlearned[id] = true end
+  end
+  if next(found) then -- else the list is not loaded yet
+    -- Only what is listed changes: a list that belongs to another profession must never erase this one.
+    for id in pairs(unlearned) do
+      local r, before = readRecipe(id, prof), lessons[id]
+      if r and before then r.items = before.items end
+      ns.char.recipes[id], lessons[id] = nil, r
+    end
+    for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
+  end
+  ns.Refresh()
+end
+
+-- Without a tool that no vendor sells, materials would wait in the bags for ever.
+local told = {}
+local function hasTools(recipe)
+  for _, tool in ipairs(ns.Sources.MissingTools(recipe)) do
+    if not tool.id then
+      if not ns.Sources.loading and not told[tool.name] then
+        told[tool.name] = true
+        ns.Log("skipped", { name = tool.name, why = "No vendor known" })
+      end
+      return false
+    end
+  end
+  return true
+end
+
+-- Seconds one craft takes.
+function ns.Sources.CastTime(recipe)
+  local info = C_Spell.GetSpellInfo(recipe)
+  return info and info.castTime / 1000 or 0
+end
+
+-- The recipes that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }.
+function ns.Sources.Recipes()
+  local out = {}
+  for id, r in pairs(ns.char.recipes) do
+    if (r.ready or 0) <= time() and hasTools(id) then out[r.output] = out[r.output] or {} table.insert(out[r.output], r) end
+  end
+  return out
+end
+
+-- True right after learning it too, before its profession is opened again.
+function ns.Sources.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKnown(id) end
+
+-- This file loads before the window modules, so these run before the window docks.
+-- On the next frame: while the player switches professions, the name and the list can be of different ones.
+ns.On("TRADE_SKILL_LIST_UPDATE", function()
+  if not scanning then scanning = true C_Timer.After(0, scanRecipes) end
+end)

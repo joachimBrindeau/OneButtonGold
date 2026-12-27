@@ -1,0 +1,45 @@
+-- Identifies the character's crafting professions.
+local _, ns = ...
+
+function ns.Sources.OpenProfession()
+  local T = C_TradeSkillUI
+  if not T.IsTradeSkillReady() or T.IsTradeSkillLinked() or T.IsTradeSkillGuild() or T.IsNPCCrafting() then return end
+  local info = T.GetBaseProfessionInfo()
+  return info and info.professionName
+end
+
+-- The spells of all crafting professions. Gathering ones are left out: they make nothing to sell.
+local MINING, SMELTING = 2575, 2656
+local CRAFTS = { 2259, 2018, 7411, 4036, 2108, 3908, 2550, 3273, MINING }
+
+-- The spell that opens a profession has its name, except that Mining opens with Smelting.
+function ns.Sources.OpeningSpell(prof)
+  return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
+end
+
+function ns.Sources.ProfessionRanks()
+  local ranks = {}
+  for _, index in pairs({ GetProfessions() }) do -- not ipairs: an empty slot is nil
+    local prof, _, rank = GetProfessionInfo(index)
+    ranks[prof] = rank
+  end
+  return ranks
+end
+
+-- The crafting professions of this character. read: was open once, so its recipes are known.
+function ns.Sources.Professions()
+  local ranks, out, read = ns.Sources.ProfessionRanks(), {}, ns.char.read
+  for _, spell in ipairs(CRAFTS) do
+    local prof = C_Spell.GetSpellName(spell)
+    if prof and ranks[prof] then
+      local opens = ns.Sources.OpeningSpell(prof)
+      -- Its window may go by the name of its spell. Nothing works before all are read, so accept both.
+      out[#out + 1] = { name = prof, spell = opens, read = read[prof] or read[opens] or false }
+    end
+  end
+  return out
+end
+
+function ns.Sources.UnreadProfession()
+  for _, p in ipairs(ns.Sources.Professions()) do if not p.read then return p.name end end
+end
