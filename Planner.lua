@@ -3,7 +3,7 @@ local _, ns = ...
 local P = {}
 ns.Planner = P
 
-P.AH_CUT = 0.05
+local AH_CUT = 0.05
 P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
@@ -21,6 +21,10 @@ P.PROVEN = 10 -- own sales with a known price needed before their price replaces
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
+
+-- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
+function P.Net(price) return price * (1 - AH_CUT) end
+function P.Floor(line) return ceil(line.unitCost / (1 - AH_CUT)) end
 
 -- lows: the lowest price of each scanned day. Returns the low-end (25th percentile) and the median.
 -- Replaying real scans, planning on the low end lost money far less often than on today's price.
@@ -90,7 +94,7 @@ local function candidate(o, env)
   local price = min(sale.now, unit and priced >= P.PROVEN and unit or sale.low)
   local share = (sold + 1) / (sold + expired + 1) -- of our goods that sold. All of them, until some expire
   local lost = expired > 0 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
-  local income = price * (1 - P.AH_CUT) * o.yield
+  local income = P.Net(price) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
   local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
@@ -302,11 +306,6 @@ function P.Learn(opps, lessons, env, budget, plan)
   return out
 end
 
--- Lowest price worth posting at: anything below loses money after the cut.
-function P.Floor(line)
-  return ceil(line.unitCost / (1 - P.AH_CUT))
-end
-
 -- What the lines still need of each material, in the order they need it.
 local function needs(lines)
   local need, order = {}, {}
@@ -350,7 +349,7 @@ function P.Shortages(lines, have)
     local l = lines[index]
     local n = l.part and need[l.output]
     if n then n.qty = n.qty - l.left * l.yield end
-    local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
+    local f = l.part and by[l.output] or l.price and P.Net(l.price) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
     f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
     if l.kind == "craft" and l.left > 0 then
       for _, i in ipairs(l.inputs) do by[i.id] = min(by[i.id] or f, f) end

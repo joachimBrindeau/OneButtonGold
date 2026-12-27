@@ -17,7 +17,7 @@ local C = { Planning = function() return false end, AskPlan = function() asked =
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { AH_CUT = 0.05 }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, Sources = { ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.ns = ns G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless

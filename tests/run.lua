@@ -109,7 +109,7 @@ local function follow(w, p, what)
   assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
   for _, l in ipairs(p.lines) do
     eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
-    if not l.part then income = income + l.price * (1 - P.AH_CUT) * l.yield * l.left end
+    if not l.part then income = income + P.Net(l.price) * l.yield * l.left end
   end
   -- Each product alone must profit too, with every material at its limit. A part costs what its own materials do.
   local function worst(l)
@@ -122,7 +122,7 @@ local function follow(w, p, what)
     return cost / l.yield
   end
   for _, l in ipairs(p.lines) do
-    if not l.part and not next(free) then assert(l.price * (1 - P.AH_CUT) > worst(l), what .. ": a product that loses money at the limits") end
+    if not l.part and not next(free) then assert(P.Net(l.price) > worst(l), what .. ": a product that loses money at the limits") end
   end
   local todo, crafted = {}, true
   for i, l in ipairs(p.lines) do todo[i] = l.left end

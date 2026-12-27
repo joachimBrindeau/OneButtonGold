@@ -119,7 +119,7 @@ local function postStep()
     if qty > 0 then
       if not lookup("post", line.output) then return checkingStep("post", line.output, "Looking up what others ask for it now") end
       local unit, low = matchPrice(line, line.toPost)
-      local margin = (unit or low) * (1 - ns.Planner.AH_CUT) - line.unitCost
+      local margin = ns.Planner.Net(unit or low) - line.unitCost
       if unit then
         return ns.Step("post", ("Post %d %s at %s"):format(qty, ns.Name(line.output), ns.Money(unit)),
           function() post(line, loc, qty, unit) end,
@@ -248,7 +248,7 @@ local function checkStep()
       local price = ready and matchPrice(l, l.left * l.yield)
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
-      elseif not price or price * (1 - P.AH_CUT) < l.unitCost * P.SLIPPAGE then
+      elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
         l.left = 0
         changed(l.output, "Sells too low", " now sells for too little, so I took it off the plan.")
       else
