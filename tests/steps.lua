@@ -231,6 +231,15 @@ G.inbox = {}
 G.clock = G.clock + 89 eq(inboxUpdate(), 200, "just bought: the mail may still be on its way")
 G.clock = G.clock + 1 eq(inboxUpdate(), nil, "after 90 seconds it is not")
 
+do -- collected by hand right after buying, one mail after the other
+  local function update() G.fire("MAIL_INBOX_UPDATE") return NextGoldCharDB.mail[1] end
+  purchase() G.slots = 0 G.inbox = { { kind = "buyer", id = 1, n = 150 }, { kind = "buyer", id = 1, n = 50 }, { kind = "buyer", id = 4, n = 7 } }
+  G.fire("MAIL_SHOW") eq(update(), 200, "all there") eq(NextGoldCharDB.mail[4], 7, "one we did not know of")
+  table.remove(G.inbox, 1) eq(update(), 50, "the first one is taken") eq(update(), 50, "counted once")
+  table.remove(G.inbox, 1) eq(update(), nil, "all taken, although just bought") eq(NextGoldCharDB.mail[4], 7, "the other stays")
+  NextGoldCharDB.mail[1], G.clock = 30, G.clock + 90 eq(update(), nil, "forgotten although another purchase waits") eq(NextGoldCharDB.mail[4], 7, "that one stays")
+end
+
 C = G.start() -- only auction mail is taken, and never one that asks for gold
 G.inbox = { { kind = "letter", id = 4, n = 1 }, { kind = "buyer", id = 4, n = 1, cod = 500 } }
 G.fire("MAIL_SHOW") has(text(), "Make a plan")
@@ -404,7 +413,7 @@ eq(G.bag[2], 10, "five for each") eq(find(2).toPost, 5, "five to post")
 purchase() G.inbox[1].n = 150 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(50, "the rest is still on its way")
 purchase() -- nothing is forgotten away from the mailbox, or while collecting
 G.clock = G.clock + 3600 local inbox = G.inbox G.inbox = {} G.fire("MAIL_INBOX_UPDATE") awaited(200, "the mailbox is closed")
-G.inbox = inbox G.fire("MAIL_SHOW") C.Run() G.inbox = {} G.fire("MAIL_INBOX_UPDATE") awaited(200, "still collecting") G.tick() awaited(nil, "collected")
+G.inbox = inbox G.fire("MAIL_SHOW") C.Run() G.inbox = {} G.fire("MAIL_INBOX_UPDATE") awaited(nil, "gone from the mailbox") G.tick() awaited(nil, "counted once")
 
 local sold = { kind = "seller", id = 5, n = 60 }
 for what, other in pairs({ item = { kind = "seller", id = 4, n = 60 }, count = { kind = "seller", id = 5, n = 50 }, cash = { kind = "seller", id = 5, n = 60, cash = 7 } }) do

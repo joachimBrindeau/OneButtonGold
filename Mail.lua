@@ -84,11 +84,7 @@ local function settle(name, qty)
 end
 
 local function applyMail(m)
-  if m.kind == "buyer" then
-    if m.id then ns.Await(m.id, -m.count) end
-    return
-  end
-  if not m.item then return end
+  if m.kind == "buyer" or not m.item then return end -- track() counts purchases
   if m.kind == "seller" then
     if m.unit then -- without a count on the mail, the cost is unknown too
       local n, cost = settle(m.item, m.count)
@@ -104,9 +100,31 @@ local function applyMail(m)
   if l then l.toPost, l.held = l.toPost + m.count, nil end
 end
 
+-- Purchases in the inbox: what leaves it is collected, by us, by hand or by another addon.
+local seen = {} -- how many of each item the inbox had when we last looked
+local function track()
+  if not ns.at.mail then return end
+  local awaited, now, unread = ns.char.mail, {}, false
+  for i = 1, GetInboxNumItems() do
+    local m = readMail(i)
+    if m and m.kind == "buyer" then
+      if m.id then now[m.id] = (now[m.id] or 0) + m.count else unread = true end
+      if m.id and m.unit then ns.Pay(m.id, m.unit) end
+    end
+  end
+  for id, n in pairs(seen) do ns.Await(id, math.min(0, (now[id] or 0) - n)) end
+  for id, n in pairs(now) do awaited[id] = math.max(awaited[id] or 0, n) end
+  seen = now
+  -- With the whole inbox in view and nothing bought just now, no other purchase is on its way.
+  local shown, total = GetInboxNumItems()
+  if unread or total and total > shown or time() - (ns.char.boughtAt or 0) < 90 then return end
+  for id in pairs(awaited) do awaited[id] = now[id] end
+end
+
 local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
+  track()
   local done = collecting and collecting.done + 1 or 0
   local n, i, mail = scanMail(fits, true)
   if not i or not ns.at.mail then return stop() end
@@ -142,30 +160,11 @@ function M.TooBig()
   if big and tooBig(big) then return big.id, big.count end
 end
 
--- Read as soon as a purchase shows, because the player may collect it by hand.
-local function learnCosts()
-  for i = 1, GetInboxNumItems() do
-    local m = readMail(i)
-    if m and m.kind == "buyer" and m.id and m.unit then ns.Pay(m.id, m.unit) end
-  end
-end
-
--- Purchases the player collected by hand must not be waited for.
-local function reconcile()
-  local awaited = ns.char.mail
-  if collecting or not next(awaited) or time() - (ns.char.boughtAt or 0) < 90 then return end
-  local shown, total = GetInboxNumItems()
-  if total and total > shown then return end
-  for i = 1, shown do if GetInboxInvoiceInfo(i) == "buyer" then return end end
-  wipe(awaited)
-end
-
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
-ns.On("MAIL_SHOW", function() arrived = true ns.Watch(nil) ns.Opened("mail", MailFrame) end)
+ns.On("MAIL_SHOW", function() arrived, seen = true, {} ns.Watch(nil) ns.Opened("mail", MailFrame) end)
 ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
-  learnCosts()
-  reconcile()
+  track()
   if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
