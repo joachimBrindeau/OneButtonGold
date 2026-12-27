@@ -51,12 +51,14 @@ New to Auctionator? A product needs five days of prices before it can join a pla
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
 - It does not post goods below what they cost you. They wait, and the window says how much you would lose.
+- It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. Those are listed as "Left over".
+- After five rounds, it tells you to come back later when a round would earn less than half of your usual gold per hour. A click does it anyway.
 
 These are estimates from listings and from your own sales, so goods can still stay unsold.
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old. When your plan is done, the next one follows.
+- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted. The first plan needs a click.
 - When prices or stock changed before the first purchase, a new plan is made.
 - Opening a vendor buys what your plan needs there, within the price limits.
 - Opening a mailbox collects your auction mail.

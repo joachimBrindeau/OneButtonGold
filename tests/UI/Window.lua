@@ -21,6 +21,8 @@ local left = 0
 local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
+local earned, tied = nil, 0
+ns.Mail, ns.AtWork = { Earned = function() return earned end }, function() return tied end
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
@@ -29,6 +31,10 @@ OneButtonGoldFrame:SetSize(350, 600) OneButtonGoldFrame.grip.resized(OneButtonGo
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.ONEBUTTONGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
+eq(OneButtonGoldFrame.title, "One Button Gold", "nothing earned yet")
+earned, tied = 700, 300 ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: +700c earned, 300c at work", "earned and at work")
+ns.char.limit = 900 ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: +700c earned, 300c of 900c at work", "and the limit")
+earned, tied, ns.char.limit = nil, 0, nil
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.sign.atlas, "list-minus") G.has(G.rows[2].row.text, "Item1") eq(G.rows[2].row.sign.shown, false, "no sign on an item")

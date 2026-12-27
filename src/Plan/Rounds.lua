@@ -1,0 +1,27 @@
+-- What a round usually earns for its time, and which rounds are not worth it.
+local _, ns = ...
+local C = ns.Core
+
+local FIRST = 5 -- rounds before there is a bar
+local WORTH = 0.5 -- the part of the usual gold per hour that a round must earn
+local MEMORY = 10 -- rounds the average looks back
+
+-- char.rounds: { n = rounds counted, wage = gold a second they were expected to earn, at }. Fades, so better days are forgotten.
+local function usual()
+  local r = ns.char.rounds
+  return r and r.wage * ns.Fade(r.at) or 0, r and r.n or 0
+end
+
+-- Something was bought or crafted for the plan: its round counts, once.
+function C.Began()
+  local plan = ns.char.plan
+  if not plan or plan.counted or not plan.wage then return end
+  local wage, n = usual()
+  plan.counted, n = true, n + 1
+  ns.char.rounds = { n = n, wage = wage + (plan.wage - wage) / math.min(n, MEMORY), at = time() }
+end
+
+function C.Poor(plan)
+  local wage, n = usual()
+  return n >= FIRST and #plan.lines > 0 and plan.wage < wage * WORTH
+end

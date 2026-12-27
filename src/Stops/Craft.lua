@@ -81,6 +81,7 @@ end)
 -- Counts one craft of a line, at what its materials really cost.
 local function made(l)
   ns.Settle()
+  ns.Core.Began()
   local cost = 0
   for _, i in ipairs(l.inputs) do cost = cost + i.qty * math.max(i.unit, ns.char.paid[i.id] or 0) end
   if ns.Planner.Made(l, cost / l.yield) then M.Unfind(l) end

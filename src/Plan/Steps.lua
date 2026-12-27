@@ -101,6 +101,9 @@ function C.NextStep()
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
+  if ns.char.plan and ns.char.plan.rest then
+    return ns.Step("plan", "Nothing worth doing now. Come back later", C.Anyway, "Earns less than half of your usual gold per hour. Click to do it anyway")
+  end
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end

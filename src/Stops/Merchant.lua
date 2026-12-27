@@ -37,6 +37,7 @@ local function buy(slot, id, want, unit, resale, red)
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
+    ns.Core.Began()
     ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net

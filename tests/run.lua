@@ -43,6 +43,7 @@ for _, name in ipairs({
   "Plan/Setup",
   "Plan/Steps",
   "Plan/Scan",
+  "Plan/Rounds",
   "Plan/Guide",
   "Plan/Lessons",
   "Data/Recipes",

@@ -2,13 +2,15 @@
 local _, ns = ...
 
 local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
+-- What is left of something learned at this time.
+function ns.Fade(at) return 0.5 ^ ((time() - at) / HALF_LIFE) end
 
 -- What we sold, what expired, the average price before the cut and how many sales it comes from.
 -- By name: the mail of a sale does not tell the item ID.
 function ns.Sources.Sales(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0, 0, nil, 0 end
-  local fade = 0.5 ^ ((time() - s.at) / HALF_LIFE)
+  local fade = ns.Fade(s.at)
   return s.sold * fade, s.expired * fade, s.unit, (s.priced or 0) * fade
 end
 

@@ -80,7 +80,8 @@ end
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold", "no plan")
-  C.MakePlan() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "nothing done yet")
+  local function progress() return table.concat({ C.Progress() }, " of ") end
+  C.MakePlan() eq(progress(), "0 of 1", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.
   local function stat(name)
     OneButtonGoldLogFrame:Hide() OneButtonGoldFrame.log.scripts.OnClick()
@@ -92,7 +93,7 @@ do
   local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
   eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
   line().left = 31 eq(stat("Time"), G.ns.Time.Left() .. "s") eq(stat("Expect per hour"), rate, "the same") eq(G.ns.Time.Left() < plan.time, true, "less left") G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
-  line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "not before it is posted")
-  line().toPost = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold: 1 of 1 done", "posted") eq(stat("Time"), nil, "no time left")
-  C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.title, "One Button Gold", "what a check took off does not count") G.cast = 0
+  line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "not before it is posted")
+  line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "1 of 1", "posted") eq(stat("Time"), nil, "no time left")
+  C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(progress(), "0 of 0", "what a check took off does not count") G.cast = 0
 end

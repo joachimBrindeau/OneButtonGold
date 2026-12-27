@@ -1,0 +1,27 @@
+-- Exercises which rounds are worth doing.
+local G, S = ...
+local eq, has = G.eq, G.has
+local phase, text, line, flip, bought = S.phase, S.text, S.line, S.flip, S.bought
+
+-- Plans again after n rounds that earned this many times as much an hour, the last one some days ago.
+local function after(n, times, days)
+  local C = flip()
+  OneButtonGoldCharDB.rounds = { n = n, wage = OneButtonGoldCharDB.plan.wage * times, at = G.clock - (days or 0) * 24 * 3600 }
+  C.MakePlan()
+  return C, #C.Lines()
+end
+
+eq(select(2, after(4, 3)), 1, "no bar in the first five rounds")
+eq(select(2, after(5, 1.9)), 1, "more than half of the usual is worth it")
+eq(select(2, after(5, 3, 60)), 1, "better days are forgotten")
+
+local C, n = after(5, 3)
+eq(n, 0, "less than half is not offered") has(text(), "Nothing worth doing now") eq(phase("vendor"), nil, "nothing to buy")
+C.Run() eq(#C.Lines(), 1, "a click does it anyway") has(text(), "Buy ")
+
+C = after(5, 1) line().toPost = 2 OneButtonGoldCharDB.rounds.wage = OneButtonGoldCharDB.rounds.wage * 3 C.MakePlan()
+eq(phase("post")[1].qty, 2, "goods are still posted") eq(line().left, 0, "but no more are bought")
+C.Anyway() eq(#C.Lines(), 1, "one line for the same goods") eq(line().toPost, 2, "still to post") eq(line().left > 0, true, "and to buy")
+
+flip() eq(OneButtonGoldCharDB.rounds, nil, "a plan alone is no round")
+bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(OneButtonGoldCharDB.rounds.wage, OneButtonGoldCharDB.plan.wage, "what it should earn")

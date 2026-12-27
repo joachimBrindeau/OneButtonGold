@@ -47,6 +47,7 @@ src/Stops/MailInbox.lua
 src/Plan/Core.lua
 src/Plan/Budget.lua
 src/Plan/Scans.lua
+src/Plan/Rounds.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/Plan/Phases.lua

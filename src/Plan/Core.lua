@@ -64,6 +64,39 @@ local function cached(read)
 end
 
 function C.Planning() return making ~= nil end
+
+-- Crafts still to do that have some of their materials paid.
+local function begun()
+  local out = {}
+  for _, l in ipairs(ns.Lines()) do
+    for _, i in ipairs(l.kind == "craft" and not l.part and l.left > 0 and l.inputs or {}) do
+      if ns.char.paid[i.id] and ns.Incoming(i.id) > 0 then out[#out + 1] = { id = l.output, material = i.id } break end
+    end
+  end
+  return out
+end
+
+-- Makes this the current plan. Goods still to post come along.
+local function adopt(plan)
+  local paid, kept = begun(), unposted()
+  if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
+  ns.char.plan = plan
+  for _, old in ipairs(kept) do
+    local new = ns.Line(old.output)
+    if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
+  end
+  for _, b in ipairs(paid) do
+    local new = ns.Line(b.id)
+    if not new or new.left == 0 then ns.Changed(b.id, plan.unused and plan.unused[b.material] or "Not in this plan") end
+  end
+  ns.Auction.Reset()
+end
+-- Does the round that was set aside as not worth it.
+function C.Anyway()
+  adopt(ns.char.plan.rest)
+  ns.Refresh()
+end
+
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
   local opps, loading = loaded(job, ns.Sources.Opportunities)
@@ -94,25 +127,21 @@ local function make(job)
     if env.have(id) + ns.Bank(id) + (ns.char.mail[id] or 0) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
-  if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
-  local kept = unposted()
-  ns.char.plan, plan.at, plan.budget = plan, time(), budget
+  plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
-  for _, old in ipairs(kept) do
-    local new = ns.Line(old.output)
-    if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
-  end
-  ns.Auction.Reset()
   if #plan.lines == 0 then
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price, budget)
   end
+  local current = not C.Poor(plan) and plan or { lines = {}, spend = 0, profit = 0, at = plan.at, budget = budget, unused = plan.unused, rest = plan,
+    why = { { "Nothing worth doing now" }, { "Come back later" } } }
+  adopt(current)
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
   local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
-  if ns.char.plan == plan then ns.char.learn = learn end
+  if ns.char.plan == current then ns.char.learn = learn end
 end
 function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically

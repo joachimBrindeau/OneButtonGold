@@ -9,8 +9,11 @@ function ns.UI.Refresh()
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
-  local done, all = ns.Core.Progress()
-  ns.UI.frame:SetTitle(not locked and all > 0 and ("One Button Gold: %d of %d done"):format(done, all) or "One Button Gold")
+  local earned, tied, limit = ns.Mail.Earned(), ns.AtWork(), ns.char.limit
+  local told = {}
+  if earned then told[1] = ns.Signed(earned, ns.Rounded) .. " earned" end
+  if tied > 0 or limit then told[#told + 1] = ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "") .. " at work" end
+  ns.UI.frame:SetTitle(not locked and told[1] and "One Button Gold: " .. table.concat(told, ", ") or "One Button Gold")
   ns.UI.frame.amount:SetShown(not locked)
   ns.UI.DrawLog()
 end

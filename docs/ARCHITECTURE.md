@@ -41,6 +41,7 @@ To change something, open the file of that job:
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
 | | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
 | | `Plan/Scans.lua` | Follows Auctionator's scans, and plans or prices again after them |
+| | `Plan/Rounds.lua` | The usual gold per hour, and which rounds are not worth it |
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |
 | | `Plan/Phases.lua` | The lists of the window |

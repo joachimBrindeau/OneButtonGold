@@ -86,6 +86,8 @@ do
   G.confirm() eq(OneButtonGoldCharDB.plan ~= plan, true, "dropped once confirmed")
   eq(phase("left")[1].id, 1, "then listed as left over") eq(phase("left")[1].qty, 10, "all of them") eq(phase("left")[1].why, "Not in this plan", "and why")
   G.confirm = nil C.MakePlan() G.bag[1] = 0 click() eq(G.confirm, nil, "all used: nothing to ask")
+  C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 G.scan["3"] = 1 C.MakePlan() eq(line().left, 0, "its price fell")
+  eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("left")[1].id, 1, "and what is left of it")
 end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
