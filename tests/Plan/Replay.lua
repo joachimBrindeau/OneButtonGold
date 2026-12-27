@@ -1,40 +1,196 @@
 -- Replays the planner against recorded prices.
 local P, dir, print = ...
+if not dir then return end
 
-if dir then
-  local prices, vendor, recipes, known = {}, {}, {}, {}
-  for l in io.lines(dir .. "/history.tsv") do
-    local id, now, listed, rest = l:match("^(%d+)\t(%d+)\t(%d+)\t(.+)$")
-    local lows = {} for v in rest:gmatch("%d+") do lows[#lows + 1] = tonumber(v) end
-    local lo, med = P.History(lows)
-    prices[tonumber(id)] = { now = tonumber(now), low = lo, median = med, days = #lows, listed = tonumber(listed) }
+local function zero() return 0 end
+local function nothing() end
+local function count(t, id) return t[id] or 0 end
+local function price(now, listed, lows)
+  local lo, med = P.History(lows)
+  return { now = now, listed = listed, low = lo, median = med, days = #lows }
+end
+
+local function snapshots()
+  local all, days = {}, {}
+  local file = io.open(dir .. "/scans.tsv")
+  if file then
+    local history = {}
+    for row in file:lines() do
+      local day, id, now, listed = row:match("^(%d+)\t(%d+)\t(%d+)\t(%d+)$")
+      day, id = tonumber(day), tonumber(id)
+      assert(day and (not days[#days] or day >= days[#days]), "scans.tsv must be in day order")
+      if not all[day] then days[#days + 1], all[day] = day, {} end
+      assert(not all[day][id], "duplicate item on a scan day")
+      local lows = history[id] or {}
+      history[id], lows[#lows + 1] = lows, tonumber(now)
+      all[day][id] = price(tonumber(now), tonumber(listed), { unpack(lows) })
+    end
+    file:close()
+    return all, days
   end
-  for l in io.lines(dir .. "/ctx.tsv") do
-    local f = {} for x in (l .. "\t"):gmatch("(.-)\t") do f[#f + 1] = x end
+  local prices = {}
+  for row in io.lines(dir .. "/history.tsv") do
+    local id, now, listed, rest = row:match("^(%d+)\t(%d+)\t(%d+)\t(.+)$")
+    assert(id, "invalid history.tsv row")
+    local lows = {} for v in rest:gmatch("%d+") do lows[#lows + 1] = tonumber(v) end
+    assert(#lows > 0, "missing prices in history.tsv row")
+    prices[tonumber(id)] = price(tonumber(now), tonumber(listed), lows)
+  end
+  assert(next(prices), "history.tsv has no prices")
+  for i = 1, 8 do days[i], all[i] = i, prices end
+  return all, days, true
+end
+
+local function recipes()
+  local vendor, byID, known, opps = {}, {}, {}, {}
+  for row in io.lines(dir .. "/ctx.tsv") do
+    local f = {} for x in (row .. "\t"):gmatch("(.-)\t") do f[#f + 1] = x end
     if f[1] == "V" then vendor[tonumber(f[2])] = tonumber(f[3])
     elseif f[1] == "D" and f[4] ~= "0" then
       local inputs = {} for id, q in f[7]:gmatch("(%d+):(%d+)") do inputs[#inputs + 1] = { tonumber(id), tonumber(q) } end
-      if #inputs > 0 then recipes[f[2]] = { key = "r" .. f[2], kind = "craft", output = tonumber(f[4]), yield = math.max(1, math.floor(tonumber(f[5]))), inputs = inputs, stock = tonumber(f[6]) > 60 and 1 or nil } end
+      if #inputs > 0 then
+        byID[f[2]] = { key = "r" .. f[2], kind = "craft", output = tonumber(f[4]), inputs = inputs,
+          yield = math.max(1, math.floor(tonumber(f[5]))), stock = tonumber(f[6]) > 60 and 1 or nil }
+      end
     elseif f[1] == "R" then known[f[4]] = true end
   end
-  for _, set in ipairs({ "known", "every" }) do
-    local opps = {}
-    for id, r in pairs(recipes) do if set == "every" or known[id] then opps[#opps + 1] = r end end
-    for _, budget in ipairs({ 20000, 500000, 5000000 }) do
-      local p = P.Plan(opps, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
-        have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, budget)
-      assert(#p.lines > 0 and p.spend <= budget, "a plan within budget")
-      for _, l in ipairs(p.lines) do
-        local r = recipes[l.key:sub(2)]
-        assert(not r.stock or l.runs <= 1, "a cooldown recipe is planned once")
-        local worst = 0
-        for _, i in ipairs(l.inputs) do worst = worst + i.qty * i.unit * P.SLIPPAGE end
-        assert(l.price * 0.95 * l.yield > worst, "profitable even at the price limit")
-      end
-      if set == "every" and budget == 500000 then for _, l in ipairs(p.lines) do
-        print(("   item %d x%d, cost %.2fg, planned %.2fg, usual %.2fg, %d days, %d listed"):format(l.output, l.runs * l.yield, l.unitCost / 10000, l.price / 10000, l.usual / 10000, l.days, prices[l.output].listed))
-      end end
-      print(("%s recipes (%d), budget %dg: %d products, spend %.2fg, expected +%.2fg"):format(set, #opps, budget / 10000, #p.lines, p.spend / 10000, p.profit / 10000))
-    end
-  end
+  for id, r in pairs(byID) do if known[id] then opps[#opps + 1] = r end end
+  return opps, vendor
 end
+
+local function oldPlanner()
+  local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+  local root = os.getenv("TMPDIR") or "/tmp"
+  local tmp = assert(io.popen("mktemp -d " .. quote(root .. "/onebuttongold.XXXXXXXX")))
+  local dirOld = tmp:read("*l")
+  tmp:close()
+  assert(dirOld, "could not make a scratch folder for planner 93fe585")
+  local ns = {}
+  local files = { "Prices", "Lines", "Planner", "Materials" }
+  local ok, err = pcall(function()
+    for _, name in ipairs(files) do
+      local path = dirOld .. "/" .. name .. ".lua"
+      assert(os.execute("git show 93fe585:src/Plan/Planner/" .. name .. ".lua > " .. quote(path)) == 0, "could not read planner 93fe585")
+      assert(loadfile(path))("OneButtonGold", ns)
+    end
+  end)
+  for _, name in ipairs(files) do os.remove(dirOld .. "/" .. name .. ".lua") end
+  assert(os.remove(dirOld))
+  assert(ok, err)
+  assert(ns.Planner.DAYS == 5 and P.DAYS == 2, "expected the five-day and two-day planners")
+  return ns.Planner
+end
+
+local START = 1000000
+local function replay(label, planner, opps, vendor, all, days, first, last, rolling, share, limit)
+  local money, spent, earned, gain, peak, plans, casts = START, 0, 0, 0, 0, 0, 0
+  local bags, goods, lines = {}, {}, {}
+  local function free(id) return bags[id] and bags[id].qty or 0 end
+  local function materialsCost()
+    local cost = 0
+    for _, b in pairs(bags) do cost = cost + b.cost end
+    return cost
+  end
+  local function goodsCost()
+    local cost = 0
+    for _, g in ipairs(goods) do cost = cost + g.qty * g.cost end
+    return cost
+  end
+  -- Keep the copper paid, even as materials become goods or go up for sale.
+  local function atWork() return materialsCost() + goodsCost() end
+  local ns = { Core = {}, char = { limit = limit }, AtWork = atWork }
+  local budgetFile = assert(loadfile((os.getenv("ONEBUTTONGOLD_DIR") or ".") .. "/src/Plan/Budget.lua"))
+  setfenv(budgetFile, { GetMoney = function() return money end, StaticPopupDialogs = {}, math = math })("OneButtonGold", ns)
+
+  for visit = first, last do
+    local prices, have = all[days[visit]], {}
+    for _, g in ipairs(goods) do
+      if g.ask then
+        -- Fractional sales count expected receipts, not observed sales.
+        local sold = g.qty * share
+        g.qty, money, earned = g.qty - sold, money + planner.Net(g.ask) * sold, earned + (planner.Net(g.ask) - g.cost) * sold
+      elseif prices[g.id] then
+        local ask = math.min(g.price, prices[g.id].now)
+        if ask >= planner.Floor({ unitCost = g.cost }) then g.ask = ask end
+      end
+      have[g.id] = count(have, g.id) + g.qty
+    end
+    if rolling or #lines == 0 then
+      local budget, before = ns.Core.Budget(), atWork()
+      local plan = planner.Plan(opps, {
+        price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
+        have = function(id) return count(have, id) + free(id) end, free = free,
+        paid = rolling and function(id) return bags[id] and bags[id].paid or 0 end or nil,
+        most = function() return math.huge end, sales = function() return 0, 0 end,
+        seconds = zero, errand = nothing, skip = {},
+      }, budget)
+      lines, plans = plan.lines, plans + (#plan.lines > 0 and 1 or 0)
+      assert(plan.spend <= budget, label .. ": planned spend exceeds budget")
+      assert(not limit or before + plan.spend <= limit + 0.0001, label .. ": planned spend exceeds gold limit")
+      local bought = 0
+      for _, s in ipairs(planner.Shortages(lines, free)) do
+        local cost = s.qty * s.unit
+        local b = bags[s.id] or { qty = 0, cost = 0, paid = 0 }
+        b.qty, b.cost, b.paid = b.qty + s.qty, b.cost + cost, math.max(b.paid, s.unit)
+        bags[s.id], bought = b, bought + cost
+      end
+      assert(bought == plan.spend, label .. ": purchases do not match planned spend")
+      money, spent = money - bought, spent + bought
+      peak = math.max(peak, atWork())
+      assert(not limit or peak <= limit + 0.0001, label .. ": purchases exceed gold limit")
+    end
+    for i = #lines, 1, -1 do
+      local l, cost = lines[i], 0
+      local runs = math.ceil(l.left / 2)
+      for _, m in ipairs(l.inputs) do
+        local b, qty = bags[m.id], runs * m.qty
+        assert(b and b.qty >= qty, label .. ": not enough materials to craft")
+        local used = b.cost * qty / b.qty
+        b.qty, b.cost, cost = b.qty - qty, b.cost - used, cost + used
+        if b.qty == 0 then bags[m.id] = nil end
+      end
+      local qty = runs * l.yield
+      goods[#goods + 1] = { id = l.output, qty = qty, cost = cost / qty, price = l.price }
+      l.left, casts, gain = l.left - runs, casts + runs, gain + planner.Net(l.price) * qty - cost
+      if l.left == 0 then table.remove(lines, i) end
+    end
+    assert(math.abs(money + atWork() - START - earned) < 0.0001, label .. ": gold does not add up")
+  end
+  print(("%s: %d visits, %d nonempty plans, %d crafts, spent %.2fg, crafted margin %.2fg, sales profit %.2fg (%s per gold spent), "
+      .. "peak at work %.2fg, unsold goods %.2fg, unused materials %.2fg")
+    :format(label, last - first + 1, plans, casts, spent / 10000, gain / 10000, earned / 10000,
+      spent > 0 and ("%.1f%%"):format(100 * earned / spent) or "none", peak / 10000, goodsCost() / 10000, materialsCost() / 10000))
+  return peak, spent
+end
+
+local old = oldPlanner()
+local all, days, snapshot = snapshots()
+local opps, vendor = recipes()
+assert(#opps > 0, "ctx.tsv has no known recipes with inputs")
+print("Same assumption for both: half of posted stock sells per visit at its posted price. No daily sales data, so 5 vs 2 days does not change demand here.")
+local function compare(label, first, last)
+  replay(label .. " old", old, opps, vendor, all, days, first, last, false, 0.5)
+  replay(label .. " rolling", P, opps, vendor, all, days, first, last, true, 0.5)
+  replay(label .. " old, 15g limit", old, opps, vendor, all, days, first, last, false, 0.5, 150000)
+  replay(label .. " rolling, 15g limit", P, opps, vendor, all, days, first, last, true, 0.5, 150000)
+end
+if snapshot then
+  compare("Snapshot", 1, #days)
+else
+  local first = P.MIN_DAYS
+  local mid = math.floor((first + #days) / 2)
+  assert(mid > first and #days - mid > 1, "not enough dated scans for two replay windows")
+  compare(("Early %d to %d"):format(days[first], days[mid]), first, mid)
+  compare(("Late %d to %d"):format(days[mid + 1], days[#days]), mid + 1, #days)
+end
+local limit = 500000
+replay("Rolling, no sales, 50g limit", P, opps, vendor, all, days, math.max(1, #days - 7), #days, true, 0, limit)
+
+-- A small market that can use the whole limit, then has no headroom on later visits.
+local market, small = {}, { [1] = price(5000, 10000, { 5000 }) }
+for id = 2, 6 do
+  market[#market + 1] = { key = tostring(id), kind = "craft", output = id, yield = 1, inputs = { { 1, 1 } } }
+  small[id] = price(10000, 10000, { 10000, 10000, 10000, 10000, 10000 })
+end
+local peak, spent = replay("Limit check, no sales", P, market, {}, { small, small, small }, { 1, 2, 3 }, 1, 3, true, 0, limit)
+assert(peak == limit and spent == limit, "limit check must fill the limit without buying more")

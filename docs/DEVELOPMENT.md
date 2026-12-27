@@ -26,6 +26,23 @@ All three run before each commit and in CI.
 - BugSack and BugGrabber show the errors.
 - A new game function must be added to `.luacheckrc`.
 
+### Replay Auction House visits
+
+Run `lua5.1 tests/run.lua FOLDER` with `ctx.tsv` and `history.tsv` in that folder. This takes eight
+visits at the same recorded prices. To compare early and late visits, use `scans.tsv` in place of
+`history.tsv`: one row per item per scan, with day, item ID, low price in copper and listed quantity,
+separated by tabs and sorted by day. Price history for a visit uses only scans up to that visit.
+The order of prices in `history.tsv` is not used as a date order. The old planner is read from git
+commit `93fe585` into a temporary folder. No replay runs without a folder.
+
+Both runs start with 100g and empty bags, use known recipes, finish half of each remaining batch
+(rounded up) between visits and assume half of posted stock sells at its posted price between visits.
+The sales are expected receipts, not observed sales. The replay has no daily sales data, so it uses
+listing counts, not the five-day or two-day sales rule. It does not measure sale speed or gold per hour.
+It also compares both runs with the same 15g limit. A separate 50g limit check assumes nothing sells.
+Gold at work and stock left are counted at the price paid. Trips, deposits, and live price checks
+are not simulated.
+
 ## Release
 
 ```sh
