@@ -40,7 +40,6 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a mode:
    - Balanced: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Runner: buys from vendors and resells, without crafting. Your bags are filled to the brim before you go to the Auction House.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have

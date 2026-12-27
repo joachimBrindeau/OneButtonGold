@@ -109,14 +109,12 @@ function C.Anyway() C.MakePlan(true) end
 
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
-  local all, loading = loaded(job, ns.Sources.Opportunities)
-  local mode, opps = C.Mode(), {}
-  for _, o in ipairs(all) do if not mode.resell or o.kind == "vendor" then opps[#opps + 1] = o end end
+  local opps, loading = loaded(job, ns.Sources.Opportunities)
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(owned)
   local free, materials = cached(ns.Incoming)
-  local castTime = cached(ns.Sources.CastTime)
+  local mode, castTime = C.Mode(), cached(ns.Sources.CastTime)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
@@ -158,7 +156,7 @@ local function make(job)
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
-  local learn = mode.resell and {} or P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
+  local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
   if ns.char.plan == current then ns.char.learn = learn end
 end
 -- anyway: also when it earns less than usual.

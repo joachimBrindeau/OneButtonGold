@@ -26,13 +26,11 @@ function C.Poor(plan)
   return n >= FIRST and #plan.lines > 0 and plan.wage < wage * WORTH
 end
 
--- How the player likes to make gold. craft: what a second of crafting counts for. resell: only vendor goods, and full bags.
--- The way to a vendor always counts. The first is the default.
+-- How the player likes to make gold. craft: what a second of crafting counts for. The first is the default.
 -- A mode only changes which products are chosen: price limits stay the same.
 C.MODES = {
   { key = "balanced", label = "Balanced: the most gold per hour", craft = 1 },
   { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
-  { key = "runner", label = "Runner: resell vendor goods, no crafting", craft = 1, resell = true },
 }
 function C.Mode()
   for _, m in ipairs(C.MODES) do if m.key == ns.char.mode then return m end end

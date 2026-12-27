@@ -30,17 +30,11 @@ do -- the mode is chosen in the popup, and saved only with a plan
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
   local function pick(key) for _, c in ipairs(G.choices()) do if c.key == key then c.pick() end end end
   local function chosen() for _, c in ipairs(G.choices()) do if c.chosen then return c.key end end end
-  core.AskPlan() eq(chosen(), "balanced", "the default") pick("runner") eq(chosen(), "runner", "shown")
+  core.AskPlan() eq(chosen(), "balanced", "the default") pick("crafter") eq(chosen(), "crafter", "shown")
   G.popup:Hide() eq(core.Mode().key, "balanced", "cancel changes nothing") eq(char.plan, plan, "nor the plan")
-  core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("runner") char.rounds = { n = 9, wage = 1e9, at = G.clock }
-  G.invest() eq(char.mode, "runner", "saved") eq(char.plan ~= plan, true, "planned with it")
+  core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("crafter") char.rounds = { n = 9, wage = 1e9, at = G.clock }
+  G.invest() eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it")
   eq(char.rounds, nil, "the usual gold per hour starts again") char.mode = "gone" eq(core.Mode().key, "balanced", "an unknown mode is the default")
-end
-do -- a runner only resells, and the way to a vendor still counts
-  local core = S.two() local char = OneButtonGoldCharDB
-  core.SetMode("runner") core.MakePlan() eq(#core.Lines(), 1, "no craft") eq(line().output, 5, "vendor goods only") eq(#char.learn, 0, "no recipes to learn")
-  local wage = char.plan.wage G.ns.Time.Trip = function() return { stop = "far", seconds = 5000 } end
-  core.MakePlan() eq(char.plan.wage < wage, true, "a long way earns less an hour")
 end
 do -- crafting time counts, but not for a crafter
   G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") local core, char = G.ns.Core, OneButtonGoldCharDB
