@@ -51,6 +51,19 @@ do
   G.popup:Hide() eq(OneButtonGoldCharDB.plan, made, "cancel changes nothing")
   G.progress(0.7) has(text(), "Reading prices for your next plan (70%)") leave() eq(OneButtonGoldFrame.go.text:find("Reading prices"), nil, "leaving stops the wait")
 end
+-- A second visit with half of the crafts left: a new product joins, and paid materials are not bought again.
+do
+  C = S.purchase() local old, char = OneButtonGoldCharDB.plan, OneButtonGoldCharDB
+  char.mail, G.bag[1], G.bag[2] = {}, 100, 50 C.Lines()[1].left = 50
+  G.scan["5"], G.market[5], G.goods[2] = 1000, { { 1000, 50 } }, { id = 5, price = 50, stock = -1 }
+  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second()
+  eq(char.plan ~= old, true, "planned again") eq(char.plan.bought, nil, "nothing bought for it yet")
+  eq(S.find(5) ~= nil, true, "the new product") local craft = S.find(3) eq(craft ~= nil and craft.left >= 50, true, "the crafts go on")
+  for _, s in ipairs(G.ns.Shortages()) do
+    for _, i in ipairs(craft.inputs) do if i.id == s.id then eq(s.qty, craft.left * i.qty - G.bag[s.id], "only what is missing") end end
+  end
+  G.fire("AUCTION_HOUSE_CLOSED")
+end
 -- Asking for a plan reads old prices first. One click, then the plan follows.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() local scan = G.scanner(false)
