@@ -978,7 +978,7 @@ end
 
 ---------------------------------------------------------------- what was really paid
 do
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.load({}, function(f) return f:find("^src/Plan/Planner/") end).Planner
   -- Item3 takes 2 Item1 (Auction House, planned at 100) and 1 Item2 (vendor, 50): 250 as planned.
   local function made(price)
     C = G.start() G.learn() G.fire("MERCHANT_SHOW") C.SetBudget(500000) C.MakePlan()
@@ -1029,7 +1029,7 @@ end
 ---------------------------------------------------------------- our own sales
 do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.load({}, function(f) return f:find("^src/Plan/Planner/") end).Planner
   local function own(sold, expired, unit, now)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
@@ -1071,7 +1071,7 @@ end
 
 ---------------------------------------------------------------- the region's sale rate, from TradeSkillMaster
 do
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.load({}, function(f) return f:find("^src/Plan/Planner/") end).Planner
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
 
@@ -1102,7 +1102,7 @@ end
 ---------------------------------------------------------------- deposits lost on goods that expire
 do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.load({}, function(f) return f:find("^src/Plan/Planner/") end).Planner
   local function plan(sold, expired, deposit, yield, made)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       recipes = made and { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},
