@@ -69,6 +69,7 @@ function M.Find(line)
 end
 
 local function castChanged(unit) if unit == "player" then ns.Refresh() end end
+local function stopBatch() batch = nil ns.Refresh() end
 
 ns.On("TRADE_SKILL_LIST_UPDATE", function()
   ns.Opened("craft", ProfessionsFrame)
@@ -77,20 +78,15 @@ end)
 ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START", castChanged)
 ns.On("UNIT_SPELLCAST_STOP", castChanged)
-ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then batch = nil ns.Refresh() end end)
+ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
 
 -- Refused: the materials, a tool or the place are missing, or the bags are full.
-local function refused()
-  if not batch then return end
-  batch = nil
-  ns.Refresh()
-end
 local function castFailed(unit, _, spell)
-  if unit == "player" and batch and batch.line.recipe == spell then refused() end
+  if unit == "player" and batch and batch.line.recipe == spell then stopBatch() end
 end
 ns.On("UNIT_SPELLCAST_FAILED", castFailed)
 ns.On("UNIT_SPELLCAST_FAILED_QUIET", castFailed)
-ns.On("UI_ERROR_MESSAGE", function() if not UnitCastingInfo("player") then refused() end end)
+ns.On("UI_ERROR_MESSAGE", function() if batch and not UnitCastingInfo("player") then stopBatch() end end)
 
 local function countBatch()
   batch.done, batch.at = batch.done + 1, time()

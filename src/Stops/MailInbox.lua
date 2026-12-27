@@ -36,7 +36,6 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- leave one attachment at a time.
 local mails, mailsShown, seen
 function M.ResetInbox() mails, mailsShown, seen = {}, 0, {} end
-M.ResetInbox()
 
 -- No other purchase is on its way: only goods visible in the last full inbox still wait.
 local function onlyInbox()
