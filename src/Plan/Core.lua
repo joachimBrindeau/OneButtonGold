@@ -1,11 +1,8 @@
--- The plan: how much to invest, when to make a new one, and what to leave out. Follows the scans of Auctionator.
+-- The lifecycle of the current plan.
 local _, ns = ...
 local P = ns.Planner
 local C = {}
-ns.Core = C -- shared with Guide.lua and Steps.lua
-
-function C.Budget() return math.min(ns.char.budget or math.floor(GetMoney() / 2), GetMoney()) end
-function C.SetBudget(copper) ns.char.budget = copper end
+ns.Core = C
 
 -- Why a plan is empty and what to do, as two rows for the window: only the reason that most products share.
 local function whyEmpty(opps, price)
@@ -27,113 +24,11 @@ end
 
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
 local making -- the plan being made, while it is
-local waiting -- a plan was asked for during a scan: it is made when the scan is done
-local progress -- of a scan by Auctionator, in percent
-local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
-
--- Auctionator's scan, which exists once the Auction House was open.
-local function scanner() return Auctionator.State.IncrementalScanFrameRef end
-function C.Scanning() return ns.at.ah and progress ~= nil end
-function C.Scan()
-  if ns.at.ah and scanner() and not C.Scanning() then scanner():InitiateScan() end
-  ns.Refresh()
-end
-
--- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
-function C.ScanStep()
-  local done, all = C.Progress()
-  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(progress), nil, waiting and "Your plan follows by itself"
-    or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Auctionator is reading all prices")
-end
-
-local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
--- True when a new plan needs prices that only the Auction House has.
-function C.Outdated() return not ns.at.ah and tooOld() end
--- Scans when prices are old: over a day, of another market, or when Auctionator finds so.
-local function freshen()
-  if tooOld() or ns.Sources.ScannedElsewhere() or scanner() and scanner():IsAutoscanReady() then C.Scan() end
-end
-
--- True when there are newer prices than those of this time.
-local function newer(at)
-  local age = ns.Sources.ScanAge()
-  return at and age and not C.Scanning() and time() - age > at or false
-end
--- True when there are newer prices than the plan was made with.
-function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
 -- Materials paid at the Auction House that the plan still has to use.
-local function inUse()
+function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
--- Work in progress, which a new plan must not replace.
-local function busy()
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) then return true end end
-  return inUse()
-end
-
--- A plan that newer prices may replace by themselves, with the same amount. A new round asks for the amount.
-local function open()
-  if not (ns.char and ns.char.plan) or busy() then return false end
-  for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return true end end
-  return #ns.Lines() == 0
-end
--- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
-local function reprice()
-  local plan = ns.char and ns.char.plan
-  if not plan or not newer(plan.priced or plan.at) then return end
-  plan.priced = time()
-  for _, l in ipairs(plan.lines) do
-    local sale = not l.part and ns.Sources.Price(l.output)
-    if sale then
-      local _, _, unit, sales = ns.Sources.Sales(ns.Name(l.output))
-      P.Reprice(l, P.Ask(sale, unit, sales))
-    end
-  end
-end
-function C.Fresh()
-  if waiting or open() and C.Stale() then return C.MakePlan() end
-  reprice()
-  ns.Refresh()
-end
-
--- At the Auction House, once per visit: scan when prices are old, then plan. Goods are posted first.
-function C.Arrive()
-  if arrived ~= "new" or not scanner() or busy() then return end
-  arrived = "planning"
-  freshen()
-  C.Fresh()
-end
-
--- A plan the player asks for. After a scan when prices are old.
-function C.NewPlan()
-  freshen()
-  C.MakePlan()
-end
-
--- Asks how much to invest, in the game's own money popup, and plans with it.
-local function accept(dialog)
-  local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
-  if copper <= 0 then return true end -- stays open
-  C.SetBudget(copper)
-  C.NewPlan()
-end
-StaticPopupDialogs.NEXTGOLD_PLAN = {
-  text = "How much do you want to invest?", button1 = "Make a plan", button2 = CANCEL,
-  hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
-  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, C.Budget()) end,
-  OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
-  OnAccept = accept,
-  EditBoxOnEnterPressed = function(box)
-    local dialog = box:GetParent():GetParent()
-    if not accept(dialog) then dialog:Hide() end
-  end,
-}
-function C.AskPlan()
-  if C.Outdated() then return ns.Say("Prices are too old for a new plan. Go to the Auction House first.") end
-  StaticPopup_Show("NEXTGOLD_PLAN")
-end
-
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do
@@ -207,7 +102,7 @@ local function make(job)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or whyEmpty(opps, price)
   end
-  if arrived == "planning" then arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
+  if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end -- opens the window
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
@@ -215,8 +110,8 @@ local function make(job)
   if ns.char.plan == plan then ns.char.learn = learn end
 end
 function C.MakePlan()
-  waiting = C.Scanning()
-  local job = not waiting and not ns.Sources.UnreadProfession() and { tries = TRIES } or nil
+  C.waiting = C.Scanning() -- a request during a scan follows it automatically
+  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES } or nil
   making = job
   ns.Sliced(function() if job then make(job) end end, function(ok, why)
     if making == job then making = nil end
@@ -226,23 +121,9 @@ function C.MakePlan()
   ns.Refresh()
 end
 
--- Both kinds of scan, whoever started it. Before the next one, which must find the scan done.
-local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
-Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
-  local before = progress
-  if ns.at.ah and (event == summary.ScanComplete or event == full.ScanComplete) then ns.Sources.Scanned() end
-  progress = event ~= summary.ScanComplete and event ~= full.ScanComplete and math.floor((part or 0) * 100) or nil
-  if before and progress then
-    if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
-  else ns.Refresh() end
-end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
-Auctionator.API.v1.RegisterForDBUpdate("NextGold", C.Fresh)
-ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
-ns.On("AUCTION_HOUSE_CLOSED", function() waiting, progress, arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
-
 -- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
 function C.Reset()
-  waiting, making = nil, nil
+  C.waiting, making = nil, nil
   ns.char.plan, ns.char.learn = { lines = unposted(), spend = 0, profit = 0 }, nil
   ns.Auction.Reset()
   ns.Refresh()
@@ -250,7 +131,7 @@ end
 
 -- Asks first when paid materials would be left without their plan.
 function C.AskReset()
-  if not inUse() then return C.Reset() end
+  if not C.InUse() then return C.Reset() end
   StaticPopup_ShowGenericConfirmation("You already paid for materials of this plan. Drop it?", C.Reset)
 end
 

@@ -1,0 +1,89 @@
+-- The lists the window shows for the current plan.
+local _, ns = ...
+local C = ns.Core
+
+-- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.
+function C.Setup()
+  local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
+  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0) then return end
+  todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned }
+  return todo
+end
+
+-- What the player never wants, as far as this character knows it.
+local function refused()
+  local out = {}
+  for key in pairs(ns.db.never) do
+    local id = tonumber(key:sub(2))
+    if key == ns.RecipeKey(id) then
+      local recipe = ns.char.recipes[id] or ns.char.lessons[id]
+      id = recipe and recipe.output
+    end
+    if id then out[#out + 1] = { id = id, qty = 1, never = key } end
+  end
+  table.sort(out, function(a, b) return a.never < b.never end)
+  return out
+end
+
+-- How many products of the plan are done, and of how many. Not parts, nor what a check took off before any was made.
+function C.Progress()
+  local done, all = 0, 0
+  for _, l in ipairs(ns.Lines()) do
+    if not l.part and (l.runs > 0 or l.toPost > 0) then
+      all = all + 1
+      if l.left == 0 and l.toPost == 0 then done = done + 1 end
+    end
+  end
+  return done, all
+end
+
+-- The steps that have something in them, one for each place to buy. qty is what is left to do, done what is behind us.
+-- Items to buy also tell what is already in the bags and in the mail.
+function C.Phases()
+  local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
+  local function add(from, item, unit)
+    table.insert(buy[from], item)
+    cost[from] = cost[from] + item.qty * unit
+  end
+  local shown = ns.Sources.OpenProfession()
+  for _, s in ipairs(ns.Shortages()) do
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, tool = s.tool,
+      limit = not s.tool and math.floor(s.limit) or nil,
+      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
+  end
+  for _, l in ipairs(ns.Lines()) do
+    if l.kind == "vendor" and l.left > 0 then
+      add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
+    elseif l.left > 0 then
+      seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
+      -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
+      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
+        done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
+        spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
+    end
+    if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
+  end
+  -- Recipes worth learning that the player neither knows nor refused, grouped by the skill they need.
+  local lessons = { [false] = {}, [true] = {} }
+  for _, l in ipairs(ns.char.learn or {}) do
+    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, qty = 1, learn = l })
+    end
+  end
+  local phases = {}
+  for _, p in ipairs({
+    { key = "vendor", label = "Buy from vendor", items = buy.vendor },
+    { key = "ah", label = "Buy from Auction House", items = buy.ah },
+    { key = "collect", label = "Collect", items = ns.ToCollect() },
+    { key = "craft", label = "Craft", items = craft, seconds = seconds },
+    { key = "post", label = "Post", items = post },
+    { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
+    { key = "learn", label = "Worth learning", items = lessons[false] },
+    { key = "level", label = "Worth more skill", items = lessons[true] },
+    { key = "never", label = "Never suggested", items = refused() },
+  }) do
+    if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end
+    if #p.items > 0 then phases[#phases + 1] = p end
+  end
+  return phases
+end
