@@ -313,11 +313,11 @@ local function needs(lines)
   for _, l in ipairs(lines) do
     if l.kind == "craft" and l.left > 0 then
       for _, i in ipairs(l.inputs) do
-        if not need[i.id] then
-          need[i.id] = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
-          order[#order + 1] = need[i.id]
-        end
         local n = need[i.id]
+        if not n then
+          n = { id = i.id, qty = 0, unit = i.unit, source = i.source, made = i.made }
+          need[i.id], order[#order + 1] = n, n
+        end
         n.qty = n.qty + i.qty * l.left
         -- A line that only uses what we own can plan to make it, while another buys: what is short is then bought.
         if n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, nil end
@@ -343,15 +343,13 @@ end
 -- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
 function P.Shortages(lines, have)
   local need, order = needs(lines)
-  for _, l in ipairs(lines) do
-    local n = l.part and need[l.output]
-    if n then n.qty = n.qty - l.left * l.yield end
-  end
   -- When all materials get dearer, every product still earns as much as one with the least return we plan
   -- does at SLIPPAGE. From the end: a part comes before what needs it.
   local out, by = {}, {}
-  for n = #lines, 1, -1 do
-    local l = lines[n]
+  for index = #lines, 1, -1 do
+    local l = lines[index]
+    local n = l.part and need[l.output]
+    if n then n.qty = n.qty - l.left * l.yield end
     local f = l.part and by[l.output] or l.price and l.price * (1 - P.AH_CUT) / l.unitCost * P.SLIPPAGE / (1 + P.MIN_RETURN) or 0
     f = max(P.SLIPPAGE, min(P.MAX_SLIPPAGE, f))
     if l.kind == "craft" and l.left > 0 then
