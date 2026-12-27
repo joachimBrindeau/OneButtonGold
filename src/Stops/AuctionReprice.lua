@@ -35,6 +35,7 @@ function A.ForgetOwned()
   end
   A.owned, A.expired, checked = nil, {}, {}
 end
+ns.On("PLAYER_LOGOUT", A.ForgetOwned) -- a /reload closes the Auction House without telling. This comes just before saving
 
 local function expired(auctionID)
   if not (ns.at.ah and auctionID) then return end

@@ -23,6 +23,8 @@ do
   end
   do -- the product fell in price: nothing is bought
     start() G.market[3] = { { 340, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(logged("changed", "Sells too low"), true, "logged") eq(G.started, 0, "started")
+    eq(G.ns.Sources.live[3].price, 340, "the next plan knows the price we saw")
+    start() G.market[3] = { { 300, 500 } } answer(3) text() eq(G.ns.Sources.live[3].price, 300, "also when it is below our cost")
   end
   do -- just enough profit is kept, one copper less is not
     -- 320 * 1.1 / 0.95 = 370.5

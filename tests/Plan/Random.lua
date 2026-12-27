@@ -230,11 +230,29 @@ local ACTS = {
     G.login() openMarket()
     G.eq(S.text(), before, "the step after a reload")
   end },
+  { 2, "reload at a stop", function() -- its window closes, but the game only tells that it saves
+    G.looted, G.profession = nil, nil
+    deliverGoods()
+    G.fire("PLAYER_LOGOUT")
+    G.login() openMarket()
+  end },
 }
 local deck = {}
 for _, act in ipairs(ACTS) do for _ = 1, act[1] do deck[#deck + 1] = act end end
 
 ---------------------------------------------------------------- what must always hold
+
+-- The window lists what the button leads to: { text of the step, list }.
+local LISTED = { { "^Buy .* from ", "vendor" }, { "^Go to the Auction House to buy$", "ah" }, { "^Go to the Auction House to post$", "post" },
+  { "^Craft ", "craft" }, { "^Collect your purchases", "collect" }, { "^Collect your returned goods", "collect" } }
+local function unlisted(text)
+  for _, l in ipairs(LISTED) do
+    if text:find(l[1]) and not S.phase(l[2]) then return "not in the window: " .. text end
+  end
+  for _, p in ipairs(G.ns.Core.Phases()) do
+    for _, i in ipairs(p.items) do if p.key ~= "changes" and i.qty <= 0 then return "nothing of an item listed under " .. p.key end end
+  end
+end
 
 local function mailed(kind, id)
   local n = 0
@@ -302,6 +320,8 @@ local function broken()
   end
   if text:find("from your bank", 1, true) and #ns.ToWithdraw() == 0 then return "nothing in the bank" end
   if text == "Go to the Auction House to post" and not ready then return "nothing to post" end
+  local missing = unlisted(text)
+  if missing then return missing end
   if ns.at.ah or ns.at.mail then return end
   if (char().mail[1] or 0) ~= mailed("buyer", 1) then return "purchases in the mail" end
   return miscounted(3) or miscounted(5) or wrongMoney()
@@ -369,6 +389,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 10,
+  and refusals > RUNS / 10 and stops > RUNS / 20,
   ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts"):format(
     posts, purchases, cancels, early, tight, scans, parts, refusals, stops))

@@ -20,6 +20,12 @@ do
   has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
   G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
+  do -- two recipes with the same tool
+    local twin = {} for k, v in pairs(line()) do twin[k] = v end
+    table.insert(C.Lines(), twin)
+    local tools = 0 for _, s in ipairs(G.ns.Shortages()) do if s.tool then tools = tools + 1 end end
+    eq(tools, 1, "one tool for both") table.remove(C.Lines())
+  end
   G.fire("MERCHANT_SHOW") eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
   eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
   start(true) G.goods = { { id = 9, price = 900000, stock = -1 }, { id = 2, price = 50, stock = -1 } } G.bag[1], G.bag[2] = 200, 100 G.fire("MERCHANT_SHOW") has(text(), "Make a plan") eq(G.bag[9] or 0, 0, "not for more than the plan earns") eq(line().left, 0, "nor is its craft kept")

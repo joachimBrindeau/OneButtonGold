@@ -85,6 +85,7 @@ do
   mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
   earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 5)) earned(1100, "still on show after its time: the same sale") eq(units(), 4, "not sold twice")
+  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 3000, 8)) earned(2200, "another auction just like it, soon after") eq(units(), 8, "both sold")
   -- Money still to come: running auctions, then sales, then the mailbox, each once.
   do
     local function coming(mailbox, listed, what) local m, a = G.ns.Mail.Coming() eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") end

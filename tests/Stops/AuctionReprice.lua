@@ -104,6 +104,8 @@ do -- every cancel of our goods counts, whoever asked for it
     G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "the late cancel counts once")
   end
 end
+undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
+eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
 local button = OneButtonGoldFrame.go
 button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
