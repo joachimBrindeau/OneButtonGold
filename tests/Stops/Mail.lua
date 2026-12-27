@@ -54,6 +54,15 @@ do -- collected by hand right after buying, one mail after the other
   OneButtonGoldCharDB.mail[1] = 30 eq(update(), nil, "forgotten although another purchase waits") eq(OneButtonGoldCharDB.mail[4], 7, "that one stays")
 end
 
+do -- A new letter pushes the oldest purchase past Blizzard's 100-mail inbox cap.
+  purchase() G.slots = 0
+  for i = 2, 100 do G.inbox[i] = { kind = "letter", id = 4, n = 1 } end
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") awaited(200, "purchase is visible")
+  G.inbox[1], G.hidden = { kind = "letter", id = 4, n = 1 }, 1
+  G.fire("MAIL_INBOX_UPDATE") awaited(200, "purchase hidden by new mail was not collected")
+  G.fire("MAIL_CLOSED") awaited(200, "still awaited after leaving the overflowed inbox")
+end
+
 do -- no mail icon: no trip to an empty mailbox
   local function waits(n, what) text() eq(OneButtonGoldCharDB.mail[1], n, what) end
   purchase() G.fire("AUCTION_HOUSE_CLOSED") G.icon = false waits(200, "just bought")

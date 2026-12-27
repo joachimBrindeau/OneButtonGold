@@ -85,7 +85,9 @@ function M.Track(collected)
   if only then return end
   -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
   local awaited = ns.char.mail
-  for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+  if taken then
+    for id, n in pairs(seen) do ns.Await(id, math.min(0, (purchases[id] or 0) - n)) end
+  end
   for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
   seen = purchases
   ns.char.inbox = not (unread or hidden) and purchases -- false: we did not see all of it
