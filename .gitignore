@@ -1,0 +1,5 @@
+.DS_Store
+.release/
+!.vscode/
+.vscode/*
+!.vscode/extensions.json

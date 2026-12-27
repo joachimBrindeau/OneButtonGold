@@ -1,0 +1,7 @@
+package-as: NextGold
+
+ignore:
+  - README.md
+  - docs
+  - lefthook.yml
+  - tests

@@ -1,0 +1,28 @@
+# Next Gold
+
+World of Warcraft: Forever addon. One plan and one button: buy, craft and post in batches.
+
+Requires [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Uses QuestieDB and TomTom when installed.
+Open it in game with `/gold`.
+
+## Development
+
+```sh
+brew install luajit luacheck lefthook
+lefthook install
+ln -s "$PWD" "/Applications/World of Warcraft/_forever_/Interface/AddOns/NextGold"
+```
+
+- `luajit tests/run.lua` runs the tests against a simulated game, `luacheck .` lints. Both run before each commit and in CI.
+- `/reload` in game loads your changes. Restart the game after adding a file. BugSack and BugGrabber show the errors.
+- A new game function must be added to `.luacheckrc`.
+- Module contract: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Release
+
+```sh
+git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0
+```
+
+This tests, packages and publishes a GitHub release. For CurseForge and Wago, add `X-Curse-Project-ID` and `X-Wago-ID` to
+`NextGold.toc`, and the secrets `CF_API_TOKEN` and `WAGO_API_TOKEN` to the repository.

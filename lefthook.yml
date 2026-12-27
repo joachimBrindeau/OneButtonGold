@@ -1,0 +1,7 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: lint
+      run: luacheck -q .
+    - name: test
+      run: luajit tests/run.lua

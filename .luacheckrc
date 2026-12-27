@@ -1,0 +1,37 @@
+std = "lua51"
+max_line_length = false
+exclude_files = { ".release" }
+
+-- Globals the addon sets or changes.
+globals = {
+  "BINDING_NAME_NEXTGOLD_NEXT", "BINDING_NAME_NEXTGOLD_TOGGLE", "NextGoldCharDB", "NextGoldDB",
+  "NextGold_Next", "NextGold_Toggle", "SLASH_NEXTGOLD1", "SLASH_NEXTGOLD2", "SlashCmdList",
+  "StaticPopupDialogs",
+}
+
+-- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
+read_globals = {
+  "ATTACHMENTS_MAX_RECEIVE", "AUCTIONATOR_SAVEDVARS", "AUCTION_EXPIRED_MAIL_SUBJECT",
+  "AUCTION_REMOVED_MAIL_SUBJECT", "AuctionHouseFrame", "Auctionator", "AutoLootMailItem",
+  "ButtonFrameTemplate_HidePortrait", "BuyMerchantItem", "CANCEL", "C_AuctionHouse", "C_Container", "C_Item",
+  "C_Mail", "C_Map", "C_MerchantFrame", "C_Spell", "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo",
+  "C_TradeSkillUI", "ClearOverrideBindings", "ColorManager", "CreateDataProvider", "CreateFrame",
+  "CreateScrollBoxListLinearView", "CreateVector2D", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT",
+  "ERR_NOT_ENOUGH_MONEY", "Enum", "FlashClientIcon", "GameFontDisable", "GameFontHighlight",
+  "GameFontHighlightSmall", "GameFontNormal", "GameFontNormalSmall", "GameTooltip",
+  "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
+  "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GetBindingKey",
+  "GetBindingText", "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems",
+  "GetLibQuestieDB", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney",
+  "GetMoneyString", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "HandleModifiedItemClick",
+  "HasNewMail", "InCombatLockdown", "IsModifiedClick", "ItemLocation", "MailFrame", "MenuUtil",
+  "MerchantFrame", "MoneyInputFrame_GetCopper", "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper",
+  "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "ProfessionsFrame",
+  "QuestieLoader", "RED_FONT_COLOR", "SOUNDKIT", "ScrollBoxConstants", "ScrollUtil", "SecondsToTime",
+  "SetOverrideBindingClick", "StaticPopup_Show", "TomTom", "UIParent", "UISpecialFrames", "UiMapPoint",
+  "UnitCastingInfo", "UnitFactionGroup", "UnitName", "UnitPosition", "bit", "hooksecurefunc", "time",
+  "tinsert",
+}
+
+-- The tests replace the game's globals and reuse short names.
+files["tests"] = { ignore = { "1", "212", "421", "431" } }

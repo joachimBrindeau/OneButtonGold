@@ -1213,7 +1213,7 @@ for _, first in ipairs({ "cast", "bags" }) do
 end
 -- Scanning again from the window, with Auctionator's own scan.
 do
-  C = G.start(true) 
+  C = G.start(true)
   eq(C.CanScan(), false, "Auctionator is not ready") C.Scan() local scan = G.scanner()
   C.Scan() eq(scan.runs, 0, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "", "only the button tells") eq(NextGoldFrame.rescan.shown, false, "nothing to click")
@@ -1449,7 +1449,7 @@ do
   two() C.Run() G.fire("MERCHANT_CLOSED") local plan, lines = NextGoldCharDB.plan, #C.Lines()
   G.clock = G.clock + 10 AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
   s, p = total() eq(NextGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
-  local before = p G.scan["5"] = 400 C.Fresh() s, p = total() eq(p, before, "once per scan")
+  local before = p G.scan["5"] = 400 C.Fresh() p = select(2, total()) eq(p, before, "once per scan")
 end
 -- A price that does not come back holds nothing: the last scan counts, then the usual price.
 do
