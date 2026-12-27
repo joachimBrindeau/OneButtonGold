@@ -98,12 +98,11 @@ do -- materials we own count at what selling them would bring
   p = withPaid({ more }, nil, same, { [1] = 1, [6] = 1 }, { [6] = 150 })
   eq(p.spend, 100, "once both copies are covered, only the shortage costs more gold")
 
-  local _, reasons = withPaid({ product }, nil, { [1] = sale(100), [3] = sale(150) }, { [1] = 2 }, { [1] = 180 })
   -- Goods of the product we already have: the price check before buying counts their cost, so a plan must too.
   local again = recipe(3, { 1, 1 })
   local function having(cost) return withPaid({ again }, nil, { [1] = sale(100), [3] = sale(125) }, {}, { [3] = cost }).lines end
   eq(having(105)[1].unitCost, 105, "new ones count at what the dearest cost") eq(#having(115), 0, "none when the price does not cover that")
-
+  local _, reasons = withPaid({ product }, nil, { [1] = sale(100), [3] = sale(150) }, { [1] = 2 }, { [1] = 180 })
   eq(reasons[1], "Waits for a better price", "paid materials are left to wait, with their reason")
   _, reasons = withPaid({ product }, nil, { [1] = sale(110), [3] = sale(150) }, { [1] = 2 }, {})
   eq(reasons[1], "Selling it brings more", "unpaid materials retain their selling reason")

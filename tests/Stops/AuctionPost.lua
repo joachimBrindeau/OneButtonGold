@@ -121,7 +121,8 @@ bought() line().unitCost, G.market[5] = 2000, {} arrive(5) text() -- the usual p
 eq(line().held ~= nil, true, "held") eq(#G.posted, 0, "never below cost")
 
 bought() G.locked[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for locked goods")
-C = bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") C.Run() eq(line().toPost, 60, "the rest is still to post")
+C = bought() G.available = 40 arrive(5) has(text(), "Post 40 of 100 Item5") local asked = #G.searches C.Run() eq(line().toPost, 60, "the rest is still to post")
+has(text(), "Post 40 of 60 Item5") eq(#G.searches, asked, "at the price we just looked up")
 G.add(5, -1) -- the player destroys one of the remaining goods, not another auction
 eq(OneButtonGoldCharDB.listed[5], 40, "a later bag loss is not a new auction")
 C = bought() G.available = 0 arrive(5) eq(C.NextStep().run, nil, "nothing can be posted")
