@@ -7,25 +7,36 @@ local TRIES = 3 -- how often one search may get lost
 local LOADING = 3 -- seconds that item levels get to load
 -- The scan in progress. ids: all items to ask for. from: where the current search starts in ids. batch: its items. rows: its answer so far.
 -- sent: when we last asked. more: the rest of the answer is still to ask. lost, empty: how often this search got no answer, or an empty one.
--- other: someone else searched meanwhile. since: the last answer. began: when it started. found: how many items are on sale.
+-- other: someone else searched meanwhile. since: the last answer. began: when it started, or went on after a break.
+-- note: what is kept of it in ns.char.scan, also when it is cut off: { at, items, found, lost, took, ended, done }.
+-- at: when it started. took: seconds of work, without breaks. ended: "done", "closed", "busy" or "lost", nil when the game was reloaded.
+-- done: the items read so far, so that the next scan goes on from there. Nil once all are read.
 local scan
 local asking -- true while we search ourselves
 
 function C.Scanning() return ns.at.ah and scan ~= nil end
 
+-- ended: why no more is asked. Nil while it goes on.
+local function note(ended)
+  local n = scan.note
+  n.took, scan.began, n.ended = n.took + time() - scan.began, time(), ended
+end
+
 local function stop()
-  local items = #scan.ids
-  ns.Say(("Read the prices of %d items in %d seconds. %d are on sale."):format(items, time() - scan.began, scan.found))
-  scan = nil
-  ns.Sources.Scanned(items)
+  note("done")
+  local n = scan.note
+  ns.Say(("Read the prices of %d items in %d seconds. %d are on sale."):format(n.items, n.took, n.found))
+  scan, n.done = nil, nil
+  ns.Sources.Scanned(n.items)
   ns.Sources.Prune()
   C.Recheck()
   C.Fresh()
 end
 
-local function fail()
+local function fail(why)
+  note(why)
   scan, C.waiting, C.arrived = nil, nil, nil
-  ns.Say("The Auction House does not answer, so I could not read all prices. Try again in a moment.")
+  ns.Say("The Auction House does not answer, so I could not read all prices. The next scan goes on from here. Try again in a moment.")
   ns.Refresh()
 end
 
@@ -33,13 +44,13 @@ end
 function C.ScanOn()
   if not C.Scanning() or scan.sent and time() - scan.sent < ns.ANSWER then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
-    if time() - scan.since >= ns.ANSWER * TRIES then fail() end
+    if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end
     return
   end
   if scan.sent then -- lost: search again from the start of this batch
-    if not scan.other then scan.lost = scan.lost + 1 end
+    if not scan.other then scan.lost, scan.note.lost = scan.lost + 1, scan.note.lost + 1 end
     scan.sent, scan.more, scan.other = nil, nil, nil
-    if scan.lost >= TRIES then return fail() end
+    if scan.lost >= TRIES then return fail("lost") end
   end
   if scan.more then
     scan.sent = time()
@@ -69,8 +80,10 @@ local function keep()
   end
   for id, f in pairs(found) do
     ns.Sources.Seen(id, f.price, f.listed)
-    scan.found = scan.found + 1
+    scan.note.found = scan.note.found + 1
   end
+  for id in pairs(scan.batch) do scan.note.done[id] = true end
+  note()
 end
 
 -- added: the next part of an answer. Without it, a new answer.
@@ -97,7 +110,12 @@ end
 
 function C.Scan()
   if ns.at.ah and not scan then
-    scan = { ids = ns.Sources.Wanted(), began = time(), since = time(), found = 0, from = 1, lost = 0, empty = 0 }
+    local n, ids, wanted = ns.char.scan, {}, ns.Sources.Wanted()
+    if not (n and n.done and time() - n.at < ns.Sources.NEW) then n = { at = time(), found = 0, lost = 0, took = 0, done = {} } end
+    for _, id in ipairs(wanted) do if not n.done[id] then ids[#ids + 1] = id end end
+    ns.char.scan, n.items = n, #wanted
+    scan = { ids = ids, note = n, began = time(), since = time(), from = 1, lost = 0, empty = 0 }
+    note()
     if #scan.ids == 0 then return stop() end
     C.ScanOn()
   end
@@ -107,7 +125,8 @@ end
 -- Meanwhile we look up nothing else: the game answers one search at a time.
 function C.ScanStep()
   local done, all = C.Progress()
-  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (scan.from - 1) / #scan.ids), nil,
+  local items = scan.note.items
+  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (items - #scan.ids + scan.from - 1) / items), nil,
     C.waiting and "Your plan follows by itself"
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Only what you can make, buy or resell")
 end
@@ -208,4 +227,8 @@ ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", C.ScanOn)
 -- Refused: asked again on the next look.
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED AUCTION_HOUSE_BROWSE_FAILURE", function() if scan and scan.sent then scan.sent = 0 end end)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.
-ns.On("AUCTION_HOUSE_CLOSED", function() C.waiting, scan, C.arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
+ns.On("AUCTION_HOUSE_CLOSED", function() -- this ends a scan
+  if scan then note("closed") end
+  C.waiting, scan, C.arrived = nil, nil, nil
+  ns.Refresh()
+end)
