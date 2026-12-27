@@ -11,6 +11,17 @@ function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 function ns.Line(id)
   for n, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l, n end end
 end
+-- The line that sells what was bought or made for this one. A new plan may have replaced it meanwhile, or dropped it:
+-- then a new line, as the old one may wait among the skipped goods.
+function ns.LineFor(old, unit)
+  local l = ns.Line(old.output)
+  if not l then
+    l = ns.Planner.NewLine(old, old.inputs, unit, old)
+    ns.Planner.Retire(l, 0)
+    table.insert(ns.Lines(), l)
+  end
+  return l
+end
 ns.LOSS = "Would lose %s each"
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end

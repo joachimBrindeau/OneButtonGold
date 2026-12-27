@@ -42,16 +42,7 @@ local function buy(slot, id, want, unit, resale, red)
     ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net
-    if resale then
-      -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
-      local line = ns.Line(id)
-      if not line then
-        line = resale
-        ns.Planner.Retire(line, 0)
-        table.insert(ns.Lines(), line)
-      end
-      ns.Planner.Bought(line, net, unit)
-    end
+    if resale then ns.Planner.Bought(ns.LineFor(resale, unit), net, unit) end
     net = 0
     if stack.due > 0 or buying ~= stack then return end
     buying = nil

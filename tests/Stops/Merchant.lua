@@ -164,3 +164,12 @@ do
   G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") text()
   eq(line().left, 0, "a material too")
 end
+
+do -- skipped while the next stack is on its way: the goods we already have are not forgotten
+  local C = S.flip() G.slow = true
+  C.Run() G.add(5, 20) G.add(5, 20) G.eq(S.line().toPost, 40, "two stacks")
+  C.Skip(S.line()) G.add(5, 20)
+  G.eq(S.line().toPost, 20, "the stack that came after") G.eq(OneButtonGoldCharDB.plan.skipped[1].toPost, 40, "the skipped goods stay")
+  C.MakePlan() G.eq(S.line().toPost, 60, "the next plan posts all")
+  G.slow = false
+end

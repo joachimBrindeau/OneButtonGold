@@ -92,6 +92,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
+- `ns.LineFor(old, unit)`: the line for goods bought or made for `old`. Adds a new one when the plan no longer has any.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold.
 - `ns.RecipeKey(id)`: how a recipe is named in plans and in `ns.db.never`.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
