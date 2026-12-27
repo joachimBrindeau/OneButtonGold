@@ -8,18 +8,22 @@ local going -- the plan the player clicked to buy for: the next stacks follow by
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
 local function eachItem(fn)
+  local loaded = true
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if id and info and not info.hasExtendedCost and info.price > 0 then
+    if not id or not info then
+      loaded = false
+    elseif not info.hasExtendedCost and info.price > 0 then
       local stock = info.numAvailable
       fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil, info.isPurchasable == false)
     end
   end
+  return loaded
 end
 
 local function scan()
   local who = UnitName("npc")
-  eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
+  return eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
 end
 
 -- resale: the line these goods are for, nil for materials.
@@ -111,18 +115,11 @@ function M.Step()
   return best
 end
 
-local function loaded()
-  for i = 1, GetMerchantNumItems() do
-    if not (GetMerchantItemID(i) and C_MerchantFrame.GetItemInfo(i)) then return false end
-  end
-  return true
-end
-
 -- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
 -- What is left after that, such as when the bags were full, takes a click.
 local arrived -- that plan, until then
-local function buyOnArrival()
-  if not arrived or not loaded() then return end
+local function buyOnArrival(loaded)
+  if not arrived or not loaded then return end
   local same = arrived == ns.char.plan
   arrived = nil
   local step = same and ns.Core.NextStep()
@@ -130,15 +127,14 @@ local function buyOnArrival()
 end
 
 ns.On("MERCHANT_SHOW", function()
-  scan()
+  local loaded = scan()
   arrived = ns.char.plan
   ns.Opened("merchant", MerchantFrame)
-  buyOnArrival()
+  buyOnArrival(loaded)
 end)
 ns.On("MERCHANT_UPDATE", function()
   if not ns.at.merchant then return end
-  scan()
-  buyOnArrival()
+  buyOnArrival(scan())
   ns.Refresh()
 end)
 local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
