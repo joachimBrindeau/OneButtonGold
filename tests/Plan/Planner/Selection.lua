@@ -11,6 +11,7 @@ eq(P.Target(5000, 0, 5, math.huge), 50, "expired goods lower it")
 eq(P.Target(5000, 5000, 0, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50, math.huge), 70, "expired goods count against sales")
 eq(P.Target(63, 10, 40, math.huge), 1, "mostly expired") eq(P.Target(63, 2.6, 0, math.huge), 5, "whole numbers")
 local low, median = P.History({ 500, 100, 900, 200, 300 })
+local low4, median4 = P.History({ 400, 100, 300, 200 }) eq(low4, 100, "the low end of four days") eq(median4, 200, "the lower one in the middle")
 eq(low, 200, "low end") eq(median, 300, "median")
 
 do -- what a check found within our limit is all that a new plan buys: the rest of the gold goes elsewhere
