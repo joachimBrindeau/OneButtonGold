@@ -83,12 +83,9 @@ end
 
 local function professionRanks(...)
   local ranks = {}
-  for i = 1, select("#", ...) do
-    local index = select(i, ...) -- nil for an empty slot
-    if index then
-      local prof, _, rank = GetProfessionInfo(index)
-      ranks[prof] = rank
-    end
+  for _, index in pairs({ ... }) do -- not ipairs: an empty slot is nil
+    local prof, _, rank = GetProfessionInfo(index)
+    ranks[prof] = rank
   end
   return ranks
 end
