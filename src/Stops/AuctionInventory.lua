@@ -29,7 +29,8 @@ function A.CountListed()
         listed[id], owned[#owned + 1] = (listed[id] or 0) + a.quantity, a
       else sold[#sold + 1] = a end
     end
-    ns.char.listed, A.owned = listed, owned
+    ns.char.listed = listed
+    A.Owned(owned)
     if not ns.Mail.CountSold(sold) then recount = "read" end
   end
 end

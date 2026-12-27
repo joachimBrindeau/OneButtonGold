@@ -77,6 +77,24 @@ do -- every cancel of our goods counts, whoever asked for it
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
   undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR") G.fire("AUCTION_HOUSE_CLOSED")
   eq(returning(5), nil, "refused: still on sale") eq(OneButtonGoldCharDB.listed[5], 100, "still counted there")
+  -- Two auctions of the same goods, and one is cancelled.
+  local function pair()
+    undercut({ { 1000, 50 } }, function()
+      G.owned = { { 5, 100, total = 1000, auction = 70 }, { 5, 100, total = 1000, auction = 72 } }
+      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 200, cost = 10000 }
+    end)
+    eq(OneButtonGoldCharDB.listed[5], 200, "both on sale")
+    C_AuctionHouse.CancelAuction(70)
+  end
+  pair() table.remove(G.owned, 1) G.ns.Auction.Recount() G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  eq(OneButtonGoldCharDB.listed[5], 100, "counted again before the answer")
+  G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.listed[5], 100, "the other one is still on sale") eq(returning(5), 100, "one comes back")
+  pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
+  G.ns.Mail.Paid({ kind = "seller", item = "Item5", count = 100, unit = 1000, cash = 95000, deposit = 0 })
+  eq(OneButtonGoldCharDB.listed[5], nil, "the other one sold: none left on sale")
+  pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
+  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  eq(OneButtonGoldCharDB.listed[5], 100, "collected: the other one is still on sale") eq(returning(5), nil, "none left in the mail")
 end
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
 local button = OneButtonGoldFrame.go

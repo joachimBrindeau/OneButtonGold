@@ -3,7 +3,7 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
-local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent }
+local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
 local function waiting(c) return time() - c.sent < ns.ANSWER end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
@@ -12,7 +12,14 @@ local function cancelled(auctionID)
   if not c then return end
   cancelling[auctionID] = nil
   ns.Count("returning", c.id, c.qty)
-  ns.Count("listed", c.id, -c.qty) -- now, or they count twice until our auctions are read again
+  if not c.gone then ns.Count("listed", c.id, -c.qty) end -- now, or they count twice until our auctions are read again
+end
+
+-- Our auctions were counted again. gone: the count no longer has this one, so the answer must not lower it again.
+function A.Owned(owned)
+  A.owned = owned
+  for _, c in pairs(cancelling) do c.gone = true end
+  for _, a in ipairs(owned) do if cancelling[a.auctionID] then cancelling[a.auctionID].gone = nil end end
 end
 
 -- The answer can be lost when the Auction House closes: take it as a yes. The mailbox corrects it.

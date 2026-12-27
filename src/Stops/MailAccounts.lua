@@ -19,14 +19,15 @@ function M.Posted(id, qty, unitCost, gain)
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
--- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold.
+-- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold, less the
+-- cancelled ones in the mail.
 local function settle(name, qty)
   local p = ns.char.posted[name]
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
-  if p.id then ns.CountAtMost("listed", p.id, p.qty - n) end
+  if p.id then ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - (ns.char.returning[p.id] or 0))) end
   return n, cost, p.id
 end
 
@@ -91,6 +92,7 @@ function M.Paid(m)
 end
 
 function M.Returned(m, count)
+  if m.kind == "cancelled" then ns.Count("returning", m.id, -count) end -- in the bags now
   local n, cost = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
   if n > 0 then
@@ -98,8 +100,7 @@ function M.Returned(m, count)
     tally(m.id, 0, m.kind == "expired" and n or 0, lost)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
-  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) -- a cancel says nothing about demand
-  else ns.Count("returning", m.id, -count) end -- in the bags now
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   local unit = n > 0 and cost / n
   local l = ns.Line(m.id)
   if l then
