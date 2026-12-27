@@ -78,7 +78,7 @@ A module may read another module's table only inside functions, never while load
 - The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 
 ## Step modules
-Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is the line above the button: what happens and why.
+Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button: what happens and why. What the player must know belongs in `text`.
 - `ns.ToCollect()`: the purchases in the mail that the plan needs, `{ id, qty }` each. Others are the player's own. `ns.ToWithdraw()`: the same for the bank.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Vendors.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Any other name is a place to craft at, such as "Anvil", found among the objects of QuestieDB. Tools are found by name the same way. Both also from the places the player has been to (`ns.Learn`), so it works without them. `ns.TakeNearest(list, from)` puts the nearest vendor first, for the steps and for `Left()`. `C.Guide` in `Guide.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.

@@ -272,15 +272,15 @@ local function offerSpell(step)
   end
 end
 
--- The main button and the line above it. Cheap, for what changes often. Returns the step.
+-- The main button. Cheap, for what changes often. Returns the step.
 function UI.ShowStep()
   if not frame or not frame:IsShown() then return end
   local step = C.NextStep()
   offerSpell(step)
   C.Guide(step)
-  frame.go:SetText(step.text)
   local key = offered == INTERACT and GetBindingKey("NEXTGOLD_NEXT")
-  frame.about:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.about or "")
+  frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
+  frame.why = step.about
   frame.go:SetEnabled(step.run ~= nil)
   return step
 end
@@ -331,7 +331,7 @@ local function createWindow()
   frame = UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 63)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
@@ -368,13 +368,14 @@ local function createHover()
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
 end
 
--- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, or nil.
+-- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, if anything.
 local function explain(button, title, hint, about)
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(title)
-    if about then GameTooltip_AddNormalLine(GameTooltip, about()) end
+    local more = about and about()
+    if more then GameTooltip_AddNormalLine(GameTooltip, more) end
     GameTooltip_AddInstructionLine(GameTooltip, hint())
     GameTooltip:Show()
   end)
@@ -396,9 +397,6 @@ local function iconButton(texture, run, ...)
 end
 
 local function createFooter()
-  frame.about = UI.Text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
-  frame.about:SetPoint("BOTTOMRIGHT", -14, 46)
-  frame.about:SetWordWrap(false)
   frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -52, -34)
   frame.amount:SetNormalAtlas("questlog-icon-setting")
   frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
@@ -431,8 +429,7 @@ local function createFooter()
     if C.NextStep().phase == "craft" then C.Run() end
     ns.Opened("craft", ProfessionsFrame)
   end)
-  explain(frame.go, "Next step", keyHint)
-  explain(cast, "Next step", keyHint)
+  for _, button in ipairs({ frame.go, cast }) do explain(button, "Next step", keyHint, function() return frame.why end) end
 end
 
 -- Once per account: what the addons that are missing would add.

@@ -1543,7 +1543,7 @@ do
   local function reach(guid, event) G.reach = guid G.fire(event or "PLAYER_SOFT_INTERACT_CHANGED") return G.keys.F end
   local function creature(id) return "Creature-0-1-1-1-" .. id .. "-00AB" end
   NextGoldFrame:Show() NextGoldCharDB.mail[1], G.bag[1], G.bank[1], G.bag[2] = 200, 0, 0, 100
-  eq(reach("GameObject-0-1-1-1-2-00AB"), "INTERACTTARGET", "the mailbox") has(NextGoldFrame.about.text, "Press <F> to interact with Place 2")
+  eq(reach("GameObject-0-1-1-1-2-00AB"), "INTERACTTARGET", "the mailbox") eq(NextGoldFrame.go.text, "Press <F> to interact with Place 2", "the button says so")
   eq(reach(creature(2)), nil, "not a creature with the same number") eq(reach("secret"), nil, "nor someone the game hides") eq(reach(nil), nil, "given back when walking away")
   NextGoldCharDB.mail[1], G.bag[1] = nil, 200 G.fire("PLAYER_MONEY") eq(reach(creature(3)), "NextGoldCastButton", "not when the step is a craft")
   G.bag[1] = 0 eq(reach(creature(3)), "INTERACTTARGET", "the auctioneer") eq(reach(creature(4)), nil, "not the banker beside him")
@@ -1552,7 +1552,7 @@ do
   G.bank[1] = 200 eq(reach(creature(4)), "INTERACTTARGET", "the banker") G.fire("BANKFRAME_OPENED") eq(G.keys.F, nil, "not once the bank is open") G.fire("BANKFRAME_CLOSED") eq(G.keys.F, "INTERACTTARGET", "again after it")
   G.bank[1], G.bag[2] = 0, 0 eq(reach(creature(1)), "INTERACTTARGET", "the vendor") local goods = G.goods G.goods = {} G.fire("MERCHANT_SHOW") eq(G.keys.F, nil, "not once his window is open, even when he has nothing for us")
   G.fire("MERCHANT_CLOSED") eq(G.keys.F, "INTERACTTARGET", "again after it") G.goods, G.bank[1], G.bag[2] = goods, 200, 100
-  G.key = nil reach(nil) reach(creature(4)) eq(next(G.keys), nil, "no key set: nothing is bound") eq(NextGoldFrame.about.text, "", "nor said") G.key = "F"
+  G.key = nil reach(nil) reach(creature(4)) eq(next(G.keys), nil, "no key set: nothing is bound") eq(NextGoldFrame.go.text:find("Press"), nil, "nor said") G.key = "F"
   reach(nil) G.bank[1], G.bag[1] = 0, 200
 
   -- TomTom gets the same point. As the real one, it returns the point that is already there.

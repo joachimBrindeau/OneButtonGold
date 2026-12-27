@@ -128,6 +128,13 @@ G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to o
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
 step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(amount.shown, true, "planning again")
 eq(NextGoldFrame.rescan, nil, "nothing about scans to look after")
+-- Why the step is what it is: only in the tooltip of the button, and no empty line without a reason.
+do
+  local function tip() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.go.scripts.OnEnter(NextGoldFrame.go) return GameTooltip.lines end
+  eq(NextGoldFrame.about, nil, "no line above the button") eq(#tip(), 2, "a title and the key")
+  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key")
+  step = normal ns.UI.Refresh()
+end
 -- The row of the current step opens by itself and closes when the step is done. What the player opened stays.
 do
   C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end
