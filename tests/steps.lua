@@ -1621,7 +1621,7 @@ do
 end
 -- The log: what really happened, once, newest first.
 do
-  local function rows() local out = {} for i, r in ipairs(NextGoldLogFrame.list.rows or {}) do out[i] = r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
+  local function rows() local out = {} for i, r in ipairs(NextGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
   local function show() NextGoldLogFrame:Hide() NextGoldFrame:Show() NextGoldFrame.log.scripts.OnClick() return rows() end
   local function count(kind) local n = 0 for _, e in ipairs(NextGoldCharDB.log) do if e.kind == kind then n = n + 1 end end return n end
   C = G.start(true) eq(NextGoldLogFrame.shown, false, "starts closed") eq(#show(), 0, "nothing yet") eq(NextGoldLogFrame.empty.shown, true, "says so")
@@ -1653,14 +1653,14 @@ do
   for i = 2, 7 do -- all lines look the same: a label, its value, and nothing else
     local b = NextGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
   end
-  NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows() has(r[2], "Today | Earned +") has(r[3], "Expired 10 Item5 | -20c") has(r[4], "Sold 70 Item5 | Profit +66500c") has(r[5], "Posted 100 Item5 | 1000c each") has(r[6], "Bought 100 Item5 | -5000c") has(r[7], "New plan for 5000c | Expect +")
+  NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows() has(r[2], "Today | Earned +") has(r[3], "Expired Item5 x10 | <red>-20c") has(r[4], "Sold Item5 x70 | +66500c") has(r[5], "Posted Item5 x100 | 1000c each") has(r[6], "Bought Item5 x100 | -5000c") has(r[7], "New plan Spend 5000c | Expect +")
   local row = NextGoldLogFrame.list.rows[4].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
   -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
   do
     local kept = NextGoldCharDB.log NextGoldCharDB.log = {}
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
     G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() r = rows()
-    eq(#r, 5, "a row each") has(r[3], "Sold Item5 | Received 900c") has(r[4], "Sold 3 Item5 | Profit +1200c") has(r[5], "Sold 2 Item4 | Profit <red>-10c") eq(entry("sold").copper, 900, "the newest last")
+    eq(#r, 5, "a row each") has(r[3], "Sold Item5 | Received 900c") has(r[4], "Sold Item5 x3 | +1200c") has(r[5], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = NextGoldLogFrame.list.rows[3].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
     NextGoldCharDB.log = { a, b, c } C = G.login(true) eq(#NextGoldCharDB.log, 2, "put together") eq(NextGoldCharDB.log[2].qty, 3, "nothing lost") eq(NextGoldCharDB.log[2].profit, 1200, "nor its profit")
     NextGoldCharDB.log = kept show() NextGoldLogFrame.list.rows[1].row.scripts.OnClick(NextGoldLogFrame.list.rows[1].row, "LeftButton") r = rows()
@@ -1674,7 +1674,7 @@ do
   G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
   has(r[8], "Item4 x0 | <red>-30c") eq(r[9], "Earlier sales | +500c")
   click(1)
-  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[2], "Today | ") has(r[3], "Crafted 1 Item5") has(r[4], "Yesterday | Earned +")
+  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[2], "Today | ") has(r[3], "Crafted Item5 x1") has(r[4], "Yesterday | Earned +")
   G.clock = G.clock + 13.5 * 24 * 3600 C = G.login(true) eq(#NextGoldCharDB.log, 1, "older than 14 days is gone") has(show()[10], "/") eq(NextGoldCharDB.totals[5].sold, 70, "but still counted")
 
   -- Purchases at the Auction House, with the price that was confirmed. One that fails says so.

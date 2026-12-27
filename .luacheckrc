@@ -23,7 +23,7 @@ read_globals = {
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GetBindingKey", "GetBindingText",
   "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB",
   "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
-  "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GRAY_FONT_COLOR", "HandleModifiedItemClick",
+  "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",
   "issecretvalue", "ItemLocation", "MailFrame", "MenuUtil", "MerchantFrame", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",

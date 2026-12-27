@@ -3,16 +3,16 @@ local _, ns = ...
 local UI = ns.UI
 
 local frame, log -- the main window, and this one
-local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could not buy", crafted = "Crafted", posted = "Posted",
+local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
-  skipped = "Left out recipes that need" }
+  skipped = "No tool" }
 
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
   if e.kind == "planned" then return "Expect " .. UI.Signed(e.gain, UI.Rounded) end
   if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
-  if e.kind == "sold" then return e.profit and "Profit " .. UI.Signed(e.profit, UI.Rounded) or "Received " .. UI.Rounded(e.copper) end
-  return e.why or e.copper and "-" .. ns.Money(-e.copper)
+  if e.profit then return UI.Signed(e.profit, UI.Rounded) end
+  return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. UI.Rounded(math.abs(e.copper))
 end
 
 local function dayName(at)
@@ -76,11 +76,9 @@ local function logRows(stats)
       day.note = "Earned " .. UI.Signed(earned, UI.Rounded)
     end
     if UI.open[key] then
-      local t = date("*t", e.at)
-      rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e),
-        lead = ("%s  %s %s"):format(GRAY_FONT_COLOR:WrapTextInColorCode(GameTime_GetFormattedTime(t.hour, t.min, true)), HAPPENED[e.kind],
-          e.qty and ("%d "):format(e.qty) or ""),
-        text = e.kind == "planned" and UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name }
+      local name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name
+      rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e), lead = HAPPENED[e.kind], icon = not e.id and UI.NOTE_ICON,
+        text = name .. (e.qty and " x" .. e.qty or "") }
     end
   end
   return rows

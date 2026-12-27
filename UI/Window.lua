@@ -17,6 +17,7 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
 local ROW_HEIGHT = 22
+UI.NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" -- for a row without an item
 UI.WIDTH = 440 -- the smallest
 
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
@@ -25,20 +26,21 @@ function UI.Rounded(copper)
   return ns.Money(math.floor(copper / unit + 0.5) * unit)
 end
 
+-- Money gained is green, money lost is red.
 function UI.Signed(copper, money)
-  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
+  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. money(copper))
 end
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
 
 local function tooltip(row)
   local d = row.data
-  if not d.id then return end
-  local item = d.item
+  local item, e = d.item, d.item and d.item.logged
+  if not (d.id or e) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-  GameTooltip:SetItemByID(d.id)
+  if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip:SetText(d.text) end
+  GameTooltip_AddBlankLineToTooltip(GameTooltip)
   if item.bags then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("In bags", item.bags)
     addValue("In mail", item.mail)
     addValue("To buy", item.qty)
@@ -47,7 +49,6 @@ local function tooltip(row)
   if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
   local l = item.line
   if l then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("Costs you", ns.Money(l.unitCost))
     addValue("Planned at", ns.Money(l.price))
     addValue("Usual price", ns.Money(l.usual))
@@ -61,7 +62,6 @@ local function tooltip(row)
   end
   local learn = item.learn
   if learn then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
     addValue("Adds to this plan", "+" .. ns.Money(learn.gain))
     addValue("Learn from", LESSONS[learn.from])
@@ -69,16 +69,15 @@ local function tooltip(row)
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
-  local e = item.logged
-  if e and e.copper then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    addValue(e.copper < 0 and "Paid" or "Received", ns.Money(math.abs(e.copper)))
-    if e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
+  if e then
+    local at = date("*t", e.at)
+    addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
+    if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
+    if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
     if e.profit then addValue("Profit", UI.Signed(e.profit, ns.Money)) end
   end
   local t = item.total
   if t then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("Sold", t.sold)
     addValue("Came back unsold", t.unsold)
     if t.sold > 0 then addValue("Profit for each sold", UI.Signed(t.profit / t.sold, UI.Rounded)) end
@@ -153,6 +152,8 @@ end
 local function build(row)
   row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   row.note:SetPoint("RIGHT", -6, 0)
+  row.lead = row:CreateFontString(nil, "ARTWORK", "GameFontDisable") -- a column of its own, so that the names line up
+  row.lead:SetPoint("LEFT", 20, 0)
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
   row.bar:SetAtlas("common-button-list-collapseExpand")
@@ -180,9 +181,10 @@ local function fill(row, d)
   local color = d.id and not d.plain and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
-  row:SetText((d.lead or "") .. (icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or (d.id or d.lead or d.plain) and 20 or 4, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or (d.id or d.plain) and 20 or 4, 0)
+  row.lead:SetText(d.lead or "")
   row.note:SetText(d.note or "")
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
@@ -213,7 +215,7 @@ local function listRows(active)
   local rows, phases, plan = {}, C.Phases(), ns.char.plan
   local why = #ns.Lines() == 0 and (C.Planning() and LOADING or plan and plan.why) or #phases == 0 and IDLE or {}
   for i, w in ipairs(why) do
-    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = "Interface\\Icons\\INV_Misc_Note_01" }
+    rows[i] = { text = w[1], note = w[2], active = i == 1, icon = UI.NOTE_ICON }
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0

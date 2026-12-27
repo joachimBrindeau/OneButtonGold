@@ -132,7 +132,7 @@ local function frames()
   G.shift, G.linked = nil, nil
   SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
-  GRAY_FONT_COLOR = NORMAL_FONT_COLOR
+  GRAY_FONT_COLOR, GREEN_FONT_COLOR = NORMAL_FONT_COLOR, NORMAL_FONT_COLOR
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l) t.lines[#t.lines + 1] = l end }
