@@ -1,205 +1,12 @@
 -- One window, one plan, one button. Built only from Blizzard templates.
 local _, ns = ...
 local C = ns.Core
-local UI = {}
-ns.UI = UI
+local UI = ns.UI
 
 local frame, current
-UI.open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
-local hover -- the same for the craft under the mouse: lies over its row
-
-local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
-local LEAVE_OUT = "Click the gear or right-click to leave it out"
-local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
-local LOADING = { { "Loading your items...", "" } }
-local IDLE = { { "Nothing to do yet", "" } }
-local ROW_HEIGHT = 22
-UI.NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" -- for a row without an item
-UI.WIDTH = 440 -- the smallest
-
--- Coppers say nothing in a sum of gold, nor silver in a hundred.
-function UI.Rounded(copper)
-  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
-  return ns.Money(math.floor(copper / unit + 0.5) * unit)
-end
-
--- Money gained is green, money lost is red.
-function UI.Signed(copper, money)
-  return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or GREEN_FONT_COLOR:WrapTextInColorCode("+" .. money(copper))
-end
-
-local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
-
-local function tooltip(row)
-  local d = row.data
-  local item, e = d.item, d.item and d.item.logged
-  if not (d.id or e) then return end
-  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-  if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip:SetText(d.text) end
-  GameTooltip_AddBlankLineToTooltip(GameTooltip)
-  if item.bags then
-    addValue("In bags", item.bags)
-    addValue("In mail", item.mail)
-    addValue("To buy", item.qty)
-    if item.limit then addValue("Pay at most", ns.Money(item.limit)) end
-  end
-  if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
-  local l = item.line
-  if l then
-    addValue("Costs you", ns.Money(l.unitCost))
-    addValue("Planned at", ns.Money(l.price))
-    addValue("Usual price", ns.Money(l.usual))
-    GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
-    GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
-    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
-    GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
-  end
-  if item.craft then
-    GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
-  end
-  local learn = item.learn
-  if learn then
-    addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
-    if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
-    addValue("Adds to each plan", "+" .. ns.Money(learn.gain))
-    local plans = math.ceil(learn.cost / learn.gain)
-    addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
-    addValue("Learn from", LESSONS[learn.from])
-    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time is worth. Joins your plans once learned.")
-    if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
-    if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
-    GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
-  end
-  if e then
-    local at = date("*t", e.at)
-    addValue(d.lead, GameTime_GetFormattedTime(at.hour, at.min, true))
-    if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
-    if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
-    if e.profit then addValue("Profit", UI.Signed(e.profit, ns.Money)) end
-  end
-  local t = item.total
-  if t then
-    addValue("Sold", t.sold)
-    addValue("Came back unsold", t.unsold)
-    if t.sold > 0 then addValue("Profit for each sold", UI.Signed(t.profit / t.sold, UI.Rounded)) end
-    if t.gap then addValue("Sales against the plan", UI.Signed(t.gap, UI.Rounded)) end
-  end
-  if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
-  if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
-  GameTooltip:Show()
-end
-
-local function clicked(row, button)
-  local d = row.data
-  local item = d.item
-  if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
-  if d.phase then
-    UI.open[d.phase] = not UI.open[d.phase]
-    UI.log.drawn = nil -- it may be a section of the log
-    UI.Refresh()
-  elseif item and button == "LeftButton" then
-    if item.shop then ns.Auction.Shop()
-    elseif item.craft then ns.Craft.Find(item.craft)
-    elseif item.learn then C.PinLesson(item.learn)
-    elseif item.never then C.Never(item.never)
-    elseif item.setKey and not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
-  elseif item and button == "RightButton" and (item.line or item.learn) then
-    MenuUtil.CreateContextMenu(row, function(_, menu)
-      menu:CreateTitle(ns.Name(d.id))
-      if item.line then menu:CreateButton("Skip this time", function() C.Skip(item.line) end) end
-      menu:CreateButton("Never suggest", function()
-        if item.line then C.Skip(item.line, true) else C.Never(ns.RecipeKey(item.learn.recipe), true) end
-      end)
-    end)
-  end
-end
-
--- The gear in the empty space at the left opens the menu of a row. The game shows this layer only under the mouse.
-local GEAR_SPACE = 20
-local function addGear(owner)
-  owner.gear = owner:CreateTexture(nil, "HIGHLIGHT")
-  owner.gear:SetAtlas("questlog-icon-setting", true)
-  owner.gear:SetPoint("CENTER", owner, "LEFT", GEAR_SPACE / 2, 0)
-end
-
-local function leaveRow()
-  if InCombatLockdown() or not hover.row then return end
-  hover.row = nil
-  hover:ClearAllPoints()
-  hover:Hide()
-end
-
-local function enterRow(row)
-  tooltip(row)
-  local spell = row.data.item and row.data.item.spell
-  if not spell or InCombatLockdown() then return end
-  hover.row = row
-  hover:SetAttribute("spell", spell)
-  hover:SetAllPoints(row)
-  hover:SetHitRectInsets(row.menu:IsShown() and GEAR_SPACE or 0, 0, 0, 0) -- leaves the gear free
-  hover.gear:SetShown(row.menu:IsShown())
-  hover:Show()
-end
-
--- Holds the label of a button between two edges: the game then cuts it with dots at any size.
--- Without the anchor the game gave it, which would keep it from following the edges.
-local function oneLine(button, justify)
-  local label = button:GetFontString()
-  label:ClearAllPoints()
-  label:SetJustifyH(justify)
-  label:SetWordWrap(false)
-  return label
-end
-
-local function build(row)
-  row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  row.note:SetPoint("RIGHT", -6, 0)
-  row.lead = row:CreateFontString(nil, "ARTWORK", "GameFontDisable") -- a column of its own, so that the names line up
-  row.lead:SetPoint("LEFT", 20, 0)
-  row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
-  row.bar:SetAllPoints()
-  row.bar:SetAtlas("common-button-list-collapseExpand")
-  row.sign = row:CreateTexture(nil, "OVERLAY")
-  row.sign:SetPoint("CENTER", row, "LEFT", 13, 0)
-  oneLine(row, "LEFT"):SetPoint("RIGHT", row.note, "LEFT", -6, 0) -- fill sets the left edge
-  row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
-  row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  row:SetScript("OnClick", clicked)
-  row:SetScript("OnEnter", enterRow)
-  row:SetScript("OnLeave", GameTooltip_Hide)
-  addGear(row)
-  row.menu = CreateFrame("Button", nil, row)
-  row.menu:SetSize(GEAR_SPACE, ROW_HEIGHT)
-  row.menu:SetPoint("LEFT")
-  addGear(row.menu)
-  row.menu:SetScript("OnClick", function() clicked(row, "RightButton") end)
-  row.menu:SetScript("OnEnter", function() tooltip(row) end)
-  row.menu:SetScript("OnLeave", GameTooltip_Hide)
-end
-
--- Rows are recycled while scrolling: build once, fill every time.
-local function fill(row, d)
-  local icon = d.icon or d.id and not d.plain and C_Item.GetItemIconByID(d.id)
-  local color = d.id and not d.plain and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
-  row.data = d
-  row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
-  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
-  if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or (d.id or d.plain) and 20 or 4, 0)
-  row.lead:SetText(d.lead or "")
-  row.note:SetText(d.note or "")
-  row.bar:SetShown(d.phase ~= nil)
-  row.sign:SetShown(d.phase ~= nil)
-  row:EnableMouse(not d.done) -- nothing to open
-  local menu = d.item and (d.item.line or d.item.learn) ~= nil or false
-  row.menu:SetShown(menu)
-  row.gear:SetShown(menu)
-  -- The minus is thin: use its own atlas size.
-  if d.phase then row.sign:SetAtlas(UI.open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
-end
 
 local function noteOf(phase, i)
   if i.never then return "" end
@@ -218,17 +25,16 @@ local function listRows(active)
     if active and not UI.open[active] then UI.open[active] = "auto" end
   end
   local rows, phases, plan = {}, C.Phases(), ns.char.plan
-  local why = #ns.Lines() == 0 and (C.Planning() and LOADING or plan and plan.why) or #phases == 0 and IDLE or {}
+  local why = #ns.Lines() == 0 and (C.Planning() and { { "Loading your items..." } } or plan and plan.why) or #phases == 0 and { { "Nothing to do yet" } } or {}
   for i, w in ipairs(why) do
     rows[i] = { text = w[1], note = w[2], active = i == 1, icon = UI.NOTE_ICON }
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
     local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")
-    rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, note = note }
-    for _, i in ipairs(UI.open[p.key] and p.items or {}) do
-      rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
-    end
+    local lines = {}
+    for at, i in ipairs(p.items) do lines[at] = UI.Item({ id = i.id, item = i, note = noteOf(p.key, i) }) end
+    UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
   return rows
 end
@@ -295,9 +101,7 @@ function UI.Refresh()
   local step = UI.ShowStep()
   local locked = C.Setup()
   local scanning = C.Scanning() -- the main button tells how far
-  frame.list:SetDataProvider(CreateDataProvider(locked and setupRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
-  local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
-  if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
+  UI.ShowRows(frame, locked and setupRows(locked) or listRows(scanning and current or step.phase))
   local done, all = C.Progress()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
   frame.amount:SetShown(not locked)
@@ -305,123 +109,36 @@ function UI.Refresh()
   UI.DrawLog()
 end
 
-function UI.Text(owner, font, ...)
-  local s = owner:CreateFontString(nil, "ARTWORK", font)
-  s:SetPoint(...)
-  return s
-end
-
--- A hidden window that can be resized. saved: where ns.db keeps its size.
-function UI.NewWindow(name, title, parent, template, saved)
-  local window = CreateFrame("Frame", name, parent, template)
-  window:Hide()
-  local size = ns.db[saved] or { UI.WIDTH, 344 }
-  window:SetSize(math.max(UI.WIDTH, size[1]), size[2])
-  window:SetResizable(true)
-  window:EnableMouse(true)
-  window:SetTitle(title)
-  ButtonFrameTemplate_HidePortrait(window)
-  window.grip = CreateFrame("Button", nil, window, "PanelResizeButtonTemplate")
-  window.grip:SetPoint("BOTTOMRIGHT", -4, 4)
-  window.grip:Init(window, UI.WIDTH, 240) -- the smallest size
-  window.grip:SetOnResizeStoppedCallback(function() ns.db[saved] = { window:GetSize() } UI.PlaceLog() end)
-  return window
-end
-
-local function createWindow()
-  frame = UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
-  frame:SetFrameStrata("HIGH")
-  frame:SetClampedToScreen(true)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
-  tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
-end
-
-function UI.CreateList(owner)
-  local list = CreateFrame("Frame", nil, owner, "WowScrollBoxList")
-  owner.list = list
-  list:SetPoint("TOPLEFT", owner.Inset, 6, -5)
-  list:SetPoint("BOTTOMRIGHT", owner.Inset, -22, 5)
-  local bar = CreateFrame("EventFrame", nil, owner, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
-  local view = CreateScrollBoxListLinearView()
-  view:SetElementExtent(ROW_HEIGHT)
-  view:SetElementInitializer("Button", fill)
-  ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
-end
-
-local function secureButton(name, template)
-  local b = CreateFrame("Button", name, UIParent, template)
-  b:Hide()
-  b:SetFrameStrata("DIALOG")
-  b:RegisterForClicks("AnyUp", "AnyDown")
-  b:SetAttribute("useOnKeyDown", false) -- once per click, on release
-  return b
-end
-
-local function createHover()
-  hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
-  hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
-  hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
-  addGear(hover)
-  hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
-  hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
-  hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
-end
-
--- One tooltip for all buttons: what it is, and what a click does now. about: gives more to say, if anything.
-local function explain(button, title, hint, about)
-  button:SetMotionScriptsWhileDisabled(true)
-  button:SetScript("OnEnter", function()
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    GameTooltip:SetText(title)
-    local more = about and about()
-    if more then GameTooltip_AddNormalLine(GameTooltip, more) end
-    GameTooltip_AddInstructionLine(GameTooltip, hint())
-    GameTooltip:Show()
-  end)
-  button:SetScript("OnLeave", GameTooltip_Hide)
-end
-
 local function keyHint()
   local key = GetBindingKey("NEXTGOLD_NEXT")
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
 end
 
-local function iconButton(texture, run, ...)
-  local button = CreateFrame("Button", nil, frame)
-  button:SetSize(16, 16)
-  button:SetPoint(...)
-  if texture then button:SetNormalTexture(texture) button:SetHighlightTexture(texture, "ADD") end
-  button:SetScript("OnClick", run)
-  return button
-end
-
 local function createFooter()
-  frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -52, -34)
-  frame.amount:SetNormalAtlas("questlog-icon-setting")
-  frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
-  explain(frame.amount, "Your plan", function() return "Click for a new plan with another amount" end, function()
+  frame.amount = UI.IconButton(frame, -52, nil, C.AskPlan, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Products that earn little for their time are left out. Time is what is left to buy, collect, craft and post, with the way there."
   end)
-  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.AskReset, "TOPRIGHT", -14, -34)
-  explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
-  frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() UI.log:SetShown(not UI.log:IsShown()) end, "TOPRIGHT", -33, -34)
-  explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
+  frame.amount:SetNormalAtlas("questlog-icon-setting")
+  frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
+  frame.reset = UI.IconButton(frame, -14, "Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.AskReset,
+    "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
+  frame.log = UI.IconButton(frame, -33, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() UI.log:SetShown(not UI.log:IsShown()) end,
+    "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
   frame.go:SetScript("OnClick", C.Run)
-  cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  cast = UI.SecureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
   for _, button in ipairs({ frame.go, cast }) do
     button:SetText(" ") -- creates its label
-    local label = oneLine(button, "CENTER")
+    local label = UI.OneLine(button, "CENTER")
     label:SetPoint("LEFT", 12, 0)
     label:SetPoint("RIGHT", -12, 0)
+    UI.Explain(button, "Next step", keyHint, function() return frame.why end)
   end
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
@@ -430,7 +147,6 @@ local function createFooter()
     if C.NextStep().phase == "craft" then C.Run() end
     ns.Opened("craft", ProfessionsFrame)
   end)
-  for _, button in ipairs({ frame.go, cast }) do explain(button, "Next step", keyHint, function() return frame.why end) end
 end
 
 -- Once per account: what the addons that are missing would add.
@@ -445,20 +161,23 @@ local function tellAddons()
 end
 
 function UI.Create()
-  createWindow()
-  UI.CreateList(frame)
+  frame = UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
+  frame:SetFrameStrata("HIGH")
+  frame:SetClampedToScreen(true)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 44)
+  tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
   createFooter()
-  createHover()
+  UI.CreateHover()
   UI.CreateLog(frame)
   frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() tellAddons() end)
-  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) UI.log:Hide() offerSpell() leaveRow() end)
+  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) UI.log:Hide() offerSpell() UI.LeaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if frame:GetNumPoints() == 0 then frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
-ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
+ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() UI.LeaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
 ns.On("UPDATE_BINDINGS", function() if GetBindingKey("NEXTGOLD_NEXT") ~= offeredKey then UI.Refresh() end end)

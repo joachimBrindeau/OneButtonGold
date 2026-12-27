@@ -23,8 +23,8 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
--- Every line above the days looks the same: what it is at the left, the value at the right.
-local function stat(text, note, id, item) return { text = text, note = note, id = id, item = item, plain = true } end
+-- A figure: what it is at the left, the value at the right.
+local function stat(text, note) return { text = text, note = note } end
 
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 local function planStats(plan)
@@ -39,8 +39,7 @@ end
 local function addSection(rows, key, text, earned, lines)
   if not (earned or lines[1]) then return end
   if UI.open[key] == nil then UI.open[key] = true end
-  rows[#rows + 1] = { phase = key, text = text, active = true, note = earned and "Earned " .. UI.Signed(earned, UI.Rounded) }
-  for _, l in ipairs(UI.open[key] and lines or {}) do rows[#rows + 1] = l end
+  UI.Section(rows, key, text, earned and "Earned " .. UI.Signed(earned, UI.Rounded), lines, true)
 end
 
 -- Status: what was really earned, and the cost of goods in auctions or mail.
@@ -50,7 +49,9 @@ local function addTotals(rows)
   for _, p in pairs(ns.char.posted) do tied = tied + p.cost end
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
-    items[#items + 1] = stat(("%s x%d"):format(ns.Name(id), t.sold), UI.Signed(t.profit, UI.Rounded), id, { total = t })
+    local sold = t.sold > 0
+    items[#items + 1] = UI.Item({ id = id, qty = sold and t.sold or t.unsold, lead = sold and HAPPENED.sold or HAPPENED.expired,
+      note = UI.Signed(t.profit, UI.Rounded), item = { total = t } })
   end
   table.sort(items, function(a, b)
     local x, y = a.item.total.profit, b.item.total.profit
@@ -70,9 +71,8 @@ local function logRows(stats)
   addTotals(rows)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
-    local name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or e.id and ns.Name(e.id) or e.name
-    lines[#lines + 1] = { id = e.id, item = { logged = e }, note = outcome(e), lead = HAPPENED[e.kind], icon = not e.id and UI.NOTE_ICON,
-      text = name .. (e.qty and " x" .. e.qty or "") }
+    lines[#lines + 1] = UI.Item({ id = e.id, name = e.kind == "planned" and "Spend " .. UI.Rounded(-e.copper) or not e.id and e.name or nil,
+      qty = e.qty, lead = HAPPENED[e.kind], note = outcome(e), item = { logged = e } })
     if e.profit then earned = (earned or 0) + e.profit end
     if not older or ns.Day(older.at) ~= ns.Day(e.at) then
       addSection(rows, "log" .. ns.Day(e.at), dayName(e.at), earned, lines)
@@ -90,7 +90,7 @@ function UI.DrawLog()
   log.drawn = state
   local rows = logRows(stats)
   log.empty:SetShown(#rows == 0)
-  log.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+  UI.ShowRows(log, rows)
 end
 
 -- At the right of the main window, or at its left when the screen ends there. As high, until the player gives it a size.
@@ -118,7 +118,6 @@ function UI.CreateLog(main)
   background:SetAllPoints(log.Inset)
   log.empty = UI.Text(log, "GameFontNormalMed2", "CENTER")
   log.empty:SetText("Nothing happened yet")
-  UI.CreateList(log)
   log:SetScript("OnShow", function()
     log.drawn = nil -- the day may have changed
     UI.PlaceLog()

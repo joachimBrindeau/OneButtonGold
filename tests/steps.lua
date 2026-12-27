@@ -1670,11 +1670,16 @@ do
   eq(NextGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.fire("MAIL_CLOSED") G.tick()
 
   -- What the window shows, after a /reload.
-  C = G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") has(r[6], "Status | Earned +") eq(r[7], "Unsold goods | 1000c") eq(r[8], "Items | Earned +66500c", "a section of their own") eq(r[9], "Item5 x70 | +66500c")
-  for _, i in ipairs({ 2, 3, 4, 5, 7, 9 }) do -- all lines look the same: a label, its value, and nothing else
+  C = G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") has(r[6], "Status | Earned +") eq(r[7], "Unsold goods | 1000c") eq(r[8], "Items | Earned +66500c", "a section of their own") eq(r[9], "Sold Item5 x70 | +66500c")
+  local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
+  for _, i in ipairs({ 2, 3, 4, 5, 7 }) do -- all figures look the same: a label, its value, and nothing else
     local b = NextGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
   end
   for _, i in ipairs({ 8, 6, 1 }) do local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
+  do -- an item looks the same in Items and in a day
+    local day = NextGoldLogFrame.list.rows[6].row click(3) local item = NextGoldLogFrame.list.rows[4].row
+    eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it") click(3)
+  end
   local row = NextGoldLogFrame.list.rows[6].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
   -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
   do
@@ -1688,12 +1693,11 @@ do
   end
   local drawn = NextGoldLogFrame.list.rows G.ns.Refresh() eq(NextGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
   -- Sections open and close. All start open. Items has the results of each product.
-  local function click(i) local b = NextGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") r = rows() end
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
-  click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Item5 x70 | +66500c")
+  click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
   row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold") has(table.concat(GameTooltip.lines), "Sales against the plan")
   G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
-  eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Item4 x0 | <red>-30c")
+  eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
   click(9) click(6) click(1)
   G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[4], "Today | ") has(r[5], "Crafted Item5 x1") has(r[6], "Yesterday | Earned +")
   G.clock = G.clock + 13.5 * 24 * 3600 C = G.login(true) eq(#NextGoldCharDB.log, 1, "older than 14 days is gone") has(show()[12], "/") eq(NextGoldCharDB.totals[5].sold, 70, "but still counted")

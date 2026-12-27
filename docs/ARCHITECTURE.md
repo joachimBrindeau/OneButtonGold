@@ -19,7 +19,7 @@ Three modules are spread over several files, which share one table. To change so
   They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 - `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
   gives the window its lists.
-- `ns.UI`: `Window.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
+- `ns.UI`: `Components.lua` has what both windows are made of, `Window.lua` is the main window, `LogWindow.lua` the log. Windows only decide what to show: every item is a `UI.Item()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
