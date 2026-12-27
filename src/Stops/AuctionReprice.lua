@@ -20,7 +20,7 @@ local function betterPrice(auction, cost, tiers)
     listed = listed + t.qty
     if t.price < auction.buyoutAmount then ahead = ahead + t.qty end
   end
-  if ahead < 0.05 * listed then return end
+  if ahead < A.FEW * listed then return end
   local unit = A.MatchPrice({ unitCost = cost, usual = auction.buyoutAmount }, auction.quantity, tiers)
   return unit and unit < auction.buyoutAmount and ns.Planner.Net(unit) > cost and unit or nil
 end

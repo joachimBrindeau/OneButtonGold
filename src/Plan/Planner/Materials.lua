@@ -25,11 +25,13 @@ end
 -- How often to make each part follows from what still needs it, so it shrinks with the goods it is for.
 function P.Parts(lines, have)
   for _ = 1, #lines do -- a part can need another part, and shared parts can make a chain longer than MAX_DEPTH
-    local need = needs(lines)
+    local need, changed = needs(lines), false
     for _, l in ipairs(lines) do
-      local n = need[l.output]
+      local n, before = need[l.output], l.left
       if l.part then P.Need(l, n and n.qty - have(l.output) or 0) end
+      changed = changed or l.left ~= before
     end
+    if not changed then return end -- another pass would find the same
   end
 end
 

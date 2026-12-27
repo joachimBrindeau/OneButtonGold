@@ -37,7 +37,10 @@ function A.CheckingStep(phase, id, about, progress)
   return ns.Step(phase, "Checking " .. ns.Name(id) .. (progress or "") .. "...", nil, about)
 end
 
--- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
+-- The part of the listings that is too small to matter: so few sell out soon.
+A.FEW = 0.05
+
+-- The lowest listing worth matching. A few units below our cost do not count.
 -- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
 function A.MatchPrice(line, qty, tiers)
   local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
@@ -46,7 +49,7 @@ function A.MatchPrice(line, qty, tiers)
     if t.qty > 0 then cheapest = cheapest or t.price end
     if t.price < floor then below = below + t.qty else lowest = math.min(lowest or math.huge, math.max(floor, t.price - (t.under or 0))) end
   end
-  if below >= 0.05 * math.max(qty, listed) then return nil, cheapest end
+  if below >= A.FEW * math.max(qty, listed) then return nil, cheapest end
   -- Do not follow a lone absurd listing.
   local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
   if unit >= floor then return unit, cheapest end
