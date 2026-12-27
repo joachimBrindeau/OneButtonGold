@@ -114,7 +114,7 @@ do
   C.Scan() eq(C.NextStep().about, "Only what you can make, buy or resell", "work left: no word about leaving")
   C.Lines()[1].left = 0 has(C.NextStep().about, "You can leave") C.Lines()[1].toPost = 1 eq(C.NextStep().about:find("leave"), nil, "not with goods to post")
   C.Lines()[1].toPost = 0 G.finish() eq(G.scans, 2, "by hand") ask() eq(G.scans, 2, "new prices: plans at once") eq(#C.Lines(), 1, "planned again")
-  C.Lines()[1].left, OneButtonGoldCharDB.scanned = 0, G.clock - 90000 ask() eq(G.scans, 3, "over a day old: scans, always")
+  C.Lines()[1].left, OneButtonGoldCharDB.scanned, OneButtonGoldCharDB.scan.at = 0, G.clock - 90000, G.clock - 90000 ask() eq(G.scans, 3, "over a day old: scans, always")
   G.finish() C.NewPlan() eq(G.scans, 3, "a new plan after a failed check: prices are new") G.lastScan(true)
   C.NewPlan() eq(G.scans, 4, "and scans when they are old")
 end

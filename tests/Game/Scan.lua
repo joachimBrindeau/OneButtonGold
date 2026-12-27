@@ -24,9 +24,14 @@ function G.finish()
   end
   error("the scan never ends")
 end
+-- A finished scan that read every item there is.
+function G.scannedAll(at)
+  return { at = at, ended = "done", found = 0, lost = 0, took = 0, done = setmetatable({}, { __index = function() return true end }) }
+end
 -- old: the last scan is old enough for a visit to scan again.
 function G.lastScan(old)
-  OneButtonGoldCharDB.scanned, OneButtonGoldCharDB.scannedItems = G.clock - (old and G.ns.Sources.NEW or 0), 1000
+  local at = G.clock - (old and G.ns.Sources.NEW or 0)
+  OneButtonGoldCharDB.scanned, OneButtonGoldCharDB.scan = at, G.scannedAll(at)
 end
 -- From now on a visit scans and plans by itself. Most tests are about something else, and start without that.
 function G.scanner(old) G.arrives = true G.lastScan(old) end

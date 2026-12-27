@@ -80,15 +80,27 @@ do -- a scan that was cut off goes on where it stopped, unless that was long ago
   end
   cut() G.clock = G.clock + 60 G.fire("AUCTION_HOUSE_SHOW") C.Scan() local asked = 0
   G.has(S.text(), "(39%)") for _ = 1, 2 do asked = asked + #G.wanted G.clock = G.clock + 1 G.answer() end
-  eq(asked, 153, "only the rest") eq(C.Scanning(), false, "done") eq(OneButtonGoldCharDB.scannedItems, 253, "all of them count")
-  eq(OneButtonGoldCharDB.scan.took, 6, "without the break") eq(OneButtonGoldCharDB.scan.ended, "done", "and says so") eq(OneButtonGoldCharDB.scan.done, nil, "nothing to go on with")
-  C.Scan() G.finish() eq(G.scans, 7, "the next one asks for all again: 2 before the break, 2 after it, 3 now")
+  eq(asked, 153, "only the rest") eq(C.Scanning(), false, "done")
+  eq(OneButtonGoldCharDB.scan.took, 6, "without the break") eq(OneButtonGoldCharDB.scan.ended, "done", "and says so")
+  C.Scan() G.finish() eq(G.scans, 7, "by hand it asks for all again: 2 before the break, 2 after it, 3 now")
   cut() G.clock = G.clock + G.ns.Sources.NEW G.fire("AUCTION_HOUSE_SHOW") C.Scan() G.finish() eq(G.scans, 5, "too long ago: all of them, 3 after the first 2")
 end
 
-do -- recipes learned since the last scan have no prices yet: the next visit scans again
-  G.start() G.learn() G.scanner(false) open() G.second() eq(G.scans, 0, "just scanned")
-  G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.scannedItems = 1 G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 1, "more to ask")
+do -- goods found since the last scan have no prices yet: the next visit asks for those only
+  local function visit() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() end
+  C = G.start() G.learn() vendor(150) G.scanner(true) open() G.second() G.finish() local all = G.scans
+  visit() eq(G.scans, all, "just scanned")
+  G.ns.Sources.live[3], G.scan["2000"] = { price = 5 }, 1
+  OneButtonGoldDB.vendor[1000], OneButtonGoldDB.vendor[2000] = nil, { price = 1 }
+  visit() eq(G.scans, all + 1, "as many goods as before, but another one") eq(#G.wanted, 1, "only that one") eq(G.wanted[1].itemID, 2000, "the new one")
+  G.answer() eq(C.Scanning(), false, "done") eq(G.ns.Sources.live[3].price, 5, "what a check found stays until that item is read again")
+  visit() eq(G.scans, all + 1, "nothing new")
+  G.clock = G.clock + G.ns.Sources.NEW visit() eq(#G.wanted, 100, "later all of them again") G.finish() eq(G.ns.Sources.live[3], nil, "read again")
+end
+
+do -- what is bound is never asked for, also when the game does not know that yet after a reload
+  C = G.start() G.learn() G.scanner(true) G.bind = 1 open() G.second() eq(G.scans, 0, "nothing can be sold")
+  G.fire("AUCTION_HOUSE_CLOSED") G.bind = nil G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 0, "still known")
 end
 
 do -- not while the game is busy

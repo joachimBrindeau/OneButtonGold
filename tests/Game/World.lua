@@ -25,7 +25,7 @@ return function()
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
-  OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = nil, { scanned = 900, scannedItems = 1000 }, nil
+  OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = nil, { scanned = 900, scan = G.scannedAll(900) }, nil
 
   print = function(t) G.said[#G.said + 1] = t end
   time = function(t) return t and 0 or G.clock end
