@@ -4,11 +4,9 @@ local eq, has = G.eq, G.has
 local text, line, why, plan, flip = S.text, S.line, S.why, S.plan, S.flip
 local C
 
-local function replan() G.ns.Core.MakePlan() return #G.ns.Core.Lines() end
-
-flip() NextGoldDB.sales.PvP.Item5 = { sold = 0, expired = 10, at = G.clock } replan() eq(line().left, 50, "did not sell")
-NextGoldDB.sales.PvP.Item5 = { sold = 60, expired = 0, at = G.clock } replan() eq(line().left, 120, "sold well")
-flip() G.learn() G.days = 4 eq(replan(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Visit the Auction House once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
+flip() NextGoldDB.sales.PvP.Item5 = { sold = 0, expired = 10, at = G.clock } S.planned() eq(line().left, 50, "did not sell")
+NextGoldDB.sales.PvP.Item5 = { sold = 60, expired = 0, at = G.clock } S.planned() eq(line().left, 120, "sold well")
+flip() G.learn() G.days = 4 eq(S.planned(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Visit the Auction House once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
 
 ---------------------------------------------------------------- own sales, running auctions and stock elsewhere
 do
@@ -42,7 +40,7 @@ end
 ---------------------------------------------------------------- our own sales
 do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.planner()
   local function own(sold, expired, unit, now)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
@@ -84,7 +82,7 @@ end
 
 ---------------------------------------------------------------- the region's sale rate, from TradeSkillMaster
 do
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.planner()
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
 

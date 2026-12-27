@@ -96,7 +96,7 @@ G.add(5, -100) eq(line().toPost, 0, "posted") eq(line().left, 100, "still to buy
 ---------------------------------------------------------------- deposits lost on goods that expire
 do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.planner()
   local function plan(sold, expired, deposit, yield, made)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       recipes = made and { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},

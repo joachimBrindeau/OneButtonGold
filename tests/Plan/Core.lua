@@ -6,8 +6,6 @@ local plan, flip, bought, materials, find = S.plan, S.flip, S.bought, S.material
 local awaited, craftAndFlip = S.awaited, S.two
 local C
 
-local function planned() C.MakePlan() return #C.Lines() end
-
 ---------------------------------------------------------------- making the plan
 C = craftAndFlip()
 local items, note = phase("vendor") local auctions, paid = phase("ah")
@@ -28,7 +26,7 @@ G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKI
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
 C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(NextGoldCharDB.recipes[77].output, 3, "recipes too")
-NextGoldCharDB.mail[1], NextGoldDB.sales.PvP.a, NextGoldDB.never.b, NextGoldDB.single[4] = 5, 1, 1, 1 C = G.login()
+NextGoldCharDB.mail[1], NextGoldDB.sales.PvP.a, NextGoldDB.never.b, NextGoldDB.single[4] = 5, 1, 1, 1 G.login()
 awaited(5, "awaited mail too") eq(NextGoldDB.vendor[2].price, 50, "vendors too")
 eq(NextGoldDB.sales.PvP.a and NextGoldDB.never.b and NextGoldDB.single[4], 1, "all that was learned")
 
@@ -40,11 +38,11 @@ eq(why("Learning prices"), false, "does not blame the prices")
 
 -- An empty plan gives its main reason and one next move, never more.
 do
-  local function reason(part, move) eq(planned(), 0, part) eq(#NextGoldCharDB.plan.why, 2, "two rows") eq(why(part), true, part) eq(why(move), true, move) end
-  C = G.start() reason("Nothing to make or resell yet", "visit a vendor")
-  C = flip() G.scan = {} reason("Not in the last scan 1 of 1", "later scan")
-  C = flip() G.scan["5"] = 51 reason("Not enough profit 1 of 1", "later scan") eq(why("Learning prices"), false, "enough days")
-  C = flip() G.days = 1 reason("Learning prices: day 1 of 5", "Visit the Auction House once a day")
+  local function reason(part, move) eq(S.planned(), 0, part) eq(#NextGoldCharDB.plan.why, 2, "two rows") eq(why(part), true, part) eq(why(move), true, move) end
+  G.start() reason("Nothing to make or resell yet", "visit a vendor")
+  flip() G.scan = {} reason("Not in the last scan 1 of 1", "later scan")
+  flip() G.scan["5"] = 51 reason("Not enough profit 1 of 1", "later scan") eq(why("Learning prices"), false, "enough days")
+  flip() G.days = 1 reason("Learning prices: day 1 of 5", "Visit the Auction House once a day")
 end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 NextGoldDB.scans.PvP = at or nil
@@ -67,11 +65,11 @@ end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
 do
-  C = materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "the same limit as in Auctionator")
+  materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "the same limit as in Auctionator")
   C = flip() eq(NextGoldCharDB.plan.why, nil, "nothing to explain") eq(C.Stale(), false, "planned after the scan")
   NextGoldDB.scans.PvP = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
-  C.Skip(line(), true) eq(planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
-  C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(planned(), 1, "and planned")
+  C.Skip(line(), true) eq(S.planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
+  C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(S.planned(), 1, "and planned")
   C = G.start() G.learn() C.Never("r77", true) p = C.Phases() eq(p[#p].items[1].id, 3, "a recipe shows what it makes") C.Never("r12345", true) p = C.Phases() eq(#p[#p].items, 1, "not one of another character")
 end
 

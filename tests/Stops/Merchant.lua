@@ -5,8 +5,6 @@ local phase, text, line, logged, arrive = S.phase, S.text, S.line, S.logged, S.a
 local plan, flip, materials, find = S.plan, S.flip, S.materials, S.find
 local C
 
-local function planned() C.MakePlan() return #C.Lines() end
-
 ---------------------------------------------------------------- vendor flips
 C = flip()
 has(text(), "Buy 100 Item5, 5000c") C.Run() -- one click, five stacks
@@ -21,7 +19,7 @@ has(text(), "Make a plan")
 C = flip(7) -- limited stock
 has(text(), "Buy 7 Item5") C.Run() eq(line().left, 0, "never plans more than the vendor has")
 
-C = flip(30) -- someone else bought most of it since the plan
+flip(30) -- someone else bought most of it since the plan
 G.goods[1].stock = 3 G.fire("MERCHANT_UPDATE") has(text(), "Buy 3 Item5")
 
 C = flip() -- the vendor is now more than 10% dearer than planned
@@ -31,7 +29,7 @@ C.Run() eq(G.gold, 1000000, "nothing spent")
 G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 5500c")
 line().inputs[1].unit, G.goods[1].price = 10, 11 has(text(), "Buy 100 Item5, 1100c") -- exactly 10%
 
-C = flip() -- gold for three only
+flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
 
 C = flip() -- goods that leave the bags are not a purchase
@@ -64,12 +62,12 @@ find(3).left, find(2).left = 5, 5
 for _ = 1, 9 do if C.NextStep().run and (C.NextStep().phase == "ah" or C.NextStep().phase == "vendor") then C.Run() end end
 eq(G.bag[2], 10, "five for each") eq(find(2).toPost, 5, "five to post")
 
-C = G.start() -- what a merchant really sells for gold
+G.start() -- what a merchant really sells for gold
 G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, extended = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
 G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(NextGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(NextGoldDB.vendor[8].price, 50, "price of one")
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "not after closing")
-C = flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(planned(), 0, "sold out")
+flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
 C = flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")
 G.goods[1].stock = 0 UnitName = function() return "Other Vendor" end G.goods, G.kept = {}, G.goods G.fire("MERCHANT_SHOW") text() eq(line().left, 1, "another vendor says nothing about it") G.fire("MERCHANT_CLOSED")
@@ -92,7 +90,7 @@ do
   visit(function() G.goods[1].refused = ERR_INV_FULL end) G.goods[1].refused = nil G.fire("MERCHANT_UPDATE") eq(line().left, 100, "not again by itself after full bags") C.Run() eq(line().left, 0, "but by a click")
   local id = GetMerchantItemID
   visit(function() GetMerchantItemID = function() end end) eq(line().left, 100, "waits for the goods to load") GetMerchantItemID = id G.fire("MERCHANT_UPDATE") eq(line().left, 0, "then buys")
-  C = flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
+  flip() eq(line().left, 100, "a plan made at the vendor waits for a click") G.fire("MERCHANT_UPDATE") eq(line().left, 100, "still")
 end
 
 ---------------------------------------------------------------- vendor goods that arrive late
@@ -105,7 +103,7 @@ C = flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no 
 G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
 C = flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 C = flip() G.slow = true C.Run() G.add(5, 20) eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
-C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
+G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
 plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(NextGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(NextGoldFrame.go.text, "Buy 100 Item5")
 
@@ -130,8 +128,8 @@ do
   red() eq(G.bag[5] > 0, true, "bought although red") eq(next(NextGoldCharDB.refused), nil, "not refused")
   red(LEVEL) eq(G.gold, 1000000, "nothing paid") has(text(), "Make a plan") eq(line().left, 0, "off the plan")
   eq(logged("changed", "Needs level 40"), true, "says why")
-  eq(planned(), 0, "nor in the next plan") C = G.login() eq(planned(), 0, "remembered")
-  G.fire("PLAYER_LEVEL_UP") G.goods[1].refused = nil eq(planned() > 0, true, "tried again after a level")
+  eq(S.planned(), 0, "nor in the next plan") C = G.login() eq(S.planned(), 0, "remembered")
+  G.fire("PLAYER_LEVEL_UP") G.goods[1].refused = nil eq(S.planned() > 0, true, "tried again after a level")
   red("Another reason") text() eq(line().left, 0, "refused without a level") eq(logged("changed", "Vendor refused"), true, "says so")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   C = flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")

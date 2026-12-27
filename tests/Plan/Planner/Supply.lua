@@ -1,0 +1,85 @@
+-- Exercises shared supply limits across the plan.
+local G, _, F = ...
+local eq = G.eq
+local sale, recipe, find, chain, plan, follow = F.sale, F.recipe, F.find, F.chain, F.plan, F.follow
+local p
+
+-- limits hold for the whole plan
+local two = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }), recipe(1, { 6, 1 }) }
+local function shared(w) w.recipes = w.recipes or two w.prices = w.prices or { [3] = sale(1000), [4] = sale(1000), [6] = sale(50, w.ore) } return chain(nil, w) end
+p = shared({ ore = 400 })
+local casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end
+eq(casts, 100, "a quarter of the ore, shared by both products")
+eq(#shared({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) } }).lines, 3, "one line for a part that two products need")
+eq(shared({ recipes = { recipe(3, { 6, 1 }, 1, 1), recipe(4, { 6, 1 }) }, prices = { [3] = sale(1100), [4] = sale(1000), [6] = sale(50) } }).lines[1].output, 4, "one craft of a better product does not come first")
+shared({ budget = 6000 }) shared({ budget = 1000 })
+local once = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }, 10, 1) }
+p = shared({ recipes = once }) eq(find(p, 1, true).left, 1, "a cooldown is used once")
+casts = 0 for _, l in ipairs(p.lines) do if not l.part then casts = casts + l.left end end eq(casts, 10, "by both products together")
+p = shared({ recipes = once, prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(1000), [6] = sale(50) } })
+assert(not find(p, 1, true) or find(p, 1, true).left <= 1, "a cooldown once, also when the rest can be bought")
+eq(find(p, 3).left, 200, "bought instead, so the cooldown does not limit the product") eq(find(p, 4).left, 200, "nor the other one")
+
+-- knowing a recipe that cannot make enough does not make the plan worse
+local function known(r, ore)
+  p = chain(nil, { recipes = { recipe(3, { 1, 2 }), r }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(90, ore) } })
+  return find(p, 3) and find(p, 3).left, find(p, 3) and find(p, 3).spend, p.profit -- what is left of the part may be sold too
+end
+local n0, spend0, profit0 = known() eq(n0, 200, "without the recipe")
+for what, t in pairs({ ["one cast"] = { recipe(1, { 6, 1 }, 1, 1) }, ["one cast of ten"] = { recipe(1, { 6, 1 }, 10, 1) }, ["little ore"] = { recipe(1, { 6, 1 }), 400 } }) do
+  local n, spend, profit = known(t[1], t[2])
+  eq(n, n0, what .. ": as many") assert(profit >= profit0, what .. ": no less profit") assert(spend <= spend0, what .. ": no more gold")
+end
+
+-- what we own is used once
+p = chain(90, { free = { [1] = 400 } }) eq(p.spend, 0, "enough of the material") eq(find(p, 1, true), nil, "none to make")
+p = chain(90, { free = { [1] = 50 } }) eq(find(p, 1, true).left, 350, "only the rest is made") eq(p.spend, 350 * 90, "and paid")
+p = chain(90, { free = { [6] = 50 } }) eq(p.spend, 350 * 90, "own ore")
+shared({ free = { [6] = 60 } }) shared({ free = { [1] = 30, [6] = 60 } })
+
+-- a material far below its usual price
+local function bargain(now, median, price, w)
+  w = w or {} w.recipes = w.recipes or { recipe(3, { 1, 1 }) }
+  w.prices = w.prices or { [1] = sale(now, nil, median), [3] = sale(price) }
+  return #plan(w).lines
+end
+eq(bargain(50, 200, 200), 0, "only pays at today's price") eq(bargain(50, 200, 300), 1, "also pays at the usual one")
+eq(bargain(50, 60, 200), 1, "a small bargain is fine") eq(bargain(100, 50, 100), 0, "today's higher price counts")
+eq(bargain(100, 50, 115), 0, "the gain is counted from today's higher price") eq(bargain(100, 50, 200), 1, "a low usual price is no obstacle")
+eq(bargain(nil, nil, nil, { prices = { [1] = sale(100, nil, 900), [3] = sale(200) }, vendor = { [1] = 50 } }), 1, "a vendor's price does not change")
+local viaOre = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) } }), 0, "nor deeper in a chain")
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 0, "nor when we own the material")
+eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 60) } }), 2, "a chain at a fair price")
+
+-- few at the vendor, and goods we already have on sale
+local function few(stock, need, ah, vendor)
+  local w = { recipes = { recipe(3, { 1, need }) }, prices = { [1] = ah and sale(ah), [3] = sale(1000, 5000) }, vendor = { [1] = vendor or 100 }, stock = { [1] = stock } }
+  local l = follow(w, plan(w), "vendor has " .. tostring(stock)).lines[1]
+  return l and l.left, l and l.inputs[1].source
+end
+eq(few(nil, 1), 100, "no limit") eq(few(3, 1), 3, "only three in stock") eq(few(5, 2), 2, "two each") eq(few(0, 1), nil, "none in stock")
+eq(select(2, few(nil, 1, 110)), "vendor", "a cheaper vendor without a limit")
+do -- two ways to make Item3: the cheap one only once
+  local once, often = recipe(3, { 1, 1 }, 1, 1), recipe(3, { 6, 1 })
+  often.key, often.recipe = "often", 33
+  local l = plan({ recipes = { once, often }, prices = { [3] = sale(1000, 5000) }, vendor = { [1] = 50, [6] = 100 } }).lines[1]
+  eq(l.key, "often", "the way that gains more in total") eq(l.left, 100, "as often as the market takes")
+end
+local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the plan") eq(source, "ah", "at its price")
+for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2, 24 } }) do -- a third of the budget, less what is on sale
+  local l = plan({ recipes = { recipe(3, { 1, 1 }, t[2]) }, prices = { [3] = sale(1000, 10000) }, vendor = { [1] = 100 }, have = { [3] = t[1] }, budget = 10000 }).lines[1]
+  eq(l and l.left, t[3], t[1] .. " on sale, " .. t[2] .. " per craft")
+end
+
+-- Making and buying the same material: what runs out is bought, and a dear product must not push out better ones.
+do
+  local function gain(w, what) local p = plan(w) follow(w, p, what) return p, math.floor(p.profit) end
+  local p, profit = gain({ recipes = { recipe(1, { 3, 2 }), recipe(3, { 4, 2 }), recipe(4, { 6, 1 }) }, prices = { [1] = sale(1120, 1800), [4] = sale(80, 1100), [6] = sale(70, 100) } }, "too few to make them all")
+  eq(find(p, 1).runs, 36, "bought instead of made") eq(find(p, 4, true), nil, "none of them made") eq(profit, 26784, "gain when bought")
+  p, profit = gain({ budget = 100000, recipes = { recipe(3, { 5, 2, 6, 2 }), recipe(5, { 6, 1 }) }, prices = { [3] = sale(1520, 1300), [5] = sale(200, 200), [6] = sale(110, 100) } }, "both need the same material")
+  eq(find(p, 3).runs, 12, "buying one leaves more of the other") eq(profit, 9968, "gain when bought, and from what is left")
+  p, profit = gain({ budget = 10000, recipes = { recipe(3, { 4, 1, 7, 3 }, 3, 1), recipe(4, { 7, 2, 6, 2 }, 2), recipe(7, { 8, 1 }) },
+    prices = { [3] = sale(720, 800), [4] = sale(400, 1800), [6] = sale(180, 400), [7] = sale(160, 300), [8] = sale(120, 600) } }, "one dear product or two")
+  eq(find(p, 4) ~= nil, true, "both products fit") assert(profit >= 1892, "the better of the two plans, got " .. profit)
+end

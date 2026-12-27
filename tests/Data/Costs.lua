@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- what was really paid
 do
-  local P = G.load({}, G.only("src/Plan/Planner.lua")).Planner
+  local P = G.planner()
   -- Item3 takes 2 Item1 (Auction House, planned at 100) and 1 Item2 (vendor, 50): 250 as planned.
   local function made(price)
     C = G.start() G.learn() G.fire("MERCHANT_SHOW") C.SetBudget(500000) C.MakePlan()

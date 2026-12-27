@@ -1,0 +1,70 @@
+-- Exercises attribution of Auction House purchase replies.
+local G, S = ...
+local eq, has = G.eq, G.has
+local text, lookUp, arrive, visit = S.text, S.lookUp, S.arrive, S.visit
+local confirmed, awaited = S.confirmed, S.awaited
+local C
+
+---------------------------------------------------------------- answers that do not say which purchase they are for
+do
+  -- A craft that needs 10 Item1 (at most 110 each), and with two also 10 Item4 (at most 66 each).
+  local function buying(two)
+    C = G.start()
+    local inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, two and { id = 4, qty = 2, unit = 60, source = "ah" } or nil }
+    NextGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
+      inputs = inputs, left = 5, runs = 5, toPost = 0, unitCost = 200, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
+    NextGoldCharDB.plan.bought = true
+    G.market[1], G.market[4] = { { 100, 5000 } }, { { 60, 5000 } }
+    arrive(1) has(text(), "Buy 10 Item1")
+  end
+  local function byHand(id, n)
+    C_AuctionHouse.StartCommoditiesPurchase(id, n) G.fire("COMMODITY_PRICE_UPDATED", 100, 100 * n)
+    C_AuctionHouse.ConfirmCommoditiesPurchase(id, n)
+  end
+  local function noConfirm() eq(text():find("Confirm"), nil, "offers the wrong total: " .. text()) C.Run() eq(G.confirmed, 0, "nothing paid") end
+
+  buying() C.Run() eq(G.started, 1, "asked") G.clock = G.clock + 10 lookUp(1)
+  G.market[1] = { { 100, 4 } } G.clock = G.clock + 31 lookUp(1) C.Run() -- would now ask for 4
+  G.fire("COMMODITY_PRICE_UPDATED", 30, 300) noConfirm() -- the late answer, for 10
+  buying(true) C.Run() G.clock = G.clock + 10 G.add(1, 10) lookUp(4) C.Run() -- Item1 came from elsewhere, now Item4
+  G.fire("COMMODITY_PRICE_UPDATED", 50, 500) noConfirm() -- the late answer, for Item1
+
+  buying() C.Run() G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") C.Run() eq(G.started, 1, "not asked while one is unanswered")
+  G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) has(text(), "Buy 10 Item1") C.Run() eq(G.started, 2, "asked again")
+  G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") visit(1) has(text(), "Buy 10 Item1")
+  buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(G.cancelled, 1, "too expensive") lookUp(1) has(text(), "Buy 10 Item1")
+  buying() C.Run() C_AuctionHouse.StartCommoditiesPurchase(4, 3) -- by hand, it replaces ours
+  G.fire("COMMODITY_PRICE_UPDATED", 60, 180) noConfirm() eq(G.cancelled, 0, "the player's own quote is not cancelled")
+
+  buying() byHand(1, 10) awaited(10, "bought by hand")
+  C = G.login() awaited(10, "after a reload") G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().run, nil, "nothing left to buy")
+  buying() C = G.login() G.fire("AUCTION_HOUSE_SHOW") byHand(1, 6) awaited(6, "a reload does not count it twice")
+  buying() byHand(1, 4) C.Run() eq(G.confirmed, 1, "waits for the answer")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(4, "kept") G.fire("COMMODITY_PURCHASE_FAILED") awaited(4, "a later failure is not its own")
+  lookUp(1) has(text(), "Buy 6 Item1")
+  buying() NextGoldCharDB.mail[1] = 3 byHand(1, 4) awaited(7, "added")
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(3, "taken back, the earlier purchase stays")
+  buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() C.Run() eq(G.confirmed, 1, "confirmed once") awaited(10, "counted once")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(10, "still once")
+
+  buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() C_AuctionHouse.StartCommoditiesPurchase(4, 3)
+  has(text(), "Buying 10 Item1...") G.fire("COMMODITY_PURCHASE_FAILED") awaited(10, "it may be the other one that failed")
+  buying() byHand(1, 4) byHand(1, 3) G.fire("COMMODITY_PURCHASE_FAILED") awaited(7, "either payment may have failed")
+  buying() G.fire("COMMODITY_PURCHASE_SUCCEEDED") C.Run() G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") -- a stray answer is not credit for later
+  buying(true) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.clock = G.clock + 10 lookUp(4)
+  has(text(), "Reopen") G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Buy 10 Item4") -- a payment needs its answer too
+
+  G.new() G.load({}, function(f) return not G.window(f) end) -- before login: no errors
+  C_AuctionHouse.StartCommoditiesPurchase(1, 2) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 2) C_AuctionHouse.PlaceBid(9, 1)
+
+  local function completed(auction, n, what) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", auction) eq(NextGoldCharDB.mail[8], n, what) end
+  buying() C_AuctionHouse.PlaceBid(9, 500) eq(NextGoldCharDB.mail[8], nil, "a bid is not a purchase")
+  completed(5, nil, "another auction") completed(9, 1, "bought") completed(9, 1, "once")
+  C_AuctionHouse.PlaceBid(404, 500) completed(404, 1, "already sold")
+end
+
+---------------------------------------------------------------- a payment that fails late
+for _, refreshed in ipairs({ true, false }) do
+  C = confirmed() G.clock = G.clock + 10 if refreshed then text() end
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(refreshed and 200 or nil, refreshed and "given up waiting, so it stays awaited" or "still ours, so released")
+end

@@ -26,3 +26,4 @@ function G.load(ns, wanted)
 end
 function G.window(f) return f:find("^src/UI/") ~= nil end
 function G.only(name) return function(f) return f == name end end
+function G.planner() return G.load({}, G.only("src/Plan/Planner.lua")).Planner end

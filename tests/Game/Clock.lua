@@ -1,31 +1,22 @@
 -- Simulates time progression through the game timer queue.
 local G = ...
 
--- One turn of the mailbox timers.
-function G.tick()
+-- A turn uses a snapshot: timers started by callbacks wait for the next turn.
+local function advance(matches)
   local due = {}
-  for _, t in ipairs(G.tickers) do if not t.dead and t.every < 1 then due[#due + 1] = t end end
+  for _, t in ipairs(G.tickers) do if not t.dead and matches(t.every) then due[#due + 1] = t end end
   for _, t in ipairs(due) do t.f(t) end
   return #due
 end
--- One second passes: the Auction House looks again.
-function G.second()
-  local due = {} -- not the timers these start: those wait their own second
-  for _, t in ipairs(G.tickers) do if not t.dead and (t.every == 0 or t.every >= 1) then due[#due + 1] = t end end
-  for _, t in ipairs(due) do t.f(t) end
-end
--- The plan looks again whether its items are loaded.
-function G.retry()
-  local due = {}
-  for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.25 then due[#due + 1] = t end end
-  for _, t in ipairs(due) do t.f(t) end
-end
--- The next frame begins.
-function G.frameEnds()
-  local due = {}
-  for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0 then due[#due + 1] = t end end
-  for _, t in ipairs(due) do t.f(t) end
-end
+
+local function mail(every) return every < 1 end
+local function auction(every) return every == 0 or every >= 1 end
+local function items(every) return every == 0.25 end
+local function frame(every) return every == 0 end
+function G.tick() return advance(mail) end
+function G.second() advance(auction) end
+function G.retry() advance(items) end
+function G.frameEnds() advance(frame) end
 
 return function()
   C_Timer = { NewTicker = function(every, f)
