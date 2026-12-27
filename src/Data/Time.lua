@@ -88,7 +88,6 @@ function T.Left()
       posts = true
     end
   end
-  if buys and at.ah then go("Auctioneer") end
   local mail = ns.ToCollect()
   for _, m in ipairs(mail) do T.Add(todo, "collect", m.id) end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
