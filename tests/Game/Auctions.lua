@@ -32,6 +32,7 @@ return function()
     t[name] = function(...) local result = original(...) hook(...) return result end
   end
   AuctionHouseFrame = G.frame()
+  AuctionHouseFrame.SetDisplayMode = function(_, mode) G.shown = assert(mode, "no such view") end
   local function cache(how) -- must be given exactly what was posted
     return { CachePendingPost = function(_, l, duration, n, a, b)
       local p, unit = G.posted[#G.posted], a
@@ -56,7 +57,14 @@ return function()
   AuctionHouseUtil = { CompareItemKeys = function(a, b)
     return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix and a.battlePetSpeciesID == b.battlePetSpeciesID
   end }
-  C_AuctionHouse = { IsThrottledMessageSystemReady = function() return not G.throttled end,
+  C_AuctionHouse = {
+    SearchForItemKeys = function(keys, sorts)
+      assert(#keys > 0 and #keys <= 100, "the game takes 1 to 100 items") assert(sorts, "sorts are required") assert(not G.throttled, "not ready")
+      G.wanted, G.scans = keys, G.scans + 1
+    end,
+    RequestMoreBrowseResults = function() assert(G.more, "there is no more") G.pages = G.pages + 1 end,
+    GetBrowseResults = function() return G.found end, HasFullBrowseResults = function() return not G.more end,
+    IsThrottledMessageSystemReady = function() return not G.throttled end,
     MakeItemKey = function(id, level, suffix, species) return { itemID = id, itemLevel = level or 0, itemSuffix = suffix or 0, battlePetSpeciesID = species or 0 } end,
     GetItemKeyFromItem = function(l) return C_AuctionHouse.MakeItemKey(l.id) end, GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or k.itemID == G.thrown, isCommodity = not G.items[k.itemID] } or nil end,
     SendSearchQuery = function(k, sorts) assert(not G.items[k.itemID], "gear needs the other search") assert(sorts[1].sortOrder == 0, "sold in bulk: by unit price") G.searches[#G.searches + 1] = k.itemID end,

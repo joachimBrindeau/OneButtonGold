@@ -13,7 +13,7 @@ end
 
 model("Loader")
 local frames = model("Frames", none)
-local auctionator = model("Auctionator", none)
+local scan = model("Scan")
 local professions = model("Professions")
 local merchant = model("Merchant")
 local auctionHouse = model("Auctions", none)
@@ -24,7 +24,7 @@ local bags = model("Bags", none)
 local world = model("World", map, clock, bags)
 
 function G.new()
-  world() frames() auctionator() professions() merchant() auctionHouse() mailbox()
+  world() frames() scan() professions() merchant() auctionHouse() mailbox()
   return G
 end
 
@@ -35,12 +35,14 @@ function G.start(window) G.new() return G.login(window) end
 function G.login(window)
   frames() auctionHouse() G.tickers = {}
   local ns = G.load({}, function(f) return window or not G.window(f) end)
+  G.ns = ns
+  G.knownPrices(ns.Sources)
+  G.quietVisits(ns)
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests
   ns.Planner.MAX_SLIPPAGE = ns.Planner.SLIPPAGE -- a fixed limit of 10%, except where the tests set the real one
   ns.Planner.MAX_LISTED = ns.Planner.LISTED -- the same for how much of a product is made
-  G.ns = ns
   return ns.Core
 end
 

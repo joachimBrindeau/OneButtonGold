@@ -24,7 +24,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
   forget()
   -- The neutral Auction House takes a bigger cut and has its own prices. Keep ns.at.ah unset there.
   if UnitExists("npc") and UnitFactionGroup("npc") ~= UnitFactionGroup("player") then
-    return ns.Say("I do not buy or post at the neutral Auction House. Do not scan here: Auctionator would mix its prices with your faction's.")
+    return ns.Say("I do not buy or post at the neutral Auction House.")
   end
   A.Reset()
   A.Recount(true)
@@ -42,6 +42,7 @@ end)
 C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
   A.CountListed()
+  ns.Core.ScanOn()
   ns.Core.Arrive()
   if ns.Core.Scanning() then
     if ns.UI then ns.UI.ShowStep() end

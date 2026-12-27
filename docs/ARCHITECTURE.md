@@ -28,6 +28,8 @@ To change something, open the file of that job:
 | | `Data/Questie.lua` | Everything read from QuestieDB and Questie |
 | | `Data/Places.lua` | Where things are, and which is nearest |
 | `ns.Sources` | `Data/Sources.lua` | Prices, and how old they are |
+| | `Data/History.lua` | The prices our scans found, per market and day |
+| | `Data/Wanted.lua` | Which items a scan asks for |
 | | `Data/Sales.lua` | Demand: our own sales and the region's |
 | | `Data/Professions.lua` | The crafting professions of the character |
 | | `Data/Recipes.lua` | Known recipes, their places, tools and cooldowns |
@@ -40,7 +42,7 @@ To change something, open the file of that job:
 | | `Plan/Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
 | | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
-| | `Plan/Scans.lua` | Follows Auctionator's scans, and plans or prices again after them |
+| | `Plan/Scans.lua` | Scans the Auction House, and plans or prices again after it |
 | | `Plan/Rounds.lua` | The usual gold per hour, and which rounds are not worth it |
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |
@@ -52,7 +54,7 @@ To change something, open the file of that job:
 | | `Stops/AuctionReprice.lua` | Takes back undercut auctions, to post them for less |
 | | `Stops/AuctionBuy.lua` | Buys, and follows a purchase until it is answered |
 | | `Stops/AuctionChecks.lua` | Checks the plan against live prices |
-| | `Stops/AuctionShopping.lua` | Shows the materials in Auctionator |
+| | `Stops/AuctionShopping.lua` | Shows the materials in Blizzard's list |
 | | `Stops/Auction.lua` | Opens, closes, and picks which of these has the next step |
 | `ns.Craft` | `Stops/Craft.lua` | Crafts, and counts what was made |
 | | `Stops/CraftSearch.lua` | Finds a recipe in Blizzard's list |
@@ -76,7 +78,7 @@ A module may read another module's table only inside functions, never while load
 
 ## `ns`: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
-- `ns.market`: Auctionator's name for the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.scans` are kept per market.
+- `ns.market`: the ruleset and faction, like "PvP Horde", as Auctionator names it too. `ns.db.sales` and `ns.db.prices` are kept per market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft` and `bank`.
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
@@ -116,7 +118,9 @@ A module may read another module's table only inside functions, never while load
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
 - `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average. From the same API.
-- `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
+- `Seen(id, price, listed)` keeps a scanned price, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
+- The first login in a market takes over the prices and vendor prices of Auctionator, when it is there. Nothing else needs it.
+- `Wanted()`: every item this character can make, buy, resell or learn from. `ItemKey(id)`: how the Auction House lists it, gear by item level.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
 - `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name in the client's language (`ns.FindRecipeItems`) and caches matches for that language. It accepts both ordinary and full-width colons between the item prefix and the spell name. The item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
@@ -160,7 +164,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   of shared materials. Once nothing else can be bought, its prices are asked for again, until they come or the Auction House closes. Each visit starts with all of them.
   The first purchase marks products that wait as `late`: their materials are still checked before the first of those is bought, but never those a paid product needs.
   A product whose own price does not come is still bought for at the price of the last scan.
-- `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
+- `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
 - `CraftSearch.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
@@ -181,8 +185,9 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
 `MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`): only the first plan needs a click. After a reset, the next visit makes a new one. A purchase in this visit keeps the plan, one from an earlier visit does not. A plan that was begun and still leads to a vendor stays for up to a day (`GoesOn()`), unless it needs something from the Auction House, which needs new price checks. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
-`Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
-because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
+`Scan()` asks for `Wanted()` with `C_AuctionHouse.SearchForItemKeys`, 100 items at a time, the most the game takes. It keeps only the lowest price and the quantity, and never waits for names.
+A search without an answer within `ns.ANSWER` seconds is asked again, three times at most. `ns.char.scanned` is when a scan was completed, for each character, as each asks for its own items.
+A visit scans when that is 15 minutes ago, or when there are more items to ask for. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying, because the game answers one search at a time. A purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses.
 `plan.rest` is true when a round was set aside because it earns less than half of the usual (`ns.char.rounds`, once five rounds are counted). `Anyway()` plans it again and does it after all. A round counts once something is bought or crafted for it (`Began()`).

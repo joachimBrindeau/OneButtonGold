@@ -128,10 +128,10 @@ do
   craft.line = nil hover() eq(over.inset, 0, "a part has no menu: all of the row casts") eq(over.gear.shown, false, "no gear") eq(G.rows[2].row.menu.shown, false, "nor its button")
   craft.line, craft.spell = item.line, nil hover() eq(G.rows[1].row.menu.shown, false, "nothing to leave out on a step")
 end
--- A material at the Auction House: a click shows the shopping list in Auctionator.
+-- A material at the Auction House: a click shows the materials in the Auction House.
 local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
-G.has(hover(), "in Auctionator") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
+G.has(hover(), "in the Auction House") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
 item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
 -- A recipe worth learning: what it costs, what it adds, and a click marks its vendor.

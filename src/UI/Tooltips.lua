@@ -56,6 +56,6 @@ function ns.UI.RowTooltip(row)
     if t and t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Money)) end
   end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
-  if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
+  if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in the Auction House") end
   GameTooltip:Show()
 end

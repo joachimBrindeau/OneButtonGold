@@ -29,10 +29,9 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 ## Install the addon
 
-1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). One Button Gold needs it for prices.
-2. [Download One Button Gold](https://github.com/joachimBrindeau/OneButtonGold/archive/refs/heads/main.zip) and unzip it.
-3. Rename the folder `OneButtonGold-main` to `OneButtonGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
-4. Restart the game.
+1. [Download One Button Gold](https://github.com/joachimBrindeau/OneButtonGold/archive/refs/heads/main.zip) and unzip it.
+2. Rename the folder `OneButtonGold-main` to `OneButtonGold`, and move it to `World of Warcraft/_forever_/Interface/AddOns`.
+3. Restart the game.
 
 ## Your first plan
 
@@ -45,7 +44,8 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Patient: no time counts, only profit.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
-New to Auctionator? A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
+A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have
+Auctionator? Its prices are taken over at your first login.
 
 ## How it picks crafts and Auction House trades
 
@@ -73,9 +73,9 @@ Some things happen without a click:
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
 - "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
 
-## Works with Auctionator, Questie, TomTom and TradeSkillMaster
+## Works with Questie, TomTom and TradeSkillMaster
 
-Auctionator is required. The others are optional:
+All of these are optional:
 
 | Addon | What it adds |
 |---|---|

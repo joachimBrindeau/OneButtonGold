@@ -49,7 +49,7 @@ function C.Phases()
   for _, s in ipairs(ns.Shortages()) do
     add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, tool = s.tool,
       limit = not s.tool and ns.BuyLimit(s) or nil,
-      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in Auctionator
+      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in the Auction House
   end
   for _, l in ipairs(ns.Lines()) do
     if l.kind == "vendor" and l.left > 0 then

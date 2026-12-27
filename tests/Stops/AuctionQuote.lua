@@ -55,9 +55,8 @@ end
 
 ---------------------------------------------------------------- limits that follow the profit
 C = materials() G.ns.Planner.MAX_SLIPPAGE = 2 -- costs 250, sells for 1000: a material may cost double
-G.bag[1] = 0 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 200.5, "dearer, and still a good profit") eq(said("above my limit"), false, "nothing to say")
-line().price = 331 G.ns.Auction.Shop() eq(G.shopped[1].maxPrice, 114.5, "little profit, little room")
-G.scan["1"] = 190 G.ns.Auction.Shop() eq(said("above my limit"), true, "says why Auctionator shows none") eq(said("at the top of the window"), true, "and where to click")
+G.bag[1] = 0 eq(S.phase("ah")[1].limit, 200, "dearer, and still a good profit")
+line().price = 331 eq(S.phase("ah")[1].limit, 114, "little profit, little room")
 OneButtonGoldCharDB.plan.bought = nil C_AuctionHouse.StartCommoditiesPurchase(4, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 1) eq(OneButtonGoldCharDB.plan.bought, nil, "not for the plan")
 C_AuctionHouse.StartCommoditiesPurchase(1, 1) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 1) eq(OneButtonGoldCharDB.plan.bought, true, "a purchase by hand starts the plan too")
 

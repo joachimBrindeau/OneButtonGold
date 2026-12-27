@@ -19,7 +19,7 @@ C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButt
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.tick()
-eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales.PvP.Item3, nil, "a mail not taken is not recorded")
+eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "a mail not taken is not recorded")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited")
 
 C = flip() -- expired goods collected after buying the same item from a vendor
@@ -32,7 +32,7 @@ C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }
 G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "letter", id = 4, n = 1 } }, nil G.tick()
-eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
+eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
 
 ---------------------------------------------------------------- mail collected by hand
 
@@ -89,23 +89,23 @@ local sold = { kind = "seller", id = 5, n = 60 }
 for what, other in pairs({ item = { kind = "seller", id = 4, n = 60 }, count = { kind = "seller", id = 5, n = 50 }, cash = { kind = "seller", id = 5, n = 60, cash = 7 } }) do
   C = bought() -- another sale arrives in the same moment
   G.inbox = { sold } G.fire("MAIL_SHOW") C.Run() G.inbox, G.looted = { other }, nil G.tick()
-  eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "a sale with another " .. what)
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "a sale with another " .. what)
 end
 C = two() G.fire("MERCHANT_CLOSED") find(5).held = 4
 G.inbox = { sold, sold, { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 5, n = 3 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
-eq(OneButtonGoldDB.sales.PvP.Item5.sold, 120, "sales add up") eq(OneButtonGoldDB.sales.PvP.Item5.expired, 7, "expiries add up")
+eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 120, "sales add up") eq(OneButtonGoldDB.sales["PvP Horde"].Item5.expired, 7, "expiries add up")
 eq(find(5).toPost, 7, "to be posted again") eq(find(5).held, nil, "at a new price") eq(find(3).toPost, 0, "not the other product")
 
 C = bought() -- a purchase that looks like the expired goods being collected
 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run()
-G.inbox, G.looted = { { kind = "buyer", id = 5, n = 4 } }, nil G.tick() eq(OneButtonGoldDB.sales.PvP.Item5.expired, 4, "told apart")
+G.inbox, G.looted = { { kind = "buyer", id = 5, n = 4 } }, nil G.tick() eq(OneButtonGoldDB.sales["PvP Horde"].Item5.expired, 4, "told apart")
 C = bought() C_Item.GetItemNameByID = function() return "Ore" end -- two qualities of one item have the same name
 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "expired", id = 4, n = 4 } }, nil G.tick() eq(line().toPost, 104, "the right quality is back")
 
 C = bought() -- the mail arrives just as the player walks away
 G.inbox = { sold, sold } G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.inbox, G.looted = { sold }, nil G.tick()
-eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
+eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
 G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Make a plan") -- nothing in it
 
 ---------------------------------------------------------------- one mail with many attachments
@@ -138,7 +138,7 @@ for _, kind in ipairs({ "expired", "cancelled" }) do
   eq(line().toPost, 100, "unread " .. kind .. " goods are not collected")
   eq(OneButtonGoldCharDB.posted.Item5.qty, 4, "the posted record stays while the mail is unread")
   eq(OneButtonGoldCharDB.returning[5], kind == "cancelled" and 4 or nil, "the returning count stays")
-  eq(OneButtonGoldDB.sales.PvP.Item5, nil, "no expiry recorded yet")
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item5, nil, "no expiry recorded yet")
   has(text(), "Collecting mail 1 of 1")
   G.pending, mail.loading = nil, nil G.fire("MAIL_INBOX_UPDATE") G.tick()
   G.deliver() G.fire("MAIL_INBOX_UPDATE") G.tick()
@@ -159,7 +159,7 @@ eq(line().toPost, 104, "the mail can still be taken once")
 for _, kind in ipairs({ "expired", "cancelled", "buyer", "seller" }) do
   for _, other in ipairs({ 5, 6 }) do -- even two identical mails are counted separately
     C = bought()
-    local char, sales = OneButtonGoldCharDB, OneButtonGoldDB.sales.PvP
+    local char, sales = OneButtonGoldCharDB, OneButtonGoldDB.sales["PvP Horde"]
     char.posted.Item5 = { id = 5, qty = other == 5 and 8 or 4, cost = other == 5 and 400 or 200 }
     local counts = kind == "cancelled" and char.returning or kind == "expired" and char.expired or kind == "buyer" and char.mail
     if counts then counts[5] = 4 counts[other] = (counts[other] or 0) + 4 end
