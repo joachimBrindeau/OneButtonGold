@@ -56,7 +56,7 @@ end
 -- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show() G.scanner()
-  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") has(OneButtonGoldFrame.go.text, "Checking") G.progress(0.1) G.second() local drawn = G.rows
+  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() has(OneButtonGoldFrame.go.text, "Checking") G.progress(0.1) G.second() local drawn = G.rows
   for i = 11, 90 do G.progress(i / 100) G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
   eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (90%)...", "the button follows")
   G.throttled = false G.finish() eq(G.rows ~= drawn, true, "drawn again when done") has(OneButtonGoldFrame.go.text, "Checking")
