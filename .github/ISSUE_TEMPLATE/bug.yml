@@ -1,0 +1,41 @@
+name: Bug report
+description: Something is wrong, or the game shows an error
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: button
+    attributes:
+      label: What did the button say?
+      placeholder: Buy 40 Linen Cloth, 1g 20s
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      description: Copy it from BugSack, if there is one.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+      description: From the AddOns list, or the day you downloaded it.
+    validations:
+      required: true
+  - type: input
+    id: addons
+    attributes:
+      label: Related addons
+      description: Which of these do you use? Auctionator, Questie, TomTom, TradeSkillMaster, Polestar, Shortest Path Forever
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I use the latest version of One Button Gold and of Auctionator
+          required: true

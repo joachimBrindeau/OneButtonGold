@@ -2,8 +2,12 @@
 
 [![CI](https://github.com/joachimBrindeau/OneButtonGold/actions/workflows/ci.yml/badge.svg)](https://github.com/joachimBrindeau/OneButtonGold/actions/workflows/ci.yml)
 
-A profession and Auction House addon for making gold in World of Warcraft: Forever. Say how much gold you want to invest,
-and One Button Gold plans what to buy, craft and sell. Then one button takes you through it, step by step.
+**A gold-making addon for WoW Forever that plans your crafting professions and Auction House trades.**
+
+Say how much gold you want to invest, and One Button Gold plans what to buy, craft and sell. Then one button takes you through it,
+step by step.
+
+[Install](#install-the-addon) | [Your first plan](#your-first-plan) | [Questions](https://github.com/joachimBrindeau/OneButtonGold/discussions) | [Report a bug](https://github.com/joachimBrindeau/OneButtonGold/issues/new/choose)
 
 ![The One Button Gold window: what to buy, craft and post, with the next step on the button at the bottom](docs/window.jpg)
 
@@ -23,7 +27,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 > There is no release yet. The addon is tested in a simulated game, and
 > [the checks in the real one](https://github.com/joachimBrindeau/OneButtonGold/issues/14) are still open. Start with a small amount.
 
-## Install
+## Install the addon
 
 1. Install [Auctionator](https://www.curseforge.com/wow/addons/auctionator). One Button Gold needs it for prices.
 2. [Download One Button Gold](https://github.com/joachimBrindeau/OneButtonGold/archive/refs/heads/main.zip) and unzip it.
@@ -39,7 +43,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 New to Auctionator? A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
-## What it does with your gold
+## How it picks crafts and Auction House trades
 
 - It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more.
 - It puts about a third of your amount into one product at most.
@@ -61,7 +65,9 @@ Some things happen without a click:
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
 - "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
 
-## Works better with
+## Works with Auctionator, Questie, TomTom and TradeSkillMaster
+
+Auctionator is required. The others are optional:
 
 | Addon | What it adds |
 |---|---|
@@ -72,15 +78,18 @@ Some things happen without a click:
 
 ## Good to know
 
+- It is not a bot. You do the walking, and every Auction House purchase, batch of crafts and post starts with your click.
 - It does nothing at the neutral Auction House, which has its own prices and a bigger cut.
 - Plans, the log and earnings are kept for each character.
 
 ## Help and development
 
-Found a bug, or have an idea? [Open an issue](https://github.com/joachimBrindeau/OneButtonGold/issues). For an error, add the text that
-BugSack shows.
+- Questions: ask in [Discussions](https://github.com/joachimBrindeau/OneButtonGold/discussions).
+- Bugs and ideas: [open an issue](https://github.com/joachimBrindeau/OneButtonGold/issues/new/choose). For an error, add the text that
+  BugSack shows.
+- New versions: click Watch, Custom, Releases at the top of this page.
 
-To work on the code, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+To work on the code, start with [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 
