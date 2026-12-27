@@ -102,6 +102,14 @@ do
   local said, log = #G.said, #OneButtonGoldCharDB.log G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(#G.said + #OneButtonGoldCharDB.log, said + log, "a long scan skips no check")
 end
 
+do -- goods on hold are looked at again after a scan, without leaving the Auction House
+  S.bought() G.scanner(false) G.market[5], G.scan["5"] = { { 20, 500 } }, 20
+  S.arrive(5) text() eq(S.line().held ~= nil, true, "on hold below cost")
+  G.market[5], G.scan["5"] = { { 1000, 50 } }, 1000
+  G.clock = G.clock + 60 G.progress(0.5) G.finish() S.lookUp(5)
+  has(text(), "Post 100 Item5 at 1000c")
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100

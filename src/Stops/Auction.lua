@@ -28,7 +28,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
   end
   A.Reset()
   A.Recount(true)
-  for _, l in ipairs(ns.Lines()) do ns.Planner.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
+  ns.Core.Recheck()
   ns.Core.arrived = "new"
   ns.Opened("ah", AuctionHouseFrame)
 end)

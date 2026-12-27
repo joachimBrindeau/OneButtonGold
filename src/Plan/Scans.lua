@@ -84,12 +84,17 @@ function C.NewPlan()
   C.MakePlan()
 end
 
+-- Prices may have changed, at a new visit or after a scan: goods on hold are looked at again.
+function C.Recheck()
+  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.Bags(l.output) + ns.Bank(l.output)) end
+end
+
 -- Both kinds of scan, whoever started it. Before the next one, which must find the scan done.
 local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
 Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
   local before = progress
   local complete = event == summary.ScanComplete or event == full.ScanComplete
-  if ns.at.ah and complete then ns.Sources.Scanned() end
+  if ns.at.ah and complete then ns.Sources.Scanned() C.Recheck() end
   progress = not complete and math.floor((part or 0) * 100) or nil
   if before and progress then
     if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
