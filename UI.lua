@@ -16,7 +16,7 @@ local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
-local WIDTH = 380 -- the smallest: the money line fits
+local WIDTH = 399 -- the smallest: the money line fits
 local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could not buy", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
   skipped = "Left out recipes that need" }
@@ -404,7 +404,7 @@ local function createWindow()
   frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate,ClickToDragTemplate")
   frame:Hide()
   local size = ns.db.size or { WIDTH, 344 }
-  frame:SetSize(size[1], size[2])
+  frame:SetSize(math.max(WIDTH, size[1]), size[2])
   frame:SetResizable(true)
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
@@ -482,11 +482,11 @@ end
 
 local function createFooter()
   frame.about = text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
-  frame.about:SetPoint("BOTTOMRIGHT", -33, 46)
+  frame.about:SetPoint("BOTTOMRIGHT", -14, 46)
   frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the money. A click makes another plan
   frame.gain:SetPoint("TOPLEFT", 16, -34)
-  frame.gain:SetPoint("TOPRIGHT", -52, -34)
+  frame.gain:SetPoint("TOPRIGHT", -71, -34)
   frame.gain:SetHeight(16)
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
@@ -504,7 +504,7 @@ local function createFooter()
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
   explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
-  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 44)
+  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "TOPRIGHT", -52, -34)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
   end, ageText)
