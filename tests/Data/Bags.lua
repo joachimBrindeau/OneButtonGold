@@ -36,6 +36,9 @@ do
 end
 
 do -- vendor goods that do not all fit: fill the bags, then go to the Auction House once
+  G.start() local short = G.ns.Shortages
+  local function buys(unit) G.ns.Shortages = function() return { { id = 1, qty = 1, unit = unit, limit = 50, source = "ah" } } end return #select(2, G.ns.ToBuy()) end
+  eq(buys(50), 1, "bought at our limit") eq(buys(51), 0, "not above it") G.ns.Shortages = short
   S.two() G.fire("MERCHANT_CLOSED") S.find(5).toPost, G.bag[5], G.bag[1] = 20, 20, 1000
   G.stack, G.slots = 100, 2 has(text(), "from Trader Bob", "room for one of two: fills the bags first")
   G.slots = 1 eq(text(), "Go to the Auction House to post", "no trip to top up a started stack")

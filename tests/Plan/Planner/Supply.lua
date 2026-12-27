@@ -99,6 +99,7 @@ do -- materials we own count at what selling them would bring
   eq(p.spend, 100, "once both copies are covered, only the shortage costs more gold")
 
   -- Goods of the product we already have: the price check before buying counts their cost, so a plan must too.
+  eq(P.Covers(100, 100, 0), true, "a sale that just covers the cost is no loss") eq(P.Covers(99, 100, 0), false, "one copper less is")
   local again = recipe(3, { 1, 1 })
   local function having(cost) return withPaid({ again }, nil, { [1] = sale(100), [3] = sale(125) }, {}, { [3] = cost }).lines end
   eq(having(105)[1].unitCost, 105, "new ones count at what the dearest cost") eq(#having(115), 0, "none when the price does not cover that")
