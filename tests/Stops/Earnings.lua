@@ -71,6 +71,11 @@ do
   G.clock = G.clock + 3550 sold(4, 2000) sold(4, 2000) earned(2200, "both mails were counted") eq(units(), 8, "still eight")
   sold(2, 1000) earned(2800, "a sale only the mail told about") eq(units(), 10, "all ten")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 sold(10, 5000) earned(1100 + 1800, "one mail for more: only the rest is new") eq(units(), 10, "each once")
+  posted(10, 200) auctions(sale(4, 2000, 3000))
+  mail({ kind = "seller", n = 4, bid = 3200, cash = 3040 })
+  earned(3340, "an older sale mailing now does not consume the newer Auction House sale")
+  G.clock = G.clock + 3000 mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
+  earned(3340, "the newer sale still reconciles with its own mail") eq(units(), 8, "both sales count once")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
   posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() local note for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.phase == "logTotal" then note = r.note end end has(note, "Earned <red>-1c") -- whole copper

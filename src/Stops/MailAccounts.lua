@@ -74,9 +74,9 @@ end
 
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
 function M.Paid(m)
-  local rest = m.count
+  local rest, now = m.count, time()
   for _, k in ipairs(m.unit and ns.char.sold or {}) do
-    local n = k.name == m.item and math.min(rest, k.left) or 0
+    local n = k.name == m.item and now >= k.due and math.min(rest, k.left) or 0
     k.left, rest = k.left - n, rest - n
   end
   local part = rest / m.count
