@@ -20,7 +20,7 @@ do
     has(text(), name .. " at 900c") has(C.NextStep().about, "from the last scan") eq(first.held, nil, "not on hold: " .. way)
     G.clock = G.clock + 1 has(text(), name, "does not go back to checking")
     G.age = 2 has(text(), name .. " at 1000c") has(C.NextStep().about, "usual price") G.age = 0
-    G.scan[tostring(first.output)] = 10 has(text(), "Checking Item" .. second.output) eq(first.held ~= nil, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
+    G.scan[tostring(first.output)] = 10 has(S.checking(), "Checking Item" .. second.output) eq(first.held ~= nil, true, "never below cost") eq(#G.posted, 0, "nothing posted by itself")
   end
   goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 local late = C.Lines()[1].output has(text(), "Post 5 Item" .. late)
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")

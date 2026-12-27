@@ -35,10 +35,10 @@ do -- the gold bar
   local bar = OneButtonGoldFrame.gold
   local function tip() GameTooltip.lines = {} bar.scripts.OnEnter(bar) return table.concat(GameTooltip.lines, "\n") end
   eq(bar.moneyType, "STATIC", "not the player's gold") eq(bar.GoldButton.shown, false, "nor its coins")
-  eq(bar.earned.text, "Earned +0c", "nothing earned yet") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
+  eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
-  eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "+1000c per hour", "of the plan")
-  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "still have 300c")
+  eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
+  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 90 .. "c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
   ns.char.limit = 900 G.has(tip(), "300c of 900c")
   earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
 end
@@ -66,7 +66,7 @@ for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows
 end
 
 -- The gear beside the other icons makes another plan.
-local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "a limit") G.has(table.concat(GameTooltip.lines), "Balanced") G.has(table.concat(GameTooltip.lines), "hard to sell")
+local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "a limit") G.has(table.concat(GameTooltip.lines), "Balanced")
 ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton

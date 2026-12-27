@@ -80,8 +80,9 @@ function A.Settled(ready, started)
   return true
 end
 
+-- The button stays calm: which item it is goes in the tooltip.
 function A.CheckingStep(phase, id, about, progress)
-  return ns.Step(phase, "Checking " .. ns.Name(id) .. (progress or "") .. "...", nil, about)
+  return ns.Step(phase, "Checking prices" .. (progress or "") .. "...", nil, ns.Name(id) .. ": " .. about)
 end
 
 -- The part of the listings that is too small to matter: so few sell out soon.
