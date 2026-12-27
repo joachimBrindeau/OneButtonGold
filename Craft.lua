@@ -8,18 +8,14 @@ function M.Craftable(line)
   if #ns.Sources.MissingTools(line.recipe) > 0 then return 0 end
   local n = line.left
   for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Free(i.id) / i.qty)) end
-  local fit = math.min(n, math.floor(ns.Room(line.output, true) / line.yield))
-  return fit, fit < n
+  local room = math.floor(ns.Room(line.output, true) / line.yield)
+  return math.min(n, room), room < n
 end
 
 local GAP = 2 -- seconds between two crafts of a batch, at most
 local batch -- the crafts the player asked for: { line, done, total, at }
 
-local function start(line, n)
-  batch = { line = line, done = 0, total = n, at = time() }
-  C_Timer.After(GAP + 0.1, ns.Refresh) -- a refused craft brings no event
-  C_TradeSkillUI.CraftRecipe(line.recipe, n)
-end
+local function refreshAfterGap() C_Timer.After(GAP + 0.1, ns.Refresh) end -- a refused craft brings no event
 
 function M.Step()
   local prof = ns.Sources.OpenProfession()
@@ -40,7 +36,11 @@ function M.Step()
       else
         local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
         return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),
-          function() start(line, n) end)
+          function()
+            batch = { line = line, done = 0, total = n, at = time() }
+            refreshAfterGap()
+            C_TradeSkillUI.CraftRecipe(line.recipe, n)
+          end)
       end
     end
   end
@@ -55,7 +55,8 @@ local function find()
   if not wanted or wanted.prof ~= ns.Sources.OpenProfession() then return end
   local info = time() - wantedAt < 10 and C_TradeSkillUI.GetRecipeInfo(wanted.recipe)
   wanted = nil
-  if info and searchBox() then searchBox():SetText(info.name) end
+  local box = info and searchBox()
+  if box then box:SetText(info.name) end
 end
 
 -- At once when the profession is open, else as soon as it opens.
@@ -89,7 +90,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
         FlashClientIcon()
       end
       batch = nil
-    else C_Timer.After(GAP + 0.1, ns.Refresh) end
+    else refreshAfterGap() end
   end
   for _, l in ipairs(ns.Lines()) do
     if l.recipe == spell and l.left > 0 then
@@ -102,9 +103,9 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
       local r = ns.char.recipes[spell]
       if r then C_Timer.After(1, function() local left = ns.Sources.Cooldown(spell) r.ready = left > 0 and time() + left or nil end) end
       if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
-      local box = searchBox()
       -- All made: show the other recipes again, unless the player searched for something else.
-      if box and (l.part and l.runs or l.left) == 0 and box:GetText() == C_TradeSkillUI.GetRecipeInfo(spell).name then box:SetText("") end
+      local box = (l.part and l.runs or l.left) == 0 and searchBox()
+      if box and box:GetText() == C_TradeSkillUI.GetRecipeInfo(spell).name then box:SetText("") end
       return ns.Refresh()
     end
   end
