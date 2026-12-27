@@ -1202,6 +1202,14 @@ do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
   G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too") G.results(3) has(C.NextStep().about, "Cheapest now: ") has(C.NextStep().about, "You earn ")
 end
+-- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
+do
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldFrame:Show() G.scanner()
+  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") has(NextGoldFrame.go.text, "Checking") G.progress(0.1) G.second() local drawn = G.rows
+  for i = 11, 90 do G.progress(i / 100) G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
+  eq(G.rows, drawn, "drawn once") eq(NextGoldFrame.go.text, "Scanning prices (90%)...", "the button follows")
+  G.throttled = false G.finish() eq(G.rows ~= drawn, true, "drawn again when done") has(NextGoldFrame.go.text, "Checking")
+end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
   local items, side

@@ -8,7 +8,7 @@ local live -- current lookup: { id, phase, sent }, then its answer: { tiers, com
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 local checked = {} -- plan lines and materials whose price was checked before the first purchase
-local blocked -- a lookup could not be asked yet: the game says when it can
+local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 local checkingSince -- when we started to wait for the price of a product
 local posting -- when we last asked to post, until the goods leave the bags
 local posted -- what that was, for the button
@@ -41,7 +41,7 @@ local function lookup(phase, id, about)
   if not asked then
     local key = C_AuctionHouse.MakeItemKey(id)
     local info = C_AuctionHouse.IsThrottledMessageSystemReady() and C_AuctionHouse.GetItemKeyInfo(key)
-    blocked = not info
+    blocked = not info and id or nil
     if info then
       live = { id = id, phase = phase, sent = time() }
       -- Gear is listed by item level, and only this search finds all of them. Blizzard's sell window does the same.
@@ -343,8 +343,13 @@ local function empty(has, full, quantity)
   return true
 end
 
-local function unblocked() if blocked then ns.Refresh() end end
-ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", unblocked)
+-- Not during a scan, which brings these events by the thousand.
+local function unblocked(id)
+  if not blocked or id and id ~= blocked or ns.Core.Scanning() then return end
+  blocked = nil
+  ns.Refresh()
+end
+ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() unblocked() end)
 ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
 
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
@@ -453,5 +458,7 @@ C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
   countListed()
   ns.Core.Arrive()
-  if not (live and live.tiers) then ns.Refresh() end
+  if ns.Core.Scanning() then
+    if ns.UI then ns.UI.ShowStep() end
+  elseif not (live and live.tiers) then ns.Refresh() end
 end)

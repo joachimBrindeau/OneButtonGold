@@ -221,23 +221,30 @@ local function planText(plan)
   return ("Spend %s, expect +%s"):format(rounded(plan.spend), rounded(plan.profit))
 end
 
+-- The main button and the line above it. Cheap, for what changes often. Returns the step.
+function UI.ShowStep()
+  if not frame or not frame:IsShown() then return end
+  local step = C.NextStep()
+  offerSpell(step)
+  C.Guide(step)
+  frame.go:SetText(step.text)
+  frame.about:SetText(step.about or "")
+  frame.go:SetEnabled(step.run ~= nil)
+  return step
+end
+
 function UI.Refresh()
   if not frame then return end
   if not frame:IsShown() then -- the arrow still leads from place to place
     if ns.char.marked and not ns.at.ah then C.Guide(C.NextStep()) end
     return
   end
-  local step = C.NextStep()
+  local step = UI.ShowStep()
   local locked = step.professions
   local scanning = C.Scanning() -- the main button tells how far
-  offerSpell(step)
-  C.Guide(step)
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
-  frame.go:SetText(step.text)
-  frame.about:SetText(step.about or "")
-  frame.go:SetEnabled(step.run ~= nil)
   local plan = ns.char.plan
   frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done."

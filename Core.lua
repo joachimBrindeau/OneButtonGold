@@ -23,7 +23,7 @@ end
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
 local tries = 0 -- how often the plan being made has waited
 local waiting -- a plan was asked for during a scan: it is made when the scan is done
-local progress -- of a scan by Auctionator, from 0 to 1
+local progress -- of a scan by Auctionator, in percent
 local arrived -- the Auction House was just opened: "new" until prices and plan are looked at, "planning" until the plan is made
 
 -- Auctionator's scan, which exists once the Auction House was open.
@@ -36,7 +36,7 @@ function C.Scan()
 end
 
 -- Meanwhile we search for nothing: Auctionator would drop the prices it has read so far.
-function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress * 100), nil, "Auctionator is reading all prices") end
+function C.ScanStep() return ns.Step("plan", ("Scanning prices (%d%%)..."):format(progress), nil, "Auctionator is reading all prices") end
 
 -- True when there are newer prices than the plan was made with.
 function C.Stale()
@@ -162,8 +162,10 @@ end
 local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
 Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
   local before = progress
-  progress = event ~= summary.ScanComplete and event ~= full.ScanComplete and math.floor((part or 0) * 100) / 100 or nil
-  if progress ~= before then ns.Refresh() end
+  progress = event ~= summary.ScanComplete and event ~= full.ScanComplete and math.floor((part or 0) * 100) or nil
+  if before and progress then
+    if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
+  else ns.Refresh() end
 end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
 Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
   if waiting or ns.char and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
