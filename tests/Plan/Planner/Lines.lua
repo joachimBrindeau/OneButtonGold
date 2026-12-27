@@ -19,6 +19,14 @@ local part = P.NewLine(craft, {}, 30) P.Grow(part, 3) eq(part.part, true, "a par
 local begun = P.NewLine(craft, {}, 30, sale) P.Grow(begun, 3, { cost = 90, spend = 90, profit = 9 }) P.Returned(begun, 2, 2) eq(begun.left, 3, "goods that come back replace no crafts: their materials may be paid")
 eq(P.Made(part, 30), false, "one of three") eq(part.runs, 2, "counted") eq(part.toPost, 0, "never posted")
 
+do -- leftovers made the product cheap so far, but the next run pays for every input: the limit must keep a gain on that
+  local most = P.MAX_SLIPPAGE P.MAX_SLIPPAGE = 2
+  local cheap = P.NewLine(craft, { { id = 1, qty = 2, unit = 100, source = "ah" } }, 0, { price = 200, usual = 200, days = 9, share = 1 })
+  P.Grow(cheap, 1, { cost = 100, spend = 100, profit = 90 })
+  local limit = P.Shortages({ cheap }, function() return 0 end)[1].limit P.MAX_SLIPPAGE = most
+  eq(limit > 100 and limit < P.Net(200), true, "below what one sells for")
+end
+
 for _, file in ipairs(G.files()) do
   for text in file:find("Lines%.lua$") and function() end or io.lines(file) do
     for statement in (text:gsub("%f[%w]then%f[%W]", "\n"):gsub("%f[%w]do%f[%W]", "\n"):gsub("%f[%w]else%f[%W]", "\n")):gmatch("[^\n]+") do
