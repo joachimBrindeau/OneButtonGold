@@ -23,7 +23,7 @@ local function post(line, loc, qty, unit, status)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
-  posting = { sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
+  posting = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
   local cost, gain = line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost -- crafting more can change them before these goods leave the bags
   local left = qty
   ns.Watch(id, function(change)
@@ -56,6 +56,13 @@ local function post(line, loc, qty, unit, status)
   end
   if deposit then ns.db.deposit[id] = deposit / qty end
 end
+
+-- Blizzard confirms the cached location before the goods leave the bags.
+local function confirmed(loc)
+  if posting and posting.loc == loc then posting.sent = time() end
+end
+hooksecurefunc(C_AuctionHouse, "ConfirmPostCommodity", confirmed)
+hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", confirmed)
 
 function A.PostStep()
   if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
