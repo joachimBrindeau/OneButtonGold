@@ -24,9 +24,18 @@ for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAIL
   end
 end
 
-C = materials() -- the first click only asks for the price, and 10% more is the limit
+C = materials() -- one click asks for the price and pays it, and 10% more is the limit
 C.Run() C.Run() eq(G.started, 1, "asked once") eq(G.confirmed, 0, "not bought without a price")
-G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) has(text(), "Confirm 200 Item1, 22000c") eq(G.confirmed, 0, "a second click is needed")
+G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) eq(G.confirmed, 1, "pays by itself") awaited(200, "paid") has(text(), "Buying 200 Item1")
+eq(OneButtonGoldCharDB.paid[1], 110, "at its real price") G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) C.Run() eq(G.confirmed, 1, "once")
+C = materials() -- the game wants a click for it: nothing counts as paid until then
+G.refuses = true C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) eq(G.confirmed, 0, "refused") awaited(nil, "not paid")
+eq(OneButtonGoldCharDB.paid[1], nil, "no cost noted") has(text(), "Confirm 200 Item1, 22000c") C.Run() eq(G.confirmed, 1, "paid by the click") awaited(200, "now it is")
+C = materials() -- the game tells only after our call
+C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) G.fire("ADDON_ACTION_BLOCKED", "Other", "ConfirmCommoditiesPurchase()") awaited(200, "another addon")
+G.fire("ADDON_ACTION_BLOCKED", "OneButtonGold", "SetPoint()") awaited(200, "another action")
+G.fire("ADDON_ACTION_BLOCKED", "OneButtonGold", "ConfirmCommoditiesPurchase()") awaited(nil, "taken back")
+C = materials() C.Run() G.gold = 19999 G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) eq(G.confirmed, 0, "not without the gold")
 C = materials()
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22001) eq(G.cancelled, 1, "one copper above the limit is cancelled")
 C = materials()

@@ -15,6 +15,16 @@ function A.DropQuote(expired)
 end
 function A.ForgetPurchase() purchase, unanswered = nil, 0 end
 
+local manual -- the game refused a payment without a click: from then on the player confirms
+local paying, refused -- true during our own call, and when the game refused it
+local function confirm()
+  local p = purchase
+  paying, refused = true, nil
+  C_AuctionHouse.ConfirmCommoditiesPurchase(p.id, p.qty)
+  if not refused then ns.Pay(p.id, p.total / p.qty) end
+  paying, refused = nil, nil
+end
+
 -- The purchase in progress, if any.
 function A.PurchaseStep()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
@@ -28,10 +38,7 @@ function A.PurchaseStep()
   if purchase.confirmed then return ns.Step("ah", "Buying " .. goods .. "...") end
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
-    function()
-      ns.Pay(purchase.id, purchase.total / purchase.qty)
-      C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
-    end, "Final price. Your limit is " .. ns.Money(purchase.limit))
+    confirm, "Final price. Your limit is " .. ns.Money(purchase.limit))
 end
 
 local function bought(id, qty, total, commodity)
@@ -51,7 +58,7 @@ hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
-  if not ns.char then return end
+  if not ns.char or refused then return end
   unanswered = unanswered + 1
   purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
@@ -67,7 +74,7 @@ function A.OrderStep(id, qty, total, limit)
   return ns.Step("ah", "Buy " .. goods, function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
     A.live, purchase = nil, { id = id, qty = qty, limit = limit * qty, sent = time() }
-  end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
+  end, ("%s each now. Buys at once when the final price is within your limit of %s each"):format(ns.Money(total / qty), ns.Money(limit)))
 end
 
 ---------------------------------------------------------------- events
@@ -83,6 +90,8 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
       ns.Say("The price just went up, so I cancelled that purchase.")
     else
       purchase.total = total
+      -- Pays by itself, but only when this can be no answer to another quote.
+      if not manual and unanswered == 0 and total <= GetMoney() then confirm() end
     end
   elseif not purchase and asked then -- bought by hand: only a warning
     local s = A.Shortages(asked.id)
@@ -92,6 +101,21 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
     end
   end
   ns.Refresh()
+end)
+
+-- The game may tell during our call, or just after it: then what we noted as paid is taken back.
+ns.On("ADDON_ACTION_BLOCKED ADDON_ACTION_FORBIDDEN", function(addon, action)
+  if addon ~= "OneButtonGold" then return end
+  if paying then
+    manual, refused = true, true
+  elseif purchase and purchase.confirmed and (action or ""):find("ConfirmCommoditiesPurchase", 1, true) then
+    manual = true
+    answered()
+    ns.Await(purchase.id, -purchase.qty)
+    ns.Log("failed", { id = purchase.id, qty = purchase.qty })
+    purchase = nil
+    ns.Refresh()
+  end
 end)
 
 ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()

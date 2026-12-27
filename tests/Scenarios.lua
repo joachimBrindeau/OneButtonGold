@@ -59,7 +59,8 @@ function S.materials()
   has(S.text(), "Buy 200 Item1, 20000c")
   return G.ns.Core
 end
-function S.quoted() S.materials() G.ns.Core.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) return G.ns.Core end
+function S.quoted() S.materials() G.refuses = true G.ns.Core.Run() -- the player must confirm
+  G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) return G.ns.Core end
 function S.purchase()
   S.quoted() G.ns.Core.Run()
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")

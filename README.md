@@ -16,7 +16,6 @@ The button always shows the next step. A plan could go like this:
 ```text
 Go to the Auction House to buy
 Buy 40 Linen Cloth, 1g 20s
-Confirm 40 Linen Cloth, 1g 20s
 Collect your purchases at a mailbox
 Craft 20 Bolt of Linen Cloth
 Go to the Auction House to post
@@ -48,7 +47,7 @@ New to Auctionator? A product needs five days of prices before it can join a pla
 - It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more.
 - It puts about a third of your amount into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
-- Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
+- Every material has a price limit. At the Auction House, one click buys, and only when the final price is within that limit.
 - It does not post goods below what they cost you. They wait, and the window says how much you would lose.
 
 These are estimates from listings and from your own sales, so goods can still stay unsold.
