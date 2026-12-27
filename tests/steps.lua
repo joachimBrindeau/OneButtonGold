@@ -1307,7 +1307,9 @@ for _, first in ipairs({ "cast", "bags" }) do
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
   G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again
-  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 60 has(text(), "Crafting 1 of 49", "however slow the server is")
+  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 4 has(text(), "Crafting 1 of 49", "the server may be slow")
+  G.casting, G.spell = "Recipe77", 77 G.clock = G.clock + 60 has(text(), "Crafting 1 of 49", "however long a craft takes") G.casting, G.spell = nil, nil has(text(), "Crafting 1 of 49", "between two crafts")
+  G.clock = G.clock + 5 has(text(), "Craft 49 Item3", "the game dropped it without a word: offered again") C.Run() has(text(), "Crafting 1 of 49", "and asked again")
   for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
     G.fire(event, "player", "g", 8690) has(text(), "Crafting 1 of 49") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
   end

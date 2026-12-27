@@ -12,14 +12,16 @@ function M.Craftable(line)
   return math.min(n, room), room < n
 end
 
-local batch -- the crafts the player asked for, until they are made or the game says it stopped: { line, done, total }
+local batch -- the crafts the player asked for, until they are made or the game says it stopped: { line, done, total, at }
+-- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
 
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
   if not prof then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
-  if batch and (not casting or spell == batch.line.recipe) then
+  if batch and spell == batch.line.recipe then batch.at = time() end
+  if batch and (not casting or spell == batch.line.recipe) and time() - batch.at < ns.ANSWER / 2 then
     local l = batch.line
     return ns.Step("craft", ("Crafting %d of %d %s..."):format((batch.done + 1) * l.yield, batch.total * l.yield, ns.Name(l.output)))
   end
@@ -36,7 +38,7 @@ function M.Step()
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what)
       else
         return ns.Step("craft", "Craft " .. what, function()
-          batch = { line = line, done = 0, total = n }
+          batch = { line = line, done = 0, total = n, at = time() }
           C_TradeSkillUI.CraftRecipe(line.recipe, n)
         end)
       end
@@ -91,7 +93,7 @@ ns.On("UNIT_SPELLCAST_FAILED_QUIET", castFailed)
 ns.On("UI_ERROR_MESSAGE", function() if not UnitCastingInfo("player") then refused() end end)
 
 local function countBatch()
-  batch.done = batch.done + 1
+  batch.done, batch.at = batch.done + 1, time()
   if batch.done < batch.total then return end
   if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
     PlaySound(SOUNDKIT.READY_CHECK)
