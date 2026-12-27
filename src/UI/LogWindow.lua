@@ -3,9 +3,10 @@ local _, ns = ...
 
 function ns.UI.DrawLog()
   local stats = ns.UI.LogPlanStats(ns.char.plan) -- also while closed: the time of the whole plan is known only at its start
-  local state = ns.logged
+  if not ns.UI.log:IsShown() then return end
+  local state = ns.Day(time()) .. " " .. ns.logged
   for _, s in ipairs(stats) do state = state .. " " .. s.note end
-  if not ns.UI.log:IsShown() or ns.UI.log.drawn == state then return end
+  if ns.UI.log.drawn == state then return end
   ns.UI.log.drawn = state
   ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats), "Nothing happened yet")
 end

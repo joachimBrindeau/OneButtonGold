@@ -42,14 +42,15 @@ function ns.UI.OfferSpell(step)
   local spell = step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
   local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
-  if InCombatLockdown() or offer == offered and mine == offeredKey and second == offeredSecondKey then return end
+  if InCombatLockdown() then return end
+  if spell then cast:SetText(step.text) end
+  if offer == offered and mine == offeredKey and second == offeredSecondKey then return end
   offered, offeredKey, offeredSecondKey = offer, mine, second
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
   if spell then
     cast:SetAttribute("spell", spell)
-    cast:SetText(step.text)
     cast:SetAllPoints(ns.UI.frame.go)
   end
   for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do
