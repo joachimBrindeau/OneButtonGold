@@ -37,7 +37,8 @@ A module may read another module's table only inside functions, never while load
   The same thing again on the same day adds to the newest entry. Trimmed to 14 days at login. `ns.logged` tells `Window.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit)`: adds to the results of one product. `ns.char.totals` keeps them for good,
   `{ [itemID] = { sold, unsold, profit } }`, for All time in the log window. `Mail.lua` adds to it whenever it adds to Earned.
-- `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
+- `ns.Changed(id, why, cuts)`: something a check took off the plan, for the main list and the log. `cuts`, from `Planner.Shrink`,
+  are the products made less of, for the tooltip.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold.

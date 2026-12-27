@@ -912,6 +912,8 @@ do
   do -- the last material is short: shrunk before the first is bought
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
     has(text(), "Buy 4 Item1") eq(left(), 2, "two crafts")
+    local c = phase("changes")[1] eq(c.why, "4 of 10 at 66c or less", "how many of how many, and our limit") eq(logged("changed", c.why), true, "logged")
+    eq(#c.cuts, 1, "one product") eq(c.cuts[1].id, 3, "which") eq(c.cuts[1].now, 2, "made now") eq(c.cuts[1].was, 5, "made before")
   end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")

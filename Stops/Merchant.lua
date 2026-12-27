@@ -76,8 +76,7 @@ local function dropBlocked()
   for _, s in ipairs(ns.Shortages()) do
     local why = obstacle(s.id)
     if why and s.source == "vendor" and not s.tool then
-      ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
-      ns.Changed(s.id, why)
+      ns.Changed(s.id, why, ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id)))
     end
   end
 end

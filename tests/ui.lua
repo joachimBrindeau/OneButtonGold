@@ -80,6 +80,9 @@ local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2
 G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while progress is unknown")
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
+-- A material a check found too few of: the row says why, its tooltip what is made less of.
+C.Phases = function() return { { key = "buy", label = "Changed", items = { { id = 1, qty = 0, why = "4 of 10 at 66c or less", cuts = { { id = 3, now = 2, was = 5 } } } } } } end
+G.has(hover(), "Now making Item3") eq(G.rows[2].row.note.text, "4 of 10 at 66c or less", "why")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
 local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, NextGoldRowButton
 local sought ns.Craft = { Find = function(l) sought = l end }

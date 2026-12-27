@@ -411,15 +411,18 @@ end
 
 -- A material became too expensive or ran out: shrink the plan to what we can still make.
 function P.Shrink(lines, id, available)
+  local cuts = {} -- what is made less of: { id, now, was }
   for _, l in ipairs(lines) do
     if l.kind == "craft" then
       for _, i in ipairs(l.inputs) do
         if i.id == id then
           local left = min(l.left, floor(available / i.qty))
+          if left < l.left then cuts[#cuts + 1] = { id = l.output, now = left * l.yield, was = l.left * l.yield } end
           P.Cut(l, left)
           available = available - left * i.qty
         end
       end
     end
   end
+  return cuts
 end

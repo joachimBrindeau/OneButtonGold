@@ -89,15 +89,12 @@ end
 
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty)
-  local why = "Too expensive"
+  local why = ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(limitOf(s)))
   if not A.live.commodity then
     ns.db.single[s.id] = true
     why = "Not sold in bulk"
-  elseif qty > 0 then
-    why = ("Only %d cheap enough"):format(qty)
   end
-  ns.Changed(s.id, why)
-  ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty)
+  ns.Changed(s.id, why, ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id) + qty))
 end
 
 -- All materials still to buy, in Auctionator's Shopping tab: exact names, quantities and our price limits.

@@ -143,11 +143,11 @@ local function trimLog()
   ns.char.log = kept
 end
 
--- Something a check changed in the plan: in the list of the window, and in the log.
-function ns.Changed(id, why)
+-- Something a check changed in the plan: in the list of the window, and in the log. cuts: from Planner.Shrink.
+function ns.Changed(id, why, cuts)
   local plan = ns.char.plan
   plan.changes = plan.changes or {}
-  table.insert(plan.changes, { id = id, qty = 0, why = why })
+  table.insert(plan.changes, { id = id, qty = 0, why = why, cuts = cuts })
   ns.Log("changed", { id = id, why = why })
 end
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
