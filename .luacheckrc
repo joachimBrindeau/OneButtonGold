@@ -30,7 +30,7 @@ read_globals = {
   "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame",
   "QuestieLoader", "RED_FONT_COLOR", "SOUNDKIT", "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "Settings", "ShortestPathForever",
   "SetOverrideBinding", "SetOverrideBindingClick", "StaticPopup_Show", "StaticPopup_ShowGenericConfirmation", "TSM_API", "TomTom", "UIParent", "UISpecialFrames", "UiMapPoint",
-  "UnitCastingInfo", "UnitFactionGroup", "UnitGUID", "UnitName", "UnitPosition", "bit", "date", "hooksecurefunc", "issecretvalue", "strsplit", "time",
+  "UnitCastingInfo", "UnitExists", "UnitFactionGroup", "UnitGUID", "UnitName", "UnitPosition", "bit", "date", "hooksecurefunc", "issecretvalue", "strsplit", "time",
   "tinsert",
 }
 

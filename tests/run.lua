@@ -409,7 +409,7 @@ eq(G.posted[1][2], 100, "posted in one click") eq(C.Lines()[1].toPost, 0, "nothi
 
 G.inbox = { { kind = "seller", id = 3, n = 60 }, { kind = "expired", id = 3, n = 40 } }
 G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
-eq(NextGoldDB.sales.Item3.sold, 60, "sales learned") eq(NextGoldDB.sales.Item3.expired, 40, "expiry learned")
+eq(NextGoldDB.sales.PvP.Item3.sold, 60, "sales learned") eq(NextGoldDB.sales.PvP.Item3.expired, 40, "expiry learned")
 eq(C.Lines()[1].toPost, 40, "expired goods are posted again")
 
 G.fire("AUCTION_HOUSE_SHOW") G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")

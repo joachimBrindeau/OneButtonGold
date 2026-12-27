@@ -12,6 +12,7 @@ A module may read another module's table only inside functions, never while load
 
 ## State.lua: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
+- `ns.market`: Auctionator's name for the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.scans` are kept per market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft`, and `bank`, which only `UI.lua` sets and reads.
 - `ns.On(event, fn)`: adds a handler. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`.
@@ -66,7 +67,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
 - `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then buying), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
-  Lookup and purchase state are private to it.
+  Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - `Auction.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`

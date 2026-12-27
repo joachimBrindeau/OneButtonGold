@@ -238,7 +238,7 @@ local function world()
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
-  NextGoldDB, NextGoldCharDB, GetSpellBaseCooldown = nil, nil, nil
+  NextGoldDB, NextGoldCharDB, GetSpellBaseCooldown = { scans = { PvP = 900 } }, nil, nil
 
   print = function(t) G.said[#G.said + 1] = t end
   time = function() return G.clock end
@@ -251,7 +251,9 @@ local function world()
   -- The map: one world unit per map point, and QuestieDB only when G.npcs is set before login.
   loadstring, setfenv = loadstring or load, setfenv or function() end
   G.pin, G.place, GetLibQuestieDB = nil, { 0, 0, 0, 1 }, nil
-  UnitFactionGroup = function() return "Horde" end
+  G.side = "Horde" -- of the NPC we talk to, nil when neutral
+  UnitExists = function() return true end
+  UnitFactionGroup = function(unit) if unit == "npc" then return G.side end return "Horde" end
   UnitPosition = function() return unpack(G.place, 1, 4) end
   CreateVector2D = function(x, y) return { x = x, y = y } end
   UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
@@ -293,7 +295,7 @@ local function auctionator()
   local function events(kind) return { ScanStart = kind .. "start", ScanProgress = kind .. "progress", ScanComplete = kind .. "complete" } end
   local bus = { Register = function(_, listener, names) for _, n in ipairs(names) do G.listeners[n] = listener end end }
   G.listeners = {}
-  Auctionator = { State = {}, EventBus = bus, IncrementalScan = { Events = events("summary_") }, FullScan = { Events = events("full_") }, API = { v1 = { RegisterForDBUpdate = function(_, f) G.scanned = f end, GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
+  Auctionator = { State = { CurrentRealm = "PvP" }, EventBus = bus, IncrementalScan = { Events = events("summary_") }, FullScan = { Events = events("full_") }, API = { v1 = { RegisterForDBUpdate = function(_, f) G.scanned = f end, GetAuctionPriceByItemID = function(_, id) return G.scan[tostring(id)] end,
     GetAuctionAgeByItemID = function() return G.age end, GetVendorPriceByItemID = none,
     MultiSearchAdvanced = function(who, terms) G.shopped = terms end } },
     Database = { GetPriceHistory = function(_, k)

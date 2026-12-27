@@ -200,9 +200,15 @@ end
 ns.On("PLAYER_LOGIN", function()
   NextGoldDB, NextGoldCharDB = NextGoldDB or {}, NextGoldCharDB or {}
   local db, char = NextGoldDB, NextGoldCharDB
+  ns.db, ns.char = db, char
   if not char.lessons then char.read = nil end -- saved by an older version: read every profession again
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
-  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "pace" }) do db[k] = db[k] or {} end
+  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "pace", "scans" }) do db[k] = db[k] or {} end
+  -- Prices and demand differ per ruleset and faction. Auctionator's name for this market, like "PvP Horde".
+  ns.market = Auctionator.State.CurrentRealm or "unknown"
+  local _, first = next(db.sales)
+  if first and first.sold then db.sales = { [ns.market] = db.sales } ns.Sources.Scanned() end -- saved before they were kept per market
+  db.sales[ns.market] = db.sales[ns.market] or {}
   -- db.pace: seconds the player takes for each kind of action, see Time.lua.
   -- char.spots: where the player found vendors and services, by name. char.trips: { from, to, seconds }, see Time.lua.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
@@ -216,7 +222,6 @@ ns.On("PLAYER_LOGIN", function()
     l.spend, l.share = l.spend or counts and l.unitCost * l.yield * l.runs or 0, l.share or counts and 1 or 0
   end
   for id, level in pairs(char.refused) do if level == true then char.refused[id] = nil end end -- older versions never tried
-  ns.db, ns.char = db, char
   char.totals = char.totals or totalsOfLog()
   trimLog()
   if ns.UI then ns.UI.Create() end

@@ -89,7 +89,7 @@ end
 function C.Arrive()
   if arrived ~= "new" or not scanner() or busy() then return end
   arrived = "planning"
-  if scanner():IsAutoscanReady() then C.Scan() end
+  if ns.Sources.ScannedElsewhere() or scanner():IsAutoscanReady() then C.Scan() end
   C.Fresh()
 end
 
@@ -211,6 +211,7 @@ end
 local summary, full = Auctionator.IncrementalScan.Events, Auctionator.FullScan.Events
 Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
   local before = progress
+  if ns.at.ah and (event == summary.ScanComplete or event == full.ScanComplete) then ns.Sources.Scanned() end
   progress = event ~= summary.ScanComplete and event ~= full.ScanComplete and math.floor((part or 0) * 100) or nil
   if before and progress then
     if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same

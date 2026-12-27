@@ -35,7 +35,9 @@ local function spotsOf(id)
   local isObject = id == "Mailbox"
   local from = isObject and quests.Object or quests.Npc
   for _, who in ipairs(ids) do
-    if isObject or (from.friendlyToFaction(who) or ""):find(side) then
+    local friend = not isObject and from.friendlyToFaction(who) or ""
+    -- An auctioneer who serves both sides has the neutral Auction House, see Auction.lua.
+    if isObject or friend == side or id ~= "Auctioneer" and friend:find(side) then
       folk[(isObject and "GameObject" or "Creature") .. who] = true
       for area, spots in pairs(from.spawns(who) or {}) do
         local map = zones[1][area] or zones[2][area]

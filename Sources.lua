@@ -39,7 +39,7 @@ local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
 -- What we sold, what expired, the average price before the cut and how many sales it comes from.
 -- By name: the mail of a sale does not tell the item ID.
 function S.Sales(name)
-  local s = ns.db.sales[name]
+  local s = ns.db.sales[ns.market][name]
   if not s then return 0, 0, nil, 0 end
   s.at = s.at or time() -- saved before sales faded
   local fade = 0.5 ^ ((time() - s.at) / HALF_LIFE)
@@ -49,7 +49,7 @@ end
 function S.AddSales(name, sold, expired, unit)
   local s, e, average, priced = S.Sales(name)
   if unit then average, priced = ((average or 0) * priced + unit * sold) / (priced + sold), priced + sold end
-  ns.db.sales[name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
+  ns.db.sales[ns.market][name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
 end
 
 local function tsm(source, id) return TSM_API and TSM_API.GetCustomPriceValue(source, "i:" .. id) end
@@ -75,9 +75,14 @@ function S.Sellable(id)
 end
 
 S.OLD = 86400 -- seconds after which scanned prices are too old to plan with
+-- Auctionator keeps one time for all markets, so ns.db.scans has the time of each.
+local function lastScan() return math.max(AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan or 0, AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan or 0) end
+function S.Scanned() ns.db.scans[ns.market] = lastScan() end
+-- True when the last scan was of another market, or was not finished.
+function S.ScannedElsewhere() return ns.db.scans[ns.market] ~= lastScan() end
 function S.ScanAge()
-  local t = math.max(AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan or 0, AUCTIONATOR_SAVEDVARS.TimeOfLastReplicateScan or 0)
-  return t > 0 and time() - t or nil
+  local t = ns.db.scans[ns.market]
+  return t and time() - t
 end
 
 function S.OpenProfession()
