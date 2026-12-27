@@ -263,6 +263,26 @@ local function mailed(kind, id)
   return n
 end
 
+-- The rows of both windows and their tooltips, with all sections open. Beside the game, which runs without a window here.
+local ROWS = { ["src/UI/Frames.lua"] = true, ["src/UI/Tooltips.lua"] = true, ["src/UI/Rows.lua"] = true, ["src/UI/PlanRows.lua"] = true, ["src/UI/LogRows.lua"] = true }
+local view, viewed -- viewed: the addon that view belongs to
+local hovered = 0 -- tooltips shown
+local function hoverAll(step)
+  if viewed ~= G.ns then
+    viewed, view = G.ns, G.load(setmetatable({}, { __index = G.ns }), function(f) return ROWS[f] end)
+    setmetatable(view.UI.open, { __index = function() return true end })
+  end
+  view.UI.GoldTooltip({})
+  local lists = { view.UI.PlanRows(G.ns.Core.NextStep().phase) }
+  if step % 10 == 0 then lists[2] = view.UI.LogRows(view.UI.LogPlanStats(char().plan)) end -- it can be long
+  for _, rows in ipairs(lists) do
+    for _, d in ipairs(rows) do
+      assert(d.text, "a row without a text")
+      if d.item then hovered = hovered + 1 view.UI.RowTooltip({ data = d }) end
+    end
+  end
+end
+
 -- Goods we sell: away from the Auction House and the mailbox, our counts are those of the market.
 local function miscounted(id)
   local ns, onSale, sold, skipped = G.ns, 0, mailed("seller", id), 0
@@ -382,7 +402,9 @@ for run = 1, RUNS do
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
       -- unexpectedly, but no more of those goods are bought.
       if G.gold < before and work > LIMIT * 1.1 + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
-      return dear or soldAtLoss() or broken()
+      local wrong = dear or soldAtLoss() or broken()
+      if not wrong then hoverAll(step) end
+      return wrong
     end)
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
@@ -394,6 +416,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, hovered))
