@@ -34,9 +34,10 @@ do
   eq(text(), "Free 2 bag slots", "not back to the mailbox before there is room") G.slots = 4 has(text(), "Collect your purchases") G.fire("MAIL_SHOW") has(text(), "Collect 1 auction mail")
 end
 
-do -- vendor goods that fit one by one but not together: posting makes room before the trip
+do -- vendor goods that do not all fit: fill the bags, then go to the Auction House once
   S.two() G.fire("MERCHANT_CLOSED") S.find(5).toPost, G.bag[5], G.bag[1] = 20, 20, 1000
-  G.stack, G.slots = 100, 2 eq(text(), "Go to the Auction House to post", "room for one of two")
+  G.stack, G.slots = 100, 2 has(text(), "from Trader Bob", "room for one of two: fills the bags first")
+  G.slots = 1 eq(text(), "Go to the Auction House to post", "no trip to top up a started stack")
   G.slots = 20 has(text(), "from Trader Bob", "room for both")
   G.slots, S.find(5).toPost = 2, 0 has(text(), "from Trader Bob", "nothing to post: buys what fits")
 end

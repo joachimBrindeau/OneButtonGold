@@ -75,9 +75,13 @@ local function directions()
     if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end -- or it would not be bought there
   end
   for _, line in ipairs(ns.Lines()) do if line.kind == "vendor" then want(shops, line.output, line.left, line.unitCost) end end
-  local makeRoom = not ns.FitAll(shops) and post(true) -- as for the mail and the bank
-  local shop = ns.TakeNearest(shops)
-  if shop then return makeRoom or buy(shop.id, shop.fit) end
+  -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
+  local makeRoom = shops[1] and post(true)
+  for _ = 1, #shops do
+    local shop = ns.TakeNearest(shops)
+    if not makeRoom or shop.fit == shop.qty or shop.fit >= (C_Item.GetItemMaxStackSizeByID(shop.id) or 1) then return buy(shop.id, shop.fit) end
+  end
+  if makeRoom then return makeRoom end
   if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
