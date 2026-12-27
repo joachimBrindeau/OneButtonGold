@@ -257,3 +257,14 @@ do
   G.fire("MAIL_INBOX_UPDATE") eq(G.looted, 1, "by itself") G.deliver() eq(G.bag[5], 4, "collected") eq(#G.inbox, 1, "the letter stays")
   G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_INBOX_UPDATE") eq(G.looted, nil, "once") has(text(), "Collect 1 auction mail")
 end
+
+do -- new mail can be about our auctions: look inside once, before the next plan
+  local function idle() S.bought() G.bag[5] = 0 S.line().toPost = 0 OneButtonGoldCharDB.posted = { Item5 = { id = 5, qty = 100, cost = 5000 } } end
+  local go = "Collect your auction mail at a mailbox"
+  idle() eq(text() == go, false, "no news") G.fire("UPDATE_PENDING_MAIL") eq(text(), go, "new mail")
+  G.login() eq(text(), go, "also after a /reload")
+  G.icon = false eq(text() == go, false, "read meanwhile") G.icon = nil
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") eq(text() == go, false, "other mail left unread does not send us back")
+  G.fire("MAIL_SHOW") G.inbox = { { kind = "expired", id = 5, n = 100 } } G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false eq(text(), go, "auction mail left inside, also without the icon")
+  G.icon = nil idle() OneButtonGoldCharDB.posted = {} G.fire("UPDATE_PENDING_MAIL") eq(text() == go, false, "nothing of ours can have sold")
+end

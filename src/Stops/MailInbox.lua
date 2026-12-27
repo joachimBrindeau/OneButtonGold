@@ -83,6 +83,7 @@ function M.Track(collected)
   local hidden = total and total > shown
   local taken = not hidden or shown < mailsShown
   mails, mailsShown = now, shown
+  ns.char.news = (next(now) or next(unread)) and "left" or nil
   for _, o in pairs(now) do o.unread = unread[o.mail.header] or 0 end
   for key, o in pairs(before) do
     local m, gone = o.mail, o.n - (now[key] and now[key].n or 0)
@@ -109,6 +110,15 @@ end
 -- buying would forget the purchase, and we would buy it again.
 function M.Bought() ns.char.coming = true end
 
+-- char.news: mail came since we last looked inside. True when it can be about our auctions: money, or goods that expired.
+-- One look is enough, as the player may leave other mail unread. "left": auction mail was still there, maybe as it did not fit.
+function M.News()
+  if ns.char.news == "left" then return true end
+  if not (ns.char.news and HasNewMail()) then return false end
+  for _, k in ipairs(ns.char.sold) do if k.left > 0 then return true end end
+  return next(ns.char.posted) ~= nil
+end
+
 -- Away from the mailbox: without the mail icon of the minimap, nothing came since we last looked inside.
 local told -- the game has told about mail since login. Until then a missing icon may be wrong
 local forgotten = {} -- what we forgot until then
@@ -120,6 +130,7 @@ end
 ns.On("UPDATE_PENDING_MAIL", function()
   if HasNewMail() then
     ns.char.coming = nil
+    if not ns.at.mail then ns.char.news = ns.char.news or true end
     for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
   end
   told, forgotten = true, {}

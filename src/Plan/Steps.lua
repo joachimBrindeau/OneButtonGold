@@ -108,6 +108,9 @@ function C.NextStep()
   if here then here.here = true return here end
   local away = directions()
   if away then return away end
+  if ns.Mail.News() then
+    return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")
+  end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end

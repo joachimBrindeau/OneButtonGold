@@ -15,7 +15,7 @@ local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
-local scans = 0 -- searches of a scan that were answered
+local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
@@ -32,11 +32,19 @@ local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
+  local craft = C_TradeSkillUI.CraftRecipe
+  C_TradeSkillUI.CraftRecipe = function(id, n)
+    if id ~= 80 then return craft(id, n) end
+    for _ = 1, n do
+      G.bag[6], parts = G.bag[6] - 1, parts + 1
+      G.add(1, 1) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
+    end
+  end
   local confirm = C_AuctionHouse.ConfirmCommoditiesPurchase
   C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
-    local l = G.ns.Line(3) -- the only craft: Item1 from here and Item2 at 50 from the vendor
-    local cost = l and total / n * l.inputs[1].qty + 50 * l.inputs[2].qty
-    if not l or l.left == 0 or cost > l.price * 0.95 * l.yield + 0.001 then dear = "bought materials for more than the product earns" end
+    local l = G.ns.Line(3) -- two Item1, bought here or made from one Item6 each, and Item2 at 50 from the vendor
+    local pays = l and l.left > 0 and total / n * 2 + 50 <= l.price * 0.95 * l.yield + 0.001
+    if not pays and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     lastBought, G.gold = id, G.gold - total
     return confirm(id, n)
   end
@@ -64,16 +72,22 @@ local function answerCancels()
   unanswered = {}
   for _, auction in ipairs(auctions) do G.fire("AUCTION_CANCELED", auction) end
 end
+-- New mail about our auctions, and the game tells.
+local function send(mail)
+  table.insert(G.inbox, mail)
+  G.fire("UPDATE_PENDING_MAIL")
+  if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end -- an open inbox shows it
+end
 local function answerLookup() local live = G.ns.Auction.live if live and G.market[live.id] then G.results(live.id) end end
 local function answerQuote()
-  local unit = math.floor(G.market[1][1][1] * jump)
+  local unit = math.floor(G.market[G.quote[1]][1][1] * jump)
   total = unit * G.quote[2]
   G.fire("COMMODITY_PRICE_UPDATED", unit, total)
 end
 local function pay(o, total)
   local cash = math.floor(total * 0.95)
   paid, sales = paid + cash, sales + 1
-  table.insert(G.inbox, { kind = "seller", id = o[1], n = o[2], bid = total, cash = cash })
+  send({ kind = "seller", id = o[1], n = o[2], bid = total, cash = cash })
 end
 -- One of our running auctions, and its place in the list. Nil when there is none.
 local function running()
@@ -88,7 +102,7 @@ local function ends(sold)
   if not o then return end
   table.remove(G.owned, i)
   if sold then return pay(o, o.total * o[2]) end
-  table.insert(G.inbox, { kind = "expired", id = o[1], n = o[2] })
+  send({ kind = "expired", id = o[1], n = o[2] })
   if G.ns.at.ah then G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", o.auction) end -- told only while we are there
 end
 -- It sells, and the Auction House shows that until the money is mailed. The price is then for all of them.
@@ -114,7 +128,12 @@ local function leave()
   deliverGoods() -- they are faster than the way to the next place
 end
 local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() end
-local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() end
+-- Mail leaves the inbox, and the game tells.
+local function takeMail()
+  G.deliver()
+  if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end
+end
+local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") takeMail() end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
 local function wait(seconds) G.clock = G.clock + seconds G.second() G.tick() end
@@ -138,13 +157,14 @@ end
 local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
 
 -- Does what the button says.
-local PLACES = { { "^Reading prices", answerScan }, { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
+local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
+  { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
   { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels } }
 local function follow()
   local step = G.ns.Core.NextStep()
   if step.run then return click() end
-  if step.spell then profession() return click() end
+  if step.spell then leave() S.open(step.about:match("Opens (%a+)")) return click() end
   for _, p in ipairs(PLACES) do if step.text:find(p[1]) then return p[2]() end end
   answerLookup() wait(1)
 end
@@ -171,6 +191,7 @@ local ACTS = {
     for _, g in ipairs(G.goods) do if g.id == 5 then g.price = 40 + random(30) end end
     if G.ns.at.merchant then G.fire("MERCHANT_UPDATE") end
   end },
+  { 2, "ore price", function() price(6, 20 + random(120), 5000) end },
   { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
   { 1, "material price", function() price(1, 60 + random(900), 500) end }, { 2, "material price recovers", function() price(1, 100, 500) end },
   { 2, "quote jumps", function() jump = 0.5 + random(20) / 10 end }, { 2, "quote calm", function() jump = 1 end },
@@ -247,7 +268,7 @@ local function broken()
     if ns.ReadyToPost(l) then ready, inBags = true, inBags or ns.Bags(l.output) > 0 end
   end
   if text:find("at a mailbox", 1, true) then
-    if #ns.ToCollect() == 0 or #G.inbox == 0 then return "nothing to collect" end
+    if #ns.ToCollect() == 0 and not ns.Mail.News() or #G.inbox == 0 then return "nothing to collect" end
     if inBags and not ns.FitAll(ns.ToCollect()) then return "to the mailbox with full bags" end
   end
   if text:find("from your bank", 1, true) and #ns.ToWithdraw() == 0 then return "nothing in the bank" end
@@ -257,11 +278,32 @@ local function broken()
   return miscounted(3) or miscounted(5) or wrongMoney()
 end
 
+-- From here on the player only follows the button: that must end, with nothing left to collect or to post.
+local function settles()
+  local last, same = nil, 0
+  G.slow, jump = false, 1
+  for _ = 1, 600 do
+    G.slots = 60
+    follow()
+    local now = table.concat({ S.text(), G.gold, #G.inbox, G.ns.Bags(1), G.ns.Bags(3), G.ns.Bags(6) }, " ")
+    last, same = now, now == last and same + 1 or 0
+    if same == 25 then -- longer than we wait for a mail
+      for _, l in ipairs(G.ns.Lines()) do if G.ns.ReadyToPost(l) then return "goods left to post at: " .. S.text() end end
+      -- Purchases for a skipped product may wait: the next plan counts them.
+      for _, m in ipairs(G.inbox) do if m.kind ~= "buyer" or not char().mail[m.id] then return "mail left at: " .. S.text() end end
+      return G.ns.Core.NextStep().here and "stays at: " .. S.text() or nil
+    end
+  end
+  return "never ends: " .. S.text()
+end
+
 local LIMIT = 6000 -- on the gold at work, in half of the runs
 local posts, purchases, cancels, early, tight = 0, 0, 0, 0, 0
 for run = 1, RUNS do
   state, lastAuction, unanswered, paid, sales, late, G.withdrawn = run, 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
+  price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
+  if run % 6 == 0 then char().recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
@@ -286,11 +328,13 @@ for run = 1, RUNS do
     end)
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
+  local ok, why = pcall(settles)
+  if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   posts, purchases, cancels = posts + #G.posted, purchases + G.confirmed, cancels + (G.withdrawn and 1 or 0)
   early = early + #char().sold -- sales counted before their mail
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
-assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans"):format(
-    posts, purchases, cancels, early, tight, scans))
+assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts"):format(
+    posts, purchases, cancels, early, tight, scans, parts))
