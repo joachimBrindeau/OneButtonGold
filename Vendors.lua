@@ -12,8 +12,8 @@ local function decode(text)
 end
 
 local function library()
-  if quests ~= nil then return quests end
-  quests = GetLibQuestieDB and GetLibQuestieDB(6, "NextGold") or false
+  if quests ~= nil or not GetLibQuestieDB then return quests end
+  quests = GetLibQuestieDB(6, "NextGold") or false
   if quests and not pcall(function()
     local z = quests.Support.Get("ZoneDB").private
     zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }

@@ -154,11 +154,16 @@ function C.MakePlan()
     return ns.Refresh()
   end
   tries = 0
+  local trip = cached(function(id) return ns.Time.Trip("vendor", id) end)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate),
     seconds = ns.Sources.CastTime, most = ns.Most,
+    errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
+      ns.Time.Add(todo, kind, id)
+      if kind == "vendor" then ns.Time.AddTrip(todo, trip(id)) end
+    end,
   }
   local plan = P.Plan(opps, env, C.Budget())
   if ns.Sources.changed then
@@ -173,6 +178,7 @@ function C.MakePlan()
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
+  ns.Time.Mark() -- the scan and the choice of the amount are not part of it
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then new.toPost, new.unitCost = old.toPost, math.max(new.unitCost, old.unitCost)

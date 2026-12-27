@@ -234,11 +234,13 @@ local function offerSpell(step)
   end
 end
 
--- The money on one line: what the plan costs and should earn. What was really earned is in the log.
+-- The plan on one line: what it costs and should earn, and the time it still takes. What was really earned is in the log.
 local function moneyText(plan)
   if not plan or plan.spend <= 0 then return "" end
   local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
+  local left = ns.Time.Left()
   return label("Spend") .. rounded(plan.spend) .. "   " .. label("Expect") .. signed(plan.profit, rounded)
+    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "")
 end
 
 -- What an entry of the log says at the right: money, or why.
@@ -457,7 +459,8 @@ local function createFooter()
     local budget = ns.char.plan and ns.char.plan.budget
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
-      .. "Crafts that earn little for their time, compared with the rest of the plan, are left out."
+      .. "Products that earn little for their time, compared with the rest of the plan, are left out. "
+      .. "Time is what is left to buy, collect, craft and post, with the way there. It learns your pace."
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)

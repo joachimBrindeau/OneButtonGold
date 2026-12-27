@@ -12,6 +12,7 @@
 Planner.lua
 State.lua
 Sources.lua
+Time.lua
 Vendors.lua
 Merchant.lua
 Auction.lua

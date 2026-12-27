@@ -19,7 +19,7 @@ local low, median = P.History({ 500, 100, 900, 200, 300 })
 eq(low, 200, "low end") eq(median, 300, "median")
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { most = function() return math.huge end, seconds = function() return 0 end, skip = {},
+  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
 end
@@ -36,7 +36,7 @@ local function make(count, o)
     opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
-  return P.Plan(opps, { most = function() return math.huge end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
+  return P.Plan(opps, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
     have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
@@ -83,7 +83,7 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
-  return P.Plan(opps, { recipes = recipes, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+  return P.Plan(opps, { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
@@ -194,12 +194,17 @@ do
   end
   eq(timed(3, 1).profit, timed(0, 1).profit, "the profit shown stays the same")
   eq(#plan({ recipes = { recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(1000) }, seconds = function() return 60 end }).lines, 1, "nothing better to do: slow is fine")
+  local function far(way, shared) -- the second product needs an item from another vendor
+    return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { shared and 1 or 6, 1 }) }, prices = { [3] = sale(2000), [4] = sale(1500) }, vendor = { [1] = 500, [6] = 500 }, seconds = function() return 1 end,
+      errand = function(todo, kind, id) if kind == "vendor" then todo["at " .. id] = id == 6 and way or 10 end end })
+  end
+  eq(#far(10).lines, 2, "a vendor nearby") eq(#far(5000).lines, 1, "too far for what it earns") eq(#far(5000, true).lines, 2, "the same vendor counts once")
 end
 
 -- recipes worth learning: the most gain after their cost first, then by recipe
 do
   local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, seconds = function() return 0 end,
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
   local lessons = {}
   for i, output in ipairs({ 5, 3, 4 }) do
@@ -344,7 +349,7 @@ if dir then
     local opps = {}
     for id, r in pairs(recipes) do if set == "every" or known[id] then opps[#opps + 1] = r end end
     for _, budget in ipairs({ 20000, 500000, 5000000 }) do
-      local p = P.Plan(opps, { most = function() return math.huge end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
+      local p = P.Plan(opps, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
         have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, budget)
       assert(#p.lines > 0 and p.spend <= budget, "a plan within budget")
       for _, l in ipairs(p.lines) do

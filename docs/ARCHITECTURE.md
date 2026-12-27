@@ -5,7 +5,7 @@ One file per responsibility. Saved variables: `NextGoldDB` (account) and `NextGo
 Every file starts with `local _, ns = ...`. Modules talk only through the functions below. State that is not
 listed here stays `local` to its file. Files load in this order (`NextGold.toc`):
 
-`Planner, State, Sources, Merchant, Auction, Craft, Mail, Core, UI`
+`Planner, State, Sources, Time, Vendors, Merchant, Auction, Craft, Mail, Core, UI`
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -49,6 +49,12 @@ A module may read another module's table only inside functions, never while load
 - `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Vendors.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost, in `ns.char.learn`, and `Phases()` adds them as `learn`. They are never planned before they are learned.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
+
+## Time.lua: `ns.Time`, how long things take
+- `Left()`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
+- Cast times come from the game, long ways from the distance on the map (straight, on foot). The rest is `ns.db.pace`, seconds for each kind of action. It starts at `START` and follows the player: `Did(kind)` learns from the time since the last `Mark()`, and ignores breaks. The bank keeps its starting value.
+- `Add(todo, kind, id)`, `AddTrip(todo, trip)`: fill `{ [what] = seconds }`, so that a shared stop or material counts once.
+- The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is the line above the button: what happens and why.

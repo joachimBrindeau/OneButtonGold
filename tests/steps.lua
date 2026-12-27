@@ -1005,7 +1005,7 @@ do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
   local P = G.load({}, G.only("Planner.lua")).Planner
   local function own(sold, expired, unit, now)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, seconds = function() return 0 end, skip = {},
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
       price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
   end
@@ -1035,7 +1035,7 @@ do
   G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, most = function() return math.huge end, seconds = function() return 0 end, skip = {},
+    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
       price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
@@ -1076,7 +1076,7 @@ do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
   local P = G.load({}, G.only("Planner.lua")).Planner
   local function plan(sold, expired, deposit, yield, made)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, seconds = function() return 0 end, skip = {},
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       recipes = made and { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } or {},
       sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end, have = function() return 0 end, free = function() return 0 end,
       vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
@@ -1633,5 +1633,25 @@ do
   start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
   start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
   start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 eq(crafting(), "Craft 100 Item3 at: Anvil", "a place is named") eq(C.NextStep().run ~= nil, true, "and can be clicked")
+end
+
+---------------------------------------------------------------- how long the plan takes
+do
+  materials() local T, pace = G.ns.Time, NextGoldDB.pace
+  for k in pairs(pace) do pace[k] = nil end
+  G.cast = 2000
+  -- one purchase 15, its mail 3, the way to the mailbox 40, 100 crafts of 2 seconds, back to the Auction House 40, one post 10
+  eq(T.Left(), 308, "all that is left")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(T.Left(), 348, "elsewhere: also the way there")
+  G.bag[1] = 200 eq(T.Left(), 250, "nothing to buy or collect") line().left, line().toPost = 50, 50 eq(T.Left(), 150, "less with every craft")
+  G.bag[3] = 100 line().left, line().toPost = 0, 100 G.fire("AUCTION_HOUSE_SHOW") eq(T.Left(), 10, "there: only the post") line().toPost = 0 eq(T.Left(), 0, "done")
+  local function took(kind, seconds) T.Mark() G.clock = G.clock + seconds T.Did(kind) end
+  pace.post = nil took("post", 20) eq(pace.post, 12, "learns the player's pace") took("post", 600) eq(pace.post, 12, "a break does not count")
+  pace.trip = nil G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 90 G.fire("AUCTION_HOUSE_SHOW") eq(pace.trip, nil, "the same window again is no trip")
+  G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 90 G.fire("MAIL_SHOW") eq(pace.trip, 50, "the mailbox after it is one")
+  local nearest = G.ns.Nearest G.ns.Nearest = function() return { name = "Ann", at = { x = 700, y = 0 } } end pace.trip = nil
+  local todo = {} T.AddTrip(todo, T.Trip("ah")) T.AddTrip(todo, T.Trip("collect")) local sum = 0 for _, s in pairs(todo) do sum = sum + s end
+  eq(sum, 140, "100 seconds into town once, then one more stop") local trip = T.Trip("vendor", 2) eq(trip.far + 40, 200, "a vendor: there and back")
+  G.ns.Nearest = nearest G.cast = 0
 end
 print("step tests passed")

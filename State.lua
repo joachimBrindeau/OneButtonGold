@@ -166,8 +166,16 @@ function ns.Settle()
   settling = true
   C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
 end
-function ns.Opened(where, host) ns.at[where] = true if ns.UI then ns.UI.Dock(host) end end
-function ns.Closed(where) ns.at[where] = nil ns.Refresh() end
+function ns.Opened(where, host)
+  if not ns.at[where] and where ~= "craft" then ns.Time.Arrived(where) end
+  ns.at[where] = true
+  if ns.UI then ns.UI.Dock(host) end
+end
+function ns.Closed(where)
+  ns.at[where] = nil
+  ns.Time.Mark()
+  ns.Refresh()
+end
 function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
 
 ---------------------------------------------------------------- events
@@ -192,7 +200,8 @@ ns.On("PLAYER_LOGIN", function()
   local db, char = NextGoldDB, NextGoldCharDB
   if not char.lessons then char.read = nil end -- saved by an older version: read every profession again
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
-  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single" }) do db[k] = db[k] or {} end
+  for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "pace" }) do db[k] = db[k] or {} end
+  -- db.pace: seconds the player takes for each kind of action, see Time.lua.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
