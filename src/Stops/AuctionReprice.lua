@@ -3,8 +3,35 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
-local cancelling -- the auction being cancelled, until the game answers: { auctionID, id, qty, sent }
-function A.ForgetOwned() A.owned, checked, cancelling = nil, {}, nil end
+local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent }
+local function waiting(c) return time() - c.sent < ns.ANSWER end
+
+-- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
+local function cancelled(auctionID)
+  local c = cancelling[auctionID]
+  if not c then return end
+  cancelling[auctionID] = nil
+  ns.Count("returning", c.id, c.qty)
+  ns.Count("listed", c.id, -c.qty) -- now, or they count twice until our auctions are read again
+end
+
+-- The answer can be lost when the Auction House closes: take it as a yes. The mailbox corrects it.
+function A.ForgetOwned()
+  for auctionID, c in pairs(cancelling) do if waiting(c) then cancelled(auctionID) end end
+  A.owned, checked, cancelling = nil, {}, {}
+end
+
+-- Every cancel: ours, and those made by hand in Blizzard's list. Only of goods we posted, others are the player's own.
+hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
+  checked[auctionID] = true
+  for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
+    local id = a.itemKey.itemID
+    if a.auctionID == auctionID and ns.char.posted[ns.Name(id)] then
+      cancelling[auctionID] = { id = id, qty = a.quantity, sent = time() }
+      C_Timer.After(ns.ANSWER, ns.Refresh) -- move on even when the game never answers
+    end
+  end
+end)
 
 -- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know both.
 local function costOf(id)
@@ -26,8 +53,8 @@ local function betterPrice(auction, cost, tiers)
 end
 
 function A.RepriceStep()
-  if cancelling and time() - cancelling.sent < ns.ANSWER then
-    return ns.Step("post", "Cancelling " .. ns.Goods(cancelling.qty, cancelling.id) .. "...")
+  for _, c in pairs(cancelling) do
+    if waiting(c) then return ns.Step("post", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...") end
   end
   for _, a in ipairs(A.owned or {}) do
     local id = a.itemKey.itemID
@@ -39,9 +66,7 @@ function A.RepriceStep()
       local unit = ready and betterPrice(a, cost, A.live.tiers)
       if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) and C_AuctionHouse.GetCancelCost(a.auctionID) == 0 then
         return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
-          checked[a.auctionID], cancelling = true, { auctionID = a.auctionID, id = id, qty = a.quantity, sent = time() }
           C_AuctionHouse.CancelAuction(a.auctionID)
-          C_Timer.After(ns.ANSWER, ns.Refresh) -- move on even when the game never answers
         end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
           ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
       end
@@ -50,15 +75,8 @@ function A.RepriceStep()
   end
 end
 
--- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
-ns.On("AUCTION_CANCELED", function(auctionID)
-  if not cancelling or cancelling.auctionID ~= auctionID then return end
-  ns.Count("returning", cancelling.id, cancelling.qty)
-  ns.Count("listed", cancelling.id, -cancelling.qty) -- now, or they count twice until our auctions are read again
-  cancelling = nil
-  ns.Refresh()
-end)
-ns.On("AUCTION_HOUSE_SHOW_ERROR", function() cancelling = nil end)
+ns.On("AUCTION_CANCELED", function(auctionID) cancelled(auctionID) ns.Refresh() end)
+ns.On("AUCTION_HOUSE_SHOW_ERROR", function() cancelling = {} end)
 ns.On("MAIL_CLOSED", function()
   for id in pairs(ns.char.returning) do ns.CountAtMost("returning", id, ns.Mail.Cancelled(id)) end
 end)

@@ -68,6 +68,16 @@ do -- cancelled goods are only forgotten once the whole inbox was seen without t
   end
   eq(left(0, false), 100, "closed before the mail was there") eq(left(3, true), 100, "hidden by other mail") eq(left(0, true), nil, "not in the mailbox")
 end
+do -- every cancel of our goods counts, whoever asked for it
+  local function returning(id) return OneButtonGoldCharDB.returning[id] end
+  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
+  eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your cancelled goods")
+  G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "a late answer does not count twice")
+  undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand")
+  undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
+  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR") G.fire("AUCTION_HOUSE_CLOSED")
+  eq(returning(5), nil, "refused: still on sale") eq(OneButtonGoldCharDB.listed[5], 100, "still counted there")
+end
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
 local button = OneButtonGoldFrame.go
 button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
