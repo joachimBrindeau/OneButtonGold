@@ -97,7 +97,7 @@ Built and tested in simulation only.
 | 154 | One "Set up" list: the professions, the first scan, and a row that opens the game's key bindings while the next step key is not set | Only professions, and tooltips for the rest | done, tested in simulation only |
 | 155 | An empty plan gives its main reason and what to do, with the days of prices still needed | Four counts, also those of 0 | done, tested in simulation only |
 | 156 | The title counts finished products, and Craft shows its time | Only what is left in each step | done, tested in simulation only |
-| 157 | A gear under the mouse opens the menu of a row, and one after the plan line shows that it can be clicked | Only tooltips said so | done, please check how it looks |
+| 157 | A gear under the mouse opens the menu of a row. One beside the other icons of the window asks for another amount, and the plan line is only text | Only tooltips said so, and a click on the plan line did it | done, please check how it looks |
 | 158 | The red circle asks first when paid materials are left to use, and goods on hold show their loss in the list | One click dropped it, and "On hold" | done, changes 118, tested in simulation only |
 | 159 | One chat message, once per account, says what missing optional addons add | Only the README named them | done, tested in simulation only |
 | 160 | Learn where the stops are and how long the player's own trips between them take. A route planner only fills in the ways not gone yet | Without Questie no place was known, and without a planner every trip took the same time | done, tested in simulation only. 40 more lines of code |

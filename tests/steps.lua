@@ -1208,10 +1208,10 @@ end
 G.restored = true C = G.start(true) NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
-eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(NextGoldFrame.gain.enabled, false, "no planning")
+eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(NextGoldFrame.amount.shown, false, "no planning")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
-eq(#G.rows, 1, "unlocked") eq(G.rows[1].text, "Nothing to do yet", "no plan was made") eq(NextGoldFrame.gain.enabled, true, "planning")
-G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.gain.enabled, false, "a new profession locks it again")
+eq(#G.rows, 1, "unlocked") eq(G.rows[1].text, "Nothing to do yet", "no plan was made") eq(NextGoldFrame.amount.shown, true, "planning")
+G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.amount.shown, false, "a new profession locks it again")
 -- Setting up: the professions and the first scan in one list, and the key as an extra.
 do
   local function fresh(profs) C = G.start(true) G.professions = profs NextGoldDB.scans.PvP = nil NextGoldFrame:Show() G.fire("PLAYER_MONEY") end
@@ -1219,7 +1219,7 @@ do
   G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(NextGoldFrame.go.text, "Go to the Auction House to scan prices", "then the scan")
   local scan = G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(scan.runs, 1, "scans")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(NextGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
-  fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(NextGoldFrame.gain.enabled, false, "no plan without prices")
+  fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(NextGoldFrame.amount.shown, false, "no plan without prices")
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldDB.scans.PvP = nil
   NextGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 

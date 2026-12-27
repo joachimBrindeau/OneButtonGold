@@ -16,7 +16,7 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
 local ROW_HEIGHT = 22
-UI.WIDTH = 399 -- the smallest: the money line fits
+UI.WIDTH = 403 -- the smallest: the money line fits
 
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
 function UI.Rounded(copper)
@@ -276,7 +276,7 @@ local function moneyText(plan)
   local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
   local left = ns.Time.Left()
   return label("Spend") .. UI.Rounded(plan.spend) .. "   " .. label("Expect") .. UI.Signed(plan.profit, UI.Rounded)
-    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "") .. " |A:questlog-icon-setting:12:12|a"
+    .. (left > 0 and "   " .. label("Time") .. SecondsToTime(math.max(60, left), true, false, 2) or "")
 end
 
 -- The main button and the line above it. Cheap, for what changes often. Returns the step.
@@ -306,7 +306,7 @@ function UI.Refresh()
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   local done, all = C.Progress()
   frame:SetTitle(not locked and all > 0 and ("Next Gold: %d of %d done"):format(done, all) or "Next Gold")
-  frame.gain:SetEnabled(not locked)
+  frame.amount:SetShown(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
   frame.rescan:SetShown(not locked and not scanning)
@@ -396,8 +396,7 @@ local function iconButton(texture, run, ...)
   local button = CreateFrame("Button", nil, frame)
   button:SetSize(16, 16)
   button:SetPoint(...)
-  button:SetNormalTexture(texture)
-  button:SetHighlightTexture(texture, "ADD")
+  if texture then button:SetNormalTexture(texture) button:SetHighlightTexture(texture, "ADD") end
   button:SetScript("OnClick", run)
   return button
 end
@@ -406,16 +405,14 @@ local function createFooter()
   frame.about = UI.Text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 46)
   frame.about:SetWordWrap(false)
-  frame.gain = CreateFrame("Button", nil, frame) -- the money. A click makes another plan
-  frame.gain:SetPoint("TOPLEFT", 16, -34)
-  frame.gain:SetPoint("TOPRIGHT", -71, -34)
+  frame.gain = UI.Text(frame, "GameFontHighlightSmallLeft", "TOPLEFT", 16, -34) -- the money
+  frame.gain:SetPoint("TOPRIGHT", -90, -34)
   frame.gain:SetHeight(16)
-  frame.gain:SetNormalFontObject(GameFontHighlightSmall)
-  frame.gain:SetHighlightFontObject(GameFontNormalSmall)
-  frame.gain:SetText(" ") -- creates its label
-  oneLine(frame.gain, "LEFT"):SetAllPoints()
-  frame.gain:SetScript("OnClick", C.AskPlan)
-  explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end, function()
+  frame.gain:SetWordWrap(false)
+  frame.amount = iconButton(nil, C.AskPlan, "TOPRIGHT", -71, -34)
+  frame.amount:SetNormalAtlas("questlog-icon-setting")
+  frame.amount:SetHighlightAtlas("questlog-icon-setting", "ADD")
+  explain(frame.amount, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local budget = ns.char.plan and ns.char.plan.budget
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
