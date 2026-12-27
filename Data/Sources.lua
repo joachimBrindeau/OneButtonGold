@@ -229,10 +229,12 @@ function S.CastTime(recipe)
   return info and info.castTime / 1000 or 0
 end
 
--- The recipes that are not on cooldown, or materials would wait too.
+-- The recipes that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }.
 function S.Recipes()
   local out = {}
-  for id, r in pairs(ns.char.recipes) do if (r.ready or 0) <= time() and hasTools(id) then out[id] = r end end
+  for id, r in pairs(ns.char.recipes) do
+    if (r.ready or 0) <= time() and hasTools(id) then out[r.output] = out[r.output] or {} table.insert(out[r.output], r) end
+  end
   return out
 end
 
@@ -240,7 +242,9 @@ end
 function S.Opportunities()
   local opps = {}
   S.loading = false
-  for _, r in pairs(S.Recipes()) do if S.Sellable(r.output) then opps[#opps + 1] = r end end
+  for id, recipes in pairs(S.Recipes()) do
+    for _, r in ipairs(S.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
+  end
   for id, v in pairs(ns.db.vendor) do
     if v.stock ~= 0 and not ns.char.refused[id] and S.Sellable(id) then
       opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }

@@ -8,9 +8,6 @@ P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the plan
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_RETURN = 0.20 -- must stay above SLIPPAGE - 1, so a plan bought at the limit still profits
 P.MAX_SHARE = 0.34 -- most of the budget, and of the bags, one product may use
-P.MAX_LINES = 12
-P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
-P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big budget would empty the plan
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
 P.DAYS = 5 -- where the daily sales are known, those of this many days count instead of what is listed
@@ -85,8 +82,8 @@ local function cheapest(id, env, busy, depth)
   elseif vendor then best = { unit = vendor, safe = vendor, source = "vendor", supply = stock or huge } end
   if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
-  for _, r in pairs(env.recipes) do
-    if r.output == id and not env.skip[r.key] then
+  for _, r in ipairs(env.recipes[id] or {}) do
+    if not env.skip[r.key] then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
       if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
         -- Should making it fail, the Auction House may still sell it at this price.
@@ -266,7 +263,7 @@ end
 
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
---       recipes: every known recipe, to make materials with,
+--       recipes: { [item] = { recipe, ... } }, every known way to make a material,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
@@ -276,7 +273,7 @@ end
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
-  local plan, lines, products, left, top = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, 0, budget, 0 -- top: the best gain so far
+  local plan, lines, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, budget
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
@@ -287,11 +284,10 @@ local function fill(opps, env, budget, swap)
       best, still = nil, {}
       for _, o in ipairs(open) do
         local line = lines[o.output]
-        local fit = (line and line.key == o.key or not line and products < P.MAX_LINES) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
+        local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
         if fit then
           still[#still + 1] = o -- what does not fit now will not fit later
-          if (line or fit.profit >= min(budget * P.MIN_GAIN, top * P.MIN_OF_BEST))
-            and (not best or fit.value > best.value or fit.value == best.value and o.key < best.c.o.key) then best = fit end
+          if not best or fit.value > best.value or fit.value == best.value and o.key < best.c.o.key then best = fit end
         end
       end
       open = still
@@ -301,12 +297,12 @@ local function fill(opps, env, budget, swap)
         if not line then
           line = newLine(c.o, 0, c.units, 0)
           line.price, line.usual, line.days, line.share = c.price, c.usual, c.days, c.share
-          lines[c.o.output], products, plan.lines[#plan.lines + 1] = line, products + 1, line
+          lines[c.o.output], plan.lines[#plan.lines + 1] = line, line
         end
         local runs = line.runs + best.n
         line.unitCost = (line.unitCost * line.runs + best.cost / c.o.yield) / runs
         line.left, line.runs, line.spend, line.profit = runs, runs, line.spend + best.spend, line.profit + best.profit
-        top, stock, left = max(top, line.profit), best.stock, left - best.spend
+        stock, left = best.stock, left - best.spend
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
       end
     until not best
@@ -330,17 +326,18 @@ function P.Plan(opps, env, budget, best)
   return P.Plan(opps, env, budget, plan)
 end
 
--- The recipes that repay their cost with the first plan that has them, best first. plan: the one without them.
+-- The recipes that repay their cost with the first plan that has them, time paid, best first. plan: the one without them.
 function P.Learn(opps, lessons, env, budget, plan)
   local out, all = {}, {}
   env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
+  local before = bestPlan(opps, env, budget).value
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if l.cost < budget and bestPlan({ o }, env, budget - l.cost).profit > l.cost then
+    if l.cost < budget and bestPlan({ o }, env, budget - l.cost).value > l.cost then
       all[#opps + 1] = o
-      l.gain, l.output = bestPlan(all, env, budget - l.cost).profit - plan.profit, o.output
+      l.gain, l.output = bestPlan(all, env, budget - l.cost).value - before, o.output
       if l.gain > l.cost then out[#out + 1] = l end
     end
   end

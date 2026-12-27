@@ -58,8 +58,8 @@ eq(P.Target(1000000, 0, 0, 200), 200, "never more than the bags may hold")
 eq(#make(1, { now = 125 }).lines, 0, "less than 20% return") eq(#make(1, { now = 127 }).lines, 1, "more than 20%, with 5 days of history")
 eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
 eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")
-eq(#make(13, {}).lines, 12, "at most 12 products") eq(#make(2, { same = true }).lines, 1, "one line per product")
-eq(#make(1, { budget = 100, now = 200 }).lines, 0, "trifles are skipped")
+eq(#make(13, {}).lines, 13, "as many products as pay") eq(#make(2, { same = true }).lines, 1, "one line per product")
+eq(#make(1, { budget = 100, now = 200 }).lines, 0, "one costs more than a product may use")
 eq(#make(1, { budget = 400, now = 200 }).lines, 1, "small amounts count with a small budget")
 eq(runs(make(1, { have = 40 })), 60, "goods we already have count")
 P.MAX_LISTED = most -- gold that would stay unused buys more of each product, up to 5% of what is listed
@@ -96,7 +96,7 @@ end
 local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
-  for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
+  for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
   return P.Plan(opps, { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
 end
@@ -230,6 +230,10 @@ do
   local order = {}
   for i, l in ipairs(P.Learn({}, lessons, env, 1000000, P.Plan({}, env, 1000000))) do order[i] = l.recipe end
   eq(table.concat(order, " "), "4 3 5", "best first")
+  env.seconds = function(id) return id == 3 and 500 or 1 end
+  local known = { recipe(4, { 1, 1 }) }
+  local learn = P.Learn(known, { lessons[1], lessons[2] }, env, 1000000, P.Plan(known, env, 1000000))
+  eq(#learn, 1, "not one that earns less for its time than the plan") eq(learn[1].recipe, 5, "but the quick one")
 end
 
 -- parts follow what is still needed, and never grow
@@ -258,7 +262,7 @@ eq(find(p, 3).left, 200, "bought instead, so the cooldown does not limit the pro
 -- knowing a recipe that cannot make enough does not make the plan worse
 local function known(r, ore)
   p = chain(nil, { recipes = { recipe(3, { 1, 2 }), r }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(90, ore) } })
-  return find(p, 3) and find(p, 3).left, p.spend, p.profit
+  return find(p, 3) and find(p, 3).left, find(p, 3) and find(p, 3).spend, p.profit -- what is left of the part may be sold too
 end
 local n0, spend0, profit0 = known() eq(n0, 200, "without the recipe")
 for what, t in pairs({ ["one cast"] = { recipe(1, { 6, 1 }, 1, 1) }, ["one cast of ten"] = { recipe(1, { 6, 1 }, 10, 1) }, ["little ore"] = { recipe(1, { 6, 1 }), 400 } }) do
@@ -313,7 +317,7 @@ do
   local p, profit = gain({ recipes = { recipe(1, { 3, 2 }), recipe(3, { 4, 2 }), recipe(4, { 6, 1 }) }, prices = { [1] = sale(1120, 1800), [4] = sale(80, 1100), [6] = sale(70, 100) } }, "too few to make them all")
   eq(find(p, 1).runs, 36, "bought instead of made") eq(find(p, 4, true), nil, "none of them made") eq(profit, 26784, "gain when bought")
   p, profit = gain({ budget = 100000, recipes = { recipe(3, { 5, 2, 6, 2 }), recipe(5, { 6, 1 }) }, prices = { [3] = sale(1520, 1300), [5] = sale(200, 200), [6] = sale(110, 100) } }, "both need the same material")
-  eq(find(p, 3).runs, 12, "buying one leaves more of the other") eq(profit, 9888, "gain when bought")
+  eq(find(p, 3).runs, 12, "buying one leaves more of the other") eq(profit, 9968, "gain when bought, and from what is left")
   p, profit = gain({ budget = 10000, recipes = { recipe(3, { 4, 1, 7, 3 }, 3, 1), recipe(4, { 7, 2, 6, 2 }, 2), recipe(7, { 8, 1 }) },
     prices = { [3] = sale(720, 800), [4] = sale(400, 1800), [6] = sale(180, 400), [7] = sale(160, 300), [8] = sale(120, 600) } }, "one dear product or two")
   eq(find(p, 4) ~= nil, true, "both products fit") assert(profit >= 1892, "the better of the two plans, got " .. profit)

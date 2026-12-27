@@ -1060,7 +1060,7 @@ do
   G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } }, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
+    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } }, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
       price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
@@ -1104,7 +1104,7 @@ do
   local P = G.load({}, G.only("Plan/Planner.lua")).Planner
   local function plan(sold, expired, deposit, yield, made)
     return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
-      recipes = made and { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } or {},
+      recipes = made and { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},
       sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end, have = function() return 0 end, free = function() return 0 end,
       vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
       price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines

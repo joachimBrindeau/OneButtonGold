@@ -65,7 +65,7 @@ local function tooltip(row)
     addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost))
     addValue("Adds to this plan", "+" .. ns.Money(learn.gain))
     addValue("Learn from", LESSONS[learn.from])
-    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings. Joins your plans once learned.")
+    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time is worth. Joins your plans once learned.")
     if learn.from == "vendor" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest vendor on your map") end
     GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
   end
