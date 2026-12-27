@@ -51,15 +51,14 @@ local function busy()
   end
 end
 
-local function finished()
-  for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return false end end
-  return true
-end
-
 -- A plan that newer prices may replace by themselves, with the same amount. A new round asks for the amount.
-local function open() return ns.char.plan and not busy() and (#ns.Lines() == 0 or not finished()) end
+local function open()
+  if not (ns.char and ns.char.plan) or busy() then return false end
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 or l.toPost > 0 then return true end end
+  return #ns.Lines() == 0
+end
 function C.Fresh()
-  if open() and C.Stale() then C.MakePlan() else ns.Refresh() end
+  if waiting or open() and C.Stale() then C.MakePlan() else ns.Refresh() end
 end
 
 -- At the Auction House, once per visit: scan when Auctionator finds its prices old, then plan. Goods are posted first.
@@ -102,6 +101,18 @@ local function advise(plan, opps, env, try)
   ns.Refresh()
 end
 
+-- Goods made earlier but not posted yet: they stay when the plan goes.
+local function unposted()
+  local kept = {}
+  for _, l in ipairs(ns.Lines()) do
+    if l.toPost > 0 then
+      l.left, l.profit = 0, 0
+      kept[#kept + 1] = l
+    end
+  end
+  return kept
+end
+
 function C.Planning() return tries > 0 end
 function C.MakePlan()
   waiting = C.Scanning()
@@ -136,15 +147,12 @@ function C.MakePlan()
     if ns.Bags(id) + ns.Bank(id) + (ns.char.mail[id] or 0) + (ns.char.listed[id] or 0) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do l.unitCost = math.max(l.unitCost, paid[l.output] or 0) end
-  -- Goods made earlier but not posted yet stay in the new plan.
-  local before = ns.Lines()
+  local kept = unposted()
   ns.char.plan, plan.at, plan.budget = plan, time(), C.Budget()
-  for _, old in ipairs(before) do
-    if old.toPost > 0 then
-      local same = ns.Line(old.output)
-      if same then same.toPost, same.unitCost = old.toPost, math.max(same.unitCost, old.unitCost)
-      else old.left, old.profit = 0, 0 table.insert(plan.lines, old) end
-    end
+  for _, old in ipairs(kept) do
+    local new = ns.Line(old.output)
+    if new then new.toPost, new.unitCost = old.toPost, math.max(new.unitCost, old.unitCost)
+    else table.insert(plan.lines, old) end
   end
   ns.Auction.Reset()
   if #plan.lines == 0 then
@@ -167,23 +175,14 @@ Auctionator.EventBus:Register({ ReceiveEvent = function(_, event, part)
     if progress ~= before and ns.UI then ns.UI.ShowStep() end -- the list stays the same
   else ns.Refresh() end
 end }, { summary.ScanStart, summary.ScanProgress, summary.ScanComplete, full.ScanStart, full.ScanProgress, full.ScanComplete })
-Auctionator.API.v1.RegisterForDBUpdate("NextGold", function()
-  if waiting or ns.char and open() and C.Stale() then C.MakePlan() else ns.Refresh() end
-end)
+Auctionator.API.v1.RegisterForDBUpdate("NextGold", C.Fresh)
 ns.On("AUCTION_HOUSE_SHOW", function() arrived = "new" end)
 ns.On("AUCTION_HOUSE_CLOSED", function() waiting, progress, arrived = nil, nil, nil ns.Refresh() end) -- this ends a scan
 
 -- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
 function C.Reset()
   waiting, tries = nil, 0
-  local kept = {}
-  for _, l in ipairs(ns.Lines()) do
-    if l.toPost > 0 then
-      l.left, l.profit = 0, 0
-      kept[#kept + 1] = l
-    end
-  end
-  ns.char.plan, ns.char.learn = { lines = kept, spend = 0, profit = 0 }, nil
+  ns.char.plan, ns.char.learn = { lines = unposted(), spend = 0, profit = 0 }, nil
   ns.Auction.Reset()
   ns.Refresh()
 end
@@ -211,7 +210,7 @@ local function mark(near, ours)
 end
 local function markByClick(near, ours)
   mark(near, ours)
-  ns.Say(("%s is marked on your map."):format(near.name))
+  ns.Say(near.name .. " is marked on your map.")
 end
 local function canMark(near) return near and C_Map.CanSetUserWaypointOnMap(near.map) end
 
@@ -261,7 +260,7 @@ end
 local function directions()
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
   local atMailbox = tight -- so going there does not help
-  local function noRoom(id, qty) if not tight then tight, count = id, qty end end
+  local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
   local function fits(id, qty) -- how many of them, or nil
     local fit = math.min(qty, ns.Room(id))
     if fit > 0 then return fit end
@@ -277,8 +276,7 @@ local function directions()
     if not atMailbox and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
-    local n = math.min(s.qty, ns.Bank(s.id))
-    n = n > 0 and fits(s.id, n)
+    local n = fits(s.id, math.min(s.qty, ns.Bank(s.id)))
     if n then return go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
@@ -295,7 +293,7 @@ local function directions()
     ah = ah or s.source == "ah"
   end
   for _, line in ipairs(ns.Lines()) do
-    local fit = line.kind == "vendor" and line.left > 0 and fits(line.output, line.left)
+    local fit = line.kind == "vendor" and fits(line.output, line.left)
     if fit then return buy(line.output, fit) end
   end
   if ah then return go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
@@ -361,21 +359,10 @@ function C.Phases()
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
   for id, qty in pairs(ns.char.mail) do mail[#mail + 1] = { id = id, qty = qty } end
-  local phases = {
-    { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
-    { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
-    { key = "collect", label = "Collect", items = mail },
-    { key = "craft", label = "Craft", items = craft },
-    { key = "post", label = "Post", items = post },
-  }
-  local changes = ns.char.plan and ns.char.plan.changes
-  if changes then phases[#phases + 1] = { key = "changes", label = "Changed by the price check", items = changes } end
-  local learn = {}
+  local learn, never = {}, {}
   for _, l in ipairs(ns.char.learn or {}) do
     if not ns.Sources.Knows(l.recipe) and not ns.db.never["r" .. l.recipe] then learn[#learn + 1] = { id = l.item or l.output, qty = 1, learn = l } end
   end
-  if #learn > 0 then phases[#phases + 1] = { key = "learn", label = "Worth learning", items = learn } end
-  local never = {}
   for key in pairs(ns.db.never) do
     local id = tonumber(key:sub(2))
     local recipe = ns.char.recipes[id] or ns.char.lessons[id]
@@ -383,6 +370,19 @@ function C.Phases()
     if id then never[#never + 1] = { id = id, qty = 1, never = key } end
   end
   table.sort(never, function(a, b) return a.never < b.never end)
-  if #never > 0 then phases[#phases + 1] = { key = "never", label = "Never suggested", items = never } end
+  local phases = {
+    { key = "vendor", label = "Buy from vendor", items = buy.vendor, note = cost.vendor > 0 and ns.Money(cost.vendor) or nil },
+    { key = "ah", label = "Buy from Auction House", items = buy.ah, note = cost.ah > 0 and ns.Money(cost.ah) or nil },
+    { key = "collect", label = "Collect", items = mail },
+    { key = "craft", label = "Craft", items = craft },
+    { key = "post", label = "Post", items = post },
+  }
+  for _, p in ipairs({ -- only shown with something in them
+    { key = "changes", label = "Changed by the price check", items = ns.char.plan and ns.char.plan.changes or {} },
+    { key = "learn", label = "Worth learning", items = learn },
+    { key = "never", label = "Never suggested", items = never },
+  }) do
+    if #p.items > 0 then phases[#phases + 1] = p end
+  end
   return phases
 end
