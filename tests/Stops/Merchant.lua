@@ -38,6 +38,14 @@ for _, where in ipairs({ "at the vendor", "away" }) do
 end
 line().toPost, G.bag[5], G.gold = 3, 3, 49 has(text(), "Auction House to post") -- selling brings the gold
 
+do -- no way to a vendor who is known not to sell it
+  for why, block in pairs({ ["Sold out"] = function() OneButtonGoldDB.vendor[5].stock = 0 end, -- as another character saw it
+    ["Needs level 20"] = function() OneButtonGoldCharDB.refused[5] = 20 end }) do
+    flip() G.fire("MERCHANT_CLOSED") has(text(), "from Trader Bob") block()
+    eq(text():find("Trader Bob"), nil, why .. ": not sent there") eq(line().left, 0, why .. ": off the plan") eq(logged("changed", why), true, why .. ": says so")
+  end
+end
+
 C = flip() -- goods that leave the bags are not a purchase
 C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
 G.add(5, 4) eq(line().toPost, 100, "getting them back changes nothing")

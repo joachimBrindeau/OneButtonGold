@@ -98,6 +98,7 @@ function C.NextStep()
   if unread then return openProfession(unread) end
   if C.Planning() then return ns.Step("plan", "Making your plan...") end
   ns.Mail.Forget()
+  ns.Merchant.DropBlocked()
   P.Parts(ns.Lines(), ns.Incoming)
   local here = (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())

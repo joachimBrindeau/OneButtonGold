@@ -34,7 +34,7 @@ do
   ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), walk, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
   -- Two vendors: the nearest first, whatever the order of the list
   do
-    local all, near, far = G.ns.Shortages, { id = 4, qty = 1, unit = 1, limit = 1, source = "vendor" }, { id = 2, qty = 1, unit = 1, limit = 1, source = "vendor" }
+    local all, near, far = G.ns.Shortages, { id = 4, qty = 1, unit = 50, limit = 55, source = "vendor" }, { id = 2, qty = 1, unit = 50, limit = 55, source = "vendor" }
     at[4] = 5
     G.ns.Shortages = function() return { far, near } end
     local left = T.Left() has(C.NextStep().text, "from N5") eq(C.NextStep().about, nil, "nothing more to say")

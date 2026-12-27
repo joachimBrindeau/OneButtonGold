@@ -57,15 +57,19 @@ end
 -- The most to pay for one of the goods a line resells.
 local function resaleLimit(line) return line.inputs[1].unit * ns.Planner.SLIPPAGE end
 
--- Why we cannot buy it here for this much. Nil when we can.
+-- Why no vendor sells it to us for this much, as last seen. Nil when one may.
 local function obstacle(id, limit)
   local level, seen = ns.char.refused[id], ns.db.vendor[id]
   if level then return level > 0 and "Needs level " .. level or "Vendor refused" end
-  if seen and seen.who == UnitName("npc") then return seen.stock == 0 and "Sold out" or seen.price > limit and "Now costs " .. ns.Money(seen.price) or nil end
+  if seen then return seen.stock == 0 and "Sold out" or seen.price > limit and "Now costs " .. ns.Money(seen.price) or nil end
 end
 
--- What we cannot buy here leaves the plan, or the next step would lead here for ever.
-local function dropBlocked()
+local function arriving() return buying and time() - buying.at < ns.ANSWER end
+
+-- What we cannot buy leaves the plan, or the next step would lead to its vendor for nothing. Not while goods still
+-- arrive: they may be the last ones he had.
+function M.DropBlocked()
+  if arriving() then return end
   for _, l in ipairs(ns.Lines()) do
     local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, resaleLimit(l))
     if why then ns.Drop(l, why) end
@@ -83,10 +87,10 @@ local function dropBlocked()
 end
 
 function M.Step()
-  if buying and time() - buying.at < ns.ANSWER then
+  if arriving() then
     return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
   end
-  dropBlocked()
+  M.DropBlocked()
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
   local best, first -- the bags may not hold everything
