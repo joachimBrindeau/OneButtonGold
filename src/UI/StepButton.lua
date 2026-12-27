@@ -1,0 +1,79 @@
+-- Presents the next action on the main button.
+local _, ns = ...
+
+local cast -- lies over the main button when the step casts a spell, which addon code may not do
+local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
+local offered, offeredKey -- the offered spell or interact action, plus the key when it was offered
+
+local function keyHint()
+  local key = GetBindingKey(ns.UI.NEXT_BINDING)
+  return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
+end
+
+function ns.UI.CreateStepButton(frame)
+  frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
+  frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip
+  frame.go:SetScript("OnClick", ns.Core.Run)
+  cast = ns.UI.SecureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
+  cast:SetAttribute("type", "spell")
+  for _, button in ipairs({ frame.go, cast }) do
+    button:SetText(" ") -- creates its label
+    local label = ns.UI.OneLine(button, "CENTER")
+    label:SetPoint("LEFT", 12, 0)
+    label:SetPoint("RIGHT", -12, 0)
+    ns.UI.Explain(button, "Next step", keyHint, function() return frame.why end)
+  end
+  -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
+  cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
+  -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
+  -- Craft first to clear the offer before announcing that Blizzard's profession window is open.
+  cast:SetScript("PostClick", function(_, _, down)
+    if down or not ns.Sources.OpenProfession() then return end
+    if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
+    ns.Opened("craft", ProfessionsFrame)
+  end)
+end
+
+-- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
+-- So it lies over the main button and lets go before a fight. An offer already made is left alone.
+-- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
+function ns.UI.OfferSpell(step)
+  local spell = step and step.spell
+  local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
+  local mine = GetBindingKey(ns.UI.NEXT_BINDING)
+  if InCombatLockdown() or offer == offered and mine == offeredKey then return end
+  offered, offeredKey = offer, mine
+  ClearOverrideBindings(cast)
+  cast:ClearAllPoints()
+  cast:SetShown(spell ~= nil)
+  if spell then
+    cast:SetAttribute("spell", spell)
+    cast:SetText(step.text)
+    cast:SetAllPoints(ns.UI.frame.go)
+  end
+  for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do
+    if spell then SetOverrideBindingClick(cast, true, key, "NextGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
+  end
+end
+
+-- The main button. Cheap, for what changes often. Returns the step.
+function ns.UI.ShowStep()
+  if not ns.UI.frame or not ns.UI.frame:IsShown() then return end
+  local step = ns.Core.NextStep()
+  ns.UI.OfferSpell(step)
+  ns.Core.Guide(step)
+  local key = offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
+  ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
+  ns.UI.frame.why = step.about
+  ns.UI.frame.go:SetEnabled(step.run ~= nil)
+  if GameTooltip:IsOwned(ns.UI.frame.go) then ns.UI.frame.go:GetScript("OnEnter")() end -- the mouse stays there from step to step
+  return step
+end
+
+-- The last moment they can be hidden: they must not float over a fight.
+ns.On("PLAYER_REGEN_DISABLED", function() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
+ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
+-- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
+ns.On("UPDATE_BINDINGS", function() if GetBindingKey(ns.UI.NEXT_BINDING) ~= offeredKey then ns.UI.Refresh() end end)
+ns.On("PLAYER_SOFT_INTERACT_CHANGED", ns.UI.ShowStep) -- someone else is in reach of the interact key

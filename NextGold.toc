@@ -46,6 +46,13 @@ src/Plan/Scans.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/Plan/Phases.lua
-src/UI/Components.lua
+src/UI/Frames.lua
+src/UI/Buttons.lua
+src/UI/Tooltips.lua
+src/UI/Rows.lua
+src/UI/PlanRows.lua
+src/UI/SetupRows.lua
 src/UI/Window.lua
+src/UI/StepButton.lua
+src/UI/LogRows.lua
 src/UI/LogWindow.lua

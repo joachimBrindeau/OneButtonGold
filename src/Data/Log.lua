@@ -1,4 +1,4 @@
--- Records the history of the character’s work.
+-- Records the history of the character's work.
 local _, ns = ...
 
 -- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
