@@ -70,5 +70,5 @@ function P.Recheck(l, owned) l.toPost, l.held = math.min(l.toPost, owned), nil e
 
 -- Only its goods stay, as no part of what the next plan costs and gains.
 function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share = 0, toPost, 0, 0, 0 end
--- A new plan has a line for the same goods: it takes over those of the old one.
-function P.Inherit(l, old) l.toPost, l.unitCost = old.toPost, math.max(l.unitCost, old.unitCost) end
+-- Another line has the same goods: this one takes them over.
+function P.Inherit(l, old) l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost) end
