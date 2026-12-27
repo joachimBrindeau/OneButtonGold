@@ -5,5 +5,3 @@ pre-commit:
       run: luacheck -q .
     - name: test
       run: lua5.1 tests/run.lua
-    - name: size
-      run: lua5.1 tests/size.lua

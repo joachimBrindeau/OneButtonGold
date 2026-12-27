@@ -11,7 +11,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `src/Plan/` | What to do: the planner, the plan, the way there, the next step |
 | `src/Stops/` | What happens at each stop: vendor, Auction House, profession, mailbox |
 | `src/UI/` | What the player sees: the main window and the log |
-| `tests/` | The simulated game and its tests, and the limit of lines |
+| `tests/` | The simulated game and its tests |
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
@@ -188,8 +188,8 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 - Canonical: one way to do each thing, the game's own when it has one, and every caller uses it. When a second case appears,
   move the first into a shared helper instead of copying it, and delete the old way in the same change.
 - Smart means one general rule that replaces several cases, and a good default instead of a setting.
-- Least code: extend or delete before adding. `tests/size.lua` limits the lines of code, and `luacheck` their length.
-  A feature that does not fit must first make room. Never make room by cutting safety, tests or clarity.
+- Least code: extend or delete before adding. There is no limit of lines, but `luacheck` limits their length.
+  Never save code by cutting safety, tests or clarity.
 - Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
 - Every bug fix comes with a test that fails without it.
 - An improvement changes a decision, can be tested, and adds no setting. Replay a new pricing rule on recorded scans first,

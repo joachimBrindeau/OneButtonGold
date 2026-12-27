@@ -17,7 +17,6 @@ your path as `lua5.1`.
 
 ```sh
 lua5.1 tests/run.lua  # the tests, against a simulated game
-lua5.1 tests/size.lua # the limit of lines
 luacheck .            # lint
 ```
 
