@@ -3,7 +3,7 @@ local _, ns = ...
 
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered, offeredKey -- the offered spell or interact action, plus the key when it was offered
+local offered, offeredKey, offeredSecondKey -- the offered spell or interact action, plus its bindings
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -41,9 +41,9 @@ end
 function ns.UI.OfferSpell(step)
   local spell = step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
-  local mine = GetBindingKey(ns.UI.NEXT_BINDING)
-  if InCombatLockdown() or offer == offered and mine == offeredKey then return end
-  offered, offeredKey = offer, mine
+  local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
+  if InCombatLockdown() or offer == offered and mine == offeredKey and second == offeredSecondKey then return end
+  offered, offeredKey, offeredSecondKey = offer, mine, second
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
@@ -75,5 +75,8 @@ end
 ns.On("PLAYER_REGEN_DISABLED", function() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
-ns.On("UPDATE_BINDINGS", function() if GetBindingKey(ns.UI.NEXT_BINDING) ~= offeredKey then ns.UI.Refresh() end end)
+ns.On("UPDATE_BINDINGS", function()
+  local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
+  if mine ~= offeredKey or second ~= offeredSecondKey then ns.UI.Refresh() end
+end)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", ns.UI.ShowStep) -- someone else is in reach of the interact key

@@ -83,11 +83,11 @@ return function()
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
-  GetBindingKey = function() return G.key end
+  GetBindingKey = function() return G.key, G.secondKey end
   ADDONS, G.options = "AddOns", nil
   Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id, part) G.options = { id, part } end }
   GetBindingText = function(k) return "<" .. k .. ">" end
-  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
+  G.key, G.secondKey, G.sounds, G.flashes, SOUNDKIT = "F", nil, 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
   PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
   FlashClientIcon = function() G.flashes = G.flashes + 1 end
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
