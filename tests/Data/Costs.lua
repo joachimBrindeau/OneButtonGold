@@ -84,3 +84,27 @@ do
     ["a sale is not a purchase"] = { { kind = "seller", id = 1, n = 80, bid = 20000 } },
   }) do C = G.start() G.inbox = { t[1] } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(OneButtonGoldCharDB.paid[1], t[2], what) end
 end
+
+-- The Auction House stops showing an expired lot before the player collects it.
+do
+  C = S.bought() S.arrive(5) C.Run()
+  G.owned = { { 5, 100 } } G.second()
+  eq(G.ns.AtWork(), 5000, "the posted vendor stock counts at what it cost")
+  G.fire("AUCTION_HOUSE_CLOSED")
+  G.owned, G.inbox = {}, { { kind = "expired", id = 5, n = 100 } }
+  G.fire("AUCTION_HOUSE_SHOW") G.second() C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
+  eq(G.ns.AtWork(), 0, "the expired auction is no longer listed")
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")
+  eq(S.find(5).toPost, 100, "the returned stock is ready to post again")
+  eq(G.ns.AtWork(), 5000, "returned stock counts toward the next plan's budget")
+  C.SetLimit(5000) eq(C.Budget(), 0, "that gold is not available to spend again")
+  S.arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
+  eq(G.ns.AtWork(), 5000, "reposted goods count just once")
+  G.inbox = { { kind = "seller", id = 5, n = 100, bid = 100000, cash = 95100, deposit = 100 } }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")
+  eq(G.ns.AtWork(), 0, "sold goods no longer count")
+  C.MakePlan()
+  G.inbox = { { kind = "expired", id = 5, n = 1 } }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")
+  eq(G.ns.AtWork(), 0, "a return from an untracked auction has no known cost")
+end

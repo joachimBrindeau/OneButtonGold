@@ -45,6 +45,6 @@ C_Timer.NewTicker(1, function()
   ns.Core.Arrive()
   if ns.Core.Scanning() then
     if ns.UI then ns.UI.ShowStep() end
-  elseif not (A.live and A.live.tiers) then ns.Refresh() end
+  elseif A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end
   if not ns.Core.Scanning() then A.Replan() end
 end)

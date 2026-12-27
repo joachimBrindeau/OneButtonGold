@@ -81,6 +81,9 @@ do
   earned(2200, "payout just before the local countdown estimate is not a new sale")
   eq(OneButtonGoldCharDB.sold[2].left, 0, "the auction due first is reconciled first")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
+  posted(10, 200) auctions(sale(3, 1000, 60)) G.clock = G.clock + 60
+  mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
+  earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
   -- Two sales at different prices, and the mail of the one we did not see comes first.
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")

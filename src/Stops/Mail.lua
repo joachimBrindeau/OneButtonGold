@@ -11,17 +11,18 @@ local function tooBig(m) return not fits(m) end
 local function rank(m) return M.HasGoods(m) and ns.Rank(m.id, m.count) or 0 end
 
 -- Count the auction mails that pass the test. Rank them only when we need to pick one.
-local function scanMail(test, pick)
-  local n, index, mail, first = 0, nil, nil, math.huge
+local function scanMail(test, pick, header)
+  local n, index, mail, first, unread = 0, nil, nil, math.huge, 0
   for i = 1, GetInboxNumItems() do
-    local m = M.Read(i)
+    local m, _, pending = M.Read(i)
+    if header and pending == header then unread = unread + 1 end
     if m and test(m) then
       n = n + 1
       local r = pick and rank(m)
       if r and r <= first then index, mail, first = i, m, r end
     end
   end
-  return n, index, mail
+  return n, index, mail, unread
 end
 
 -- Mails like the one we are taking: new mail can arrive meanwhile.
@@ -41,12 +42,14 @@ function M.Collect()
   local n, i, mail = scanMail(fits, true)
   if not i or not ns.at.mail then return stop() end
   local same = like(mail)
-  local tries, before = 0, scanMail(same)
+  local before, _, _, unreadBefore = scanMail(same, false, mail.header)
+  local tries = 0
   collecting = { done = done, total = done + n }
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     if not C_Mail.IsCommandPending() then tries = tries + 1 end -- the server is still busy with it
-    local taken = scanMail(same) < before
+    local left, _, _, unread = scanMail(same, false, mail.header)
+    local taken = left < before and unread <= unreadBefore
     if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
     t:Cancel()
     if taken then

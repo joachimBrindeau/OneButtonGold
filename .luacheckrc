@@ -21,7 +21,7 @@ read_globals = {
   "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GetBindingKey", "GetBindingText",
-  "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB",
+  "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB", "GetLocale",
   "GetMerchantFilter", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
   "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",
@@ -29,7 +29,7 @@ read_globals = {
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings",
-  "ShortestPathForever", "SOUNDKIT", "StaticPopup_Show", "StaticPopup_ShowGenericConfirmation", "strsplit", "time",
+  "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Show", "StaticPopup_ShowGenericConfirmation", "strsplit", "time",
   "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitFactionGroup", "UnitGUID", "UnitName", "UnitPosition",
 }

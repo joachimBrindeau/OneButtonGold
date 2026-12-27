@@ -109,6 +109,110 @@ eq(OneButtonGoldDB.sales.PvP.Item5.sold, 60, "recorded") eq(G.looted, nil, "no o
 G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Make a plan") -- nothing in it
 
 ---------------------------------------------------------------- one mail with many attachments
+for _, loading in ipairs({ true, 2 }) do -- the inbox header arrived before some or all of its attachment details
+  purchase() G.inbox[1].loading, G.inbox[1].stacks = loading, 2
+  if loading == 2 then -- the same mail was readable earlier in the visit
+    G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    G.inbox[1].loading = nil G.fire("MAIL_INBOX_UPDATE")
+    G.inbox[1].loading = 2 awaited(200, "all attachments were previously visible")
+  else G.fire("MAIL_SHOW") end
+  G.slots = 2 -- fits exactly one stack of 100, but not the full mail
+  G.stack = 100
+  G.fire("MAIL_INBOX_UPDATE")
+  eq(G.looted, nil, "a purchase with an unread attachment must not be looted")
+  awaited(200, "the unread goods are still awaited")
+  G.fire("MAIL_CLOSED") G.login() awaited(200, "still awaited after a reload")
+  G.inbox[1].loading, G.slots = nil, 1000
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  awaited(nil, "readable goods can be collected once") eq(G.bag[1], 200, "all goods reached the bags")
+end
+for _, kind in ipairs({ "expired", "cancelled" }) do
+  C = bought()
+  OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 4, cost = 200 }
+  if kind == "cancelled" then OneButtonGoldCharDB.returning[5] = 4 end
+  local mail = { kind = kind, id = 5, n = 4, stacks = 2 }
+  G.inbox = { mail } G.fire("MAIL_SHOW") C.Run()
+  eq(G.looted, 1, "asked for the readable " .. kind .. " mail")
+  G.pending, mail.loading = true, 2
+  G.fire("MAIL_INBOX_UPDATE") G.tick()
+  eq(line().toPost, 100, "unread " .. kind .. " goods are not collected")
+  eq(OneButtonGoldCharDB.posted.Item5.qty, 4, "the posted record stays while the mail is unread")
+  eq(OneButtonGoldCharDB.returning[5], kind == "cancelled" and 4 or nil, "the returning count stays")
+  eq(OneButtonGoldDB.sales.PvP.Item5, nil, "no expiry recorded yet")
+  has(text(), "Collecting mail 1 of 1")
+  G.pending, mail.loading = nil, nil G.fire("MAIL_INBOX_UPDATE") G.tick()
+  G.deliver() G.fire("MAIL_INBOX_UPDATE") G.tick()
+  eq(line().toPost, 104, "the " .. kind .. " goods count once when taken")
+  eq(OneButtonGoldCharDB.returning[5], nil, "nothing still returning")
+  eq(G.tick(), 0, "collection stops checking")
+end
+C = bought() -- unread details can remain unavailable after the server command ends
+G.inbox = { { kind = "cancelled", id = 5, n = 4 } }
+G.fire("MAIL_SHOW") C.Run() G.inbox[1].loading = true G.looted = nil
+G.fire("MAIL_INBOX_UPDATE")
+for _ = 1, 21 do G.tick() end
+eq(G.tick(), 0, "unread mail does not keep a finished command waiting")
+eq(line().toPost, 100, "timing out does not count the goods")
+G.inbox[1].loading = nil G.fire("MAIL_INBOX_UPDATE") G.deliver()
+eq(line().toPost, 104, "the mail can still be taken once")
+
+for _, kind in ipairs({ "expired", "cancelled", "buyer", "seller" }) do
+  for _, other in ipairs({ 5, 6 }) do -- even two identical mails are counted separately
+    C = bought()
+    local char, sales = OneButtonGoldCharDB, OneButtonGoldDB.sales.PvP
+    char.posted.Item5 = { id = 5, qty = other == 5 and 8 or 4, cost = other == 5 and 400 or 200 }
+    local counts = kind == "cancelled" and char.returning or kind == "expired" and char.expired or kind == "buyer" and char.mail
+    if counts then counts[5] = 4 counts[other] = (counts[other] or 0) + 4 end
+    local unread = { kind = kind, id = other, n = 4, loading = true }
+    G.inbox = { { kind = "seller", id = 7, n = 1 }, unread, { kind = kind, id = 5, n = 4 } }
+    G.fire("MAIL_SHOW") C.Run() G.deliver()
+    for _ = 1, 21 do G.tick() end
+    eq(said("stopped responding"), false, kind .. ": unread neighbor does not stall collection")
+    eq(#G.inbox, 1, "every readable mail was taken")
+    G.fire("MAIL_CLOSED") G.login()
+    if kind == "buyer" then eq(char.mail[5], other == 5 and 4 or nil, "only the real purchase was deducted")
+    elseif kind == "seller" then eq(sales.Item5.sold, 4, "the sale survived reload")
+    else
+      eq(line().toPost, 104, "the return survived reload")
+      eq(char.posted.Item5 and char.posted.Item5.qty, other == 5 and 4 or nil, "the posted record was settled")
+      eq(counts[5], other == 5 and 4 or nil, "only the real return was deducted") eq(counts[other], 4, "the unread return still waits")
+    end
+    unread.loading = nil G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+    eq(#G.inbox, 0, "the unread neighbor can be taken on a later visit")
+    if kind == "seller" then eq(sales.Item5.sold, other == 5 and 8 or 4, "each sale counted once")
+    elseif kind == "buyer" then eq(next(char.mail), nil, "each purchase was deducted once")
+    else
+      eq(line().toPost, other == 5 and 108 or 104, "each return counted once")
+      eq(next(counts), nil, "each return was deducted once")
+    end
+  end
+end
+
+do -- one identical return disappears while another's attachment becomes unread
+  bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 8, cost = 400 }
+  local other = { kind = "expired", id = 5, n = 4 }
+  G.slots = 0 G.inbox = { { kind = "expired", id = 5, n = 4 }, other }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  table.remove(G.inbox, 1) other.loading = true G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_INBOX_UPDATE")
+  eq(line().toPost, 100, "do not settle an ambiguous decrease")
+  other.loading = nil G.fire("MAIL_INBOX_UPDATE")
+  eq(line().toPost, 104, "settle once when the other mail is readable")
+  G.fire("MAIL_INBOX_UPDATE") eq(line().toPost, 104, "do not settle the same return twice")
+end
+
+do -- if a visit ends before the ambiguity clears, purchases are still awaited after reload
+  bought() OneButtonGoldCharDB.mail[5] = 8
+  local other = { kind = "buyer", id = 5, n = 4 }
+  G.slots, G.stack, G.bag[5] = 0, 100, 100
+  G.inbox = { { kind = "buyer", id = 5, n = 4 }, other }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  table.remove(G.inbox, 1) other.loading = true G.fire("MAIL_INBOX_UPDATE")
+  G.fire("MAIL_CLOSED") G.login()
+  eq(OneButtonGoldCharDB.mail[5], 8, "don't order more while the count is unresolved")
+  other.loading, G.slots = nil, 1000 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  eq(OneButtonGoldCharDB.mail[5], nil, "a later complete inbox can settle what remains")
+end
+
 G.new() AUCTION_EXPIRED_MAIL_SUBJECT = "%s: expired" G.login() -- a language with the item name first
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_SHOW") has(text(), "Make a plan")
 G.inbox[2] = { kind = "expired", id = 5, n = 4 } has(text(), "Collect ")

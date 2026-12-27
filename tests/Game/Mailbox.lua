@@ -21,17 +21,18 @@ return function()
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)
     local m = G.inbox[i]
-    if m.kind == "buyer" or m.kind == "seller" then return m.kind, "Item" .. m.id, nil, m.bid or 0, 0, m.deposit or 0, 0, nil, nil, nil, not m.nocount and (m.invoice or m.n) or nil end
+    if m.kind == "buyer" or m.kind == "seller" then return m.kind, m.kind == "seller" and m.loading and "Loading..." or "Item" .. m.id, nil, m.bid or 0, 0, m.deposit or 0, 0, nil, nil, nil, not m.nocount and (m.invoice or m.n) or nil end
   end
   GetInboxHeaderInfo = function(i)
     local m = G.inbox[i]
     local subject = m.kind == "expired" and AUCTION_EXPIRED_MAIL_SUBJECT or m.kind == "cancelled" and AUCTION_REMOVED_MAIL_SUBJECT or "%s"
-    return nil, nil, "AH", subject:format("x"), m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
-      m.kind ~= "seller" and not m.empty and 1 or nil
+    return nil, nil, "AH", subject:format("Item" .. m.id), m.kind == "seller" and not m.empty and (m.cash or 5) or 0, m.cod or 0, 1,
+      m.kind ~= "seller" and not m.empty and ((m.stacks or 1) + (m.other and 1 or 0)) or nil
   end
   ATTACHMENTS_MAX_RECEIVE = 16
   GetInboxItem = function(i, slot)
     local m = G.inbox[i]
+    if m.loading == true or m.loading == slot then return end -- an attachment exists before the client can read its details
     if m.kind ~= "seller" and slot <= (m.stacks or 1) then return "Item" .. m.id, m.id, nil, m.n / (m.stacks or 1) end
     if m.other and slot == (m.stacks or 1) + 1 then return "Item" .. m.other[1], m.other[1], nil, m.other[2] end
   end

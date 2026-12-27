@@ -18,8 +18,25 @@ for _, how in ipairs({ "commodity", "item" }) do -- Blizzard asks to confirm the
   G.items[5], G.asks = how == "item" or nil, true
   arrive(5) C.Run()
   eq(G.cached[how], 1, "handed to Blizzard's " .. how .. " frame") eq(line().toPost, 100, "not posted until it leaves the bags")
-  G.add(5, -100) eq(line().toPost, 0, "posted once confirmed")
+  G.warnPost() G.clock = G.clock + G.ns.ANSWER + 1 G.acceptPost()
+  S.lookUp(5) -- the warning closed, but the server has not changed the bags
+  has(text(), "Posting 100 Item5")
+  C.Run() eq(#G.posted, 1, "no second post after late acceptance")
+  G.finishPost() eq(line().toPost, 0, "posted once confirmed")
+  eq(OneButtonGoldCharDB.listed[5], 100, "the late post is counted once")
 end
+
+bought() ask() G.warnPost()
+G.clock = G.clock + G.ns.ANSWER + 1
+G.fire("AUCTION_HOUSE_SHOW_ERROR", 24) -- unrelated FavoritesMaxed, not a post refusal
+has(text(), "Posting 100 Item5")
+G.ns.Core.Run() eq(#G.posted, 1, "cannot offer a second post over the native confirmation")
+G.acceptPost() G.finishPost()
+eq(line().toPost, 0, "late native confirmation still counts")
+
+bought() ask() G.warnPost()
+G.clock = G.clock + G.ns.ANSWER + 1 G.postWarning = nil
+S.lookUp(5) has(text(), "Post 100 Item5")
 
 bought() -- nobody else sells it, then one absurd listing, then one just below our floor
 G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
@@ -33,6 +50,27 @@ G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil,
 
 bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
+
+C = bought() G.unknownPost = 5 arrive(5)
+C.Run() eq(#G.posted, 0, "no post until item data tells whether it is a commodity")
+eq(line().toPost, 100, "goods are still to post")
+has(C.NextStep().about, "Waiting for item data")
+G.unknownPost = nil S.lookUp(5) has(text(), "Post 100 Item5") C.Run()
+eq(G.posted[1].how, "commodity", "posted in the right form once known")
+
+C = two(true) G.fire("MERCHANT_CLOSED") G.scanner(false)
+local first, second = C.Lines()[1], C.Lines()[2]
+first.toPost, G.bag[first.output], second.toPost, G.bag[second.output] = 10, 10, 20, 20
+G.unknownPost = first.output
+local oldPlan = OneButtonGoldCharDB.plan
+arrive(second.output) has(text(), "Post 20 Item" .. second.output) C.Run()
+eq(G.posted[1][1], second.output, "the known product posts first")
+has(C.NextStep().about, "Waiting for item data")
+G.clock = G.clock + G.ns.ANSWER G.second()
+eq(OneButtonGoldCharDB.plan == oldPlan, false, "the visit plans after the wait expires")
+eq(#G.posted, 1, "never posted the unknown product")
+G.unknownPost = nil G.second() G.results(first.output)
+has(text(), "Post 10 Item" .. first.output)
 
 bought() -- goods that arrive while a post is on its way do not hide part of it
 ask()

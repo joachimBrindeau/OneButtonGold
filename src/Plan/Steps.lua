@@ -49,7 +49,7 @@ local function directions()
     end
   end
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
-    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "cancelled goods" or "purchases"), ns.Nearest("Mailbox"))
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"))
   end) or fetch(ns.ToWithdraw(), function(g, n)
     return C.Go(g.source, ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
   end)

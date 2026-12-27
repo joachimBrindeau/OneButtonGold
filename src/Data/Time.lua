@@ -90,7 +90,7 @@ function T.Left()
   local mail = ns.ToCollect()
   for _, m in ipairs(mail) do
     T.Add(todo, "collect", m.id)
-    if m.back then T.Add(todo, "post", m.id) posts = true end -- cancelled goods are posted again
+    if m.back then T.Add(todo, "post", m.id) posts = true end -- returned goods are posted again
   end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
   for _, s in ipairs(ns.ToWithdraw()) do

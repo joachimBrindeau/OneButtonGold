@@ -72,7 +72,7 @@ local function scanRecipes()
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id in pairs(unlearned) do
       local r, before = readRecipe(id, prof), lessons[id]
-      if r and before then r.items = before.items end
+      if r and before then r.items, r.itemsLocale = before.items, before.itemsLocale end
       ns.char.recipes[id], lessons[id] = nil, r
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end

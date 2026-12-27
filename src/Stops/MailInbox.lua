@@ -17,16 +17,21 @@ function M.Read(i)
     kind = subject:find(EXPIRED, 1, true) and "expired" or subject:find(CANCELLED, 1, true) and "cancelled"
     if not kind then return end
   end
-  local id, attached = nil, 0
+  local id, attached, known = nil, 0, 0
   for slot = 1, ATTACHMENTS_MAX_RECEIVE do
     local _, other, _, n = GetInboxItem(i, slot)
-    if other and (not id or other == id) then id, attached = other, attached + n end
+    if other and n then
+      known = known + 1
+      if not id or other == id then id, attached = other, attached + n end
+    end
   end
   item = item or id and ns.Name(id)
-  if kind == "cancelled" and not id then return nil, true end
-  if item == ns.LOADING then return nil, kind == "cancelled" end -- sales are kept by name: wait until it is known
+  -- The header can know there is an item before the slots can tell us what fits.
+  local header = kind .. ":" .. (subject or "") -- not an ID: identical mails share this header
+  if kind ~= "seller" and (not id or known < (items or 0)) then return nil, kind, header end
+  if item == ns.LOADING then return nil, kind, header end -- sales are kept by name: wait until it is known
   local count = sold or attached
-  return { kind = kind, id = id, item = item, cash = cash, deposit = deposit or 0,
+  return { kind = kind, header = header, id = id, item = item, cash = cash, deposit = deposit or 0,
     unit = count > 0 and (bid or 0) > 0 and bid / count or nil, -- bid: for all of them
     count = math.max(1, kind == "seller" and sold or attached) }
 end
@@ -35,15 +40,15 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
-local mails, mailsShown, seen
+local mails, mailsShown
 local updated -- the inbox has answered in this visit
 local whole -- all mail was in view and readable: what is not there is not in the mailbox
-function M.ResetInbox() mails, mailsShown, seen, updated, whole = {}, 0, {}, false, false end
+function M.ResetInbox() mails, mailsShown, updated, whole = {}, 0, false, false end
 ns.On("MAIL_INBOX_UPDATE", function() updated = ns.at.mail end)
--- How many goods of a cancelled auction the inbox still had when we last looked. Endless when we did not see all of it.
-function M.Cancelled(id)
+-- How many returned goods the inbox still had when we last looked. Endless when we did not see all of it.
+function M.Returns(kind, id)
   if not (updated and whole) then return math.huge end
-  local left = mails["cancelled" .. id]
+  local left = mails[kind .. id]
   return left and left.n or 0
 end
 
@@ -55,48 +60,46 @@ local function onlyInbox()
 end
 
 local function keyOf(m)
-  if m.kind == "buyer" or not m.item then return end
+  if not m.item then return end
   return M.HasGoods(m) and m.kind .. m.id or table.concat({ m.item, m.cash, m.count }, ":")
 end
 -- Away from the inbox, reconcile only the proceeds we know we took.
 function M.Track(collected)
-  local only = collected and keyOf(collected)
+  local only = collected and collected.kind ~= "buyer" and keyOf(collected)
   if not only and not ns.at.mail then return end
-  local now, before, purchases, unread, unreadReturn = {}, mails, {}, false, false
+  local now, before, purchases, unread = {}, mails, {}, {}
   local shown, total = GetInboxNumItems()
   for i = 1, shown do
-    local m, pendingReturn = M.Read(i)
-    unreadReturn = unreadReturn or pendingReturn
+    local m, pending, header = M.Read(i)
+    if pending then unread[pending], unread[header] = true, (unread[header] or 0) + 1 end
     local key = m and keyOf(m)
     if key then
       local n = now[key] and now[key].n or 0
       now[key] = { mail = m, n = n + (M.HasGoods(m) and m.count or 1) }
-    elseif not only and m and m.kind == "buyer" then
-      if m.id then purchases[m.id] = (purchases[m.id] or 0) + m.count else unread = true end
-      if m.id and m.unit then ns.Pay(m.id, m.unit) end
+      if not only and m.kind == "buyer" and m.unit then ns.Pay(m.id, m.unit) end
     end
   end
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
   local hidden = total and total > shown
   local taken = not hidden or shown < mailsShown
   mails, mailsShown = now, shown
+  for _, o in pairs(now) do o.unread = unread[o.mail.header] or 0 end
   for key, o in pairs(before) do
-    local gone = o.n - (now[key] and now[key].n or 0)
-    if taken and gone > 0 and (not only or key == only) then
-      if M.HasGoods(o.mail) then M.Returned(o.mail, gone) else for _ = 1, gone do M.Paid(o.mail) end end
+    local m, gone = o.mail, o.n - (now[key] and now[key].n or 0)
+    if gone > 0 and (unread[m.header] or 0) > o.unread then now[key] = o -- keep the last readable count while unresolved
+    elseif taken and gone > 0 and (not only or key == only) then
+      if m.kind == "buyer" then ns.Count("mail", m.id, -gone)
+      elseif M.HasGoods(m) then M.Returned(m, gone) else for _ = 1, gone do M.Paid(m) end end
     end
   end
   if only then return end
-  whole = not (hidden or unreadReturn)
-  -- Purchases that leave the inbox were collected, by us, by hand or by another addon.
+  whole = not (hidden or unread.cancelled or unread.expired)
   local awaited = ns.char.mail
-  if taken then
-    for id, n in pairs(seen) do ns.Count("mail", id, math.min(0, (purchases[id] or 0) - n)) end
-  end
+  for _, o in pairs(now) do if o.mail.kind == "buyer" then purchases[o.mail.id] = o.n end end
   for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
-  seen = purchases
-  ns.char.inbox = not (unread or hidden) and purchases -- false: we did not see all of it
+  ns.char.inbox = not (unread.buyer or hidden) and purchases -- false: we did not see all of it
   if not ns.char.coming then return onlyInbox() end
+  if unread.buyer then return end
   -- A purchase can come in several mails. Until then, keep it awaited.
   for id, n in pairs(awaited) do if n > (purchases[id] or 0) then return end end
   ns.char.coming = nil

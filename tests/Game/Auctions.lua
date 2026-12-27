@@ -7,6 +7,26 @@ function G.results(id)
 end
 
 return function()
+  Enum.AuctionHouseNotification = { AuctionExpired = 5 }
+  G.postWarning = nil
+  local pending, accepted = {}, nil
+  StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end
+  function G.warnPost()
+    G.postWarning = {} -- the native popup has timeout = 0
+    G.fire("AUCTION_HOUSE_POST_WARNING")
+  end
+  function G.acceptPost()
+    assert(G.postWarning, "only a visible warning can be accepted")
+    if pending.commodity then C_AuctionHouse.ConfirmPostCommodity(unpack(pending.commodity, 1, 4))
+    else C_AuctionHouse.ConfirmPostItem(unpack(pending.item, 1, 5)) end
+    G.postWarning = nil
+  end
+  function G.finishPost()
+    assert(accepted, "the pending auction must be confirmed first")
+    local loc, qty = accepted[1], accepted[3]
+    accepted = nil
+    G.add(loc.id, -qty)
+  end
   hooksecurefunc = function(t, name, hook)
     local original = t[name]
     t[name] = function(...) local result = original(...) hook(...) return result end
@@ -17,15 +37,21 @@ return function()
       local p, unit = G.posted[#G.posted], a
       if how == "item" then assert(a == nil, "no bid") unit = b end
       assert(p.how == how and p[1] == l.id and p[2] == n and p[3] == unit and duration == 2, "not the post that was asked")
+      pending[how] = { l, duration, n, a, b }
       G.cached[how] = G.cached[how] + 1
     end }
   end
   AuctionHouseFrame.CommoditiesSellFrame, AuctionHouseFrame.ItemSellFrame = cache("commodity"), cache("item")
   local function post(how, l, duration, n, unit)
     assert(duration == 2, "posted for 24 hours")
+    assert(G.unknownPost ~= l.id, "cannot post before the game's commodity status is known")
     G.posted[#G.posted + 1] = { l.id, n, unit, how = how }
     if G.asks then return true end
     G.add(l.id, -n)
+  end
+  local function confirm(how, ...)
+    assert(pending[how] and pending[how][1] == (...), "only the cached post can be confirmed")
+    accepted, pending[how] = { ... }, nil
   end
   AuctionHouseUtil = { CompareItemKeys = function(a, b)
     return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix and a.battlePetSpeciesID == b.battlePetSpeciesID
@@ -40,12 +66,14 @@ return function()
     GetNumCommoditySearchResults = function(id) return #G.market[id] end,
     GetCommoditySearchResultInfo = function(id, i) -- the third number is how many are our own
       local m = G.market[id][i]
+      if not m then return end
       -- the fourth is how many sellers, us included. Without it nothing is known about them
       return { unitPrice = m[1], quantity = m[2], numOwnerItems = m[3], totalNumberOfOwners = m[4] or 0, containsOwnerItem = m[4] and (m[3] or 0) > 0 }
     end,
     GetNumItemSearchResults = function(k) return #G.market[k.itemID] end,
     GetItemSearchResultInfo = function(k, i)
       local m = G.market[k.itemID][i]
+      if not m then return end
       return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
     QueryOwnedAuctions = function() G.asked = G.asked + 1 if not G.unanswered then G.fire("OWNED_AUCTIONS_UPDATED") end end,
@@ -68,8 +96,11 @@ return function()
       assert(G.quote[1] == id and G.quote[2] == n, "only what was quoted can be confirmed")
       G.confirmed = G.confirmed + 1 G.inbox[#G.inbox + 1] = { kind = "buyer", id = id, n = n }
     end,
-    GetAvailablePostCount = function(l) return math.min(G.bag[l.id], G.available or math.huge) end, GetItemCommodityStatus = function(l) return G.items[l.id] and 1 or 2 end,
+    GetAvailablePostCount = function(l) return math.min(G.bag[l.id], G.available or math.huge) end,
+    GetItemCommodityStatus = function(l) return G.unknownPost == l.id and 0 or G.items[l.id] and 1 or 2 end,
     PostCommodity = function(l, duration, n, unit) return post("commodity", l, duration, n, unit) end,
+    ConfirmPostCommodity = function(...) confirm("commodity", ...) end,
+    ConfirmPostItem = function(...) confirm("item", ...) end,
     CalculateCommodityDeposit = function(_, _, n) return n end, CalculateItemDeposit = function(_, _, n) return n end,
     PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
 end

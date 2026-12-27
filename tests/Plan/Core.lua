@@ -16,6 +16,50 @@ do
   slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = OneButtonGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(OneButtonGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
 end
 
+do -- a paid vendor stack can arrive between two frames of planning
+  C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED")
+  local read, owned = false, G.ns.Owned
+  G.ns.Owned = function(id)
+    if id == 5 and coroutine.running() then read = true end
+    return owned(id)
+  end
+  G.lag = 6 C.MakePlan()
+  for _ = 1, 50 do if read then break end G.frameEnds() end
+  eq(read and C.Planning(), true, "the plan read the bags but is still being made")
+  G.add(5, 20) G.gold = G.gold - 10000 G.fire("PLAYER_MONEY")
+  eq(OneButtonGoldCharDB.paid[5], 50, "the late stack was paid for")
+  for _ = 1, 500 do if not C.Planning() then break end G.frameEnds() end
+  eq(C.Planning(), false, "the new plan finishes")
+  C = G.login()
+  eq(OneButtonGoldCharDB.paid[5], 50, "the paid cost survives planning and reload")
+  eq(OneButtonGoldCharDB.plan.budget, C.Budget(), "the restart counts the gold still on hand")
+  eq(find(5).left, 80, "the new plan does not buy the stack again")
+  eq(find(5).toPost, 20, "the new plan still posts the stack")
+end
+
+do -- if goods keep arriving, finish the Auction House visit without replacing the old plan
+  C = flip() G.fire("MERCHANT_CLOSED") C.Skip(line())
+  local old = OneButtonGoldCharDB.plan
+  local scan = G.scanner(true)
+  G.lag = 6 G.fire("AUCTION_HOUSE_SHOW") G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  eq(scan.runs, 1, "the visit asks for a scan")
+  G.finish() eq(C.Planning(), true, "the scan starts the plan")
+  for frame = 1, 200 do
+    if not C.Planning() then break end
+    if frame % 2 == 0 then G.add(5, 1) end
+    G.frameEnds()
+  end
+  eq(C.Planning(), false, "it stops even when goods keep arriving")
+  eq(OneButtonGoldCharDB.plan, old, "does not adopt a stale plan")
+  eq(C.arrived, nil, "the arrival is done")
+  eq(said("Your bags kept changing"), true, "it says why")
+  local messages = #G.said
+  for _ = 1, 10 do G.second() end
+  eq(#G.said, messages, "the visit does not keep retrying")
+  eq(C.Planning(), false, "no new automatic attempt")
+  eq(text(), "Make a plan", "the player can ask again") eq(C.NextStep().run, C.AskPlan, "the button can be clicked")
+end
+
 ---------------------------------------------------------------- making the plan
 C = craftAndFlip()
 local items, note = phase("vendor") local auctions, paid = phase("ah")
@@ -32,7 +76,7 @@ do -- gold at work: what we can still find, at what it cost
   eq(G.ns.AtWork(), 3600, "running auctions at their saved cost, by name, and no record without an auction")
   C.SetLimit(10000) eq(C.Budget(), 6400, "what is left of the limit")
   C.SetLimit(3000) eq(C.Budget(), 0, "never below zero") C.SetLimit(nil) eq(C.Budget(), 500000, "no limit: goods at work do not count")
-  C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your cancelled goods", "collecting comes first")
+  C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your returned goods", "collecting comes first")
   char.returning, char.mail = {}, {} has(text(), "All your gold is at work", "nothing to do") eq(C.NextStep().run, nil, "waits")
   char.budget = 14200 G.login(true) eq(OneButtonGoldCharDB.budget, nil, "an amount from before is cleared") eq(OneButtonGoldCharDB.limit, 3000, "a limit stays")
 end

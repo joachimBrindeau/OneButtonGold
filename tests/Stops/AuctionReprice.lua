@@ -28,7 +28,7 @@ has(text(), "Cancelling 100 Item5")
 G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its way back") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale: counted once")
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
-has(text(), "Collect your cancelled goods") C = G.login() has(text(), "Collect your cancelled goods") -- after a reload too
+has(text(), "Collect your returned goods") C = G.login() has(text(), "Collect your returned goods") -- after a reload too
 G.fire("MAIL_SHOW") G.fire("MAIL_CLOSED") -- CheckInbox has not answered yet.
 eq(OneButtonGoldCharDB.returning[5], 100, "closed before the inbox loaded: still awaited")
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.hidden = 1
@@ -41,7 +41,7 @@ G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
 eq(OneButtonGoldCharDB.returning[5], 100, "cancelled mail with a name still loading is not missing")
 C_Item.GetItemNameByID = name
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.fire("MAIL_CLOSED") G.tick()
-eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your cancelled goods")
+eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your returned goods")
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldCharDB.returning[5], nil, "in the bags: counted once") G.fire("MAIL_CLOSED")
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
@@ -71,11 +71,11 @@ end
 do -- every cancel of our goods counts, whoever asked for it
   local function returning(id) return OneButtonGoldCharDB.returning[id] end
   undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
-  eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your cancelled goods")
+  eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your returned goods")
   G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "a late answer does not count twice")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
-  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR") G.fire("AUCTION_HOUSE_CLOSED")
+  undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.fire("AUCTION_HOUSE_CLOSED") -- ItemNotFound
   eq(returning(5), nil, "refused: still on sale") eq(OneButtonGoldCharDB.listed[5], 100, "still counted there")
   -- Two auctions of the same goods, and one is cancelled.
   local function pair()
@@ -86,7 +86,8 @@ do -- every cancel of our goods counts, whoever asked for it
     eq(OneButtonGoldCharDB.listed[5], 200, "both on sale")
     C_AuctionHouse.CancelAuction(70)
   end
-  pair() table.remove(G.owned, 1) G.ns.Auction.Recount() G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  pair() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid is unrelated to the pending cancel
+  table.remove(G.owned, 1) G.ns.Auction.Recount() G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
   eq(OneButtonGoldCharDB.listed[5], 100, "counted again before the answer")
   G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.listed[5], 100, "the other one is still on sale") eq(returning(5), 100, "one comes back")
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
@@ -95,9 +96,52 @@ do -- every cancel of our goods counts, whoever asked for it
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
   G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   eq(OneButtonGoldCharDB.listed[5], 100, "collected: the other one is still on sale") eq(returning(5), nil, "none left in the mail")
+  for _, close in ipairs({ true, false }) do
+    undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid, not an answer to a cancel
+    if close then G.clock = G.clock + G.ns.ANSWER G.fire("AUCTION_HOUSE_CLOSED") end
+    G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "late cancel after an unrelated auction error")
+    eq(OneButtonGoldCharDB.listed[5], nil, "the late cancel is no longer listed")
+    G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "the late cancel counts once")
+  end
 end
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
 local button = OneButtonGoldFrame.go
 button.scripts.OnClick() eq(button.enabled, false, "waits for the cancellation")
 G.clock = G.clock + G.ns.ANSWER G.second()
 eq(button.enabled, true, "the window moves on when a cancellation gets no answer")
+
+-- A complete snapshot can omit a cancelled auction before its event arrives.
+for _, order in ipairs({ "after closing mail", "while mail is open", "before mail arrives", "no mailbox visit", "two pending", "partial collection" }) do
+  undercut({ { 1000, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+  end)
+  local db = OneButtonGoldCharDB
+  db.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  G.unanswered = true G.ns.Auction.Recount() G.second()
+  local asked = G.asked
+  G.clock = G.clock + G.ns.ANSWER - 1
+  C_AuctionHouse.CancelAuction(70)
+  if order == "two pending" then C_AuctionHouse.CancelAuction(72) end
+  G.clock = G.clock + 1 G.second() eq(G.asked, asked + 1, "retried with the cancel in flight")
+  G.unanswered = nil
+  table.remove(G.owned, 1) G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  G.clock = G.clock + G.ns.ANSWER G.fire("AUCTION_HOUSE_CLOSED")
+  local collected = order == "after closing mail" or order == "while mail is open"
+  if order ~= "no mailbox visit" then
+    local delivered = collected or order == "two pending" or order == "partial collection"
+    G.inbox = delivered and { { kind = "cancelled", id = 5, n = 40 } } or {}
+    if order == "partial collection" then G.inbox[1].stacks = 2 end
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    if order == "partial collection" then
+      G.inbox[1].n, G.inbox[1].stacks = 20, 1
+      G.add(5, 20)
+    else G.deliver() end
+    if order ~= "while mail is open" then G.fire("MAIL_CLOSED") end
+  end
+  G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_CANCELED", 70)
+  eq(db.listed[5], 60, order .. ": sibling still listed")
+  eq(db.returning[5], not collected and 40 or nil, order .. ": cancel counted exactly once")
+  if order == "before mail arrives" then
+    C.MakePlan() eq(S.find(5), nil, "the next plan does not buy replacements for these 40")
+  end
+end

@@ -102,8 +102,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
-- `ns.Owned(id)`: bags, awaited mail and bank, goods to post too. Not what is on sale, nor cancelled goods in the mail.
-- `ns.Count(where, id, change)`: changes how many goods are in the `mail` (purchases), `listed` or `returning`. `ns.CountAtMost(where, id, most)` only lowers it.
+- `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
+- `ns.Count(where, id, change)`: changes how many goods are in `mail` (purchases), `listed`, `returning` (cancelled), or `expired`. `ns.CountAtMost(where, id, most)` only lowers it. `ns.Returning(id)` adds both kinds of returning stock.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor.
 - `ns.Lines()`: lines of the current plan, or an empty table.
@@ -117,7 +117,7 @@ A module may read another module's table only inside functions, never while load
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
-- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name (`ns.FindRecipeItems`), the item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name in the client's language (`ns.FindRecipeItems`) and caches matches for that language. It accepts both ordinary and full-width colons between the item prefix and the spell name. The item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. Recipes taught by trainers have no such item and are left out. `Planner.Learn` keeps those that repay their cost within `PAYBACK` plans, in `ns.char.learn`. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -133,7 +133,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button: what happens and why. What the player must know belongs in `text`.
-- `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then cancelled goods (`back`). Other purchases are the player's own. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
+- `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then returned goods (`back`). Other purchases are the player's own. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Places.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Any other name is a place to craft at, such as "Anvil", found among the objects of QuestieDB. Tools are found by name the same way. Both also from the places the player has been to (`ns.Learn`), so it works without them. `ns.TakeNearest(list, from)` puts the nearest vendor first, for the steps and for `Left()`. `C.Guide` in `Guide.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
 - `Places.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `StepButton.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
@@ -143,20 +143,29 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
+  The Auction House ticker retries when Blizzard cannot yet classify a bag item. That item is never offered for posting while unknown, does not block other posts, and after `ns.ANSWER` seconds no longer delays planning.
+  Blizzard's posting warning has no timeout. The addon waits while it is visible. Accepting it starts a fresh wait for the bag update.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
-  until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every cancel of goods we posted, also by hand, and when the Auction House closes before the answer. `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own
-  when the plan has none, so that they are posted again.
+  until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request without an error when the Auction House closes. A timeout or general error stops the wait but still lets a late answer confirm the cancel by auction ID.
+  Collecting a cancelled mail retires a late answer only if it matches the full amount of the only pending cancel for that item, an owned count no longer shows the auction, and no other return is already counted. An empty inbox or a partial attachment collection does not retire it.
+  An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
+  A complete, readable inbox reconciles both kinds separately. An auction that vanishes without an observed expiry is not assumed to be a return.
+  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `CraftSearch.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
-- `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The mail files are the only place that records sales and expiries.
+- `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
+  The subject groups mail of the same kind without assuming a stable inbox index. Already unread mail does not block other mail.
+  If more mail of the same group becomes unread, keep the last readable count for this visit rather than guessing what was taken.
+  The mail files are the only place that records sales and expiries.
   They count when they leave the open mailbox, whoever takes them, in `ns.Mail.Track()`.
   - `ns.Mail.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
     `ns.char.sold` remembers them, so their mail adds only what was not counted, and corrects the money when it tells another price. Sales by bid are left to the mail.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
+  When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
   - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
@@ -164,7 +173,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 
 ## `ns.Core`: the plan and the next step
 Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
-`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms.
+`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`): only the first plan, and the one after a reset, need a click. A purchase in this visit keeps the plan, one from an earlier visit does not. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scanning()` follows Auctionator's own scan events, for both kinds of scan and whoever started it. Meanwhile `Auction.lua` shows `ScanStep()` instead of posting or buying,
 because our searches would make Auctionator drop the prices it has read so far. A purchase in progress still finishes.
@@ -185,7 +194,7 @@ is a part of `DAYS` days of the region's sales, or of the listings when those ar
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
-The plan of a visit waits until they are counted (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds. Mail of a sale or of expired goods lowers the count too.
+The plan of a visit waits until they are counted (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds. Unanswered or incomplete counts are retried while the house stays open, without extending that wait. Mail of a sale or of expired goods lowers the count too.
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
