@@ -76,6 +76,7 @@ Built and tested in simulation only.
 | 133 | The window keeps the place the game gave it back after a `/reload`, and is placed last | An empty window with a round hole. The game's log shows why: "SetPoint would result in anchor family connection" stopped it halfway. That the restored place is the trigger is likely, not proven | done, please check |
 | 134 | No answer about a price no longer puts goods on hold: they are posted at the price of the last scan, or the usual price without a recent one. The line above the button says so, and a late answer replaces it | On hold until the next visit. Only a price below your cost still holds goods | done, please check |
 | 135 | Gear and other goods sold one by one are looked up sorted by buyout, as Blizzard and Auctionator do | Sorted by unit price, which they do not have. The game's log shows no answer for ten seconds, then the next item answered at once. That the sorting was the cause is likely, not proven | done, please check |
+| 136 | With full bags you are no longer sent to the Auction House to buy. When what is needed fits only in part, goods to post go first, before the vendor, the bank or buying | Buying at the Auction House ignored bag space and came before posting | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

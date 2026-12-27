@@ -287,8 +287,16 @@ local function openProfession(prof)
 end
 
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
--- posting make room. Only when nothing else is left, the player must.
+-- posting make room. So goods to post go before fetching what fits only in part. Only when nothing else is left, the
+-- player must make room.
 local function directions()
+  local function post(inBags)
+    for _, line in ipairs(ns.Lines()) do
+      if ns.ReadyToPost(line) and (not inBags or ns.Bags(line.output) > 0) then
+        return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer"))
+      end
+    end
+  end
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
@@ -309,8 +317,9 @@ local function directions()
     if not atMailbox and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
   end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
-    local n = fits(s.id, math.min(s.qty, ns.Bank(s.id)))
-    if n then return go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
+    local qty = math.min(s.qty, ns.Bank(s.id))
+    local n = fits(s.id, qty)
+    if n then return n < qty and post(true) or go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
@@ -321,18 +330,18 @@ local function directions()
   end
   local ah
   for _, s in ipairs(ns.Shortages()) do
-    local fit = s.source == "vendor" and fits(s.id, s.qty)
-    if fit then return buy(s.id, fit) end
-    ah = ah or s.source == "ah"
+    local fit = fits(s.id, s.qty)
+    if fit and fit < s.qty and post(true) then return post(true) end
+    if fit and s.source == "vendor" then return buy(s.id, fit) end
+    ah = ah or fit
   end
   for _, line in ipairs(ns.Lines()) do
     local fit = line.kind == "vendor" and fits(line.output, line.left)
-    if fit then return buy(line.output, fit) end
+    if fit then return fit < line.left and post(true) or buy(line.output, fit) end
   end
   if ah then return go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
-  for _, line in ipairs(ns.Lines()) do
-    if ns.ReadyToPost(line) then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
-  end
+  local posting = post()
+  if posting then return posting end
   if tight then
     local slots = ns.SlotsShort(tight, count)
     return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,

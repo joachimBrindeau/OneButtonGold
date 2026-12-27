@@ -1440,6 +1440,17 @@ do
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
+-- Full bags: no trip to buy what does not fit, and posting first when that makes room.
+do
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  local l, from = C.Lines()[1], nil
+  G.bag[2] = 1000 has(text(), "Auction House to buy")
+  for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")
+  G.slots = 1 has(text(), "Free ") eq(C.NextStep().run, nil, "no trip for what does not fit")
+  l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post")
+  G.slots = 2 has(text(), "Auction House to post") l.held = true has(text(), "Auction House to buy") l.held = nil
+  G.slots = 1000 has(text(), "Auction House to buy")
+end
 -- Tools a recipe needs, such as Flint and Tinder: Item9 here, sold by Ann.
 do
   local function start(vendor, needs)
