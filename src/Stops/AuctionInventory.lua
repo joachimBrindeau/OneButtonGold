@@ -4,9 +4,10 @@ local A = ns.Auction
 
 local recount -- our running auctions must be counted again: "ask" for them, wait once "asked", then "read" the answer
 local since = 0 -- when this visit first needed a new count
+local sent -- the last query, separate from the planning deadline
 function A.Recount(fresh)
   if fresh or not recount then since = time() end
-  recount = "ask"
+  recount, sent = "ask", nil
 end
 -- Neither a throttled request nor a missing answer blocks planning forever.
 function A.Counted() return not recount or time() - since >= ns.ANSWER end
@@ -16,8 +17,10 @@ function A.Counted() return not recount or time() - since >= ns.ANSWER end
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
-  if recount == "ask" and C_AuctionHouse.IsThrottledMessageSystemReady() then
-    recount = "asked"
+  local missing = recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()
+  if (recount == "ask" or missing and sent and time() - sent >= ns.ANSWER)
+    and not ns.Core.Scanning() and C_AuctionHouse.IsThrottledMessageSystemReady() then
+    recount, sent = "asked", time()
     C_AuctionHouse.QueryOwnedAuctions({})
   end
   if recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays

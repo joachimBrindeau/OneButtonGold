@@ -21,6 +21,14 @@ do
   G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second() G.second() eq(G.asked, 2, "again after a post")
   G.start() G.fire("AUCTION_HOUSE_SHOW") G.fire("AUCTION_HOUSE_CLOSED") G.second() eq(G.asked, 0, "not with the Auction House closed")
 
+  G.start() G.unanswered = true G.fire("AUCTION_HOUSE_SHOW") G.second()
+  G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+  G.owned, G.unanswered = { { 5, 40 } }, false -- a new query can now retrieve the list
+  G.clock = G.clock + G.ns.ANSWER - 1 G.second() eq(G.asked, 1, "still allows time for the first answer")
+  G.clock = G.clock + 1 G.second()
+  listed(40, "recounts after a lost owned-auctions answer without reopening")
+  eq(G.asked, 2, "one retry recovered the count")
+
   posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once") G.second() own({ 5, 100 }) listed(100, "not twice")
   G.fire("AUCTION_HOUSE_CLOSED") G.login() listed(100, "after a reload")
   posted() G.second() local before = G.asked C.Run() G.second() eq(G.asked, before + 1, "asked after the goods left the bags") own({ 5, 100 }) listed(100, "once")
