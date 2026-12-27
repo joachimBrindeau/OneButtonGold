@@ -31,6 +31,13 @@ line().inputs[1].unit, G.goods[1].price = 10, 11 G.fire("MERCHANT_UPDATE") has(t
 flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
 
+C = flip() -- not even gold for one: no way back to the vendor, but the plan stays
+for _, where in ipairs({ "at the vendor", "away" }) do
+  G.gold = 49 eq(text(), "Not enough gold for 1 Item5", where) eq(C.NextStep().run, nil, where .. ": nothing to click") eq(line().left, 100, where .. ": still planned")
+  G.gold = 50 has(text(), where == "away" and "from Trader Bob" or "Buy 1 Item5, 50c") G.fire("MERCHANT_CLOSED")
+end
+line().toPost, G.bag[5], G.gold = 3, 3, 49 has(text(), "Auction House to post") -- selling brings the gold
+
 C = flip() -- goods that leave the bags are not a purchase
 C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
 G.add(5, 4) eq(line().toPost, 100, "getting them back changes nothing")

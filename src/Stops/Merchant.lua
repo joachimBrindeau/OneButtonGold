@@ -72,9 +72,7 @@ end
 local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
     local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, l.inputs[1].unit * ns.Planner.SLIPPAGE)
-    if why then
-      ns.Drop(l, why)
-    end
+    if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do
     local why = s.source == "vendor" and obstacle(s.id, s.limit)
