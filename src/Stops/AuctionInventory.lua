@@ -3,18 +3,21 @@ local _, ns = ...
 local A = ns.Auction
 
 local recount -- our running auctions must be counted again: "ask" for them, wait once "asked", then "read" the answer
-local since = 0 -- when we asked
-function A.Recount() recount = "ask" end
--- False while the count may be old. An answer that takes too long blocks nothing.
-function A.Counted() return not recount or recount ~= "ask" and time() - since >= ns.ANSWER end
+local since = 0 -- when this visit first needed a new count
+function A.Recount(fresh)
+  if fresh or not recount then since = time() end
+  recount = "ask"
+end
+-- Neither a throttled request nor a missing answer blocks planning forever.
+function A.Counted() return not recount or time() - since >= ns.ANSWER end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
 -- A notification: such as a sale.
-ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", A.Recount)
+ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   if recount == "ask" and C_AuctionHouse.IsThrottledMessageSystemReady() then
-    recount, since = "asked", time()
+    recount = "asked"
     C_AuctionHouse.QueryOwnedAuctions({})
   end
   if recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays

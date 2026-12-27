@@ -35,12 +35,34 @@ do
   end
 
   -- The plan of a visit waits for the count of our auctions, but not for ever.
-  for _, answer in ipairs({ true, false }) do
+  for _, mode in ipairs({ "answered", "unanswered", "throttled", "repeated" }) do
+    local answer = mode == "answered"
     bought() line().toPost, G.bag[5] = 0, 0 G.scanner(false) OneButtonGoldCharDB.listed = { [5] = 77 }
-    G.unanswered = true local plan = OneButtonGoldCharDB.plan
+    G.unanswered, G.throttled = true, mode == "throttled" local plan = OneButtonGoldCharDB.plan
     G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan, plan, "not with the old count")
-    if answer then own() else G.clock = G.clock + 10 G.second() end
-    eq(OneButtonGoldCharDB.plan ~= plan, true, "planned") listed(not answer and 77 or nil, "the count it used") G.unanswered = nil
+    if answer then own()
+    else
+      for _ = 1, 5 do
+        G.clock = G.clock + 2
+        if mode == "repeated" then G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION") end
+        G.second()
+      end
+    end
+    eq(OneButtonGoldCharDB.plan ~= plan, true, "planned after a count that was " .. mode) listed(not answer and 77 or nil, "the count it used") G.unanswered = nil
+    if G.throttled then
+      eq(G.asked, 0, "no request sent while throttled")
+      G.throttled = false G.second() eq(G.asked, 1, "still asks when the game is ready")
+    end
+    if mode == "repeated" then
+      eq(G.asked, 6, "each notification prompted another count")
+      own({ 5, 15 }) listed(15, "an answer after the deadline still counts")
+    elseif mode == "unanswered" then
+      G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
+      plan = OneButtonGoldCharDB.plan G.unanswered = true G.second()
+      eq(OneButtonGoldCharDB.plan, plan, "the next visit waits even when the previous count timed out")
+      own({ 5, 15 }) listed(15, "uses the new answer")
+      eq(OneButtonGoldCharDB.plan ~= plan, true, "planned again with the new count")
+    end
   end
 end
 
