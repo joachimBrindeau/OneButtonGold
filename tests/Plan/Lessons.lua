@@ -18,7 +18,7 @@ do
       return id == 90 and { outputItemID = 8, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } } } } or schematic(id, ...)
     end
     GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
-      Item = { GetAllIds = function() return ids end, GetRaw = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
+      Item = { GetAllIds = function() return ids end, Get = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.list = { 77, 90 }
     if change then change() end

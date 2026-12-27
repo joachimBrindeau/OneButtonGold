@@ -30,6 +30,7 @@ return function()
   date = os.date
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   GetMoney = function() return G.gold end
+  GetLocale = function() return "enUS" end
   GetMoneyString = function(c) return c .. "c" end
   UnitName = function() return "Trader Bob" end
   UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end

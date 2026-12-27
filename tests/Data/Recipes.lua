@@ -22,6 +22,26 @@ do
   G.bag[9] = 1
   eq(S.planned(), 1, "can plan again when the tool is back")
 end
+
+do -- The spell name and QuestieDB's composed name are localized, but the raw name is English.
+  G.start() G.learned, G.list = { [77] = true }, { 77, 78 }
+  GetLocale = function() return "frFR" end
+  local spellName = C_Spell.GetSpellName
+  C_Spell.GetSpellName = function(id) return id == 78 and "Brassards barbares" or spellName(id) end
+  GetLibQuestieDB = function() return {
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
+    Item = { GetAllIds = function() return { 12 } end,
+      GetRaw = function(_, key) return key == "name" and "Pattern: Barbaric Bracers" or Enum.ItemClass.Recipe end,
+      Get = function(_, key) return key == "name" and "Patron : Brassards barbares" or Enum.ItemClass.Recipe end },
+  } end
+  G.learn()
+  local recipes = OneButtonGoldCharDB.lessons
+  recipes[78].items = {} -- the first scan with the old lookup already cached a miss
+  G.ns.FindRecipeItems(recipes)
+  eq(recipes[78].items[1], 12, "finds a recipe item on a French client even after a cached miss")
+  G.learn()
+  eq(recipes[78].itemsLocale, "frFR", "keeps the language of cached matches when rereading the profession")
+end
 do
   C = G.start() G.bag[10], G.bag[1], G.bag[2], G.needs = 1, 200, 100, { { "Item9", 1 } }
   local requirements = C_TradeSkillUI.GetRecipeRequirements

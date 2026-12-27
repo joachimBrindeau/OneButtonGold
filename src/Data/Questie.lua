@@ -84,21 +84,23 @@ end
 local searching
 function ns.FindRecipeItems(recipes)
   if searching then return true end
-  local wanted = {}
+  local wanted, locale = {}, GetLocale()
   for spell, r in pairs(recipes) do
-    local name = not r.items and C_Spell.GetSpellName(spell)
+    local name = r.itemsLocale ~= locale and C_Spell.GetSpellName(spell)
     if name then wanted[name] = { recipe = r, items = {} } end
   end
   if not next(wanted) or not library() then return end
   searching = true
   ns.Sliced(function()
-    local item = quests.Item.GetRaw
+    local item = quests.Item.Get
     for i, id in ipairs(quests.Item.GetAllIds()) do
-      local match = wanted[(item(id, "name") or ""):match(": (.+)$")]
-      if match and item(id, "class") == Enum.ItemClass.Recipe then table.insert(match.items, id) end
+      if item(id, "class") == Enum.ItemClass.Recipe then
+        local match = wanted[(item(id, "name") or ""):match(":%s*(.+)$")]
+        if match then table.insert(match.items, id) end
+      end
       if i % 250 == 0 then coroutine.yield() end
     end
-    for _, match in pairs(wanted) do match.recipe.items = match.items end
+    for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
   end, function(ok) searching, quests = false, ok and quests end)
   return searching
 end
