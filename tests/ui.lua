@@ -45,8 +45,6 @@ G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when ther
 eq(NextGoldFrame.point, "RIGHT", "and never moves by itself")
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
-local was = age age = 5 ns.UI.Refresh() G.has(NextGoldFrame.age.text, "Prices: 90s ago") age = was -- never without a number
-
 -- Labels are held by both edges and nothing else, so the game cuts them at any size of the window.
 for _, button in ipairs({ NextGoldFrame.go, NextGoldCastButton, G.rows[1].row }) do
   local points = button:GetFontString().points
@@ -122,9 +120,10 @@ eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "t
 step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(gain.enabled, true, "planning again")
 -- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
 local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
+do local was = age age = 5 G.has(icon(), "Prices: 90s ago") age = nil G.has(icon(), "Scan with Auctionator first") age = was end -- never without a number
 G.has(icon(), "Go to the Auction House") eq(NextGoldFrame.rescan.enabled, false, "not from here")
 canScan = true G.has(icon(), "Click to scan again") eq(NextGoldFrame.rescan.enabled, true, "at the Auction House") NextGoldFrame.rescan.scripts.OnClick() eq(scans, 1, "scans")
-canScan, scanningNow = false, true ns.UI.Refresh() eq(NextGoldFrame.rescan.shown, false, "not during a scan") eq(NextGoldFrame.age.text, "", "the main button tells") scanningNow = false
+canScan, scanningNow = false, true ns.UI.Refresh() eq(NextGoldFrame.rescan.shown, false, "not during a scan") scanningNow = false
 -- The row of the current step opens by itself and closes when the step is done. What the player opened stays.
 do
   C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end

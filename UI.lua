@@ -218,7 +218,8 @@ local function lockedRows(professions)
   return rows
 end
 
-local function ageText(age)
+local function ageText()
+  local age = ns.Sources.ScanAge()
   if not age then return "Scan with Auctionator first" end
   local color = age > ns.Sources.OLD and "|cffff5050" or "|cff999999"
   return color .. "Prices: " .. SecondsToTime(math.max(90, age), true, false, 1) .. " ago|r" -- below 90 seconds the game says nothing
@@ -357,9 +358,7 @@ function UI.Refresh()
   frame.gain:SetEnabled(not locked)
   frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
-  local showPrices = not locked and not scanning
-  frame.age:SetText(showPrices and ageText(ns.Sources.ScanAge()) or "")
-  frame.rescan:SetShown(showPrices)
+  frame.rescan:SetShown(not locked and not scanning)
   local canScan = C.CanScan()
   frame.rescan:SetEnabled(canScan)
   frame.rescan:SetAlpha(canScan and 1 or 0.4)
@@ -383,7 +382,7 @@ local function createWindow()
   frame:EnableMouse(true)
   frame:SetTitle("Next Gold")
   ButtonFrameTemplate_HidePortrait(frame)
-  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 82)
+  frame.Inset:SetPoint("BOTTOMRIGHT", -6, 63)
   frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
   frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
   frame.grip:Init(frame, WIDTH, 240) -- the smallest size
@@ -452,8 +451,8 @@ local function iconButton(texture, run, ...)
 end
 
 local function createFooter()
-  frame.about = text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
-  frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
+  frame.about = text(frame, "GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 46) -- what the button does or waits for, and why
+  frame.about:SetPoint("BOTTOMRIGHT", -33, 46)
   frame.about:SetWordWrap(false)
   frame.gain = CreateFrame("Button", nil, frame) -- the money. A click makes another plan
   frame.gain:SetPoint("TOPLEFT", 16, -34)
@@ -475,13 +474,10 @@ local function createFooter()
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   frame.log = iconButton("Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() log:SetShown(not log:IsShown()) end, "TOPRIGHT", -33, -34)
   explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
-  -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
-  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 46)
-  frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
+  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 44)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
-  end)
-  frame.age = text(frame, "GameFontHighlightSmall", "RIGHT", frame.rescan, "LEFT", -3, 0)
+  end, ageText)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 8) -- leaves room for the grip

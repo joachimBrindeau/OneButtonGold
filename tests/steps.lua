@@ -1277,8 +1277,8 @@ do
   C = G.start(true)
   eq(C.CanScan(), false, "Auctionator is not ready") C.Scan() local scan = G.scanner()
   C.Scan() eq(scan.runs, 0, "not away from the Auction House") NextGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
-  C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.age.text, "", "only the button tells") eq(NextGoldFrame.rescan.shown, false, "nothing to click")
-  local plan = NextGoldCharDB.plan G.finish() has(NextGoldFrame.age.text, "Prices") eq(NextGoldFrame.rescan.shown, true, "done, without a click")
+  C.Scan() C.Scan() eq(scan.runs, 1, "once") eq(NextGoldFrame.rescan.shown, false, "nothing to click")
+  local plan = NextGoldCharDB.plan G.finish() eq(NextGoldFrame.rescan.shown, true, "done, without a click")
   eq(NextGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = NextGoldCharDB.plan G.scanned() eq(NextGoldCharDB.plan, plan, "the same prices")
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock + 5 G.clock = G.clock + 10 G.scanned() eq(NextGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
