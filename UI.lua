@@ -245,16 +245,16 @@ function UI.Refresh()
   frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
-  local plan = ns.char.plan
   frame.gain:SetEnabled(not locked)
-  frame.gain:SetText(locked and "Planning unlocks when all are done."
-    or planText(plan))
+  frame.gain:SetText(locked and "Planning unlocks when all are done." or planText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
   frame.earned:SetText(earnedText(ns.Mail.Earned()))
-  frame.age:SetText((locked or scanning) and "" or ageText(ns.Sources.ScanAge()))
-  frame.rescan:SetShown(not locked and not scanning)
-  frame.rescan:SetEnabled(C.CanScan())
-  frame.rescan:SetAlpha(C.CanScan() and 1 or 0.4)
+  local showPrices = not locked and not scanning
+  frame.age:SetText(showPrices and ageText(ns.Sources.ScanAge()) or "")
+  frame.rescan:SetShown(showPrices)
+  local canScan = C.CanScan()
+  frame.rescan:SetEnabled(canScan)
+  frame.rescan:SetAlpha(canScan and 1 or 0.4)
 end
 
 local function text(font, ...)
@@ -332,6 +332,16 @@ local function keyHint()
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
 end
 
+local function iconButton(texture, run, ...)
+  local button = CreateFrame("Button", nil, frame)
+  button:SetSize(16, 16)
+  button:SetPoint(...)
+  button:SetNormalTexture(texture)
+  button:SetHighlightTexture(texture, "ADD")
+  button:SetScript("OnClick", run)
+  return button
+end
+
 local function createFooter()
   frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
   frame.about = text("GameFontHighlightSmall", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
@@ -353,21 +363,11 @@ local function createFooter()
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Crafts that earn little for their time, compared with the rest of the plan, are left out."
   end)
-  frame.reset = CreateFrame("Button", nil, frame)
-  frame.reset:SetSize(16, 16)
-  frame.reset:SetPoint("BOTTOMRIGHT", -14, 46)
-  frame.reset:SetNormalTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent")
-  frame.reset:SetHighlightTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", "ADD")
-  frame.reset:SetScript("OnClick", C.Reset)
+  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "BOTTOMRIGHT", -14, 46)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
-  frame.rescan = CreateFrame("Button", nil, frame)
-  frame.rescan:SetSize(16, 16)
-  frame.rescan:SetPoint("TOPRIGHT", -14, -34)
-  frame.rescan:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
-  frame.rescan:SetHighlightTexture("Interface\\Buttons\\UI-RefreshButton", "ADD")
+  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "TOPRIGHT", -14, -34)
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
-  frame.rescan:SetScript("OnClick", C.Scan)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"
   end)
