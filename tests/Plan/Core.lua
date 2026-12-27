@@ -176,6 +176,11 @@ do -- what we paid for materials that are used up does not make the next ones de
   OneButtonGoldCharDB.paid[1], G.bag[1] = 150, 10 C.MakePlan() eq(find(3).unitCost > 250, true, "some left: what they cost")
 end
 
+do -- goods we have are no free stock for buying more of the same
+  local core = S.bought() core.Skip(S.line(), true) core.Never("v5") G.bag[5] = 60 core.MakePlan()
+  local l = S.find(5) eq(l.left, 40, "allowed again: 40 more") eq(l.spend, 2000, "all of them to pay")
+end
+
 do -- skipped goods come back as many as there still are
   for _, where in ipairs({ "bag", "bank" }) do -- and are no free materials for more of the same
     local core = S.bought() core.Skip(S.line()) G.bag[5] = 0 G[where][5] = 100

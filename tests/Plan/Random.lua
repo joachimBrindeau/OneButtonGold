@@ -9,13 +9,14 @@ local function char() return OneButtonGoldCharDB end
 
 ---------------------------------------------------------------- the market
 
-local lastAuction, unanswered -- unanswered: cancels the game still has to confirm
+local lastAuction, unanswered -- unanswered: cancels the game still has to confirm: { auction, at } each
 local paid, sales -- the money of all sales mailed in this run, and how many
 local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
 local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
+local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
@@ -60,7 +61,7 @@ local function openMarket()
       if o.auction == auction and not o.sold then
         table.remove(G.owned, i)
         table.insert(G.inbox, { kind = "cancelled", id = o[1], n = o[2] })
-        table.insert(unanswered, auction)
+        table.insert(unanswered, { auction = auction, at = G.clock })
         return
       end
     end
@@ -68,9 +69,9 @@ local function openMarket()
   end
 end
 local function answerCancels()
-  local auctions = unanswered
+  local cancels = unanswered
   unanswered = {}
-  for _, auction in ipairs(auctions) do G.fire("AUCTION_CANCELED", auction) end
+  for _, c in ipairs(cancels) do G.fire("AUCTION_CANCELED", c.auction) end
 end
 -- New mail about our auctions, and the game tells.
 local function send(mail)
@@ -136,7 +137,10 @@ end
 local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") takeMail() end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
-local function wait(seconds) G.clock = G.clock + seconds G.second() G.tick() end
+local function wait(seconds)
+  if unanswered[1] and G.clock + seconds - unanswered[1].at >= G.ns.ANSWER then answerCancels() end -- the server is never that late
+  G.clock = G.clock + seconds G.second() G.tick()
+end
 -- A scan takes a few steps, so that other things can happen meanwhile.
 local function answerScan()
   if not (G.ns.Core.Scanning() and G.wanted) then return wait(1) end
@@ -186,6 +190,10 @@ local ACTS = {
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
   { 8, "bags", function() G.slots = random(7) - 1 end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
+  { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
+  { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
+  { 1, "reset", function() G.ns.Core.Reset() end },
+  { 1, "mode", function() G.ns.Core.SetMode(random(2) == 1 and "crafter" or "balanced") end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function()
     for _, g in ipairs(G.goods) do if g.id == 5 then g.price = 40 + random(30) end end
@@ -230,7 +238,7 @@ local function miscounted(id)
   local line, have = ns.Line(id), ns.Bags(id) + ns.Bank(id)
   local toPost = line and line.toPost or 0
   if toPost > have then return "more to post than we have" end
-  if have > toPost + skipped then return "goods that nobody posts" end
+  if have > toPost + skipped and not unwanted[id] then return "goods that nobody posts" end
   if ns.Incoming(id) > math.max(0, have - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
@@ -307,7 +315,7 @@ for run = 1, RUNS do
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
-  cheapest, loss, dear, jump = 50, nil, nil, 1
+  cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
   local surprise = 0 -- goods that came back since the plan was made, at their cost
