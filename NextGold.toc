@@ -2,6 +2,7 @@
 ## Title: Next Gold
 ## Notes: One plan and one button: buy, craft and post in batches.
 ## Version: @project-version@
+## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## RequiredDeps: Auctionator
 ## OptionalDeps: Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster

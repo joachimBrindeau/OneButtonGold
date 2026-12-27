@@ -34,3 +34,7 @@ git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0
 
 This tests, packages and publishes a GitHub release. For CurseForge and Wago, add `X-Curse-Project-ID` and `X-Wago-ID` to
 `NextGold.toc`, and the secrets `CF_API_TOKEN` and `WAGO_API_TOKEN` to the repository.
+
+## License
+
+All rights reserved. You may install and use the addon, but not reuse its code. See [LICENSE](LICENSE).
