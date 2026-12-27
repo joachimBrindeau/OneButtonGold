@@ -130,6 +130,15 @@ local function unposted()
   return kept
 end
 
+-- Planning asks for the same item many times: read it once per plan.
+local function cached(read)
+  local known = {}
+  return function(id)
+    if known[id] == nil then known[id] = read(id) or false end
+    return known[id] or nil
+  end
+end
+
 function C.Planning() return tries > 0 end
 function C.MakePlan()
   waiting = C.Scanning()
@@ -137,7 +146,7 @@ function C.MakePlan()
     tries = 0
     return ns.Refresh()
   end
-  local opps, cache = ns.Sources.Opportunities(), {}
+  local opps, price = ns.Sources.Opportunities(), cached(ns.Sources.Price)
   if ns.Sources.loading and tries < TRIES then
     tries = tries + 1
     local try = tries
@@ -145,14 +154,11 @@ function C.MakePlan()
     return ns.Refresh()
   end
   tries = 0
-  local function price(id)
-    if cache[id] == nil then cache[id] = ns.Sources.Price(id) or false end
-    return cache[id] or nil
-  end
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
-    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, seconds = ns.Sources.CastTime, most = ns.Most,
+    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate),
+    seconds = ns.Sources.CastTime, most = ns.Most,
   }
   local plan = P.Plan(opps, env, C.Budget())
   if ns.Sources.changed then

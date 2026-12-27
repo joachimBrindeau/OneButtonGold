@@ -40,6 +40,7 @@ A module may read another module's table only inside functions, never while load
 - `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
+- `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
 - `changed`: true once Auctionator's price history could not be read. Then `MakePlan` keeps the current plan and says so.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.
@@ -76,8 +77,10 @@ A material that is cheaper to make than to buy gets its own plan line with `part
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
 A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
-replaces the low days. Expected profit is multiplied by the share of our goods that sold.
-`ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods have expired, the expected profit loses
+replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's
+sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The same share scales the listings
+that the first batch is based on. Without a sale rate all goods should sell, until some expire.
+`ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.

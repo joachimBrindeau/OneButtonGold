@@ -1043,6 +1043,34 @@ do
   eq(viaPart(0), 370, "all sold") eq(viaPart(50), 185, "half sold, with a material we make")
 end
 
+---------------------------------------------------------------- the region's sale rate, from TradeSkillMaster
+do
+  local P = G.load({}, G.only("Planner.lua")).Planner
+  eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
+  eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
+
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000)
+  -- Like the real one: whole numbers, and nothing for zero.
+  local rate, asked
+  local function api(source, item)
+    asked = item
+    if source == "DBRegionMarketAvg" then return rate and 900 end
+    eq(source, "DBRegionSaleRate * 1000", "in thousandths")
+    return rate and rate > 0 and math.floor(rate * 1000 + 0.5) or nil
+  end
+  local function planned(r, sales)
+    rate, NextGoldCharDB.plan, NextGoldDB.sales.Item3 = r, nil, sales C.MakePlan()
+    local l = line() if l then return l.left, l.profit / l.left end
+  end
+  local all, each = planned()
+  TSM_API = { GetCustomPriceValue = api }
+  local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
+  n, gain = planned(0.5) eq(n, all / 2, "half sells: half the first batch") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0 }) >= 120, "unless we do sell it")
+  NextGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
+  TSM_API = nil
+end
+
 ---------------------------------------------------------------- deposits lost on goods that expire
 do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.

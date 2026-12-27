@@ -17,7 +17,7 @@ P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.PACE = 0.5 -- least a craft must earn for its time, relative to the average craft of the same plan
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
-P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate
+P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
@@ -43,6 +43,13 @@ end
 
 -- The price to plan a sale at. unit: what our own sales brought, trusted once there are enough of them.
 function P.Ask(sale, unit, priced) return min(sale.now, unit and priced >= P.PROVEN and unit or sale.low) end
+
+-- The part of our goods that should sell. It starts at the region's sale rate, and every sale or expiry of our own moves it.
+-- rate: nil when unknown. Then all of them, until some expire.
+function P.Share(sold, expired, rate)
+  local weight = rate and P.PROVEN or 1
+  return (sold + (rate or 1) * weight) / (sold + expired + weight)
+end
 
 -- What a plan costs and gains: the sum of its lines.
 function P.Total(plan)
@@ -114,12 +121,13 @@ local function candidate(o, env)
   if not cost or cost <= 0 then return end
   local sold, expired, unit, priced = env.sales(o.output)
   local price = P.Ask(sale, unit, priced)
-  local share = (sold + 1) / (sold + expired + 1) -- of our goods that sold. All of them, until some expire
-  local lost = expired > 0 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
+  local rate = env.rate and env.rate(o.output)
+  local share = P.Share(sold, expired, rate)
+  local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
-  -- How many runs the market can take, on top of what we already have.
-  local cap = P.Target(sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
+  -- How many runs the market can take, on top of what we already have. Where the sale rate is known, only the listings that should sell count.
+  local cap = P.Target(sale.listed * (rate and share or 1), sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = min(o.stock or huge, max(1, floor(cap / o.yield)))
   if runs <= 0 then return end
@@ -253,7 +261,8 @@ end
 --       recipes: every known recipe, to make materials with,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, most(id) -> count the bags may hold of a product,
---       deposit(id) -> copper for one, asked only when some expired, skip = { [key] = true }
+--       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
+--       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 local function planWith(opps, env, budget, swap)
   local candidates = {}
   local buying = setmetatable({ recipes = false }, { __index = env })

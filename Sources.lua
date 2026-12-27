@@ -52,6 +52,15 @@ function S.AddSales(name, sold, expired, unit)
   ns.db.sales[name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
 end
 
+local function tsm(source, id) return TSM_API and TSM_API.GetCustomPriceValue(source, "i:" .. id) end
+
+-- The part of what is listed that sells in the whole region, from 0 to 1. Nil without TradeSkillMaster or its app's data.
+-- Its API gives whole numbers, so ask for thousandths. It gives none for zero: then the region has a price but no sales.
+function S.SaleRate(id)
+  local rate = tsm("DBRegionSaleRate * 1000", id) or tsm("DBRegionMarketAvg", id) and 0
+  return rate and rate / 1000
+end
+
 -- Tell planning to retry after requesting missing item data.
 local function requestItem(id)
   C_Item.RequestLoadItemDataByID(id)

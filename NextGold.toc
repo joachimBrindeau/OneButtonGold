@@ -4,7 +4,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## RequiredDeps: Auctionator
-## OptionalDeps: QuestieDB, TomTom
+## OptionalDeps: QuestieDB, TomTom, TradeSkillMaster
 ## SavedVariables: NextGoldDB
 ## SavedVariablesPerCharacter: NextGoldCharDB
 ## AddonCompartmentFunc: NextGold_Toggle

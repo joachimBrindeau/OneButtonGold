@@ -86,6 +86,7 @@ Built and tested in simulation only.
 | 143 | Goods a vendor shows but does not let this character buy, such as Jagged Arrow (level 40) at level 39, leave the plan with the reason, and stay out of new plans until you gain a level and see them at a vendor again | "Buy 3800 Jagged Arrow from Asoran" while talking to Asoran | done, please check |
 | 144 | A log window, opened by the log icon left of the reset icon: what was planned, bought, made, posted and sold, what came back, and what left the plan or is on hold and why. Newest first, by day, with what each day earned. Looks like Blizzard's Transfer Log, keeps 14 days per character | Messages that scroll away in the chat | done, please check |
 | 145 | Sales and expired auctions also count when you or another addon collect them at the mailbox, in Earned and in the log | Only mail Next Gold collected | done, please check |
+| 146 | With TradeSkillMaster and its app, products start from the region's sale rate: it lowers their expected profit and their first batch. It weighs as much as ten goods of our own, so own sales and expired auctions take over. Without it nothing changes | All goods were expected to sell until some expired | done, please check. His history, 90 items: 20% of units sold at rates under 0.3, 93% above 0.7. Replay with his recipes at 10g, no own sales, goods selling at the regional rate: 40% unsold instead of 66%, 1.38g instead of 3.81g in unsold goods, but +1.01g instead of +1.79g. Lowering only the expected profit gave +2.14g with 4.01g unsold. The replay uses the same rates it plans with, so it does not prove them |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements
@@ -202,7 +203,7 @@ Built and tested in simulation. How they look and sound still has to be checked 
 | 56 | Craft gear to disenchant it | Replay: no craft passed our 20% margin, and any positive average gave 1.7g in total over 11 crafts | no, for now |
 | 57 | Buy gear to disenchant it | Replay: lost 2.3g over 272 early deals, gained 10.6g over 262 late ones, and 108 of those lost money | no |
 | 58 | Use the prices or the sales history of TradeSkillMaster | Its history changed none of six plans, and it records the same sales as our mail | no |
-| 59 | Cap the first batch by TradeSkillMaster's regional sales per day | Shrinks two batches, but lowers the expected profit at 50g and 500g. Compare with our own sales first | test |
+| 59 | Cap the first batch by TradeSkillMaster's regional sales per day | Shrinks two batches, but lowers the expected profit at 50g and 500g. Compare with our own sales first | no, replaced by the sale rate (146) |
 | 60 | Try steadier parts when a craft fails at the usual price | Replay over 17 days: changed one day for Cloudwing, for +0.3g at 50g and -0.3g at 2g | no |
 | 61 | Plan on a vendor with few left when the Auction House is dearer | Works in an example, but nothing recorded shows how often it happens. We already buy there when it is cheaper | no, for now |
 | 62 | Count finished goods in the bank as stock | Replay: same plans at 2g, 50g and 500g | no, for now |
