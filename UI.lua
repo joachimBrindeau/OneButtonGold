@@ -10,6 +10,8 @@ local open = { changes = true } -- also the sections of the log. Only an automat
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered -- the spell it casts now, or INTERACT while the player's key does that
+local offerSpell -- below
+local listener, keyNote -- takes the next key press for the next step, and what its row says meanwhile
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
@@ -89,6 +91,39 @@ local function tooltip(row)
   GameTooltip:Show()
 end
 
+local function stopKey(note)
+  keyNote = note
+  if listener then listener:Hide() end
+end
+
+-- Never takes a key that does something else.
+local function setKey(_, pressed)
+  if IsKeyPressIgnoredForBinding(pressed) then return end -- Shift and the like, before the key itself
+  local key, note = CreateKeyChordStringUsingMetaKeyState(pressed), nil
+  local used = GetBindingAction(key)
+  if pressed ~= "ESCAPE" then
+    if used ~= "" then note = "Used by " .. GetBindingName(used)
+    elseif SetBinding(key, "NEXTGOLD_NEXT") then
+      SaveBindings(GetCurrentBindingSet())
+      offerSpell() -- offered again below, with the new key
+    end
+  end
+  stopKey(note)
+  UI.Refresh()
+end
+
+local function askKey()
+  if InCombatLockdown() then return end
+  if not listener then
+    listener = CreateFrame("Frame", "NextGoldKeyFrame", frame)
+    listener:EnableKeyboard(true)
+    listener:SetScript("OnKeyDown", setKey)
+  end
+  listener:Show()
+  keyNote = "Press a key"
+  UI.Refresh()
+end
+
 local function clicked(row, button)
   local d = row.data
   local item = d.item
@@ -101,7 +136,8 @@ local function clicked(row, button)
     if item.shop then ns.Auction.Shop()
     elseif item.craft then ns.Craft.Find(item.craft)
     elseif item.learn then C.PinLesson(item.learn)
-    elseif item.never then C.Never(item.never) end
+    elseif item.never then C.Never(item.never)
+    elseif item.setKey then askKey() end
   elseif item and button == "RightButton" and (item.line or item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(ns.Name(d.id))
@@ -204,17 +240,20 @@ local function listRows(active)
   return rows
 end
 
--- Instead of the plan, until every profession has been open once. A click on a row opens it.
-local function lockedRows(professions)
+-- Instead of the plan, until all is set up. A click on a profession opens it.
+local function setupRows(todo)
   local rows, done = {}, 0
-  for i, p in ipairs(professions) do
+  for i, p in ipairs(todo) do
     if p.read then done = done + 1 end
-    rows[i + 1] = { text = p.name, note = p.read and "Done" or "Click to open", done = p.read,
+    rows[i + 1] = { text = p.name, note = p.read and "Done" or p.spell and "Click to open" or "To do", done = p.read,
       item = not p.read and p or nil,
       icon = p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting" }
   end
-  rows[1] = { text = "First, open each profession once", note = ("%d of %d"):format(done, #professions), active = true,
-    icon = "Interface\\Icons\\INV_Misc_Book_09" }
+  rows[1] = { text = "Set up", note = ("%d of %d"):format(done, #todo), active = true, icon = "Interface\\Icons\\INV_Misc_Book_09" }
+  if not GetBindingKey("NEXTGOLD_NEXT") then
+    rows[#rows + 1] = { text = "Optional: key for the next step", note = keyNote or "Click to set", item = { setKey = true },
+      icon = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+  end
   return rows
 end
 
@@ -228,7 +267,7 @@ end
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 -- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
-local function offerSpell(step)
+function offerSpell(step)
   local spell = step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
   if InCombatLockdown() or offer == offered then return end
@@ -350,9 +389,10 @@ function UI.Refresh()
     return
   end
   local step = UI.ShowStep()
-  local locked = step.professions
+  local locked = step.setup
+  if not locked then stopKey() end
   local scanning = C.Scanning() -- the main button tells how far
-  frame.list:SetDataProvider(CreateDataProvider(locked and lockedRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
+  frame.list:SetDataProvider(CreateDataProvider(locked and setupRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.gain:SetEnabled(not locked)
@@ -544,14 +584,14 @@ function UI.Create()
   createHover()
   createLog()
   frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) UI.Refresh() C.Fresh() end)
-  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) log:Hide() offerSpell() leaveRow() end)
+  frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) log:Hide() stopKey() offerSpell() leaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if frame:GetNumPoints() == 0 then frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
 end
 
 -- The last moment it can be hidden: it must not float over a fight.
-ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
+ns.On("PLAYER_REGEN_DISABLED", function() stopKey() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", UI.ShowStep) -- someone else is in reach of the interact key
 ns.On("BANKFRAME_OPENED", function() ns.at.bank = true UI.ShowStep() end)

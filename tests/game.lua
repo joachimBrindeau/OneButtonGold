@@ -62,6 +62,7 @@ function M:SetSize(w, h) self.w, self.h = w, h end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
+function M:EnableKeyboard() assert(not G.combat, "protected in combat") end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
@@ -88,7 +89,7 @@ local function frames()
     f.restored = name == "NextGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
-  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame = nil, nil, nil
+  NextGoldFrame, NextGoldCastButton, NextGoldLogFrame, NextGoldKeyFrame = nil, nil, nil, nil
   HONOR_TODAY, HONOR_YESTERDAY = "Today", "Yesterday"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
@@ -96,6 +97,14 @@ local function frames()
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key end
+  G.bound_to, G.savedKeys = { SPACE = "JUMP" }, 0 -- what each key does
+  GetBindingAction = function(k) return G.bound_to[k] or "" end
+  GetBindingName = function(action) return "<" .. action .. ">" end
+  SetBinding = function(k, action) assert(not G.combat, "protected in combat") G.bound_to[k] = action if action == "NEXTGOLD_NEXT" then G.key = k end return true end
+  GetCurrentBindingSet = function() return 1 end
+  SaveBindings = function(set) assert(set == 1, "which set") G.savedKeys = G.savedKeys + 1 end
+  IsKeyPressIgnoredForBinding = function(k) return k == "LSHIFT" end
+  CreateKeyChordStringUsingMetaKeyState = function(k) return (G.shift and "SHIFT-" or "") .. k end
   GetBindingText = function(k) return "<" .. k .. ">" end
   G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
   PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end

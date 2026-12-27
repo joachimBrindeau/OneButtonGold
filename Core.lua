@@ -387,15 +387,26 @@ local function directions()
   end
 end
 
-function C.NextStep()
+-- What to do once before planning, as a list for the window. Nil when all is done. A missing scan hides no plan.
+local function setup()
+  local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
+  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0) then return end
+  todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned }
+  return todo
+end
+
+-- Without any scan there is nothing to plan with.
+local function firstScan()
+  if ns.Sources.ScanAge() then return end
+  if C.CanScan() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
+  return go("plan", "Go to the Auction House to scan prices", ns.Nearest("Auctioneer"))
+end
+
+local function nextStep()
   local at = ns.at
-  -- Nothing else before all recipes are known. With professions, the window is locked and lists them.
+  -- Nothing else before all recipes are known.
   local unread = ns.Sources.UnreadProfession()
-  if unread then
-    local step = openProfession(unread)
-    step.professions = ns.Sources.Professions()
-    return step
-  end
+  if unread then return openProfession(unread) end
   if C.Planning() then return ns.Step("plan", "Making your plan...") end
   ns.Mail.Forget()
   P.Parts(ns.Lines(), ns.Incoming)
@@ -405,7 +416,14 @@ function C.NextStep()
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
-  return directions() or ns.Step("plan", "Make a plan", C.AskPlan)
+  return directions() or firstScan() or ns.Step("plan", "Make a plan", C.AskPlan)
+end
+
+-- With setup, the window is locked and shows that list.
+function C.NextStep()
+  local step = nextStep()
+  step.setup = setup()
+  return step
 end
 
 function C.Run()

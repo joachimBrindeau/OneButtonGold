@@ -111,9 +111,9 @@ G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.lea
 do local plan = ns.char.plan ns.UI.Refresh() eq(gain.text, "Spend 300c   Expect +500c", "the plan") ns.char.plan = nil ns.UI.Refresh() eq(gain.text, "", "no plan") ns.char.plan = plan ns.UI.Refresh() end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
-step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
+step = { phase = "craft", text = "Open Cooking", spell = "Cooking", setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
 ns.UI.Refresh() eq(gain.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlocks")
-eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
+eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].text, "Set up", "the title") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")

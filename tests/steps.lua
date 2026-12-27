@@ -1208,10 +1208,35 @@ end
 G.restored = true C = G.start(true) NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
-eq(#G.rows, 2, "a title and one profession") eq(G.rows[1].note, "0 of 1", "progress") eq(NextGoldFrame.gain.enabled, false, "no planning")
+eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(NextGoldFrame.gain.enabled, false, "no planning")
 G.learn("Mining") eq(NextGoldCastButton.shown, false, "read, so no spell") eq(NextGoldFrame.go.text, "Make a plan", "next")
 eq(#G.rows, 1, "unlocked") eq(G.rows[1].text, "Nothing to do yet", "no plan was made") eq(NextGoldFrame.gain.enabled, true, "planning")
 G.professions = { "Mining", "Tailoring" } G.fire("SKILL_LINES_CHANGED") eq(NextGoldFrame.gain.enabled, false, "a new profession locks it again")
+-- Setting up: the professions and the first scan in one list, and the key as an extra.
+do
+  local function fresh(profs) C = G.start(true) G.professions = profs AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = nil NextGoldFrame:Show() G.fire("PLAYER_MONEY") end
+  fresh({ "Mining" }) eq(G.rows[1].note, "0 of 2", "both to do") eq(G.rows[3].text, "Scan prices at the Auction House", "the scan is listed")
+  G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(NextGoldFrame.go.text, "Go to the Auction House to scan prices", "then the scan")
+  local scan = G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") eq(NextGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(scan.runs, 1, "scans")
+  AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(NextGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
+  fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(NextGoldFrame.gain.enabled, false, "no plan without prices")
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = nil
+  NextGoldFrame:Show() eq(C.NextStep().setup, nil, "never hides a plan in progress")
+
+  fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
+  local function row() return G.rows[4] end
+  local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
+  local function press(k) NextGoldKeyFrame.scripts.OnKeyDown(NextGoldKeyFrame, k) end
+  eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
+  G.combat = true click() eq(NextGoldKeyFrame, nil, "not in a fight") G.combat = false
+  click() eq(row().note, "Press a key", "waits") press("LSHIFT") eq(row().note, "Press a key", "for a whole key")
+  press("ESCAPE") eq(row().note, "Click to set", "cancelled") eq(NextGoldKeyFrame.shown, false, "stops listening")
+  click() press("SPACE") eq(row().note, "Used by <JUMP>", "never taken") eq(G.bound_to.SPACE, "JUMP", "still the same") eq(G.savedKeys, 0, "nothing saved")
+  click() G.fire("PLAYER_REGEN_DISABLED") eq(NextGoldKeyFrame.shown, false, "a fight stops it")
+  click() NextGold_Toggle() eq(NextGoldKeyFrame.shown, false, "and closing the window") NextGold_Toggle()
+  click() G.shift = true press("G") G.shift = nil eq(G.bound_to["SHIFT-G"], "NEXTGOLD_NEXT", "set") eq(G.savedKeys, 1, "and saved") eq(#G.rows, 3, "the row is gone")
+  eq(G.keys["SHIFT-G"], "NextGoldCastButton", "it opens the profession at once")
+end
 
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
