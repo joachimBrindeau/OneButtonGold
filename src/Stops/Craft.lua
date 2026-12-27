@@ -23,14 +23,14 @@ function M.Step()
   if batch and spell == batch.line.recipe then batch.at = time() end
   if batch and (not casting or spell == batch.line.recipe) and time() - batch.at < ns.ANSWER / 2 then
     local l = batch.line
-    return ns.Step("craft", ("Crafting %d of %d %s..."):format((batch.done + 1) * l.yield, batch.total * l.yield, ns.Name(l.output)))
+    return ns.Step("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
   end
   batch = nil
   if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
-      local places, what = ns.Sources.Unmet(line.recipe, false), ("%d %s"):format(n * line.yield, ns.Name(line.output))
+      local places, what = ns.Sources.Unmet(line.recipe, false), ns.Goods(n * line.yield, line.output)
       if ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Planner.Cut(line, 0)
         ns.Changed(line.output, "On cooldown")

@@ -10,7 +10,7 @@ do
   local function rows() local out = {} for i, r in ipairs(NextGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
   local function show() NextGoldLogFrame:Hide() NextGoldFrame:Show() NextGoldFrame.log.scripts.OnClick() return rows() end
   local function count(kind) local n = 0 for _, e in ipairs(NextGoldCharDB.log) do if e.kind == kind then n = n + 1 end end return n end
-  G.start(true) eq(NextGoldLogFrame.shown, false, "starts closed") eq(#show(), 0, "nothing yet") eq(NextGoldLogFrame.empty.shown, true, "says so")
+  G.start(true) eq(NextGoldLogFrame.shown, false, "starts closed") eq(show()[1], "Nothing happened yet | ", "says so") eq(#rows(), 1, "in a row, as the main window")
   NextGoldFrame.log.scripts.OnClick() eq(NextGoldLogFrame.shown, false, "a second click closes it")
   show() NextGoldFrame:Hide() eq(NextGoldLogFrame.shown, false, "closes with the main window")
   NextGoldFrame:Show() eq(NextGoldLogFrame.shown, false, "and stays closed") show() eq(NextGoldLogFrame.point, "BOTTOMLEFT", "at the right")
@@ -61,7 +61,7 @@ do
   -- Sections open and close. All start open. Items has the results of each product.
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
   click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
-  row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Came back unsold") has(table.concat(GameTooltip.lines), "Sales against the plan")
+  row = NextGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Expired") has(table.concat(GameTooltip.lines), "Sales against the plan")
   G.ns.Total(4, 0, 2, -30) NextGoldCharDB.earned = NextGoldCharDB.earned + 470 click(1) click(1)
   eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
   click(9) click(6) click(1)
@@ -83,8 +83,9 @@ do
     NextGoldLogFrame:Hide() NextGoldFrame.log.scripts.OnClick()
     for _, r in ipairs(NextGoldLogFrame.list.rows) do if r.text == name then return r.note end end
   end
-  local plan, UI = NextGoldCharDB.plan, G.ns.UI eq(plan.time > 0, true, "timed while the log was closed")
-  local rate = UI.Signed(plan.profit * 3600 / plan.time, UI.Rounded) eq(stat("Time"), plan.time .. "s") eq(stat("Expect per hour"), rate)
+  local plan, ns = NextGoldCharDB.plan, G.ns eq(plan.time > 0, true, "timed while the log was closed")
+  local rate = ns.Signed(plan.profit * 3600 / plan.time, ns.Rounded) eq(stat("Time"), plan.time .. "s") eq(stat("Expect per hour"), rate)
+  eq(ns.Rounded(40087), "40100c", "no coppers in a sum of gold") eq(ns.Rounded(1234567), "1230000c", "nor silver in a hundred")
   local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
   eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
   line().left = 31 eq(stat("Time"), G.ns.Time.Left() .. "s") eq(stat("Expect per hour"), rate, "the same") eq(G.ns.Time.Left() < plan.time, true, "less left") G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")

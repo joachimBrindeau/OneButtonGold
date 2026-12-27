@@ -26,6 +26,6 @@ do
   G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(text():find("Item3"), nil, "once")
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
   G.fire("AUCTION_HOUSE_SHOW") eq(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too") G.results(3) has(C.NextStep().about, "Cheapest now: ")
-  local M, l = G.ns.Money, C.Lines()[1] local each = G.ns.Planner.Net(1000) - l.unitCost has(text(), "Post 2 Item3 at 1000c")
-  has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(M(2 * each), M(each)))
+  local l = C.Lines()[1] local each = G.ns.Planner.Net(1000) - l.unitCost has(text(), "Post 2 Item3 at 1000c")
+  has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))
 end

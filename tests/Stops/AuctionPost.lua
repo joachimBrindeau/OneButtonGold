@@ -1,7 +1,7 @@
 -- Exercises posting goods at the Auction House.
 local G, S = ...
 local eq, has = G.eq, G.has
-local text, line, entry, arrive = S.text, S.line, S.entry, S.arrive
+local text, line, entry, arrive, logged = S.text, S.line, S.entry, S.arrive, S.logged
 local ask, bought, materials, find = S.ask, S.bought, S.materials, S.find
 local two = S.two
 local C
@@ -26,7 +26,9 @@ G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED"
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 53, 1 } } arrive(5) has(text(), "at 53c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Make a plan")
-eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held)) -- the window shows the same loss eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
+-- The window shows the same loss.
+eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held))
+eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil, "looks again on the next visit")
 
 bought() -- soulbound goods cannot be posted

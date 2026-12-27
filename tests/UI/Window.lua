@@ -19,7 +19,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
 local on = {}
 local left = 0
 local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
-  Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
+  Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
@@ -55,7 +55,6 @@ end
 -- The gear beside the other icons makes another plan.
 local amount = NextGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
-eq(ns.UI.Rounded(40087), "40100c", "no coppers in a sum of gold") eq(ns.UI.Rounded(1234567), "1230000c", "nor silver in a hundred")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -77,8 +76,8 @@ NextGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh(
 local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
 local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
-G.has(hover(), "90% return") eq(G.rows[2].row.note.text, "x7", "quantity while progress is unknown")
-item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
+G.has(hover(), "90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
+item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].text, "Item1", "progress says the amount") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
 -- A craft in the list: a click opens its profession, which only a secure button may do.
 local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, NextGoldRowButton
@@ -154,10 +153,10 @@ do
   -- Goods on hold are red, and only among what is to be posted.
   local sold = { id = 1, qty = 4, line = { held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
-  at("post") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") eq(G.rows[4].note, "x4", "not a craft") click(3)
+  at("post") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4") click(3)
   -- Products never suggested, and recipes the player does not want.
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
-  at("never") eq(G.rows[2].note, "", "no quantity") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
+  at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")

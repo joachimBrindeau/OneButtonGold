@@ -12,6 +12,9 @@ do
   local cast, asked, craft = NextGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
   has(cast.text, "Craft 10 ") eq(cast.attributes.spell, "Smelting", "opens it first")
+  local goodbyes = 0 C_PlayerInteractionManager = { ClearInteraction = function() goodbyes = goodbyes + 1 end }
+  cast.scripts.PreClick(cast, "LeftButton", true) eq(goodbyes, 0, "not on the press") cast.scripts.PreClick(cast, "LeftButton", false) eq(goodbyes, 1, "ends the talk with a vendor first")
+  G.ns.at.ah = true cast.scripts.PreClick(cast, "LeftButton", false) eq(goodbyes, 1, "but keeps the Auction House open") G.ns.at.ah = nil
   cast.scripts.PostClick(cast, "LeftButton", false) eq(#asked, 0, "not when the profession did not open")
   G.profession = "Mining"
   cast.scripts.PostClick(cast, "LeftButton", true) eq(#asked, 0, "not on the press")

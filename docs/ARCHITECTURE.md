@@ -19,7 +19,7 @@ Three modules are spread over several files, which share one table. To change so
   They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 - `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
   gives the window its lists.
-- `ns.UI`: `Components.lua` has what both windows are made of, `Window.lua` is the main window, `LogWindow.lua` the log. Windows only decide what to show: every item is a `UI.Item()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
+- `ns.UI`: `Components.lua` has what both windows are made of, `Window.lua` is the main window, `LogWindow.lua` the log. Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, so the same thing looks and works the same everywhere. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -91,7 +91,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionBuy.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
-- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast.
+- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
   They count when they leave the open mailbox, whoever takes them, in `countMails()`.
   - `ns.Mail.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
