@@ -103,6 +103,8 @@ function M.Paid(m)
 end
 
 function M.Returned(m, count)
+  local function known() return (ns.char.listed[m.id] or 0) + ns.Returning(m.id) end
+  local before = known()
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(m.kind == "cancelled" and "returning" or "expired", m.id, -count) -- in the bags now
   local n, cost = settle(m.item, count)
@@ -118,7 +120,7 @@ function M.Returned(m, count)
   local l = ns.Line(m.id)
   if l then
     if unit then ns.Planner.Paid(l, unit) end
-    return ns.Planner.Returned(l, count)
+    return ns.Planner.Returned(l, count, count - (before - known()))
   end
   if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.

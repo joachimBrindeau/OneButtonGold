@@ -152,7 +152,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Collecting a cancelled mail retires a late answer only if it matches the full amount of the only pending cancel for that item, an owned count no longer shows the auction, and no other return is already counted. An empty inbox or a partial attachment collection does not retire it.
   An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
   A complete, readable inbox reconciles both kinds separately. An auction that vanishes without an observed expiry is not assumed to be a return.
-  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again.
+  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
@@ -195,7 +195,7 @@ is a part of `DAYS` days of the region's sales, or of the listings when those ar
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
-The plan of a visit waits until they are counted (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds. Unanswered or incomplete counts are retried while the house stays open, without extending that wait. Mail of a sale or of expired goods lowers the count too.
+The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Unanswered or incomplete counts are retried while the house stays open, without extending that wait. Mail of a sale or of expired goods lowers the count too.
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".

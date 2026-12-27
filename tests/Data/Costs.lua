@@ -94,8 +94,10 @@ do
   G.owned, G.inbox = {}, { { kind = "expired", id = 5, n = 100 } }
   G.fire("AUCTION_HOUSE_SHOW") G.second() C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
   eq(G.ns.AtWork(), 0, "the expired auction is no longer listed")
+  eq(S.find(5).left > 0, true, "so the new plan buys more")
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")
   eq(S.find(5).toPost, 100, "the returned stock is ready to post again")
+  eq(S.find(5).left, 0, "and replaces what was still to buy")
   eq(G.ns.AtWork(), 5000, "returned stock counts toward the next plan's budget")
   C.SetLimit(5000) eq(C.Budget(), 0, "that gold is not available to spend again")
   S.arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")

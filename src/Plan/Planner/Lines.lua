@@ -63,7 +63,12 @@ function P.Made(l, unit)
 end
 
 function P.Posted(l, qty) l.toPost = math.max(0, l.toPost - qty) end
-function P.Returned(l, qty) l.toPost, l.held = l.toPost + qty, nil end
+-- Goods came back. unknown: how many of them the plan did not count on. They replace goods still to buy, but no crafts:
+-- their materials may be paid.
+function P.Returned(l, qty, unknown)
+  l.toPost, l.held = l.toPost + qty, nil
+  if l.kind == "vendor" and unknown > 0 then P.Cut(l, math.max(0, l.left - unknown)) end
+end
 function P.Hold(l, loss) l.held = loss end
 -- A new visit: look at the price again. owned: the player may have sold some by hand.
 function P.Recheck(l, owned) l.toPost, l.held = math.min(l.toPost, owned), nil end

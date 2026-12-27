@@ -110,6 +110,18 @@ do -- goods on hold are looked at again after a scan, without leaving the Auctio
   has(text(), "Post 100 Item5 at 1000c")
 end
 
+do -- the plan of a visit waits for a cancel to be answered: its goods are neither on sale nor on their way back yet
+  S.bought() G.scanner(false) G.bag[5] = 0
+  local char = OneButtonGoldCharDB
+  local old = char.plan
+  char.posted.Item5, G.owned = { id = 5, qty = 100, cost = 5000 }, { { 5, 100, total = 1000, auction = 70 } }
+  G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.CancelAuction(70)
+  G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+  eq(char.plan, old, "waits for the cancel") eq(text(), "Cancelling 100 Item5...", "and says so")
+  G.fire("AUCTION_CANCELED", 70) G.second() G.second()
+  eq(char.plan ~= old, true, "then plans") eq(char.returning[5], 100, "with the goods on their way back")
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100

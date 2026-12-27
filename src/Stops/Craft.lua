@@ -91,7 +91,7 @@ local function made(l, order)
     if ns.Planner.Made(l, unit) then M.Unfind(l) end
   elseif not recipe.part then
     l = ns.LineFor(recipe, unit)
-    ns.Planner.Returned(l, recipe.yield)
+    ns.Planner.Returned(l, recipe.yield, recipe.yield)
     ns.Planner.Paid(l, unit)
   end
   ns.Pay(recipe.output, l and l.unitCost or unit)

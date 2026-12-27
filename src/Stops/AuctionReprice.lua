@@ -6,6 +6,10 @@ local checked = {} -- auctions we looked at during this visit
 A.expired = {} -- auction IDs already moved to the mail, even if a stale count still shows them
 local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
 local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
+-- A cancel the game still has to answer, if any.
+function A.Cancelling()
+  for _, c in pairs(cancelling) do if waiting(c) then return c end end
+end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
 local function cancelled(auctionID)
@@ -82,10 +86,12 @@ local function betterPrice(auction, cost, tiers)
   return unit and unit < auction.buyoutAmount and ns.Planner.Net(unit) > cost and unit or nil
 end
 
+function A.CancelStep()
+  local c = A.Cancelling()
+  return c and ns.Step("post", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
+end
+
 function A.RepriceStep()
-  for _, c in pairs(cancelling) do
-    if waiting(c) then return ns.Step("post", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...") end
-  end
   for _, a in ipairs(A.owned or {}) do
     local id = a.itemKey.itemID
     local cost = not checked[a.auctionID] and a.buyoutAmount and not a.bidder and costOf(id)

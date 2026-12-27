@@ -26,7 +26,7 @@ C = flip() -- expired goods collected after buying the same item from a vendor
 G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
 G.inbox = { { kind = "expired", id = 5, n = 4 } }
 G.fire("MAIL_SHOW") C.Run() G.deliver()
-eq(line().toPost, 24, "counted once") eq(line().left, 80, "not taken for a purchase")
+eq(line().toPost, 24, "counted once") eq(line().left, 76, "nobody knew of these 4: they replace as many purchases")
 
 C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }

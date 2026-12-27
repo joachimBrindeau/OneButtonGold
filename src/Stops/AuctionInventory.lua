@@ -9,8 +9,8 @@ function A.Recount(fresh)
   if fresh or not recount then since = time() end
   recount, sent = "ask", nil
 end
--- Neither a throttled request nor a missing answer blocks planning forever.
-function A.Counted() return not recount or time() - since >= ns.ANSWER end
+-- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
+function A.Counted() return not A.Cancelling() and (not recount or time() - since >= ns.ANSWER) end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
 -- A notification: such as a sale.
