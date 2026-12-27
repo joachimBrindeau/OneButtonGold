@@ -40,11 +40,17 @@ local function directions()
     if fit > 0 then return fit end
     noRoom(id, qty)
   end
+  local function collect(id, qty, what) -- what fits only in part waits until the goods in the bags are posted
+    local n = not atMailbox and fits(id, qty)
+    return n and (n < qty and post(true) or C.Go("collect", "Collect your " .. what .. " at a mailbox", ns.Nearest("Mailbox")))
+  end
   for _, m in ipairs(ns.ToCollect()) do
-    if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+    local step = collect(m.id, m.qty, "purchases")
+    if step then return step end
   end
   for id, qty in pairs(not ns.at.mail and ns.char.returning or {}) do
-    if not atMailbox and fits(id, qty) then return C.Go("collect", "Collect your cancelled goods at a mailbox", ns.Nearest("Mailbox")) end
+    local step = collect(id, qty, "cancelled goods")
+    if step then return step end
   end
   for _, s in ipairs(ns.ToWithdraw()) do
     local n = fits(s.id, s.qty)
