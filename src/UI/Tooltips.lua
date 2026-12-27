@@ -45,7 +45,7 @@ function ns.UI.RowTooltip(row)
     addValue("Planned at", ns.Money(l.price))
     addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
-    GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days))
+    if l.days then GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days)) end -- nil: never seen in a scan
     if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
   end
   if item.craft then

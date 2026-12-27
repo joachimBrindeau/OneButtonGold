@@ -168,7 +168,8 @@ function M.Returned(m, count)
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
   local seen = ns.Sources.Price(m.id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
-  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit, { price = usual, usual = usual })
+  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit,
+    { price = usual, usual = usual, days = seen and seen.days })
   ns.Planner.Retire(l, n)
   ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
   table.insert(ns.char.plan.lines, l)

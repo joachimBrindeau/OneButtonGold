@@ -47,6 +47,14 @@ eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100,
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
 
 kept("nobody is cheaper", { { 1000, 50 } }) eq(#G.searches, 0, "the scan already tells: no lookup")
+for _, seen in ipairs({ true, false }) do -- goods that come back without a line in the plan can be hovered, also without a known price
+  bought() arrive(5) G.ns.Core.Run() G.fire("AUCTION_HOUSE_CLOSED") C = G.login(true)
+  OneButtonGoldCharDB.plan.lines, OneButtonGoldCharDB.returning = {}, { [5] = 100 }
+  if not seen then G.ns.Sources.Price = function() end end
+  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  GameTooltip.lines = {} G.ns.UI.RowTooltip({ data = { id = 5, item = { id = 5, qty = 100, line = line() } } })
+  local tip = table.concat(GameTooltip.lines, "\n") has(tip, "Costs you") eq(tip:find("days of listings", 1, true) ~= nil, seen, "days only when known")
+end
 kept("someone bid on it", { { 800, 50 } }, function() G.owned[1].bidder = "Someone" end)
 undercut({ { 800, 50 } })
 -- A bid came in after the last owned-auction snapshot, and Blizzard now quotes a cancellation fee.
