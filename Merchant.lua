@@ -73,12 +73,14 @@ function M.Step()
     if l and l.kind == "vendor" and l.left > 0 then want, limit, line = l.left, l.inputs[1].unit * slippage, l end
     if stock then want = math.min(want, stock) end
     want = math.min(want, math.floor(GetMoney() / unit))
+    local needed = want
+    want = math.min(want, ns.Room(id))
     if want > 0 and unit <= limit then
       return ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, line)
-        end)
+        end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
     end
   end)
 end

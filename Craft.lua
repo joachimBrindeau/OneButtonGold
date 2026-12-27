@@ -3,12 +3,13 @@ local _, ns = ...
 local M = {}
 ns.Craft = M
 
--- How many times the materials in the bags allow this line to be crafted.
+-- How many times the materials in the bags allow this line to be crafted. The second result is true when bag space allows fewer.
 function M.Craftable(line)
   if #ns.Sources.MissingTools(line.recipe) > 0 then return 0 end
   local n = line.left
   for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(ns.Free(i.id) / i.qty)) end
-  return n
+  local fit = math.min(n, math.floor(ns.Room(line.output, true) / line.yield))
+  return fit, fit < n
 end
 
 local GAP = 2 -- seconds between two crafts of a batch, at most

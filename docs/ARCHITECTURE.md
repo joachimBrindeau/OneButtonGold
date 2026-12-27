@@ -21,6 +21,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
+- `ns.Room(id, making)`: how many more fit in the bags, one slot kept free unless `making`. Unlimited while the item is not loaded.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
@@ -72,6 +73,7 @@ that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
+`directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
 While a crafting profession was never opened, `NextStep()` only opens those, with the list of them in `professions`. `UI.lua` then shows that list instead of the plan and disables planning. `MakePlan()` does nothing.
 
 ## Rules

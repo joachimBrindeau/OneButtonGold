@@ -193,6 +193,12 @@ local function hasTools(recipe)
   return true
 end
 
+-- Seconds one craft takes.
+function S.CastTime(recipe)
+  local info = C_Spell.GetSpellInfo(recipe)
+  return info and info.castTime / 1000 or 0
+end
+
 -- The recipes that are not on cooldown, or materials would wait too.
 function S.Recipes()
   local out = {}

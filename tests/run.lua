@@ -81,7 +81,7 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
-  return P.Plan(opps, { recipes = recipes, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+  return P.Plan(opps, { recipes = recipes, seconds = w.seconds, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
@@ -179,6 +179,12 @@ eq(find(p, 3).unitCost, 80, "one craft costs more than one item, but makes five"
 for listed, lines in pairs({ [300] = 0, [350] = 2 }) do -- one craft makes ten: six goods do not pay well enough for all of them, seven do
   p = chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }, 10) }, prices = { [3] = sale(10000, listed), [6] = sale(50000) } })
   eq(#p.lines, lines, listed .. " listed: goods pay for what is left over too")
+end
+
+-- crafting time: slow crafts that earn little are left out, parts count too, and the shown profit is real gold
+do
+  local function slow(sec) local r = recipe(3, { 1, 1 }) return chain(nil, { recipes = { r }, prices = { [3] = sale(1000), [1] = sale(500) }, seconds = function() return sec end }) end
+  local fast = slow(0) eq(#fast.lines, 1, "no time, no cost") eq(slow(5).profit, fast.profit, "the profit shown stays the same") eq(#slow(60).lines, 0, "a minute for less than 10 silver")
 end
 
 -- parts follow what is still needed, and never grow

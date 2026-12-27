@@ -34,13 +34,15 @@ local function readMail(i)
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
--- Count and pick the last auction mail. When taking one, count only mails like it: new mail can arrive meanwhile.
+local function fits(m) return m.kind == "seller" or not m.id or m.count <= ns.Room(m.id) end
+
+-- Count and pick the last auction mail that fits in the bags. When taking one, count only mails like it: new mail can arrive meanwhile.
 -- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
 local function scanMail(m)
   local n, index, mail = 0, nil, nil
   for i = 1, GetInboxNumItems() do
     local o = readMail(i)
-    if o and (not m or o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
+    if o and (not m and fits(o) or m and o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
       and (o.count == m.count or m.kind ~= "seller" and o.count < m.count)) then
       n, index, mail = n + 1, i, o
     end
@@ -115,6 +117,20 @@ function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
   local n = scanMail()
   if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
+end
+
+-- The first mail whose goods do not fit in the bags. Remembered away from the mailbox, or we would send the player
+-- back there before there is room.
+local big
+function M.TooBig()
+  if ns.at.mail then
+    big = nil
+    for i = 1, GetInboxNumItems() do
+      local m = readMail(i)
+      if m and not fits(m) then big = m break end
+    end
+  end
+  if big and not fits(big) then return big.id, big.count end
 end
 
 -- Read as soon as a purchase shows, because the player may collect it by hand.

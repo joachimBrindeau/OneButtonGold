@@ -124,7 +124,7 @@ function C.MakePlan()
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = function(id) return ns.Sources.Sales(ns.Name(id)) end,
     have = function(id) return ns.Bags(id) + (ns.char.listed[id] or 0) end, free = ns.Incoming, vendor = ns.Sources.VendorPrice,
-    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price,
+    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, seconds = ns.Sources.CastTime,
   }
   local plan = P.Plan(opps, env, C.Budget())
   if ns.Sources.changed then
@@ -256,33 +256,55 @@ local function openProfession(prof)
   return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof) }
 end
 
--- Nothing to do right here: say where to go.
+-- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
+-- posting make room. Only when nothing else is left, the player must.
 local function directions()
+  local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
+  local stuck = tight -- at the mailbox, so going there does not help
+  local function fits(id, qty)
+    local fit = math.min(qty, ns.Room(id))
+    if fit >= 1 then return fit end
+    if not tight then tight, count = id, qty end
+  end
   local function buy(id, qty)
     local seen = ns.db.vendor[id]
     -- With few in stock, only the vendor we saw is known to have them.
     local near = not (seen and seen.stock) and ns.Nearest(id)
     return go("vendor", ("Buy %d %s from %s"):format(qty, ns.Name(id), near and near.name or seen and seen.who or "a vendor"), near)
   end
-  if next(ns.char.mail) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+  for id, qty in pairs(ns.char.mail) do
+    if not stuck and fits(id, qty) then return go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+  end
   for _, s in ipairs(ns.Shortages(function(id) return ns.Incoming(id) - ns.Bank(id) end)) do
     local n = math.min(s.qty, ns.Bank(s.id))
-    if n > 0 then return go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
+    n = n > 0 and fits(s.id, n)
+    if n then return go(s.source, ("Get %d %s from your bank"):format(n, ns.Name(s.id)), ns.Nearest("Banker")) end
   end
   for _, line in ipairs(ns.Lines()) do
-    if line.kind == "craft" and ns.Craft.Craftable(line) > 0 then return openProfession(line.prof) end
+    if line.kind == "craft" then
+      local n, full = ns.Craft.Craftable(line)
+      if n > 0 then return openProfession(line.prof) end
+      if full and not tight then tight, count = line.output, line.yield end
+    end
   end
   local ah
   for _, s in ipairs(ns.Shortages()) do
-    if s.source == "vendor" then return buy(s.id, s.qty) end
-    ah = true
+    local fit = s.source == "vendor" and fits(s.id, s.qty)
+    if fit then return buy(s.id, fit) end
+    ah = ah or s.source == "ah"
   end
   for _, line in ipairs(ns.Lines()) do
-    if line.kind == "vendor" and line.left > 0 then return buy(line.output, line.left) end
+    local fit = line.kind == "vendor" and line.left > 0 and fits(line.output, line.left)
+    if fit then return buy(line.output, fit) end
   end
   if ah then return go("ah", "Go to the Auction House to buy", ns.Nearest("Auctioneer")) end
   for _, line in ipairs(ns.Lines()) do
     if line.toPost > 0 and not line.held then return go("post", "Go to the Auction House to post", ns.Nearest("Auctioneer")) end
+  end
+  if tight then
+    local slots = math.max(1, math.ceil((count - ns.Room(tight)) / (C_Item.GetItemMaxStackSizeByID(tight) or 1)))
+    return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
+      ("No room for %d %s"):format(count, ns.Name(tight)))
   end
 end
 

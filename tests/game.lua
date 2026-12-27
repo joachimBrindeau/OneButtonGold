@@ -249,7 +249,11 @@ local function world()
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 } }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
-  C_Container = { GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
+  NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
+  C_Item.GetItemMaxStackSizeByID = function() return 20 end
+  G.family, G.cast = {}, 0 C_Item.GetItemFamily = function(id) return G.family[id] or 0 end
+  bit = bit or { band = function(a, b) return a & b end }
+  C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 9 end, -- item N lies in slot N
     GetContainerItemInfo = function(_, s) if (G.bag[s] or 0) > 0 then return { itemID = s, isBound = G.bound[s], isLocked = G.locked[s] } end end }
   ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
 end
@@ -273,7 +277,7 @@ end
 local function professions()
   local spells = { [2259] = "Alchemy", [2018] = "Blacksmithing", [7411] = "Enchanting", [4036] = "Engineering", [2108] = "Leatherworking",
     [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting", [2366] = "Herbalism" }
-  C_Spell = { GetSpellName = function(id) return spells[id] end }
+  C_Spell = { GetSpellName = function(id) return spells[id] end, GetSpellInfo = function() return { castTime = G.cast } end }
   GetProfessions = function()
     local t = {}
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end

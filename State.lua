@@ -30,6 +30,18 @@ function ns.Free(id)
   local line = ns.Line(id)
   return math.max(0, ns.Bags(id) - (line and line.toPost or 0))
 end
+-- How many more of an item fit in the bags: started stacks, and empty slots of the bags that take it.
+-- One slot stays empty, or a craft would have no place to go. making: for that craft, which may use it.
+function ns.Room(id, making)
+  local free, stack = making and 0 or -1, C_Item.GetItemMaxStackSizeByID(id)
+  if not stack then return math.huge end -- not loaded yet: do not send the player to clean up for nothing
+  local kind = C_Item.GetItemFamily(id) or 0
+  for bag = 0, NUM_BAG_SLOTS do
+    local slots, family = C_Container.GetContainerNumFreeSlots(bag)
+    if family == 0 or bit.band(family or 0, kind) > 0 then free = free + slots end
+  end
+  return math.max(0, free) * stack + -ns.Bags(id) % stack
+end
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 function ns.Incoming(id) return ns.Free(id) + (ns.char.mail[id] or 0) + ns.Bank(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
