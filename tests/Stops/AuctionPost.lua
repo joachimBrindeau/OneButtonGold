@@ -34,6 +34,13 @@ G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil,
 bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")
 
+C = bought() G.unknownPost = 5 arrive(5)
+C.Run() eq(#G.posted, 0, "no post until item data tells whether it is a commodity")
+eq(line().toPost, 100, "goods are still to post")
+has(C.NextStep().about, "Waiting for item data")
+G.unknownPost = nil S.lookUp(5) has(text(), "Post 100 Item5") C.Run()
+eq(G.posted[1].how, "commodity", "posted in the right form once known")
+
 bought() -- goods that arrive while a post is on its way do not hide part of it
 ask()
 G.add(5, 10) G.add(5, -100)

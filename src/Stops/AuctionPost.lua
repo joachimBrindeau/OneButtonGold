@@ -17,7 +17,7 @@ local function findInBags(id)
   end
 end
 
-local function post(line, loc, qty, unit)
+local function post(line, loc, qty, unit, status)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
@@ -41,7 +41,7 @@ local function post(line, loc, qty, unit)
     ns.Log("posted", { id = id, qty = done, unit = unit })
   end)
   local deposit -- asked after posting, so it can never stop a post
-  if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
+  if status == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
       AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, qty, unit)
     end
@@ -62,6 +62,11 @@ function A.PostStep()
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if qty > 0 then
       local id = line.output
+      local status = C_AuctionHouse.GetItemCommodityStatus(loc)
+      if status == Enum.ItemCommodityStatus.Unknown then
+        A.live = nil -- keep the Auction House ticker refreshing until we can check the price
+        return A.CheckingStep("post", id, "Waiting for item data")
+      end
       local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
       if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
       silent[id] = not ready or nil
@@ -75,7 +80,7 @@ function A.PostStep()
         if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
         local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
         return ns.Step("post", ("Post %s at %s"):format(ns.Goods(count, id), ns.Money(unit)),
-          function() post(line, loc, qty, unit) end,
+          function() post(line, loc, qty, unit, status) end,
           ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
       end
       ns.Planner.Hold(line, -margin)

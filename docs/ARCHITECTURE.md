@@ -143,6 +143,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
+  The Auction House ticker retries while Blizzard cannot yet tell whether a bag item is a commodity. No post is offered until it can.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
   until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request without an error when the Auction House closes. A timeout or general error stops the wait but still lets a late answer confirm the cancel by auction ID. `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own

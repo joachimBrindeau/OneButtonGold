@@ -11,6 +11,7 @@ return function()
   G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
   G.asks = false -- true: Blizzard asks to confirm a post
+  G.unknownPost = nil -- item ID whose bag location has no commodity status yet
   G.pending, G.icon = nil, nil G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
   G.bind, G.age, G.days, G.sells = 0, 0, 6, 25 -- of every item. bind = nil: not loaded yet. sells: what vendors pay
   G.slow = false -- true: vendor goods arrive later, by G.add
@@ -36,6 +37,6 @@ return function()
   UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end
   map()
   clock()
-  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
+  Enum = { ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   bags()
 end
