@@ -100,6 +100,10 @@ G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), n
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
 over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
 ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release changes nothing")
+G.releaseRow(OneButtonGoldFrame.list, over.row)
+eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
+eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
+hover()
 over.row.data = { id = 2, item = { spell = "Tailoring" } } ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false

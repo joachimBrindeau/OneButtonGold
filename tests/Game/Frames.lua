@@ -48,6 +48,11 @@ function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
 end
 
+function G.releaseRow(list, row)
+  if list.view.reset then list.view.reset(row, row.data) end -- before the frame factory releases it
+  row:Hide()
+end
+
 -- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
 function G.invest(copper, enter)
   local d = assert(G.popup, "no popup")
@@ -108,8 +113,9 @@ return function()
   GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
-  ScrollUtil = { InitScrollBoxListWithScrollBar = none }
-  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
+  ScrollUtil = { InitScrollBoxListWithScrollBar = function(list, _, view) list.view = view end }
+  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end,
+    SetElementResetter = function(view, f) view.reset = f end } end
   ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
   IsModifiedClick = function() return G.shift end
   HandleModifiedItemClick = function(link) G.linked = link return true end
