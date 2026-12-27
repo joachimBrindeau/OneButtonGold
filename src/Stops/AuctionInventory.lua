@@ -9,6 +9,8 @@ function A.Recount(fresh)
   if fresh or not recount then since = time() end
   recount, sent = "ask", nil
 end
+-- True while that count still has to be asked for: it goes before prices we only need later.
+function A.MustCount() return recount == "ask" end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
 function A.Counted() return not A.Cancelling() and (not recount or time() - since >= ns.ANSWER) end
 

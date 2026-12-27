@@ -9,7 +9,7 @@ local function vendor(n) for id = 1000, 999 + n do OneButtonGoldDB.vendor[id] = 
 local function row(id, price, n) return { itemKey = { itemID = id }, minPrice = price, totalQuantity = n } end
 
 do -- only what we can use, at most 100 items in one search, each once
-  C = G.start() G.learn() vendor(250) open() C.Scan()
+  C = G.start() G.learn() vendor(250) for id = 1000, 1249 do G.scan[tostring(id)] = 1 end open() C.Scan()
   local asked, most = {}, 0
   for _ = 1, 3 do
     most = math.max(most, #G.wanted)
@@ -30,7 +30,7 @@ end
 do -- an answer in parts counts once all of it is there
   C = G.start() G.learn() open() C.Scan()
   G.answer({ row(3, 900, 2) }, true) eq(prices()[3], nil, "not yet") eq(G.pages, 1, "asks for the rest")
-  G.answer({ row(3, 900, 2), row(3, 800, 2) }) eq(prices()[3].now, 800, "all of it") eq(prices()[3].listed, 4, "each counted once")
+  G.answer({ row(3, 800, 2) }) eq(prices()[3].now, 800, "all of it") eq(prices()[3].listed, 4, "each counted once")
 end
 
 do -- the answer to a search by hand is not ours
@@ -46,6 +46,30 @@ do -- a lost search is asked again, but not for ever
   local before = OneButtonGoldCharDB.scanned
   G.clock = G.clock + 10 C.ScanOn() eq(C.Scanning(), false, "gives up") eq(S.said("does not answer"), true, "and says so")
   eq(OneButtonGoldCharDB.scanned, before, "an unfinished scan is not a scan")
+end
+
+do -- a search by hand replaces ours, even one that finds nothing or the same items
+  C = G.start() G.learn() open() C.Scan()
+  C_AuctionHouse.SendBrowseQuery({}) G.answer({ row(3, 5, 5) }) eq(C.Scanning(), true, "not ours") eq(prices()[3], nil, "not kept")
+  C.ScanOn() eq(G.scans, 1, "leaves it alone") G.clock = G.clock + 10 C.ScanOn() eq(G.scans, 2, "then asks again")
+  G.answer() eq(C.Scanning(), false, "its own answer") eq(S.said("does not answer"), false, "nothing was lost")
+end
+
+do -- an empty answer can be a late one to another search
+  C = G.start() G.learn() open() C.Scan() G.answer({}) eq(C.Scanning(), true, "not sure yet") eq(G.scans, 2, "asks once more")
+  G.answer({}) eq(C.Scanning(), false, "really nothing")
+end
+
+do -- the game stays busy after a search got lost
+  C = G.start() G.learn() open() C.Scan() G.throttled = true
+  G.clock = G.clock + 29 C.ScanOn() eq(C.Scanning(), true, "waits") G.clock = G.clock + 1 C.ScanOn() eq(C.Scanning(), false, "but not for ever")
+  G.throttled = false
+end
+
+do -- item levels of gear may still load
+  C = G.start() G.learn() G.items[3], G.levels[3] = true, false open() C.Scan() eq(G.scans, 0, "waits for it")
+  G.levels[3] = 42 C.ScanOn() eq(G.wanted[#G.wanted].itemLevel, 42, "asks with it")
+  C = G.start() G.learn() G.items[3], G.levels[3] = true, false open() C.Scan() G.clock = G.clock + 3 C.ScanOn() eq(G.scans, 1, "one item holds up nothing for long")
 end
 
 do -- recipes learned since the last scan have no prices yet: the next visit scans again
@@ -75,10 +99,10 @@ do -- prices per day: the lowest of each, for 21 days
   G.clock = G.clock + 21 * day source.Prune() eq(prices()[9], nil, "so do goods nobody sells any more")
 end
 
-do -- what Auctionator knew comes along once
-  G.new() G.clock = 10 * 86400
+do -- what Auctionator knew comes along once, also when it is enabled later
+  G.new() G.clock = 10 * 86400 G.login() eq(next(prices()), nil, "nothing to take over")
   Auctionator = { Database = { db = { version = 2,
-    ["5"] = { m = 90, h = { ["10"] = 100, ["9"] = 80 }, l = { ["10"] = 70 }, a = { ["10"] = 12 } }, ["gr:5:1"] = { m = 1, h = { ["10"] = 1 } }, ["6"] = "text" } } }
+    ["5"] = { m = 90, h = { ["10"] = 100, ["9"] = 80, ["11"] = 1 }, l = { ["10"] = 70 }, a = { ["10"] = 12 } }, ["gr:5:1"] = { m = 1, h = { ["10"] = 1 } }, ["6"] = "text" } } }
   AUCTIONATOR_VENDOR_PRICE_CACHE = { ["7"] = 25, __dbversion = 1 }
   G.login()
   local now, listed, lows = G.realHistory(5) table.sort(lows)

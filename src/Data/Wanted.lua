@@ -33,7 +33,9 @@ function ns.Sources.Wanted()
   return out
 end
 
--- The Auction House lists gear by item level.
+-- The Auction House lists gear by item level. The second result is true while that still loads.
 function ns.Sources.ItemKey(id)
-  return C_AuctionHouse.MakeItemKey(id, isGear(id) and C_Item.GetDetailedItemLevelInfo(id) or 0)
+  local gear = isGear(id)
+  local level = gear and C_Item.GetDetailedItemLevelInfo(id)
+  return C_AuctionHouse.MakeItemKey(id, level or 0), gear and not level
 end

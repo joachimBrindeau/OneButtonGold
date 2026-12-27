@@ -33,10 +33,29 @@ has(text(), "Checking Item5") eq(C.NextStep().run, nil, "missing item row: do no
 G.market[5][2] = { 800, 1 } G.results(5)
 has(text(), "Post 100 Item5 at 799c")
 
+-- Prices we need soon are asked while the first one is still awaited, and an answer is kept for its turn.
+do
+  local function two()
+    S.two() G.fire("MERCHANT_CLOSED") G.market[5], G.market[3] = { { 1000, 50 } }, { { 1000, 50 } }
+    for _, l in ipairs(G.ns.Core.Lines()) do l.left, l.toPost = 0, 5 G.bag[l.output] = 5 end
+    return G.ns.Core.Lines()[1].output, G.ns.Core.Lines()[2].output
+  end
+  local first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 1, "our auctions are counted before any price we need later") G.second() text()
+  eq(#G.searches, 2, "both at once") eq(G.searches[1], first, "what we need now goes first") for _ = 1, 3 do text() end eq(#G.searches, 2, "once each")
+  G.results(second) has(text(), "Checking Item" .. first, "each answer to its own item") G.results(first) has(text(), "Post 5 Item" .. first)
+  G.throttled = true eq(G.ns.Core.NextStep().run, nil, "no click while the game is busy") G.throttled = false eq(G.ns.Core.NextStep().run ~= nil, true, "then it can be clicked")
+  G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "no wait for the second") eq(#G.searches, 2, "nor another lookup")
+  G.clock = G.clock + 30 has(text(), "Checking Item" .. second, "an old answer does not count") eq(#G.searches, 3, "asked again")
+  first = two() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "the game is busy")
+  G.throttled = false G.second() text() eq(#G.searches, 2, "then both") G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(G.searches[3], first, "a dropped one is asked again")
+  G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() text() eq(#G.searches, 5, "a new visit starts over")
+end
+
 -- Every price check says what it is for and what it found.
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.fire("AUCTION_HOUSE_SHOW")
   eq(C.NextStep().about, "Does it still sell for enough?", "the product") G.results(3) eq(C.NextStep().about, "Are enough on sale at a good price?", "the material")
+  G.clock = G.clock + 30 -- or the new plan would use the answers it has
   G.throttled = true C.MakePlan() text() local asked = #G.searches G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.Core.NextStep() eq(#G.searches, asked + 1, "asks when the game is ready")
   G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(text():find("Item3"), nil, "once")
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
