@@ -110,6 +110,8 @@ function C.Anyway() C.MakePlan(true) end
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
   local opps, loading = loaded(job, ns.Sources.Opportunities)
+  -- First, or what we paid for goods that are long gone would make new ones look dearer.
+  for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(owned)
@@ -141,9 +143,6 @@ local function make(job)
   end
   making = nil
   local paid = ns.char.paid
-  for id in pairs(paid) do
-    if owned(id) == 0 then paid[id] = nil end
-  end
   for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons

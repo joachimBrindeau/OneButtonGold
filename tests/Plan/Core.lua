@@ -170,6 +170,12 @@ do -- goods skipped this time are posted with the next plan, those never wanted 
   end
 end
 
+do -- what we paid for materials that are used up does not make the next ones dearer
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  OneButtonGoldCharDB.paid[1] = 150 C.MakePlan() eq(find(3).unitCost, 250, "none left: today's price")
+  OneButtonGoldCharDB.paid[1], G.bag[1] = 150, 10 C.MakePlan() eq(find(3).unitCost > 250, true, "some left: what they cost")
+end
+
 do -- skipped goods come back as many as there still are
   for _, where in ipairs({ "bag", "bank" }) do -- and are no free materials for more of the same
     local core = S.bought() core.Skip(S.line()) G.bag[5] = 0 G[where][5] = 100
