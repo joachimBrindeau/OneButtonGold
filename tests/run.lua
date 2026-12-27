@@ -8,12 +8,12 @@ local eq, has = G.eq, G.has
 G.new()
 local P = G.load({}, G.only("Planner.lua")).Planner
 assert(P.MIN_RETURN > P.SLIPPAGE - 1, "buying at the price limit must still profit")
-eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 200, "or more, up to 200") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
+eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 0.05, 200), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
 local most = P.MAX_LISTED P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
 eq(P.Target(63, 0, 0), 1, "thin market starts at one")
 eq(P.Target(63, 10, 0), 20, "own sales raise the target")
 eq(P.Target(5000, 0, 5), 50, "expired goods lower it")
-eq(P.Target(5000, 5000, 0), 200, "own sales are capped") eq(P.Target(63, 60, 50), 70, "expired goods count against sales")
+eq(P.Target(5000, 5000, 0, nil, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50), 70, "expired goods count against sales")
 eq(P.Target(63, 10, 40), 1, "mostly expired") eq(P.Target(63, 2.6, 0), 5, "whole numbers")
 local low, median = P.History({ 500, 100, 900, 200, 300 })
 eq(low, 200, "low end") eq(median, 300, "median")
@@ -40,13 +40,13 @@ local function make(count, o)
     have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
-eq(P.Target(1000000, 0, 0), 200, "never more than 200 without own sales")
+eq(P.Target(1000000, 0, 0, nil, 200), 200, "never more than the bags may hold")
 eq(#make(1, { now = 125 }).lines, 0, "less than 20% return") eq(#make(1, { now = 127 }).lines, 1, "more than 20%, with 5 days of history")
 eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
 eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")
 eq(#make(13, {}).lines, 12, "at most 12 products") eq(#make(2, { same = true }).lines, 1, "one line per product")
 eq(#make(1, { budget = 100, now = 200 }).lines, 0, "trifles are skipped")
-eq(#make(1, { budget = 400, now = 200 }).lines, 0, "a profit under one silver too") eq(#make(1, { budget = 400, now = 250 }).lines, 1, "but not above")
+eq(#make(1, { budget = 400, now = 200 }).lines, 1, "small amounts count with a small budget")
 eq(runs(make(1, { have = 40 })), 60, "goods we already have count")
 P.MAX_LISTED = most -- gold that would stay unused buys more of each product, up to 5% of what is listed
 eq(runs(make(1, { listed = 1000 })), 50, "5% when there is gold left") eq(runs(make(1, { listed = 1000, have = 40 })), 10, "less what we already have")
@@ -81,7 +81,7 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.recipe] = r, r end
-  return P.Plan(opps, { recipes = recipes, seconds = w.seconds, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+  return P.Plan(opps, { recipes = recipes, seconds = w.seconds, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
@@ -181,10 +181,17 @@ for listed, lines in pairs({ [300] = 0, [350] = 2 }) do -- one craft makes ten: 
   eq(#p.lines, lines, listed .. " listed: goods pay for what is left over too")
 end
 
--- crafting time: slow crafts that earn little are left out, parts count too, and the shown profit is real gold
+-- crafting time: what earns little for its time, compared with the plan, is left out. The profit shown is real gold
 do
-  local function slow(sec) local r = recipe(3, { 1, 1 }) return chain(nil, { recipes = { r }, prices = { [3] = sale(1000), [1] = sale(500) }, seconds = function() return sec end }) end
-  local fast = slow(0) eq(#fast.lines, 1, "no time, no cost") eq(slow(5).profit, fast.profit, "the profit shown stays the same") eq(#slow(60).lines, 0, "a minute for less than 10 silver")
+  local function timed(sec, scale)
+    return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, budget = 1000000 * scale, seconds = function(id) return id == 4 and sec or 3 end,
+      prices = { [1] = sale(500 * scale), [3] = sale(2000 * scale), [4] = sale(1500 * scale) } })
+  end
+  for _, scale in ipairs({ 1, 10, 100 }) do
+    eq(#timed(3, scale).lines, 2, "as quick as the other") eq(#timed(60, scale).lines, 1, "slow for little, whatever the amounts")
+  end
+  eq(timed(3, 1).profit, timed(0, 1).profit, "the profit shown stays the same")
+  eq(#plan({ recipes = { recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(1000) }, seconds = function() return 60 end }).lines, 1, "nothing better to do: slow is fine")
 end
 
 -- parts follow what is still needed, and never grow

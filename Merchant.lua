@@ -66,7 +66,8 @@ function M.Step()
   local slippage = ns.Planner.SLIPPAGE
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
-  return eachItem(function(slot, id, unit, stock)
+  local best, first -- the bags may not hold everything
+  eachItem(function(slot, id, unit, stock)
     local want, limit, line = 0, 0, nil
     if short[id] then want, limit = short[id].qty, short[id].limit end
     local l = ns.Line(id)
@@ -75,14 +76,17 @@ function M.Step()
     want = math.min(want, math.floor(GetMoney() / unit))
     local needed = want
     want = math.min(want, ns.Room(id))
-    if want > 0 and unit <= limit then
-      return ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
+    local rank = ns.Rank(id)
+    if want > 0 and unit <= limit and (not best or rank < first) then
+      first = rank
+      best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, line)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
     end
   end)
+  return best
 end
 
 ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)

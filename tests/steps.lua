@@ -1230,6 +1230,30 @@ do
   eq(G.bag[5], 4, "takes what fits") eq(#G.inbox, 1, "leaves what does not") eq(text(), "Free 2 bag slots", "and says so")
   NextGoldCharDB.mail[6] = 60 G.fire("MAIL_CLOSED") eq(text(), "Free 2 bag slots", "not back to the mailbox before there is room") G.slots = 4 has(text(), "Collect your purchases") G.fire("MAIL_SHOW") has(text(), "Collect 1 auction mail")
 end
+-- Looting order: money, started stacks, the best craft's materials in balance, goods to sell.
+do
+  C = G.start() G.slots = 6 G.bag[7] = 5
+  local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
+  NextGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
+  local function m(id, n, kind) return { kind = kind or "buyer", id = id, n = n } end
+  G.inbox = { m(6, 20), m(3, 20, "expired"), m(4, 20), m(1, 20), m(1, 20), m(2, 20), m(2, 20), m(7, 10, "expired"), m(9, 1, "seller") }
+  local order, take = {}, AutoLootMailItem
+  AutoLootMailItem = function(i) order[#order + 1] = G.inbox[i].id take(i) end
+  local add = G.add G.add = function(id, n) -- goods use up slots, as in the game
+    G.slots = G.slots - (math.ceil((G.bag[id] or 0) / 20 + n / 20) - math.ceil((G.bag[id] or 0) / 20)) add(id, n)
+  end
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  AutoLootMailItem, G.add = take, add
+  local got = table.concat(order, " ")
+  eq(got:sub(1, 3) == "9 7" or got:sub(1, 3) == "7 9", true, "what needs no slot first: " .. got)
+  local rest = got:sub(5)
+  eq(rest == "1 2 1 2 4" or rest == "2 1 2 1 4" or rest == "2 1 1 2 4" or rest == "1 2 2 1 4" or rest == "2 1 2 1 6" or rest == "2 1 1 2 6" or rest == "1 2 1 2 6" or rest == "1 2 2 1 6", true, "the best craft complete, then the next: " .. got)
+  eq(G.slots, 1, "one slot stays free") eq(C.NextStep().run, nil, "crafting is next, not more mail")
+  -- a craft that is complete comes off the list
+  eq(G.ns.Rank(1), math.huge, "enough of it") eq(G.ns.Rank(3), 3, "goods to sell after materials") eq(G.ns.Rank(99), math.huge, "not in the plan: last")
+  G.goods = { { id = 6, price = 1, stock = -1 }, { id = 4, price = 1, stock = -1 } } G.bag[4], G.bag[6] = 30, 0 G.slots = 5
+  G.fire("MAIL_CLOSED") G.fire("MERCHANT_SHOW") has(text(), "Item6")
+end
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
   local items, side

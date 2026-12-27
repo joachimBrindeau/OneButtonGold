@@ -22,6 +22,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Room(id, making)`: how many more fit in the bags, one slot kept free unless `making`. Unlimited while the item is not loaded.
+- `ns.Most(id)`: the most of one product to have, a third of the bag slots that take it.
+- `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Await(id, qty)`: changes how many purchased goods are awaited by mail.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan

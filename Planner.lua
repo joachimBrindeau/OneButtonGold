@@ -14,7 +14,7 @@ P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big 
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
-P.WAGE = 1000 / 60 -- copper a second of crafting must earn: 10 silver a minute
+P.PACE = 0.5 -- least a craft must earn for its time, relative to the average craft of the same plan
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate
@@ -29,12 +29,12 @@ function P.History(lows)
   return lows[floor(0.25 * (#lows - 1)) + 1], lows[floor(0.5 * (#lows - 1)) + 1]
 end
 
--- How many of a product to have on sale: small until our own sales prove demand, and never more than 200.
--- share: of what is listed, when not the least.
-function P.Target(listed, sold, expired, share)
-  local target = max(1, min(200, floor(listed * (share or P.LISTED))))
+-- How many of a product to have on sale: small until our own sales prove demand.
+-- share: of what is listed, when not the least. most: what the bags may hold of it.
+function P.Target(listed, sold, expired, share, most)
+  local target = max(1, min(most or huge, floor(listed * (share or P.LISTED))))
   if expired > sold then target = max(1, floor(target / 2)) end
-  return max(target, min(200, floor(sold * 2 - expired)))
+  return max(target, min(most or huge, floor(sold * 2 - expired)))
 end
 
 local costOf
@@ -93,7 +93,7 @@ local function candidate(o, env)
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
-  local cap = P.Target(sale.listed, sold, expired, env.listed) - env.have(o.output)
+  local cap = P.Target(sale.listed, sold, expired, env.listed, env.most and env.most(o.output)) - env.have(o.output)
   local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
   if o.stock then runs = min(runs, o.stock) end
   if runs <= 0 then return end
@@ -138,7 +138,7 @@ end
 
 -- What the crafting time of n runs, and of the parts for them, costs. Only used to choose: plans show real gold.
 local function effort(o, n, parts, env)
-  local cost = o.recipe and env.seconds and env.seconds(o.recipe) * n * P.WAGE or 0
+  local cost = o.recipe and env.seconds and env.seconds(o.recipe) * n * (env.wage or 0) or 0
   for _, p in ipairs(parts) do cost = cost + effort(p.u.recipe, p.runs, {}, env) end
   return cost
 end
@@ -236,7 +236,7 @@ local function planWith(opps, env, budget, swap)
     if not planned[c.o.output] then
       local fit = fitBest(c.o, env, stock, left, share, swap)
       if fit then top = max(top, fit.profit) end
-      if fit and fit.profit >= max(100, min(least, top * P.MIN_OF_BEST)) then
+      if fit and fit.profit >= min(least, top * P.MIN_OF_BEST) then
         c = fit.c
         addParts(plan.lines, fit.parts)
         local line = newLine(c.o, fit.n, c.units, fit.cost / fit.n / c.o.yield)
@@ -258,28 +258,39 @@ local function bestPlan(opps, env, budget)
   return plain.value > swapped.value and plain or swapped
 end
 
+-- What a second of crafting must earn, from the plan that ignores time: so it follows the budget, the recipes and the prices.
+local function wage(plan, env)
+  local profit, seconds = 0, 0
+  for _, l in ipairs(plan.lines) do
+    if l.recipe then profit, seconds = profit + l.profit, seconds + (env.seconds and env.seconds(l.recipe) or 0) * l.runs end
+  end
+  return seconds > 0 and P.PACE * profit / seconds or 0
+end
+
 -- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.
 function P.Plan(opps, env, budget)
+  env = setmetatable({ wage = wage(bestPlan(opps, env, budget), env) }, { __index = env })
   local best = bestPlan(opps, env, budget)
   for percent = P.LISTED * 100 + 1, P.MAX_LISTED * 100 do
     if best.spend >= budget * P.FILLED then break end
     local more = bestPlan(opps, setmetatable({ listed = percent / 100 }, { __index = env }), budget)
     if more.value > best.value then best, more.listed = more, percent / 100 end
   end
+  best.wage = env.wage
   return best
 end
 
--- The recipes that repay their cost with the first plan that has them, best first. profit, listed: of the plan without them.
-function P.Learn(opps, lessons, env, budget, profit, listed)
+-- The recipes that repay their cost with the first plan that has them, best first. plan: the one without them.
+function P.Learn(opps, lessons, env, budget, plan)
   local out, all = {}, {}
-  env = setmetatable({ listed = listed }, { __index = env }) -- the same limit, so that only the recipe makes a difference
+  env = setmetatable({ listed = plan.listed, wage = plan.wage }, { __index = env }) -- the same limits, so that only the recipe makes a difference
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
     if l.cost < budget and bestPlan({ o }, env, budget - l.cost).profit > l.cost then
       all[#opps + 1] = o
-      l.gain, l.output = bestPlan(all, env, budget - l.cost).profit - profit, o.output
+      l.gain, l.output = bestPlan(all, env, budget - l.cost).profit - plan.profit, o.output
       if l.gain > l.cost then out[#out + 1] = l end
     end
   end
