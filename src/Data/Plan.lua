@@ -1,0 +1,26 @@
+-- Exposes the current plan to its consumers.
+local _, ns = ...
+
+ns.ANSWER = 10 -- seconds a purchase or a post gets to be answered
+
+-- What the button does next. Without run there is nothing to click: wait, or go somewhere.
+-- about: one short line on what happens and why, shown in the tooltip of the button.
+function ns.Step(phase, text, run, about) return { phase = phase, text = text, run = run, about = about } end
+function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- The line that sells an item. Not the one that makes it as a part: parts are never posted.
+function ns.Line(id)
+  for n, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l, n end end
+end
+ns.LOSS = "Would lose %s each"
+-- Goods to post now. Held ones wait for a better price: held is what one would lose now.
+function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
+-- How a recipe is named in plans and in what the player never wants.
+function ns.RecipeKey(id) return "r" .. id end
+
+-- Something a check changed in the plan: in the list of the window, and in the log.
+function ns.Changed(id, why)
+  local plan = ns.char.plan
+  plan.changes = plan.changes or {}
+  table.insert(plan.changes, { id = id, qty = 0, why = why })
+  ns.Log("changed", { id = id, why = why })
+end

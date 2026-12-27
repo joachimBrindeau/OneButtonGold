@@ -6,9 +6,7 @@ local places = {} -- item, or the name of a service -> list of map and world pos
 
 -- QuestieDB keeps these tables as text. They hold data only, so they run without access to anything.
 local function decode(text)
-  local chunk = assert(loadstring(text))
-  setfenv(chunk, {})
-  return chunk()
+  return setfenv(assert(loadstring(text)), {})()
 end
 
 local function library()

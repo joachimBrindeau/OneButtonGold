@@ -12,6 +12,11 @@
 
 src/Plan/Planner.lua
 src/Data/State.lua
+src/Data/Log.lua
+src/Data/Visits.lua
+src/Data/Text.lua
+src/Data/Plan.lua
+src/Data/Inventory.lua
 src/Data/Sources.lua
 src/Data/Time.lua
 src/Data/Vendors.lua

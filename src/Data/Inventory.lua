@@ -1,0 +1,113 @@
+-- Tracks the goods available to the plan.
+local _, ns = ...
+
+function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
+
+-- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
+function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - ns.Bags(id) end
+-- What crafting may use: goods waiting to be posted are not materials.
+function ns.Free(id)
+  local line = ns.Line(id)
+  return math.max(0, ns.Bags(id) - (line and line.toPost or 0))
+end
+
+-- Slots of the bags that take an item, counted by one of the game's functions.
+local function slots(id, all)
+  local n, kind = 0, C_Item.GetItemFamily(id) or 0
+  for bag = 0, NUM_BAG_SLOTS do
+    local free, family = C_Container.GetContainerNumFreeSlots(bag)
+    if family == 0 or bit.band(family or 0, kind) > 0 then n = n + (all and C_Container.GetContainerNumSlots(bag) or free) end
+  end
+  return n
+end
+-- Endless while the item is not loaded: better than sending the player to clean up for nothing.
+local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
+-- How many more fit in the stacks we already have.
+local function started(id)
+  local stack = stackSize(id)
+  return stack < math.huge and -ns.Bags(id) % stack or stack
+end
+-- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.
+-- making: for that craft, which may use it.
+function ns.Room(id, making)
+  local free = slots(id) - (making and 0 or 1)
+  return started(id) + (free > 0 and free * stackSize(id) or 0)
+end
+-- How many slots the player must free before this many fit.
+function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
+-- The most of one product to have: the same share of the bags as of the gold.
+function ns.Most(id)
+  return math.max(1, math.floor(slots(id, true) * ns.Planner.MAX_SHARE)) * stackSize(id)
+end
+-- What to take first when not everything fits, lowest first: what needs no empty slot, then materials of the best
+-- craft, the one we have least of before the others, so that it can be made and gives its room back. Then goods to
+-- sell, in the order of the plan.
+function ns.Rank(id, count)
+  if count <= started(id) then return 0 end
+  local lines = ns.Lines()
+  for n, l in ipairs(lines) do
+    for _, i in ipairs(l.kind == "craft" and l.left > 0 and l.inputs or {}) do
+      local covered = ns.Free(id) / (i.qty * l.left)
+      if i.id == id and covered < 1 then return n + covered end
+    end
+  end
+  local _, index = ns.Line(id)
+  return index and #lines + index or math.huge
+end
+
+-- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
+local function mailed(id) return ns.char.mail[id] or 0 end
+local function beforeBank(id) return ns.Free(id) + mailed(id) end
+function ns.Incoming(id) return beforeBank(id) + ns.Bank(id) end
+-- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
+function ns.Shortages(have)
+  ns.Planner.Parts(ns.Lines(), ns.Incoming)
+  have = have or ns.Incoming
+  local out, seen = ns.Planner.Shortages(ns.Lines(), have), {}
+  for _, l in ipairs(ns.Lines()) do -- tools too: one of each, from a vendor, for less than the plan earns
+    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+      if t.id and not seen[t.id] and have(t.id) <= 0 then
+        seen[t.id] = true
+        out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id) or 0, limit = ns.char.plan.profit, source = "vendor", tool = true }
+      end
+    end
+  end
+  return out
+end
+-- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
+local function toFetch(have, stock)
+  local out = {}
+  for _, s in ipairs(ns.Shortages(have)) do
+    local qty = math.min(s.qty, stock(s.id))
+    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty, source = s.source } end
+  end
+  return out
+end
+-- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
+function ns.ToCollect() return toFetch(ns.Free, mailed) end
+function ns.ToWithdraw() return toFetch(beforeBank, ns.Bank) end
+
+-- Purchases on their way by mail: add when paid, subtract when collected or failed.
+function ns.Await(id, qty)
+  local n = mailed(id) + qty
+  ns.char.mail[id] = n > 0 and n or nil
+end
+
+-- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
+function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
+
+local watch -- bag count we expect to change: { id, count, fn }
+
+function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
+
+-- What really entered or left the bags is what counts, not what we asked for.
+ns.On("BAG_UPDATE_DELAYED", function()
+  if watch then
+    local count = ns.Bags(watch.id)
+    local change = count - watch.count
+    watch.count = count
+    if change ~= 0 then watch.fn(change) end
+  end
+  if ns.at.craft or ns.at.mail then ns.Settle() end
+  ns.Refresh()
+end)

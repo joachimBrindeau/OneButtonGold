@@ -23,14 +23,13 @@ function S.Price(id)
 end
 
 -- True when the vendor had none left the last time we looked. The game tells only while his window is open.
-function S.SoldOut(id)
-  local seen = ns.db.vendor[id]
-  return seen ~= nil and seen.stock == 0
-end
+function S.SoldOut(id) return (ns.db.vendor[id] or {}).stock == 0 end
+
+local function vendorBlocked(id) return S.SoldOut(id) or ns.char.refused[id] end
 
 function S.VendorPrice(id)
   local seen = ns.db.vendor[id]
-  if S.SoldOut(id) or ns.char.refused[id] then return end
+  if vendorBlocked(id) then return end
   if seen then return seen.price, seen.stock end
   return Auctionator.API.v1.GetVendorPriceByItemID(CALLER, id)
 end
@@ -140,8 +139,8 @@ end
 
 -- When its cooldown ends, nil when it is ready.
 function S.ReadyAt(id)
-  local left = S.Cooldown(id)
-  return left > 0 and time() + left or nil
+  local left, running = S.Cooldown(id)
+  return left > 0 and time() + left or nil, running
 end
 
 -- Names of what the game says is not met now, or all. Tools are carried, like Flint and Tinder. Else places, like an anvil.
@@ -178,10 +177,10 @@ local function readRecipe(id, prof)
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
-  local _, running = S.Cooldown(id)
+  local ready, running = S.ReadyAt(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
-    ready = S.ReadyAt(id), yield = math.max(1, s.quantityMin or 1), inputs = inputs,
+    ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
     tools = S.Unmet(id, true), places = S.Unmet(id, false, true) }
 end
 
@@ -246,7 +245,7 @@ function S.Opportunities()
     for _, r in ipairs(S.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
   end
   for id, v in pairs(ns.db.vendor) do
-    if v.stock ~= 0 and not ns.char.refused[id] and S.Sellable(id) then
+    if not vendorBlocked(id) and S.Sellable(id) then
       opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
     end
   end
@@ -268,7 +267,7 @@ end
 
 -- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item)
-  if #ns.Vendors(item) > 0 and not S.SoldOut(item) and not ns.char.refused[item] then
+  if #ns.Vendors(item) > 0 and not vendorBlocked(item) then
     -- Vendors ask four times what they pay, until we have seen the real price.
     local seen = S.VendorPrice(item)
     local cost = seen or select(11, C_Item.GetItemInfo(item))
