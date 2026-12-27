@@ -1615,6 +1615,9 @@ do
   show() NextGoldFrame:Hide() eq(NextGoldLogFrame.shown, false, "closes with the main window")
   NextGoldFrame:Show() eq(NextGoldLogFrame.shown, false, "and stays closed") show() eq(NextGoldLogFrame.point, "BOTTOMLEFT", "at the right")
   NextGoldFrame.right = 1900 show() eq(NextGoldLogFrame.point, "BOTTOMRIGHT", "at the left when the screen ends") NextGoldFrame:Hide()
+  NextGoldFrame.right = nil show() NextGoldLogFrame:SetSize(600, 500) NextGoldLogFrame.grip.resized(NextGoldLogFrame) eq(NextGoldLogFrame.points.BOTTOMLEFT, nil, "resized: no longer as high as the main window") eq(NextGoldLogFrame.points.TOPLEFT, true, "still beside it")
+  eq(NextGoldDB.size, nil, "the main window keeps its own size") NextGoldFrame.right = 1500 show() eq(NextGoldLogFrame.point, "TOPRIGHT", "too wide for the right side now")
+  C = G.login(true) eq(NextGoldLogFrame.w, 600, "as wide after a /reload") eq(NextGoldLogFrame.h, 500, "and as high") C = G.start(true)
 
   bought() eq(count("planned"), 1, "the plan") eq(count("bought"), 1, "five stacks, one row") eq(entry("bought").qty, 100, "all of them") eq(entry("bought").copper, -5000, "what they cost")
   arrive(5) C.Run() eq(entry("posted").qty, 100, "posted") eq(entry("posted").unit, 1000, "for this much") G.fire("AUCTION_HOUSE_CLOSED")

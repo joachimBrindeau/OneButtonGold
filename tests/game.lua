@@ -40,7 +40,7 @@ function G.only(name) return function(f) return f == name end end
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 G.Widget = M
-for _, m in ipairs({ "SetResizable", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
+for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
   "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalFontObject", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end

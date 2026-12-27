@@ -82,30 +82,26 @@ function UI.DrawLog()
   log.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 end
 
--- At the right of the main window and as high, or at its left when the screen ends there.
+-- At the right of the main window, or at its left when the screen ends there. As high, until the player gives it a size.
 function UI.PlaceLog()
   if not log:IsShown() then return end
   local fits = (frame:GetRight() or 0) + log:GetWidth() <= UIParent:GetRight()
   local side, other, gap = fits and "LEFT" or "RIGHT", fits and "RIGHT" or "LEFT", fits and 4 or -4
   log:ClearAllPoints()
   log:SetPoint("TOP" .. side, frame, "TOP" .. other, gap, 0)
-  log:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. other, gap, 0)
+  if not ns.db.logSize then log:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. other, gap, 0) end
 end
 
 -- Looks like Blizzard's Transfer Log, in the currency tab.
 function UI.CreateLog(main)
   frame = main
-  log = CreateFrame("Frame", "NextGoldLogFrame", frame, "ButtonFrameTemplate")
+  log = UI.NewWindow("NextGoldLogFrame", "Log", frame, "ButtonFrameTemplate", "logSize")
   UI.log = log
-  log:Hide()
-  log:SetWidth(UI.WIDTH)
-  log:EnableMouse(true)
-  log:SetTitle("Log")
-  ButtonFrameTemplate_HidePortrait(log)
+  log:SetDontSavePosition(true) -- resizing would make the game put it back by itself. Its place is beside the main window
   log.TopTileStreaks:Hide()
   log.Inset:ClearAllPoints()
   log.Inset:SetPoint("TOPLEFT", 11, -28)
-  log.Inset:SetPoint("BOTTOMRIGHT", -6, 10)
+  log.Inset:SetPoint("BOTTOMRIGHT", -6, 22) -- leaves room for the grip
   local background = log:CreateTexture(nil, "BACKGROUND")
   background:SetAtlas("transfer-log-background")
   background:SetAllPoints(log.Inset)

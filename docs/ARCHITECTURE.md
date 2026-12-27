@@ -19,7 +19,7 @@ Three modules are spread over several files, which share one table. To change so
   They share `A.live`, the current lookup, and `A.checkingSince`. A purchase or a post stays `local` to its file.
 - `ns.Core`: `Core.lua` makes the plan and follows scans, `Guide.lua` leads the way on the map, `Steps.lua` decides the next step and
   gives the window its lists.
-- `ns.UI`: `Window.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, and `UI.log`.
+- `ns.UI`: `Window.lua` is the main window, `LogWindow.lua` the log. They share `UI.open`, the open sections, `UI.log`, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`.
@@ -125,6 +125,8 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 - Use Blizzard's frames, fonts, colors, sounds and texts. No own widgets, no copies of what the game already keeps or translates.
 - Agnostic: learn from the game what differs per item, profession, class, realm or language. No lists of items or names, and no
   special case for one of them. An ID is allowed only when the game has no way to ask for it, with a comment that says so.
+- Canonical: one way to do each thing, the game's own when it has one, and every caller uses it. When a second case appears,
+  move the first into a shared helper instead of copying it, and delete the old way in the same change.
 - Smart means one general rule that replaces several cases, and a good default instead of a setting.
 - Least code: extend or delete before adding. `tests/size.lua` limits the lines of code, and `luacheck` their length.
   A feature that does not fit must first make room. Never make room by cutting safety, tests or clarity.

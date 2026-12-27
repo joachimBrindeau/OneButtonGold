@@ -322,22 +322,28 @@ function UI.Text(owner, font, ...)
   return s
 end
 
+-- A hidden window that can be resized. saved: where ns.db keeps its size.
+function UI.NewWindow(name, title, parent, template, saved)
+  local window = CreateFrame("Frame", name, parent, template)
+  window:Hide()
+  local size = ns.db[saved] or { UI.WIDTH, 344 }
+  window:SetSize(math.max(UI.WIDTH, size[1]), size[2])
+  window:SetResizable(true)
+  window:EnableMouse(true)
+  window:SetTitle(title)
+  ButtonFrameTemplate_HidePortrait(window)
+  window.grip = CreateFrame("Button", nil, window, "PanelResizeButtonTemplate")
+  window.grip:SetPoint("BOTTOMRIGHT", -4, 4)
+  window.grip:Init(window, UI.WIDTH, 240) -- the smallest size
+  window.grip:SetOnResizeStoppedCallback(function() ns.db[saved] = { window:GetSize() } UI.PlaceLog() end)
+  return window
+end
+
 local function createWindow()
-  frame = CreateFrame("Frame", "NextGoldFrame", UIParent, "ButtonFrameTemplate,ClickToDragTemplate")
-  frame:Hide()
-  local size = ns.db.size or { UI.WIDTH, 344 }
-  frame:SetSize(math.max(UI.WIDTH, size[1]), size[2])
-  frame:SetResizable(true)
+  frame = UI.NewWindow("NextGoldFrame", "Next Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   frame:SetFrameStrata("HIGH")
   frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:SetTitle("Next Gold")
-  ButtonFrameTemplate_HidePortrait(frame)
   frame.Inset:SetPoint("BOTTOMRIGHT", -6, 63)
-  frame.grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
-  frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
-  frame.grip:Init(frame, UI.WIDTH, 240) -- the smallest size
-  frame.grip:SetOnResizeStoppedCallback(function() ns.db.size = { frame:GetSize() } UI.PlaceLog() end)
   tinsert(UISpecialFrames, "NextGoldFrame") -- Escape closes it
 end
 
