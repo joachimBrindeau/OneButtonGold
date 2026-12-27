@@ -150,6 +150,14 @@ do
   eq(S.planned(), 0, "nor in the next plan") C = G.login() eq(S.planned(), 0, "remembered")
   G.fire("PLAYER_LEVEL_UP") G.goods[1].refused = nil eq(S.planned() > 0, true, "tried again after a level")
   red("Another reason") text() eq(line().left, 0, "refused without a level") eq(logged("changed", "Vendor refused"), true, "says so")
+  C = flip() G.goods[1].forbidden, G.slow = true, true C.Run()
+  G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") -- not necessarily about buying
+  G.add(5, 20) eq(line().toPost, 20, "paid red goods can arrive after an unrelated error")
+  eq(OneButtonGoldCharDB.paid[5], 50, "their cost still counts") eq(G.gold, 999000, "no automatic retry after an error")
+  C = S.two() G.goods[1].forbidden, G.slow = true, true
+  has(text(), "Buy 100 Item2") C.Run() G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.")
+  has(text(), "Buy 100 Item5") C.Run() G.add(2, 20)
+  has(text(), "Buying 0 of 20 Item5") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   C = flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
   C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")

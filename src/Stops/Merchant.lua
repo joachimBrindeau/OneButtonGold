@@ -34,7 +34,7 @@ local function buy(slot, id, want, unit, resale, red)
   local stack = { id = id, qty = want, due = want, at = time(), red = red }
   buying = stack
   ns.Watch(id, function(change)
-    if buying ~= stack then return end
+    if stack.due <= 0 then return end
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
@@ -42,7 +42,6 @@ local function buy(slot, id, want, unit, resale, red)
     ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net
-    if stack.due <= 0 then buying = nil end
     if resale then
       -- By item, not by line: a new plan may have replaced the line meanwhile, or dropped it.
       local line = ns.Line(id)
@@ -54,7 +53,8 @@ local function buy(slot, id, want, unit, resale, red)
       ns.Planner.Bought(line, net, unit)
     end
     net = 0
-    if buying then return end
+    if stack.due > 0 or buying ~= stack then return end
+    buying = nil
     -- One click buys every stack needed here. Ask Step again to recheck the price before each one.
     local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
     if step and step.run then step.run() else going = nil end
