@@ -1,4 +1,4 @@
--- How long the plan takes: cast times from the game, ways from a route planner, and usual times for the rest.
+-- Estimates the time remaining on the plan.
 -- Nothing is timed or saved, so what the player does in between changes nothing.
 local _, ns = ...
 local T = {}
@@ -72,7 +72,7 @@ function T.Left()
     total, place, spot = total + way(spot, to), name, to
   end
   T.busy = false
-  local vendors, buys = {}, false
+  local vendors, buys, posts = {}, false, false
   for _, s in ipairs(ns.Shortages()) do
     T.Add(todo, s.source, s.id)
     if s.source == "ah" then buys = true else vendors[#vendors + 1] = s end
@@ -83,6 +83,10 @@ function T.Left()
       vendors[#vendors + 1] = { id = l.output }
     end
     if l.recipe then total = total + l.left * ns.Sources.CastTime(l.recipe) end
+    if not l.part and (l.left > 0 or ns.ReadyToPost(l)) then
+      T.Add(todo, "post", l.output)
+      posts = true
+    end
   end
   if buys and at.ah then go("Auctioneer") end
   local mail = ns.ToCollect()
@@ -97,12 +101,7 @@ function T.Left()
     if not at.ah then go("Auctioneer") end
     go("Mailbox")
   end
-  for _, l in ipairs(ns.Lines()) do
-    if not l.part and (l.left > 0 or ns.ReadyToPost(l)) then
-      T.Add(todo, "post", l.output)
-      go("Auctioneer")
-    end
-  end
+  if posts then go("Auctioneer") end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
   if T.busy then C_Timer.After(0, ns.Refresh) else last, plan.time = total, plan.time or total end
