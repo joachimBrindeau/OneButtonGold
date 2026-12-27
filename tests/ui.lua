@@ -46,7 +46,7 @@ G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's windo
 -- The line of the plan makes another one.
 local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
-ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c, expect +500c", "no coppers in a sum of gold") ns.char.plan.spend = 300
+ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c   Expect +500c", "no coppers in a sum of gold") ns.char.plan.spend = 1234567 ns.UI.Refresh() eq(gain.text, "Spend 1230000c   Expect +500c", "nor silver in a hundred") ns.char.plan.spend = 300
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = NextGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -100,8 +100,9 @@ C.Phases = function() return { { key = "buy", label = "Worth learning", items = 
 G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "what is left after its cost")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
 -- What was really earned: nothing while unknown, and a loss is never shown as a gain.
-local function total(copper) earned = copper ns.UI.Refresh() return NextGoldFrame.earned.text end
-eq(total(nil), "", "nothing sold yet") eq(total(1200), "Earned: +1200c", "a gain") eq(total(-50), "Earned: <red>-50c</red>", "a loss")
+local function total(copper) earned = copper ns.UI.Refresh() return gain.text end
+local sums = "Spend 300c   Expect +500c" eq(total(1200), sums .. "   Total +1200c", "a gain") eq(total(-50), sums .. "   Total <red>-50c</red>", "a loss") eq(total(nil), sums, "nothing sold yet")
+do local plan = ns.char.plan ns.char.plan = nil eq(total(1200), "Total +1200c", "without a plan") ns.char.plan = plan total(nil) end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
@@ -129,7 +130,7 @@ do
   C.Phases = function() return {} end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
-  ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c, expect +500c", "cost and gain")
+  ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh() eq(NextGoldFrame.gain.text, "Spend 300c   Expect +500c", "cost and gain")
   -- Goods on hold are red, and only among what is to be posted.
   local sold = { id = 1, qty = 4, line = { held = true, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end

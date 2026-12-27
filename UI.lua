@@ -190,7 +190,6 @@ end
 local function signed(copper, money)
   return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
 end
-local function earnedText(copper) return copper and "Earned: " .. signed(copper, ns.Money) or "" end
 
 -- Not part of the window: a secure child, or one anchored to it, would lock the window in combat.
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
@@ -210,12 +209,22 @@ local function offerSpell(step)
   end
 end
 
--- Coppers say nothing in a sum of gold.
-local function rounded(copper) return ns.Money(copper >= 10000 and math.floor(copper / 100 + 0.5) * 100 or copper) end
+-- Coppers say nothing in a sum of gold, nor silver in a hundred.
+local function rounded(copper)
+  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
+  return ns.Money(math.floor(copper / unit + 0.5) * unit)
+end
 
-local function planText(plan)
-  if not plan or plan.spend <= 0 then return "" end
-  return ("Spend %s, expect %s"):format(rounded(plan.spend), signed(plan.profit, rounded))
+-- The money on one line: what the plan costs and should earn, and what our sales have really earned.
+local function moneyText(plan, earned)
+  local parts = {}
+  local function add(label, amount) parts[#parts + 1] = NORMAL_FONT_COLOR:WrapTextInColorCode(label) .. " " .. amount end
+  if plan and plan.spend > 0 then
+    add("Spend", rounded(plan.spend))
+    add("Expect", signed(plan.profit, rounded))
+  end
+  if earned then add("Total", signed(earned, rounded)) end
+  return table.concat(parts, "   ")
 end
 
 -- The main button and the line above it. Cheap, for what changes often. Returns the step.
@@ -243,9 +252,8 @@ function UI.Refresh()
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.gain:SetEnabled(not locked)
-  frame.gain:SetText(locked and "Planning unlocks when all are done." or planText(ns.char.plan))
+  frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan, ns.Mail.Earned()))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
-  frame.earned:SetText(earnedText(ns.Mail.Earned()))
   local showPrices = not locked and not scanning
   frame.age:SetText(showPrices and ageText(ns.Sources.ScanAge()) or "")
   frame.rescan:SetShown(showPrices)
@@ -339,29 +347,32 @@ local function iconButton(texture, run, ...)
 end
 
 local function createFooter()
-  frame.earned = text("GameFontHighlightSmall", "TOPLEFT", 16, -37)
   frame.about = text("GameFontHighlightSmallLeft", "BOTTOMLEFT", 14, 65) -- what the button does or waits for, and why
   frame.about:SetPoint("BOTTOMRIGHT", -14, 65)
   frame.about:SetWordWrap(false)
-  frame.gain = CreateFrame("Button", nil, frame) -- the plan in one line. A click makes another one
-  frame.gain:SetPoint("BOTTOMLEFT", 14, 46)
-  frame.gain:SetPoint("BOTTOMRIGHT", -34, 46)
+  frame.gain = CreateFrame("Button", nil, frame) -- the money. A click makes another plan
+  frame.gain:SetPoint("TOPLEFT", 16, -34)
+  frame.gain:SetPoint("TOPRIGHT", -34, -34)
   frame.gain:SetHeight(16)
   frame.gain:SetNormalFontObject(GameFontHighlightSmall)
   frame.gain:SetHighlightFontObject(GameFontNormalSmall)
   frame.gain:SetText(" ") -- creates its label
-  frame.gain:GetFontString():SetPoint("LEFT")
+  local label = frame.gain:GetFontString()
+  label:SetAllPoints()
+  label:SetJustifyH("LEFT")
+  label:SetWordWrap(false)
   frame.gain:SetScript("OnClick", C.AskPlan)
   explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local budget = ns.char.plan and ns.char.plan.budget
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
-      .. "Crafts that earn little for their time, compared with the rest of the plan, are left out."
+      .. "Crafts that earn little for their time, compared with the rest of the plan, are left out. "
+      .. "Total is what your sales have really earned so far."
   end)
-  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "BOTTOMRIGHT", -14, 46)
+  frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
-  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "TOPRIGHT", -14, -34)
+  frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 46)
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)
   explain(frame.rescan, "Prices of Auctionator's last scan", function()
     return C.CanScan() and "Click to scan again" or "Go to the Auction House to scan again"

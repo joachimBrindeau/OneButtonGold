@@ -108,6 +108,7 @@ local function frames()
   HandleModifiedItemClick = function(link) G.linked = link return true end
   G.shift, G.linked = nil, nil
   SecondsToTime = function(s) return s .. "s" end
+  NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = none, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l) t.lines[#t.lines + 1] = l end }

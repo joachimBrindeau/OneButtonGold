@@ -1131,7 +1131,7 @@ do
   mail({ kind = "cancelled", n = 2 }) eq(NextGoldDB.sales.Item3, nil, "name first: a cancel is not unsold")
   mail({ kind = "expired", n = 3 }) eq(NextGoldDB.sales.Item3.expired, 3, "name first: expired is")
 
-  posted(10, 200, 0.25, 1, true) NextGoldFrame:Show() expired(1) has(NextGoldFrame.earned.text, "-1c") -- whole copper
+  posted(10, 200, 0.25, 1, true) NextGoldFrame:Show() expired(1) has(NextGoldFrame.gain.text, "-1c") -- whole copper
 end
 
 ---------------------------------------------------------------- the real window on the real steps
