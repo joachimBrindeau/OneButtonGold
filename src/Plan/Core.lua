@@ -42,14 +42,20 @@ local function loaded(job, look)
   end
 end
 
--- Goods made earlier but not posted yet: they stay when the plan goes.
+-- Goods made earlier but not posted yet: they stay when the plan goes. Those skipped this time come back with the next one.
 local function unposted()
-  local kept = {}
-  for _, l in ipairs(ns.Lines()) do
-    if l.toPost > 0 then
-      P.Retire(l, l.toPost)
-      kept[#kept + 1] = l
-    end
+  local kept, by = {}, {}
+  local function keep(l)
+    if l.toPost <= 0 then return end
+    P.Retire(l, l.toPost)
+    if by[l.output] then return P.Inherit(by[l.output], l) end
+    kept[#kept + 1], by[l.output] = l, l
+  end
+  for _, l in ipairs(ns.Lines()) do keep(l) end
+  for _, l in ipairs(ns.char.plan and ns.char.plan.skipped or {}) do -- some may be sold by hand since
+    local other = by[l.output]
+    P.Recheck(l, math.max(0, ns.Bags(l.output) + ns.Bank(l.output) - (other and other.toPost or 0)))
+    keep(l)
   end
   return kept
 end
@@ -170,8 +176,13 @@ function C.AskReset()
 end
 
 function C.Skip(line, forever)
-  if forever then ns.db.never[line.key] = true end
-  for i, l in ipairs(ns.Lines()) do if l == line then table.remove(ns.char.plan.lines, i) break end end
+  local plan = ns.char.plan
+  if forever then ns.db.never[line.key] = true
+  elseif line.toPost > 0 then
+    plan.skipped = plan.skipped or {}
+    table.insert(plan.skipped, line)
+  end
+  for i, l in ipairs(ns.Lines()) do if l == line then table.remove(plan.lines, i) break end end
   ns.Auction.Reset()
   ns.Refresh()
 end

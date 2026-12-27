@@ -116,3 +116,19 @@ do
   s, p = total() eq(OneButtonGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
   local before = p G.scan["5"] = 400 C.Fresh() p = select(2, total()) eq(p, before, "once per scan")
 end
+
+do -- goods skipped this time are posted with the next plan, those never wanted are not
+  for _, forever in ipairs({ false, true }) do
+    local core = S.bought() core.Skip(S.line(), forever) eq(#core.Lines(), 0, "off this plan")
+    core.MakePlan() local l = S.find(5)
+    eq(l and l.toPost, not forever and 100 or nil, forever and "never" or "back in the next plan")
+  end
+end
+
+do -- skipped goods come back as many as there still are
+  local core = S.bought() core.Skip(S.line()) G.bag[5] = 30 core.MakePlan() eq(S.find(5).toPost, 30, "the others were sold by hand")
+  core = S.bought() core.Skip(S.line()) G.bag[5] = 0 core.MakePlan() local l = S.find(5) eq(l and l.toPost or 0, 0, "all sold by hand")
+  core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000 }
+  G.inbox = { { kind = "expired", id = 5, n = 20 } } G.fire("MAIL_SHOW") core.Run() G.deliver() G.fire("MAIL_CLOSED")
+  eq(S.find(5).toPost, 20, "others came back by mail") core.MakePlan() eq(S.find(5).toPost, 120, "all of them, counted once")
+end
