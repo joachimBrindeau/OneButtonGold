@@ -103,8 +103,8 @@ do
   local all, each = planned()
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
-  n, gain = planned(0.5) eq(n, 50, "a tenth of what sells in a day") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
-  daily = 200 eq(planned(0.5), 20, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), 1, "one when hardly any sell") daily = 500
+  n, gain = planned(0.5) eq(n, 20, "a part of what sells in two days") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  daily = 200 eq(planned(0.5), 8, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), 1, "one when hardly any sell") daily = 500
   eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
   OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
   TSM_API = nil

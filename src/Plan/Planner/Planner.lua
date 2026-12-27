@@ -3,7 +3,7 @@ local _, ns = ...
 local P = ns.Planner
 
 P.MAX_SHARE = 0.34 -- most of the budget, and of the bags, one product may use
-P.DAYS = 5 -- where the daily sales are known, those of this many days count instead of what is listed
+P.DAYS = 2 -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.TRIPS = 300 -- seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back
 P.PAYBACK = 10 -- plans within which a new recipe must repay its cost
