@@ -14,11 +14,13 @@ function ns.Sources.ReadyAt(id)
   return left > 0 and time() + left or nil, running
 end
 
--- Names of what the game says is not met now, or all. Tools are carried, like Flint and Tinder. Else places, like an anvil.
+-- Names of what the game says is not met now. When saving requirements, also keep met places and tools we can track by name.
 function ns.Sources.Unmet(id, tools, all)
   local out
   for _, r in ipairs(C_TradeSkillUI.GetRecipeRequirements(id) or {}) do
-    if (all or not r.met) and (r.type == Enum.RecipeRequirementType.Totem) == tools then out = out or {} table.insert(out, r.name) end
+    if (r.type == Enum.RecipeRequirementType.Totem) == tools and (not r.met or all and (not tools or ns.Bags(r.name) > 0)) then
+      out = out or {} table.insert(out, r.name)
+    end
   end
   return out
 end
@@ -52,7 +54,7 @@ local function readRecipe(id, prof)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   return { key = ns.RecipeKey(id), stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
-    tools = ns.Sources.Unmet(id, true), places = ns.Sources.Unmet(id, false, true) }
+    tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
 
 local scanning

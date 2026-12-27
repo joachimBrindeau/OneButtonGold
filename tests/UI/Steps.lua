@@ -12,6 +12,10 @@ do
   local cast, asked, craft = OneButtonGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
   has(cast.text, "Craft 10 ") eq(cast.attributes.spell, "Smelting", "opens it first")
+  G.bag[1] = 18 G.fire("BAG_UPDATE_DELAYED")
+  eq(cast.text, "Craft 9 Item3", "the visible button shows the new count without changing profession")
+  G.bag[1] = 20 G.fire("BAG_UPDATE_DELAYED")
+  eq(cast.text, "Craft 10 Item3", "the original count comes back with the materials")
   local goodbyes = 0 C_PlayerInteractionManager = { ClearInteraction = function() goodbyes = goodbyes + 1 end }
   cast.scripts.PreClick(cast, "LeftButton", true) eq(goodbyes, 0, "not on the press") cast.scripts.PreClick(cast, "LeftButton", false) eq(goodbyes, 1, "ends the talk with a vendor first")
   G.ns.at.ah = true cast.scripts.PreClick(cast, "LeftButton", false) eq(goodbyes, 1, "but keeps the Auction House open") G.ns.at.ah = nil

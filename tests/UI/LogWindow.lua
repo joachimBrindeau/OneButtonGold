@@ -77,6 +77,16 @@ do
   G.fire("COMMODITY_PURCHASE_FAILED") eq(entry("failed").qty, 10, "failed")
 end
 
+-- The day changes even when nothing else in the log does.
+do
+  G.start(true) G.clock = os.time({ year = 2026, month = 12, day = 25, hour = 23, min = 59 })
+  G.ns.Log("crafted", { id = 5, qty = 1 })
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  eq(OneButtonGoldLogFrame.list.rows[1].text, "Today", "before midnight")
+  G.clock = G.clock + 120 G.fire("PLAYER_MONEY")
+  eq(OneButtonGoldLogFrame.list.rows[1].text, "Yesterday", "an open log refreshed after midnight relabels the day")
+end
+
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold", "no plan")

@@ -40,3 +40,17 @@ do
   QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 3, 5 } } } end }
   eq(G.ns.Nearest("Auctioneer").name, "Npc 5", "of our side, though farther") eq(G.ns.Nearest(2).name, "Npc 3", "the nearest vendor")
 end
+
+-- Questie publishes the faction tables only after its boot coroutine finishes.
+do
+  G.start()
+  local town = { factionSpecificTownsfolk = {} }
+  QuestieLoader = { ImportModule = function() return town end }
+  GetLibQuestieDB = function() return {
+    Object = { name = function() return "Mailbox" end, spawns = function() return { [10] = { { 30, 40 } } } end },
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+  } end
+  eq(G.ns.Nearest("Mailbox"), nil, "no Questie mailbox during boot")
+  town.factionSpecificTownsfolk = { Horde = { Mailbox = { 5 } } }
+  eq((G.ns.Nearest("Mailbox") or {}).map, 11, "Questie mailbox appears after boot")
+end

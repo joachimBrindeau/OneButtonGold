@@ -48,6 +48,11 @@ function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
 end
 
+function G.releaseRow(list, row)
+  if list.view.reset then list.view.reset(row, row.data) end -- before the frame factory releases it
+  row:Hide()
+end
+
 -- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
 function G.invest(copper, enter)
   local d = assert(G.popup, "no popup")
@@ -83,11 +88,11 @@ return function()
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
-  GetBindingKey = function() return G.key end
+  GetBindingKey = function() return G.key, G.secondKey end
   ADDONS, G.options = "AddOns", nil
   Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id, part) G.options = { id, part } end }
   GetBindingText = function(k) return "<" .. k .. ">" end
-  G.key, G.sounds, G.flashes, SOUNDKIT = "F", 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
+  G.key, G.secondKey, G.sounds, G.flashes, SOUNDKIT = "F", nil, 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
   PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
   FlashClientIcon = function() G.flashes = G.flashes + 1 end
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
@@ -108,8 +113,9 @@ return function()
   GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
-  ScrollUtil = { InitScrollBoxListWithScrollBar = none }
-  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end } end
+  ScrollUtil = { InitScrollBoxListWithScrollBar = function(list, _, view) list.view = view end }
+  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end,
+    SetElementResetter = function(view, f) view.reset = f end } end
   ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
   IsModifiedClick = function() return G.shift end
   HandleModifiedItemClick = function(link) G.linked = link return true end

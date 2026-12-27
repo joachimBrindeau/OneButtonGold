@@ -68,14 +68,29 @@ step = { phase = "craft", text = "Open Tailoring", spell = "Tailoring" } ns.UI.R
 eq(cast.shown, true, "spell button offered") eq(cast.attributes.spell, "Tailoring", "casts the profession")
 eq(cast.attributes.type, "spell", "as a spell") eq(cast.text, "Open Tailoring", "says what it does")
 eq(G.keys.F, "OneButtonGoldCastButton", "the next-step key casts too")
+G.secondKey = "G" on.UPDATE_BINDINGS()
+eq(G.keys.G, "OneButtonGoldCastButton", "adding a second key casts too without changing the first key")
+G.secondKey = "H" on.UPDATE_BINDINGS()
+eq(G.keys.G, nil, "the former second key is given back") eq(G.keys.H, "OneButtonGoldCastButton", "its replacement casts")
+G.secondKey = nil on.UPDATE_BINDINGS() eq(G.keys.H, nil, "removing the second key gives it back")
+eq(G.keys.F, "OneButtonGoldCastButton", "secondary key edits keep the primary override")
 eq(cast.over, OneButtonGoldFrame.go, "lies on the main button, so it follows every move and scale")
 cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
 eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
 eq(cast.shown, true, "still offered after docking") eq(cast.over, OneButtonGoldFrame.go, "still on the main button")
 on.PLAYER_REGEN_DISABLED() on.UPDATE_BINDINGS() eq(cast.shown, false, "hidden when a fight starts, also when giving the key back tells of new bindings") eq(G.keys.F, nil, "key given back")
 eq(cast.over, nil, "lets go of the window, or the fight would lock it")
-G.combat = true ns.UI.Refresh() OneButtonGold_Toggle() OneButtonGold_Toggle() eq(cast.shown, false, "left alone in combat")
+for _, b in ipairs({ cast, OneButtonGoldRowButton }) do
+  for _, name in ipairs({ "SetText", "SetAllPoints", "ClearAllPoints", "SetShown", "Show", "Hide", "SetHitRectInsets" }) do
+    local method = b[name]
+    b[name] = function(self, ...) assert(not G.combat, name .. " touched a secure control in combat") return method(self, ...) end
+  end
+end
+G.combat = true G.secondKey = "G" on.UPDATE_BINDINGS() OneButtonGold_Toggle() OneButtonGold_Toggle() eq(cast.shown, false, "left alone in combat")
 G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
+eq(G.keys.F, "OneButtonGoldCastButton", "the primary key is restored after combat")
+eq(G.keys.G, "OneButtonGoldCastButton", "the second key set in combat is applied after combat")
+G.secondKey = nil on.UPDATE_BINDINGS()
 OneButtonGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
 OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 -- Buy items: how far along each one is, and why a product was chosen.
@@ -95,6 +110,10 @@ G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), n
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
 over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
 ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release changes nothing")
+G.releaseRow(OneButtonGoldFrame.list, over.row)
+eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
+eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
+hover()
 over.row.data = { id = 2, item = { spell = "Tailoring" } } ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false

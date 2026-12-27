@@ -12,6 +12,29 @@ G.slot.required = false G.learn() eq(known(), 1, "or not")
 G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
+-- Totem requirements remain in Blizzard's list when met. The tool can leave the bags while the profession is closed.
+do
+  G.start() G.bag[9], G.needs = 1, { { "Item9", 1 } }
+  G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  eq(S.planned(), 1, "can plan while carrying the tool")
+  G.bag[9] = nil
+  eq(S.planned(), 0, "no materials planned after removing the required tool")
+  G.bag[9] = 1
+  eq(S.planned(), 1, "can plan again when the tool is back")
+end
+do
+  C = G.start() G.bag[10], G.bag[1], G.bag[2], G.needs = 1, 200, 100, { { "Item9", 1 } }
+  local requirements = C_TradeSkillUI.GetRecipeRequirements
+  C_TradeSkillUI.GetRecipeRequirements = function(id)
+    local all = requirements(id)
+    if all[1] and G.bag[10] then all[1].met = true end
+    return all
+  end
+  G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  eq(S.planned(), 1, "a different tool that meets the requirement still allows planning")
+  C.MakePlan()
+  eq(G.ns.Craft.Craftable(line()) > 0, true, "the alternative tool still allows crafting")
+end
 -- A recipe on cooldown is not planned until it is ready again, so that no materials are bought for it.
 do
   C = G.start() G.cooldown = 600 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetLimit(80000)
