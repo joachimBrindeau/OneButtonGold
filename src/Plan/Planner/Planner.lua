@@ -160,7 +160,8 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
-  local waits = income < paid -- paused: these goods could not be posted at what they cost
+  -- Paused: these goods could not be posted at what they cost. What we still buy may get dearer, as in AuctionChecks.lua.
+  local waits = income < paid + spend * (P.SLIPPAGE - 1)
   if env.unused and spend == 0 and (waits or income <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = waits and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
@@ -174,6 +175,7 @@ local function try(c, n, stock, gold, env)
     cost, safe = take(c.units, n, unlimited(), {})
     if income <= safe * P.SLIPPAGE then return end
   end
+  cost = math.max(cost, paid)
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
   local seconds = crafting(c.o, n, env)
   for _, p in ipairs(parts) do seconds = seconds + crafting(p.u.recipe, p.runs, env) end
