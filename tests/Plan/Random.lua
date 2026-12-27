@@ -56,7 +56,9 @@ local function ends(sold)
   local o, i = running()
   if not o then return end
   table.remove(G.owned, i)
-  if sold then pay(o, o.total * o[2]) else table.insert(G.inbox, { kind = "expired", id = o[1], n = o[2] }) end
+  if sold then return pay(o, o.total * o[2]) end
+  table.insert(G.inbox, { kind = "expired", id = o[1], n = o[2] })
+  if G.ns.at.ah then G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", o.auction) end -- told only while we are there
 end
 -- It sells, and the Auction House shows that until the money is mailed. The price is then for all of them.
 local function sells()
@@ -141,6 +143,7 @@ local function miscounted(id)
   end
   local listed, posted = char().listed[id] or 0, char().posted["Item" .. id]
   if (char().returning[id] or 0) ~= mailed("cancelled", id) then return "cancelled goods in the mail" end
+  if (char().expired[id] or 0) > mailed("expired", id) then return "expired goods in the mail" end -- fewer: not told yet
   -- What ended since we looked is only known once its mail is taken.
   if listed < onSale or listed > onSale + mailed("expired", id) + sold then return "goods on sale" end
   local unsold, known = onSale + mailed("expired", id) + mailed("cancelled", id), posted and posted.qty or 0
@@ -167,7 +170,7 @@ end
 local function broken()
   local ns, ready, inBags, seen = G.ns, false, false, {}
   if G.gold < 0 then return "spent more than we have" end
-  for _, where in ipairs({ "mail", "listed", "returning" }) do
+  for _, where in ipairs({ "mail", "listed", "returning", "expired" }) do
     for _, n in pairs(char()[where]) do if n <= 0 then return "a count of nothing: " .. where end end
   end
   for _, l in ipairs(ns.Lines()) do
