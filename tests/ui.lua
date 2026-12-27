@@ -5,7 +5,6 @@ local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
-local earned
 local lines = {}
 local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
@@ -17,7 +16,7 @@ local C = { Planning = function() return false end, AskPlan = function() asked =
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
-local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, Mail = { Earned = function() return earned end }, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, db = { size = { 400, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end }
 G.ns = ns G.load(ns, G.only("UI.lua"))
 ns.UI.Refresh() -- before login: must be harmless
@@ -99,10 +98,8 @@ local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "ven
 C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
 G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "what is left after its cost")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
--- What was really earned: nothing while unknown, and a loss is never shown as a gain.
-local function total(copper) earned = copper ns.UI.Refresh() return gain.text end
-local sums = "Spend 300c   Expect +500c" eq(total(1200), sums .. "   Earned +1200c", "a gain") eq(total(-50), sums .. "   Earned <red>-50c</red>", "a loss") eq(total(nil), sums, "nothing sold yet")
-do local plan = ns.char.plan ns.char.plan = nil eq(total(1200), "Earned +1200c", "without a plan") ns.char.plan = plan total(nil) end
+-- The line of the plan is about the plan only: what was earned is in the log.
+do local plan = ns.char.plan ns.UI.Refresh() eq(gain.text, "Spend 300c   Expect +500c", "the plan") ns.char.plan = nil ns.UI.Refresh() eq(gain.text, "", "no plan") ns.char.plan = plan ns.UI.Refresh() end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }

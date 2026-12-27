@@ -65,7 +65,11 @@ end
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
-local function earn(copper) ns.char.earned = (ns.char.earned or 0) + copper end
+-- Adds to Earned, and to what the log shows of this product under All time. profit: nil when unknown.
+local function tally(id, sold, unsold, profit)
+  if profit then ns.char.earned = (ns.char.earned or 0) + profit end
+  if id then ns.Total(ns.char.totals, id, sold, unsold, profit) end
+end
 
 function M.Posted(id, qty, unitCost)
   local name = ns.Name(id)
@@ -91,7 +95,7 @@ local function sold(m)
       -- The money includes the deposit we paid when posting.
       local part = n / m.count
       local profit = (m.cash - m.deposit) * part - cost
-      earn(profit)
+      tally(id, n, 0, profit)
       ns.Log("sold", { id = id, name = m.item, qty = n, copper = m.cash * part, profit = profit })
     end
   elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too
@@ -102,7 +106,7 @@ local function cameBack(m, count)
   local n, deposit = settle(m.item, count), ns.db.deposit[m.id]
   if n > 0 then
     local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
-    if lost then earn(lost) end
+    tally(m.id, 0, m.kind == "expired" and n or 0, lost)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand

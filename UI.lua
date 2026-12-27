@@ -6,7 +6,7 @@ ns.UI = UI
 
 local frame, current
 local log -- the log window, attached to the main one
-local open = { changes = true } -- only an automatically opened row closes when its step ends
+local open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
@@ -19,6 +19,12 @@ local WIDTH = 380 -- the smallest: the money line fits
 local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could not buy", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
   skipped = "Left out recipes that need" }
+
+-- Coppers say nothing in a sum of gold, nor silver in a hundred.
+local function rounded(copper)
+  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
+  return ns.Money(math.floor(copper / unit + 0.5) * unit)
+end
 
 local function signed(copper, money)
   return copper < 0 and RED_FONT_COLOR:WrapTextInColorCode("-" .. money(-copper)) or "+" .. money(copper)
@@ -70,6 +76,13 @@ local function tooltip(row)
     if e.unit then addValue("Price of one", ns.Money(e.unit)) end
     if e.profit then addValue("Profit", signed(e.profit, ns.Money)) end
   end
+  local t = item.total
+  if t then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    addValue("Sold", t.sold)
+    addValue("Came back unsold", t.unsold)
+    if t.sold > 0 then addValue("Profit for each sold", signed(t.profit / t.sold, rounded)) end
+  end
   if item.never then GameTooltip_AddInstructionLine(GameTooltip, "Click to allow it in your next plan") end
   if item.shop then GameTooltip_AddInstructionLine(GameTooltip, "Click to show all materials in Auctionator") end
   GameTooltip:Show()
@@ -81,6 +94,7 @@ local function clicked(row, button)
   if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
   if d.phase then
     open[d.phase] = not open[d.phase]
+    log.drawn = nil -- it may be a section of the log
     UI.Refresh()
   elseif item and button == "LeftButton" then
     if item.shop then ns.Auction.Shop()
@@ -142,11 +156,11 @@ local function fill(row, d)
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
   row:SetText((d.lead or "") .. (icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.id and not d.lead and 20 or 4, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or (d.id or d.lead) and 20 or 4, 0)
   row.note:SetText(d.note or "")
-  row.bar:SetShown(d.phase ~= nil or d.day ~= nil)
+  row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
-  row:EnableMouse(not d.done and not d.day) -- nothing to open
+  row:EnableMouse(not d.done) -- nothing to open
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
@@ -220,22 +234,11 @@ local function offerSpell(step)
   end
 end
 
--- Coppers say nothing in a sum of gold, nor silver in a hundred.
-local function rounded(copper)
-  local unit = copper >= 1000000 and 10000 or copper >= 10000 and 100 or 1
-  return ns.Money(math.floor(copper / unit + 0.5) * unit)
-end
-
--- The money on one line: what the plan costs and should earn, and what our sales have really earned.
-local function moneyText(plan, earned)
-  local parts = {}
-  local function add(label, amount) parts[#parts + 1] = NORMAL_FONT_COLOR:WrapTextInColorCode(label) .. " " .. amount end
-  if plan and plan.spend > 0 then
-    add("Spend", rounded(plan.spend))
-    add("Expect", signed(plan.profit, rounded))
-  end
-  if earned then add("Earned", signed(earned, rounded)) end
-  return table.concat(parts, "   ")
+-- The money on one line: what the plan costs and should earn. What was really earned is in the log.
+local function moneyText(plan)
+  if not plan or plan.spend <= 0 then return "" end
+  local function label(name) return NORMAL_FONT_COLOR:WrapTextInColorCode(name) .. " " end
+  return label("Spend") .. rounded(plan.spend) .. "   " .. label("Expect") .. signed(plan.profit, rounded)
 end
 
 -- What an entry of the log says at the right: money, or why.
@@ -255,23 +258,52 @@ local function dayName(at)
   return FormatShortDate(d.day, d.month)
 end
 
--- Newest first, under one header for each day with what that day earned.
+-- The first section of the log, closed until clicked: what was really earned, the money still in goods, and each product
+-- we sold or tried to, the best first.
+local function totalRows()
+  local earned, tied, products = ns.Mail.Earned(), 0, {}
+  for _, p in pairs(ns.char.posted) do tied = tied + p.cost end
+  local before = earned or 0 -- earned before products were counted
+  for id, t in pairs(ns.char.totals) do
+    before = before - t.profit
+    products[#products + 1] = { id = id, item = { total = t }, note = signed(t.profit, rounded),
+      lead = t.sold + t.unsold > 0 and ("Sold %d of %d "):format(t.sold, t.sold + t.unsold) or "Cancelled ", text = ns.Name(id) }
+  end
+  if not earned and tied == 0 and #products == 0 then return {} end
+  local rows = { { phase = "logTotal", text = "All time", active = true, note = earned and "Earned " .. signed(earned, rounded) } }
+  if not open.logTotal then return rows end
+  if tied > 0 then rows[#rows + 1] = { lead = "", text = "Cost of goods in auctions or mail", note = rounded(tied) } end
+  table.sort(products, function(a, b)
+    local x, y = a.item.total.profit, b.item.total.profit
+    if x ~= y then return x > y end
+    return a.id < b.id
+  end)
+  for _, p in ipairs(products) do rows[#rows + 1] = p end
+  if math.abs(before) > 1 then rows[#rows + 1] = { lead = "", text = "Earlier sales", note = signed(before, rounded) } end
+  return rows
+end
+
+-- Under All time, newest first: one section for each day, open until clicked, with what that day earned.
 local function logRows()
-  local rows, day, earned = {}, nil, nil
+  local rows, day, earned = totalRows(), nil, nil
   for i = #ns.char.log, 1, -1 do
     local e = ns.char.log[i]
-    if not day or day.day ~= ns.Day(e.at) then
-      day, earned = { day = ns.Day(e.at), text = dayName(e.at), active = true }, nil
+    local key = "log" .. ns.Day(e.at)
+    if not day or day.phase ~= key then
+      day, earned = { phase = key, text = dayName(e.at), active = true }, nil
+      if open[key] == nil then open[key] = true end
       rows[#rows + 1] = day
     end
     if e.profit then
       earned = (earned or 0) + e.profit
       day.note = "Earned " .. signed(earned, rounded)
     end
-    local t = date("*t", e.at)
-    rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e),
-      lead = ("|cff999999%s|r  %s %s"):format(GameTime_GetFormattedTime(t.hour, t.min, true), HAPPENED[e.kind], e.qty and ("%d "):format(e.qty) or ""),
-      text = e.kind == "planned" and rounded(-e.copper) or e.id and ns.Name(e.id) or e.name }
+    if open[key] then
+      local t = date("*t", e.at)
+      rows[#rows + 1] = { id = e.id, item = { logged = e }, note = outcome(e),
+        lead = ("|cff999999%s|r  %s %s"):format(GameTime_GetFormattedTime(t.hour, t.min, true), HAPPENED[e.kind], e.qty and ("%d "):format(e.qty) or ""),
+        text = e.kind == "planned" and rounded(-e.copper) or e.id and ns.Name(e.id) or e.name }
+    end
   end
   return rows
 end
@@ -309,7 +341,7 @@ function UI.Refresh()
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
   if hover.row and not (hover.row:IsShown() and under and under.spell == hover:GetAttribute("spell")) then leaveRow() end
   frame.gain:SetEnabled(not locked)
-  frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan, ns.Mail.Earned()))
+  frame.gain:SetText(locked and "Planning unlocks when all are done." or moneyText(ns.char.plan))
   frame.reset:SetShown(not locked and #ns.Lines() > 0)
   local showPrices = not locked and not scanning
   frame.age:SetText(showPrices and ageText(ns.Sources.ScanAge()) or "")
@@ -427,8 +459,7 @@ local function createFooter()
     local budget = ns.char.plan and ns.char.plan.budget
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
-      .. "Crafts that earn little for their time, compared with the rest of the plan, are left out. "
-      .. "Earned is what your sales have really brought in so far, after costs."
+      .. "Crafts that earn little for their time, compared with the rest of the plan, are left out."
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)
@@ -436,7 +467,7 @@ local function createFooter()
   frame.log:SetNormalAtlas("transfer-log-button-up") -- as Blizzard's own Transfer Log
   frame.log:SetPushedAtlas("transfer-log-button-down")
   frame.log:SetHighlightAtlas("transfer-log-button-up", "ADD")
-  explain(frame.log, "Log", function() return "Click to see what was bought, made, posted and sold" end)
+  explain(frame.log, "Log", function() return "Click to see what you earned, and what was bought, made, posted and sold" end)
   -- As wide as the text and the icon, so that both show the tooltip. It works while disabled too.
   frame.rescan = iconButton("Interface\\Buttons\\UI-RefreshButton", C.Scan, "BOTTOMRIGHT", -14, 46)
   frame.rescan:SetHitRectInsets(-130, 0, 0, 0)

@@ -121,6 +121,22 @@ function ns.Log(kind, e)
   e.kind, e.at = kind, now
   log[#log + 1] = e
 end
+-- All time, by product: how many sold, how many came back unsold, and the real profit.
+function ns.Total(totals, id, sold, unsold, profit)
+  local t = totals[id] or { sold = 0, unsold = 0, profit = 0 }
+  totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0) }
+end
+-- Saved before there were totals: start with what the log still knows.
+local function totalsOfLog()
+  local totals = {}
+  for _, e in ipairs(ns.char.log) do
+    local sold, unsold = e.kind == "sold", e.kind == "expired"
+    if e.id and e.qty and (sold or unsold or e.kind == "cancelled") then
+      ns.Total(totals, e.id, sold and e.qty or 0, unsold and e.qty or 0, e.profit)
+    end
+  end
+  return totals
+end
 local function trimLog()
   local kept, oldest = {}, time() - LOG_DAYS * 24 * 3600
   for _, e in ipairs(ns.char.log) do if e.at >= oldest then kept[#kept + 1] = e end end
@@ -188,6 +204,7 @@ ns.On("PLAYER_LOGIN", function()
   end
   for id, level in pairs(char.refused) do if level == true then char.refused[id] = nil end end -- older versions never tried
   ns.db, ns.char = db, char
+  char.totals = char.totals or totalsOfLog()
   trimLog()
   if ns.UI then ns.UI.Create() end
 end)

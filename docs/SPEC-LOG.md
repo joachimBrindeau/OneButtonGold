@@ -69,6 +69,9 @@ per thing that really happened, newest first: the time, what happened, and the m
 - **Purchases** are logged when confirmed. One that fails gets its own row. By hand too, without an amount when unknown.
 - **Window:** a child of the main one, at its right and as high, or at its left when the screen ends there. It moves and
   closes with it, and always starts closed. A row shows the item tooltip and can be linked in chat, nothing more.
+- **Sections:** each day opens and closes like the steps of the main window, and starts open. Above them All time, closed at
+  first, has Earned (no longer in the main window), the cost of goods in auctions or mail, and for each product how many sold
+  and the real profit, best first. These totals are kept for good.
 - **How long:** 14 days per character, trimmed at login, no clear button.
 - **Look:** the art of Blizzard's Transfer Log: its button, its background and its centered message when empty. Day names,
   short dates and the 12 or 24 hour clock come from the game.
