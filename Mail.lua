@@ -100,6 +100,15 @@ local function applyMail(m)
   if l then l.toPost, l.held = l.toPost + m.count, nil end
 end
 
+-- The mail of a purchase can take a moment.
+local function justBought() return time() - (ns.char.boughtAt or 0) < 90 end
+-- No other purchase is on its way: only what the inbox had when we last saw all of it still waits.
+local function onlyInbox()
+  local inbox, awaited = ns.char.inbox, ns.char.mail
+  if inbox == false then return end
+  for id in pairs(awaited) do awaited[id] = inbox and inbox[id] end
+end
+
 -- Purchases in the inbox: what leaves it is collected, by us, by hand or by another addon.
 local seen = {} -- how many of each item the inbox had when we last looked
 local function track()
@@ -115,11 +124,19 @@ local function track()
   for id, n in pairs(seen) do ns.Await(id, math.min(0, (now[id] or 0) - n)) end
   for id, n in pairs(now) do awaited[id] = math.max(awaited[id] or 0, n) end
   seen = now
-  -- With the whole inbox in view and nothing bought just now, no other purchase is on its way.
   local shown, total = GetInboxNumItems()
-  if unread or total and total > shown or time() - (ns.char.boughtAt or 0) < 90 then return end
-  for id in pairs(awaited) do awaited[id] = now[id] end
+  ns.char.inbox = not (unread or total and total > shown) and now -- false: we did not see all of it
+  if not justBought() then onlyInbox() end
 end
+
+-- Away from the mailbox: without the mail icon of the minimap, nothing came since we last looked inside.
+local loaded = time() -- the game may not know about new mail right after login
+function M.Forget()
+  if ns.at.mail or HasNewMail() or justBought() or time() - loaded < ns.ANSWER then return end
+  onlyInbox()
+end
+ns.On("UPDATE_PENDING_MAIL", ns.Refresh)
+ns.On("PLAYER_LOGIN", function() C_Timer.After(ns.ANSWER, ns.Refresh) end)
 
 local function stop() collecting = nil ns.Refresh() end
 

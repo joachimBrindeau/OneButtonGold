@@ -78,6 +78,7 @@ Built and tested in simulation only.
 | 135 | Gear and other goods sold one by one are looked up sorted by buyout, as Blizzard and Auctionator do | Sorted by unit price, which they do not have. The game's log shows no answer for ten seconds, then the next item answered at once. That the sorting was the cause is likely, not proven | done, please check |
 | 136 | With full bags you are no longer sent to the Auction House to buy. When what is needed fits only in part, goods to post go first, before the vendor, the bank or buying | Buying at the Auction House ignored bag space and came before posting | done, please check |
 | 137 | Purchases count as collected as soon as they leave the mailbox, whoever takes them: Next Gold, you, "Open All" or another addon | It sent you back to a mailbox you had emptied. By hand was noticed only 90 seconds after the last purchase, and only with no other purchase in the mailbox | done, please check |
+| 138 | Without the mail icon on the minimap, only purchases last seen inside the mailbox still count as waiting | It sent you to an empty mailbox for purchases collected earlier, until you opened it once more | done, please check |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

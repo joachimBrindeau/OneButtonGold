@@ -240,6 +240,17 @@ do -- collected by hand right after buying, one mail after the other
   NextGoldCharDB.mail[1], G.clock = 30, G.clock + 90 eq(update(), nil, "forgotten although another purchase waits") eq(NextGoldCharDB.mail[4], 7, "that one stays")
 end
 
+do -- no mail icon: no trip to an empty mailbox
+  local function waits(n, what) text() eq(NextGoldCharDB.mail[1], n, what) end
+  purchase() G.fire("AUCTION_HOUSE_CLOSED") G.icon = false waits(200, "just bought")
+  G.clock = G.clock + 90 G.icon = nil waits(200, "the icon shows") G.icon = false waits(nil, "nothing there")
+  NextGoldCharDB.mail[1] = 200 C = G.login() waits(200, "not right after login") G.clock = G.clock + 10 waits(nil, "a little later")
+  for _, hidden in ipairs({ 0, 1 }) do -- seen but left in the mailbox, or not all in view
+    purchase() G.fire("AUCTION_HOUSE_CLOSED") G.slots, G.hidden = 0, hidden G.clock = G.clock + 90
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false waits(200, "still in the mailbox")
+  end
+end
+
 C = G.start() -- only auction mail is taken, and never one that asks for gold
 G.inbox = { { kind = "letter", id = 4, n = 1 }, { kind = "buyer", id = 4, n = 1, cod = 500 } }
 G.fire("MAIL_SHOW") has(text(), "Make a plan")

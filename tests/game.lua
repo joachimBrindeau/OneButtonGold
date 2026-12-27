@@ -201,7 +201,7 @@ local function world()
   G.throttled, G.loading, G.locked, G.available = false, false, {}, nil -- available: most units one post may take
   G.cached = { commodity = 0, item = 0 } -- posts waiting for Blizzard's own confirmation
   G.asks = false -- true: Blizzard asks to confirm a post
-  G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
+  G.icon = nil G.inbox, G.hidden, G.looted = {}, 0, nil -- hidden: mails the server holds back until there is room
   G.bind, G.age, G.days, G.sells = 0, 0, 6, 25 -- of every item. bind = nil: not loaded yet. sells: what vendors pay
   G.slow = false -- true: vendor goods arrive later, by G.add
   G.market = { [1] = { { 100, 5000 } }, [3] = { { 1000, 50 } } } -- item -> { price, quantity }, cheapest first
@@ -379,6 +379,7 @@ end
 -- invoice: the count on the invoice, when some attachments were already taken. nocount: the invoice has none. bid: paid for all of them. deposit: comes back with a sale
 local function mailbox()
   AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
+  HasNewMail = function() return G.icon ~= false end -- the mail icon of the minimap
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)
     local m = G.inbox[i]
