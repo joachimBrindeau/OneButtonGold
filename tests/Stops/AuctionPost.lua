@@ -48,11 +48,15 @@ C = bought() -- a second click while the first post is on its way
 ask()
 has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
 G.clock = G.clock + 10 has(text(), "Checking Item5") -- no answer: offered again
-for _, event in ipairs({ "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_POST_ERROR" }) do
-  bought() ask() has(text(), "Posting ") G.fire(event) has(text(), "Checking Item5") -- refused: offered again at once
-  G.add(5, -1) -- a refused post never removed stock, but the player still can
-  eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
-end
+bought() ask() has(text(), "Posting ") G.fire("AUCTION_HOUSE_POST_ERROR") has(text(), "Checking Item5") -- refused: offered again at once
+G.add(5, -1) -- a refused post never removed stock, but the player still can
+eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
+
+bought() ask() G.fire("AUCTION_HOUSE_SHOW_ERROR", 24) -- FavoritesMaxed, not a post refusal
+G.add(5, -100)
+eq(OneButtonGoldCharDB.listed[5], 100, "an unrelated auction error does not lose a successful post")
+eq(OneButtonGoldCharDB.posted.Item5.qty, 100, "the posted cost is tracked too")
+eq(line().toPost, 0, "nothing left to post")
 
 for _, cheap in ipairs({ { 40, 1 }, { 40, 30, 30 } }) do -- one cheap unit, then our own cheap ones
   bought()
