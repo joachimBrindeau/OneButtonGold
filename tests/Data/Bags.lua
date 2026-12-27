@@ -19,6 +19,9 @@ do
   eq(text(), "Go to the Auction House to post", "room for 5 of 60: posting makes room first")
   G.slots = 4 has(text(), "Collect your cancelled goods", "room for all of them")
   G.slots, S.line().toPost = 0, 0 has(text(), "Collect your cancelled goods", "nothing to post: a mail may still fit")
+  S.bought() G.stack, G.slots = 20, 2 OneButtonGoldCharDB.returning = { [6] = 20, [7] = 20 }
+  eq(text(), "Go to the Auction House to post", "each of them fits, but not both")
+  G.slots = 3 has(text(), "Collect your cancelled goods", "both fit")
 end
 
 do

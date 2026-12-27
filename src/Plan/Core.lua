@@ -124,7 +124,7 @@ local function make(job)
   end
   local paid = ns.char.paid
   for id in pairs(paid) do
-    if env.have(id) + ns.Bank(id) + (ns.char.mail[id] or 0) == 0 then paid[id] = nil end
+    if ns.Owned(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) == 0 then paid[id] = nil end
   end
   for _, l in ipairs(plan.lines) do P.Paid(l, paid[l.output] or 0) end
   plan.at, plan.budget = time(), budget

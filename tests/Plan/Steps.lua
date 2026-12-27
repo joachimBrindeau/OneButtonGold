@@ -15,6 +15,9 @@ G.bag[1], OneButtonGoldCharDB.mail[1] = 20, 80
 local item = phase("ah")[1]
 eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
 G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
+S.bought() G.bag[5], G.bank[5] = 0, 100 has(text(), "Get 100 Item5 from your bank") -- goods to post that the player put there
+G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Get 100 Item5 from your bank") G.fire("AUCTION_HOUSE_CLOSED")
+G.bag[5], G.bank[5] = 100, 0 eq(text(), "Go to the Auction House to post")
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
 do

@@ -91,7 +91,11 @@ function M.Returned(m, count)
     tally(m.id, 0, m.kind == "expired" and n or 0, lost)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
-  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) -- a cancel says nothing about demand
+  else
+    local waiting = (ns.char.returning[m.id] or 0) - count -- in the bags now: no longer counted in the mail
+    ns.char.returning[m.id] = waiting > 0 and waiting or nil
+  end
   local l = ns.Line(m.id)
   if l then return ns.Planner.Returned(l, count) end
   if n == 0 then return end
