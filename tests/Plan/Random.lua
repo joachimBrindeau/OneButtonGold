@@ -1,7 +1,7 @@
 -- Plays whole rounds at random, and compares what we count with what the market really has.
 -- A failure names its run and what was done.
 local G, S = ...
-local RUNS, STEPS = 100, 100
+local RUNS, STEPS = 150, 100
 
 local state -- our own random numbers, so that a run is the same on every machine
 local function random(n) state = (state * 16807) % 2147483647 return state % n + 1 end
@@ -11,6 +11,17 @@ local function char() return OneButtonGoldCharDB end
 
 local lastAuction, unanswered -- unanswered: cancels the game still has to confirm
 local paid, sales -- the money of all sales mailed in this run, and how many
+local late -- vendor goods still on their way to the bags: { id, quantity } each
+-- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
+local function openVendor()
+  local buy = BuyMerchantItem
+  BuyMerchantItem = function(i, n)
+    buy(i, n)
+    if G.slow then table.insert(late, { G.goods[i].id, n }) end
+  end
+end
+-- Each stack that arrives can start the next one.
+local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1))) end end
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
@@ -68,7 +79,7 @@ local function sells()
   G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION")
 end
 local function payout()
-  answerCancels()
+  deliverGoods() answerCancels()
   for i = #G.owned, 1, -1 do if G.owned[i].sold then pay(G.owned[i], G.owned[i].total) table.remove(G.owned, i) end end
   G.clock = G.clock + 3600
 end
@@ -80,6 +91,7 @@ local function leave()
   G.looted = nil -- no mail is taken once the mailbox is closed
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+  deliverGoods() -- they are faster than the way to the next place
 end
 local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() end
 local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() end
@@ -90,10 +102,19 @@ local function toBank(id) G.bag[id], G.bank[id] = 0, (G.bank[id] or 0) + (G.bag[
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
 
+-- The server refuses the purchase we wait for.
+local function refuse()
+  local m = G.inbox[#G.inbox]
+  if not (G.ns.at.ah and S.text():find("^Buying ") and m and m.kind == "buyer") then return end
+  table.remove(G.inbox)
+  G.fire("COMMODITY_PURCHASE_FAILED")
+end
+local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
+
 -- Does what the button says.
 local PLACES = { { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
-  { "^Buying ", function() G.fire("COMMODITY_PURCHASE_SUCCEEDED") end }, { "^Cancelling ", answerCancels } }
+  { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels } }
 local function follow()
   local step = G.ns.Core.NextStep()
   if step.run then return click() end
@@ -106,16 +127,18 @@ end
 local ACTS = {
   { 60, "follow", follow }, { 6, "click", click }, { 6, "lookup", answerLookup },
   { 3, "Auction House", auctionHouse }, { 3, "mailbox", mailbox }, { 3, "vendor", vendor }, { 3, "profession", profession }, { 1, "leave", leave },
-  { 3, "wait", function() wait(1) end }, { 1, "long wait", function() answerCancels() wait(11) end }, { 2, "answer cancels", answerCancels },
+  { 3, "wait", function() wait(1) end }, { 1, "long wait", function() deliverGoods() answerCancels() wait(11) end }, { 2, "answer cancels", answerCancels },
   { 4, "sold", function() ends(true) end }, { 4, "expired", function() ends() end }, { 5, "sale shows", sells }, { 3, "payout", payout },
   { 1, "undercut", function()
     local o = running()
     if o then G.market[o[1]] = { { math.max(60, o.total - random(50)), 50 } } G.scan[tostring(o[1])] = G.market[o[1]][1][1] end
   end },
   { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
-  { 1, "to the bank", function() toBank(random(5)) end }, { 1, "from the bank", fromBank },
+  { 1, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end },
+  { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
+  { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
   { 8, "bags", function() G.slots = random(7) - 1 end },
-  { 1, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
+  { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 4, "reload", function() -- changes nothing
     leave()
@@ -193,9 +216,9 @@ end
 
 local posts, purchases, cancels, early = 0, 0, 0, 0
 for run = 1, RUNS do
-  state, lastAuction, unanswered, paid, sales, G.withdrawn = run, 100, {}, 0, 0, nil
+  state, lastAuction, unanswered, paid, sales, late, G.withdrawn = run, 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
-  leave() openMarket() G.stack, G.slots = 20, 60 G.scanner(false)
+  leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   local done = {}
