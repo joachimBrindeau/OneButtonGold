@@ -24,3 +24,5 @@ function ns.Changed(id, why)
   table.insert(plan.changes, { id = id, qty = 0, why = why })
   ns.Log("changed", { id = id, why = why })
 end
+-- Takes what is left of a line off the plan, and says why.
+function ns.Drop(line, why) ns.Planner.Cut(line, 0) ns.Changed(line.output, why) end

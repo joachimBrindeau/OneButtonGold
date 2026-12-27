@@ -73,13 +73,15 @@ local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
     local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, l.inputs[1].unit * ns.Planner.SLIPPAGE)
     if why then
-      ns.Planner.Cut(l, 0)
-      ns.Changed(l.output, why)
+      ns.Drop(l, why)
     end
   end
   for _, s in ipairs(ns.Shortages()) do
-    local why = s.source == "vendor" and not s.tool and obstacle(s.id, s.limit)
+    local why = s.source == "vendor" and obstacle(s.id, s.limit)
     if why then
+      for _, l in ipairs(s.tool and ns.Lines() or {}) do -- no craft without its tool
+        for _, t in ipairs(l.recipe and ns.Sources.MissingTools(l.recipe) or {}) do if t.id == s.id then ns.Planner.Cut(l, 0) end end
+      end
       ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id))
       ns.Changed(s.id, why)
     end

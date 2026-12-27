@@ -68,8 +68,7 @@ local function checkStep()
       if not ready then
         ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
       elseif not price or P.Net(price) < l.unitCost * P.SLIPPAGE then
-        P.Cut(l, 0)
-        ns.Changed(l.output, "Sells too low")
+        ns.Drop(l, "Sells too low")
         ns.Sources.live[l.output], failed = { price = price or cheapest }, true
       else
         P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too

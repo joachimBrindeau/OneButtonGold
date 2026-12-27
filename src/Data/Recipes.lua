@@ -82,7 +82,7 @@ end
 local told = {}
 local function hasTools(recipe)
   for _, tool in ipairs(ns.Sources.MissingTools(recipe)) do
-    if not tool.id then
+    if not tool.id or ns.Sources.VendorBlocked(tool.id) then
       if not ns.Sources.loading and not told[tool.name] then
         told[tool.name] = true
         ns.Log("skipped", { name = tool.name, why = "No vendor known" })

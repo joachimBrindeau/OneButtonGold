@@ -87,6 +87,7 @@ A module may read another module's table only inside functions, never while load
   `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `MailAccounts.lua` adds to it whenever it adds to Earned.
   `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
+- `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold.

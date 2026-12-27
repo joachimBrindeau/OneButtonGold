@@ -22,7 +22,11 @@ do
   G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
   G.fire("MERCHANT_SHOW") eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
   eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
-  start(true) G.goods = { { id = 9, price = 900000, stock = -1 }, { id = 2, price = 50, stock = -1 } } G.bag[1], G.bag[2] = 200, 100 G.fire("MERCHANT_SHOW") eq(C.NextStep().run, nil, "not for more than the plan earns") eq(G.bag[9] or 0, 0, "nor by itself")
+  start(true) G.goods = { { id = 9, price = 900000, stock = -1 }, { id = 2, price = 50, stock = -1 } } G.bag[1], G.bag[2] = 200, 100 G.fire("MERCHANT_SHOW") has(text(), "Make a plan") eq(G.bag[9] or 0, 0, "not for more than the plan earns") eq(line().left, 0, "nor is its craft kept")
+  for name, goods in pairs({ ["not listed"] = {}, ["sold out"] = { { id = 9, price = 18, stock = 0 } } }) do
+    start(true) goods[#goods + 1] = { id = 2, price = 50, stock = -1 } G.goods = goods G.fire("MERCHANT_SHOW") has(text(), "Make a plan") eq(line().left, 0, name .. ": no craft without its tool")
+    eq(phase("changes")[1].why, "Sold out", name .. ": says why") G.fire("MERCHANT_CLOSED") has(text(), "Make a plan") eq(S.planned(), 0, name .. ": nor in the next plan")
+  end
   start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() for _ = 1, 3 do G.second() G.retry() end eq(#C.Lines(), 1, "planned once we have it")
   start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again
   start(true, { { "Anvil", 0 } }) G.bag[1], G.bag[2] = 200, 100 OneButtonGoldFrame:Show() eq(crafting(), "Missing: Anvil", "a place is named") has(C.NextStep().about, "100 Item3")
