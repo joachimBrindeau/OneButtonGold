@@ -481,6 +481,13 @@ local function createFooter()
   frame.go:SetScript("OnClick", C.Run)
   cast = secureButton("NextGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   cast:SetAttribute("type", "spell")
+  -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
+  -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
+  cast:SetScript("PostClick", function(_, _, down)
+    if down or not ns.Sources.OpenProfession() then return end
+    if C.NextStep().phase == "craft" then C.Run() end
+    ns.Opened("craft", ProfessionsFrame)
+  end)
   explain(frame.go, "Next step", keyHint)
   explain(cast, "Next step", keyHint)
 end

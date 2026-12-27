@@ -289,8 +289,8 @@ function C.PinLesson(learn)
 end
 
 -- The window lets the player cast the spell: addon code may not open a profession.
-local function openProfession(prof)
-  return { phase = "craft", text = "Open " .. prof, spell = ns.Sources.OpeningSpell(prof) }
+local function openProfession(prof, text, about)
+  return { phase = "craft", text = text or "Open " .. prof, about = about, spell = ns.Sources.OpeningSpell(prof) }
 end
 
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
@@ -331,7 +331,9 @@ local function directions()
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
       local n, cramped = ns.Craft.Craftable(line)
-      if n > 0 then return openProfession(line.prof) end
+      if n > 0 then -- the same click starts the craft
+        return openProfession(line.prof, ("Craft %d %s"):format(n * line.yield, ns.Name(line.output)), "Opens " .. line.prof)
+      end
       if cramped then noRoom(line.output, line.yield) end
     end
   end

@@ -633,7 +633,7 @@ has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to
 G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
 G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
 G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow
-G.bank[1] = 0 has(text(), "Open ") G.bank[1] = 30
+G.bank[1] = 0 has(text(), "Craft ") G.bank[1] = 30
 G.bag[1], NextGoldCharDB.mail[1] = 20, 80
 local item = phase("ah")[1]
 eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
@@ -726,7 +726,7 @@ do
   G.clock = G.clock + 10 opens("Mining") eq(G.search, nil, "forgotten after ten seconds") closes()
   NextGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
   eq(text(), "Open Tailoring", "before the plan we have") NextGoldCharDB.read.Tailoring = true
-  step = C.NextStep() eq(step.text, "Open Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") NextGoldCharDB.read.Tailoring = nil
+  step = C.NextStep() has(step.text, "Craft ") eq(step.about, "Opens Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") NextGoldCharDB.read.Tailoring = nil
 
   -- No new plan before every profession is read. The old one stays.
   local old = NextGoldCharDB.plan
@@ -734,7 +734,7 @@ do
   eq(NextGoldCharDB.plan, old, "no new plan yet")
   step = C.NextStep() eq(step.text, "Open Tailoring", "before the old plan") eq(step.spell, "Tailoring", "one click opens it")
   G.learn("Tailoring") eq(text(), "Open Cooking", "then the next one") C.MakePlan() eq(NextGoldCharDB.plan, old, "still not")
-  G.learn("Cooking") eq(text(), "Open Mining", "all read: on with the old plan") C.MakePlan() eq(NextGoldCharDB.plan ~= old, true, "and a new one can be made")
+  G.learn("Cooking") eq(C.NextStep().about, "Opens Mining", "all read: on with the old plan") C.MakePlan() eq(NextGoldCharDB.plan ~= old, true, "and a new one can be made")
   C = G.start() G.professions = { "Mining" } G.learn("Smelting") eq(text(), "Make a plan", "a window named after its spell locks nobody out")
 end
 
@@ -826,12 +826,12 @@ do
   local n = goods.left
   eq(#C.Lines(), 2, "one part, one product") eq(goods.unitCost, 230, "two at 90 and one at 50") eq(part.left, 2 * n, "just enough") eq(NextGoldCharDB.plan.spend, n * 230, "what it costs")
   eq(#phase("ah"), 1, "one material") eq(phase("ah")[1].id, 6, "the ore: Item1 is made, not bought") eq(#phase("vendor"), 1, "and one") eq(phase("vendor")[1].id, 2, "from the vendor")
-  G.add(6, 2 * n) G.add(2, n) eq(text(), "Open Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
+  G.add(6, 2 * n) G.add(2, n) eq(C.NextStep().about, "Opens Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
   C_TradeSkillUI.CraftRecipe(80, 10) text() eq(part.left, 2 * n - 10, "ten made")
-  close() C = G.login() part, goods = get("r80", true), get("r77") eq(text(), "Open Mining", "goes on after a reload")
+  close() C = G.login() part, goods = get("r80", true), get("r77") eq(C.NextStep().about, "Opens Mining", "goes on after a reload")
   open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n - 10), "with the rest") C.Run()
   eq(part.toPost, 0, "a part is never posted") eq(G.bag[1], 2 * n, "all made") text() eq(part.left, 0, "none left to make")
-  close() eq(text(), "Open Leatherworking", "then the product") open("Leatherworking") C.Run() text()
+  close() eq(C.NextStep().about, "Opens Leatherworking", "then the product") open("Leatherworking") C.Run() text()
   eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") close() eq(text(), "Go to the Auction House to post", "done")
 
   world() part = get("r80", true) local runs = part.runs G.add(6, runs) open("Mining") C_TradeSkillUI.CraftRecipe(80, 1)
@@ -1167,6 +1167,19 @@ do
 end
 
 ---------------------------------------------------------------- the real window on the real steps
+-- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
+do
+  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan()
+  G.bag, G.professions = { [1] = 20, [2] = 10 }, { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
+  local cast, asked, craft = NextGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
+  C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
+  has(cast.text, "Craft 10 ") eq(cast.attributes.spell, "Smelting", "opens it first")
+  cast.scripts.PostClick(cast, "LeftButton", false) eq(#asked, 0, "not when the profession did not open")
+  G.profession = "Mining"
+  cast.scripts.PostClick(cast, "LeftButton", true) eq(#asked, 0, "not on the press")
+  cast.scripts.PostClick(cast, "LeftButton", false) eq(#asked, 1, "one craft order") eq(asked[1], 10, "for the whole batch") eq(cast.shown, false, "no spell left to cast")
+  C_TradeSkillUI.CraftRecipe, G.profession = craft, nil
+end
 G.restored = true C = G.start(true) NextGoldFrame:Show() eq(NextGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
 C = G.start(true) G.professions = { "Mining" } NextGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(NextGoldCastButton.shown, true, "offers the spell") eq(NextGoldCastButton.attributes.spell, "Smelting", "the right one")
@@ -1296,7 +1309,7 @@ do
   local l = C.Lines()[1] NextGoldCharDB.mail[1] = 200
   G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
-  NextGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Open ")
+  NextGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Craft ")
 end
 do
   C = G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
@@ -1615,7 +1628,7 @@ do
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
   G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
   G.fire("MERCHANT_SHOW") has(text(), "Buy 1 Item9, 18c") C.Run() eq(G.bag[9], 1, "bought once") G.fire("MERCHANT_CLOSED")
-  has(text(), "Open Leatherworking") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
+  eq(C.NextStep().about, "Opens Leatherworking", "then the craft") has(crafting(), "Craft 100 Item3") eq(phase("vendor"), nil, "nothing more to buy")
   start(true) G.fire("MERCHANT_SHOW") G.goods = { { id = 9, price = 900000, stock = -1 } } G.fire("MERCHANT_UPDATE") eq(C.NextStep().run, nil, "not for more than the plan earns")
   start(false) eq(#C.Lines(), 0, "no vendor: not planned") eq(logged("skipped", "Item9"), true, "says why") G.bag[9] = 1 C.MakePlan() eq(#C.Lines(), 1, "planned once we have it")
   start(true) G.bag[1], G.bag[2], G.bag[9] = 200, 100, 1 crafting() G.bag[9] = nil G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() has(text(), "Buy 1 Item9") -- sold again

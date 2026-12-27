@@ -86,6 +86,7 @@ that the first batch is based on. Without a sale rate all goods should sell, unt
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 A step that opens a profession has `spell`, which `UI.lua` offers on a secure button. So has each craft in `Phases()`, offered on its row.
+A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
 While a crafting profession was never opened, `NextStep()` only opens those, with the list of them in `professions`. `UI.lua` then shows that list instead of the plan and disables planning. `MakePlan()` does nothing.
