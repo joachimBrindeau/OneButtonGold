@@ -13,6 +13,20 @@ do
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end
 
+-- Cancelled goods wait in the mail while the bags are nearly full of goods to post.
+do
+  S.bought() G.stack, G.slots, G.bag[5], S.line().toPost = 20, 0, 95, 95 OneButtonGoldCharDB.returning = { [5] = 60 }
+  eq(text(), "Go to the Auction House to post", "room for 5 of 60: posting makes room first")
+  G.slots = 4 has(text(), "Collect your cancelled goods", "room for all of them")
+  G.slots, S.line().toPost = 0, 0 has(text(), "Collect your cancelled goods", "nothing to post: a mail may still fit")
+  S.bought() G.stack, G.slots = 20, 2 OneButtonGoldCharDB.returning = { [6] = 20, [7] = 20 }
+  eq(text(), "Go to the Auction House to post", "each of them fits, but not both")
+  G.slots = 3 has(text(), "Collect your cancelled goods", "both fit")
+  S.two() G.fire("MERCHANT_CLOSED") G.stack, G.slots, G.bag[5], G.bank[1], G.bank[2] = 20, 2, 20, 20, 20
+  S.find(5).left, S.find(5).toPost, S.find(3).left = 0, 20, 10
+  eq(text(), "Go to the Auction House to post", "the same for the bank") G.slots = 3 has(text(), "from your bank", "both materials fit")
+end
+
 do
   C = G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   eq(G.bag[5], 4, "takes what fits") eq(#G.inbox, 1, "leaves what does not") eq(text(), "Free 2 bag slots", "and says so")

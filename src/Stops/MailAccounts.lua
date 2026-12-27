@@ -19,12 +19,15 @@ function M.Posted(id, qty, unitCost, gain)
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
+-- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold.
 local function settle(name, qty)
   local p = ns.char.posted[name]
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
+  local listed = p.id and ns.char.listed[p.id]
+  if listed then ns.char.listed[p.id] = n < p.qty and math.min(listed, p.qty - n) or nil end
   return n, cost, p.id
 end
 
@@ -91,7 +94,11 @@ function M.Returned(m, count)
     tally(m.id, 0, m.kind == "expired" and n or 0, lost)
     ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
   end
-  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
+  if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) -- a cancel says nothing about demand
+  else
+    local waiting = (ns.char.returning[m.id] or 0) - count -- in the bags now: no longer counted in the mail
+    ns.char.returning[m.id] = waiting > 0 and waiting or nil
+  end
   local l = ns.Line(m.id)
   if l then return ns.Planner.Returned(l, count) end
   if n == 0 then return end

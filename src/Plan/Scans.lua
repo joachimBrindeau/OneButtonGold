@@ -69,9 +69,9 @@ function C.ArrivalStep()
   if arriving() and ns.char.plan and ns.char.plan.at then return ns.Step("plan", "Making your plan...") end
 end
 
--- At the Auction House, once per visit: post what can be posted here, then scan and plan.
+-- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan.
 function C.Arrive()
-  if not arriving() or C.Scanning() or ns.Auction.PostStep() then return end
+  if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
   C.arrived = "planning"
   freshen()
   if ns.char.plan and ns.char.plan.at then C.MakePlan() else C.Fresh() end

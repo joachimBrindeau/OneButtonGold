@@ -22,6 +22,10 @@ do
 
   sales({ sold = 80, expired = 0 }) OneButtonGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
   OneButtonGoldCharDB.listed[5] = 160 eq(left(), nil, "enough on sale")
+  for _, where in ipairs({ "bag", "bank", "mail" }) do
+    sales({ sold = 80, expired = 0 }) if where == "mail" then OneButtonGoldCharDB.mail[5] = 60 else G[where][5] = 60 end
+    eq(left(), 100, "goods we have, wherever they are: " .. where)
+  end
   C = flip() C.SetLimit(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
 
   for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do

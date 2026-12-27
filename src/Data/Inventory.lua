@@ -35,6 +35,15 @@ function ns.Room(id, making)
 end
 -- How many slots the player must free before this many fit.
 function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
+-- True when all of these fit in the bags together. list: { id, qty } each.
+function ns.FitAll(list)
+  local used = 1 -- the slot that stays empty
+  for _, g in ipairs(list) do
+    used = used + math.max(0, math.ceil((g.qty - started(g.id)) / stackSize(g.id)))
+    if used > math.max(1, slots(g.id)) then return false end
+  end
+  return true
+end
 -- The most of one product to have: the same share of the bags as of the gold.
 function ns.Most(id)
   return math.max(1, math.floor(slots(id, true) * ns.Planner.MAX_SHARE)) * stackSize(id)
@@ -58,7 +67,15 @@ end
 -- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
 local function mailed(id) return ns.char.mail[id] or 0 end
 local function beforeBank(id) return ns.Free(id) + mailed(id) end
-function ns.Incoming(id) return beforeBank(id) + ns.Bank(id) end
+-- Goods to post that the player put in the bank, and what else is there: only that is material.
+local function bankedGoods(id)
+  local line = ns.Line(id)
+  return line and math.max(0, math.min(line.toPost - ns.Bags(id), ns.Bank(id))) or 0
+end
+local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id) end
+function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
+-- All we have of an item, goods to post too. Not what is on sale, nor cancelled goods in the mail.
+function ns.Owned(id) return ns.Bags(id) + mailed(id) + ns.Bank(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
   ns.Planner.Parts(ns.Lines(), ns.Incoming)
@@ -86,8 +103,21 @@ local function toFetch(have, stock)
   return out
 end
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
-function ns.ToCollect() return toFetch(ns.Free, mailed) end
-function ns.ToWithdraw() return toFetch(beforeBank, ns.Bank) end
+-- Then cancelled goods (back). Not at the mailbox: what is still counted there has not come yet.
+function ns.ToCollect()
+  local out = toFetch(ns.Free, mailed)
+  for id, qty in pairs(not ns.at.mail and ns.char.returning or {}) do out[#out + 1] = { id = id, qty = qty, back = true } end
+  return out
+end
+-- Materials in the bank, and goods to post that the player put there.
+function ns.ToWithdraw()
+  local out = toFetch(beforeBank, bankedMaterials)
+  for _, l in ipairs(ns.Lines()) do
+    local qty = ns.ReadyToPost(l) and bankedGoods(l.output) or 0
+    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, source = "post" } end
+  end
+  return out
+end
 
 -- Purchases on their way by mail: add when paid, subtract when collected or failed.
 function ns.Await(id, qty)
@@ -104,7 +134,7 @@ function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, uni
 function ns.AtWork()
   local total = 0
   for id, unit in pairs(ns.char.paid) do
-    total = total + unit * (ns.Bags(id) + ns.Bank(id) + mailed(id) + (ns.char.returning[id] or 0))
+    total = total + unit * (ns.Owned(id) + (ns.char.returning[id] or 0))
   end
   for id, qty in pairs(ns.char.listed) do
     local name = ns.Name(id)
@@ -121,7 +151,7 @@ function ns.LeftOver(lines)
   local unused = ns.char.plan and ns.char.plan.unused or {}
   for id in pairs(ns.char.paid) do
     local line = ns.Line(id)
-    local qty = ns.Bags(id) + ns.Bank(id) + mailed(id) - (line and line.toPost or 0) - (need[id] and need[id].qty or 0)
+    local qty = ns.Owned(id) - (line and line.toPost or 0) - (need[id] and need[id].qty or 0)
     if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
   end
   table.sort(out, function(a, b) return a.id < b.id end)

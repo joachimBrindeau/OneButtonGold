@@ -11,10 +11,11 @@ local function openProfession(prof, text, about, near)
   return step
 end
 
--- inBags: only when some of it can be posted without the bank.
+-- Goods in the bank are fetched first. Those found nowhere were sold by hand: the Auction House tells.
+-- inBags: only when some of it is in the bags, so that posting makes room.
 local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
-    if ns.ReadyToPost(line) and (not inBags or ns.Bags(line.output) > 0) then
+    if ns.ReadyToPost(line) and (ns.Bags(line.output) > 0 or not inBags and ns.Bank(line.output) == 0) then
       return auction("post", "post")
     end
   end
@@ -40,16 +41,19 @@ local function directions()
     if fit > 0 then return fit end
     noRoom(id, qty)
   end
-  for _, m in ipairs(ns.ToCollect()) do
-    if not atMailbox and fits(m.id, m.qty) then return C.Go("collect", "Collect your purchases at a mailbox", ns.Nearest("Mailbox")) end
+  -- The first of these that fits. What does not all fit waits until the goods in the bags are posted.
+  local function fetch(list, go)
+    for _, g in ipairs(list) do
+      local n = fits(g.id, g.qty)
+      if n then return not ns.FitAll(list) and post(true) or go(g, n) end
+    end
   end
-  for id, qty in pairs(not ns.at.mail and ns.char.returning or {}) do
-    if not atMailbox and fits(id, qty) then return C.Go("collect", "Collect your cancelled goods at a mailbox", ns.Nearest("Mailbox")) end
-  end
-  for _, s in ipairs(ns.ToWithdraw()) do
-    local n = fits(s.id, s.qty)
-    if n then return n < s.qty and post(true) or C.Go(s.source, ("Get %s from your bank"):format(ns.Goods(n, s.id)), ns.Nearest("Banker")) end
-  end
+  local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "cancelled goods" or "purchases"), ns.Nearest("Mailbox"))
+  end) or fetch(ns.ToWithdraw(), function(g, n)
+    return C.Go(g.source, ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
+  end)
+  if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
       local n, cramped = ns.Craft.Craftable(line)

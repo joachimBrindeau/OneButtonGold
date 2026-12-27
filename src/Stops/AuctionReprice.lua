@@ -54,6 +54,8 @@ ns.On("AUCTION_CANCELED", function()
   if not cancelling then return end
   local back = ns.char.returning
   back[cancelling.id] = (back[cancelling.id] or 0) + cancelling.qty
+  local listed = (ns.char.listed[cancelling.id] or 0) - cancelling.qty -- now, or they count twice until our auctions are read again
+  ns.char.listed[cancelling.id] = listed > 0 and listed or nil
   cancelling = nil
   ns.Refresh()
 end)

@@ -2,18 +2,22 @@
 local _, ns = ...
 local A = ns.Auction
 
-local recount -- our running auctions must be counted again: "ask" for them, then "read" the answer
+local recount -- our running auctions must be counted again: "ask" for them, wait once "asked", then "read" the answer
+local since = 0 -- when we asked
 function A.Recount() recount = "ask" end
+-- False while the count may be old. An answer that takes too long blocks nothing.
+function A.Counted() return not recount or recount ~= "ask" and time() - since >= ns.ANSWER end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
 -- A notification: such as a sale.
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", A.Recount)
-ns.On("OWNED_AUCTIONS_UPDATED", function() recount = recount or "read" end)
+ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   if recount == "ask" and C_AuctionHouse.IsThrottledMessageSystemReady() then
-    recount = nil
+    recount, since = "asked", time()
     C_AuctionHouse.QueryOwnedAuctions({})
-  elseif recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
+  end
+  if recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
     recount = nil
     local listed, sold, owned = {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do

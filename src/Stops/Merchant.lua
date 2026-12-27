@@ -62,6 +62,9 @@ local function buy(slot, id, want, unit, resale, red)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
 
+-- The most to pay for one of the goods a line resells.
+local function resaleLimit(line) return line.inputs[1].unit * ns.Planner.SLIPPAGE end
+
 -- Why we cannot buy it here for this much. Nil when we can.
 local function obstacle(id, limit)
   local level, seen = ns.char.refused[id], ns.db.vendor[id]
@@ -72,7 +75,7 @@ end
 -- What we cannot buy here leaves the plan, or the next step would lead here for ever.
 local function dropBlocked()
   for _, l in ipairs(ns.Lines()) do
-    local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, l.inputs[1].unit * ns.Planner.SLIPPAGE)
+    local why = l.kind == "vendor" and l.left > 0 and obstacle(l.output, resaleLimit(l))
     if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do
@@ -99,7 +102,7 @@ function M.Step()
     local s, line = short[id], ns.Line(id)
     local resale = line and line.kind == "vendor" and line.left > 0 and line or nil
     if not resale and not s then return end
-    local limit = resale and resale.inputs[1].unit * ns.Planner.SLIPPAGE or s.limit
+    local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(GetMoney() / unit))
     local want = unit <= limit and math.min(needed, ns.Room(id)) or 0
     if want <= 0 then return end
