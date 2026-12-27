@@ -223,7 +223,7 @@ local function moneyText(plan, earned)
     add("Spend", rounded(plan.spend))
     add("Expect", signed(plan.profit, rounded))
   end
-  if earned then add("Total", signed(earned, rounded)) end
+  if earned then add("Earned", signed(earned, rounded)) end
   return table.concat(parts, "   ")
 end
 
@@ -367,7 +367,7 @@ local function createFooter()
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
       .. "It spends less when more goods would be hard to sell. Your own sales raise that limit. "
       .. "Crafts that earn little for their time, compared with the rest of the plan, are left out. "
-      .. "Total is what your sales have really earned so far."
+      .. "Earned is what your sales have really brought in so far, after costs."
   end)
   frame.reset = iconButton("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent", C.Reset, "TOPRIGHT", -14, -34)
   explain(frame.reset, "Reset the plan", function() return "Click to drop it. Goods ready to post stay" end)

@@ -101,8 +101,8 @@ G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+800c", "
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
 -- What was really earned: nothing while unknown, and a loss is never shown as a gain.
 local function total(copper) earned = copper ns.UI.Refresh() return gain.text end
-local sums = "Spend 300c   Expect +500c" eq(total(1200), sums .. "   Total +1200c", "a gain") eq(total(-50), sums .. "   Total <red>-50c</red>", "a loss") eq(total(nil), sums, "nothing sold yet")
-do local plan = ns.char.plan ns.char.plan = nil eq(total(1200), "Total +1200c", "without a plan") ns.char.plan = plan total(nil) end
+local sums = "Spend 300c   Expect +500c" eq(total(1200), sums .. "   Earned +1200c", "a gain") eq(total(-50), sums .. "   Earned <red>-50c</red>", "a loss") eq(total(nil), sums, "nothing sold yet")
+do local plan = ns.char.plan ns.char.plan = nil eq(total(1200), "Earned +1200c", "without a plan") ns.char.plan = plan total(nil) end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking", professions = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
