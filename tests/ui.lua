@@ -40,7 +40,7 @@ G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when ther
 G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
 
 -- The line of the plan makes another one.
-local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "what should sell again")
+local gain = NextGoldFrame.gain gain.scripts.OnClick(gain) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "another amount") G.has(table.concat(GameTooltip.lines), "hard to sell")
 ns.char.plan.budget = 1000 gain.scripts.OnEnter(gain) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
 ns.char.plan.spend = 40087 ns.UI.Refresh() eq(gain.text, "Spend 40100c, expect +500c", "no coppers in a sum of gold") ns.char.plan.spend = 300
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.

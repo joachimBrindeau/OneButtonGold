@@ -12,6 +12,7 @@ Status: **done** (built and tested in simulation, not yet confirmed in the real 
 - **Installed:** recipes worth learning (77) use only the game, QuestieDB and Auctionator. Open each profession once more if the window asks for it.
 - **Fixed, please check:** the minus sign of an open step did not show. It is now drawn at its own size, as Blizzard does.
 - **Installed, new:** one main button (102 to 104) and missing tools (105, 106). Open each profession once, so that its tools are read.
+- **Installed, new:** a plan uses more of the amount you invest (120).
 - **Installed, new:** clearer price checks for buying and selling (114 to 117), and a red circle to drop the plan (118).
 - **Installed, new:** the window says when it is loading, plans appear sooner (112), and its tooltip tells why it can use less than your amount (113, 119).
 - **Installed, new:** the main button shows how far Auctionator's scan is, and waits for it (110).
@@ -56,6 +57,7 @@ Built and tested in simulation only.
 | 117 | A check starts as soon as the game accepts the next request, and an empty answer is asked once more | Looking again once a second, and trusting an empty answer | done |
 | 118 | A red barred circle drops the plan. Goods ready to post stay, and prices already paid are remembered | Only replacing it | done, one click |
 | 119 | The plan line is short: "Spend 4g 1s, expect +3g". The amount you invest is in its tooltip | All in one line | done, changes 113 |
+| 120 | Gold that would stay unused buys more of each product: from 2% of what is listed, step by step up to 5%, only while less than 90% of your amount is used and only when it gains more | Always 2% | done, changes 113. Replay with 10g, his recipes and his running auctions: 9.99g spent and +8.59g expected, instead of 6.01g and +4.67g. More goods to sell, so more can stay unsold. At 20g and above it stops at 12.44g |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

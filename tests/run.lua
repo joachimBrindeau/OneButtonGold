@@ -8,7 +8,8 @@ local eq, has = G.eq, G.has
 G.new()
 local P = G.load({}, G.only("Planner.lua")).Planner
 assert(P.MIN_RETURN > P.SLIPPAGE - 1, "buying at the price limit must still profit")
-eq(P.Target(5000, 0, 0), 100, "2% of listings")
+eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 200, "or more, up to 200") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
+local most = P.MAX_LISTED P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
 eq(P.Target(63, 0, 0), 1, "thin market starts at one")
 eq(P.Target(63, 10, 0), 20, "own sales raise the target")
 eq(P.Target(5000, 0, 5), 50, "expired goods lower it")
@@ -33,7 +34,7 @@ local function make(count, o)
   local opps, prices = {}, { [2] = o.material }
   for i = 1, count do
     opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
-    prices[100 + i] = sale(o.now or 900)
+    prices[100 + i] = sale(o.now or 900, o.listed)
   end
   return P.Plan(opps, { skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
     have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
@@ -47,6 +48,10 @@ eq(#make(13, {}).lines, 12, "at most 12 products") eq(#make(2, { same = true }).
 eq(#make(1, { budget = 100, now = 200 }).lines, 0, "trifles are skipped")
 eq(#make(1, { budget = 400, now = 200 }).lines, 0, "a profit under one silver too") eq(#make(1, { budget = 400, now = 250 }).lines, 1, "but not above")
 eq(runs(make(1, { have = 40 })), 60, "goods we already have count")
+P.MAX_LISTED = most -- gold that would stay unused buys more of each product, up to 5% of what is listed
+eq(runs(make(1, { listed = 1000 })), 50, "5% when there is gold left") eq(runs(make(1, { listed = 1000, have = 40 })), 10, "less what we already have")
+eq(runs(make(4, { listed = 1000, budget = 8800 })), 80, "2% when that uses nine tenths of the gold") eq(runs(make(4, { listed = 1000, budget = 10000 })), 100, "more when it does not")
+P.MAX_LISTED = P.LISTED
 eq(make(1, { free = 100 }).spend, 0, "own materials cost nothing") eq(make(2, { free = 100 }).spend, 10000, "but are used once")
 for count = 1, 2 do eq(runs(make(count, { noVendor = true, material = sale(100, 100) })), 25, "a quarter of the listed materials") end
 local cheap, free = make(1, { material = sale(80) }).lines[1].inputs[1], make(1, { material = sale(0) }).lines[1].inputs[1]
@@ -287,6 +292,7 @@ assert(planned > 100 and parts > 50, ("too few chains tried: %d plans, %d parts"
 end
 
 ---------------------------------------------------------------- real data
+P.MAX_LISTED = most
 local dir = arg[1]
 if dir then
   local prices, vendor, recipes, known = {}, {}, {}, {}

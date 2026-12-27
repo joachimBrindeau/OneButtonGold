@@ -98,7 +98,7 @@ local function advise(plan, opps, env, try)
   if ns.Sources.loading and try < TRIES then
     return C_Timer.After(RETRY, function() advise(plan, opps, env, try + 1) end)
   end
-  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan.profit)
+  ns.char.learn = P.Learn(opps, lessons, env, C.Budget(), plan.profit, plan.listed)
   ns.Refresh()
 end
 

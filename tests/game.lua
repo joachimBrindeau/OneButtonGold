@@ -415,6 +415,7 @@ function G.login(window)
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests
   ns.Planner.MAX_SLIPPAGE = ns.Planner.SLIPPAGE -- a fixed limit of 10%, except where the tests set the real one
+  ns.Planner.MAX_LISTED = ns.Planner.LISTED -- the same for how much of a product is made
   G.ns = ns
   return ns.Core
 end

@@ -348,7 +348,7 @@ local function createFooter()
   explain(frame.gain, "Your plan", function() return "Click for a new plan with another amount" end, function()
     local budget = ns.char.plan and ns.char.plan.budget
     return (budget and "You invest up to " .. ns.Money(budget) .. ". " or "")
-      .. "It only spends what should sell again: few of each product at first, more once your own sales prove it."
+      .. "It spends less when more goods would be hard to sell. Your own sales raise that limit."
   end)
   frame.reset = CreateFrame("Button", nil, frame)
   frame.reset:SetSize(16, 16)

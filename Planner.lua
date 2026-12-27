@@ -12,6 +12,8 @@ P.MAX_LINES = 12
 P.MIN_GAIN = 0.005 -- least a product must earn, relative to the budget
 P.MIN_OF_BEST = 0.05 -- but never more than this part of the best one, or a big budget would empty the plan
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
+P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
+P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate
@@ -27,8 +29,9 @@ function P.History(lows)
 end
 
 -- How many of a product to have on sale: small until our own sales prove demand, and never more than 200.
-function P.Target(listed, sold, expired)
-  local target = max(1, min(200, floor(listed * 0.02)))
+-- share: of what is listed, when not the least.
+function P.Target(listed, sold, expired, share)
+  local target = max(1, min(200, floor(listed * (share or P.LISTED))))
   if expired > sold then target = max(1, floor(target / 2)) end
   return max(target, min(200, floor(sold * 2 - expired)))
 end
@@ -89,7 +92,7 @@ local function candidate(o, env)
   local income = price * (1 - P.AH_CUT) * o.yield
   if income < safe * (1 + P.MIN_RETURN) then return end -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have.
-  local cap = P.Target(sale.listed, env.sales(o.output)) - env.have(o.output)
+  local cap = P.Target(sale.listed, sold, expired, env.listed) - env.have(o.output)
   local runs = cap > 0 and max(1, floor(cap / o.yield)) or 0
   if o.stock then runs = min(runs, o.stock) end
   if runs <= 0 then return end
@@ -240,21 +243,33 @@ end
 
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
-function P.Plan(opps, env, budget)
+local function bestPlan(opps, env, budget)
   local swapped, plain = planWith(opps, env, budget, true), planWith(opps, env, budget, false)
   return plain.profit > swapped.profit and plain or swapped
 end
 
--- The recipes that repay their cost with the first plan that has them, best first. profit: of the plan without them.
-function P.Learn(opps, lessons, env, budget, profit)
+-- Few of each product first. More of them only while much of the gold would stay unused, and only when that gains more.
+function P.Plan(opps, env, budget)
+  local best = bestPlan(opps, env, budget)
+  for percent = P.LISTED * 100 + 1, P.MAX_LISTED * 100 do
+    if best.spend >= budget * P.FILLED then break end
+    local more = bestPlan(opps, setmetatable({ listed = percent / 100 }, { __index = env }), budget)
+    if more.profit > best.profit then best, best.listed = more, percent / 100 end
+  end
+  return best
+end
+
+-- The recipes that repay their cost with the first plan that has them, best first. profit, listed: of the plan without them.
+function P.Learn(opps, lessons, env, budget, profit, listed)
   local out, all = {}, {}
+  env = setmetatable({ listed = listed }, { __index = env }) -- the same limit, so that only the recipe makes a difference
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if l.cost < budget and P.Plan({ o }, env, budget - l.cost).profit > l.cost then
+    if l.cost < budget and bestPlan({ o }, env, budget - l.cost).profit > l.cost then
       all[#opps + 1] = o
-      l.gain, l.output = P.Plan(all, env, budget - l.cost).profit - profit, o.output
+      l.gain, l.output = bestPlan(all, env, budget - l.cost).profit - profit, o.output
       if l.gain > l.cost then out[#out + 1] = l end
     end
   end
