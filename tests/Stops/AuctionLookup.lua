@@ -49,6 +49,17 @@ do
   first = two() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "the game is busy")
   G.throttled = false G.second() text() eq(#G.searches, 2, "then both") G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(G.searches[3], first, "a dropped one is asked again")
   G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() text() eq(#G.searches, 5, "a new visit starts over")
+  -- no answers at all: both waits run at the same time
+  first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text() eq(#G.searches, 2, "both asked")
+  G.clock = G.clock + 5 text() eq(#G.searches, 4, "both once more") G.clock = G.clock + 4 has(text(), "Checking Item" .. first)
+  G.clock = G.clock + 1 has(text(), "Post 5 Item" .. first, "10 seconds in all") local asked = #G.searches
+  G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "not 10 more for the second") eq(#G.searches <= asked + 1, true, "still asks for it")
+  -- the game was busy: the rest is asked as soon as it is ready, not at the next look
+  two() G.fire("AUCTION_HOUSE_SHOW") text() local ready, counted = C_AuctionHouse.IsThrottledMessageSystemReady, G.asked
+  C_AuctionHouse.IsThrottledMessageSystemReady = function() return G.asked == counted end -- busy once our auctions are asked for
+  G.second() text() eq(#G.searches, 1, "one at a time")
+  C_AuctionHouse.IsThrottledMessageSystemReady = ready G.ns.UI = { Refresh = text } -- the window looks again
+  G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.UI = nil eq(#G.searches, 2, "at once")
 end
 
 -- Every price check says what it is for and what it found.
