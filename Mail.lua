@@ -34,9 +34,10 @@ local function readMail(i)
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
-local function fits(m) return m.kind == "seller" or not m.id or m.count <= ns.Room(m.id) end
+local function hasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
+local function fits(m) return not hasGoods(m) or m.count <= ns.Room(m.id) end
 local function tooBig(m) return not fits(m) end
-local function rank(m) return m.kind ~= "seller" and m.id and ns.Rank(m.id, m.count) or 0 end
+local function rank(m) return hasGoods(m) and ns.Rank(m.id, m.count) or 0 end
 
 -- Count the auction mails that pass the test. Rank them only when we need to pick one.
 local function scanMail(test, pick)

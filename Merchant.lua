@@ -22,12 +22,6 @@ local function scan()
   eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
 end
 
--- One click buys all that is needed here, a stack at a time. Each one is checked against its price limit again.
-local function continue()
-  local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
-  if step and step.run then step.run() else going = nil end
-end
-
 -- resale: the line these goods are for, nil for materials.
 local function buy(slot, id, want, unit, resale)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
@@ -51,7 +45,10 @@ local function buy(slot, id, want, unit, resale)
       line.unitCost = math.max(line.unitCost, unit)
     end
     net = 0
-    if not buying then continue() end
+    if buying then return end
+    -- One click buys every stack needed here. Ask Step again to recheck the price before each one.
+    local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
+    if step and step.run then step.run() else going = nil end
   end)
   BuyMerchantItem(slot, want)
   C_Timer.After(ANSWER, ns.Refresh) -- a refused purchase brings no event

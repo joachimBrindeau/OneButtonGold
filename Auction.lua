@@ -67,32 +67,33 @@ end
 
 local function post(line, loc, qty, unit)
   live = nil
-  posting = { sent = time(), text = ("Posting %d %s..."):format(qty, ns.Name(line.output)) }
+  local id = line.output
+  posting = { sent = time(), text = ("Posting %d %s..."):format(qty, ns.Name(id)) }
   local cost = line.unitCost -- crafting more can change it before these goods leave the bags
-  ns.Watch(line.output, function(change)
+  ns.Watch(id, function(change)
     if change >= 0 then return end
     posting = nil
     recountListed()
     -- Now, because the Auction House can close before our auctions are counted again.
-    ns.char.listed[line.output] = (ns.char.listed[line.output] or 0) - change
+    ns.char.listed[id] = (ns.char.listed[id] or 0) - change
     -- By item, not by line: a new plan may have replaced the line meanwhile.
-    local l = ns.Line(line.output)
+    local l = ns.Line(id)
     if l then l.toPost = math.max(0, l.toPost + change) end
-    ns.Mail.Posted(line.output, -change, cost)
+    ns.Mail.Posted(id, -change, cost)
   end)
   local deposit -- asked after posting, so it can never stop a post
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
       AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, qty, unit)
     end
-    deposit = C_AuctionHouse.CalculateCommodityDeposit(line.output, 2, qty)
+    deposit = C_AuctionHouse.CalculateCommodityDeposit(id, 2, qty)
   else
     if C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
       AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
     end
     deposit = C_AuctionHouse.CalculateItemDeposit(loc, 2, qty)
   end
-  if deposit then ns.db.deposit[line.output] = deposit / qty end
+  if deposit then ns.db.deposit[id] = deposit / qty end
 end
 
 -- The lowest listing worth matching. A few units below our cost sell out soon, so they do not count.
@@ -145,8 +146,14 @@ local function purchaseStep()
     end, "Final price. Your limit is " .. ns.Money(purchase.limit))
 end
 
+local function shortages()
+  local out = {}
+  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then out[#out + 1] = s end end
+  return out
+end
+
 local function shortage(id)
-  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" and (not id or s.id == id) then return s end end
+  for _, s in ipairs(shortages()) do if s.id == id then return s end end
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
@@ -205,18 +212,16 @@ end
 -- What the player buys there is counted by the hooks above.
 function A.Shop()
   local terms = {}
-  for _, s in ipairs(ns.Shortages()) do
-    if s.source == "ah" then
-      local name = C_Item.GetItemNameByID(s.id)
-      if not name then return ns.Say("Item names are still loading. Click again in a moment.") end
-      local seen, limit = ns.Sources.Price(s.id), limitOf(s)
-      if ns.at.ah and seen and seen.now > limit then
-        ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the bottom of the window for a new plan."):format(
-          name, ns.Money(seen.now), ns.Money(limit)))
-      end
-      terms[#terms + 1] = { searchString = name, isExact = true, quantity = s.qty,
-        maxPrice = limit + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
+  for _, s in ipairs(shortages()) do
+    local name = C_Item.GetItemNameByID(s.id)
+    if not name then return ns.Say("Item names are still loading. Click again in a moment.") end
+    local seen, limit = ns.Sources.Price(s.id), limitOf(s)
+    if ns.at.ah and seen and seen.now > limit then
+      ns.Say(("%s cost %s in the last scan, above my limit of %s, so Auctionator may show none. Click the plan line at the bottom of the window for a new plan."):format(
+        name, ns.Money(seen.now), ns.Money(limit)))
     end
+    terms[#terms + 1] = { searchString = name, isExact = true, quantity = s.qty,
+      maxPrice = limit + 0.5 } -- half a copper: Auctionator's conversion to gold rounds down
   end
   if ns.at.ah and #terms > 0 then Auctionator.API.v1.MultiSearchAdvanced("Next Gold", terms) end
 end
@@ -230,7 +235,7 @@ local function progress(id, about)
   local done, total = 0, 0
   for _ in pairs(checked) do done = done + 1 end
   for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then total = total + 1 end end
-  for _, s in ipairs(ns.Shortages()) do if s.source == "ah" and not checked[s.id] then total = total + 1 end end
+  for _, s in ipairs(shortages()) do if not checked[s.id] then total = total + 1 end end
   return ns.Step("ah", ("Checking %s (%d of %d)..."):format(ns.Name(id), done + 1, done + total), nil, about)
 end
 
@@ -256,10 +261,10 @@ local function checkStep()
       end
     end
   end
-  local short = ns.Shortages()
+  local short = shortages()
   for i = #short, 1, -1 do -- the first one last: we buy it next, from the same listings
     local s = short[i]
-    if s.source == "ah" and not checked[s.id] then
+    if not checked[s.id] then
       if not lookup("ah", s.id) then return progress(s.id, "Are enough on sale at a good price?") end
       checked[s.id] = true
       local qty = offer(s)
@@ -272,10 +277,10 @@ local function checkStep()
 end
 
 local function buyStep()
-  if not shortage() then return end
+  if not shortages()[1] then return end
   local checking = checkStep()
   if checking then return checking end
-  local s = shortage() -- the check may have shrunk the plan
+  local s = shortages()[1] -- the check may have shrunk the plan
   if not s then return end
   if not lookup("ah", s.id) then return checkingStep("ah", s.id, "Looking up its price again before you buy") end
   local qty, total, limit = offer(s)
