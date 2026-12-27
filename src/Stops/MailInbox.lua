@@ -81,7 +81,12 @@ function M.Track(collected)
       if not only and m.kind == "buyer" and m.unit then ns.Pay(m.id, m.unit) end
     end
   end
-  ns.char.cash = { copper = cash, at = time() }
+  local sold = {}
+  for _, o in pairs(now) do
+    local m = o.mail
+    if m.kind == "seller" and m.unit then sold[m.item] = (sold[m.item] or 0) + o.n * m.count end
+  end
+  ns.char.cash = { copper = cash, at = time(), sold = sold }
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
   local hidden = total and total > shown
   local taken = not hidden or shown < mailsShown

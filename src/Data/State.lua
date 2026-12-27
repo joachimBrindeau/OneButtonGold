@@ -29,7 +29,8 @@ ns.On("PLAYER_LOGIN", function()
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new mode, as its plan waits for that.
-  -- char.asked: what one of them brings after the cut, by item. char.cash: { copper, at }, the money in the mailbox when last seen.
+  -- char.asked: what one of them brings after the cut, by item.
+  -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units it is for, by name.
   -- char.sold: sales counted before their mail came, see MailAccounts.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.

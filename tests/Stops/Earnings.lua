@@ -101,6 +101,12 @@ do
     G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(1900, 2850, "seen in the mailbox: counted once")
     C = G.login() coming(1900, 2850, "after a reload")
     G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") coming(0, 2850, "collected")
+    -- The money can come before our estimate, and stay in the mailbox.
+    posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 3000, 8)) G.clock = G.clock + 45
+    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    s = coming(1900, 0, "early", 950) eq(s[1].qty, 2, "only the other sale is not delivered")
+    G.clock = G.clock + 20 coming(1900, 0, "at its time", 950)
+    C = G.login() coming(1900, 0, "early, after a reload", 950)
   end
   -- Two sales at different prices, and the mail of the one we did not see comes first.
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60

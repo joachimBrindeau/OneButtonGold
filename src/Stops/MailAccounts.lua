@@ -5,6 +5,17 @@ local M = ns.Mail
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
+local LATE = 300 -- seconds that our estimate of when the money comes can be late, or a sale may show longer than told
+-- The sales that money in the mail at this time can be for. The oldest payout comes first.
+local function salesPaid(name, at)
+  local out = {}
+  for _, k in ipairs(ns.char.sold) do
+    if k.name == name and k.left > 0 and k.due <= at + LATE then out[#out + 1] = k end
+  end
+  table.sort(out, function(a, b) return a.due < b.due end)
+  return out
+end
+
 -- Money still to come, in copper: in the mailbox, from auctions if all of them sell, and from those that sold but whose
 -- money is not in the mail yet. As last seen, plus the sales that were paid out since.
 -- The last: { copper, { name, qty, copper }... }, one for each product, the first to come first.
@@ -12,14 +23,22 @@ function M.Coming()
   local seen, now, auctions = ns.char.cash or { copper = 0, at = 0 }, time(), 0
   local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
   for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
+  local mailed = {} -- units of each sale whose money we saw in the mailbox
+  for name, n in pairs(seen.sold or {}) do
+    for _, k in ipairs(salesPaid(name, seen.at)) do
+      mailed[k] = math.min(n, k.left)
+      n = n - mailed[k]
+    end
+  end
   local sold = { unpack(ns.char.sold) }
   table.sort(sold, function(a, b) return a.due < b.due end)
   for _, k in ipairs(sold) do
-    local net = ns.Planner.Net(k.unit * k.left)
-    if k.due > now and k.left > 0 then
+    local left = k.left - (mailed[k] or 0)
+    local net = ns.Planner.Net(k.unit * left)
+    if k.due > now and left > 0 then
       local s = byName[k.name]
       if not s then s = { name = k.name, qty = 0, copper = 0 } byName[k.name], sales[#sales + 1] = s, s end
-      s.qty, s.copper, sales.copper = s.qty + k.left, s.copper + net, sales.copper + net
+      s.qty, s.copper, sales.copper = s.qty + left, s.copper + net, sales.copper + net
     elseif k.due > seen.at then mailbox = mailbox + net end
   end
   return mailbox, auctions, sales
@@ -81,7 +100,7 @@ end
 -- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
 -- char.sold: { key, name, left, due, unit, id }. left: units whose mail has not come. due: when it comes.
 -- unit: the price we counted for one. id: only for goods we posted.
-local LATE, KEPT = 300, 30 * 24 * 3600 -- a sale may show a bit longer than told. Mail is kept for 30 days
+local KEPT = 30 * 24 * 3600 -- mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
 function M.CountSold(auctions)
   local now, known, seen, all = time(), {}, {}, true
@@ -110,13 +129,8 @@ end
 
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
 function M.Paid(m)
-  local rest, latest, matches = m.count, time() + LATE, {}
-  for _, k in ipairs(m.unit and ns.char.sold or {}) do
-    if k.name == m.item and k.left > 0 and k.due <= latest then matches[#matches + 1] = k end
-  end
-  -- A cached Auction House result can make our estimate late. The oldest payout comes first.
-  table.sort(matches, function(a, b) return a.due < b.due end)
-  for _, k in ipairs(matches) do
+  local rest = m.count
+  for _, k in ipairs(m.unit and salesPaid(m.item, time()) or {}) do
     local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
     -- The mail of another sale of these goods can come first: its price is the one that was paid.
