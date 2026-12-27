@@ -23,7 +23,8 @@ end
 local function service(name)
   local folk = QuestieLoader and QuestieLoader:ImportModule("Townsfolk")
   if name ~= "Mailbox" then return folk and folk.townsfolk and folk.townsfolk[name] end
-  return folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")].Mailbox
+  local faction = folk and folk.factionSpecificTownsfolk and folk.factionSpecificTownsfolk[UnitFactionGroup("player")]
+  return faction and faction.Mailbox
 end
 
 -- Everything with this name, in the language of the game. list: "Item" or "Object". Nil without any, or while QuestieDB still sorts its names.
