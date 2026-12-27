@@ -13,6 +13,12 @@ local function outcome(e)
   return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.Rounded(math.abs(e.copper))
 end
 
+-- The one row for a product in the log, in a day or in Items. e: an entry of the log, or the same with total, its counts since the start.
+local function logItem(e)
+  return ns.UI.Item({ id = e.id, name = e.kind == "planned" and "Spend " .. ns.Rounded(-e.copper) or not e.id and e.name or nil,
+    qty = e.qty, lead = HAPPENED[e.kind], note = outcome(e), item = { logged = e } })
+end
+
 local function dayName(at)
   local day, now = ns.Day(at), time()
   if day == ns.Day(now) then return HONOR_TODAY end
@@ -45,11 +51,10 @@ local function addTotals(rows)
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
     local sold = t.sold > 0
-    items[#items + 1] = ns.UI.Item({ id = id, qty = sold and t.sold or t.unsold, lead = sold and HAPPENED.sold or HAPPENED.expired,
-      note = ns.Signed(t.profit, ns.Rounded), item = { total = t } })
+    items[#items + 1] = logItem({ kind = sold and "sold" or "expired", id = id, qty = sold and t.sold or t.unsold, profit = t.profit, total = t })
   end
   table.sort(items, function(a, b)
-    local x, y = a.item.total.profit, b.item.total.profit
+    local x, y = a.item.logged.profit, b.item.logged.profit
     return x > y or x == y and a.id < b.id
   end)
   if tied > 0 then stats[#stats + 1] = ns.UI.Line("Unsold goods", ns.Rounded(tied)) end
@@ -66,8 +71,7 @@ function ns.UI.LogRows(stats)
   addTotals(rows)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
-    lines[#lines + 1] = ns.UI.Item({ id = e.id, name = e.kind == "planned" and "Spend " .. ns.Rounded(-e.copper) or not e.id and e.name or nil,
-      qty = e.qty, lead = HAPPENED[e.kind], note = outcome(e), item = { logged = e } })
+    lines[#lines + 1] = logItem(e)
     if e.profit then earned = (earned or 0) + e.profit end
     if not older or ns.Day(older.at) ~= ns.Day(e.at) then
       addSection(rows, "log" .. ns.Day(e.at), dayName(e.at), earned, lines)

@@ -44,7 +44,10 @@ do
   for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
   do -- an item looks the same in Items and in a day
     local day = OneButtonGoldLogFrame.list.rows[6].row click(3) local item = OneButtonGoldLogFrame.list.rows[4].row
-    eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it") click(3)
+    eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it")
+    local function tip(b) GameTooltip.lines = {} b.scripts.OnEnter(b) return table.concat(GameTooltip.lines, "\n") end
+    has(tip(day), "Profit +66500c") has(tip(item), "Profit +66480c") -- less the deposit of what expired
+    for _, b in ipairs({ item, day }) do has(tip(b), "Sold ") has(tip(b), "Profit for each sold +950c") end click(3)
   end
   local row = OneButtonGoldLogFrame.list.rows[6].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Profit") has(table.concat(GameTooltip.lines), "Received")
   -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
@@ -52,7 +55,7 @@ do
     local kept = OneButtonGoldCharDB.log OneButtonGoldCharDB.log = {}
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
     G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() r = rows()
-    eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
+    eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(OneButtonGoldLogFrame.list.rows[5].row.text, "|T1:16|t ") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
     OneButtonGoldCharDB.log = { a, b, c } G.login(true) eq(#OneButtonGoldCharDB.log, 2, "put together") eq(OneButtonGoldCharDB.log[2].qty, 3, "nothing lost") eq(OneButtonGoldCharDB.log[2].profit, 1200, "nor its profit")
     OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows()
@@ -61,7 +64,7 @@ do
   -- Sections open and close. All start open. Items has the results of each product.
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
   click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
-  row = OneButtonGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Expired") has(table.concat(GameTooltip.lines), "Sales against the plan")
+  row = OneButtonGoldLogFrame.list.rows[9].row GameTooltip.lines = {} row.scripts.OnEnter(row) has(table.concat(GameTooltip.lines), "Expired 10") has(table.concat(GameTooltip.lines), "Sales against the plan")
   G.ns.Total(4, 0, 2, -30) OneButtonGoldCharDB.earned = OneButtonGoldCharDB.earned + 470 click(1) click(1)
   eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
   click(9) click(6) click(1)
