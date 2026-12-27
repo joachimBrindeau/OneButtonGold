@@ -9,6 +9,10 @@ local function known() local n = 0 for _ in pairs(OneButtonGoldCharDB.recipes) d
 for _, who in ipairs({ "linked", "guild", "npc" }) do G.start() G.viewing = who G.learn() eq(known(), 0, "recipes of others: " .. who) end
 G.start() G.slot = { reagentType = 2, required = true } G.learn() eq(known(), 0, "a special reagent is needed")
 G.slot.required = false G.learn() eq(known(), 1, "or not")
+for what, slot in pairs({ ["no item"] = { reagents = {}, quantityRequired = 1 }, ["no ID"] = { reagents = { {} }, quantityRequired = 1 }, ["no quantity"] = { reagents = { { itemID = 4 } }, quantityRequired = 0 } }) do
+  G.start() slot.reagentType = 1 G.slot = slot G.learn() eq(known(), 0, "a reagent the game tells only in part: " .. what)
+end
+G.start() G.learn()
 G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")

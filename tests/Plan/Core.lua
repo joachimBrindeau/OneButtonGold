@@ -109,6 +109,15 @@ do
   flip() G.scan = {} reason("Not in the last scan 1 of 1", "later scan")
   flip() G.scan["5"] = 51 reason("Not enough profit 1 of 1", "later scan") eq(why("Learning prices"), false, "enough days")
   flip() G.days = 1 reason("Learning prices: day 1 of 5", "Visit the Auction House once a day")
+  flip() G.learn() G.scan = { ["3"] = 1 } reason("Not enough profit 1 of 2", "later scan") -- as many are not in the scan
+  flip() G.learn() OneButtonGoldDB.vendor[4] = OneButtonGoldDB.vendor[5] G.scan = { ["3"] = 1, ["4"] = 1, ["5"] = 1000 }
+  local price = G.ns.Sources.Price
+  G.ns.Sources.Price = function(id) local sale = price(id) if sale and id == 5 then sale.days = 1 end return sale end
+  reason("Not enough profit 2 of 3", "later scan") -- one that is still learning is not the main reason
+end
+for _, paid in ipairs({ true, false }) do -- only a craft with paid materials is reported when a new plan drops it
+  C = S.bench() G.bag[1], G.bag[2], OneButtonGoldCharDB.paid = 10, 0, { [1] = paid and 100 or nil }
+  G.scan["3"] = 1 C.MakePlan() eq(S.entry("changed") ~= nil, paid, paid and "paid" or "never paid")
 end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 OneButtonGoldCharDB.scanned = at or nil

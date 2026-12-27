@@ -5,6 +5,19 @@ local line, materials = S.line, S.materials
 local C
 
 ---------------------------------------------------------------- how long the plan takes
+do -- the way to a stop does not count while we are there. Each way is 40
+  local function at(stop, change)
+    materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") change()
+    local away = G.ns.Time.Left() G.ns.at[stop] = true
+    return away, G.ns.Time.Left()
+  end
+  local function both(what, stop, away, there, change) local a, b = at(stop, change) eq(a, away, what .. ": elsewhere") eq(b, there, what .. ": there") end
+  both("bank", "bank", 100, 60, function() G.bank[1] = 200 end)
+  both("mailbox", "mail", 93, 53, function() OneButtonGoldCharDB.mail[1] = 200 end)
+  both("vendor", "merchant", 95, 55, function() G.bag[1], G.bag[2] = 200, 0 end)
+  both("mail, nothing to buy", "ah", 93, 93, function() OneButtonGoldCharDB.mail[1] = 200 end)
+  both("mail, and more to buy", "ah", 188, 108, function() OneButtonGoldCharDB.mail[1] = 100 end)
+end
 do
   materials() local T = G.ns.Time
   G.cast = 2000
