@@ -5,10 +5,12 @@ ns.Auction = A -- shared by the Auction files
 
 -- A.live: current lookup: { id, key, phase, sent }, then its answer: { tiers, commodity }. Nil during a purchase or a post
 -- A.checkingSince: when we started to wait for the price of a product or of goods to post
+local looking -- what we wait for: each lookup has a wait of its own
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 
 -- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
 function A.Lookup(phase, id)
+  if looking ~= phase .. id then looking, A.checkingSince = phase .. id, nil end
   local lasts = A.live and A.live.tiers and 30 or ns.ANSWER / 2 -- a request that got lost is asked once more
   local asked = A.live and A.live.id == id and A.live.phase == phase and time() - A.live.sent < lasts
   if asked then return A.live.tiers ~= nil end

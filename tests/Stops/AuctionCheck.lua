@@ -85,6 +85,62 @@ do
     start() C.Lines()[1].yield = 5 G.market[3] = { { 100, 1 }, { 900, 10 } } -- one cheap unit against 25 of ours
     answer(3) text() eq(left(), 5, "kept")
   end
+  ---------------------------------------------------------------- a material whose prices never come
+  local function silence(id) has(text(), "Checking Item" .. id) G.clock = G.clock + G.ns.ANSWER G.second() end
+  for _, response in ipairs({ "lost", "missing row" }) do
+    start() answer(3) has(text(), "Checking Item4")
+    if response == "missing row" then G.market[4] = { { 60, 5000 }, false } G.results(4) end
+    silence(4) has(text(), "No complete prices for Item4", response)
+    C.Run() eq(G.started, 0, "no quote from an incomplete market") eq(left(), 5, "the product waits, it is not dropped")
+    G.clock = G.clock + 3 * G.ns.ANSWER G.second() has(text(), "No complete prices for Item4", "keeps asking")
+    G.market[4] = { { 60, 5000 } } G.results(4) answer(1) has(text(), "Buy 10 Item1", "goes on in the same visit")
+  end
+  local function buy() -- the other product goes on, with only its own share of the material they both need
+    start() second(5) answer(6) answer(3) silence(4) answer(1)
+    has(text(), "Buy 10 Item1", "not the 20 for both") C.Run()
+    G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    eq(OneButtonGoldCharDB.mail[1], 10, "bought for one product")
+    has(text(), "Collect your purchases", "what waits does not keep the player here") eq(S.find(3).left, 5, "still planned")
+  end
+  buy() G.results(4) answer(1) has(text(), "Buy 10 Item1", "the rest, once the prices came")
+  for _, price in ipairs({ 60, 67 }) do -- after a reload too: its materials are checked before the first of them is bought
+    buy() G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[4] = { { price, 5000 } }
+    G.fire("AUCTION_HOUSE_SHOW") answer(4)
+    if price == 60 then answer(1) has(text(), "Buy 10 Item1", "still pays")
+    else text() eq(S.find(3).left, 0, "too expensive: dropped") eq(S.find(6).left, 5, "the paid one stays") eq(G.started, 1, "nothing more is bought") end
+  end
+  do -- a price that was there for the check, but does not come back before the purchase
+    start() second(5) C.Lines()[1].inputs[1].id = 2 G.market[2] = { { 100, 5000 } }
+    answer(6) answer(3) answer(4) answer(1) answer(2) has(text(), "Buy 10 Item2")
+    G.clock = G.clock + 31 silence(2) has(text(), "Item1", "the other product goes on") eq(S.find(6).left, 5, "kept")
+  end
+  do -- a shortage of what both need only shrinks the product that goes on
+    start() second(5) G.market[1] = { { 100, 4 } } answer(6) answer(3) silence(4) answer(1) text()
+    eq(S.find(6).left, 2, "two crafts") eq(S.find(3).left, 5, "checked when its own prices come")
+  end
+  do -- a part that needs it makes its product wait
+    start() second(5) add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0, spend = 0, share = 0,
+      inputs = { { id = 2, qty = 1, unit = 60, source = "ah" } } })
+    C.Lines()[3].inputs[2].made = true
+    answer(6) answer(3) answer(1) silence(2) answer(1) has(text(), "Buy 10 Item1", "only for the other one")
+  end
+  do -- bought by hand meanwhile: paid, so its product is not dropped any more
+    start() answer(3) silence(4) has(text(), "No complete prices") C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 60, 600) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 10)
+    eq(OneButtonGoldCharDB.plan.bought, true, "counts as the first purchase")
+    G.fire("COMMODITY_PURCHASE_SUCCEEDED") answer(1) has(text(), "Buy 10 Item1")
+  end
+  do -- a paid product is not made smaller when its other material is short on a later visit
+    start() second(5) table.insert(C.Lines()[1].inputs, { id = 2, qty = 2, unit = 60, source = "ah" }) G.market[2] = { { 60, 5000 } }
+    answer(6) answer(3) silence(4) answer(2) answer(1) has(text(), "Buy 10 Item1") C.Run()
+    G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[2] = { { 60, 4 } } G.fire("AUCTION_HOUSE_SHOW")
+    answer(4) answer(1) text() eq(S.find(6).left, 5, "whole") eq(S.find(3).left, 5, "the other too")
+  end
+  do -- the wait for one item never shortens the wait for another
+    start() answer(3) text() G.clock = G.clock + G.ns.ANSWER - 1 text()
+    C.Lines()[1].toPost = 1 G.add(3, 1) has(text(), "Checking Item3")
+    G.clock = G.clock + 2 has(text(), "Checking Item3", "not posted at an old price")
+  end
   do -- a changed plan is checked from the start
     start() local plan = OneButtonGoldCharDB.plan answer(3) answer(4) answer(1)
     C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking Item3")

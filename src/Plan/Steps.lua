@@ -78,7 +78,7 @@ local function directions()
   local makeRoom = not ns.FitAll(shops) and post(true) -- as for the mail and the bank
   local shop = ns.TakeNearest(shops)
   if shop then return makeRoom or buy(shop.id, shop.fit) end
-  if ah[1] then return ah[1].fit < ah[1].qty and post(true) or auction("ah", "buy") end
+  if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
   if not tight then return poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor)) end
