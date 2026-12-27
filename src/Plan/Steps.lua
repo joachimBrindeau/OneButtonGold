@@ -65,19 +65,20 @@ local function directions()
       if cramped then noRoom(line.output, line.yield) end
     end
   end
-  local shops, ah, poor = {}, {}, nil -- poor: the first item we cannot pay even one of
+  local shops, ah, poor = {}, {}, nil -- { id, qty, fit } each. poor: the first item we cannot pay even one of
   local function want(from, id, qty, unit)
     if (from == shops and ns.Sources.VendorPrice(id) or unit) > GetMoney() then poor = poor or id return end
     local fit = fits(id, qty)
-    if fit then from[#from + 1] = { id = id, qty = fit, part = fit < qty } end
+    if fit then from[#from + 1] = { id = id, qty = qty, fit = fit } end
   end
   for _, s in ipairs(ns.Shortages()) do
     if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end -- or it would not be bought there
   end
   for _, line in ipairs(ns.Lines()) do if line.kind == "vendor" then want(shops, line.output, line.left, line.unitCost) end end
+  local makeRoom = not ns.FitAll(shops) and post(true) -- as for the mail and the bank
   local shop = ns.TakeNearest(shops)
-  if shop then return shop.part and post(true) or buy(shop.id, shop.qty) end
-  if ah[1] then return ah[1].part and post(true) or auction("ah", "buy") end
+  if shop then return makeRoom or buy(shop.id, shop.fit) end
+  if ah[1] then return ah[1].fit < ah[1].qty and post(true) or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
   if not tight then return poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor)) end
