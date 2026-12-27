@@ -140,6 +140,8 @@ local function createFooter()
     label:SetPoint("RIGHT", -12, 0)
     UI.Explain(button, "Next step", keyHint, function() return frame.why end)
   end
+  -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
+  cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first: that hides this button, and the window then moves beside Blizzard's without waiting for its list.
   cast:SetScript("PostClick", function(_, _, down)

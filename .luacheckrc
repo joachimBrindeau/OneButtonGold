@@ -13,7 +13,7 @@ globals = {
 read_globals = {
   "ADDONS", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "Auctionator",
   "AUCTIONATOR_SAVEDVARS", "AuctionHouseFrame", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
-  "BuyMerchantItem", "C_AuctionHouse", "C_Container", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_Spell",
+  "BuyMerchantItem", "C_AuctionHouse", "C_Container", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "CANCEL", "ClearOverrideBindings",
   "ColorManager", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
