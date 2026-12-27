@@ -14,8 +14,9 @@ end
 
 local batch -- the crafts the player asked for, until they are made or the game says it stopped: { line, done, total }
 
+-- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
-  local prof = ns.Sources.OpenProfession()
+  local prof, missing = ns.Sources.OpenProfession(), nil
   if not prof then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
   if batch and (not casting or spell == batch.line.recipe) then
@@ -27,20 +28,24 @@ function M.Step()
   for _, line in ipairs(ns.Lines()) do
     local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
+      local places, what = ns.Sources.Unmet(line.recipe, false), ("%d %s"):format(n * line.yield, ns.Name(line.output))
       if ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Planner.Cut(line, 0)
         ns.Changed(line.output, "On cooldown")
+      elseif places then -- Blizzard's own button is disabled then too
+        missing = missing or ns.Step("craft", "Missing: " .. table.concat(places, ", "), nil, "Needed nearby to craft " .. what)
       else
-        local places = ns.Sources.Unmet(line.recipe, false) -- named only: the click still works, should the game be wrong
-        return ns.Step("craft", ("Craft %d %s%s"):format(n * line.yield, ns.Name(line.output), places and " at: " .. table.concat(places, ", ") or ""),
-          function()
-            batch = { line = line, done = 0, total = n }
-            C_TradeSkillUI.CraftRecipe(line.recipe, n)
-          end)
+        return ns.Step("craft", "Craft " .. what, function()
+          batch = { line = line, done = 0, total = n }
+          C_TradeSkillUI.CraftRecipe(line.recipe, n)
+        end)
       end
     end
   end
+  return missing
 end
+-- The game has no event for coming near a fire or an anvil.
+C_Timer.NewTicker(1, function() if ns.at.craft and ns.UI then ns.UI.ShowStep() end end)
 
 -- Leaves only this craft in Blizzard's recipe list, for the player to click. Selecting it from addon code
 -- can block crafting until a /reload, and C_TradeSkillUI.OpenRecipe closes the window (found by SkillUpForever).
@@ -70,10 +75,7 @@ end)
 ns.On("TRADE_SKILL_CLOSE", function() batch = nil ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START", castChanged)
 ns.On("UNIT_SPELLCAST_STOP", castChanged)
-ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit)
-  if unit == "player" then batch = nil end
-  castChanged(unit)
-end)
+ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then batch = nil ns.Refresh() end end)
 
 -- Refused: the materials, a tool or the place are missing, or the bags are full.
 local function refused()

@@ -318,10 +318,10 @@ local function professions()
   GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, 300, 300, 0, 0, 100 + i end
   C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
   C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
-  G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags
+  G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags, or the place is G.near
   C_TradeSkillUI = { GetRecipeRequirements = function(id)
       local out = {}
-      for i, n in ipairs(id == 77 and G.needs or {}) do out[i] = { name = n[1], type = n[2], met = n[2] == 1 and C_Item.GetItemCount(n[1]) > 0 } end
+      for i, n in ipairs(id == 77 and G.needs or {}) do out[i] = { name = n[1], type = n[2], met = n[2] == 1 and C_Item.GetItemCount(n[1]) > 0 or n[1] == G.near } end
       return out
     end, IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,

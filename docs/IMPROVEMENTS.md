@@ -105,6 +105,7 @@ Built and tested in simulation only.
 | 162 | Keep sales and the time of the last scan per ruleset and faction | Sales of a character on another market changed the plan, and a scan there made old prices look new | done, tested in simulation only |
 | 163 | Post bulk goods in one auction again | 142 assumed that a large auction pays only once all of it is sold. One of 3800 arrows was paid for 870 while 2930 were still listed | done |
 | 164 | Time nothing: ways from a route planner, else on foot, and usual times for the rest | Whatever the player did in between ended up in the learned times, and telling it apart needed ever more rules | done, tested in simulation only. Replaces the learned trip times above |
+| 165 | A craft whose place is missing, such as a fire or an anvil, shows "Missing: Anvil" without a click, and is offered by itself once the game says the place is near. Crafts that need no place go first | 106 named the place, but still offered a click that the game refuses | done, changes 106, tested in simulation only |
 | 101 | Blizzard's tree list, money input, refresh button, spinner and panel positioning | - | no: more code for the same result, or it would push Blizzard's windows aside |
 
 ## Ten UX improvements

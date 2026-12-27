@@ -70,7 +70,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - `Auction.lua` also has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.
 - `Craft.lua` also has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. It never selects the recipe: doing that from addon code can block crafting until a /reload.
-- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`
+- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits without a click and names it. Others go first. Checked each second while a profession is open.
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. The only place that records sales and expiries.
   They count when they leave the open mailbox, whoever takes them, in `countMails()`.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
