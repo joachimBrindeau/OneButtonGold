@@ -4,8 +4,8 @@ local C = ns.Core
 local UI = {}
 ns.UI = UI
 
-local frame, open = nil, { changes = true }
-local current, auto -- the phase of the step, and the same when we opened its row: the player's own rows stay as they are
+local frame, current
+local open = { changes = true } -- only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local offered -- the spell it casts now
 local hover -- the same for the craft under the mouse: lies over its row
@@ -64,7 +64,6 @@ local function clicked(row, button)
   if d.id and IsModifiedClick() and HandleModifiedItemClick(select(2, C_Item.GetItemInfo(d.id))) then return end -- link it in chat
   if d.phase then
     open[d.phase] = not open[d.phase]
-    if auto == d.phase then auto = nil end
     UI.Refresh()
   elseif item and button == "LeftButton" then
     if item.shop then ns.Auction.Shop()
@@ -146,9 +145,9 @@ end
 -- One row per phase, and one per item under the phases that are open. An empty plan says why instead of listing empty phases.
 local function listRows(active)
   if active ~= current then
-    if auto then open[auto] = nil end
-    current, auto = active, not open[active] and active or nil
-    if auto then open[auto] = true end
+    if open[current] == "auto" then open[current] = nil end
+    current = active
+    if active and not open[active] then open[active] = "auto" end
   end
   local rows, why = {}
   if #ns.Lines() == 0 then
@@ -162,10 +161,10 @@ local function listRows(active)
     if n > 0 or not why then
       rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, empty = n == 0,
         note = p.note or n == 1 and "1 item" or n > 1 and n .. " items" or nil }
-    end
-    if open[p.key] then
-      for _, i in ipairs(p.items) do
-        rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
+      if open[p.key] then
+        for _, i in ipairs(p.items) do
+          rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
+        end
       end
     end
   end
