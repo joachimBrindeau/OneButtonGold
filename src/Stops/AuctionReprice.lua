@@ -3,6 +3,7 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
+A.expired = {} -- auction IDs already moved to the mail, even if a stale count still shows them
 local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
 local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
 
@@ -28,11 +29,30 @@ function A.ForgetOwned()
   for auctionID, c in pairs(cancelling) do
     if waiting(c) then cancelled(auctionID) else c.sent = nil end
   end
-  A.owned, checked = nil, {}
+  A.owned, A.expired, checked = nil, {}, {}
 end
+
+local function expired(auctionID)
+  if not (ns.at.ah and auctionID) then return end
+  for i, a in ipairs(A.owned or {}) do
+    if a.auctionID == auctionID then
+      A.expired[auctionID], cancelling[auctionID] = true, nil
+      table.remove(A.owned, i)
+      ns.Count("listed", a.itemKey.itemID, -a.quantity)
+      ns.Count("expired", a.itemKey.itemID, a.quantity)
+      break
+    end
+  end
+  A.Recount()
+end
+ns.On("AUCTION_HOUSE_AUCTIONS_EXPIRED", expired)
+ns.On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(kind, _, auctionID)
+  if kind == Enum.AuctionHouseNotification.AuctionExpired then expired(auctionID) end
+end)
 
 -- Every cancel: ours, and those made by hand in Blizzard's list. Only of goods we posted, others are the player's own.
 hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
+  if A.expired[auctionID] then return end
   checked[auctionID] = true
   for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
     local id = a.itemKey.itemID
@@ -90,5 +110,6 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
   for _, c in pairs(cancelling) do c.sent = nil end -- no auction ID: stop waiting without discarding a real cancel
 end)
 ns.On("MAIL_CLOSED", function()
-  for id in pairs(ns.char.returning) do ns.CountAtMost("returning", id, ns.Mail.Cancelled(id)) end
+  for id in pairs(ns.char.returning) do ns.CountAtMost("returning", id, ns.Mail.Returns("cancelled", id)) end
+  for id in pairs(ns.char.expired) do ns.CountAtMost("expired", id, ns.Mail.Returns("expired", id)) end
 end)

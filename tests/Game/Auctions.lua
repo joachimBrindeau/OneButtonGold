@@ -7,6 +7,7 @@ function G.results(id)
 end
 
 return function()
+  Enum.AuctionHouseNotification = { AuctionExpired = 5 }
   G.postWarning = nil
   local pending, accepted = {}, nil
   StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end

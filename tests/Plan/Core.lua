@@ -76,7 +76,7 @@ do -- gold at work: what we can still find, at what it cost
   eq(G.ns.AtWork(), 3600, "running auctions at their saved cost, by name, and no record without an auction")
   C.SetLimit(10000) eq(C.Budget(), 6400, "what is left of the limit")
   C.SetLimit(3000) eq(C.Budget(), 0, "never below zero") C.SetLimit(nil) eq(C.Budget(), 500000, "no limit: goods at work do not count")
-  C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your cancelled goods", "collecting comes first")
+  C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your returned goods", "collecting comes first")
   char.returning, char.mail = {}, {} has(text(), "All your gold is at work", "nothing to do") eq(C.NextStep().run, nil, "waits")
   char.budget = 14200 G.login(true) eq(OneButtonGoldCharDB.budget, nil, "an amount from before is cleared") eq(OneButtonGoldCharDB.limit, 3000, "a limit stays")
 end

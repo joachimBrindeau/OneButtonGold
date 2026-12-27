@@ -70,7 +70,7 @@ local function cached(read)
   end, known
 end
 
-local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + (ns.char.returning[id] or 0) end
+local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Returning(id) end
 
 local function moved(known, read)
   for id, value in pairs(known) do if read(id) ~= value[1] then return true end end

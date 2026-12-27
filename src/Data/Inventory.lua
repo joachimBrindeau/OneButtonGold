@@ -74,7 +74,7 @@ local function bankedGoods(id)
 end
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
--- All we have of an item, goods to post too. Not what is on sale, nor cancelled goods in the mail.
+-- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
 function ns.Owned(id) return ns.Bags(id) + mailed(id) + ns.Bank(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
@@ -102,11 +102,17 @@ local function toFetch(have, stock)
   end
   return out
 end
+function ns.Returning(id) return (ns.char.returning[id] or 0) + (ns.char.expired[id] or 0) end
+
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
--- Then cancelled goods (back). Not at the mailbox: what is still counted there has not come yet.
+-- Then returned auctions (back). At the mailbox, only the visible inbox is used.
 function ns.ToCollect()
   local out = toFetch(ns.Free, mailed)
-  for id, qty in pairs(not ns.at.mail and ns.char.returning or {}) do out[#out + 1] = { id = id, qty = qty, back = true } end
+  if ns.at.mail then return out end
+  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
+  for id, qty in pairs(ns.char.expired) do
+    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
+  end
   return out
 end
 -- Materials in the bank, and goods to post that the player put there.
@@ -120,7 +126,7 @@ function ns.ToWithdraw()
 end
 
 -- Goods that are not in the bags or the bank. where: "mail" for purchases on their way, "listed" for our auctions,
--- "returning" for cancelled goods in the mail. Never below zero.
+-- "returning" and "expired" for cancelled and expired goods in the mail. Never below zero.
 function ns.Count(where, id, change)
   local n = (ns.char[where][id] or 0) + change
   ns.char[where][id] = n > 0 and n or nil
@@ -132,19 +138,21 @@ function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - 
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
 
 -- Gold at work: what we paid for all we can still find, in the bags, the bank, the mail and our auctions.
--- Auctions are only counted at the Auction House. The records of unsold goods also know what the mail told since, and the cost.
+-- The records of unsold goods know what listed and expired auctions cost, including those from before prices were saved.
 -- They are found by name: old ones have no item ID.
 function ns.AtWork()
   local total = 0
   for id, unit in pairs(ns.char.paid) do
     total = total + unit * (ns.Owned(id) + (ns.char.returning[id] or 0))
   end
-  for id, qty in pairs(ns.char.listed) do
+  local function atAuction(id, qty)
     local name = ns.Name(id)
     local p = ns.char.posted[name]
-    if p then total = total + math.min(qty, p.qty) * p.cost / p.qty
-    elseif name == ns.LOADING then total = total + qty * (ns.char.paid[id] or 0) end
+    return p and math.min(qty, math.max(0, p.qty - (ns.char.returning[id] or 0))) * p.cost / p.qty
+      or name == ns.LOADING and qty * (ns.char.paid[id] or 0) or 0
   end
+  for id, qty in pairs(ns.char.listed) do total = total + atAuction(id, qty + (ns.char.expired[id] or 0)) end
+  for id, qty in pairs(ns.char.expired) do if not ns.char.listed[id] then total = total + atAuction(id, qty) end end
   return total
 end
 

@@ -92,7 +92,6 @@ do
   eq(G.ns.AtWork(), 5000, "the posted vendor stock counts at what it cost")
   G.fire("AUCTION_HOUSE_CLOSED")
   G.owned, G.inbox = {}, { { kind = "expired", id = 5, n = 100 } }
-  G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", 1)
   G.fire("AUCTION_HOUSE_SHOW") G.second() C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
   eq(G.ns.AtWork(), 0, "the expired auction is no longer listed")
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.fire("MAIL_CLOSED")

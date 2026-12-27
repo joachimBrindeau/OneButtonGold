@@ -28,9 +28,11 @@ function A.CountListed()
     local listed, sold, owned = {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
       local id = a.itemKey.itemID
-      if a.status == Enum.AuctionStatus.Active then
-        listed[id], owned[#owned + 1] = (listed[id] or 0) + a.quantity, a
-      else sold[#sold + 1] = a end
+      if not A.expired[a.auctionID] then
+        if a.status == Enum.AuctionStatus.Active then
+          listed[id], owned[#owned + 1] = (listed[id] or 0) + a.quantity, a
+        else sold[#sold + 1] = a end
+      end
     end
     ns.char.listed = listed
     A.Owned(owned)

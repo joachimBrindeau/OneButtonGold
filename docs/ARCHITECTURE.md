@@ -102,8 +102,8 @@ A module may read another module's table only inside functions, never while load
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
-- `ns.Owned(id)`: bags, awaited mail and bank, goods to post too. Not what is on sale, nor cancelled goods in the mail.
-- `ns.Count(where, id, change)`: changes how many goods are in the `mail` (purchases), `listed` or `returning`. `ns.CountAtMost(where, id, most)` only lowers it.
+- `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
+- `ns.Count(where, id, change)`: changes how many goods are in `mail` (purchases), `listed`, `returning` (cancelled), or `expired`. `ns.CountAtMost(where, id, most)` only lowers it. `ns.Returning(id)` adds both kinds of returning stock.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor.
 - `ns.Lines()`: lines of the current plan, or an empty table.
@@ -133,7 +133,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button: what happens and why. What the player must know belongs in `text`.
-- `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then cancelled goods (`back`). Other purchases are the player's own. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
+- `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then returned goods (`back`). Other purchases are the player's own. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
 - `Places.lua` has `ns.Nearest(id)`: the nearest friendly vendor of an item on this continent, from QuestieDB, or the nearest "Mailbox", "Auctioneer" or "Banker", from the lists of Questie. Any other name is a place to craft at, such as "Anvil", found among the objects of QuestieDB. Tools are found by name the same way. Both also from the places the player has been to (`ns.Learn`), so it works without them. `ns.TakeNearest(list, from)` puts the nearest vendor first, for the steps and for `Left()`. `C.Guide` in `Guide.lua` keeps the map arrow on the next stop, and TomTom's arrow with it, and `C.Arrive` scans and plans when the Auction House opens.
 - `Places.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `StepButton.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
@@ -147,8 +147,10 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Blizzard's posting warning has no timeout. The addon waits while it is visible. Accepting it starts a fresh wait for the bag update.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
-  until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request without an error when the Auction House closes. A timeout or general error stops the wait but still lets a late answer confirm the cancel by auction ID. `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own
-  when the plan has none, so that they are posted again.
+  until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request without an error when the Auction House closes. A timeout or general error stops the wait but still lets a late answer confirm the cancel by auction ID.
+  An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
+  A complete, readable inbox reconciles both kinds separately. An auction that vanishes without an observed expiry is not assumed to be a return.
+  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until the next scan, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Auctionator's Shopping tab, through its public API.

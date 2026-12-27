@@ -10,6 +10,7 @@ do
   local function own(...) G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() end -- the answer to our request
   local function selling(...) C = flip() G.fire("AUCTION_HOUSE_SHOW") G.second() own(...) end
   local function posted() C = bought() arrive(5) end
+  local function notice(id) G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", Enum.AuctionHouseNotification.AuctionExpired, "Auction expired: Item5", id) end
 
   selling({ 5, 40 }, { 5, 10 }, { 5, 30, sold = true }) listed(50, "active only, summed") C.MakePlan() eq(line().left, 50, "a new plan leaves them out")
   selling({ 5, 100 }) C.MakePlan() eq(#C.Lines(), 0, "enough on sale")
@@ -36,6 +37,49 @@ do
   selling({ 5, 40 }) G.throttled = true G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) own({ 5, 40 })
   before = G.asked G.throttled = false G.second() eq(G.asked, before + 1, "an answer does not replace a request that still waits")
   selling({ 5, 40 }) before = G.asked G.fire("AUCTION_CANCELED", 1) G.second() eq(G.asked, before + 1, "asked after a cancelled auction") own() listed(nil, "gone")
+  posted() C.Run() own({ 5, 100 })
+  G.inbox = { { kind = "expired", id = 5, n = 100 } }
+  G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", 1)
+  notice(1) G.second() -- even if the answer still contains the expired row
+  local stale = OneButtonGoldCharDB.listed[5]
+  C_AuctionHouse.CancelAuction(1) -- the native list still allows clicking the stale row
+  G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", 1)
+  own()
+  C.MakePlan()
+  eq(line() and line().left or 0, 0, "new plan does not buy goods already waiting in expired mail")
+  eq(stale, nil, "a stale answer cannot add expired stock back to listings")
+  eq(OneButtonGoldCharDB.expired[5], 100, "both notifications and a stale row do not count twice")
+  eq(G.ns.AtWork(), 5000, "their cost still counts before collection")
+  G.fire("AUCTION_HOUSE_CLOSED") C = G.login()
+  eq(OneButtonGoldCharDB.returning[5], nil, "the already expired row does not also count as cancelled")
+  G.has(S.text(), "Collect your returned goods", "the expired mail trip survives reload")
+  eq(G.ns.AtWork(), 5000, "their saved cost still counts")
+  G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  eq(OneButtonGoldCharDB.expired[5], 100, "a full inbox scan retains mail left there")
+  G.inbox, G.hidden = {}, 1 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  eq(OneButtonGoldCharDB.expired[5], 100, "an incomplete inbox cannot disprove the return")
+  G.hidden = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  eq(OneButtonGoldCharDB.expired[5], nil, "a full empty inbox clears uncollected returns")
+
+  for _, first in ipairs({ "cancelled", "expired", "unseen" }) do
+    posted() C.Run() own({ 5, 30, auction = 1 }, { 5, 30, auction = 2 }, { 5, 40, auction = 3 })
+    C_AuctionHouse.CancelAuction(1) G.fire("AUCTION_CANCELED", 1)
+    if first ~= "unseen" then notice(2) end
+    own({ 5, 40, auction = 3 }) listed(40, "one auction is still listed")
+    G.fire("AUCTION_HOUSE_CLOSED")
+    local char = OneButtonGoldCharDB
+    local cancelled, expired = { kind = "cancelled", id = 5, n = 30 }, { kind = "expired", id = 5, n = 30 }
+    G.inbox = first == "cancelled" and { cancelled, expired } or { expired, cancelled }
+    eq(G.ns.ToCollect()[1].qty, first == "unseen" and 30 or 60, "mail trip groups both return kinds by item")
+    G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") -- track them without automatic loot
+    G.slots, G.looted = 10, 1 G.deliver() G.fire("MAIL_INBOX_UPDATE")
+    eq(char.returning[5], first ~= "cancelled" and 30 or nil, "expiry does not consume cancelled stock")
+    eq(char.expired[5], first == "cancelled" and 30 or nil, "cancellation does not consume expired stock")
+    listed(40, "collecting one return leaves the active auction alone")
+    G.looted = 1 G.deliver() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+    eq(G.ns.Returning(5), 0, "both returns are now in the bags")
+    eq(G.ns.AtWork(), 5000, "bags and remaining auction count once")
+  end
 
   for _, kind in ipairs({ "expired", "seller" }) do -- the mail tells of auctions that ended since the last count
     posted() C.Run() G.fire("AUCTION_HOUSE_CLOSED") listed(100, "on sale")

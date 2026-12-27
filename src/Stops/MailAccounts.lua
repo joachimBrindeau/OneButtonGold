@@ -20,14 +20,14 @@ end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
 -- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold, less the
--- cancelled ones in the mail.
+-- returned ones in the mail.
 local function settle(name, qty)
   local p = ns.char.posted[name]
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, gain = p.gain } or nil
-  if p.id then ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - (ns.char.returning[p.id] or 0))) end
+  if p.id then ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id))) end
   return n, cost, p.id
 end
 
@@ -103,7 +103,7 @@ function M.Paid(m)
 end
 
 function M.Returned(m, count)
-  if m.kind == "cancelled" then ns.Count("returning", m.id, -count) end -- in the bags now
+  ns.Count(m.kind == "cancelled" and "returning" or "expired", m.id, -count) -- in the bags now
   local n, cost = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
   if n > 0 then

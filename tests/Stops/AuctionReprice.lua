@@ -28,7 +28,7 @@ has(text(), "Cancelling 100 Item5")
 G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its way back") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale: counted once")
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
-has(text(), "Collect your cancelled goods") C = G.login() has(text(), "Collect your cancelled goods") -- after a reload too
+has(text(), "Collect your returned goods") C = G.login() has(text(), "Collect your returned goods") -- after a reload too
 G.fire("MAIL_SHOW") G.fire("MAIL_CLOSED") -- CheckInbox has not answered yet.
 eq(OneButtonGoldCharDB.returning[5], 100, "closed before the inbox loaded: still awaited")
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.hidden = 1
@@ -41,7 +41,7 @@ G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
 eq(OneButtonGoldCharDB.returning[5], 100, "cancelled mail with a name still loading is not missing")
 C_Item.GetItemNameByID = name
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.fire("MAIL_CLOSED") G.tick()
-eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your cancelled goods")
+eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your returned goods")
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldCharDB.returning[5], nil, "in the bags: counted once") G.fire("MAIL_CLOSED")
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
@@ -71,7 +71,7 @@ end
 do -- every cancel of our goods counts, whoever asked for it
   local function returning(id) return OneButtonGoldCharDB.returning[id] end
   undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
-  eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your cancelled goods")
+  eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your returned goods")
   G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "a late answer does not count twice")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
