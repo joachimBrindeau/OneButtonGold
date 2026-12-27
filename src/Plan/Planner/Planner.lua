@@ -137,6 +137,17 @@ end
 -- The time n runs take, and what time costs. Only used to choose: plans show real gold.
 local function crafting(o, n, env) return o.recipe and env.seconds(o.recipe) * n or 0 end
 
+-- The skill points n runs should give, and how many runs that takes when no more can be gained. gained: those of the plan so far.
+local function skill(o, n, gained, env)
+  if not (env.points and o.recipe) then return 0 end
+  local each, prof, room = env.points(o)
+  local before = gained[prof] or 0
+  local got = math.min(each * n, room - before)
+  if got <= 0 then return 0 end
+  gained[prof] = before + got
+  return got, got < each * n and math.ceil(got / each) or nil
+end
+
 local function over(t) return setmetatable({}, { __index = t }) end
 local nothing = { __index = function() return 0 end }
 local endless = { __index = function() return math.huge end }
@@ -165,7 +176,7 @@ local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
-    todo = over(stock.todo), made = over(stock.made), bought = {}, used = {} }, {}
+    todo = over(stock.todo), made = over(stock.made), gained = over(stock.gained), bought = {}, used = {} }, {}
   local resold = c.o.kind == "vendor" and c.o.output -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
@@ -205,14 +216,20 @@ local function try(c, n, stock, gold, env)
   end
   if waits then return end
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
+  if profit <= 0 then return end -- skill points never make up for a loss
   local seconds = crafting(c.o, n, env)
-  for _, p in ipairs(parts) do seconds = seconds + crafting(p.u.recipe, p.runs, env) end
+  local points, enough = skill(c.o, n, after.gained, env)
+  for _, p in ipairs(parts) do
+    seconds = seconds + crafting(p.u.recipe, p.runs, env)
+    points = points + (skill(p.u.recipe, p.runs, after.gained, env))
+  end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
   env.errand(after.todo, "post", c.o.output)
   for what, s in pairs(after.todo) do if not stock.todo[what] then seconds = seconds + s end end -- only what this product adds
-  local value = profit - seconds * (env.wage or 0) -- what is left once our time is paid
+  local value = profit + points * (env.point or 0) - seconds * (env.wage or 0) -- what is left once our time is paid
   if value <= 0 then return end
-  return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds }
+  return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
+    enough = enough }
 end
 
 -- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
@@ -232,6 +249,7 @@ local function tooFew(c, stock, env)
   local wage, trips = env.wage or 0, 0
   for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
   gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
+  if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
   if gain <= 0 then return gain < -0.001 and math.huge or 0 end
   return math.ceil(trips * wage / gain - 0.001) - 1 -- a hair less, as sums are rounded
 end
@@ -250,6 +268,9 @@ local function fitBest(o, env, stock, left, share, swap)
       if env.pause then env.pause() end
       local fit, by = try(c, n, stock, gold, env)
       if fit then
+        -- Runs that give no more points may not pay for their time: also try only those that do.
+        local less = fit.enough and try(c, fit.enough, stock, gold, env)
+        if less and less.value > fit.value then fit = less end
         if not best or fit.value > best.value then best = fit end
         break
       end
@@ -286,7 +307,7 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
   local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
-  local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {},
+  local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
@@ -318,6 +339,7 @@ local function fill(opps, env, budget, swap)
     until not best
   end
   P.Total(plan)
+  plan.points = next(stock.gained) and stock.gained or nil
   return plan
 end
 
@@ -334,6 +356,17 @@ function P.Plan(opps, env, budget, best)
   plan.wage = plan.profit / (plan.seconds + P.TRIPS) -- also for the recipes worth learning
   if best and plan.wage <= best.wage then return best end
   return P.Plan(opps, env, budget, plan)
+end
+
+-- The same for a player who wants skill: a point is worth this many seconds of what the best plan earns.
+-- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
+-- plan.points: { [profession] = points }, nil when it gives none. Then it is the best plan.
+function P.Level(opps, env, budget, points, seconds)
+  local best = P.Plan(opps, env, budget)
+  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * seconds }, { __index = env }), budget)
+  if not plan.points then return best end
+  plan.wage = plan.profit / (plan.seconds + P.TRIPS)
+  return plan
 end
 
 -- The recipes that repay their cost within some plans, time paid, best first. plan: the one without them.

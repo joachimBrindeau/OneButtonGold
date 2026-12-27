@@ -1,0 +1,64 @@
+-- Exercises how skill points affect which products are planned.
+local G, P, F = ...
+local eq = G.eq
+local sale, recipe, plan, find, follow = F.sale, F.recipe, F.plan, F.find, F.follow
+
+-- Item3 is quick and pays well. Item4 is too slow for what it earns.
+local function world(points, w)
+  w = w or {}
+  w.recipes = w.recipes or { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }
+  w.prices = w.prices or { [1] = sale(500), [3] = sale(2000), [4] = sale(w.price or 1800) }
+  w.seconds = w.seconds or function(id) return id == 4 and 60 or 3 end
+  w.points = points
+  return plan(w)
+end
+-- each: points of one craft by item. room: what is left to gain, for all. profs: by item.
+local function gives(each, room, profs)
+  return function(r) return each[r.output] or 0, profs and profs[r.output] or "X", room or 1000 end
+end
+
+local gold = world()
+eq(find(gold, 4), nil, "too slow without points") eq(gold.points, nil, "no points in the other modes")
+local p = world(gives({ [4] = 1 }))
+eq(find(p, 4) ~= nil, true, "planned for its points") eq(find(p, 3) ~= nil, true, "what pays well stays") eq(p.points.X, find(p, 4).runs, "one for each craft")
+eq(p.wage < gold.wage, true, "for less gold per hour") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "which is real gold only")
+eq(find(world(gives({ [4] = 0.25 })), 4), nil, "a point too rare is not worth the time")
+
+-- never at a loss, whatever a point is worth
+eq(find(world(gives({ [4] = 5 }), { price = 500, worth = 1e6 }), 4), nil, "sells for less than it costs")
+eq(find(world(gives({ [4] = 5 }), { price = 560, worth = 1e6 }), 4), nil, "nor when it only pays at today's prices")
+
+-- nothing gives points: the plan of the other modes
+for what, points in pairs({ grey = gives({}), ["at the cap"] = gives({ [3] = 1, [4] = 1 }, 0), ["past grey"] = gives({ [3] = 1, [4] = 1 }, -5) }) do
+  p = world(points) eq(p.points, nil, what) eq(#p.lines, #gold.lines, what) eq(p.profit, gold.profit, what) eq(p.wage, gold.wage, what)
+end
+
+-- no more than can be gained
+p = world(gives({ [4] = 1 }, 10)) eq(p.points.X, 10, "up to the cap") eq(find(p, 4).runs, 10, "and no slow craft after it")
+local both = { recipes = { recipe(4, { 1, 1 }), recipe(5, { 1, 1 }), recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800), [5] = sale(1800) },
+  seconds = function(id) return id == 3 and 3 or 60 end }
+p = world(gives({ [4] = 1, [5] = 1 }, 10), both) eq(p.points.X, 10, "shared by two products")
+p = world(gives({ [4] = 1, [5] = 1 }, 10, { [5] = "Y" }), both) eq(p.points.X, 10, "one profession") eq(p.points.Y, 10, "and the other")
+
+-- parts give points too
+p = F.plan({ recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(50) }, points = gives({ [1] = 1 }, 25) })
+eq(find(p, 1, true) ~= nil, true, "made") eq(p.points.X, 25, "the points of a part")
+
+-- Random worlds: every plan can be followed within its limits, and each product pays without its points.
+local seed = 11
+local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+local leveled = 0
+for k = 1, 2000 do
+  local each, time, room = {}, {}, random(80)
+  local w = { recipes = {}, prices = {}, budget = 1000 * 10 ^ random(3), worth = random(600), seconds = function(id) return time[id] end }
+  for id = 1, 8 do
+    if random(4) > 1 then w.prices[id] = sale(random(200) * (id <= 4 and 8 or 1), random(2000)) end
+    each[id], time[id] = ({ 0, 0.25, 0.75, 1 })[random(4)], random(60)
+    if id < 8 and random(4) > 1 then w.recipes[#w.recipes + 1] = recipe(id, { id + random(8 - id), random(3) }, random(3)) end
+  end
+  w.points = gives(each, room)
+  p = follow(w, plan(w), "skill world " .. k)
+  for _, l in ipairs(p.lines) do assert(l.part or l.profit > 0, "a product at a loss in skill world " .. k) end
+  if p.points then leveled = leveled + 1 assert(p.points.X > 0 and p.points.X <= room, "more points than there are in skill world " .. k) end
+end
+assert(leveled > 100, "too few plans with points: " .. leveled)

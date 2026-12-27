@@ -10,13 +10,16 @@ local function recipe(output, inputs, yield, stock)
   for i = 1, #inputs, 2 do r.inputs[#r.inputs + 1] = { inputs[i], inputs[i + 1] } end
   return r
 end
+-- points: as for P.Level, a point worth this many seconds (worth).
 -- w: recipes, prices, vendor, stock (of the vendor), free, have, budget, skip
 local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
-  return P.Plan(opps, { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
-    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }, w.budget or 1000000)
+  local env = { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }
+  if w.points then return P.Level(opps, env, w.budget or 1000000, w.points, w.worth or 60) end
+  return P.Plan(opps, env, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
 

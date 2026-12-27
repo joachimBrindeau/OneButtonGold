@@ -38,9 +38,16 @@ end
 function ns.UI.LogPlanStats(plan)
   if not plan or plan.spend <= 0 then return {} end
   local rate, left = ns.UI.PerHour(plan)
-  return { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
+  local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
     left > 0 and ns.UI.Line("Time", SecondsToTime(math.max(60, left), true, false, 2)) or nil,
     rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
+  local profs = {}
+  for prof in pairs(plan.points or {}) do profs[#profs + 1] = prof end
+  table.sort(profs)
+  for _, prof in ipairs(profs) do
+    rows[#rows + 1] = ns.UI.Line("Expect " .. prof, ("about +%d skill"):format(math.max(1, math.floor(plan.points[prof] + 0.5))))
+  end
+  return rows
 end
 
 -- Adds a section, open until clicked, with what it earned at the right. None when there is nothing to tell.
