@@ -85,8 +85,9 @@ function A.PostStep()
 end
 
 -- The game refused the post: no need to wait for an answer.
-ns.On("AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_POST_ERROR", function()
+ns.On("AUCTION_HOUSE_POST_ERROR", function()
   if not posting then return end
   posting = nil
+  ns.Watch(nil)
   ns.Refresh()
 end)
