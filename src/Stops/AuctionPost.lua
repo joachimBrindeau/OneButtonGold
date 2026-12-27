@@ -23,18 +23,22 @@ local function post(line, loc, qty, unit)
   local id = line.output
   posting = { sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
   local cost, gain = line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost -- crafting more can change them before these goods leave the bags
+  local left = qty
   ns.Watch(id, function(change)
     if change >= 0 then return end
+    local done = math.min(-change, left)
+    left = left - done
+    if left == 0 then ns.Watch(nil) end
     posting = nil
     A.live = A.live or answer -- the next auction of these goods needs no new lookup
     A.Recount()
     -- Now, because the Auction House can close before our auctions are counted again.
-    ns.char.listed[id] = (ns.char.listed[id] or 0) - change
+    ns.char.listed[id] = (ns.char.listed[id] or 0) + done
     -- By item, not by line: a new plan may have replaced the line meanwhile.
     local l = ns.Line(id)
-    if l then ns.Planner.Posted(l, -change) end
-    ns.Mail.Posted(id, -change, cost, gain)
-    ns.Log("posted", { id = id, qty = -change, unit = unit })
+    if l then ns.Planner.Posted(l, done) end
+    ns.Mail.Posted(id, done, cost, gain)
+    ns.Log("posted", { id = id, qty = done, unit = unit })
   end)
   local deposit -- asked after posting, so it can never stop a post
   if C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity then
