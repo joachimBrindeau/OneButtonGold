@@ -219,7 +219,7 @@ local function world()
   -- For an item instead of a commodity: price or false for a bid only, quantity, true when it is our own.
   G.items = {} -- item -> true when it is not a commodity
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- Auctionator's prices
-  G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden
+  G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden (shown in red), refused (the error when buying)
   G.spell = nil -- the ID of the spell being cast
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
@@ -332,8 +332,10 @@ local function merchant()
       hasExtendedCost = g.extended, isPurchasable = not g.forbidden }
   end }
   ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT = "Inventory is full.", "Bag full", "Not enough money", "Too many"
+  ERR_PURCHASE_LEVEL_TOO_LOW = "You must reach level %d to purchase that item."
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
+    if g.refused then return G.fire("UI_ERROR_MESSAGE", 1, g.refused) end
     G.gold = G.gold - n * g.price
     if g.stock > 0 then g.stock = g.stock - n end
     if not G.slow then G.add(g.id, n) end

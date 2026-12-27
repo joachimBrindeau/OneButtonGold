@@ -17,7 +17,7 @@ read_globals = {
   "C_Mail", "C_Map", "C_MerchantFrame", "C_Spell", "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo",
   "C_TradeSkillUI", "ClearOverrideBindings", "ColorManager", "CreateDataProvider", "CreateFrame",
   "CreateScrollBoxListLinearView", "CreateVector2D", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT",
-  "ERR_NOT_ENOUGH_MONEY", "Enum", "FlashClientIcon", "FormatShortDate", "GREEN_FONT_COLOR", "GameFontDisable", "GameFontHighlight",
+  "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW", "Enum", "FlashClientIcon", "FormatShortDate", "GREEN_FONT_COLOR", "GameFontDisable", "GameFontHighlight",
   "GameFontHighlightSmall", "GameFontNormal", "GameFontNormalSmall", "GameTooltip",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTime_GetFormattedTime", "GetBindingKey",

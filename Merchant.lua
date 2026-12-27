@@ -6,35 +6,32 @@ ns.Merchant = M
 local buying -- the current stack, until the goods arrive
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
--- refused: called for what the game does not let this character buy, such as goods for a higher level.
-local function eachItem(fn, refused)
+-- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
+local function eachItem(fn)
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
     if id and info and not info.hasExtendedCost and info.price > 0 then
       local stock = info.numAvailable
-      if info.isPurchasable ~= false then fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil)
-      elseif refused and stock ~= 0 then refused(id) end
+      fn(i, id, info.price / info.stackCount, stock and stock >= 0 and stock or nil, info.isPurchasable == false)
     end
   end
 end
 
 local function scan()
   local who = UnitName("npc")
-  eachItem(function(_, id, unit, stock)
-    ns.db.vendor[id] = { price = unit, stock = stock, who = who }
-    ns.char.refused[id] = nil
-  end, function(id) ns.char.refused[id] = true end)
+  eachItem(function(_, id, unit, stock) ns.db.vendor[id] = { price = unit, stock = stock, who = who } end)
 end
 
 -- resale: the line these goods are for, nil for materials.
-local function buy(slot, id, want, unit, resale)
+local function buy(slot, id, want, unit, resale, red)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, qty = want, due = want, at = time() }
+  local stack = { id = id, qty = want, due = want, at = time(), red = red }
   buying = stack
   ns.Watch(id, function(change)
     net = net + change
     if net <= 0 then return end
     ns.Pay(id, unit)
+    ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net
     if stack.due <= 0 then buying = nil end
@@ -62,7 +59,8 @@ end
 
 -- Why we cannot buy it here. Nil when we can.
 local function obstacle(id)
-  if ns.char.refused[id] then return "Not sold to you" end
+  local level = ns.char.refused[id]
+  if level then return level > 0 and "Needs level " .. level or "Vendor refused" end
   if ns.Sources.SoldOut(id) and ns.db.vendor[id].who == UnitName("npc") then return "Sold out" end
 end
 
@@ -92,7 +90,7 @@ function M.Step()
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
   local best, first -- the bags may not hold everything
-  eachItem(function(slot, id, unit, stock)
+  eachItem(function(slot, id, unit, stock, red)
     local s, line = short[id], ns.Line(id)
     local resale = line and line.kind == "vendor" and line.left > 0 and line or nil
     if not resale and not s then return end
@@ -106,7 +104,7 @@ function M.Step()
       best = ns.Step("vendor", ("Buy %d %s, %s"):format(want, ns.Name(id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
-          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale)
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
     end
   end)
@@ -115,12 +113,18 @@ end
 
 ns.On("MERCHANT_SHOW", function() scan() ns.Opened("merchant", MerchantFrame) end)
 ns.On("MERCHANT_UPDATE", function() if ns.at.merchant then scan() ns.Refresh() end end)
+local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
+-- Goods shown in red are not tried again after any error.
 ns.On("UI_ERROR_MESSAGE", function(_, message)
-  if not buying or message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
+  local level = buying and tonumber((message or ""):match(LEVEL))
+  if level or buying and buying.red and message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
+    and message ~= ERR_ITEM_MAX_COUNT then
+    ns.char.refused[buying.id] = level or 0
+  elseif not buying or message ~= ERR_INV_FULL and message ~= ERR_BAG_FULL and message ~= ERR_NOT_ENOUGH_MONEY
     and message ~= ERR_ITEM_MAX_COUNT then return end
   buying, going = nil, nil
   ns.Refresh()
 end)
-ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- the next visit tells again
+ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
 ns.On("MERCHANT_CLOSED", function() going = nil ns.Closed("merchant") end)

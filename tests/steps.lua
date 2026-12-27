@@ -587,7 +587,7 @@ for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
 end
 
 C = G.start() -- what a merchant really sells for gold
-G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, forbidden = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
+G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, extended = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
 G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(NextGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(NextGoldDB.vendor[8].price, 50, "price of one")
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(NextGoldDB.vendor[8].price, 60, "not after closing")
@@ -1505,13 +1505,24 @@ do
   G.market[late] = { { 800, 50 } } G.results(late) has(text(), "at 800c") has(C.NextStep().about, "Cheapest now")
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end
--- A vendor shows goods this character may not buy: off the plan, not sent back to the same vendor for ever.
+-- Goods shown in red are tried. Only what the game refuses leaves the plan, or we would be sent back for ever.
 do
-  flip() eq(line().left, 100, "planned") G.goods[1].forbidden = true G.fire("MERCHANT_UPDATE")
-  has(text(), "Make a plan") eq(line().left, 0, "off the plan") eq(logged("changed", "Not sold to you"), true, "says why")
+  local LEVEL = "You must reach level 40 to purchase that item."
+  local function red(refused)
+    flip() G.goods[1].forbidden, G.goods[1].refused = true, refused
+    has(text(), "Buy 100 Item5") C.Run()
+  end
+  red() eq(G.bag[5] > 0, true, "bought although red") eq(next(NextGoldCharDB.refused), nil, "not refused")
+  red(LEVEL) eq(G.gold, 1000000, "nothing paid") has(text(), "Make a plan") eq(line().left, 0, "off the plan")
+  eq(logged("changed", "Needs level 40"), true, "says why")
   eq(planned(), 0, "nor in the next plan") C = G.login() eq(planned(), 0, "remembered")
-  G.fire("PLAYER_LEVEL_UP") G.goods[1].forbidden = nil G.fire("MERCHANT_SHOW") eq(planned() > 0, true, "after a level it can be")
-  materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = -1, forbidden = true } } G.fire("MERCHANT_SHOW") text()
+  G.fire("PLAYER_LEVEL_UP") G.goods[1].refused = nil eq(planned() > 0, true, "tried again after a level")
+  red("Another reason") text() eq(line().left, 0, "refused without a level") eq(logged("changed", "Vendor refused"), true, "says so")
+  red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
+  flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
+  flip() NextGoldCharDB.refused[5] = true C = G.login() eq(NextGoldCharDB.refused[5], nil, "an older version never tried")
+  materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
+  G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") C.Run() text()
   eq(line().left, 0, "a material too")
 end
 -- The log: what really happened, once, newest first.
