@@ -11,7 +11,8 @@ local canScan, scanningNow, scans = false, false, 0
 local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
-local C = { Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
+local setup
+local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, CanScan = function() return canScan end, Scanning = function() return scanningNow end, Scan = function() scans = scans + 1 end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetBudget = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -67,7 +68,7 @@ eq(cast.over, NextGoldFrame.go, "lies on the main button, so it follows every mo
 cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
 eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
 eq(cast.shown, true, "still offered after docking") eq(cast.over, NextGoldFrame.go, "still on the main button")
-on.PLAYER_REGEN_DISABLED() eq(cast.shown, false, "hidden when a fight starts") eq(G.keys.F, nil, "key given back")
+on.PLAYER_REGEN_DISABLED() on.UPDATE_BINDINGS() eq(cast.shown, false, "hidden when a fight starts, also when giving the key back tells of new bindings") eq(G.keys.F, nil, "key given back")
 eq(cast.over, nil, "lets go of the window, or the fight would lock it")
 G.combat = true ns.UI.Refresh() NextGold_Toggle() NextGold_Toggle() eq(cast.shown, false, "left alone in combat")
 G.combat = false on.PLAYER_REGEN_ENABLED() eq(cast.shown, true, "back after the fight")
@@ -96,18 +97,13 @@ hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") 
 hover() NextGold_Toggle() eq(over.shown, false, "closes with the window") NextGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
 sought = nil G.has(hover(), "Click to find it") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(sought, craft.craft, "found in the open window")
--- The gear at the left of a row opens the same menu, and shows only under the mouse.
+-- The gear at the left of a row opens the same menu. The game shows it under the mouse.
 do
-  hover() local r = G.rows[2].row eq(r.menu.shown, false, "not without the mouse")
-  r.under = true r.scripts.OnEnter(r) eq(r.menu.shown, true, "under the mouse")
-  r.scripts.OnLeave(r) eq(r.menu.shown, true, "stays while the mouse is on the gear itself")
+  hover() local r = G.rows[2].row eq(r.menu.shown, true, "on a product") eq(r.gear.shown, true, "drawn with the highlight")
   G.menu = {} r.menu.scripts.OnClick(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
-  r.under = false r.menu.scripts.OnLeave(r.menu) eq(r.menu.shown, false, "gone with the mouse")
-  craft.spell = "Cooking" hover() r = G.rows[2].row r.under = true r.scripts.OnEnter(r) eq(over.shown, true, "also with the spell button over the row") eq(r.menu.shown, true, "still there")
-  r.under = false over.scripts.OnLeave(over) eq(r.menu.shown, false, "gone too")
-  r.under = true r.scripts.OnEnter(r) r.scripts.OnLeave(r) eq(over.shown, true, "the spell button has the mouse now")
-  r.under = false r.scripts.OnLeave(r) eq(over.shown, false, "left by the gear's side: no spell stays behind") craft.spell = nil
-  r = G.rows[1].row r.under = true r.scripts.OnEnter(r) eq(r.menu.shown, false, "nothing to leave out on a step")
+  craft.spell = "Cooking" hover() eq(over.inset, 20, "the spell button leaves it free") eq(over.gear.shown, true, "and draws it too")
+  craft.line = nil hover() eq(over.inset, 0, "a part has no menu: all of the row casts") eq(over.gear.shown, false, "no gear") eq(G.rows[2].row.menu.shown, false, "nor its button")
+  craft.line, craft.spell = item.line, nil hover() eq(G.rows[1].row.menu.shown, false, "nothing to leave out on a step")
 end
 -- A material at the Auction House: a click shows the shopping list in Auctionator.
 local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
@@ -125,13 +121,14 @@ G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.lea
 do local plan = ns.char.plan ns.UI.Refresh() eq(gain.text, "Spend 300c   Expect +500c" .. EDIT, "the plan") ns.char.plan = nil ns.UI.Refresh() eq(gain.text, "", "no plan") ns.char.plan = plan ns.UI.Refresh() end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
-step = { phase = "craft", text = "Open Cooking", spell = "Cooking", setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } } }
+step = { phase = "craft", text = "Open Cooking", spell = "Cooking" }
+setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } }
 ns.UI.Refresh() eq(gain.enabled, false, "no planning") G.has(NextGoldFrame.gain.text, "unlocks")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].text, "Set up", "the title") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
-step = normal over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(gain.enabled, true, "planning again")
+step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(gain.enabled, true, "planning again")
 -- The rescan icon: says where to go, scans at the Auction House, and waits during a scan.
 local function icon() ns.UI.Refresh() GameTooltip.lines = {} NextGoldFrame.rescan.scripts.OnEnter(NextGoldFrame.rescan) return table.concat(GameTooltip.lines, "\n") end
 do local was = age age = 5 G.has(icon(), "Prices: 90s ago") age = nil G.has(icon(), "Scan with Auctionator first") age = was end -- never without a number

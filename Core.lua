@@ -53,11 +53,14 @@ end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 
--- Work in progress, which a new plan must not replace: goods to post, or materials paid at the Auction House.
+-- Materials paid at the Auction House that the plan still has to use.
+local function inUse()
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
+end
+-- Work in progress, which a new plan must not replace.
 local function busy()
-  for _, l in ipairs(ns.Lines()) do
-    if ns.ReadyToPost(l) or l.left > 0 and ns.char.plan.bought then return true end
-  end
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) then return true end end
+  return inUse()
 end
 
 -- A plan that newer prices may replace by themselves, with the same amount. A new round asks for the amount.
@@ -230,12 +233,8 @@ end
 
 -- Asks first when paid materials would be left without their plan.
 function C.AskReset()
-  for _, l in ipairs(ns.Lines()) do
-    if l.left > 0 and ns.char.plan.bought then
-      return StaticPopup_ShowGenericConfirmation("You already paid for materials of this plan. Drop it?", C.Reset)
-    end
-  end
-  C.Reset()
+  if not inUse() then return C.Reset() end
+  StaticPopup_ShowGenericConfirmation("You already paid for materials of this plan. Drop it?", C.Reset)
 end
 
 function C.Skip(line, forever)
@@ -385,8 +384,8 @@ local function directions()
   end
 end
 
--- What to do once before planning, as a list for the window. Nil when all is done. A missing scan hides no plan.
-local function setup()
+-- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.
+function C.Setup()
   local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
   if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0) then return end
   todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned }
@@ -400,7 +399,7 @@ local function firstScan()
   return go("plan", "Go to the Auction House to scan prices", ns.Nearest("Auctioneer"))
 end
 
-local function nextStep()
+function C.NextStep()
   local at = ns.at
   -- Nothing else before all recipes are known.
   local unread = ns.Sources.UnreadProfession()
@@ -415,13 +414,6 @@ local function nextStep()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   return directions() or firstScan() or ns.Step("plan", "Make a plan", C.AskPlan)
-end
-
--- With setup, the window is locked and shows that list.
-function C.NextStep()
-  local step = nextStep()
-  step.setup = setup()
-  return step
 end
 
 function C.Run()

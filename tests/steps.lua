@@ -1221,7 +1221,7 @@ do
   AUCTIONATOR_SAVEDVARS.TimeOfLastBrowseScan = G.clock G.finish() eq(NextGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
   fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(NextGoldFrame.gain.enabled, false, "no plan without prices")
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetBudget(500000) C.MakePlan() NextGoldDB.scans.PvP = nil
-  NextGoldFrame:Show() eq(C.NextStep().setup, nil, "never hides a plan in progress")
+  NextGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
   fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
   local function row() return G.rows[4] end
@@ -1737,8 +1737,8 @@ do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") NextGoldFrame:Show() eq(NextGoldFrame.title, "Next Gold", "no plan")
   C.SetBudget(500000) C.MakePlan() eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "nothing done yet")
   local function head() for _, r in ipairs(G.rows) do if r.phase == "craft" then return r.note end end end
-  eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 4 min", "the time they take")
-  line().left = 31 G.fire("PLAYER_MONEY") eq(head(), "1 item, 2 min", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
+  eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
+  line().left = 31 G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
   line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 0 of 1 done", "not before it is posted")
   line().toPost = 0 G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold: 1 of 1 done", "posted")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(NextGoldFrame.title, "Next Gold", "what a check took off does not count") G.cast = 0

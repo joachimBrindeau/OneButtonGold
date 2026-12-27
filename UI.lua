@@ -9,13 +9,14 @@ local log -- the log window, attached to the main one
 local open = { changes = true } -- also the sections of the log. Only an automatically opened row closes when its step ends
 local cast -- lies over the main button when the step casts a spell, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered -- the spell it casts now, or INTERACT while the player's key does that
+local offered, offeredKey -- the spell it casts now, or INTERACT while the player's key does that. And that key
 local hover -- the same for the craft under the mouse: lies over its row
 
 local LESSONS = { vendor = "a vendor", ah = "the Auction House" }
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local LOADING = { { "Loading your items...", "" } }
 local IDLE = { { "Nothing to do yet", "" } }
+local ROW_HEIGHT = 22
 local WIDTH = 399 -- the smallest: the money line fits
 local HAPPENED = { planned = "New plan for", bought = "Bought", failed = "Could not buy", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
@@ -114,15 +115,16 @@ local function clicked(row, button)
   end
 end
 
--- The gear opens the menu of a row. Only under the mouse, in the empty space at the left.
-local function showMenu(row)
-  local item = row.data.item
-  row.menu:SetShown(item and (item.line or item.learn) and row:IsMouseOver() or false)
+-- The gear in the empty space at the left opens the menu of a row. The game shows this layer only under the mouse.
+local GEAR_SPACE = 20
+local function addGear(owner)
+  owner.gear = owner:CreateTexture(nil, "HIGHLIGHT")
+  owner.gear:SetAtlas("questlog-icon-setting", true)
+  owner.gear:SetPoint("CENTER", owner, "LEFT", GEAR_SPACE / 2, 0)
 end
 
 local function leaveRow()
   if InCombatLockdown() or not hover.row then return end
-  showMenu(hover.row)
   hover.row = nil
   hover:ClearAllPoints()
   hover:Hide()
@@ -130,12 +132,13 @@ end
 
 local function enterRow(row)
   tooltip(row)
-  showMenu(row)
   local spell = row.data.item and row.data.item.spell
   if not spell or InCombatLockdown() then return end
   hover.row = row
   hover:SetAttribute("spell", spell)
   hover:SetAllPoints(row)
+  hover:SetHitRectInsets(row.menu:IsShown() and GEAR_SPACE or 0, 0, 0, 0) -- leaves the gear free
+  hover.gear:SetShown(row.menu:IsShown())
   hover:Show()
 end
 
@@ -162,20 +165,15 @@ local function build(row)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
-  local function leave()
-    GameTooltip_Hide()
-    showMenu(row)
-    if not row:IsMouseOver() then leaveRow() end -- by the side of the gear, which the spell button leaves free
-  end
-  row:SetScript("OnLeave", leave)
+  row:SetScript("OnLeave", GameTooltip_Hide)
+  addGear(row)
   row.menu = CreateFrame("Button", nil, row)
-  row.menu:SetSize(14, 14)
-  row.menu:SetPoint("LEFT", 3, 0)
-  row.menu:SetNormalAtlas("questlog-icon-setting")
-  row.menu:SetHighlightAtlas("questlog-icon-setting", "ADD")
+  row.menu:SetSize(GEAR_SPACE, ROW_HEIGHT)
+  row.menu:SetPoint("LEFT")
+  addGear(row.menu)
   row.menu:SetScript("OnClick", function() clicked(row, "RightButton") end)
   row.menu:SetScript("OnEnter", function() tooltip(row) end)
-  row.menu:SetScript("OnLeave", leave)
+  row.menu:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
@@ -191,7 +189,9 @@ local function fill(row, d)
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
   row:EnableMouse(not d.done) -- nothing to open
-  showMenu(row)
+  local menu = d.item and (d.item.line or d.item.learn) ~= nil or false
+  row.menu:SetShown(menu)
+  row.gear:SetShown(menu)
   -- The minus is thin: use its own atlas size.
   if d.phase then row.sign:SetAtlas(open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
 end
@@ -219,7 +219,7 @@ local function listRows(active)
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
-    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and (", %d min"):format(math.ceil(seconds / 60)) or "")
+    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")
     rows[#rows + 1] = { phase = p.key, text = p.label, active = p.key == active, note = note }
     for _, i in ipairs(open[p.key] and p.items or {}) do
       rows[#rows + 1] = { id = i.id, item = i, text = ns.Name(i.id), note = noteOf(p.key, i) }
@@ -258,8 +258,9 @@ end
 local function offerSpell(step)
   local spell = step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
-  if InCombatLockdown() or offer == offered then return end
-  offered = offer
+  local mine = GetBindingKey("NEXTGOLD_NEXT")
+  if InCombatLockdown() or offer == offered and mine == offeredKey then return end
+  offered, offeredKey = offer, mine
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
@@ -377,7 +378,7 @@ function UI.Refresh()
     return
   end
   local step = UI.ShowStep()
-  local locked = step.setup
+  local locked = C.Setup()
   local scanning = C.Scanning() -- the main button tells how far
   frame.list:SetDataProvider(CreateDataProvider(locked and setupRows(locked) or listRows(scanning and current or step.phase)), ScrollBoxConstants.RetainScrollPosition)
   local under = hover.row and hover.row.data.item -- rows are recycled: the one under the mouse may be another item now
@@ -428,7 +429,7 @@ local function createList(owner)
   bar:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
   bar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
   local view = CreateScrollBoxListLinearView()
-  view:SetElementExtent(22)
+  view:SetElementExtent(ROW_HEIGHT)
   view:SetElementInitializer("Button", fill)
   ScrollUtil.InitScrollBoxListWithScrollBar(list, bar, view)
 end
@@ -446,7 +447,7 @@ local function createHover()
   hover = secureButton("NextGoldRowButton", "SecureActionButtonTemplate")
   hover:SetAttribute("type1", "spell") -- left click only, the right one opens our menu
   hover:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
-  hover:SetHitRectInsets(20, 0, 0, 0) -- leaves the gear of the row free
+  addGear(hover)
   hover:SetScript("OnEnter", function(b) if b.row then tooltip(b.row) end end)
   hover:SetScript("OnLeave", function() GameTooltip_Hide() leaveRow() end)
   hover:SetScript("PostClick", function(b, button, down) if not down and b.row then clicked(b.row, button) end end)
@@ -594,13 +595,8 @@ end
 -- The last moment it can be hidden: it must not float over a fight.
 ns.On("PLAYER_REGEN_DISABLED", function() offerSpell() leaveRow() end)
 ns.On("PLAYER_REGEN_ENABLED", UI.Refresh)
-local key -- as the player set it. What we lend it to brings the same event, so only a change counts
-ns.On("UPDATE_BINDINGS", function()
-  if GetBindingKey("NEXTGOLD_NEXT") == key then return end
-  key = GetBindingKey("NEXTGOLD_NEXT")
-  offerSpell() -- offered again with the new key
-  UI.Refresh()
-end)
+-- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
+ns.On("UPDATE_BINDINGS", function() if GetBindingKey("NEXTGOLD_NEXT") ~= offeredKey then UI.Refresh() end end)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", UI.ShowStep) -- someone else is in reach of the interact key
 
 local function somethingToDo()

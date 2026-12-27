@@ -99,7 +99,7 @@ A step that opens a profession has `spell`, which `UI.lua` offers on a secure bu
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left.
-While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. Its step then has `setup`, the list of both, which `UI.lua` shows instead of the plan.
+While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. `Setup()` then gives the list of both, which `UI.lua` shows instead of the plan.
 `Progress()` counts the products of the plan that are done, and all of them. `AskReset()` asks before it drops a plan with paid materials left to use. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
