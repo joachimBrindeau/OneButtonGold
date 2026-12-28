@@ -152,6 +152,16 @@ do -- which plans a visit keeps
   OneButtonGoldCharDB.plan.counted = nil eq(C.GoesOn(), false, "not one that was never begun")
 end
 
+do -- newer prices replace a plan by themselves, unless its goods can be posted now
+  for _, case in ipairs({ { "in the bags", 100, 0, false }, { "in the bank", 0, 100, true }, { "on hold", 100, 0, true } }) do
+    C = S.bought() G.bag[5], G.bank[5] = case[2], case[3]
+    if case[1] == "on hold" then S.line().held = 5 end
+    local plan = OneButtonGoldCharDB.plan
+    OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh()
+    eq(OneButtonGoldCharDB.plan ~= plan, case[4], "planned again with goods " .. case[1])
+  end
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100
