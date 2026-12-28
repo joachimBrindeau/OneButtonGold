@@ -46,6 +46,12 @@ G.results(1) has(text(), "Buy 50 Item1") C.Run() eq(G.started, 2, "ask for the s
 G.fire("COMMODITY_PRICE_UPDATED", 110, 5500) C.Run() eq(G.confirmed, 1, "pay the new quote on its own click") awaited(50, "only the shortage")
 
 ---------------------------------------------------------------- the plan changes during a purchase
+C = materials() G.ns.Planner.MAX_SLIPPAGE = 2
+G.ns.Planner.Reprice(line(), 1000) C.Run()
+G.fire("COMMODITY_PRICE_UPDATED", 120, 24000) has(text(), "Confirm 200 Item1")
+G.ns.Planner.Reprice(line(), 331) C.Run()
+eq(G.confirmed, 0, "the held quote exceeds the current plan limit") eq(G.cancelled, 1, "the old quote is cancelled")
+
 C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(S.checking(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
 C = materials() C.MakePlan() has(S.checking(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
 for _, change in ipairs({ function() C.MakePlan() end, function() C.Skip(line()) end }) do

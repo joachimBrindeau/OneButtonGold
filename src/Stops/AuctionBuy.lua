@@ -38,10 +38,12 @@ function A.PurchaseStep()
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
   if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
+  local limit = math.min(purchase.limit, ns.BuyLimit(shortage) * purchase.qty)
+  if purchase.total > limit then return A.DropQuote() end
   local poor = tooDear(goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
-    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(purchase.limit))
+    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit))
 end
 
 local function bought(id, qty, total, commodity)
