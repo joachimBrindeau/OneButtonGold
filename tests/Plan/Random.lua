@@ -15,6 +15,7 @@ local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
+local boughtAt -- when the newest one at a vendor was made
 -- byHand: the player buys in Blizzard's own window. failures: of mail and scans
 local byHand, handBuys, failures = false, 0, 0
 local own -- what that added to the gold at work since the plan was made, as a higher price counts for all we have
@@ -30,7 +31,7 @@ local function openVendor()
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
     if g.refused then refusals = refusals + 1 return buy(i, n) end
-    lastBought = g.id
+    lastBought, boughtAt = g.id, G.clock
     if g.id == 5 then cheapest = math.min(cheapest or g.price, g.price) end
     buy(i, n)
     if G.slow then table.insert(late, { G.goods[i].id, n }) end
@@ -335,6 +336,22 @@ local function vendorTwice()
   atWork(worked, gold - G.gold)
   own = own + math.max(0, G.ns.AtWork() - worked)
 end
+-- The player sells some goods to the vendor by hand, and buys them back at once.
+local buybacks = 0
+local function buyBack()
+  if refusing or late[1] then return end
+  vendor()
+  if late[1] or S.text():find("^Buying ") then return end
+  local id = ({ 1, 3, 5 })[random(3)]
+  local n = math.min(G.unbound(id), random(30))
+  if n == 0 then return end
+  local worked, line = G.ns.AtWork(), G.ns.Line(id)
+  local left, toPost = line and line.left, line and line.toPost
+  buybacks = buybacks + 1
+  G.add(id, -n) S.text() G.add(id, n)
+  if math.abs(G.ns.AtWork() - worked) > 1 then error("selling and buying back Item" .. id .. " changed the gold at work", 0) end
+  if line and G.ns.Line(id) == line and (line.left ~= left or line.toPost ~= toPost) then error("selling and buying back Item" .. id .. " changed its line", 0) end
+end
 -- The player crafts some of a planned product or part in Blizzard's own window.
 local handCrafts = 0
 local function craftByHand()
@@ -444,7 +461,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 6, "vendor twice", vendorTwice }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 14, "vendor twice", vendorTwice }, { 3, "buy back", buyBack }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -469,6 +486,8 @@ local ACTS = {
   { 2, "quote jumps", function() jump = 0.5 + random(20) / 10 end }, { 2, "quote calm", function() jump = 1 end },
   { 4, "reload", function() -- changes nothing
     leave()
+    -- A vendor purchase keeps its line until its wait ends, also when some were used as they came. A reload ends that wait.
+    if boughtAt and G.clock - boughtAt < G.ns.ANSWER then wait(G.ns.ANSWER) end
     local before = S.text()
     G.login() openMarket()
     G.eq(S.text(), before, "the step after a reload")
@@ -625,7 +644,7 @@ for run = 1, RUNS do
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
-  gone, refusePost, refusing, own = {}, false, false, 0
+  gone, refusePost, refusing, own, boughtAt = {}, false, false, 0, nil
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
@@ -666,6 +685,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(buybacks > RUNS / 10, "too few goods bought back: " .. buybacks)
 assert(quickBuys > RUNS / 50 and lateRefusals > RUNS / 50, ("too few: %d quick vendor purchases, %d late refusals"):format(quickBuys, lateRefusals))
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
   and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
