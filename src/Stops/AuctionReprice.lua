@@ -3,7 +3,6 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- auctions we looked at during this visit
-A.expired = {} -- auction IDs already moved to the mail, even if a stale count still shows them
 local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
 local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
 -- A cancel the game still has to answer, if any.
@@ -16,6 +15,7 @@ local function cancelled(auctionID)
   local c = cancelling[auctionID]
   if not c then return end
   cancelling[auctionID] = nil
+  A.RemoveOwned(auctionID)
   ns.Count("returning", c.id, c.qty)
   if not c.gone then ns.Count("listed", c.id, -c.qty) end -- now, or they count twice until our auctions are read again
 end
@@ -33,20 +33,17 @@ function A.ForgetOwned()
   for auctionID, c in pairs(cancelling) do
     if waiting(c) then cancelled(auctionID) else c.sent = nil end
   end
-  A.owned, A.expired, checked = nil, {}, {}
+  A.owned, A.removed, checked = nil, {}, {}
 end
 ns.On("PLAYER_LOGOUT", A.ForgetOwned) -- a /reload closes the Auction House without telling. This comes just before saving
 
 local function expired(auctionID)
   if not (ns.at.ah and auctionID) then return end
-  for i, a in ipairs(A.owned or {}) do
-    if a.auctionID == auctionID then
-      A.expired[auctionID], cancelling[auctionID] = true, nil
-      table.remove(A.owned, i)
-      ns.Count("listed", a.itemKey.itemID, -a.quantity)
-      ns.Count("expired", a.itemKey.itemID, a.quantity)
-      break
-    end
+  local a = A.RemoveOwned(auctionID)
+  if a then
+    cancelling[auctionID] = nil
+    ns.Count("listed", a.itemKey.itemID, -a.quantity)
+    ns.Count("expired", a.itemKey.itemID, a.quantity)
   end
   A.Recount()
 end
@@ -57,7 +54,7 @@ end)
 
 -- Every cancel: ours, and those made by hand in Blizzard's list. Only of goods we posted, others are the player's own.
 hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
-  if A.expired[auctionID] then return end
+  if A.removed[auctionID] then return end
   checked[auctionID] = true
   for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
     local id = a.itemKey.itemID

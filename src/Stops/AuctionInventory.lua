@@ -2,6 +2,14 @@
 local _, ns = ...
 local A = ns.Auction
 
+A.removed = {} -- auctions moved to mail that a stale snapshot may still show
+function A.RemoveOwned(auctionID)
+  A.removed[auctionID] = true
+  for i, a in ipairs(A.owned or {}) do
+    if a.auctionID == auctionID then return table.remove(A.owned, i) end
+  end
+end
+
 local recount -- our running auctions must be counted again: "ask" for them, wait once "asked", then "read" the answer
 local since = 0 -- when this visit first needed a new count
 local sent -- the last query, separate from the planning deadline
@@ -30,7 +38,7 @@ function A.CountListed()
     local listed, sold, owned, asked = {}, {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
       local id = a.itemKey.itemID
-      if not A.expired[a.auctionID] then
+      if not A.removed[a.auctionID] then
         if a.status == Enum.AuctionStatus.Active then
           local n, net = listed[id] or 0, ns.Planner.Net(a.buyoutAmount or a.bidAmount or 0) -- for one
           asked[id] = ((asked[id] or 0) * n + net * a.quantity) / (n + a.quantity)
