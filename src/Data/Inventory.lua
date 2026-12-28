@@ -197,18 +197,23 @@ function ns.LeftOver(lines)
   return out
 end
 
-local watch -- bag count we expect to change: { id, count, fn }
+local watches = {} -- bag counts we expect to change, by item: { count, fn }. Several can be on their way
 
-function ns.Watch(id, fn) watch = id and { id = id, count = ns.Bags(id), fn = fn } or nil end
+-- One for each item: a new one replaces it. Without an item, all are forgotten. Without fn, only that of this item.
+function ns.Watch(id, fn)
+  if not id then watches = {} return end
+  watches[id] = fn and { count = ns.Bags(id), fn = fn } or nil
+end
 
 -- What really entered or left the bags is what counts, not what we asked for.
 ns.On("BAG_UPDATE_DELAYED", function()
-  if watch then
-    local count = ns.Bags(watch.id)
-    local change = count - watch.count
-    watch.count = count
-    if change ~= 0 then watch.fn(change) end
+  local changed = {} -- first, as each fn may start or stop a watch
+  for id, w in pairs(watches) do
+    local count = ns.Bags(id)
+    if count ~= w.count then changed[#changed + 1] = { id = id, watch = w, change = count - w.count } end
+    w.count = count
   end
+  for _, c in ipairs(changed) do if watches[c.id] == c.watch then c.watch.fn(c.change) end end
   if ns.at.craft or ns.at.mail then ns.Settle() end
   ns.Refresh()
 end)

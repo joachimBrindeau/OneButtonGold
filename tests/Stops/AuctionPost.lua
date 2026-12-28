@@ -66,6 +66,15 @@ do -- goods we paid for that are not to post in the plan, posted by hand: they s
   eq(OneButtonGoldCharDB.posted.Item4, nil, "never paid for: the player's own")
 end
 
+do -- two posts by hand, of different goods, before the first ones leave the bags: both count
+  bought() G.bag[1] = 40 G.ns.Pay(1, 100) G.fire("AUCTION_HOUSE_SHOW")
+  local before = G.ns.AtWork()
+  G.asks = true C_AuctionHouse.PostCommodity({ id = 5 }, 2, 60, 900) C_AuctionHouse.PostCommodity({ id = 1 }, 2, 40, 900) G.asks = nil
+  G.add(5, -60) has(text(), "Posting 40 Item1", "still waits for the second") G.add(1, -40)
+  eq(OneButtonGoldCharDB.listed[5], 60, "the first") eq(OneButtonGoldCharDB.listed[1], 40, "the second")
+  eq(line().toPost, 40, "not to post again") eq(G.ns.AtWork(), before, "as much gold at work")
+end
+
 do -- bought for less than planned: the profit counts what they really cost
   C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
   arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")

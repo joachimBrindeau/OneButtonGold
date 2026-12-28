@@ -17,7 +17,8 @@ local function await(line, loc, qty, unit)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
-  posting = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
+  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
+  posting = mine
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
   local left = qty
@@ -25,8 +26,8 @@ local function await(line, loc, qty, unit)
     if change >= 0 then return end
     local done = math.min(-change, left)
     left = left - done
-    if left == 0 then ns.Watch(nil) end
-    posting = nil
+    if left == 0 then ns.Watch(id) end
+    if posting == mine then posting = nil end -- other goods may still be on their way
     A.live = A.live or answer -- the next auction of these goods needs no new lookup
     A.Recount()
     -- Now, because the Auction House can close before our auctions are counted again.

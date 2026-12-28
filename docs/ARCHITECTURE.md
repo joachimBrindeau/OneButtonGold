@@ -85,7 +85,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
-  bag count of `id` since the last call. One watch at a time. `ns.Watch(nil)` clears it. Bag updates always refresh.
+  bag count of `id` since the last call. One watch for each item. `ns.Watch(id)` ends it, `ns.Watch(nil)` ends all. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
