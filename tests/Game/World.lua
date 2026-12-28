@@ -27,6 +27,7 @@ return function()
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
   OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = nil, { scanned = 900, scan = G.scannedAll(900) }, nil
+  TSM_API, C_PlayerInteractionManager = nil, nil
 
   print = function(t) G.said[#G.said + 1] = t end
   time = function(t) return t and 0 or G.clock end

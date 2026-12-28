@@ -44,7 +44,7 @@ do
   G.start() G.professions = { "Mining" } G.learn("Smelting") eq(text(), "Make a plan", "a window named after its spell locks nobody out")
 end
 
-G.restored = true G.start(true) OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Make a plan", "never empty when the game has put it back") G.restored = nil
+G.new() G.restored = true G.login(true) OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Make a plan", "never empty when the game has put it back")
 G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(OneButtonGoldCastButton.shown, true, "offers the spell") eq(OneButtonGoldCastButton.attributes.spell, "Smelting", "the right one")
 eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before") eq(OneButtonGoldFrame.amount.shown, false, "no planning")

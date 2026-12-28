@@ -23,15 +23,10 @@ local clock = model("Clock")
 local bags = model("Bags", none)
 local world = model("World", map, clock, bags)
 
-function G.new()
-  world() frames() scan() professions() merchant() auctionHouse() mailbox()
-  return G
-end
-
 -- Without the window, unless asked: a refresh would then ask for the next step by itself.
 function G.start(window) G.new() return G.login(window) end
 
--- Loads the addon and logs in. A second call is a /reload: only the saved variables remain.
+-- A /reload replaces the addon's runtime, not the simulated game world or saved variables.
 function G.login(window)
   frames() auctionHouse() G.tickers = {}
   local ns = G.load({}, function(f) return window or not G.window(f) end)
@@ -45,5 +40,15 @@ function G.login(window)
   ns.Planner.BASE.maxListed = ns.Planner.BASE.listed -- the same for how much of a product is made
   return ns.Core
 end
+
+-- Keep the same fixture handle for suites, but never carry their state into a new world.
+local helpers = {}
+function G.new()
+  for k in pairs(G) do G[k] = nil end
+  for k, v in pairs(helpers) do G[k] = v end
+  world() frames() scan() professions() merchant() auctionHouse() mailbox()
+  return G
+end
+for k, v in pairs(G) do helpers[k] = v end
 
 return G

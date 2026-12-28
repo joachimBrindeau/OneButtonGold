@@ -3,7 +3,6 @@ local G, none = ...
 
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
-G.Widget = M
 for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
   "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
@@ -81,18 +80,22 @@ function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
 end
 
+local named = {}
 return function()
+  for name in pairs(named) do _G[name] = nil end
+  named = {}
+  OneButtonGold_Toggle, OneButtonGold_Next, SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = nil, nil, nil, nil
+  BINDING_NAME_ONEBUTTONGOLD_TOGGLE, BINDING_NAME_ONEBUTTONGOLD_NEXT = nil, nil
   G.rows, G.menu, G.made = {}, {}, {}
   CreateFrame = function(_, name)
     local f = G.frame()
     f.Inset, f.TopTileStreaks = G.frame(), G.frame()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     G.made[#G.made + 1] = f
-    if name then _G[name] = f end
+    if name then _G[name], named[name] = f, true end
     f.restored = name == "OneButtonGoldFrame" and G.restored -- put back by the game after a /reload
     return f
   end
-  OneButtonGoldFrame, OneButtonGoldCastButton, OneButtonGoldLogFrame = nil, nil, nil
   HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end

@@ -19,7 +19,7 @@ P.BASE.maxListed = most
 suite("Plan/Replay", P, arg[1], print)
 suite("Plan/Cycle", G)
 
-G = dofile("tests/game.lua")
+suite("Game/Isolation", G)
 local scenarios = suite("Scenarios", G)
 for _, name in ipairs({
   "Stops/Merchant",
@@ -63,5 +63,5 @@ for _, name in ipairs({
 }) do
   suite(name, G, scenarios)
 end
-suite("UI/Window", dofile("tests/game.lua"))
+suite("UI/Window", G)
 print("all tests passed")
