@@ -25,7 +25,7 @@ ns.On("PLAYER_LOGIN", function()
   char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
-  db.scans = nil -- scan times of Auctionator, from before our own scan: char.scanned
+  db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil until the player answered.
   -- char.mode: the key of the profile.
   -- char.spots: where the player found vendors and services, by name.

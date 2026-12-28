@@ -1,4 +1,4 @@
--- Exercises our own scan, the prices it keeps, and what comes along from Auctionator.
+-- Exercises our own scan, and the prices it keeps.
 local G, S = ...
 local eq = G.eq
 local C
@@ -123,17 +123,4 @@ do -- prices per day: the lowest of each, for 21 days
   source.Seen(9, 700, 5) listed, lows = select(2, G.realHistory(9)) eq(#lows, 2, "two days") eq(listed, 5, "listed today")
   G.clock = G.clock + 21 * day source.Seen(9, 800, 5) eq(#select(3, G.realHistory(9)), 1, "old days go")
   G.clock = G.clock + 21 * day source.Prune() eq(prices()[9], nil, "so do goods nobody sells any more")
-end
-
-do -- what Auctionator knew comes along once, also when it is enabled later
-  G.new() G.clock = 10 * 86400 G.login() eq(next(prices()), nil, "nothing to take over")
-  Auctionator = { Database = { db = { version = 2,
-    ["5"] = { m = 90, h = { ["10"] = 100, ["9"] = 80, ["11"] = 1 }, l = { ["10"] = 70 }, a = { ["10"] = 12 } }, ["gr:5:1"] = { m = 1, h = { ["10"] = 1 } }, ["6"] = "text" } } }
-  AUCTIONATOR_VENDOR_PRICE_CACHE = { ["7"] = 25, __dbversion = 1 }
-  G.login()
-  local now, listed, lows = G.realHistory(5) table.sort(lows)
-  eq(now, 90, "its price") eq(listed, 12, "how many") eq(#lows, 2, "its days") eq(lows[1], 70, "the lowest of a day") eq(lows[2], 80, "or its only one")
-  eq(prices()[6], nil, "nothing it cannot read") eq(G.ns.Sources.VendorPrice(7), 25, "vendor prices too")
-  Auctionator.Database.db["5"].m = 1 G.login() eq((G.realHistory(5)), 90, "only once") Auctionator, AUCTIONATOR_VENDOR_PRICE_CACHE = nil, nil
-  G.login() eq((G.realHistory(5)), 90, "and stays without it")
 end

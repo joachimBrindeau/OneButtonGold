@@ -43,8 +43,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Leveler: levels your professions. It accepts less gold per hour for skill points: a craft that gives skill without losing gold is never too slow. You set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, it plans like Balanced.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
-A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have
-Auctionator? Its prices are taken over at your first login.
+A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
 ## How it picks crafts and Auction House trades
 

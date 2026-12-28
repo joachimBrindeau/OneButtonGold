@@ -82,7 +82,7 @@ A module may read another module's table only inside functions, never while load
 
 ## `ns`: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
-- `ns.market`: the ruleset and faction, like "PvP Horde", as Auctionator names it too. `ns.db.sales` and `ns.db.prices` are kept per market.
+- `ns.market`: the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.prices` are kept per market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `craft` and `bank`.
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.
@@ -132,7 +132,7 @@ A module may read another module's table only inside functions, never while load
 - `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
 - `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
 - `Seen(id, price, listed)` keeps a scanned price, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
-- The first login in a market takes over the prices and vendor prices of Auctionator, when it is there. Nothing else needs it.
+- Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
 - `Wanted()`: every item this character can make, buy, resell or learn from. `ItemKey(id)`: how the Auction House lists it, gear by item level.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods.

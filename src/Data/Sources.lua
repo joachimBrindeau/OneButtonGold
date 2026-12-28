@@ -24,7 +24,6 @@ function ns.Sources.VendorPrice(id)
   local seen = ns.db.vendor[id]
   if ns.Sources.VendorBlocked(id) then return end
   if seen then return seen.price, seen.stock end
-  return ns.db.asks[id]
 end
 
 -- Kept per character: each scans only what it can use.

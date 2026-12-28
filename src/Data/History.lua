@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local KEEP = 21 -- days of prices to keep
-local FIRST = time({ year = 2020, month = 1, day = 1, hour = 0 }) -- days start at midnight, and count like Auctionator's
+local FIRST = time({ year = 2020, month = 1, day = 1, hour = 0 }) -- days start at midnight. Saved prices count from here
 local function today() return math.floor((time() - FIRST) / 86400) end
 
 -- The Auction House is shared by all realms with the same rules, one for each faction. The game has no name for it.
@@ -13,37 +13,11 @@ local function marketName()
   return rules .. " " .. UnitFactionGroup("player")
 end
 
--- What Auctionator knew before we had prices of this market, so that nobody waits five days for a plan again.
-local function import()
-  local out, known = {}, Auctionator and Auctionator.Database and Auctionator.Database.db
-  for key, item in pairs(type(known) == "table" and known or {}) do
-    local id = tonumber(key) -- other keys are for one variant of an item
-    if id and type(item) == "table" and type(item.h) == "table" and type(item.m) == "number" then
-      local seen = { now = item.m, day = 0, listed = 0, lows = {} }
-      for text, high in pairs(item.h) do
-        local day = tonumber(text)
-        if day and day > today() - KEEP and day <= today() then
-          seen.lows[day] = item.l and item.l[text] or high
-          if day > seen.day then seen.day, seen.listed = day, item.a and item.a[text] or 0 end
-        end
-      end
-      if seen.day > 0 then out[id] = seen end
-    end
-  end
-  return out
-end
-
 ns.On("PLAYER_LOGIN", function()
   local db = ns.db
   ns.market = marketName()
   db.sales[ns.market] = db.sales[ns.market] or {}
-  if not next(db.prices[ns.market] or {}) then db.prices[ns.market] = import() end
-  if not next(db.asks or {}) then -- what vendors ask, for goods we have not seen ourselves
-    db.asks = {}
-    for key, price in pairs(AUCTIONATOR_VENDOR_PRICE_CACHE or {}) do
-      if tonumber(key) then db.asks[tonumber(key)] = price end
-    end
-  end
+  db.prices[ns.market] = db.prices[ns.market] or {}
 end)
 
 -- The lowest price in a scan, and how many were listed.

@@ -60,6 +60,5 @@ return function()
   Enum.GameRule = { PvPRuleset = "PvPRuleset", RPRuleset = "RPRuleset", HardcoreRuleset = "HardcoreRuleset" }
   Enum.ItemClass.Weapon, Enum.ItemClass.Armor = 2, 4
   C_GameRules = { IsGameRuleActive = function(rule) return G.rules[assert(rule, "no such rule")] or false end }
-  Auctionator, AUCTIONATOR_VENDOR_PRICE_CACHE = nil, nil
   AuctionHouseFrameDisplayMode = { Buy = "buy" }
 end

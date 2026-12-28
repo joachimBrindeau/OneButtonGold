@@ -4,7 +4,7 @@
 ## Version: @project-version@
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
-## OptionalDeps: AllTheThings, Auctionator, Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
+## OptionalDeps: AllTheThings, Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
 ## SavedVariables: OneButtonGoldDB
 ## SavedVariablesPerCharacter: OneButtonGoldCharDB
 ## AddonCompartmentFunc: OneButtonGold_Toggle
