@@ -42,6 +42,13 @@ do
 end
 
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
+do -- all a vendor has to add fits: bought before the trip to post. What does not fit is named in order
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1000
+  local l = C.Lines()[1] l.left, l.toPost, G.bag[1], G.bag[2], G.bag[3] = 5, 5, 10, 0, 5
+  has(text(), "Buy 5 Item2 from Trader Bob", "less than a stack, but all we need")
+  l.left, l.toPost, G.bag[1], G.bag[3], G.slots, OneButtonGoldCharDB.mail[1] = 100, 0, 0, 0, 0, 200
+  has(text(), "Free ") eq(C.NextStep().about, "No room for 200 Item1", "the first that does not fit, not the last")
+end
 do
   S.bought() G.stack, G.slots, G.bag[5], G.bank[5] = 20, 0, 0, 100
   eq(text(), "Free 5 bag slots", "goods in the bank cannot be posted before there is room to fetch them")

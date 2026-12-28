@@ -204,6 +204,13 @@ do -- one identical return disappears while another's attachment becomes unread
   G.fire("MAIL_INBOX_UPDATE") eq(line().toPost, 104, "do not settle the same return twice")
 end
 
+do -- goods are taken while a mail about other goods becomes unread: that one says nothing about them
+  bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 8, cost = 400 }
+  local other = { kind = "expired", id = 7, n = 4 }
+  G.slots = 0 G.inbox = { { kind = "expired", id = 5, n = 4 }, other } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  table.remove(G.inbox, 1) other.loading = true G.fire("MAIL_INBOX_UPDATE") eq(line().toPost, 104, "counted at once")
+end
+
 do -- an identical return that is still unread arrives before the first one is taken
   bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 8, cost = 400 }
   G.slots = 0 G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")

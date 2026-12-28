@@ -117,6 +117,13 @@ do
   mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")
   eq(S.entry("sold").copper, -380, "the log has the difference") eq(S.entry("sold").qty, nil, "and nothing more sold")
   mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) earned(1820, "both at what they paid") eq(units(), 8, "each once")
+  do -- the log has each sale once: nothing for a mail that was counted, one correction for another price
+    local function entries() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "sold" then n = n + 1 end end return n end
+    posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 local n = entries()
+    mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) eq(entries(), n, "already in the log")
+    posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 2000, 60, 8)) G.clock = G.clock + 60 n = entries()
+    mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) eq(entries(), n + 1, "one correction, for one of the two")
+  end
   C = G.start() auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(nil, "goods we did not post never count")
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
