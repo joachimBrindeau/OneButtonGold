@@ -53,7 +53,8 @@ do
   end
   local first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 1, "our auctions are counted before any price we need later") G.second() text()
   eq(#G.searches, 2, "both at once") eq(G.searches[1], first, "what we need now goes first") for _ = 1, 3 do text() end eq(#G.searches, 2, "once each")
-  G.results(second) has(S.checking(), "Checking Item" .. first, "each answer to its own item") G.results(first) has(text(), "Post 5 Item" .. first)
+  G.results(second) has(text(), "Post 5 Item" .. second, "a ready price goes before a slow one")
+  G.results(first) has(text(), "Post 5 Item" .. first, "each answer belongs to its own item")
   G.throttled = true eq(G.ns.Core.NextStep().run, nil, "no click while the game is busy") G.throttled = false eq(G.ns.Core.NextStep().run ~= nil, true, "then it can be clicked")
   G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "no wait for the second") eq(#G.searches, 2, "nor another lookup")
   G.clock = G.clock + 30 has(S.checking(), "Checking Item" .. second, "an old answer does not count") eq(#G.searches, 3, "asked again")
@@ -72,6 +73,16 @@ do
   G.second() text() eq(#G.searches, 1, "one at a time")
   C_AuctionHouse.IsThrottledMessageSystemReady = ready G.ns.UI = { Refresh = text } -- the window looks again
   G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.UI = nil eq(#G.searches, 2, "at once")
+  -- The game knows the stock can post, but its first search key has not loaded.
+  first, second = two()
+  local info = C_AuctionHouse.GetItemKeyInfo
+  C_AuctionHouse.GetItemKeyInfo = function(k) if k.itemID ~= first then return info(k) end end
+  G.fire("AUCTION_HOUSE_SHOW") text() G.second() text()
+  eq(#G.searches, 1, "a missing search key does not prevent asking for a different item")
+  eq(G.searches[1], second, "asked for the item whose data loaded")
+  G.results(second) has(text(), "Post 5 Item" .. second) G.ns.Core.Run()
+  has(S.checking(), "Checking Item" .. first, "the first still waits, with no price borrowed from the second")
+  C_AuctionHouse.GetItemKeyInfo = info
 end
 
 -- Every price check says what it is for and what it found.

@@ -38,7 +38,7 @@ end
 local function left(p, n)
   p.left = p.left - n
   if posting == p then posting = nil end -- other goods may still be on their way
-  A.live = A.live or p.answer -- the next auction of these goods needs no new lookup
+  if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
   A.Recount()
   -- Now, because the Auction House can close before our auctions are counted again.
   ns.Count("listed", p.id, n)
@@ -58,14 +58,12 @@ end
 
 -- Waits until posted goods leave the bags, and counts them then.
 local function await(line, loc, qty, unit)
-  local answer = A.live and A.live.tiers and A.live
-  A.live = nil
   local id = line.output
   forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
   posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty,
-    unit = unit, cost = cost, gain = gain, loss = line.loss, answer = answer }
+    unit = unit, cost = cost, gain = gain, loss = line.loss, answer = A.TakePostPrice(id) }
   awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
     forget(function(p) return not ns.at.ah and late(p) end)
@@ -124,10 +122,7 @@ function A.PostsSoon()
   return ids
 end
 
-function A.PostStep()
-  if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
-    return ns.Step("post", posting.text)
-  end
+local function postStep(known)
   local unknown, reasons = nil, {}
   local function wait(id, why)
     unknown, reasons[id], waitingSince = unknown or id, why, waitingSince or time()
@@ -141,16 +136,20 @@ function A.PostStep()
     elseif qty > 0 then
       local id = line.output
       local status = C_AuctionHouse.GetItemCommodityStatus(loc)
+      local tiers = A.Known("post", id)
       if status == Enum.ItemCommodityStatus.Unknown then
         wait(id, "The game has no item data")
-      else
-        local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
-        if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
-        silent[id] = not ready or nil
+      elseif not known or tiers then
+        if not tiers then
+          local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
+          if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
+          tiers = ready and A.live.tiers
+          silent[id] = not ready or nil
+        end
+        local ready = not not tiers
         -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
         local seen = not ready and ns.Sources.Price(id)
-        local tiers = ready and A.live.tiers or seen and { { price = seen.now, qty = math.huge } } or {}
-        local unit, low = A.MatchPrice(line, line.toPost, tiers)
+        local unit, low = A.MatchPrice(line, line.toPost, tiers or seen and { { price = seen.now, qty = math.huge } } or {})
         local margin = ns.Planner.Net(unit or low) - line.unitCost
         if unit then
           local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
@@ -165,6 +164,7 @@ function A.PostStep()
       end
     end
   end
+  if known then return end
   if not unknown then waitingSince = nil
   elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
   else
@@ -172,6 +172,13 @@ function A.PostStep()
       if stuck[id] ~= true then stuck[id] = true ns.Log("held", { id = id, why = why }) end
     end
   end
+end
+
+function A.PostStep()
+  if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
+    return ns.Step("post", posting.text)
+  end
+  return postStep(true) or postStep()
 end
 
 -- The game refused a post, but does not say which: with several on their way, the others must still count.

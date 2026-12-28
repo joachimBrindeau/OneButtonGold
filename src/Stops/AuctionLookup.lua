@@ -31,10 +31,20 @@ local function ask(phase, id, lost)
 end
 
 local function lookupOf(id) return A.live and A.live.id == id and A.live or others[id] end
--- True when A.Lookup would have the answer at once.
+-- The tiers when A.Lookup would have the answer at once, without changing the current lookup.
 function A.Known(phase, id)
   local l = lookupOf(id)
-  return l and l.phase == phase and l.tiers and fresh(l) or false
+  return l and l.phase == phase and fresh(l) and l.tiers or nil
+end
+
+-- Take the post's quote out of circulation until its goods leave the bags.
+function A.TakePostPrice(id)
+  local l = lookupOf(id)
+  if not (l and l.phase == "post" and l.tiers) then return end
+  if l == A.live then A.live, A.checkingSince = nil, nil else others[id] = nil end
+  return function()
+    if not lookupOf(id) then others[id] = l end
+  end
 end
 
 -- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
@@ -57,7 +67,7 @@ end
 -- Asks for prices we need soon, as fast as the game allows, so that they are there when it is their turn.
 -- Once per visit for each item, and once more when it got lost: the player may stay away from the button for long.
 function A.Ahead(phase, ids)
-  if blocked then return end -- what we need now goes first
+  if blocked and not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
   for _, id in ipairs(ids) do
     local l = others[id]
     local lost = l and l.phase == phase and not l.tiers and not l.since and l
