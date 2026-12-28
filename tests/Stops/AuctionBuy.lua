@@ -40,7 +40,7 @@ G.fire("AUCTION_HOUSE_SHOW") has(text(), "mailbox") eq(G.confirmed, 1, "never bo
 
 C = quoted() -- skipping a product drops its quote
 C.Skip(line())
-eq(G.cancelled, 1, "quote cancelled") has(text(), "Make a plan")
+eq(G.cancelled, 1, "quote cancelled") has(text(), "Nothing to do now")
 
 C = materials() -- a purchase made elsewhere is not ours
 C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")

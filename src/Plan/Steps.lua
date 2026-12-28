@@ -135,7 +135,7 @@ function C.NextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
-  return ns.Step("plan", "Make a plan", C.AskPlan)
+  return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 
 function C.Run()

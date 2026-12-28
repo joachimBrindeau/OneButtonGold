@@ -61,11 +61,11 @@ local function loaded(job, look)
 end
 
 -- Goods made earlier but not posted yet: they stay when the plan goes. Those skipped this time come back with the next one.
--- replan: what the old plan left over goes, as the new one looks at it again.
-local function unposted(replan)
+-- What the old plan left over goes, as the new one looks at it again.
+local function unposted()
   local kept, by = {}, {}
   local function keep(l)
-    if l.toPost <= 0 or replan and l.spare then return end
+    if l.toPost <= 0 or l.spare then return end
     P.Retire(l, l.toPost)
     if by[l.output] then return P.Inherit(by[l.output], l) end
     kept[#kept + 1], by[l.output] = l, l
@@ -123,7 +123,7 @@ end
 
 -- Makes this the current plan. Goods still to post come along.
 local function adopt(plan)
-  local paid, kept = begun(), unposted(true)
+  local paid, kept = begun(), unposted()
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   ns.char.plan = plan
   for _, old in ipairs(kept) do
@@ -152,7 +152,7 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
--- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
+-- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local opps, loading, recipes = loaded(job, ns.Sources.Opportunities)
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
@@ -182,14 +182,14 @@ local function make(job)
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
     making = nil
     arrived()
-    return ns.Say("Your bags kept changing, so I kept the current plan. Make a new one when they are still.")
+    return ns.Say("Your bags kept changing, so I kept the current plan.")
   end
   making = nil
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 then
     local fitting = wanted(opps, env)
-    plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
+    plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
       or whyEmpty(fitting, price, budget)
   end
@@ -237,34 +237,20 @@ function C.MakePlan(anyway)
   ns.Refresh()
 end
 
--- Drops the plan. Goods still to post stay, and so does what we paid. Without a time (at), no new plan follows by itself.
-function C.Reset()
-  C.waiting, making, ns.char.reading = nil, nil, nil
-  ns.char.plan, ns.char.learn = P.NewPlan(unposted()), nil
-  ns.Auction.Reset()
-  ns.Refresh()
-end
-
--- Asks first while the player has paid materials.
-function C.AskReset()
-  if not ns.LeftOver({})[1] then return C.Reset() end
-  StaticPopup_ShowGenericConfirmation("You still have materials you paid for. Drop the plan?", C.Reset)
-end
-
 function C.Skip(line, forever)
   local plan = ns.char.plan
   if forever then ns.db.never[line.key] = true
-  elseif line.toPost > 0 then
-    plan.skipped = plan.skipped or {}
-    table.insert(plan.skipped, line)
+  else
+    plan.skipped = plan.skipped or {} -- also without goods: a plan with nothing else must not offer it again at once
+    if line.toPost > 0 then table.insert(plan.skipped, line) end
   end
   for i, l in ipairs(ns.Lines()) do if l == line then table.remove(plan.lines, i) break end end
   ns.Auction.Reset()
-  ns.Refresh()
+  C.Fresh()
 end
 
 -- never: true to leave this out of all plans, nil to allow it again.
 function C.Never(key, never)
   ns.db.never[key] = never
-  ns.Refresh()
+  C.Fresh()
 end

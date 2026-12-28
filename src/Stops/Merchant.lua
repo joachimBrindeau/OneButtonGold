@@ -223,14 +223,15 @@ function M.Step(automatic)
 end
 
 -- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
--- What is left after that, such as when the bags were full, takes a click.
+-- What is left after that, such as when the bags were full, takes a click. So does the first round, and the first with another
+-- profile: plans come by themselves, but the player must have agreed to spend gold on them.
 local arrived -- that plan, until then
 local function buyOnArrival(loaded)
   if not arrived or not loaded then return end
   local same = arrived == ns.char.plan
   arrived = nil
   local step = same and ns.Core.NextStep()
-  if not (step and step.here and step.phase == "vendor" and step.run) then return end
+  if not (ns.char.rounds and step and step.here and step.phase == "vendor" and step.run) then return end
   step = M.Step(true)
   if step and step.run then step.run() ns.Refresh() end
 end

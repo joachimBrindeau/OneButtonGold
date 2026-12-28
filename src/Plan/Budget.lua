@@ -2,6 +2,8 @@
 local _, ns = ...
 local C = ns.Core
 
+local LIMIT = "Most gold at work, empty for no limit"
+
 -- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
 function C.Budget()
   local money, room = C.Spendable()
@@ -20,54 +22,42 @@ end
 -- The most gold at work, nil for no limit.
 function C.SetLimit(copper) ns.char.limit = copper end
 
-local function tooOld()
-  if C.Outdated() then ns.Say("Prices are too old for a new plan. Go to the Auction House first.") return true end
-end
-local function canReset() return #ns.Lines() > 0 end
-
--- What the popup shows above the limit: the accepted loss, saved only when a plan is made with it.
+-- What the popup shows between its text and its own input, for a profile that may lose gold for skill.
 local options
-local function choices()
+local function lossInput()
   if not options then
     options = CreateFrame("Frame", nil, UIParent)
-    options:SetSize(290, 66)
-    local function label(text, y)
-      local line = options:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-      line:SetPoint("TOP", 0, y)
-      line:SetText(text)
-    end
-    label("Leveler: most to lose for a skill point", 0)
+    options:SetSize(290, 48)
     options.loss = CreateFrame("Frame", "OneButtonGoldLoss", options, "MoneyInputFrameTemplate") -- its boxes need a name
-    options.loss:SetPoint("TOP", 0, -18)
-    label("Most gold at work, empty for no limit", -48) -- the popup's own input follows
+    options.loss:SetPoint("TOP")
+    options.limit = options:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    options.limit:SetPoint("TOP", 0, -30)
+    options.limit:SetText(LIMIT)
   end
-  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or C.Profile().loss)
+  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or 0)
   return options
 end
 
--- Asks for a loss and a limit, in the game's own money popup, and plans with them. The current plan can be dropped there too.
+-- Asks for the settings that the profile uses, in the game's own money popup. The plan follows them.
 local function accept(dialog)
-  if tooOld() then return true end -- stays open
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
   C.SetLimit(copper > 0 and copper or nil)
-  ns.char.loss = MoneyInputFrame_GetCopper(options.loss)
-  C.NewPlan()
+  if dialog.insertedFrame then ns.char.loss = MoneyInputFrame_GetCopper(options.loss) end
+  C.Replan()
 end
-StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {
-  text = "Profits are invested again. What may a plan use?",
-  button1 = "Make a plan", button2 = CANCEL, button3 = "Reset the plan",
+StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
+  text = "%s", button1 = SAVE, button2 = CANCEL,
   hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
-  DisplayButton3 = canReset,
   OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, ns.char.limit or 0) end,
   OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
   OnAccept = accept,
-  OnAlt = function() C.AskReset() end, -- the third button
   EditBoxOnEnterPressed = function(box)
     local dialog = box:GetParent():GetParent()
-    if not accept(dialog) then dialog:Hide() end
+    accept(dialog)
+    dialog:Hide()
   end,
 }
-function C.AskPlan()
-  if not canReset() and tooOld() then return end -- a plan can be dropped at any time
-  StaticPopup_Show("ONEBUTTONGOLD_PLAN", nil, nil, nil, choices())
+function C.AskSettings()
+  local loses = C.Profile().point > 0
+  StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", loses and "Most to lose for a skill point" or LIMIT, nil, nil, loses and lossInput() or nil)
 end

@@ -37,12 +37,12 @@ do
   local function lossy(loss)
     G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.scan["3"], G.market[3] = 250, { { 250, 5000 } }
     G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.mode = "leveler"
-    local core = G.ns.Core core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "proposed") G.invest(nil, nil, loss)
+    local core = G.ns.Core core.AskSettings() eq(OneButtonGoldLoss.copper, 0, "nothing until the player sets it") G.invest(nil, nil, loss)
     return core, core.Lines()[1]
   end
   local _, l = lossy(0) eq(l, nil, "nothing at a loss") eq(OneButtonGoldCharDB.loss, 0, "none is an answer too")
   local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
-  core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "shown again") G.popup:Hide()
+  core.AskSettings() eq(OneButtonGoldLoss.copper, 100, "shown again") G.popup:Hide()
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
   local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
   eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")
@@ -73,11 +73,10 @@ C.SetProfile("balanced") eq(char.read.Leatherworking, true, "going back asks not
 C.SetProfile("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
 G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the last one")
 
--- That plan does not follow on old prices, nor after the player dropped it.
+-- That plan does not follow on old prices.
 local function asked(change)
   C.SetProfile("balanced") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
   G.learn() return OneButtonGoldCharDB.plan ~= old
 end
 eq(asked(function() end), true, "planned")
-eq(asked(function() C.Reset() end), false, "dropped meanwhile")
-eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old") has(S.text(), "Go to the Auction House")
+eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old")

@@ -505,7 +505,6 @@ local ACTS = {
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
-  { 1, "reset", function() G.ns.Core.Reset() end },
   { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "balanced", "leveler" })[random(3)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
@@ -708,10 +707,11 @@ for run = 1, RUNS do
         local dearer = math.min(rise, math.max(0, (char().paid[1] or 0) * G.ns.Owned(1) - materials))
         own, surprise = own + dearer, surprise + rise - dearer
       end
+      local byPlayer = act[3] == buyByHand or act[3] == vendorByHand or act[3] == vendorTwice
       if act[3] == buyByHand then own = own + math.max(0, work - worked) end
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
       -- unexpectedly, but no more of those goods are bought.
-      if G.gold < before and act[3] ~= buyByHand and work > LIMIT * 1.1 + own + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
+      if G.gold < before and not byPlayer and work > LIMIT * 1.1 + own + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
       local wrong = dear or soldAtLoss() or broken()
       if not wrong then hoverAll(step) end
       return wrong

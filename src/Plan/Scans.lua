@@ -180,8 +180,11 @@ local function busy()
   return not C.arrived and C.InUse()
 end
 
--- A plan that newer prices may replace by themselves, also a finished one. Not after a reset, until the next visit: then it has no time.
-local function open() return ns.char and ns.char.plan and not busy() end
+-- Nothing in the plan can be done now, or there is none. Not when the player skipped something: then it waits for the next visit.
+local function idle()
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 or ns.ReadyToPost(l) then return false end end
+  return not (ns.char.plan and ns.char.plan.skipped)
+end
 -- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
 local function reprice()
   local plan = ns.char and ns.char.plan
@@ -195,21 +198,33 @@ local function reprice()
     end
   end
 end
--- A recipe was learned or the profile changed: plan with it, unless there is work in progress. Then the next plan has it.
+-- A recipe was learned, or the profile or a setting changed: plan with it, unless there is work in progress. Then the next plan has it.
 -- With old prices, the next visit to the Auction House makes it.
 function C.Replan()
-  if open() and ns.char.plan.at and not C.Outdated() then C.NewPlan() end
+  if C.Planning() or not busy() and not C.Outdated() then return C.NewPlan() end
+  ns.Refresh()
 end
+-- For the open window: there is no plan yet, or every product is done. The next one follows by itself. True when it does.
+local followed -- the plan it was tried after, once: one that cannot be made would be tried for ever
+function C.Continue()
+  local plan, done, all = ns.char.plan or "none", C.Progress()
+  if followed == plan or ns.char.plan and (all == 0 or done < all) then return end
+  if C.arrived or C.Planning() or C.Scanning() or tooOld() or ns.Sources.UnreadProfession() then return end
+  followed = plan
+  C.MakePlan()
+  return true
+end
+-- Something may have changed: plans when prices are newer, or when there is nothing to do.
 function C.Fresh()
-  if C.waiting or open() and C.Stale() then return C.MakePlan() end
+  if C.waiting or not (C.Planning() or busy()) and (C.Stale() or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
   ns.Refresh()
 end
 
--- Only the first plan needs a click. After a reset, the next visit makes a new one. A rolling plan waits for the visit before buying.
+-- Each visit makes a new plan, which waits for that before buying.
 local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
-  if arriving() and ns.char.plan then return ns.Step("plan", "Making your plan...") end
+  if arriving() then return ns.Step("plan", "Making your plan...") end
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.
@@ -218,10 +233,10 @@ function C.Arrive()
   local stays = C.GoesOn()
   C.arrived = not stays and "planning" or nil
   start(true)
-  if ns.char.plan and not stays then C.MakePlan() else C.Fresh() end
+  if not stays then C.MakePlan() else C.Fresh() end
 end
 
--- A plan the player asks for. After a scan when prices are old.
+-- A plan at today's prices: after a scan when they are old.
 function C.NewPlan()
   start(true)
   C.MakePlan()

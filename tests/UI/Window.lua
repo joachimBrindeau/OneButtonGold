@@ -11,7 +11,7 @@ local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local setup
-local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
+local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, Continue = function() end, AskSettings = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -257,9 +257,10 @@ do
   local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile
   local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
-  G.has(tip(), "a limit") G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
+  G.has(tip(), "limit the gold") eq(tip():find("skill"), nil, "nothing about skill in this profile") G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
   local all = G.choices() eq(#all, 3, "every profile") eq(all[1].chosen, true, "the current one is marked")
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
+  all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
 end

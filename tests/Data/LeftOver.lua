@@ -50,7 +50,6 @@ eq(G.ns.Free(5), 0, "no materials of this plan") eq(G.ns.Spare(5), 10, "but of t
 G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() G.ns.Core.NextStep() G.results(5) G.has(C.NextStep().text, "Post 10 Item5") C.Run() eq(G.posted[1] ~= nil, true, "one click")
 local db C, _, db = setup(1000, 25) db.never.v5 = true C.MakePlan() eq(line(), nil, "never suggested") eq(left().act, nil, "stays")
 C, _, db = setup(1000, 25) db.vendor[5] = nil C.MakePlan() eq(line(), nil, "maybe bought by the player for himself")
-C = setup(1000, 25) C.MakePlan() C.Reset() eq(line().toPost, 10, "goods to post stay after a reset")
 C = setup(1000, 25) C.MakePlan() C.Skip(line()) eq(line(), nil, "skipped this time") C.MakePlan() eq(line().toPost, 10, "back with the next plan")
 
 local char C, char = setup(20, 25) C.MakePlan() eq(line(), nil, "not posted for less than a vendor pays")

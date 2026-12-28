@@ -23,7 +23,7 @@ function ns.Opened(where, host)
 end
 function ns.Closed(where)
   ns.at[where] = nil
-  ns.Refresh()
+  if ns.UI and ns.UI.frame and ns.UI.frame:IsShown() then ns.Core.Fresh() else ns.Refresh() end -- what was seen there may give work
 end
 
 ns.On("PLAYER_MONEY", ns.Refresh)

@@ -36,12 +36,12 @@ end
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
 G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "stays closed without a plan")
-C.MakePlan()
+C.MakePlan() S.agreed()
 G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "opens where there is something to do")
 eq(G.bag[5], 100, "and has bought it")
 G.fire("MERCHANT_CLOSED") eq(OneButtonGoldFrame.go.enabled, false, "nothing to click on the way")
 G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(OneButtonGoldFrame.go.text, "Post 100 Item5 at 1000c", "ready to post")
-OneButtonGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(OneButtonGoldFrame.go.text, "Make a plan", "done")
+OneButtonGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(OneButtonGoldFrame.go.text, "Nothing to do now", "done")
 
 for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
@@ -61,7 +61,7 @@ OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting 
 
 -- Between the click and the plan, the window says what it waits for.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() G.bind = nil
+  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() S.drop() G.bind = nil
   C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(OneButtonGoldFrame.go.text, "Making your plan...", "the button too") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
 end
@@ -81,7 +81,7 @@ do
   fresh({ "Mining" }) eq(G.rows[1].note, "0 of 2", "both to do") eq(G.rows[3].text, "Scan prices at the Auction House", "the scan is listed")
   G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(OneButtonGoldFrame.go.text, "Go to the Auction House to plan", "then the scan")
   G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(G.scans, 1, "scans")
-  G.finish() eq(OneButtonGoldFrame.go.text, "Make a plan", "all done") eq(G.rows[1].text, "Nothing to do yet", "the list is gone")
+  G.finish() eq(OneButtonGoldFrame.go.text, "Nothing to do now", "all done") eq(G.rows[1].text, OneButtonGoldCharDB.plan.why[1][1], "the plan follows, instead of the list")
   fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(OneButtonGoldFrame.amount.shown, false, "no plan without prices")
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")

@@ -14,8 +14,7 @@ function C.SetProfile(key)
   ns.char.mode, ns.char.rounds = key, nil
   if C.Profile().point > 0 then ns.char.read = {} end -- each profession is opened again, for the colors its recipes have now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
-  if C.Planning() then C.MakePlan() else C.Replan() end
-  ns.Refresh()
+  C.Replan()
 end
 -- A profession was read. After the last one, the plan with the new profile follows.
 function C.Read()
