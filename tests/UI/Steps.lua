@@ -50,6 +50,7 @@ for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
       eq(button.enabled, false, "soft interact cannot offer a craft from half-updated bags: " .. what)
       G.second()
       eq(button.enabled, false, "the ticker cannot offer a craft from half-updated bags: " .. what)
+      if order == "CBI" and event == "C" and not last then has(button.text, "Crafting 2 of 2") end -- a running batch still shows its progress
     end
     G.tick()
     eq(button.enabled, not last, "the next step uses settled counts: " .. what)

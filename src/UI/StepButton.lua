@@ -4,7 +4,7 @@ local _, ns = ...
 local cast -- lies over the main button when the step casts a spell or uses an item, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey, offeredSecondKey -- the offered spell, item or interact action, plus its bindings
-local shownPhase
+local shown -- the step on the button
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -61,7 +61,7 @@ function ns.UI.OfferSpell(step)
 end
 
 local function show(step, waiting)
-  shownPhase = step.phase
+  shown = step
   ns.UI.OfferSpell(step)
   if not waiting then ns.Core.Guide(step) end
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
@@ -72,17 +72,19 @@ local function show(step, waiting)
   return step
 end
 
+-- A craft to click waits until the bags are counted. The progress of one that runs stays.
+local function offersCraft(step) return step and step.phase == "craft" and (step.run or step.spell) end
 local function waitingForCraft() return show(ns.Step("craft", "Waiting for your bags..."), true) end
 
 function ns.UI.PauseCraftOffer()
-  if shownPhase == "craft" and ns.UI.frame:IsShown() then waitingForCraft() end
+  if offersCraft(shown) and ns.UI.frame:IsShown() then waitingForCraft() end
 end
 
 -- The main button. Cheap, for what changes often. Returns the step.
 function ns.UI.ShowStep()
   if not ns.UI.frame or not ns.UI.frame:IsShown() then return end
   local step = ns.Core.NextStep()
-  if step.phase == "craft" and ns.Settling() then return waitingForCraft() end
+  if offersCraft(step) and ns.Settling() then return waitingForCraft() end
   return show(step)
 end
 
