@@ -224,6 +224,19 @@ local function vendorByHand()
     end
   end
 end
+-- The player crafts some of a planned product or part in Blizzard's own window.
+local handCrafts = 0
+local function craftByHand()
+  local lines = {}
+  for _, l in ipairs(G.ns.Lines()) do if l.kind == "craft" and G.ns.Craft.Craftable(l) > 0 then lines[#lines + 1] = l end end
+  if #lines == 0 then return end
+  local l = lines[random(#lines)]
+  leave() S.open(l.prof)
+  local n = G.ns.Craft.Craftable(l) -- opening it can change the plan
+  if n == 0 then return end
+  handCrafts = handCrafts + 1
+  C_TradeSkillUI.CraftRecipe(l.recipe, random(n))
+end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   if not G.looted then return end
@@ -261,6 +274,7 @@ local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", funct
   { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
 local function follow()
   local step = G.ns.Core.NextStep()
+  if step.text:find("^Craft ") and random(3) == 1 then return craftByHand() end -- materials rarely wait for long
   if step.run then return click() end
   local unread = step.text:match("^Open (%a+)$") -- the Leveler mode reads each profession again
   if unread then leave() S.open(unread) return G.frameEnds() end
@@ -502,6 +516,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and failures > RUNS / 10 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d failures, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, failures, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d failures, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, handCrafts, failures, hovered))
