@@ -54,3 +54,19 @@ do
   town.factionSpecificTownsfolk = { Horde = { Mailbox = { 5 } } }
   eq((G.ns.Nearest("Mailbox") or {}).map, 11, "Questie mailbox appears after boot")
 end
+
+-- A vendor on another continent that only another character has met: found by his name, and visited after posting.
+do
+  C = S.bought() G.scanner(false) G.stack = 20
+  local spawns = { [20] = { { 58, 33 } } }
+  GetLibQuestieDB = function() return { Item = { vendors = function() end },
+    Object = { IdsByName = function() end, BuildNameIndexAsync = function() end },
+    Npc = { IdsByName = function(name) return name == "Trader Bob" and { 7 } or nil end, BuildNameIndexAsync = function() end,
+      name = function() return "Trader Bob" end, friendlyToFaction = function() return "H" end, spawns = function() return spawns end },
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11, [20] = 120 }" } } end } } end
+  S.line().left = 1 text() G.frameEnds()
+  eq((G.ns.Nearest(5) or {}).map, 120, "found by name") eq(G.ns.Overseas(5), true, "on another continent")
+  eq(text(), "Go to the Auction House to post", "what is in the bags goes first") eq(C.GoesOn(), false, "and a new plan may drop the journey")
+  S.line().toPost, G.bag[5] = 0, 0 has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().run ~= nil, true, "with a way to him")
+  C.Run() eq(G.pin.map, 120, "marked on his map")
+end

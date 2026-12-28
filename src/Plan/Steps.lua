@@ -24,7 +24,7 @@ end
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
   -- With few in stock, only the vendor we saw is known to have them.
-  local near = not (seen and seen.stock) and ns.Nearest(id)
+  local near = ns.Nearest(seen and seen.stock and seen.who or id)
   return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
 end
@@ -80,7 +80,8 @@ local function directions()
   local makeRoom = shops[1] and post(true)
   for _ = 1, #shops do
     local shop = ns.TakeNearest(shops)
-    if not makeRoom or shop.fit == shop.qty or shop.fit >= (C_Item.GetItemMaxStackSizeByID(shop.id) or 1) then return buy(shop.id, shop.fit) end
+    local full = shop.fit == shop.qty or shop.fit >= (C_Item.GetItemMaxStackSizeByID(shop.id) or 1)
+    if not makeRoom or full and not ns.Overseas(shop.id) then return buy(shop.id, shop.fit) end -- post before a long journey
   end
   if makeRoom then return makeRoom end
   if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end

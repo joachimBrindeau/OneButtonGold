@@ -42,7 +42,8 @@ function ns.Learn(name)
   ns.char.spots[name] = spots
 end
 
--- The nearest vendor of an item, "Mailbox", "Auctioneer", "Banker", or a place to craft at by its name, on this continent. Nil when unknown.
+-- The nearest vendor of an item, "Mailbox", "Auctioneer", "Banker", or a place to craft at or an NPC by its name. Nil when unknown.
+-- On another continent only when there is none on this one.
 -- From QuestieDB and from where the player has been. from: another such place to start at, instead of where we stand.
 function ns.Nearest(id, from)
   from = from or ns.Here()
@@ -50,13 +51,19 @@ function ns.Nearest(id, from)
   local function look(spots, more)
     for _, v in ipairs(from and spots or {}) do
       local far = ns.Far(from, v) + more
-      if far < least then best, least = v, far end
+      if far < least or not best then best, least = v, far end
     end
   end
   look(ns.Vendors(id), 0)
   local seen = ns.db.vendor[id]
   look(ns.char.spots[seen and seen.who or id], ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
+  if not best and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character
   return best
+end
+-- True when we know that an item is only sold on another continent.
+function ns.Overseas(id)
+  local here, near = ns.Here(), ns.Nearest(id)
+  return here and near and here.continent ~= near.continent or false
 end
 
 -- Takes the item with the nearest vendor out of a list of { id }. Those with no known place come last, in their order.

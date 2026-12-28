@@ -27,7 +27,7 @@ local function service(name)
   return faction and faction.Mailbox
 end
 
--- Everything with this name, in the language of the game. list: "Item" or "Object". Nil without any, or while QuestieDB still sorts its names.
+-- Everything with this name, in the language of the game. list: "Item", "Object" or "Npc". Nil without any, or while QuestieDB still sorts its names.
 local named = {} -- by list: "busy" or "ready"
 local function idsByName(list, name)
   if not library() or not quests[list].BuildNameIndexAsync then return end
@@ -47,6 +47,7 @@ local function spotsOf(id)
   if type(id) == "table" then ids = id -- the NPCs themselves
   elseif type(id) == "number" then ids = quests.Item.vendors(id) or {} end
   if not ids and not isObject then ids, isObject = idsByName("Object", id), true end -- a place to craft at, like an anvil
+  if not ids and id ~= "Mailbox" then ids, isObject = idsByName("Npc", id), false end -- or a vendor
   if not ids then return end
   local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
   local from = isObject and quests.Object or quests.Npc

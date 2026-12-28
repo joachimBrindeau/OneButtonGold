@@ -4,8 +4,8 @@ local _, ns = ...
 local T = {}
 ns.Time = T
 
--- Seconds for one of each. ah: one purchase. trip: the least from one stop to the next.
-local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40 }
+-- Seconds for one of each. ah: one purchase. trip: the least from one stop to the next. sea: to another continent, when no planner tells.
+local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40, sea = 600 }
 local RUN = 7 / 1.25 -- yards a second on foot, as roads are longer than the straight line
 
 -- todo: { [what] = seconds }, so that nothing counts twice.
@@ -30,7 +30,7 @@ local function way(from, to)
   local start = from or from == nil and ns.Here()
   if not (start and to) then return PACE.trip end
   local far = ns.Far(start, to)
-  local walk = far < math.huge and math.max(PACE.trip, far / RUN) or PACE.trip
+  local walk = far < math.huge and math.max(PACE.trip, far / RUN) or PACE.sea
   local nav, here = planner()
   if not (nav and to.map and (not from or from.map)) then return walk end
   if time() - born > 300 then ways, born = {}, time() end
