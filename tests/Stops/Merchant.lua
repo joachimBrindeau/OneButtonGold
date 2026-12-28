@@ -180,7 +180,11 @@ for _, order in ipairs({ { 5, 2 }, { 2, 5 } }) do -- two quick purchases by hand
     local slots, spent = {}, 0
     for i, g in ipairs(G.goods) do slots[g.id] = i end
     for _, id in ipairs(order) do BuyMerchantItem(slots[id], 10) end
-    if refused > 0 then G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) end
+    if refused > 0 then
+      G.gold = G.gold + 500 -- one order was refused, but the other has been paid
+      G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+      eq(G.ns.Merchant.Step().run, nil, "the error cannot release another order whose goods have not arrived")
+    end
     for n, id in ipairs(order) do
       if n ~= refused then
         G.add(id, 10) spent = spent + 500

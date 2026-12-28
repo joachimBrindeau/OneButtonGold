@@ -226,10 +226,12 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   if not (level or buying.red or blocked) then return end
   -- It does not say which goods it is about. With several on their way, the others may be paid.
   local _, n = onTheWay()
-  if not blocked and n <= 1 then ns.char.refused[buying.id] = level or 0 end
+  going = nil
+  if n > 1 or buying.several then return ns.Refresh() end
+  if not blocked then ns.char.refused[buying.id] = level or 0 end
   -- Surely refused: the same goods can still come from elsewhere.
-  if (blocked or level) and n <= 1 and not buying.several then ns.Watch(buying.id) end
-  buying, going, awaited = nil, nil, {}
+  if blocked or level then ns.Watch(buying.id) end
+  buying, awaited[buying.id] = nil, nil
   ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
