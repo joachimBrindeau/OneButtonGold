@@ -35,9 +35,9 @@ end
 local function loaded(job, look)
   while true do
     ns.Sources.loading, ns.Time.busy = false, false -- the window asks too, between two frames
-    local found = look()
+    local found, snapshot = look()
     local again = ns.Sources.loading or ns.Time.busy
-    if not again or job.tries == 0 then return found, again end
+    if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
     coroutine.yield(RETRY)
   end
@@ -137,7 +137,7 @@ end
 
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
-  local opps, loading = loaded(job, ns.Sources.Opportunities)
+  local opps, loading, recipes = loaded(job, ns.Sources.Opportunities)
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   local price = cached(ns.Sources.Price)
@@ -146,7 +146,7 @@ local function make(job)
   local free, materials = cached(material)
   local env = {
     profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
-    recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
+    recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {},

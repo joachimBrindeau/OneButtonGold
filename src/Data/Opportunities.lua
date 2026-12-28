@@ -20,8 +20,8 @@ end
 
 -- Everything we could make or resell, for Planner.Plan.
 function ns.Sources.Opportunities()
-  local opps = {}
-  for id, recipes in pairs(ns.Sources.Recipes()) do
+  local opps, ready = {}, ns.Sources.Recipes()
+  for id, recipes in pairs(ready) do
     for _, r in ipairs(ns.Sources.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
   end
   for id, v in pairs(ns.db.vendor) do
@@ -29,5 +29,5 @@ function ns.Sources.Opportunities()
       opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
     end
   end
-  return opps
+  return opps, ready
 end

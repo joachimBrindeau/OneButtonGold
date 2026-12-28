@@ -6,6 +6,14 @@ local plan, flip, bought, materials, find = S.plan, S.flip, S.bought, S.material
 local awaited, craftAndFlip = S.awaited, S.two
 local C
 
+do -- The sale list and the intermediate recipes use the same ready recipes.
+  C = flip()
+  local read, calls = G.ns.Sources.Recipes, 0
+  G.ns.Sources.Recipes = function() calls = calls + 1 return read() end
+  C.MakePlan()
+  eq(calls, 1, "one recipe catalogue per planning attempt")
+end
+
 -- A long plan is made over many frames: the game goes on, and nothing changes until it is done.
 do
   local function slow() C = flip() G.learn() G.lag = 6 return OneButtonGoldCharDB.plan end
