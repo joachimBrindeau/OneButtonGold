@@ -172,7 +172,7 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
     if not r then return ns.Refresh() end
     if r.buyoutAmount then -- not when it only takes bids
       -- under: bulk goods sell newest first at the same price, but these may not. So ask 1 copper less than others.
-      tiers[#tiers + 1] = { price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity, under = r.containsOwnerItem and 0 or 1 }
+      tiers[#tiers + 1] = { auction = r.auctionID, price = r.buyoutAmount, qty = r.containsOwnerItem and 0 or r.quantity, under = r.containsOwnerItem and 0 or 1 }
     end
   end
   table.sort(tiers, function(a, b) return a.price < b.price end)

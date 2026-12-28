@@ -31,6 +31,8 @@ local making -- the plan being made, while it is
 function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
+-- Nothing was bought or made for this plan yet, so a new one may replace it.
+function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse()) or false end
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do
@@ -185,7 +187,12 @@ local function make(job)
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
-  local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), terms, budget)
+  local lessons = loaded(job, ns.Sources.Learnable)
+  for _, o in ipairs(lessons) do -- the Auction House is on the way of every plan
+    local l = o.learn
+    if l.from == "vendor" or l.from == "trainer" then l.seconds = trip(l.who or l.item).seconds end
+  end
+  local learn = P.Learn(opps, lessons, terms, budget)
   if ns.char.plan == current then ns.char.learn = learn end
 end
 -- anyway: also when it earns less than usual.

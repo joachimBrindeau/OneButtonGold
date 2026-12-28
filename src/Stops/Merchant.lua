@@ -49,7 +49,7 @@ local function await(id, want, unit, resale, red)
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
     ns.Pay(id, unit)
-    ns.Core.Began()
+    if not ns.Lesson.Teaches(id) then ns.Core.Began() end
     ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net
@@ -146,6 +146,17 @@ local function sellStep()
       end
     end
   end
+end
+
+-- Buys the item of a recipe worth learning, for this much at most. Nil when he does not sell it.
+function M.Lesson(item, limit)
+  if arriving() then return M.Step() end
+  local step
+  eachItem(function(slot, id, unit, stock, red)
+    if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+    step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Money(unit)), function() buy(slot, id, 1, unit, nil, red) end)
+  end)
+  return step
 end
 
 function M.Step()

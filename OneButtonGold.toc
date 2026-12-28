@@ -35,6 +35,7 @@ src/Data/AllTheThings.lua
 src/Data/Places.lua
 src/Stops/Merchant.lua
 src/Stops/Trainer.lua
+src/Stops/Lesson.lua
 src/Stops/AuctionLookup.lua
 src/Stops/AuctionPost.lua
 src/Stops/AuctionInventory.lua

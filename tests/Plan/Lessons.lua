@@ -95,6 +95,44 @@ do
   end) end
   l = visited({ cost = 40, skill = 200 }) eq(l.cost, 40, "his own price, once there") eq(l.ask, nil, "is known") eq(visited({ cost = 40, skill = 200, ability = "Tribal" }), nil, "and so is his refusal")
   ATTC = nil
+  -- The button leads there, learns by a click, and plans with it. The same for every source and profile.
+  local text = S.text
+  local function replanned() G.frameEnds() G.frameEnds() for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
+  for _, mode in ipairs({ "balanced", "crafter", "leveler" }) do
+    train({ cost = 40, skill = 200, recipe = 90 }, function() OneButtonGoldCharDB.mode = mode end)
+    G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+    G.has(text(), "Learn Robe from Trader Bob") local gold = G.gold
+    G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Robe, 40c", "his price") eq(G.gold, gold, "never by itself")
+    C.Run() eq(G.gold, gold - 40, "one click") eq(S.entry("learned").copper, -40, "in the log") eq(replanned(), true, mode .. ": planned with it")
+  end
+  train({ cost = 40, skill = 200, recipe = 90 }) G.services[1].cost = 1e8 G.fire("TRAINER_UPDATE") G.frameEnds()
+  eq(text():find("Robe"), nil, "not for more than it is worth") G.fire("TRAINER_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
+  known() G.fire("MERCHANT_CLOSED") G.has(text(), "Learn Robe from Ann") G.has(C.NextStep().about, "Only the trainer tells")
+  UnitName = function() return "Ann" end G.services = { { name = "Hat", cost = 1, skill = 1 } } G.fire("TRAINER_SHOW") G.frameEnds() G.fire("TRAINER_CLOSED")
+  eq(text():find("Robe"), nil, "he does not teach it after all") UnitName = function() return "Trader Bob" end ATTC = nil
+  -- A vendor: buy it, then use it.
+  local function vendor(price)
+    advise() G.fire("MERCHANT_CLOSED") G.has(text(), "Buy the recipe for Robe from Ann")
+    G.goods = { { id = 2, price = 50, stock = -1 }, { id = 50, price = price, stock = -1 } } G.fire("MERCHANT_SHOW")
+  end
+  vendor(100) local gold = G.gold eq(text(), "Buy Item50, 100c", "his recipe") C.Run() eq(G.gold, gold - 100, "one click") eq(G.bag[50], 1, "bought once")
+  eq(G.ns.LeftOver()[1], nil, "not left over") G.has(text(), "Close this window") eq(C.NextStep().item, nil, "a vendor would buy it") eq(OneButtonGoldCharDB.plan.counted, nil, "the plan is not begun by it")
+  G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it") eq(text(), "Learn Robe", "by name")
+  C.MakePlan() for _ = 1, 3 do G.frameEnds() end eq(C.NextStep().item, 50, "a new plan still wants it")
+  G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) eq(replanned(), true, "planned with it")
+  vendor(1e8) eq(text():find("Robe") or text():find("Item50"), nil, "too dear") G.fire("MERCHANT_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
+  advise() G.fire("MERCHANT_CLOSED") G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
+  local lesson = phase("learn")[1].learn G.ns.Lesson.Skip(lesson) eq(phase("learn"), nil, "skipped this time")
+  advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
+  -- The Auction House sells the item one by one.
+  local function auction(price)
+    advise(function() side = "A" G.scan["50"], G.items[50] = 300, true end) G.fire("MERCHANT_CLOSED")
+    G.market[50] = { { price, 1 } } G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
+    text() G.results(50)
+  end
+  auction(300) eq(text(), "Buy Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying Item50")
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5001) eq(OneButtonGoldCharDB.mail[50], 1, "comes by mail") G.fire("AUCTION_HOUSE_CLOSED") G.has(text(), "Get Item50 at a mailbox")
+  auction(1e8) eq(text():find("Item50"), nil, "too dear now")
   -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
   local function leveler(skill, cap)
     return train({ cost = 40, skill = skill }, function() alone() G.rank, G.cap, G.skill = 200, cap, { color = 0 } OneButtonGoldCharDB.mode = "leveler" end)

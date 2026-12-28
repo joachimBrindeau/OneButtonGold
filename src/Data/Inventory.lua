@@ -233,7 +233,7 @@ function ns.LeftOver(lines)
   local unused = ns.char.plan and ns.char.plan.unused or {}
   for id in pairs(ns.char.paid) do
     local qty = ns.Owned(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
-    if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+    if qty > 0 and not ns.Lesson.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
   end
   local known = out[1] and crafting()
   for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known) end

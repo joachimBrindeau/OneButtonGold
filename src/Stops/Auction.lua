@@ -22,7 +22,8 @@ function A.Step()
     A.checkingSince = nil -- the wait for a price starts again after it
     return ns.Core.ScanStep()
   end
-  step = step or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
+  step = step or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep()
+    or ns.Core.Unbegun() and ns.Lesson.Here() or A.BuyStep() or ns.Lesson.Here()
   if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
     A.Ahead("post", A.PostsSoon())
     if not (ns.Core.arrived or scanning) then -- a new visit may still change the plan

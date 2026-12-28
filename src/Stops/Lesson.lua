@@ -1,0 +1,125 @@
+-- Leads to the recipes worth learning, and learns them: one click for each, never by itself.
+local _, ns = ...
+local L = {}
+ns.Lesson = L
+
+local bid -- a recipe we asked the Auction House for, until it answers: { item, at }
+
+local function nameOf(l) return C_Spell.GetSpellName(l.recipe) or ns.Name(l.item or l.output) end
+-- The most to pay: what it brings, less the trip.
+local function limit(l) return math.min(l.cost + l.worth, ns.Core.Budget()) end
+local function owned(l) return l.item and ns.Owned(l.item) > 0 end
+
+-- Not for now: the next plan may find it again.
+function L.Skip(learn)
+  for i, l in ipairs(ns.char.learn or {}) do if l == learn then table.remove(ns.char.learn, i) break end end
+end
+
+-- What can be learned at our skill, best first. Those we already have the item of come before the others.
+local function open()
+  local have, out = {}, {}
+  for _, l in ipairs(ns.char.learn or {}) do
+    if not l.skill and not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+      table.insert(owned(l) and have or out, l)
+    end
+  end
+  for _, l in ipairs(out) do have[#have + 1] = l end
+  return have
+end
+
+-- True for the item of a recipe worth learning: neither a material nor left over.
+function L.Teaches(id)
+  for _, l in ipairs(ns.char.learn or {}) do if l.item == id and not ns.Sources.Knows(l.recipe) then return true end end
+  return false
+end
+
+-- Used by the secure button. With a window open the game could sell or move the item instead.
+local function use(l)
+  local at, text = ns.at, "Learn " .. nameOf(l)
+  if at.ah or at.mail or at.merchant or at.bank or at.trainer then
+    return ns.Step("learn", "Close this window to learn " .. nameOf(l), function() C_PlayerInteractionManager.ClearInteraction() end)
+  end
+  local step = ns.Step("learn", text, nil, "Uses the recipe in your bags")
+  step.item = l.item
+  return step
+end
+
+local function train(l)
+  local i, cost = ns.Trainer.Offer(l.recipe)
+  if i and cost <= limit(l) then
+    return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l.recipe) end,
+      "Worth paying up to " .. ns.Rounded(l.cost + l.worth))
+  end
+end
+
+local function buyout(l)
+  local A = ns.Auction
+  local ready = A.Lookup("ah", l.item)
+  if not A.Settled(ready) then return A.CheckingStep("learn", l.item, "What does this recipe cost now?") end
+  local best = ready and not A.live.commodity and A.live.tiers[1]
+  for _, t in ipairs(best and A.live.tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
+  if not best or best.qty ~= 1 or best.price > limit(l) then return L.Skip(l) end
+  return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(l.item), ns.Money(best.price)), function()
+    bid = { item = l.item, at = time() }
+    C_AuctionHouse.PlaceBid(best.auction, best.price)
+  end, "Worth paying up to " .. ns.Rounded(l.cost + l.worth))
+end
+
+-- What can be learned or bought right here.
+function L.Here()
+  if ns.at.ah and bid and time() - bid.at < ns.ANSWER then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
+  for _, l in ipairs(open()) do
+    local step
+    if owned(l) then step = ns.Bags(l.item) > 0 and use(l)
+    elseif ns.at.trainer then step = l.from == "trainer" and train(l)
+    elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
+    elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
+    if step then return step end
+  end
+end
+
+-- Whether going there can work, as far as we know by now.
+local function possible(l)
+  if l.item and ns.Room(l.item) < 1 then return false end
+  if l.from == "trainer" then
+    local t = ns.char.taught[nameOf(l)]
+    if t == false then return false end
+    if t and (t.skill > (ns.Sources.ProfessionRanks()[l.prof] or 0) or t.level > UnitLevel("player")) then return false end
+    return (t and t.cost or l.cost) <= limit(l) and limit(l) > 0
+  end
+  if l.from == "vendor" and ns.Sources.VendorBlocked(l.item) then return false end
+  return (l.from == "vendor" and ns.Sources.VendorPrice(l.item) or l.cost) <= limit(l)
+end
+
+-- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
+function L.Away(first)
+  if ns.Core.Outdated() then return end -- what it is worth may have changed: the next plan tells
+  for _, l in ipairs(open()) do
+    local name = nameOf(l)
+    if owned(l) then
+      local bank = ns.Bank(l.item) > 0
+      return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+    elseif l.from == "ah" then
+      if not (first or ns.at.ah) and possible(l) then
+        return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
+      end
+    elseif l.from ~= "bags" then
+      local near = ns.NearestVendor(l.who or l.item)
+      if near and possible(l) then -- without a known place it would only be in the way
+        return ns.Core.Go("learn", (l.from == "trainer" and "Learn %s from %s" or "Buy the recipe for %s from %s"):format(name, near.name), near,
+          l.ask and "Only the trainer tells his price. It is worth up to " .. ns.Rounded(l.worth) or "It should repay its cost and the trip")
+      end
+    end
+  end
+end
+
+ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_CLOSED", function() bid = nil ns.Refresh() end)
+-- The game lists it as learned only once its profession is opened. What we know of it is enough to plan with.
+ns.On("NEW_RECIPE_LEARNED", function(id)
+  local r = ns.char.lessons[id]
+  if not r then return end
+  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r, nil, nil, nil
+  ns.Log("learned", { id = r.output, copper = ns.Trainer.Paid(id) })
+  ns.Core.Learned()
+  ns.Refresh()
+end)

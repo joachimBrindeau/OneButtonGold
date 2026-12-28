@@ -107,11 +107,14 @@ function C.NextStep()
   P.Parts(ns.Lines(), ns.Incoming)
   local here = (at.ah and ns.Auction.Step()) -- first, in case the game did not tell that another window closed
     or (at.mail and ns.Mail.Step())
+    or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
+    or ns.Lesson.Here()
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
-  local away = directions()
+  local lesson = C.Unbegun() and ns.Lesson.Away(true)
+  local away = lesson and (post(true) or lesson) or directions() or ns.Lesson.Away()
   if away then return away end
   if ns.Mail.News() then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")

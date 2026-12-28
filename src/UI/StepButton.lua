@@ -1,9 +1,9 @@
 -- Presents the next action on the main button.
 local _, ns = ...
 
-local cast -- lies over the main button when the step casts a spell, which addon code may not do
+local cast -- lies over the main button when the step casts a spell or uses an item, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered, offeredKey, offeredSecondKey -- the offered spell or interact action, plus its bindings
+local offered, offeredKey, offeredSecondKey -- the offered spell, item or interact action, plus its bindings
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -16,7 +16,6 @@ function ns.UI.CreateStepButton(frame)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
   frame.go:SetScript("OnClick", ns.Core.Run)
   cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
-  cast:SetAttribute("type", "spell")
   for _, button in ipairs({ frame.go, cast }) do
     button:SetText(" ") -- creates its label
     local label = ns.UI.OneLine(button, "CENTER")
@@ -39,8 +38,9 @@ end
 -- So it lies over the main button and lets go before a fight. An offer already made is left alone.
 -- Near the stop the step leads to, the player's key is lent to the game's interact key: addon code may not interact.
 function ns.UI.OfferSpell(step)
-  local spell = step and step.spell
-  local offer = spell or step and not (ns.at.bank or ns.at.merchant) and ns.InReach(step.near) and INTERACT or nil
+  local item = step and step.item and "item:" .. step.item
+  local spell = item or step and step.spell
+  local offer = spell or step and not (ns.at.bank or ns.at.merchant or ns.at.trainer) and ns.InReach(step.near) and INTERACT or nil
   local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
   if InCombatLockdown() then return end
   if spell then cast:SetText(step.text) end
@@ -50,7 +50,8 @@ function ns.UI.OfferSpell(step)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
   if spell then
-    cast:SetAttribute("spell", spell)
+    cast:SetAttribute("type", item and "item" or "spell")
+    cast:SetAttribute(item and "item" or "spell", spell)
     cast:SetAllPoints(ns.UI.frame.go)
   end
   for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do

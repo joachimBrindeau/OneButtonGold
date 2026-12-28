@@ -26,6 +26,13 @@ do
   C_TradeSkillUI.CraftRecipe, G.profession = craft, nil
 end
 
+do -- A recipe in the bags is used by the same button, and a spell can follow it.
+  G.start(true) OneButtonGoldFrame:Show()
+  local cast = OneButtonGoldCastButton
+  G.ns.UI.OfferSpell({ text = "Learn", item = 50 }) eq(cast.attributes.type, "item", "uses it") eq(cast.attributes.item, "item:50", "by its ID") eq(G.keys.F, "OneButtonGoldCastButton", "with the key too")
+  G.ns.UI.OfferSpell({ text = "Open", spell = "Smelting" }) eq(cast.attributes.type, "spell", "then casts") eq(cast.attributes.spell, "Smelting", "the spell")
+end
+
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
 G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "stays closed without a plan")

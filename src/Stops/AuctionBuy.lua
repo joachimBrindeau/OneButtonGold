@@ -59,7 +59,7 @@ local function bought(id, qty, total, commodity)
     end
     ns.Core.Began()
     ns.Log("bought", { id = id, qty = qty, copper = total and -total })
-  end
+  elseif ns.Lesson.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
   ns.Count("mail", id, qty)
   ns.Refresh()
 end

@@ -1,7 +1,7 @@
 -- Tracks the windows open at each stop.
 local _, ns = ...
 
-ns.at = {} -- which windows are open: ah, mail, merchant, craft
+ns.at = {} -- which windows are open: ah, mail, merchant, trainer, craft, bank
 
 local settling -- goods and counts change in separate events: between those, the lists would be wrong
 function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
@@ -14,7 +14,7 @@ local STOPS = { ah = "Auctioneer", mail = "Mailbox", bank = "Banker" } -- named 
 -- The name of the stop whose window is open. Nil when none is.
 function ns.StopHere()
   for where, name in pairs(STOPS) do if ns.at[where] then return name end end
-  return ns.at.merchant and UnitName("npc") or nil
+  return (ns.at.merchant or ns.at.trainer) and UnitName("npc") or nil
 end
 function ns.Opened(where, host)
   if not ns.at[where] and where ~= "craft" then ns.Learn(STOPS[where] or UnitName("npc")) end

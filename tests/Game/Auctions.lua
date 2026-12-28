@@ -86,7 +86,7 @@ return function()
     GetItemSearchResultInfo = function(k, i)
       local m = G.market[k.itemID][i]
       if not m then return end
-      return { buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
+      return { auctionID = k.itemID * 100 + i, buyoutAmount = m[1] or nil, quantity = m[2], containsOwnerItem = m[3] }
     end,
     QueryOwnedAuctions = function() G.asked = G.asked + 1 if not G.unanswered then G.fire("OWNED_AUCTIONS_UPDATED") end end,
     CanCancelAuction = function() return true end, GetCancelCost = function() return 0 end,
@@ -100,7 +100,7 @@ return function()
       end
       return out
     end,
-    PlaceBid = none, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = 8 } } end end,
+    PlaceBid = function(auction, copper) G.bid = { auction, copper } end, GetAuctionInfoByID = function(auction) if auction ~= 404 then return { itemKey = { itemID = auction > 1000 and math.floor(auction / 100) or 8 } } end end,
     StartCommoditiesPurchase = function(id, n) G.quote = { id, n } G.started = G.started + 1 end,
     GetQuoteDurationRemaining = function() return G.held or 30 end,
     CancelCommoditiesPurchase = function() G.cancelled = G.cancelled + 1 end,

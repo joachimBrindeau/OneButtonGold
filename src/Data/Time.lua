@@ -50,10 +50,10 @@ end
 -- The vendor of an item: name, and place when known. from: as above.
 local function vendorOf(id, from)
   local near, seen = ns.NearestVendor(id, from), ns.db.vendor[id]
-  return near and near.name or seen and seen.who or "vendor " .. id, near or false
+  return near and near.name or seen and seen.who or "vendor " .. tostring(id), near or false
 end
 
--- What a vendor adds to a plan: the way there from the Auction House, and back.
+-- What a vendor adds to a plan: the way there from the Auction House, and back. id: anything ns.Nearest takes.
 function T.Trip(id)
   local town = ns.Nearest("Auctioneer") or false
   local name, spot = vendorOf(id, town)

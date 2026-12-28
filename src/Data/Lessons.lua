@@ -14,8 +14,12 @@ local function skillFor(item, ranks)
   end
 end
 
--- What a recipe item costs and where: "vendor" or "ah". Nil when this character cannot buy it.
+-- What a recipe item costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item)
+  if ns.Owned(item) > 0 then -- it costs what selling it would bring
+    local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
+    return sale and ns.Planner.Net(sale.now) or 0, "bags"
+  end
   if #ns.Vendors(item) > 0 and not ns.Sources.VendorBlocked(item) then
     -- Vendors ask four times what they pay, until we have seen the real price.
     local seen = ns.Sources.VendorPrice(item)

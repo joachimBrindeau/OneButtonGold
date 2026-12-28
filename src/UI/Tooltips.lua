@@ -1,7 +1,7 @@
 -- Describes the contents of a row under the mouse.
 local _, ns = ...
 
-local LESSONS = { vendor = "a vendor", ah = "the Auction House", trainer = "a trainer" }
+local LESSONS = { vendor = "a vendor", ah = "the Auction House", trainer = "a trainer", bags = "the recipe you have" }
 local LEAVE_OUT = "Click the gear or right-click to leave it out"
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
@@ -62,7 +62,7 @@ function ns.UI.RowTooltip(row)
   local learn = item.learn
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
-    else addValue("Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
+    else addValue(learn.from == "bags" and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
     addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded))
     if learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
@@ -71,10 +71,12 @@ function ns.UI.RowTooltip(row)
       addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     end
     addValue("Learn from", type(learn.who) == "string" and learn.who or LESSONS[learn.from])
-    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time is worth. Joins your plans once learned.")
+    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time and the trip are worth. Joins your plans once learned.")
     if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
     if learn.ask then GameTooltip_AddDisabledLine(GameTooltip, "Only the trainer tells his price. A visit is enough to know it.") end
-    if learn.from ~= "ah" then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest " .. learn.from .. " on your map") end
+    if learn.from == "vendor" or learn.from == "trainer" then
+      GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest " .. learn.from .. " on your map")
+    end
   end
   if l or learn then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
   if e then

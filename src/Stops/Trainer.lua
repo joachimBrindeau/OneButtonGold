@@ -1,5 +1,7 @@
 -- Remembers what the trainers the player visits teach, and for how much. The game tells that only while their window is open.
 local _, ns = ...
+local T = {}
+ns.Trainer = T
 
 local function crafts() return C_Trainer.GetTrainerType() == Enum.TrainerType.Tradeskills end
 
@@ -14,15 +16,46 @@ end
 
 -- By name, as a row does not tell which recipe it teaches. So a visit counts before the profession was ever opened too.
 local function read()
-  for i = 1, crafts() and GetNumTrainerServices() or 0 do
+  local n, listed, loaded = crafts() and GetNumTrainerServices() or 0, {}, true
+  for i = 1, n do
     local name, kind, _, level = GetTrainerServiceInfo(i)
-    if name then
+    if not name then loaded = false else
+      listed[name] = true
       local _, skill = GetTrainerServiceSkillReq(i)
       skill, level = skill or 0, level or 0
       ns.char.taught[name] = kind ~= "used" and not barred(i, kind, skill, level)
         and { cost = GetTrainerServiceCost(i), skill = skill, level = level, who = UnitName("npc") }
     end
   end
+  -- We were led to him for a recipe he does not have: never again.
+  for _, l in ipairs(n > 0 and loaded and ns.char.learn or {}) do
+    local name, near = C_Spell.GetSpellName(l.recipe), l.from == "trainer" and ns.Nearest(l.who)
+    if name and near and near.name == UnitName("npc") and not listed[name] then ns.char.taught[name] = false end
+  end
+  ns.Refresh()
+end
+
+-- The row that teaches a recipe now, and its price. Nil when there is none.
+function T.Offer(recipe)
+  local wanted = C_Spell.GetSpellName(recipe)
+  for i = 1, wanted and GetNumTrainerServices() or 0 do
+    local name, kind = GetTrainerServiceInfo(i)
+    if name == wanted and kind == "available" then return i, (GetTrainerServiceCost(i)) end
+  end
+end
+
+local bought = {} -- what we asked for, by recipe: its price
+function T.Buy(recipe)
+  local i, cost = T.Offer(recipe)
+  if not i then return end
+  bought[recipe] = cost
+  BuyTrainerService(i)
+end
+-- What a recipe just learned cost here, negative as in the log. Nil when it was not from him.
+function T.Paid(recipe)
+  local cost = bought[recipe]
+  bought[recipe] = nil
+  return cost and -cost
 end
 
 local reading
@@ -32,5 +65,6 @@ end)
 ns.On("TRAINER_SHOW", function()
   if not crafts() then return end
   for _, kind in ipairs({ "available", "unavailable" }) do SetTrainerServiceTypeFilter(kind, true) end -- the filter would hide them from us too
-  ns.Learn(UnitName("npc"))
+  ns.Opened("trainer", true)
 end)
+ns.On("TRAINER_CLOSED", function() bought = {} ns.Closed("trainer") end)

@@ -42,6 +42,10 @@ return function()
   UnitLevel = function() return 60 end
   GetNumTrainerServices = function() return #G.services end SetTrainerServiceTypeFilter = function(kind, on) G.filters = G.filters or {} G.filters[kind] = on end
   GetTrainerServiceInfo = function(i) local s = G.services[i] return s.name, s.kind or "available", 1, s.level or 1 end
+  BuyTrainerService = function(i)
+    local s = G.services[i] assert((s.kind or "available") == "available", "not for us") G.gold, s.kind = G.gold - s.cost, "used"
+    G.learned[s.recipe] = true G.fire("NEW_RECIPE_LEARNED", s.recipe) G.fire("TRAINER_UPDATE")
+  end
   GetTrainerServiceCost = function(i) return G.services[i].cost end GetTrainerServiceSkillReq = function(i) return "Tailoring", G.services[i].skill, true end
   GetTrainerServiceNumAbilityReq = function(i) return G.services[i].ability and 1 or 0 end GetTrainerServiceAbilityReq = function(i) return G.services[i].ability, false end
   map()
