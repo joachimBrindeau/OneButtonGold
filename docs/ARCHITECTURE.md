@@ -189,7 +189,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   what the checks found until a scan reads the item again, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - A material whose prices do not come within `ns.ANSWER` seconds is never bought. Only the products that need it wait, and the others go on, with their own share
   of shared materials. Once nothing else can be bought, its prices are asked for again, until they come or the Auction House closes. Each visit starts with all of them.
-  The first purchase marks products that wait as `late`: their materials are still checked before the first of those is bought, but never those a paid product needs.
+  The first purchase marks products that wait as `late`. When they can go ahead, check their selling price again and check materials that no paid product needs. Buying an input for a planned part counts as paying for the product that needs the part.
   A product whose own price does not come is still bought for at the price of the last scan.
 - `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
 - `CraftSearch.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.

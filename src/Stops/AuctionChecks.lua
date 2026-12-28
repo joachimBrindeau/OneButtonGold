@@ -23,8 +23,20 @@ function A.Shortages(id)
   return out
 end
 
-local function uses(l, id)
-  for _, i in ipairs(ns.Planner.Inputs(l)) do if i.id == id then return true end end
+local function uses(l, id, parts)
+  for _, i in ipairs(ns.Planner.Inputs(l)) do if i.id == id or parts and parts[i.id] then return true end end
+end
+
+-- Waiting for or paying for a material also affects the parts made from it.
+local function related(lines, ids)
+  local more = true
+  while more do
+    more = false
+    for _, l in ipairs(lines) do
+      if l.part and not ids[l.output] and uses(l, nil, ids) then ids[l.output], more = true, true end
+    end
+  end
+  return ids
 end
 
 -- The lines that need nothing without prices, and what to buy for them. All of them when no price is missing.
@@ -32,15 +44,9 @@ local function buyable()
   local short, without, more = A.Shortages(), {}, false
   for _, s in ipairs(short) do if silent[s.id] then without[s.id], more = true, true end end
   if not more then return short, ns.Lines() end
-  local function waits(l)
-    for id in pairs(without) do if uses(l, id) then return true end end
-  end
-  while more do -- a part that waits makes what needs it wait too
-    more = false
-    for _, l in ipairs(ns.Lines()) do if l.part and not without[l.output] and waits(l) then without[l.output], more = true, true end end
-  end
+  related(ns.Lines(), without)
   local lines, qty, out = {}, {}, {}
-  for _, l in ipairs(ns.Lines()) do if not waits(l) then lines[#lines + 1] = l end end
+  for _, l in ipairs(ns.Lines()) do if not uses(l, nil, without) then lines[#lines + 1] = l end end
   ns.Planner.Parts(lines, ns.Incoming)
   for _, s in ipairs(ns.Planner.Shortages(lines, ns.Incoming)) do qty[s.id] = s.qty end
   ns.Planner.Parts(ns.Lines(), ns.Incoming) -- as they were
@@ -53,11 +59,16 @@ end
 -- The first purchase ends the checks, but not for products that wait: nothing is paid for those yet. id: what is bought.
 function A.Paying(id)
   local first, going = not ns.char.plan.bought, {}
-  if not silent[id] then for _, l in ipairs(select(2, buyable())) do going[l] = true end end
+  local eligible = silent[id] and ns.Lines() or select(2, buyable())
+  for _, l in ipairs(eligible) do going[l] = true end
+  local paid = related(eligible, { [id] = true })
   for _, l in ipairs(ns.Lines()) do
-    if silent[id] or going[l] then
-      if uses(l, id) then ns.Planner.Late(l, nil) end
-    elseif first then ns.Planner.Late(l, true) end
+    if going[l] then
+      if uses(l, nil, paid) then ns.Planner.Late(l, nil) end
+    elseif first then
+      ns.Planner.Late(l, true)
+      checked[l] = nil -- its sale was checked before it had to wait
+    end
   end
 end
 
@@ -93,14 +104,19 @@ local function shrink(s, qty)
   ns.Sources.live[s.id], failed = { supply = qty }, true
 end
 
-local function uncheckedProduct(line)
-  return not ns.char.plan.bought and line.kind == "craft" and not line.part and line.left > 0 and not checked[line]
+local function uncheckedProducts()
+  local bought, out = ns.char.plan.bought, {}
+  local lines = bought and select(2, buyable()) or ns.Lines()
+  for _, l in ipairs(lines) do
+    if (not bought or l.late) and l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then out[#out + 1] = l end
+  end
+  return out
 end
 
 -- What the checks below will ask for, in their order, for A.Ahead.
 function A.ChecksSoon()
   local ids = {}
-  for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then ids[#ids + 1] = l.output end end
+  for _, l in ipairs(uncheckedProducts()) do ids[#ids + 1] = l.output end
   local short = unchecked()
   for i = #short, 1, -1 do ids[#ids + 1] = short[i].id end
   return ids
@@ -108,10 +124,9 @@ end
 
 -- How far the checks below are. Everything checked, and what still has to be.
 local function progress(id, about)
-  local done, total = 0, 0
+  local done = 0
   for _ in pairs(checked) do done = done + 1 end
-  for _, l in ipairs(ns.Lines()) do if uncheckedProduct(l) then total = total + 1 end end
-  return A.CheckingStep("ah", id, about, (" (%d of %d)"):format(done + 1, done + total + #unchecked()))
+  return A.CheckingStep("ah", id, about, (" (%d of %d)"):format(done + 1, done + #uncheckedProducts() + #unchecked()))
 end
 
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?
@@ -119,20 +134,18 @@ end
 local function checkStep()
   local P, plan = ns.Planner, ns.char.plan
   if not plan.expected then P.Total(plan) plan.expected = plan.profit end -- before a check takes something off
-  for _, l in ipairs(ns.Lines()) do
-    if uncheckedProduct(l) then
-      local ready = A.Lookup("ah", l.output)
-      if not A.Settled(ready) then return progress(l.output, "Does it still sell for enough?") end
-      checked[l] = true
-      local price, cheapest = A.MatchPrice(l, l.left * l.yield, ready and A.live.tiers or {})
-      if not ready then
-        ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
-      elseif not price or not P.Covers(P.Net(price) + (l.loss or 0), l.unitCost, l.spend / (l.runs * l.yield)) then
-        ns.Drop(l, "Sells too low")
-        ns.Sources.live[l.output], failed = { price = price or cheapest }, true
-      else
-        P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too
-      end
+  for _, l in ipairs(uncheckedProducts()) do
+    local ready = A.Lookup("ah", l.output)
+    if not A.Settled(ready) then return progress(l.output, "Does it still sell for enough?") end
+    checked[l] = true
+    local price, cheapest = A.MatchPrice(l, l.left * l.yield, ready and A.live.tiers or {})
+    if not ready then
+      ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
+    elseif not price or not P.Covers(P.Net(price) + (l.loss or 0), l.unitCost, l.spend / (l.runs * l.yield)) then
+      ns.Drop(l, "Sells too low")
+      ns.Sources.live[l.output], failed = { price = price or cheapest }, true
+    else
+      P.Reprice(l, math.min(l.price, price)) -- sells for less: its materials may cost less too
     end
   end
   local short = unchecked()
@@ -147,8 +160,8 @@ local function checkStep()
     else silent[s.id] = time() end
     return checkStep()
   end
-  if ns.char.plan.bought or failed and ns.Core.GoesOn() then failed = nil return end -- goes on with what is left of it
   P.Total(plan)
+  if plan.bought or failed and ns.Core.GoesOn() then failed = nil return end -- goes on with what is left of it
   -- Little was lost: buying now beats planning again.
   if failed and plan.profit > 0 and plan.profit >= plan.expected * P.FILLED then failed = nil return end
   -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
@@ -179,6 +192,7 @@ local function askAgain()
   if not ready then silent[id] = time() return end
   silent[id] = nil
   for k in pairs(checked) do if type(k) == "number" then checked[k] = nil end end -- its product needs more of the others too
+  for _, l in ipairs(ns.Lines()) do if l.late then checked[l] = nil end end
   return A.BuyStep()
 end
 

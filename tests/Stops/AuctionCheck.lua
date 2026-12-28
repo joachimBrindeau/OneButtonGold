@@ -121,9 +121,19 @@ do
     has(text(), "Collect your purchases", "what waits does not keep the player here") eq(S.find(3).left, 5, "still planned")
   end
   buy() G.results(4) answer(1) has(text(), "Buy 10 Item1", "the rest, once the prices came")
-  for _, price in ipairs({ 60, 67 }) do -- after a reload too: its materials are checked before the first of them is bought
+  do -- a different purchase does not commit the product that was still waiting
+    buy() G.clock = G.clock + 31
+    G.market[3], G.market[6] = { { 1, 500 } }, { { 1, 500 } }
+    text() G.results(4) answer(3) text()
+    eq(S.find(3).left, 0, "drop the unpaid product when its sale price collapses")
+    eq(S.find(6).left, 5, "keep the product we paid for even at a lower sale price")
+    eq(logged("changed", "Sells too low"), true, "record the sale check failure")
+    has(text(), "Collect your purchases", "no purchase or replan for the rejected product")
+  end
+  for _, price in ipairs({ 60, 67 }) do -- after a reload too: its sale and materials are checked before its first purchase
     buy() G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[4] = { { price, 5000 } }
-    G.fire("AUCTION_HOUSE_SHOW") answer(4)
+    G.market[6] = { { 1, 500 } }
+    G.fire("AUCTION_HOUSE_SHOW") answer(3) answer(4)
     if price == 60 then answer(1) has(text(), "Buy 10 Item1", "still pays")
     else text() eq(S.find(3).left, 0, "too expensive: dropped") eq(S.find(6).left, 5, "the paid one stays") eq(G.started, 1, "nothing more is bought") has(text(), "Collect your purchases", "no new plan once materials are paid") end
   end
@@ -141,6 +151,12 @@ do
       inputs = { { id = 2, qty = 1, unit = 60, source = "ah" } } })
     C.Lines()[3].inputs[2].made = true
     answer(6) answer(3) answer(1) silence(2) has(text(), "Buy 10 Item1", "only for the other one, at the price just answered")
+    C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    G.market[2] = { { 60, 5000 } } text() G.results(2) has(text(), "Buy 10 Item2")
+    C.Run() G.fire("COMMODITY_PRICE_UPDATED", 60, 600) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[3] = { { 1, 500 } } G.fire("AUCTION_HOUSE_SHOW")
+    answer(1) has(text(), "Buy 10 Item1", "no sale check after buying inputs for the product's part")
+    eq(S.find(3).left, 5, "keep the product we paid for through its part")
   end
   do -- bought by hand meanwhile: paid, so its product is not dropped any more
     start() answer(3) silence(4) has(text(), "No complete prices") C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 60, 600) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 10)
@@ -152,7 +168,7 @@ do
     answer(6) answer(3) silence(4) answer(2) answer(1) has(text(), "Buy 10 Item1") C.Run()
     G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
     G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[2] = { { 60, 4 } } G.fire("AUCTION_HOUSE_SHOW")
-    answer(4) answer(1) text() eq(S.find(6).left, 5, "whole") eq(S.find(3).left, 5, "the other too")
+    answer(3) answer(4) answer(1) text() eq(S.find(6).left, 5, "whole") eq(S.find(3).left, 5, "the other too")
   end
   do -- the wait for one item never shortens the wait for another
     start() answer(3) text() G.clock = G.clock + G.ns.ANSWER - 1 text()
