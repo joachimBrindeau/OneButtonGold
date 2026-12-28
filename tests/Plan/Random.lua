@@ -253,6 +253,19 @@ local function craftByHand()
   local lost = worked - G.ns.AtWork() -- it can rise: the highest price counts for all we have
   if lost > 1 then error("crafting Item" .. l.output .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
+-- The player takes a mail himself, while we wait for another one or have no room for it.
+local handMails = 0
+local function mailByHand()
+  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  local i = #G.inbox > 0 and random(#G.inbox)
+  if not i or i == G.looted then return takeMail() end
+  local m = table.remove(G.inbox, i)
+  handMails = handMails + 1
+  if G.looted and G.looted > i then G.looted = G.looted - 1 end -- the others move up
+  if m.kind ~= "seller" then G.add(m.id, m.n) end
+  G.fire("MAIL_INBOX_UPDATE")
+  if random(2) == 1 then takeMail() end
+end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   if not G.looted then return end
@@ -287,7 +300,10 @@ end
 local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
   { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
-  { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
+  { "^Buying ", function()
+    if late[1] then return deliverGoods() end
+    if G.ns.at.ah then G.fire("COMMODITY_PURCHASE_SUCCEEDED") else wait(1) end -- some were used as they came: it gives up on those
+  end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
 local function follow()
   local step = G.ns.Core.NextStep()
   if step.text:find("^Craft ") and random(3) == 1 then return craftByHand() end -- materials rarely wait for long
@@ -317,7 +333,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 6, "vendor by hand", vendorByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 6, "vendor by hand", vendorByHand }, { 3, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -532,6 +548,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d failures, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, handCrafts, failures, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d mails by hand, %d failures, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, handCrafts, handMails, failures, hovered))
