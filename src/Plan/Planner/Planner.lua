@@ -71,11 +71,22 @@ local function ownedRuns(units, env)
   return runs
 end
 
--- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
-local function candidate(o, env)
+-- The same, remembered in env.costs: prices do not change while we plan. changed: env leaves out more than the player does.
+local function costFor(o, env, changed)
+  local costs = not changed and env.costs
+  local c = costs and costs[o]
+  if not c then
+    c = { costOf(o, env, { [o.output] = true }, P.MAX_DEPTH) }
+    if costs then costs[o] = c end
+  end
+  return c[1], c[2], c[3]
+end
+
+-- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough. changed: as above.
+local function candidate(o, env, changed)
   local sale = not env.skip[o.key] and env.price(o.output)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
-  local cost, safe, units = costOf(o, env, { [o.output] = true }, P.MAX_DEPTH)
+  local cost, safe, units = costFor(o, env, changed)
   if not cost or cost <= 0 then return end
   local sold, expired, unit, priced = env.sales(o.output)
   local price = P.Ask(sale, unit, priced)
@@ -292,10 +303,10 @@ end
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
 local function fitBest(o, env, stock, left, share, swap)
   local known = setmetatable({ skip = over(env.skip) }, { __index = env })
-  local best
+  local best, changed
   while true do
     if env.pause then env.pause() end
-    local c = candidate(o, known)
+    local c = candidate(o, known, changed)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
     local gold, short = c and math.min(left, share - env.have(o.output) * c.cost / o.yield), nil
     for n = c and c.runs or 0, c and math.max(1, tooFew(c, stock, env) + 1) or 1, -1 do
@@ -313,6 +324,7 @@ local function fitBest(o, env, stock, left, share, swap)
     if not swap or known.recipes == false then return best
     elseif short then known.skip[short] = true
     else known.recipes = false end
+    changed = true
   end
 end
 
@@ -411,6 +423,7 @@ end
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
 -- for a profile that only wants skill.
 function P.Plan(opps, env, budget)
+  env = setmetatable({ costs = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
   local best = earn(opps, env, budget)
   if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
   local terms = skilled(env, best.wage)
