@@ -43,7 +43,11 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 local mails, mailsShown
 local updated -- the inbox has answered in this visit
 local whole -- all mail was in view and readable: what is not there is not in the mailbox
-function M.ResetInbox() mails, mailsShown, updated, whole = {}, 0, false, false end
+-- keep: what the inbox had is still needed, to tell whether a mail left it.
+function M.ResetInbox(keep)
+  if not keep then mails, mailsShown = {}, 0 end
+  updated, whole = false, false
+end
 ns.On("MAIL_INBOX_UPDATE", function() updated = ns.at.mail end)
 -- How many returned goods the inbox still had when we last looked. Endless when we did not see all of it.
 function M.Returns(kind, id)

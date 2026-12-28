@@ -3,7 +3,8 @@ local _, ns = ...
 local M = {}
 ns.Mail = M
 
-local collecting -- while we empty the inbox: { done, total }, in mails
+local collecting -- while we empty the inbox: { done, total, mail }, in mails. mail: the one we are taking
+local unsettled -- the mail we were taking when the mailbox was opened again: its inbox tells whether it left
 local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
 
 local function fits(m) return not M.HasGoods(m) or m.count <= ns.Room(m.id) end
@@ -44,7 +45,7 @@ function M.Collect()
   local same = like(mail)
   local before, _, _, unreadBefore = scanMail(same, false, mail.header)
   local tries = 0
-  collecting = { done = done, total = done + n }
+  collecting = { done = done, total = done + n, mail = mail }
   local mine = collecting
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
@@ -79,13 +80,19 @@ end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
 ns.On("MAIL_SHOW", function()
+  unsettled = collecting and collecting.mail or unsettled
   arrived, collecting = true, nil
-  M.ResetInbox()
+  M.ResetInbox(unsettled)
   ns.Watch(nil)
   ns.Opened("mail", MailFrame)
 end)
 ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
+  if unsettled then
+    if unsettled.kind ~= "buyer" then M.Track(unsettled) end
+    unsettled = nil
+    M.ResetInbox()
+  end
   M.Track()
   if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()

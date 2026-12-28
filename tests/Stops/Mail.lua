@@ -31,6 +31,20 @@ do
   G.inbox = inbox G.fire("MAIL_INBOX_UPDATE") G.deliver() eq(G.bag[1], 200, "collected once it loaded")
 end
 
+for _, taken in ipairs({ true, false }) do -- opened again before the next look: the new inbox tells whether the mail we were taking left
+  for _, kind in ipairs({ "seller", "expired" }) do
+    bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 40, cost = 2000 }
+    G.inbox = { { kind = kind, id = 5, n = 40, bid = 4000, cash = 3800 } }
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.looted = nil
+    if taken then G.inbox = {} end
+    G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_INBOX_UPDATE")
+    local p = OneButtonGoldCharDB.posted.Item5
+    eq(p and p.qty, not taken and 40 or nil, kind .. (taken and ": counted" or ": still there"))
+    if kind == "expired" then eq(line().toPost, taken and 140 or 100, "to post again, once") end
+    G.slots = 1000
+  end
+end
+
 C = flip() -- expired goods collected after buying the same item from a vendor
 G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
 G.inbox = { { kind = "expired", id = 5, n = 4 } }
