@@ -7,21 +7,19 @@ local awaited = S.awaited
 local C
 
 ---------------------------------------------------------------- failed purchases
-for _, event in ipairs({ "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_FAILED" }) do
-  for _, confirmed in ipairs({ false, true }) do
-    C = materials()
-    C.Run() has(text(), "Getting final price")
-    if confirmed then
-      G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run()
-      eq(C.NextStep().run, nil, "waits for the answer")
-    end
-    G.inbox = {} -- a failed purchase sends nothing
-    G.fire(event)
-    eq(said("did not go through"), true, "says it failed") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
-    has(S.checking(), "Checking Item1") eq(#G.searches, 2, "looks the price up again")
-    G.results(1) has(text(), "Buy 200 Item1, 20000c")
-    G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "an answer to nothing is ignored")
+for _, confirmed in ipairs({ false, true }) do
+  C = materials()
+  C.Run() has(text(), "Getting final price")
+  if confirmed then
+    G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) C.Run()
+    eq(C.NextStep().run, nil, "waits for the answer")
   end
+  G.inbox = {} -- a failed purchase sends nothing
+  G.fire(confirmed and "COMMODITY_PURCHASE_FAILED" or "COMMODITY_PRICE_UNAVAILABLE")
+  eq(said("did not go through"), true, "says it failed") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
+  has(S.checking(), "Checking Item1") eq(#G.searches, 2, "looks the price up again")
+  G.results(1) has(text(), "Buy 200 Item1, 20000c")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "an answer to nothing is ignored")
 end
 
 C = materials() -- the first click only asks for the price, and 10% more is the limit

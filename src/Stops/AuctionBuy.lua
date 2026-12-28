@@ -3,10 +3,11 @@ local _, ns = ...
 local A = ns.Auction
 
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
--- What the server still has to answer, which can come after the button stopped waiting. A failure does not say what it is about.
+-- Replies can come after the button stopped waiting. The native events distinguish quotes from payments, not individual orders.
 local quotes, payments = 0, {} -- payments: { id, qty, unit, before, arrived } each, oldest first, until all is answered
-local succeeded, failures = 0, 0 -- the answers so far to those payments, and failures of either kind
-local function unanswered() return quotes + #payments - succeeded - failures end
+local succeeded, failures = 0, 0 -- answers to payments only
+local function unpaid() return #payments - succeeded - failures end
+local function unanswered() return quotes + unpaid() end
 local function forget() quotes, payments, succeeded, failures = 0, {}, 0, 0 end
 
 -- Cancel only quotes. When the wait expires, drop the local order, not its awaited mail.
@@ -141,14 +142,23 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   ns.Refresh()
 end)
 
-ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
-  if unanswered() > 0 then failures = failures + 1 end
-  if settle() or purchase then tookBack() end
+ns.On("COMMODITY_PRICE_UNAVAILABLE", function()
+  if quotes == 0 then return end
+  quotes = quotes - 1
+  if settle() or purchase and not purchase.confirmed then tookBack() end
+  ns.Refresh()
+end)
+
+ns.On("COMMODITY_PURCHASE_FAILED", function()
+  if unpaid() == 0 then return end
+  failures = failures + 1
+  if settle() then tookBack() end
   ns.Refresh()
 end)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
-  if unanswered() > 0 and succeeded < #payments then succeeded = succeeded + 1 end
+  if unpaid() == 0 then return end
+  succeeded = succeeded + 1
   if purchase and purchase.confirmed then purchase = nil end
   if settle() then tookBack() end
   ns.Refresh()

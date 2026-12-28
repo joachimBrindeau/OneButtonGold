@@ -20,6 +20,15 @@ do -- The mail icon can report another letter before the purchase is delivered.
   C.Run() eq(G.started, 1, "no second order")
 end
 
+do -- A quote failure from before reopening is not a failure of the new payment.
+  C = confirmed()
+  G.fire("COMMODITY_PRICE_UNAVAILABLE")
+  awaited(200, "a price reply cannot take back a payment")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  has(text(), "mailbox")
+  C.Run() eq(G.started, 1, "no second order")
+end
+
 ---------------------------------------------------------------- answers that do not say which purchase they are for
 do
   -- A craft that needs 10 Item1 (at most 110 each), and with two also 10 Item4 (at most 66 each).
@@ -85,12 +94,14 @@ for _, refreshed in ipairs({ true, false }) do
   G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "released, also when the button stopped waiting")
   eq(OneButtonGoldCharDB.paid[1], nil, "and not paid")
 end
-do -- a payment and a quote are on their way, and one fails: the answer to the other tells which
+do -- A payment failure does not consume an outstanding price reply.
   local function both() C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PURCHASE_FAILED") awaited(200, "not known yet") end
   both() G.fire("COMMODITY_PRICE_UPDATED", 60, 180) awaited(nil, "the quote came, so the payment failed")
-  both() G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "the payment went through, so the quote failed")
-  C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(200, "a later failure is not its own")
   both() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(nil, "both failed")
+  C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3)
+  G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(200, "only the newer quote failed")
+  has(text(), "Buying 200 Item1")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "the payment went through")
 end
 do -- two payments, and one fails: the game names the one that went through, before or after its success
   local function pay(id, n, unit)
