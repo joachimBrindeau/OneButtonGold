@@ -5,6 +5,21 @@ local text, lookUp, arrive, visit = S.text, S.lookUp, S.arrive, S.visit
 local confirmed, awaited = S.confirmed, S.awaited
 local C
 
+do -- The mail icon can report another letter before the purchase is delivered.
+  local function buyRows()
+    for _, phase in ipairs(C.Phases()) do if phase.key == "ah" then return #phase.items end end
+    return 0
+  end
+  C = confirmed() G.inbox = {}
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  eq(buyRows(), 0, "the buy row is gone")
+  G.icon = true G.fire("UPDATE_PENDING_MAIL")
+  G.icon = false G.fire("UPDATE_PENDING_MAIL")
+  C.NextStep()
+  eq(buyRows(), 0, "the buy row does not return while the purchase is in transit")
+  C.Run() eq(G.started, 1, "no second order")
+end
+
 ---------------------------------------------------------------- answers that do not say which purchase they are for
 do
   -- A craft that needs 10 Item1 (at most 110 each), and with two also 10 Item4 (at most 66 each).

@@ -77,7 +77,10 @@ G.hidden = 0 eq(inboxUpdate(), nil, "gone from the mailbox: collected by hand")
 purchase()
 G.inbox = {}
 G.clock = G.clock + 3600 eq(inboxUpdate(), 200, "the game has not told about its mail yet, however long it takes")
-G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "it came, and is gone from the mailbox")
+G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), 200, "a mail notification does not identify this purchase")
+G.inbox = { { kind = "buyer", id = 1, n = 50 } } eq(inboxUpdate(), 200, "the first parcel is not the whole purchase")
+G.inbox[2] = { kind = "buyer", id = 1, n = 150 } eq(inboxUpdate(), 200, "the whole purchase is visible")
+G.inbox = {} eq(inboxUpdate(), nil, "it came, and is gone from the mailbox")
 
 do -- collected by hand right after buying, one mail after the other
   local function update() G.fire("MAIL_INBOX_UPDATE") return OneButtonGoldCharDB.mail[1] end
@@ -100,7 +103,9 @@ end
 do -- no mail icon: no trip to an empty mailbox
   local function waits(n, what) text() eq(OneButtonGoldCharDB.mail[1], n, what) end
   purchase() G.fire("AUCTION_HOUSE_CLOSED") G.icon = false waits(200, "just bought")
-  G.clock = G.clock + 3600 waits(200, "no mail yet") G.login() waits(200, "nor after a /reload") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon shows") G.icon = false waits(nil, "nothing there")
+  G.clock = G.clock + 3600 waits(200, "no mail yet") G.login() waits(200, "nor after a /reload") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon shows") G.icon = false waits(200, "the icon going away does not identify the letter")
+  G.inbox = { { kind = "buyer", id = 1, n = 200 } } eq(inboxUpdate(), 200, "the purchase arrived")
+  G.inbox = {} eq(inboxUpdate(), nil, "the purchase is no longer there")
   OneButtonGoldCharDB.mail[1] = 200 G.login() waits(nil, "after a /reload too") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(200, "the icon came late")
   G.icon = false waits(nil, "gone") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(nil, "other mail brings nothing back")
   for _, hidden in ipairs({ 0, 1 }) do -- seen but left in the mailbox, or not all in view
@@ -269,7 +274,7 @@ G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: s
 G.deliver() awaited(nil, "every attachment counts")
 C = purchase() G.inbox[1].invoice, G.inbox[1].n = 200, 80 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(120, "what is attached counts, not the invoice")
 
-G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mail[1], G.inbox = 200, {} G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "an empty mailbox clears it")
+G.start() OneButtonGoldCharDB.mail[1], G.inbox = 200, {} G.fire("UPDATE_PENDING_MAIL") eq(inboxUpdate(), nil, "an empty mailbox clears an old count")
 
 C = purchase() G.inbox = { { kind = "buyer", id = 1, n = 100, other = { 4, 50 } } } -- two different items in one mail
 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same kind count")

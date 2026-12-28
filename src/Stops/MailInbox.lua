@@ -123,8 +123,8 @@ function M.Track(collected)
   ns.char.coming = nil
 end
 
--- char.coming: something was bought, and the game has not told about new mail since. Saved, or a /reload right after
--- buying would forget the purchase, and we would buy it again.
+-- char.coming: something was bought but has not been accounted for in the inbox. The mail icon can be for any letter.
+-- Saved so a /reload before delivery does not offer the same purchase again.
 function M.Bought() ns.char.coming = true end
 
 -- char.news: mail came since we last looked inside. True when it can be about our auctions: money, or goods that expired.
@@ -146,7 +146,6 @@ function M.Forget()
 end
 ns.On("UPDATE_PENDING_MAIL", function()
   if HasNewMail() then
-    ns.char.coming = nil
     if not ns.at.mail then ns.char.news = ns.char.news or true end
     for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
   end
