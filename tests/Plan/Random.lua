@@ -38,8 +38,12 @@ local function openVendor()
 end
 -- Each stack that arrives can start the next one.
 local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1))) end end
+local quotes = 0 -- quotes and payments of this visit to the Auction House that still have no answer
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
+  quotes = 0
+  local start = C_AuctionHouse.StartCommoditiesPurchase
+  C_AuctionHouse.StartCommoditiesPurchase = function(...) quotes = quotes + 1 return start(...) end
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
   local craft = C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(id, n)
@@ -58,6 +62,7 @@ local function openMarket()
     local pays = l and l.left > 0 and total / n * 2 + 50 <= l.price * 0.95 * l.yield + 0.001
     if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     lastBought, G.gold = id, G.gold - total
+    quotes = quotes + 1
     return confirm(id, n)
   end
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
@@ -103,6 +108,7 @@ local function answerLookup() local live = G.ns.Auction.live if live and G.marke
 local function answerQuote()
   local unit = math.floor(G.market[G.quote[1]][1][1] * jump)
   total = unit * G.quote[2]
+  quotes = math.max(0, quotes - 1)
   G.fire("COMMODITY_PRICE_UPDATED", unit, total)
 end
 local function pay(o, total)
@@ -145,6 +151,7 @@ local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", mail = "MAIL_CLOSED", merchant = "
 local function leave()
   answerPost()
   G.looted = nil -- no mail is taken once the mailbox is closed
+  quotes = 0
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
   deliverGoods() -- they are faster than the way to the next place
@@ -295,6 +302,39 @@ local function vendorByHand()
     end
   end
 end
+-- Two purchases by hand at the vendor, of Item5 and Item2, before the first goods arrive. He may refuse one, without saying which.
+local quickBuys = 0
+local function vendorTwice()
+  if wanted(5) == 0 or wanted(2) == 0 then return end
+  local goods = {}
+  for i, g in ipairs(G.goods) do if (g.id == 5 or g.id == 2) and not g.refused then goods[#goods + 1] = { i = i, g = g } end end
+  if #goods < 2 then return end
+  for _, b in ipairs(goods) do b.g.refused = ERR_INV_FULL end
+  vendor()
+  for _, b in ipairs(goods) do b.g.refused = nil end
+  local cost = 0
+  for _, b in ipairs(goods) do
+    local stock = b.g.stock or -1
+    b.n = math.min(wanted(b.g.id), random(20), stock < 0 and 20 or stock)
+    if b.n <= 0 then return end
+    cost = cost + b.n * b.g.price
+  end
+  if cost > G.gold or late[1] or S.text():find("^Buying ") then return end
+  if random(2) == 1 then goods[1], goods[2] = goods[2], goods[1] end
+  local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
+  quickBuys, G.slow = quickBuys + 1, true
+  for _, b in ipairs(goods) do BuyMerchantItem(b.i, b.n) end
+  G.slow = slow
+  local fails = goods[random(3)] -- the third: none
+  if fails then
+    for i, l in ipairs(late) do if l[1] == fails.g.id then table.remove(late, i) break end end
+    G.gold = G.gold + fails.n * fails.g.price
+    G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+  end
+  deliverGoods()
+  atWork(worked, gold - G.gold)
+  own = own + math.max(0, G.ns.AtWork() - worked)
+end
 -- The player crafts some of a planned product or part in Blizzard's own window.
 local handCrafts = 0
 local function craftByHand()
@@ -343,11 +383,15 @@ local function scanFails()
   G.fire("AUCTION_HOUSE_BROWSE_FAILURE")
 end
 
--- The server refuses the purchase we wait for.
+-- The server refuses the purchase we wait for, sometimes only after the button stopped waiting.
+-- Not while another quote or payment has no answer: the refusal could be about that one, so the goods stay awaited until the next mailbox.
+local lateRefusals = 0
 local function refuse()
   local m = G.inbox[#G.inbox]
-  if not (G.ns.at.ah and S.text():find("^Buying ") and m and m.kind == "buyer") then return end
+  if quotes ~= 1 or not (G.ns.at.ah and S.text():find("^Buying ") and m and m.kind == "buyer") then return end
   table.remove(G.inbox)
+  if random(2) == 1 then lateRefusals = lateRefusals + 1 wait(11) S.text() end
+  quotes = 0
   G.fire("COMMODITY_PURCHASE_FAILED")
 end
 local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
@@ -367,7 +411,9 @@ local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", funct
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
   { "^Buying ", function()
     if late[1] then return deliverGoods() end
-    if G.ns.at.ah then G.fire("COMMODITY_PURCHASE_SUCCEEDED") else wait(1) end -- some were used as they came: it gives up on those
+    if G.ns.at.ah and random(5) == 1 then refuse() end -- when it did, the button no longer waits
+    if not S.text():find("^Buying ") then return end
+    if G.ns.at.ah then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PURCHASE_SUCCEEDED") else wait(1) end -- some were used as they came: it gives up on those
   end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
 local function follow()
   local step = G.ns.Core.NextStep()
@@ -398,8 +444,8 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
-  { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
+  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 6, "vendor twice", vendorTwice }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 2, "no quote", function() if S.text():find("^Getting final price") then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
@@ -589,12 +635,19 @@ for run = 1, RUNS do
     local act = deck[random(#deck)]
     done[step] = act[2]
     local before, worked, plan = G.gold, G.ns.AtWork(), char().plan
+    local materials = (char().paid[1] or 0) * G.ns.Owned(1)
     local ok, why = pcall(function()
       act[3]()
       local work = char().limit and G.ns.AtWork() or 0
       if char().plan and char().plan.points then leveled = leveled + 1 end
       if work > LIMIT * 0.8 then tight = tight + 1 end
-      if char().plan ~= plan then surprise, own = 0, 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
+      if char().plan ~= plan then surprise, own = 0, 0
+      elseif G.gold >= before then
+        -- Item1 that came back can count at the higher price of some bought by hand. That is no reason to stop buying Item5.
+        local rise = math.max(0, work - worked)
+        local dearer = math.min(rise, math.max(0, (char().paid[1] or 0) * G.ns.Owned(1) - materials))
+        own, surprise = own + dearer, surprise + rise - dearer
+      end
       if act[3] == buyByHand then own = own + math.max(0, work - worked) end
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
       -- unexpectedly, but no more of those goods are bought.
@@ -613,6 +666,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(quickBuys > RUNS / 50 and lateRefusals > RUNS / 50, ("too few: %d quick vendor purchases, %d late refusals"):format(quickBuys, lateRefusals))
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
   and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
   ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d mails by hand, %d failures, %d tooltips"):format(
