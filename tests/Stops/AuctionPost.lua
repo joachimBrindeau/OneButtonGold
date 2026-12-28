@@ -106,6 +106,14 @@ do -- a post that was never answered does not make a refusal on a later visit un
   eq(OneButtonGoldCharDB.listed[5], nil, "used after the refusal: not posted")
 end
 
+do -- the refused one of two posts is given up first: the goods of the other still count when they leave after closing
+  bought() G.bag[1] = 40 G.ns.Pay(1, 100) G.fire("AUCTION_HOUSE_SHOW")
+  G.asks = true C_AuctionHouse.PostCommodity({ id = 1 }, 2, 40, 900) G.clock = G.clock + 8
+  C_AuctionHouse.PostCommodity({ id = 5 }, 2, 60, 900) G.asks = nil G.fire("AUCTION_HOUSE_POST_ERROR")
+  G.clock = G.clock + 3 G.fire("AUCTION_HOUSE_CLOSED") G.add(5, -60)
+  eq(OneButtonGoldCharDB.listed[5], 60, "posted") eq(line().toPost, 40, "the rest") eq(OneButtonGoldCharDB.listed[1], nil, "refused")
+end
+
 do -- bought for less than planned: the profit counts what they really cost
   C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
   arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")

@@ -18,7 +18,10 @@ local function late(p) return time() - p.sent >= ns.ANSWER end
 -- bags after that were used or sold elsewhere.
 local function forget(test)
   local kept, ids = {}, {}
-  for _, p in ipairs(awaited) do if not test(p) then kept[#kept + 1] = p end end
+  for _, p in ipairs(awaited) do
+    if not test(p) then kept[#kept + 1] = p
+    elseif p.left > 0 then refused = math.max(0, refused - 1) end -- its goods never left: it was a refused one, not a newer post
+  end
   if #kept <= refused then kept, refused = {}, 0 end
   for _, p in ipairs(kept) do ids[p.id] = true end
   for _, p in ipairs(awaited) do if not ids[p.id] then ns.Watch(p.id) end end
