@@ -61,7 +61,7 @@ local function await(id, want, unit, resale, red)
     buying = onTheWay()
     if buying then return end
     -- One click buys every stack needed here. Ask Step again to recheck the price before each one.
-    local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
+    local step = going and going == ns.char.plan and ns.at.merchant and M.Step(true)
     if step and step.run then step.run() else going = nil end
   end)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
@@ -159,7 +159,7 @@ function M.Lesson(item, limit)
   return step
 end
 
-function M.Step()
+function M.Step(automatic)
   if arriving() then
     return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
   end
@@ -169,6 +169,8 @@ function M.Step()
   local money, room = ns.Core.Spendable()
   local best, first -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock, red)
+    -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
+    if automatic and awaited[id] then return end
     local s, line = short[id], ns.Line(id)
     local resale = line and ns.Planner.Resells(line) and line or nil
     if not resale and not s then return end
@@ -190,7 +192,7 @@ function M.Step()
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
     end
   end)
-  return best or sellStep()
+  return best or (not automatic and sellStep() or nil)
 end
 
 -- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
@@ -201,7 +203,9 @@ local function buyOnArrival(loaded)
   local same = arrived == ns.char.plan
   arrived = nil
   local step = same and ns.Core.NextStep()
-  if step and step.here and step.phase == "vendor" and step.run then ns.Core.Run() end
+  if not (step and step.here and step.phase == "vendor" and step.run) then return end
+  step = M.Step(true)
+  if step and step.run then step.run() ns.Refresh() end
 end
 
 ns.On("MERCHANT_SHOW", function()

@@ -146,6 +146,27 @@ G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] 
 plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(OneButtonGoldFrame.go.text, "Buy 100 Item5")
 
+do -- reopening before paid goods arrive must not retry the unanswered stack
+  C = flip() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW")
+  eq(G.gold, 999000, "the first visit paid for a stack")
+  G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.fire("MERCHANT_SHOW")
+  eq(G.gold, 999000, "reopening does not pay for the same goods again")
+  has(text(), "Buy 100 Item5", "the player can still recover manually")
+  G.add(5, 20) eq(line().toPost, 20, "the original bag watch counts the late goods")
+  has(text(), "Buy 80 Item5")
+  G.fire("MERCHANT_UPDATE") eq(G.gold, 999000, "no automatic retry during this visit")
+  G.slow = false C.Run() eq(line().left, 0, "a click buys the rest") eq(G.gold, 995000, "paid only for the plan")
+end
+
+do -- an unanswered stack should not stop other goods, even at the same merchant
+  C = S.two() G.slow = true C.Run() has(text(), "Buying 0 of 20 Item2")
+  G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.slow = false G.fire("MERCHANT_SHOW")
+  eq(G.bag[5], 100, "unrelated goods are still bought by themselves")
+  eq(G.gold, 994000, "their stack chain did not retry Item2")
+  G.add(2, 20) G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW")
+  eq(G.bag[2], 100, "the next visit can buy the rest once the late stack arrives")
+end
+
 C = G.start() -- materials that arrive are not goods to resell
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan() find(2).left, G.slow = 0, true
 C.Run() G.add(2, 20) eq(find(2).toPost, 0, "materials stay materials")
