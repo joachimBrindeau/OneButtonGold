@@ -57,7 +57,7 @@ function ns.UI.Create()
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a profile, a limit, or to reset the plan", function()
     local plan = ns.char.plan or {}
     return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
-      .. ns.Core.Mode().label .. "."
+      .. ns.Core.Profile().label .. "."
   end)
   ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
   ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")

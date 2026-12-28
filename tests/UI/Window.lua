@@ -11,7 +11,7 @@ local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local setup
-local C = { Mode = function() return { label = "Balanced" } end, Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
+local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, AskPlan = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -70,8 +70,7 @@ for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows
 end
 
 -- The gear beside the other icons makes another plan.
-local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount") GameTooltip.lines = {} amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "a limit") G.has(table.concat(GameTooltip.lines), "Balanced")
-ns.char.plan.budget = 1000 amount.scripts.OnEnter(amount) G.has(table.concat(GameTooltip.lines), "up to 1000c") ns.char.plan.budget = nil
+local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -250,4 +249,15 @@ do
   local rows = ns.UI.PlanRows() eq(rows[1].active, true, "the reason stands out") eq(rows[2].active, false, "what to do does not") ns.char.plan = planned
   left = 0 local stats = ns.UI.LogPlanStats({ spend = 1, profit = 2, points = { Cooking = 3, Alchemy = 0.25 } })
   eq(#stats, 4, "a row for each profession") eq(stats[3].text .. ": " .. stats[3].note, "Expect Alchemy: about +1 skill", "by name") eq(stats[4].note, "about +3 skill", "and the other")
+end
+
+-- Hover the gear with the real planner and window loaded together.
+do
+  local core = G.start(true)
+  local gear = OneButtonGoldFrame.amount
+  local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
+  G.has(tip(), "Balanced") G.has(tip(), "a limit")
+  core.SetProfile("crafter") G.ns.char.plan = { budget = 1000 }
+  local text = tip()
+  G.has(text, "up to 1000c") G.has(text, "Crafter")
 end
