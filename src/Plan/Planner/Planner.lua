@@ -85,7 +85,7 @@ local function candidate(o, env)
   local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
-  if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- nothing is bought for it, but paid materials may be used up
+  if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
   return { o = o, units = units, cost = cost, income = income, pays = pays,
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }

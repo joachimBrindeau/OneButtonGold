@@ -106,6 +106,9 @@ do
     G.clock = G.clock + 3 * G.ns.ANSWER G.second() has(text(), "No complete prices for Item4", "keeps asking")
     G.market[4] = { { 60, 5000 } } G.results(4) answer(1) has(text(), "Buy 10 Item1", "goes on in the same visit")
   end
+  do -- it names the one without prices, also when that is the first of the list
+    start() answer(3) answer(4) silence(1) has(text(), "No complete prices for Item1")
+  end
   local function buy() -- the other product goes on, with only its own share of the material they both need
     start() second(5) answer(6) answer(3) silence(4) answer(1)
     has(text(), "Buy 10 Item1", "not the 20 for both") C.Run()
@@ -118,7 +121,7 @@ do
     buy() G.fire("AUCTION_HOUSE_CLOSED") C = G.login() G.market[4] = { { price, 5000 } }
     G.fire("AUCTION_HOUSE_SHOW") answer(4)
     if price == 60 then answer(1) has(text(), "Buy 10 Item1", "still pays")
-    else text() eq(S.find(3).left, 0, "too expensive: dropped") eq(S.find(6).left, 5, "the paid one stays") eq(G.started, 1, "nothing more is bought") end
+    else text() eq(S.find(3).left, 0, "too expensive: dropped") eq(S.find(6).left, 5, "the paid one stays") eq(G.started, 1, "nothing more is bought") has(text(), "Collect your purchases", "no new plan once materials are paid") end
   end
   do -- a price that was there for the check, but does not come back before the purchase
     start() second(5) C.Lines()[1].inputs[1].id = 2 G.market[2] = { { 100, 5000 } }
