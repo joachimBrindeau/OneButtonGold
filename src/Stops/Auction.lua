@@ -23,8 +23,8 @@ function A.Step()
     return ns.Core.ScanStep()
   end
   local arrival = ns.Core.ArrivalStep()
-  -- The next cancel does not wait for the answer to the one before. All else does, as a new plan counts those goods.
-  step = step or not arrival and A.RepriceStep() or A.CancelStep() or arrival
+  -- The game can answer a cancel without naming the auction.
+  step = step or A.CancelStep() or not arrival and A.RepriceStep() or arrival
     or ns.Core.Unbegun() and ns.Lesson.Here() or A.BuyStep() or ns.Lesson.Here()
   if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
     A.Ahead("post", A.PostsSoon())

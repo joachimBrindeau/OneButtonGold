@@ -177,19 +177,26 @@ do -- the prices of all auctions that may be undercut are asked together
   for _, id in ipairs(G.searches) do asked[id] = (asked[id] or 0) + 1 end
   eq(asked[5], 1, "the first") eq(asked[3], 1, "and the next one, ahead")
 end
-do -- cancels follow each other without waiting for an answer, or for our auctions to be read again
-  for _, ids in ipairs({ { 70, 72 }, { 72, 70 } }) do
+do -- unnamed success and refusal cannot race each other through our button
+  for _, firstSucceeds in ipairs({ true, false }) do
     undercut({ { 800, 50 } }, function()
-      G.owned = { { 5, 40, total = 1000, auction = ids[1] }, { 5, 60, total = 1000, auction = ids[2] } }
+      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
       OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
     end)
-    local db, asked, searches = OneButtonGoldCharDB, G.asked, #G.searches
-    has(text(), "Cancel 40 Item5") C.Run() eq(G.withdrawn, ids[1], "the first")
-    has(text(), "Cancel 60 Item5", "the next one at once") C.Run() eq(G.withdrawn, ids[2], "before any answer")
-    has(text(), "Cancelling", "then waits for the answers") eq(C.NextStep().run, nil, "nothing more to click")
-    G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 40, "the first answer is for the first one, also in the same second")
-    G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 100, "both on their way back") eq(db.listed[5], nil, "none left on sale")
-    G.second() eq(G.asked, asked, "we know what changed: our auctions are not read again") eq(#G.searches, searches, "one lookup for both")
+    local db, asked, searches, offered = OneButtonGoldCharDB, G.asked, #G.searches
+    has(text(), "Cancel 40 Item5") C.Run() eq(G.withdrawn, 70, "the first")
+    C.Run() eq(G.withdrawn, 70, "the second click cannot send another cancel before the first answer")
+    local ui = G.ns.UI
+    G.ns.UI = { Refresh = function() offered = text() end }
+    if firstSucceeds then G.fire("AUCTION_CANCELED", 0) else G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) end
+    G.ns.UI = ui
+    has(offered, "Cancel 60 Item5", "the answer itself wakes the next action")
+    eq(G.asked, asked, "no recount before the second can be clicked") eq(#G.searches, searches, "one lookup for both")
+    if firstSucceeds then G.second() eq(G.asked, asked, "only the refusal needs a recount") end
+    C.Run() eq(G.withdrawn, 72, "the second")
+    if firstSucceeds then G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) else G.fire("AUCTION_CANCELED", 0) end
+    eq(db.returning[5], firstSucceeds and 40 or 60, "only the successful auction is returning")
+    eq(db.listed[5], firstSucceeds and 60 or 40, "only the refused auction is still listed")
   end
 end
 do -- the second of two quick cancels is refused, as it sold meanwhile
@@ -198,7 +205,7 @@ do -- the second of two quick cancels is refused, as it sold meanwhile
     OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
   end)
   local asked = G.asked
-  C.Run() C.Run() G.fire("AUCTION_CANCELED", 0) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4)
+  C.Run() G.fire("AUCTION_CANCELED", 0) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 4)
   eq(OneButtonGoldCharDB.returning[5], 40, "only the first comes back") eq(OneButtonGoldCharDB.listed[5], 60, "the other is not on its way")
   G.second() eq(G.asked, asked + 1, "our auctions are read again after a refusal")
 end
@@ -208,7 +215,10 @@ do -- an answer that is there goes before one we still wait for
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
   end)
-  has(text(), "Cancel 100 Item5") C.Run() has(text(), "Checking prices", "then the other") G.results(3) has(text(), "Cancel 1 Item3")
+  has(text(), "Cancel 100 Item5") C.Run() has(text(), "Cancelling", "then waits for its answer")
+  local searches = #G.searches
+  G.results(3) has(text(), "Cancelling", "a prefetched quote does not send an overlapping cancel")
+  G.fire("AUCTION_CANCELED", 70) has(text(), "Cancel 1 Item3") eq(#G.searches, searches, "the next price was asked ahead")
 end
 undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
 eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
