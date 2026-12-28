@@ -15,6 +15,7 @@ local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
+local byHand, handBuys, own, failures = false, 0, 0, 0 -- byHand: the player buys in Blizzard's own window. own: what that cost since the plan was made. failures: of mail and scans
 local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
 local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
 local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
@@ -53,7 +54,7 @@ local function openMarket()
   C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
     local l = G.ns.Line(3) -- two Item1, bought here or made from one Item6 each, and Item2 at 50 from the vendor
     local pays = l and l.left > 0 and total / n * 2 + 50 <= l.price * 0.95 * l.yield + 0.001
-    if not pays and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
+    if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     lastBought, G.gold = id, G.gold - total
     return confirm(id, n)
   end
@@ -179,6 +180,29 @@ end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
 
+-- The player buys some Item1 in Blizzard's own window. That may cost more than the plan allows.
+local function buyByHand()
+  local text = S.text()
+  if not G.ns.at.ah or G.ns.Core.Scanning() or text:find("^Buying ") or text:find("^Getting ") then return end
+  local n = random(20)
+  C_AuctionHouse.StartCommoditiesPurchase(1, n) answerQuote()
+  if total > G.gold then return end
+  byHand, handBuys, own = true, handBuys + 1, own + total
+  C_AuctionHouse.ConfirmCommoditiesPurchase(1, n)
+  byHand = false
+end
+local function mailFails()
+  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  if not G.looted then return end
+  G.looted, failures = nil, failures + 1
+  G.fire("MAIL_FAILED") G.tick()
+end
+local function scanFails()
+  if not (G.ns.Core.Scanning() and G.wanted) then return end
+  G.wanted, failures = nil, failures + 1
+  G.fire("AUCTION_HOUSE_BROWSE_FAILURE")
+end
+
 -- The server refuses the purchase we wait for.
 local function refuse()
   local m = G.inbox[#G.inbox]
@@ -230,6 +254,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
+  { 3, "buy by hand", buyByHand }, { 1, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -410,7 +435,7 @@ for run = 1, RUNS do
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
-  gone, refusePost, refusing = {}, false, false
+  gone, refusePost, refusing, own = {}, false, false, 0
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
@@ -425,10 +450,10 @@ for run = 1, RUNS do
       local work = char().limit and G.ns.AtWork() or 0
       if char().plan and char().plan.points then leveled = leveled + 1 end
       if work > LIMIT * 0.8 then tight = tight + 1 end
-      if char().plan ~= plan then surprise = 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
+      if char().plan ~= plan then surprise, own = 0, 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
       -- unexpectedly, but no more of those goods are bought.
-      if G.gold < before and work > LIMIT * 1.1 + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
+      if G.gold < before and act[3] ~= buyByHand and work > LIMIT * 1.1 + own + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
       local wrong = dear or soldAtLoss() or broken()
       if not wrong then hoverAll(step) end
       return wrong
@@ -443,6 +468,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d failures, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, failures, hovered))

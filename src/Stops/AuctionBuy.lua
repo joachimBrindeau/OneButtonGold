@@ -37,13 +37,11 @@ function A.PurchaseStep()
   local poor = tooDear(goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
-    function()
-      ns.Pay(purchase.id, purchase.total / purchase.qty)
-      C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty)
-    end, "Final price. Your limit is " .. ns.Money(purchase.limit))
+    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(purchase.limit))
 end
 
 local function bought(id, qty, total, commodity)
+  if total then ns.Pay(id, total / qty) end -- before its mail tells, which may wait for long
   ns.Mail.Bought()
   A.ForgetPrices(id)
   if A.Shortages(id) then

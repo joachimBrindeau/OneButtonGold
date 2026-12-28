@@ -85,6 +85,12 @@ do -- the list is not opened during a scan, which it would disturb, and a materi
   local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) if id ~= 1 then return seen(id) end end
   G.ns.Auction.Shop() eq(G.wanted and #G.wanted, 1, "listed without a known price") eq(S.said("in the last scan"), false, "nothing to warn about")
 end
+do -- gold at work has a purchase at once, also one made by hand: its mail may wait for long
+  S.materials() local before = G.ns.AtWork()
+  C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 90, 900) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 10)
+  G.eq(G.ns.AtWork() - before, 900, "bought by hand, still in the mail")
+end
+
 materials() -- too expensive: what is in the bags or on its way is still crafted
 G.bag[1], OneButtonGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House
