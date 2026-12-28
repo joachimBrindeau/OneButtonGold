@@ -11,10 +11,10 @@ globals = {
 
 -- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
 read_globals = {
-  "ADDONS", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "Auctionator",
+  "ADDONS", "ATTC", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT", "Auctionator",
   "AUCTIONATOR_VENDOR_PRICE_CACHE", "AuctionHouseFrame", "AuctionHouseFrameDisplayMode", "AuctionHouseUtil", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
   "BuyMerchantItem", "C_AuctionHouse", "C_Container", "C_GameRules", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_Spell",
-  "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "CalculateDistance", "CANCEL", "ClearOverrideBindings", "debugprofilestop",
+  "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearOverrideBindings", "debugprofilestop",
   "ColorManager", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
   "FlashClientIcon", "FormatShortDate", "GameFontDisable", "GameFontHighlight", "GameFontHighlightSmall",
@@ -23,15 +23,16 @@ read_globals = {
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GetBindingKey", "GetBindingText",
   "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB", "GetLocale",
   "GetMerchantFilter", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
-  "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
+  "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
+  "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",
   "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR",
-  "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings",
+  "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings", "SetTrainerServiceTypeFilter",
   "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Show", "StaticPopup_ShowGenericConfirmation", "strsplit", "time",
   "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
-  "UnitFactionGroup", "UnitGUID", "UnitName", "UnitPosition",
+  "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition",
 }
 
 -- The tests replace the game's globals and reuse short names.

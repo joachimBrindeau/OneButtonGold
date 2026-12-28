@@ -38,6 +38,8 @@ ns.On("PLAYER_LOGIN", function()
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
-  for _, k in ipairs({ "recipes", "lessons", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
+  -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
+  -- False when he refuses to teach it to us.
+  for _, k in ipairs({ "recipes", "lessons", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
     "returning", "expired" }) do char[k] = char[k] or {} end
 end)

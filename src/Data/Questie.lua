@@ -43,8 +43,9 @@ local function idsByName(list, name)
 end
 
 local function spotsOf(id)
-  local ids, isObject = service(id), id == "Mailbox"
-  if type(id) == "number" then ids = quests.Item.vendors(id) or {} end
+  local ids, isObject = type(id) == "string" and service(id) or nil, id == "Mailbox"
+  if type(id) == "table" then ids = id -- the NPCs themselves
+  elseif type(id) == "number" then ids = quests.Item.vendors(id) or {} end
   if not ids and not isObject then ids, isObject = idsByName("Object", id), true end -- a place to craft at, like an anvil
   if not ids then return end
   local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
@@ -68,7 +69,7 @@ local function spotsOf(id)
   return out
 end
 
--- All friendly vendors of an item, or places of a service, that stand on a map.
+-- All friendly vendors of an item, places of a service, or NPCs of a list of IDs, that stand on a map.
 function ns.Vendors(id)
   if not library() then return {} end
   if not places[id] then

@@ -21,6 +21,7 @@ return function()
   G.items = {} -- item -> true when it is not a commodity
   G.scan = { ["1"] = 100, ["3"] = 1000 } -- what the last scan found
   G.goods = { { id = 2, price = 50, stock = -1 } } -- the merchant: also stack, extended, forbidden (shown in red), refused (the error when buying)
+  G.services = {} -- the trainer: { name, cost, skill, kind, level, ability }
   G.spell = nil -- the ID of the spell being cast
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
@@ -36,8 +37,14 @@ return function()
   GetMoneyString = function(c) return c .. "c" end
   UnitName = function() return "Trader Bob" end
   UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end
+  G.trainer = 2 C_Trainer = { GetTrainerType = function() return G.trainer end }
+  UnitLevel = function() return 60 end
+  GetNumTrainerServices = function() return #G.services end SetTrainerServiceTypeFilter = function(kind, on) G.filters = G.filters or {} G.filters[kind] = on end
+  GetTrainerServiceInfo = function(i) local s = G.services[i] return s.name, s.kind or "available", 1, s.level or 1 end
+  GetTrainerServiceCost = function(i) return G.services[i].cost end GetTrainerServiceSkillReq = function(i) return "Tailoring", G.services[i].skill, true end
+  GetTrainerServiceNumAbilityReq = function(i) return G.services[i].ability and 1 or 0 end GetTrainerServiceAbilityReq = function(i) return G.services[i].ability, false end
   map()
   clock()
-  Enum = { TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
+  Enum = { TrainerType = { General = 0, Tradeskills = 2 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Recipe = 9 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   bags()
 end

@@ -71,15 +71,16 @@ Some things happen without a click:
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth learning" lists recipes that should pay for themselves within ten plans, and "Worth more skill" those you could learn at a higher skill. Both need Questie.
+- "Worth learning" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price.
 
-## Works with Questie, TomTom and TradeSkillMaster
+## Works with Questie, AllTheThings, TomTom and TradeSkillMaster
 
 All of these are optional:
 
 | Addon | What it adds |
 |---|---|
 | [Questie](https://github.com/Questie/Questie) | The way to vendors, mailboxes and auctioneers, and recipes worth learning |
+| [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) | Which trainers teach a recipe, before you visit them |
 | TomTom | An arrow to the next stop |
 | [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |
 | Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay |

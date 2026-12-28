@@ -424,20 +424,21 @@ local function worthOf(o, with, without, terms)
   return gain * plans + math.max(0, gold) * (payback - plans), gold, points
 end
 
--- The recipes that repay their cost within some plans, best first. The same for every profile: terms, from P.Plan, tell what counts.
+-- The recipes that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
+-- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.worth: what is left of that after its cost. learn.gain, learn.points: what it adds to each plan.
 function P.Learn(opps, lessons, terms, budget)
-  local out, all, none = {}, {}, { value = 0 }
+  local out, all, found, none = {}, {}, {}, { value = 0 }
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > l.cost then
+    if not found[l.recipe] and worthOf(o, bestPlan({ o }, terms, budget), none, terms) > l.cost then
       all[#opps + 1] = o
       local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
       l.worth, l.gain, l.points, l.output = worth - l.cost, gain, points, o.output
-      if l.worth > 0 then out[#out + 1] = l end
+      if l.worth > 0 then out[#out + 1], found[l.recipe] = l, true end
     end
   end
   table.sort(out, function(a, b)

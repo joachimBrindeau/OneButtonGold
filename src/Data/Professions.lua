@@ -28,13 +28,13 @@ function ns.Sources.ProfessionRanks()
 end
 
 -- For env.skill of the planner: the skill points one craft of a recipe should give, its profession, and how many it can still give:
--- up to the cap, or until it turns grey.
+-- up to the cap, or until it turns grey. One that needs more skill first gives none of the points before that.
 function ns.Sources.Points()
   local ranks, caps = ns.Sources.ProfessionRanks()
   return function(r)
     local rank = ranks[r.prof]
     if not (rank and r.points) then return 0, r.prof, 0 end
-    return r.points, r.prof, math.min(caps[r.prof], r.grey or math.huge) - rank
+    return r.points, r.prof, math.min(caps[r.prof], r.grey or math.huge) - math.max(rank, r.learn and r.learn.skill or 0)
   end
 end
 

@@ -45,5 +45,59 @@ do
   eq(advise(function() OneButtonGoldDB.never.r90 = true end), nil, "never suggest")
   eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
   eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
+  -- What a trainer teaches is known once the player was there. It competes with the items by the same rule.
+  local function train(service, change)
+    return advise(function()
+      service.name, G.services = service.name or "Robe", { service } if change then change() end
+      G.learn("Tailoring") G.map, G.npc = 1, "Creature-0-0-0-0-9-0" G.fire("TRAINER_SHOW") G.frameEnds()
+    end)
+  end
+  l = train({ cost = 40, skill = 200 }) eq(l.from, "trainer", "cheaper than the vendor") eq(l.cost, 40, "his price") eq(l.who, "Trader Bob", "by name") eq(l.skill, nil, "we have the skill")
+  eq(G.filters.unavailable, true, "what we cannot learn yet is listed too") eq(phase("learn")[1].id, 8, "shows what it makes")
+  G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the trainer")
+  eq(train({ cost = 400, skill = 200 }).from, "vendor", "the vendor is cheaper")
+  l = train({ cost = 400, skill = 200 }, function() G.requires = "Requires Tailoring (301)" end) eq(l.from, "trainer", "dearer, but we can learn it now")
+  l = train({ cost = 1, skill = 310 }, function() OneButtonGoldDB.vendor[50] = { price = 1e8 } end) eq(l.skill, 310, "what we can learn now is too dear, but not later")
+  local function alone() GetLibQuestieDB = nil end
+  eq(train({ cost = 40, skill = 200 }, alone).from, "trainer", "without QuestieDB too")
+  l = train({ cost = 40, skill = 310 }, alone) eq(l.skill, 310, "needs more skill") eq(phase("learn"), nil, "not to learn yet")
+  eq(train({ cost = 40, skill = 200, level = 61 }, alone), nil, "not at our level") eq(train({ cost = 40, skill = 200, ability = "Tribal" }, alone), nil, "nor without the specialization")
+  eq(train({ cost = 40, skill = 200, kind = "used" }, alone), nil, "known already") eq(train({ name = "Hat", cost = 40, skill = 200 }, alone), nil, "another recipe")
+  eq(train({ cost = 40, kind = "unavailable" }, alone), nil, "refused without a reason") eq(train({ cost = 40 }, alone).cost, 40, "asks for no skill")
+  eq(train({ cost = 40, skill = 200 }, function() alone() G.trainer = 0 end), nil, "a class trainer teaches none") eq(next(OneButtonGoldCharDB.taught), nil, "nor is he read")
+  eq(train({ cost = 40, skill = 200 }, function()
+    alone() local name = C_Spell.GetSpellName C_Spell.GetSpellName = function(id) return id == 91 and "Robe" or name(id) end G.list = { 77, 90, 91 }
+  end), nil, "two recipes with this name")
+  eq(train({ cost = 1e8, skill = 200 }, alone), nil, "does not repay its cost")
+  -- AllTheThings knows who teaches what, before any visit. QuestieDB knows where they stand. Neither knows the price.
+  local function known(change)
+    return advise(function()
+      items[50][2] = 0 -- no recipe item
+      local rank = { recipeID = 3908, rank = 1 }
+      local list = { symselector = 7, type = "sr", headerID = 3908 } local header = { parent = list } local r = { recipeID = 90, learnedAt = 200, parent = header }
+      list.g = { rank, header }
+      local fields = { recipeID = { [90] = { { recipeID = 90, parent = {} }, r } }, symselectorRef = { [7] = { { npcID = 1 } } } }
+      ATTC = { GetRawField = function(f, id) return fields[f] and fields[f][id] end, GetRawFieldContainer = function(f) return fields[f] end }
+      if change then change(r, list, fields) end
+    end)
+  end
+  l = known() eq(l.from, "trainer", "known without a visit") eq(l.ask, true, "but not his price") eq(l.worth > 0, true, "so what it is worth") G.pin = nil C.PinLesson(l) eq(G.pin.x, 0.3, "marks him")
+  eq(known(function(r) r.learnedAt = 310 end).skill, 310, "needs more skill") eq(known(function() side = "A" end), nil, "only on the other side")
+  eq(known(function(_, list) list.g = {} end), nil, "a specialization we lack") eq(known(function(_, list) list.g = {} G.learned[3908] = true end).from, "trainer", "or have")
+  eq(known(function(_, list) list.g, list.type, list.headerID = {}, nil, -838 end).from, "trainer", "a list of its own")
+  eq(known(function(_, list) list.symselector = nil end), nil, "no trainer has it") eq(known(function(_, _, fields) fields.recipeID = nil end), nil, "not loaded yet") eq(G.ns.Sources.loading, true, "asked again")
+  eq(known(function() ATTC = {} end), nil, "it has changed")
+  eq(known(function() items[50][2] = 9 end).from, "vendor", "a known price comes first") eq(known(function() items[50][2] = 9 OneButtonGoldDB.vendor[50] = { price = 1e8 } end).ask, true, "unless it is too dear")
+  local function visited(service) return known(function()
+    service.name, G.services = "Robe", { service } G.learn("Tailoring") G.fire("TRAINER_SHOW") G.frameEnds()
+  end) end
+  l = visited({ cost = 40, skill = 200 }) eq(l.cost, 40, "his own price, once there") eq(l.ask, nil, "is known") eq(visited({ cost = 40, skill = 200, ability = "Tribal" }), nil, "and so is his refusal")
+  ATTC = nil
+  -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
+  local function leveler(skill, cap)
+    return train({ cost = 40, skill = skill }, function() alone() G.rank, G.cap, G.skill = 200, cap, { color = 0 } OneButtonGoldCharDB.mode = "leveler" end)
+  end
+  l = leveler(200, 100000) eq(l.points > 0, true, "for its skill")
+  eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end
