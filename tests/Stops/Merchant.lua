@@ -65,6 +65,12 @@ has(text(), "Post 100 Item5 at 1000c") C.Run()
 eq(G.posted[1].how, "commodity", "sold as a commodity") eq(line().toPost, 0, "all posted")
 has(text(), "Nothing to do now")
 
+do -- a plan from before the player chose to only level: nothing more to resell, but what was bought is still posted
+  C = flip() G.fire("MERCHANT_CLOSED") line().toPost, G.bag[5], OneButtonGoldCharDB.mode = 3, 3, "leveler"
+  local gold = G.gold G.fire("MERCHANT_SHOW") G.fire("MERCHANT_UPDATE") C.Run()
+  eq(G.gold, gold, "buys nothing to resell") eq(line().left, 0, "off the plan") eq(line().toPost, 3, "still to post") eq(logged("changed", "Gives no skill"), true, "says why")
+end
+
 C = flip(7) -- limited stock
 has(text(), "Buy 7 Item5") C.Run() eq(line().left, 0, "never plans more than the vendor has")
 
