@@ -45,8 +45,10 @@ function M.Collect()
   local before, _, _, unreadBefore = scanMail(same, false, mail.header)
   local tries = 0
   collecting = { done = done, total = done + n }
+  local mine = collecting
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
+    if collecting ~= mine then return t:Cancel() end -- the mailbox was opened again: its inbox may not have loaded yet
     if not C_Mail.IsCommandPending() then tries = tries + 1 end -- the server is still busy with it
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
@@ -77,7 +79,7 @@ end
 
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
 ns.On("MAIL_SHOW", function()
-  arrived = true
+  arrived, collecting = true, nil
   M.ResetInbox()
   ns.Watch(nil)
   ns.Opened("mail", MailFrame)

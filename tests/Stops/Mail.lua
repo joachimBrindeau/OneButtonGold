@@ -22,6 +22,15 @@ G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.tick()
 eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "a mail not taken is not recorded")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited")
 
+C = purchase() -- opened again before the next look: an inbox that has not loaded does not mean the mail was taken
+G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED")
+do
+  local inbox = G.inbox
+  G.inbox, G.looted = {}, nil G.fire("MAIL_SHOW") G.tick()
+  awaited(200, "still awaited") eq(G.tick(), 0, "the old collection ended")
+  G.inbox = inbox G.fire("MAIL_INBOX_UPDATE") G.deliver() eq(G.bag[1], 200, "collected once it loaded")
+end
+
 C = flip() -- expired goods collected after buying the same item from a vendor
 G.slow = true C.Run() G.add(5, 20) G.fire("MERCHANT_CLOSED")
 G.inbox = { { kind = "expired", id = 5, n = 4 } }
