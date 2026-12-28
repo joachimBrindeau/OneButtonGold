@@ -2,7 +2,6 @@
 local _, ns = ...
 
 local hover -- a secure button for the craft under the mouse: lies over its row
-local replacingRows -- after a refresh, keep the offer if its row still casts the same spell
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
@@ -34,11 +33,15 @@ local function clicked(row, button)
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
       menu:CreateButton("Skip this time", function()
-        if item.line then ns.Core.Skip(item.line) else ns.Lesson.Skip(item.learn) ns.Refresh() end
+        if row.data ~= d then return end
+        local live = d.item
+        if live.line then ns.Core.Skip(live.line) else ns.Lesson.Skip(live.learn) ns.Refresh() end
       end)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
-        if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.RecipeKey(item.learn.recipe), true) end
+        if row.data ~= d then return end
+        local live = d.item
+        if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.RecipeKey(live.learn.recipe), true) end
       end)
     end)
   end
@@ -61,7 +64,7 @@ end
 
 local function enterRow(row)
   ns.UI.RowTooltip(row)
-  local spell = row.data.item and row.data.item.spell
+  local spell = row.data.spell
   if not spell or InCombatLockdown() then return end
   hover.row = row
   hover:SetAttribute("spell", spell)
@@ -95,23 +98,48 @@ local function build(row)
   row.menu:SetScript("OnLeave", GameTooltip_Hide)
 end
 
--- Shows these rows in the list of a window. Rows are recycled: the one under the mouse may be another item now.
+local function display(d)
+  d.texture = d.icon or d.id and C_Item.GetItemIconByID(d.id)
+  d.quality = d.id and (C_Item.GetItemQualityByID(d.id) or 1)
+  d.expanded = d.phase and not not ns.UI.open[d.phase]
+  local item = d.item
+  d.spell = item and item.spell
+  d.menu = item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
+  d.clickable = d.phase ~= nil or actionOf(item) ~= nil
+end
+
+local function sameDisplay(a, b)
+  return a.id == b.id and a.text == b.text and a.note == b.note and a.lead == b.lead and a.phase == b.phase
+    and a.active == b.active and a.done == b.done and a.expanded == b.expanded and a.icon == b.icon and a.texture == b.texture
+    and a.quality == b.quality and a.spell == b.spell and a.menu == b.menu and a.clickable == b.clickable
+end
+
+-- Keep the provider's element tables when nothing changes on screen or on the secure button.
+-- The item itself can be new: the same rows must use it for the next click and tooltip.
 function ns.UI.ShowRows(window, rows, empty)
   if #rows == 0 then rows[1] = ns.UI.Line(empty, nil, ns.UI.NOTE_ICON, { active = true }) end
-  replacingRows = true
+  local drawn = window.drawnRows
+  local same = drawn and #drawn == #rows
+  for i, d in ipairs(rows) do
+    display(d)
+    d.list = window.list
+    if same and not sameDisplay(d, drawn[i]) then same = false end
+  end
+  if same then
+    for i, d in ipairs(rows) do drawn[i].item = d.item end
+    return
+  end
+  window.drawnRows = rows
+  if hover.row and hover.row.data and hover.row.data.list == window.list then ns.UI.LeaveRow() end
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
-  replacingRows = nil
-  local row = hover.row
-  if row and not (row:IsShown() and row.data.item and row.data.item.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
 local function fill(row, d)
-  local icon = d.icon or d.id and C_Item.GetItemIconByID(d.id)
-  local color = d.id and ColorManager.GetColorDataForItemQuality(C_Item.GetItemQualityByID(d.id) or 1)
+  local color = d.quality and ColorManager.GetColorDataForItemQuality(d.quality)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
-  row:SetText((icon and ("|T%s:16|t "):format(icon) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  row:SetText((d.texture and ("|T%s:16|t "):format(d.texture) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
@@ -119,12 +147,12 @@ local function fill(row, d)
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
   row:EnableMouse(not d.done) -- nothing to open
-  row:GetHighlightTexture():SetAlpha((d.phase or actionOf(d.item)) and 1 or 0) -- only what a click does something for
-  local menu = d.item and (d.item.line or d.item.learn) ~= nil or false
+  row:GetHighlightTexture():SetAlpha(d.clickable and 1 or 0) -- only what a click does something for
+  local menu = d.menu ~= nil
   row.menu:SetShown(menu)
   row.gear:SetShown(menu)
   -- The minus is thin: use its own atlas size.
-  if d.phase then row.sign:SetAtlas(ns.UI.open[d.phase] and "common-button-list-minus" or "common-button-list-plus", true) end
+  if d.phase then row.sign:SetAtlas(d.expanded and "common-button-list-minus" or "common-button-list-plus", true) end
 end
 
 -- Anything but an item: a figure, a reason, something to set up. d: { active, done, item }, all optional.
@@ -159,7 +187,10 @@ function ns.UI.CreateList(window)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(ROW_HEIGHT)
   view:SetElementInitializer("Button", fill)
-  view:SetElementResetter(function(row) if not replacingRows and row == hover.row then ns.UI.LeaveRow() end end)
+  view:SetElementResetter(function(row)
+    row.data = nil
+    if row == hover.row then ns.UI.LeaveRow() end
+  end)
   ScrollUtil.InitScrollBoxListWithScrollBar(window.list, bar, view)
 end
 
