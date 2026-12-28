@@ -74,6 +74,7 @@ do
   OneButtonGoldDB.sales["PvP Horde"].Item3 = nil sell(20, 20 * 900) sell(10) eq(sell(10, 10 * 600).unit, 800, "by how many were sold at each price")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock } eq(price(), 700, "ten recent ones")
   G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
+  eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "since the first we know of") eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "which stays")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
     local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } }, most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
@@ -108,7 +109,9 @@ do
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
   n, gain = planned(0.5) eq(n, 20, "a part of what sells in two days") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
-  daily = 200 eq(planned(0.5), 8, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), 1, "one when hardly any sell") daily = 500
+  daily = 200 eq(planned(0.5), 8, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), nil, "none when hardly any sell: the gold would wait too long")
+  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock }), 60, "unless we sell them here: as many as in a day")
+  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 5, "fewer when those took two weeks") daily = 500
   eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
   OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
   TSM_API = nil

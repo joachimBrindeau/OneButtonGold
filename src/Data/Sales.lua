@@ -17,7 +17,17 @@ end
 function ns.Sources.AddSales(name, sold, expired, unit)
   local s, e, average, priced = ns.Sources.Sales(name)
   if unit then average, priced = ((average or 0) * priced + unit * sold) / (priced + sold), priced + sold end
-  ns.db.sales[ns.market][name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time() }
+  local old = ns.db.sales[ns.market][name]
+  ns.db.sales[ns.market][name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time(),
+    since = old and (old.since or old.at) or time() }
+end
+
+-- How many of it we sold a day ourselves. Old sales fade, so the days they came from count for less in the same way.
+local function ownPerDay(name)
+  local s = ns.db.sales[ns.market][name]
+  if not s then return 0 end
+  local days = HALF_LIFE / 86400 / math.log(2) * (1 - ns.Fade(s.since or s.at))
+  return s.sold * ns.Fade(s.at) / math.max(1, days)
 end
 
 local function tsm(source, id) return TSM_API and TSM_API.GetCustomPriceValue(source, "i:" .. id) end
@@ -29,5 +39,7 @@ function ns.Sources.SaleRate(id)
   return rate and rate / 1000
 end
 
--- How many sell a day in an Auction House of the region, on average.
-function ns.Sources.SoldPerDay(id) return (tsm("DBRegionSoldPerDay * 1000", id) or 0) / 1000 end
+-- How many sell a day: in an Auction House of the region, on average, or here by us alone when that is more.
+function ns.Sources.SoldPerDay(id)
+  return math.max((tsm("DBRegionSoldPerDay * 1000", id) or 0) / 1000, ownPerDay(ns.Name(id)))
+end

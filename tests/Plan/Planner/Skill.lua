@@ -37,6 +37,8 @@ local function far(way)
     errand = function(todo, kind, id) if kind == "vendor" and id == 6 then todo.far = way end end }
 end
 eq(find(world(gives({ [4] = 1 }), far(1e6)), 4), nil, "too far") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "nor is the way too long")
+local function unsold() return { rate = function() return 1 end, daily = function(id) return id == 4 and 0 or 1000 end } end
+eq(find(world(gives({ [4] = 1 }), unsold()), 4), nil, "waits too long for a buyer") eq(find(patient(gives({ [4] = 1 }), unsold()), 4) ~= nil, true, "nor is that wait")
 
 -- never at a loss, whatever a point is worth
 eq(find(world(gives({ [4] = 5 }), { price = 500, worth = 1e6 }), 4), nil, "sells for less than it costs")

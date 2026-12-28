@@ -128,7 +128,7 @@ A module may read another module's table only inside functions, never while load
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
-- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average. From the same API.
+- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
 - `Seen(id, price, listed)` keeps a scanned price, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
 - The first login in a market takes over the prices and vendor prices of Auctionator, when it is there. Nothing else needs it.
 - `Wanted()`: every item this character can make, buy, resell or learn from. `ItemKey(id)`: how the Auction House lists it, gear by item level.
@@ -225,7 +225,9 @@ A product is planned only if it also pays with its Auction House materials at th
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
 replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's
 sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The first batch
-is a part of `DAYS` days of the region's sales, or of the listings when those are unknown. Without a sale rate all goods should sell, until some expire.
+is a part of what sells in `days` days (`SoldPerDay`), or of the listings when there is no sale rate. Our own sales raise it, at most to what sells in `demand` days.
+Goods that wait more than a day for a buyer count as losing `hold` of their cost for each day after it, when choosing only: `plan.profit` does not have it. With `skillTime` at 0 it does not count for runs that give skill and lose no gold.
+Without a sale rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post, also by hand }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.

@@ -30,6 +30,10 @@ local function slow() return { item = 4, recipes = { recipe(3, { 1, 1 }), recipe
 eq(runs({}, slow()), 0, "too slow") eq(runs({ craft = 0 }, slow()) > 0, true, "craft")
 local function daily(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 1000 end }) end
 eq(daily({ days = 1, listed = 0.02 }) * 3, daily({ days = 3, listed = 0.02 }), "days")
+local function proven(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 100 end, sales = function() return 100, 0, nil, 0 end }) end
+eq(proven({}), 100, "our own sales raise it to what sells in a day") eq(proven({ demand = 0.5 }), 50, "demand")
+local function waits(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 0.5 end }) end
+eq(waits({}), 1, "two days for one is fine when it pays well") eq(waits({ hold = 3 }), 0, "hold")
 do -- payback
   local prices = { [1] = sale(100), [3] = sale(1000) }
   local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,

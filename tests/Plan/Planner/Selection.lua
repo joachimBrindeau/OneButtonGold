@@ -7,6 +7,7 @@ local most = P.BASE.maxListed
 P.BASE.maxListed = P.BASE.listed -- the tests below are about the other limits
 eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
 eq(P.Target(63, 10, 0, math.huge), 20, "own sales raise the target")
+eq(P.Target(400, 300, 0, math.huge, 0.05, 200), 200, "not above what sells") eq(P.Target(400, 300, 0, math.huge, 0.05, 0), 20, "which never lowers the first batch")
 eq(P.Target(5000, 0, 5, math.huge), 50, "expired goods lower it")
 eq(P.Target(5000, 5000, 0, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50, math.huge), 70, "expired goods count against sales")
 eq(P.Target(63, 10, 40, math.huge), 1, "mostly expired") eq(P.Target(63, 2.6, 0, math.huge), 5, "whole numbers")

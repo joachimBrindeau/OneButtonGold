@@ -85,13 +85,15 @@ local function candidate(o, env)
   if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
-  local cap = P.Target(rate and env.daily(o.output) * profile(env).days or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
+  local daily, way = rate and env.daily(o.output), profile(env)
+  local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.most(o.output), env.listed, daily and daily * way.demand)
+    - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
   return { o = o, units = units, cost = cost, safe = safe, income = income,
-    share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
+    daily = daily, share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
 -- False when a recipe on cooldown has fewer casts left than this.
@@ -149,6 +151,14 @@ local function skill(o, n, gained, env)
   if got <= 0 then return 0 end
   gained[prof] = before + got
   return got, got < each * n and math.ceil(got / each) or nil
+end
+
+-- What it costs that goods wait for a buyer: their gold could work elsewhere. The first day is free, as every auction needs it.
+-- Only used to choose, like time. Nothing when we do not know how many sell a day.
+local function waiting(c, n, worth, env)
+  if not c.daily then return 0 end
+  local days = (env.have(c.o.output) + n * c.o.yield) / math.max(c.daily, 0.001)
+  return worth * profile(env).hold * math.max(0, days - 1)
 end
 
 local function over(t) return setmetatable({}, { __index = t }) end
@@ -217,13 +227,13 @@ local function try(c, n, stock, gold, env)
   -- the recorded cost may also rise for owned copies of a material we buy more of.
   -- Goods still to post join this line, which then keeps to the stricter limit of both, see P.Inherit.
   local least = env.least and env.least(c.o.output) or 0
-  local waits = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * c.o.yield * n, spend)
-  if env.unused and spend == 0 and (waits or brings <= worth) then
+  local tooLow = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * c.o.yield * n, spend)
+  if env.unused and spend == 0 and (tooLow or brings <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = brings < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
     end
   end
-  if waits then return end
+  if tooLow then return end
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
   if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env)
@@ -238,9 +248,12 @@ local function try(c, n, stock, gold, env)
   local trips = 0
   for what, s in pairs(after.todo) do if not stock.todo[what] then trips = trips + s end end -- only what this product adds
   seconds = seconds + trips
-  local counted = seconds
-  if points > 0 and profit >= 0 then counted = seconds - (skilled + trips) * (1 - profile(env).skillTime) end
-  local value = profit + points * (env.point or 0) - counted * (env.wage or 0) -- what is left once our time is paid
+  local counted, waits = seconds, waiting(c, n, worth, env)
+  if points > 0 and profit >= 0 then
+    local free = 1 - profile(env).skillTime
+    counted, waits = seconds - (skilled + trips) * free, waits * (1 - free * (enough or n) / n)
+  end
+  local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
     enough = enough, loss = accepted }

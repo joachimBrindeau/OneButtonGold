@@ -12,6 +12,8 @@ P.BASE = {
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
   share = 0.34, -- most of that, and of the bags, one product may use
   days = 2, -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
+  demand = 1, -- days of those sales that our own sales may raise a batch to
+  hold = 0.1, -- the part of their cost that goods count as losing for each day they wait for a buyer, after the first
   listed = 0.02, maxListed = 0.05, -- how much of what is listed we add of a product: at first, and at most, to use the gold
   worth = 0.5, -- the part of the usual gold per hour that a round must earn
   payback = 10, -- plans within which a new recipe must repay its cost
