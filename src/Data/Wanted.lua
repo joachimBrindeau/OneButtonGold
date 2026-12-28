@@ -22,7 +22,7 @@ function ns.Sources.Wanted()
   for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do
     for _, r in pairs(recipes) do
       want(r.output)
-      for _, input in ipairs(r.inputs) do want(input[1]) end
+      for _, input in ipairs(r.inputs or {}) do want(input[1]) end
       for _, item in ipairs(r.items or {}) do want(item) end
     end
   end

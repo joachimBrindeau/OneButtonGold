@@ -74,19 +74,20 @@ local function scanRecipes()
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
   ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
-  local found, unlearned, lessons = {}, {}, ns.char.lessons
+  local found, unlearned, lessons, any = {}, {}, ns.char.lessons, false
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)
-    if info and info.learned then found[id] = readRecipe(id, prof, info) elseif info then unlearned[id] = info end
+    if info and info.learned then found[id], any = readRecipe(id, prof, info) or false, true elseif info then unlearned[id] = info end
   end
-  if next(found) then -- else the list is not loaded yet
+  if any then -- else the list is not loaded yet
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id, info in pairs(unlearned) do
-      local r, before = readRecipe(id, prof, info), lessons[id]
-      if r and before then r.items, r.itemsLocale = before.items, before.itemsLocale end
+      -- One that cannot be planned for gold can still be learned: it has no inputs.
+      local r, before = readRecipe(id, prof, info) or { key = ns.RecipeKey(id), recipe = id, prof = prof }, lessons[id]
+      if before then r.items, r.itemsLocale = before.items, before.itemsLocale end
       ns.char.recipes[id], lessons[id] = nil, r
     end
-    for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r, nil end
+    for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r or nil, nil end
   end
   ns.Core.Read()
   ns.Refresh()

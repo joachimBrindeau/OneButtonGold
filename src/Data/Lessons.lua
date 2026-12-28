@@ -119,7 +119,7 @@ function ns.Sources.Learnable()
   addRanks(out, ranks, caps)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
-    if not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
+    if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
       local least = math.huge
       for _, way in ipairs(ways(id, r, ranks, trainers[id])) do
         if way.cost < least then

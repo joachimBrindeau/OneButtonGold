@@ -130,8 +130,8 @@ end)
 ns.On("NEW_RECIPE_LEARNED", function(id)
   local r = ns.char.lessons[id]
   if not r then return end
-  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r, nil, nil, nil
-  ns.Log("learned", { id = r.output, copper = ns.Trainer.Paid(id) })
+  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.inputs and r or nil, nil, nil, nil
+  ns.Log("learned", { id = r.output, name = not r.output and C_Spell.GetSpellName(id) or nil, copper = ns.Trainer.Paid(id) })
   ns.Core.Replan()
   ns.Refresh()
 end)

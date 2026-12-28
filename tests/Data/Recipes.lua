@@ -9,6 +9,15 @@ local function known() local n = 0 for _ in pairs(OneButtonGoldCharDB.recipes) d
 for _, who in ipairs({ "linked", "guild", "npc" }) do G.start() G.viewing = who G.learn() eq(known(), 0, "recipes of others: " .. who) end
 G.start() G.slot = { reagentType = 2, required = true } G.learn() eq(known(), 0, "a special reagent is needed")
 G.slot.required = false G.learn() eq(known(), 1, "or not")
+-- A recipe we do not know is kept also when it cannot be planned for gold, such as one that makes no item.
+do
+  C = G.start() G.slot = { reagentType = 2, required = true } G.learned = { [79] = true } G.list = { 78, 79 } G.learn()
+  local r = OneButtonGoldCharDB.lessons[78]
+  eq(r.recipe, 78, "kept") eq(r.prof, "Leatherworking", "with its profession") eq(r.inputs, nil, "nothing to plan with")
+  eq(#G.ns.Sources.Learnable(), 0, "never worth learning for gold") G.ns.Sources.Wanted() C.MakePlan()
+  G.learned[78] = true G.fire("NEW_RECIPE_LEARNED", 78) eq(OneButtonGoldCharDB.lessons[78], nil, "gone once learned")
+  eq(OneButtonGoldCharDB.recipes[78], nil, "and never planned") G.list = nil
+end
 for what, slot in pairs({ ["no item"] = { reagents = {}, quantityRequired = 1 }, ["no ID"] = { reagents = { {} }, quantityRequired = 1 }, ["no quantity"] = { reagents = { { itemID = 4 } }, quantityRequired = 0 } }) do
   G.start() slot.reagentType = 1 G.slot = slot G.learn() eq(known(), 0, "a reagent the game tells only in part: " .. what)
 end
