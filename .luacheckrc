@@ -24,7 +24,7 @@ read_globals = {
   "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB", "GetLocale",
   "GetMerchantFilter", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
   "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
-  "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
+  "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GetTrainerServiceStepIndex", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",
   "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",

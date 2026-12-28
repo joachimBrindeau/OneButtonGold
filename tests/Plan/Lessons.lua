@@ -143,5 +143,32 @@ do
   l = leveler(200, 100000) eq(l.points > 0, true, "for its skill")
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
+  -- A profession at its cap: the next rank comes from the trainer by the same rule, but only where skill counts.
+  local function ranked(mode, cost, change)
+    known(function(_, list, fields)
+      G.rank, G.cap, G.skill = 75, 75, { color = 0, grey = 300 } OneButtonGoldCharDB.mode = mode
+      fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, lvl = 10, parent = list } }
+      G.services = { { name = "Tailoring", cost = cost, skill = 50, cap = 150 } } if change then change(fields) end
+    end) G.fire("MERCHANT_CLOSED")
+    for _, r in ipairs(OneButtonGoldCharDB.learn or {}) do if r.cap then return r end end
+  end
+  eq(ranked("balanced", 40), nil, "no use without skill points")
+  eq(ranked("leveler", 40, function() G.rank = 40 end), nil, "not before he teaches it")
+  eq(ranked("leveler", 40, function() G.skill.grey = 75 end), nil, "no recipe gives skill after it")
+  eq(ranked("leveler", 40, function() UnitLevel = function() return 9 end end), nil, "not at our level")
+  l = ranked("leveler", 40) eq(l and l.room, 75, "worth the points it makes possible") eq(l.ask, true, "price unknown before a visit")
+  G.has(text(), "Learn Tailoring up to 150 from Ann")
+  local shown = phase("learn") eq(shown[1].name, "Tailoring up to 150", "in the list")
+  G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Tailoring up to 150, 40c", "his price") gold = G.gold
+  C.Run() eq(G.gold, gold - 40, "one click") eq(G.cap, 150, "raised") eq(S.entry("learned").name, "Tailoring up to 150", "in the log") eq(S.entry("learned").copper, -40, "with its cost")
+  G.fire("TRAINER_CLOSED") eq(text(), "Open Tailoring", "for the skill its recipes give now")
+  local old = OneButtonGoldCharDB.plan G.learn("Tailoring") G.frameEnds() eq(OneButtonGoldCharDB.plan ~= old, true, "then a new plan")
+  ranked("leveler", 40, function() G.services[1].skill = 125 end) G.npc = "Creature-0-0-0-0-9-0" UnitName = function() return "Cid" end
+  G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150, "), nil, "a later rank is not ours yet") G.fire("TRAINER_CLOSED") G.has(text(), "up to 150 from Ann")
+  ranked("leveler", 1e8) G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150"), nil, "not at any price") G.fire("TRAINER_CLOSED") eq(text():find("up to 150"), nil, "nor back to him")
+  l = ranked("leveler", 40, function(fields)
+    fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, itemID = 50, parent = {} } } OneButtonGoldDB.vendor[50] = { price = 70 }
+  end) eq(l and l.item, 50, "or from a book") eq(l.cost, 70, "at its price")
+  ATTC = nil
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end

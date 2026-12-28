@@ -69,12 +69,59 @@ local function told()
   return out
 end
 
+-- The spells of the ranks after the first, by the spell of the profession. Each raises the cap by as much.
+local RANK = 75
+local RANKS = {
+  [2259] = { 3101, 3464, 11611 }, [2018] = { 3100, 3538, 9785 }, [7411] = { 7412, 7413, 13920 }, [4036] = { 4037, 4038, 12656 },
+  [2108] = { 3104, 3811, 10662 }, [3908] = { 3909, 3910, 12180 }, [2550] = { 3102, 3413, 18260 }, [3273] = { 3274, 7924, 10846 },
+}
+-- How we call the rank after this cap: the game may give all ranks one name.
+function ns.RankName(prof, cap) return ("%s up to %d"):format(prof, cap + RANK) end
+
+-- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
+-- learn.room: the skill points it makes possible, as far as a recipe gives any.
+local function addRanks(out, ranks, caps)
+  local grey = {}
+  for _, list in ipairs({ ns.char.recipes, ns.char.lessons }) do
+    for _, r in pairs(list) do grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end
+  end
+  for first, spells in pairs(RANKS) do
+    local prof = C_Spell.GetSpellName(first)
+    local rank, cap = ranks[prof], caps[prof]
+    local id = rank and spells[cap / RANK]
+    local room = id and math.min(RANK, (grey[prof] or 0) - cap) or 0
+    if room > 0 then
+      local function add(way, t)
+        if rank < t.skill or UnitLevel("player") < (t.level or 0) then return end
+        way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, ns.RankName(prof, cap)
+        out[#out + 1] = { learn = way }
+      end
+      local t = ns.char.taught[ns.RankName(prof, cap)]
+      if t == nil then t = ns.TaughtBy(id) end
+      if t then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
+      for item, book in pairs(ns.RankBooks(id)) do
+        local cost, from, about = lesson(item)
+        if cost then add({ item = item, cost = cost, from = from, about = about }, book) end
+      end
+    end
+  end
+end
+
+-- True once a recipe is known, or the cap of a rank was raised.
+function ns.Sources.Learned(l)
+  if not l.cap then return ns.Sources.Knows(l.recipe) end
+  local _, caps = ns.Sources.ProfessionRanks()
+  return caps[l.prof] ~= l.cap
+end
+
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), with its recipe and prof. Another way to learn the same one follows only when it costs less.
 function ns.Sources.Learnable()
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then ns.Sources.loading = true return out end
-  local ranks, trainers = ns.Sources.ProfessionRanks(), told()
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  local trainers = told()
+  addRanks(out, ranks, caps)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then

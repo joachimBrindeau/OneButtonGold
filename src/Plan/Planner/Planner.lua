@@ -457,8 +457,11 @@ function P.Learn(opps, lessons, terms, budget)
   for _, o in ipairs(lessons) do
     local l = o.learn
     local cost = l.cost + (l.seconds or 0) * terms.wage
+    if l.room then -- a rank: worth the skill points it makes possible, nothing where those do not count
+      l.worth, l.gain, l.points = (terms.points and l.room * terms.point or 0) - cost, 0, l.room
+      if l.worth > 0 and not found[l.recipe] then out[#out + 1], found[l.recipe] = l, true end
     -- Alone first: a full plan for each recipe would be slow.
-    if not found[l.recipe] and worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
+    elseif not found[l.recipe] and worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
       all[#opps + 1] = o
       local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
       l.worth, l.gain, l.points, l.output = worth - cost, gain, points, o.output

@@ -5,7 +5,7 @@ ns.Lesson = L
 
 local bid -- a recipe we asked the Auction House for, until it answers: { item, at }
 
-local function nameOf(l) return C_Spell.GetSpellName(l.recipe) or ns.Name(l.item or l.output) end
+local function nameOf(l) return l.name or C_Spell.GetSpellName(l.recipe) or ns.Name(l.item or l.output) end
 -- The most to pay: what it brings, less the trip.
 local function limit(l) return math.min(l.cost + l.worth, ns.Core.Budget()) end
 local function owned(l) return l.item and ns.Owned(l.item) > 0 end
@@ -19,7 +19,7 @@ end
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(ns.char.learn or {}) do
-    if not l.skill and not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+    if not l.skill and not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
       table.insert(owned(l) and have or out, l)
     end
   end
@@ -29,7 +29,7 @@ end
 
 -- True for the item of a recipe worth learning: neither a material nor left over.
 function L.Teaches(id)
-  for _, l in ipairs(ns.char.learn or {}) do if l.item == id and not ns.Sources.Knows(l.recipe) then return true end end
+  for _, l in ipairs(ns.char.learn or {}) do if l.item == id and not ns.Sources.Learned(l) then return true end end
   return false
 end
 
@@ -45,9 +45,9 @@ local function use(l)
 end
 
 local function train(l)
-  local i, cost = ns.Trainer.Offer(l.recipe)
+  local i, cost = ns.Trainer.Offer(l)
   if i and cost <= limit(l) then
-    return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l.recipe) end,
+    return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l) end,
       "Worth paying up to " .. ns.Rounded(l.cost + l.worth))
   end
 end
@@ -114,6 +114,19 @@ function L.Away(first)
 end
 
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_CLOSED", function() bid = nil ns.Refresh() end)
+-- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
+ns.On("SKILL_LINES_CHANGED", function()
+  local _, caps = ns.Sources.ProfessionRanks()
+  for i = #(ns.char.learn or {}), 1, -1 do
+    local l = ns.char.learn[i]
+    if l.cap and (caps[l.prof] or 0) > l.cap then
+      table.remove(ns.char.learn, i)
+      ns.Log("learned", { name = l.name, copper = ns.Trainer.Paid(l.recipe) })
+      ns.char.read[l.prof], ns.char.reading = nil, true
+      ns.Refresh()
+    end
+  end
+end)
 -- The game lists it as learned only once its profession is opened. What we know of it is enough to plan with.
 ns.On("NEW_RECIPE_LEARNED", function(id)
   local r = ns.char.lessons[id]

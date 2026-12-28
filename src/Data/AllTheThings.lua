@@ -11,12 +11,27 @@ local function open(list)
   for _, r in ipairs(list.g or {}) do if r.recipeID == spell and r.rank then return true end end
 end
 
--- { skill, who }: who is a list of NPC IDs, as ns.Vendors takes it. Nil when no trainer on our side is known to teach it to us.
-function ns.TaughtBy(recipe)
+-- The entries of a recipe or a rank. Nil without the database, or while it still loads.
+local function entries(id)
   local att = ATTC
   if not (att and att.GetRawField and att.GetRawFieldContainer) then return end
   if not att.GetRawFieldContainer("recipeID") then ns.Sources.loading = true return end
-  for _, r in ipairs(att.GetRawField("recipeID", recipe) or {}) do
+  return att.GetRawField("recipeID", id) or {}
+end
+
+-- The items that teach a rank of a profession, as { [item] = { skill, level } }.
+function ns.RankBooks(id)
+  local out = {}
+  for _, r in ipairs(entries(id) or {}) do
+    if r.itemID and r.learnedAt then out[r.itemID] = { skill = r.learnedAt, level = r.lvl or 0 } end
+  end
+  return out
+end
+
+-- { skill, level, who }: who is a list of NPC IDs, as ns.Vendors takes it. Nil when no trainer on our side is known to teach it to us.
+function ns.TaughtBy(recipe)
+  local att = ATTC
+  for _, r in ipairs(entries(recipe) or {}) do
     local list, up = r.parent, 1
     while list and not list.symselector and up < HEADERS do list, up = list.parent, up + 1 end
     local key = list and list.symselector
@@ -26,7 +41,7 @@ function ns.TaughtBy(recipe)
         teachers[key] = {}
         for i, npc in ipairs(npcs) do teachers[key][i] = npc.npcID end
       end
-      if #ns.Vendors(teachers[key]) > 0 then return { skill = r.learnedAt, who = teachers[key] } end
+      if #ns.Vendors(teachers[key]) > 0 then return { skill = r.learnedAt, level = r.lvl, who = teachers[key] } end
     end
   end
 end

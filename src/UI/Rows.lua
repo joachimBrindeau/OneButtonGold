@@ -24,10 +24,11 @@ local function clicked(row, button)
     elseif item.setKey and not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
   elseif item and button == "RightButton" and (item.line or item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
-      menu:CreateTitle(ns.Name(d.id))
+      menu:CreateTitle(d.text)
       menu:CreateButton("Skip this time", function()
         if item.line then ns.Core.Skip(item.line) else ns.Lesson.Skip(item.learn) ns.Refresh() end
       end)
+      if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
         if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.RecipeKey(item.learn.recipe), true) end
       end)

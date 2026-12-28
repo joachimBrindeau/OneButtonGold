@@ -28,7 +28,7 @@ end
 function ns.UI.RowTooltip(row)
   local d = row.data
   local item, e = d.item, d.item and d.item.logged
-  if not (d.id or e) then return end
+  if not (d.id or e or item and item.learn) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip:SetText(d.text) end
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
@@ -64,8 +64,9 @@ function ns.UI.RowTooltip(row)
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     else addValue(learn.from == "bags" and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
-    addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded))
-    if learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
+    if not learn.cap then addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded)) end
+    if learn.cap then addValue("Makes possible", ("+%d %s"):format(learn.room, learn.prof))
+    elseif learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
     elseif not learn.ask then
       local plans = math.ceil(learn.cost / learn.gain)
       addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")

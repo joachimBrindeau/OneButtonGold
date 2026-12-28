@@ -66,8 +66,8 @@ function C.Phases()
   -- Recipes worth learning that the player neither knows nor refused, grouped by the skill they need.
   local lessons = { [false] = {}, [true] = {} }
   for _, l in ipairs(ns.char.learn or {}) do
-    if not ns.Sources.Knows(l.recipe) and not ns.db.never[ns.RecipeKey(l.recipe)] then
-      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, qty = 1, learn = l })
+    if not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
   local phases = {}

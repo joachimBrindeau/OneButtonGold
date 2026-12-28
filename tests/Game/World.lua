@@ -44,8 +44,10 @@ return function()
   GetTrainerServiceInfo = function(i) local s = G.services[i] return s.name, s.kind or "available", 1, s.level or 1 end
   BuyTrainerService = function(i)
     local s = G.services[i] assert((s.kind or "available") == "available", "not for us") G.gold, s.kind = G.gold - s.cost, "used"
+    if s.cap then G.cap = s.cap G.fire("SKILL_LINES_CHANGED") return G.fire("TRAINER_UPDATE") end
     G.learned[s.recipe] = true G.fire("NEW_RECIPE_LEARNED", s.recipe) G.fire("TRAINER_UPDATE")
   end
+  GetTrainerServiceStepIndex = function() for i, s in ipairs(G.services) do if s.cap then return i end end end
   GetTrainerServiceCost = function(i) return G.services[i].cost end GetTrainerServiceSkillReq = function(i) return "Tailoring", G.services[i].skill, true end
   GetTrainerServiceNumAbilityReq = function(i) return G.services[i].ability and 1 or 0 end GetTrainerServiceAbilityReq = function(i) return G.services[i].ability, false end
   map()
