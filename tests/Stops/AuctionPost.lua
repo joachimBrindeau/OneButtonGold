@@ -98,6 +98,14 @@ do -- two quick posts of the same goods, one refused: goods used after that are 
   eq(OneButtonGoldCharDB.posted.Item5.qty, 20, "only what was posted") eq(line().toPost, 80, "the refused ones are still to post")
 end
 
+do -- a post that was never answered does not make a refusal on a later visit unclear
+  bought() G.bag[1] = 40 G.ns.Pay(1, 100) G.fire("AUCTION_HOUSE_SHOW")
+  G.asks = true C_AuctionHouse.PostCommodity({ id = 1 }, 2, 40, 900) G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 3600
+  G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.PostCommodity({ id = 5 }, 2, 60, 900) G.asks = nil
+  G.fire("AUCTION_HOUSE_POST_ERROR") G.add(5, -7)
+  eq(OneButtonGoldCharDB.listed[5], nil, "used after the refusal: not posted")
+end
+
 do -- bought for less than planned: the profit counts what they really cost
   C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
   arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")

@@ -5,7 +5,6 @@ local A = ns.Auction
 local silent = {} -- goods to post whose price did not come in time
 local posting -- when we last asked to post and its button text, until the goods leave the bags
 local waitingSince -- first unknown item data seen in this wait, independent of price lookups
-function A.ForgetPosts() posting, silent, waitingSince = nil, {}, nil end
 function A.WaitingForPostData() return waitingSince ~= nil end
 
 local function findInBags(id) return (select(2, ns.Postable(id))) end
@@ -24,6 +23,11 @@ local function forget(test)
   for _, p in ipairs(kept) do ids[p.id] = true end
   for _, p in ipairs(awaited) do if not ids[p.id] then ns.Watch(p.id) end end
   awaited = kept
+end
+-- The goods of a post made just before the Auction House closed can still leave the bags.
+function A.ForgetPosts()
+  posting, silent, waitingSince = nil, {}, nil
+  forget(late)
 end
 
 -- This many goods of a post left the bags.
