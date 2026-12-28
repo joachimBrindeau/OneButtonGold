@@ -3,7 +3,7 @@ local G, P = ...
 local eq = G.eq
 
 -- Items: 3, 4, 5 are goods; 1, 6, 7, 8 are materials.
-local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 100000 } end
+local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 10000 } end
 -- recipe(output, { item, count, ... }, yield, casts allowed)
 local function recipe(output, inputs, yield, stock)
   local r = { key = "r" .. output, kind = "craft", output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
@@ -16,10 +16,10 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
-  local env = { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+  local env = { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = w.sales or function() return 0, 0 end }
   env.profile = setmetatable(w.profile or { point = w.points and (w.worth or 60) }, { __index = P.BASE })
-  env.rate, env.daily = w.rate, w.daily
+  env.rate, env.daily, env.fills, env.slots = w.rate, w.daily, w.fills, w.slots
   env.skill = w.points and { points = w.points, loss = w.loss or 0 }
   return P.Plan(opps, env, w.budget or 1000000)
 end

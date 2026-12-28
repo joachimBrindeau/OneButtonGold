@@ -28,12 +28,12 @@ function P.History(lows)
 end
 
 -- How many of a product to have on sale: small until our own sales prove demand.
--- most: what the bags may hold of it. share: of what is listed, when not the least.
+-- share: of what is listed, when not the least.
 -- demand: the most that our own sales may raise it to, nil when unknown.
-function P.Target(listed, sold, expired, most, share, demand)
-  local target = math.max(1, math.min(most, math.floor(listed * (share or P.BASE.listed))))
+function P.Target(listed, sold, expired, share, demand)
+  local target = math.max(1, math.floor(listed * (share or P.BASE.listed)))
   if expired > sold then target = math.max(1, math.floor(target / 2)) end
-  return math.max(target, math.min(most, math.floor(math.min(sold * 2 - expired, demand or math.huge))))
+  return math.max(target, math.floor(math.min(sold * 2 - expired, demand or math.huge)))
 end
 
 -- The price to plan a sale at. unit: what our own sales brought, trusted once there are enough of them.

@@ -166,6 +166,7 @@ local function make(job)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(stock)
   local free, materials = cached(material)
+  local space = cached(ns.Space)
   local env = {
     profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
     recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
@@ -173,7 +174,10 @@ local function make(job)
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {},
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
-    seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
+    seconds = cached(ns.Sources.CastTime), fills = function(id, n, more)
+      local empty, stack = space(id)
+      return math.ceil(n / stack) / (empty + (more or 0))
+    end, pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
