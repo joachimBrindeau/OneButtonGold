@@ -21,9 +21,10 @@ function ns.TaughtBy(recipe)
     while list and not list.symselector and up < HEADERS do list, up = list.parent, up + 1 end
     local key = list and list.symselector
     if key and r.learnedAt and open(list) then
-      if not teachers[key] then
+      local npcs = att.GetRawField("symselectorRef", key) or {}
+      if not teachers[key] or #teachers[key] ~= #npcs then -- it fills its lists over many frames
         teachers[key] = {}
-        for _, npc in ipairs(att.GetRawField("symselectorRef", key) or {}) do table.insert(teachers[key], npc.npcID) end
+        for i, npc in ipairs(npcs) do teachers[key][i] = npc.npcID end
       end
       if #ns.Vendors(teachers[key]) > 0 then return { skill = r.learnedAt, who = teachers[key] } end
     end

@@ -87,6 +87,8 @@ do
   eq(known(function(_, list) list.g, list.type, list.headerID = {}, nil, -838 end).from, "trainer", "a list of its own")
   eq(known(function(_, list) list.symselector = nil end), nil, "no trainer has it") eq(known(function(_, _, fields) fields.recipeID = nil end), nil, "not loaded yet") eq(G.ns.Sources.loading, true, "asked again")
   eq(known(function() ATTC = {} end), nil, "it has changed")
+  local refs known(function(_, _, fields) refs = fields.symselectorRef[7] refs[1] = nil end) eq(G.ns.TaughtBy(90), nil, "AllTheThings still fills its lists")
+  refs[1] = { npcID = 1 } eq(#G.ns.TaughtBy(90).who, 1, "a trainer that comes later counts too")
   eq(known(function() items[50][2] = 9 end).from, "vendor", "a known price comes first") eq(known(function() items[50][2] = 9 OneButtonGoldDB.vendor[50] = { price = 1e8 } end).ask, true, "unless it is too dear")
   local function visited(service) return known(function()
     service.name, G.services = "Robe", { service } G.learn("Tailoring") G.fire("TRAINER_SHOW") G.frameEnds()
