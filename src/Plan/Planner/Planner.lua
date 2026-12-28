@@ -217,7 +217,9 @@ local function try(c, n, stock, gold, env)
   cost = math.max(cost, paid, recordedCost * n, dearest * c.o.yield * n)
   -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
   -- the recorded cost may also rise for owned copies of a material we buy more of.
-  local waits = brings < worst * n or not P.Covers(brings, cost, spend)
+  -- Goods still to post join this line, which then keeps to the stricter limit of both, see P.Inherit.
+  local least = env.least and env.least(c.o.output) or 0
+  local waits = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * c.o.yield * n, spend)
   if env.unused and spend == 0 and (waits or brings <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = brings < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
@@ -307,6 +309,7 @@ end
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional
+--       least(id) -> what one of the goods we still have to post must bring | nil. Optional
 --       unused: gets { [material] = why a craft we have all materials for was left out }. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate

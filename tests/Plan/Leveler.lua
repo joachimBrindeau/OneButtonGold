@@ -52,6 +52,11 @@ do
   eq(OneButtonGoldCharDB.posted[name].loss, 100, "and for the others") M.Posted(3, 1, 250, 20) eq(OneButtonGoldCharDB.posted[name].loss, nil, "goods without one end it")
   OneButtonGoldCharDB.posted[name] = nil M.Posted(3, 1, 300, 20) M.Returned({ id = 3, item = name, kind = "expired" }, 1)
   eq(core.Lines()[1].unitCost - (core.Lines()[1].loss or 0), 300, "goods that may lose nothing come back to a line that may")
+  -- Goods in the bags that may lose nothing: no craft that may joins them, or the check would refuse each new plan again.
+  core = lossy(100) OneButtonGoldCharDB.paid[3], G.bag[3] = 250, 2
+  OneButtonGoldCharDB.plan = G.ns.Planner.NewPlan({ G.ns.GoodsLine(3, 2, 250) })
+  core.MakePlan() eq(#core.Lines(), 1, "only those goods") eq(core.Lines()[1].left, 0, "no craft") eq(core.Lines()[1].toPost, 2, "still to post")
+  core.Lines()[1].loss = 100 core.MakePlan() eq(core.Lines()[1].left > 0, true, "a craft joins goods that may lose as much")
   local P = G.ns.Planner
   local a, b = { toPost = 1, unitCost = 64 }, { toPost = 1, unitCost = 200, loss = 150 }
   P.Inherit(a, b) eq(a.unitCost - a.loss, 64, "together: the stricter of both")

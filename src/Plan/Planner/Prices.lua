@@ -13,8 +13,9 @@ P.PROVEN = 10 -- own sales with a known price needed before their price replaces
 
 -- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
 function P.Net(price) return price * (1 - AH_CUT) end
--- loss: what the player accepts to lose on each for the skill it gave.
-function P.Floor(line) return math.max(1, math.ceil((line.unitCost - (line.loss or 0)) / (1 - AH_CUT))) end
+-- What one must bring at least. loss: what the player accepts to lose on each for the skill it gave.
+function P.Least(line) return line.unitCost - (line.loss or 0) end
+function P.Floor(line) return math.max(1, math.ceil(P.Least(line) / (1 - AH_CUT))) end
 -- Whether a sale covers what the goods cost. toBuy: the part of that cost still to pay, which may get dearer.
 function P.Covers(income, cost, toBuy) return income >= cost + toBuy * (P.SLIPPAGE - 1) end
 -- What one of a material counts for in a craft: old and new ones look the same in the bags, so the highest price paid.

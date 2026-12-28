@@ -75,6 +75,15 @@ local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Re
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
 
+-- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
+local function least(id)
+  local most
+  for _, list in ipairs({ ns.Lines(), ns.Skipped() }) do
+    for _, l in ipairs(list) do if l.output == id and l.toPost > 0 and not l.spare then most = math.max(most or 0, P.Least(l)) end end
+  end
+  return most
+end
+
 -- What a new plan may use as materials.
 local function material(id) return ns.Incoming(id) + ns.Spare(id) end
 
@@ -139,7 +148,7 @@ local function make(job)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
-    paid = function(id) return ns.char.paid[id] end,
+    paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {},
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
     seconds = function(id) return castTime(id) * mode.craft end, most = cached(ns.Most), pause = ns.Pause,

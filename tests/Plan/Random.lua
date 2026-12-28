@@ -16,14 +16,14 @@ local cheapest, loss -- the least one of our Item5 cost, nil when we have none. 
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
 local boughtAt -- when the newest one at a vendor was made
--- byHand: the player buys in Blizzard's own window. failures: of mail and scans
+-- byHand: the player buys or posts in Blizzard's own window. failures: of mail and scans
 local byHand, handBuys, failures = false, 0, 0
 local own -- what that added to the gold at work since the plan was made, as a higher price counts for all we have
 local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
 local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
 local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
 local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
-local leveled = 0 -- steps with a plan that gives skill points
+local leveled, lossy = 0, 0 -- steps with a plan that gives skill points, and posts of Item3 for less than it cost
 local refusePost, refusing, refused = false, false, 0 -- the next post is refused, the game still has to say so, and how many were
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
@@ -60,7 +60,7 @@ local function openMarket()
   local confirm = C_AuctionHouse.ConfirmCommoditiesPurchase
   C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
     local l = G.ns.Line(3) -- two Item1, bought here or made from one Item6 each, and Item2 at 50 from the vendor
-    local pays = l and l.left > 0 and total / n * 2 + 50 <= l.price * 0.95 * l.yield + 0.001
+    local pays = l and l.left > 0 and total / n * 2 + 50 <= (l.price * 0.95 + (l.loss or 0)) * l.yield + 0.001
     if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     lastBought, G.gold = id, G.gold - total
     payments[#payments + 1] = { id, n }
@@ -77,6 +77,9 @@ local function openMarket()
     end
     lastAuction = lastAuction + 1
     if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
+    local under = loc.id == 3 and (char().paid[3] or 0) - unit * 0.95 or 0 -- each gives one skill point
+    if under > 0.001 then lossy = lossy + 1 end
+    if not byHand and under > (char().loss or 0) + 0.001 then loss = ("posted at %d what cost %d, with %d to lose"):format(unit, char().paid[3], char().loss or 0) end
     table.insert(G.owned, { loc.id, n, total = unit, auction = lastAuction })
     return post(loc, duration, n, unit)
   end
@@ -234,8 +237,9 @@ local function postByHand()
   -- Some ended, and only their mail will tell: until then the average cost is over those too.
   local ended = p and p.qty > (char().listed[id] or 0) + G.ns.Returning(id)
   n, handPosts, G.asks = random(n), handPosts + 1, true -- they leave the bags a moment later
+  byHand = true
   C_AuctionHouse.PostCommodity({ id = id }, 2, n, 1000)
-  G.asks = nil
+  G.asks, byHand = nil, false
   G.add(id, -n)
   local lost = worked - G.ns.AtWork()
   if not ended and math.abs(lost) > 1 then error("posting " .. n .. " Item" .. id .. " by hand took " .. lost .. " from the gold at work", 0) end
@@ -259,12 +263,12 @@ local function postTwice()
   if #sent < 2 then return end
   quickPosts = quickPosts + 1
   local fails = random(3) -- the third: none
-  G.asks = true
+  G.asks, byHand = true, true
   for i, p in ipairs(sent) do
     refusePost = i == fails
     C_AuctionHouse.PostCommodity({ id = p.id }, 2, p.n, 1000)
   end
-  G.asks = nil
+  G.asks, byHand = nil, false
   answerPost()
   for i, p in ipairs(sent) do
     local before = char().listed[p.id] or 0
@@ -511,6 +515,7 @@ local ACTS = {
   { 10, "craft stops", function() stopsAfter = random(6) - 1 end },
   { 2, "server busy", function() G.throttled = true end }, { 4, "server ready", serverReady },
   { 2, "ore price", function() price(6, 20 + random(120), 5000) end },
+  { 3, "product near cost", function() price(3, 150 + random(250), 5000) end },
   { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
   { 1, "material price", function() price(1, 60 + random(900), 500) end }, { 2, "material price recovers", function() price(1, 100, 500) end },
   { 2, "quote jumps", function() jump = 0.5 + random(20) / 10 end }, { 2, "quote calm", function() jump = 1 end },
@@ -678,6 +683,7 @@ for run = 1, RUNS do
   gone, refusePost, refusing, own, boughtAt = {}, false, false, 0, nil
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
+  if run % 8 == 0 then char().loss = 150 G.ns.Core.SetMode("leveler") price(3, 207, 5000) end -- a loss for each skill point
   G.ns.Core.MakePlan() -- as when the player sets a limit
   local surprise = 0 -- goods that came back since the plan was made, at their cost
   local done = {}
@@ -716,6 +722,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(lossy > 0, "no post at the loss the player accepts")
 assert(unclear > 0, "no refusal while something else had no answer")
 assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)
 assert(buybacks > RUNS / 10, "too few goods bought back: " .. buybacks)
