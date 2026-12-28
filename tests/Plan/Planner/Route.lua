@@ -1,0 +1,114 @@
+-- Exercises the route to recipes, on a line: a place is a number, and a yard takes a second.
+local G, P = ...
+local eq = G.eq
+
+local function env(change)
+  local e = { wage = 1, start = 0, far = function(a, b) return math.abs((a or 0) - (b or 0)) end, have = function() return 0 end, pause = function() end }
+  for k, v in pairs(change or {}) do e[k] = v end
+  return e
+end
+-- A way: where, its gold, its seconds of work, and what else differs.
+local function way(at, cost, seconds, more)
+  local w = { stop = "at " .. at, place = at, cost = cost, seconds = seconds }
+  for k, v in pairs(more or {}) do w[k] = v end
+  return w
+end
+local function hunt(at, chance) return way(at, 0, 30 / chance, { chance = chance }) end
+local function recipes(...)
+  local out = {}
+  for i, ways in ipairs({ ... }) do out[i] = { id = i, ways = ways } end
+  return out
+end
+-- The stops in order, each with its recipes: "10:1,2 30:3".
+local function told(route)
+  local out = {}
+  for i, s in ipairs(route.stops) do
+    local ids = {}
+    for n, item in ipairs(s.items) do ids[n] = item.recipe.id end
+    out[i] = s.place .. ":" .. table.concat(ids, ",")
+  end
+  return table.concat(out, " ")
+end
+local function go(list, change) return P.Route(list, env(change)) end
+
+-- stops
+eq(told(go({})), "", "nothing to learn")
+eq(told(go(recipes({ way(10, 5, 1) }))), "10:1", "one recipe")
+eq(told(go(recipes({ way(10, 5, 1) }, { way(10, 5, 1) }))), "10:1,2", "two at one stop")
+eq(told(go(recipes({ way(50, 5, 1) }, { way(10, 5, 1), way(50, 5, 1) }))), "50:1,2", "where we go anyway")
+eq(told(go(recipes({ way(30, 0, 1) }, { way(10, 0, 1) }, { way(20, 0, 1) }))), "10:2 20:3 30:1", "the nearest next")
+
+-- gold against time
+local dear = recipes({ way(5, 1000, 1), way(500, 10, 1) })
+eq(told(go(dear, { wage = 100 })), "5:1", "time is worth more than the gold")
+eq(told(go(dear, { wage = 0.1 })), "500:1", "gold is worth more than the time")
+eq(told(go(dear, { wage = 0 })), "500:1", "unknown: the cheapest in gold")
+eq(told(go(recipes({ way(50, 10, 1), way(5, 10, 1) }), { wage = 0 })), "5:1", "then the shortest")
+local item = go(dear, { wage = 100 }).stops[1].items[1]
+eq(item.other, dear[1].ways[2], "tells the next best way") eq(item.gap > 0, true, "and what it takes more")
+
+-- hunts: 2% is 50 kills of 30 seconds
+eq(told(go(recipes({ hunt(5, 0.02), way(9, 1000, 1) }))), "9:1", "a listing for less than the time of the hunt")
+eq(told(go(recipes({ hunt(5, 0.02), way(9, 2000, 1) }))), "5:1", "a listing for more")
+eq(told(go(recipes({ hunt(1, 0.5) }, { way(90, 0, 1) }))), "90:2 1:1", "what is sure comes before hunts")
+eq(told(go(recipes({ way(1, 0, nil) }, { hunt(50, 0.5) }))), "50:2 1:1", "without an estimate comes last")
+eq(told(go(recipes({ way(1, 0, nil), hunt(50, 0.02) }))), "50:1", "and never counts as no time at all")
+
+-- needs
+local r = go(recipes({ way(5, 0, 1, { needs = { "level 60" } }), way(9, 0, 1, { needs = { "a", "b" } }) }, {}, { way(5, 0, 1, { needs = { "x" } }), way(70, 0, 1) }))
+eq(told(r), "70:3", "only what is open") eq(#r.locked, 1, "the first is locked")
+eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unknown[1].id, 2, "no known source")
+
+-- a currency for two of three
+local function token(at, qty) return way(at, 0, 1, { costs = { { key = "c1", qty = qty } } }) end
+local function purse(n) return { have = function(key) return key == "c1" and n or 0 end } end
+r = go(recipes({ token(5, 9) }, { token(5, 3) }, { token(5, 4) }), purse(10))
+eq(told(r), "5:2,3", "as many as possible") eq(r.locked[1].recipe.id, 1, "the dearest waits") eq(r.locked[1].short, true, "for its currency")
+eq(told(go(recipes({ token(5, 9), way(50, 0, 1) }), purse(3))), "50:1", "else the next way")
+eq(told(go(recipes({ way(5, 0, 1, { costs = { { key = "c1", qty = 1 }, { key = "i2", qty = 1 } } }) }), purse(5))), "", "all that it costs")
+
+-- totals
+r = go(recipes({ way(10, 5, 2) }, { way(30, 7, 3) }, { way(40, 0, nil) }, { way(30, 0, 1, { ask = true }) }))
+eq(r.seconds, 30 + 6, "the way and the work, without the trip nobody can estimate") eq(r.gold, 12, "gold") eq(r.guesses, 1, "one without an estimate") eq(r.asks, 1, "one price only a trainer tells")
+
+-- Random worlds: each recipe is in one place, the same facts give the same route, and no exchange makes a group shorter.
+math.randomseed(7)
+for world = 1, 150 do
+  local list = {}
+  for i = 1, math.random(0, 25) do
+    local ways = {}
+    for n = 1, math.random(0, 3) do
+      local at, kind = math.random(1, 60), math.random(5)
+      ways[n] = kind == 1 and hunt(at, math.random(1, 50) / 100) or kind == 2 and way(at, 0, nil) or kind == 3 and token(at, math.random(1, 5))
+        or way(at, math.random(0, 500), 5, kind == 4 and { needs = { "x" } } or nil)
+    end
+    list[i] = { id = i, ways = ways }
+  end
+  local change = purse(12) change.wage = math.random(0, 3)
+  local route, seen, n, spent = go(list, change), {}, 0, 0
+  local function once(id) eq(seen[id], nil, "world " .. world .. ": listed twice") seen[id], n = true, n + 1 end
+  for _, s in ipairs(route.stops) do
+    for _, i in ipairs(s.items) do once(i.recipe.id) eq(i.way.needs, nil, "open") spent = spent + (i.way.costs and i.way.costs[1].qty or 0) end
+  end
+  for _, i in ipairs(route.locked) do once(i.recipe.id) end
+  for _, x in ipairs(route.unknown) do once(x.id) end
+  eq(n, #list, "world " .. world .. ": all of them") eq(spent <= 12, true, "within the currency")
+  eq(told(go(list, change)), told(route), "world " .. world .. ": the same again")
+  local first = 1
+  while route.stops[first] do
+    local last, from = first, first > 1 and route.stops[first - 1].place or 0
+    while route.stops[last + 1] and route.stops[last + 1].group == route.stops[first].group do last = last + 1 end
+    local at = {} for i = first, last do at[#at + 1] = route.stops[i].place end
+    local function length() local sum, p = 0, from for _, x in ipairs(at) do sum, p = sum + math.abs(x - p), x end return sum end
+    local best = length()
+    for i = 1, #at do for j = i + 1, #at do
+      at[i], at[j] = at[j], at[i] eq(length() >= best, true, "world " .. world .. ": no shorter exchange") at[i], at[j] = at[j], at[i]
+    end end
+    first = last + 1
+  end
+end
+
+-- 500 recipes take many short parts.
+local many, pauses = {}, 0
+for i = 1, 500 do many[i] = { id = i, ways = { way(i * 37 % 200, i, 1), way(i * 11 % 200, 500 - i, 1) } } end
+go(many, { pause = function() pauses = pauses + 1 end }) eq(pauses > 500, true, "can wait for the next frame")

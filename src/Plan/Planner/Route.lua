@@ -1,0 +1,164 @@
+-- The way to learn each recipe, and the order to go in. Knows nothing of the game or of where a way comes from.
+local _, ns = ...
+local P = ns.Planner
+
+-- What is sure comes first, then hunts with a known chance, then what nobody can estimate.
+local SURE, HUNT, GUESS = 1, 2, 3
+local function groupOf(way) return not way.seconds and GUESS or way.chance and HUNT or SURE end
+
+-- What a way takes, to compare: the first number that differs decides. extra: the seconds to get there.
+local function rank(way, extra, wage)
+  local seconds = (way.seconds or 0) + extra
+  return { way.seconds and 0 or 1, wage > 0 and seconds + way.cost / wage or way.cost, seconds }
+end
+local function before(a, b)
+  for i, n in ipairs(a) do if n ~= b[i] then return n < b[i] end end
+  return false
+end
+
+-- Adds a recipe to the stop of its way. Recipes at one stop share the trip.
+local function take(stops, choice)
+  local way, group = choice.way, groupOf(choice.way)
+  local key = group .. way.stop
+  local stop = stops[key]
+  if not stop then
+    stop = { key = key, name = way.name, place = way.place, group = group, items = {} }
+    stops[key], stops[#stops + 1] = stop, stop
+  end
+  table.insert(stop.items, choice)
+end
+
+-- The least time from the start or from a stop we go to anyway.
+local function detour(stops, way, env)
+  if stops[groupOf(way) .. way.stop] then return 0 end
+  local least = env.far(env.start, way.place)
+  for _, s in ipairs(stops) do least = math.min(least, env.far(s.place, way.place)) end
+  return least
+end
+
+-- The best of the open ways, with the next best one (other) and how much more that takes (gap).
+local function best(recipe, ways, stops, env)
+  local choice, first, second = { recipe = recipe }, nil, nil
+  for _, way in ipairs(ways) do
+    local r = rank(way, detour(stops, way, env), env.wage)
+    if not first or before(r, first) then choice.way, choice.other, first, second = way, choice.way, r, first
+    elseif not second or before(r, second) then choice.other, second = way, r end
+  end
+  choice.gap = second and second[2] - first[2]
+  return choice
+end
+
+-- Recipes with one open way fix their stop, then each other one takes what adds the least. closed: ways we lack the currency for.
+local function choose(recipes, closed, env)
+  local stops, choices, several = {}, {}, {}
+  local function add(recipe, ways)
+    local choice = best(recipe, ways, stops, env)
+    choices[#choices + 1] = choice
+    take(stops, choice)
+  end
+  for _, recipe in ipairs(recipes) do
+    env.pause()
+    local open = {}
+    for _, way in ipairs(recipe.ways) do if not way.needs and not closed[way] then open[#open + 1] = way end end
+    if #open == 1 then add(recipe, open) elseif open[1] then several[#several + 1] = { recipe, open } end
+  end
+  for _, s in ipairs(several) do env.pause() add(s[1], s[2]) end
+  return stops, choices
+end
+
+-- Gives each currency to those that need the least of it, which is the most recipes. True when a way had to be closed.
+local function share(choices, closed, env)
+  local paying, left, changed = {}, {}, false
+  for _, c in ipairs(choices) do if c.way.costs then paying[#paying + 1] = c end end
+  table.sort(paying, function(a, b)
+    local x, y = a.way.costs[1].qty, b.way.costs[1].qty
+    if x ~= y then return x < y end
+    return a.recipe.id < b.recipe.id
+  end)
+  for _, c in ipairs(paying) do
+    local enough = true
+    for _, cost in ipairs(c.way.costs) do
+      left[cost.key] = left[cost.key] or env.have(cost.key)
+      enough = enough and left[cost.key] >= cost.qty
+    end
+    for _, cost in ipairs(enough and c.way.costs or {}) do left[cost.key] = left[cost.key] - cost.qty end
+    if not enough then closed[c.way], changed = true, true end
+  end
+  return changed
+end
+
+-- Orders stops from a place: the nearest next, then two change places while that is shorter.
+local function order(stops, from, env)
+  local out = {}
+  while stops[1] do
+    env.pause()
+    local at, least = 1, math.huge
+    for i, s in ipairs(stops) do
+      local far = env.far(from, s.place)
+      if far < least then at, least = i, far end
+    end
+    out[#out + 1] = table.remove(stops, at)
+    from = out[#out].place
+  end
+  return out
+end
+local function shorten(list, start, env)
+  local function leg(i) return list[i] and env.far(list[i - 1] and list[i - 1].place or start, list[i].place) or 0 end
+  local function around(i, j) return leg(i) + leg(i + 1) + (j > i + 1 and leg(j) or 0) + leg(j + 1) end
+  local changed = true
+  while changed do
+    changed = false
+    for i = 1, #list do
+      env.pause()
+      for j = i + 1, #list do
+        local was = around(i, j)
+        list[i], list[j] = list[j], list[i]
+        if around(i, j) < was - 1e-6 then changed = true else list[i], list[j] = list[j], list[i] end
+      end
+    end
+  end
+end
+
+-- The way that is nearest to open: the fewest needs, then the best.
+local function locked(recipe, closed, env)
+  local choice, least
+  for _, way in ipairs(recipe.ways) do
+    local r = rank(way, 0, env.wage)
+    table.insert(r, 1, way.needs and #way.needs or 1)
+    if not least or before(r, least) then choice, least = { recipe = recipe, way = way, short = closed[way] }, r end
+  end
+  return choice
+end
+
+-- recipes: { id, ways } each, by ID. A way: { stop, name, place, cost, seconds, chance, costs, needs, ask }, all of it optional
+-- but stop and cost. seconds: its work, nil when nobody knows. costs: { key, qty } each, what it takes besides gold. needs: why it is not open.
+-- env: wage, the gold a second is worth, 0 when unknown. start, far(a, b): seconds between places. have(key). pause: called often.
+-- Returns stops in order, { key, name, place, group, items }, with { recipe, way, other, gap } each. The rest is locked, or unknown
+-- without any way. Then its seconds and gold, and how many have no estimate (guesses) or no known price (asks).
+function P.Route(recipes, env)
+  local closed = {}
+  local stops, choices = choose(recipes, closed, env)
+  while share(choices, closed, env) do stops, choices = choose(recipes, closed, env) end
+  local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, guesses = 0, asks = 0 }, {}
+  local from = env.start
+  for group = SURE, GUESS do
+    local part = {}
+    for _, s in ipairs(stops) do if s.group == group then part[#part + 1] = s end end
+    part = order(part, from, env)
+    shorten(part, from, env)
+    for _, s in ipairs(part) do
+      if group < GUESS then out.seconds = out.seconds + env.far(from, s.place) end
+      from, out.stops[#out.stops + 1] = s.place, s
+    end
+  end
+  for _, c in ipairs(choices) do
+    open[c.recipe] = true
+    out.seconds, out.gold = out.seconds + (c.way.seconds or 0), out.gold + c.way.cost
+    if not c.way.seconds then out.guesses = out.guesses + 1 end
+    if c.way.ask then out.asks = out.asks + 1 end
+  end
+  for _, r in ipairs(recipes) do
+    if not r.ways[1] then table.insert(out.unknown, r) elseif not open[r] then table.insert(out.locked, locked(r, closed, env)) end
+  end
+  return out
+end

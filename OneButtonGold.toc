@@ -14,6 +14,7 @@ src/Plan/Planner/Profiles.lua
 src/Plan/Planner/Lines.lua
 src/Plan/Planner/Planner.lua
 src/Plan/Planner/Materials.lua
+src/Plan/Planner/Route.lua
 src/Data/State.lua
 src/Data/Log.lua
 src/Data/Visits.lua
