@@ -161,9 +161,11 @@ local function answerScan()
   scans = scans + 1
   G.answer()
 end
-local function toBank(id) -- what is soulbound stays in the bags
-  local worn = G.bound[id] or 0
-  G.bag[id], G.bank[id] = worn, (G.bank[id] or 0) + (G.bag[id] or 0) - worn
+local function toBank(id) -- some or all of them. What is soulbound stays in the bags
+  local n = G.unbound(id)
+  if n == 0 then return end
+  if random(2) == 1 then n = random(n) end
+  G.bag[id], G.bank[id] = G.bag[id] - n, (G.bank[id] or 0) + n
 end
 local wears = 0 -- goods the player put on, which nobody can post any more
 local function wear(id)
@@ -181,6 +183,13 @@ local function use(id)
 end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
+local function someFromBank()
+  local id = random(5)
+  local n = G.bank[id] or 0
+  if n == 0 then return end
+  n = random(n)
+  G.bag[id], G.bank[id] = (G.bag[id] or 0) + n, G.bank[id] - n
+end
 
 -- What the player spends by hand is at work from then on. It can be more: the highest price counts for all we have.
 local function atWork(worked, spent)
@@ -341,7 +350,7 @@ local ACTS = {
     if o then G.market[o[1]] = { { math.max(60, o.total - random(50)), 50 } } G.scan[tostring(o[1])] = G.market[o[1]][1][1] end
   end },
   { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
-  { 1, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end },
+  { 2, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end }, { 2, "some from the bank", function() leave() someFromBank() end },
   { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
   { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
