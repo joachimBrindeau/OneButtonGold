@@ -36,6 +36,66 @@ do -- two ready sales, without waiting the old 300 ms between them
   eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 4, "both identical sales count exactly once")
 end
 
+do -- one refused return must not keep the remaining mail from being taken
+  C = bought()
+  local char = OneButtonGoldCharDB
+  char.posted.Item5, char.returning[5] = { id = 5, qty = 4, cost = 200 }, 4
+  G.inbox = { { kind = "cancelled", id = 5, n = 4 } }
+  G.fire("MAIL_SHOW") C.Run()
+  G.looted, G.pending = nil, true
+  G.inbox[2] = { kind = "seller", id = 7, n = 2 }
+  G.fire("MAIL_FAILED", 5) G.fire("MAIL_INBOX_UPDATE") G.tick()
+  eq(G.looted, nil, "a named refusal still waits for the pending command")
+  G.pending = nil G.tick()
+  eq(G.looted, 2, "skip the refused item and take the other mail")
+  G.inbox[3] = { kind = "cancelled", id = 5, n = 4 }
+  char.returning[5] = 8
+  G.deliver() G.fire("MAIL_INBOX_UPDATE")
+  eq(G.looted, nil, "do not retry either mail for the refused item on the next inbox update")
+  eq(said("Could not collect Item5"), true, "name the item that could not be collected")
+  eq(said("Are your bags full?"), false, "the named failure is not an unknown failure")
+  eq(char.returning[5], 8, "the refused returns still wait")
+  eq(char.posted.Item5.qty, 4, "the refused return does not settle the posted goods")
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item7.sold, 2, "the following sale counts once")
+  C.Run() G.deliver()
+  eq(char.returning[5], nil, "the player can retry the return with a new click")
+  eq(line().toPost, 108, "each retried return counts exactly once")
+end
+
+do -- one attachment is taken, then the native command refuses another
+  C = purchase()
+  G.inbox[1].stacks = 2 G.fire("MAIL_SHOW") C.Run()
+  G.inbox[1].stacks, G.inbox[1].n, G.looted = 1, 100, nil
+  G.add(1, 100) G.inbox[2] = { kind = "seller", id = 7, n = 2 }
+  G.fire("MAIL_FAILED", 1) G.tick()
+  eq(G.looted, 2, "the partial refusal does not block the sale")
+  awaited(100, "only the attachment that reached the bags is deducted")
+  G.deliver() G.fire("MAIL_INBOX_UPDATE")
+  awaited(100, "the refused attachment is still awaited")
+  C.Run() G.deliver()
+  awaited(nil, "the remaining attachment counts once when retried")
+  eq(G.bag[1], 200, "both attachments reached the bags")
+end
+
+do -- a refusal report cannot override the inbox or leak to the next command
+  C = bought()
+  local mail = { kind = "expired", id = 5, n = 2 }
+  G.inbox = { mail, mail } G.fire("MAIL_SHOW") C.Run()
+  G.fire("MAIL_FAILED", 5) table.remove(G.inbox, G.looted) G.looted = nil
+  G.tick() eq(G.looted, 1, "a mail that actually left does not exclude its item")
+  G.looted = nil G.tick() has(text(), "Collecting mail 2 of 2")
+  G.looted = 1 G.deliver() G.fire("MAIL_INBOX_UPDATE")
+  eq(line().toPost, 104, "both returns count once despite the event")
+end
+
+for _, failure in ipairs({ 0, 7 }) do -- no item ID or an unrelated item ID
+  C = purchase() G.fire("MAIL_SHOW") C.Run()
+  G.looted = nil G.inbox[2] = { kind = "seller", id = 7, n = 2 }
+  G.fire("MAIL_FAILED", failure ~= 0 and failure or nil) G.tick()
+  eq(G.looted, nil, "an unidentifiable failure stops collection")
+  awaited(200, "the uncollected purchase still waits")
+end
+
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.closeMail() G.tick()

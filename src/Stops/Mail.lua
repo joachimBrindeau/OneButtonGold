@@ -38,11 +38,10 @@ end
 
 local function stop() collecting = nil ns.Refresh() end
 
-function M.Collect()
+local function collect(refused, done)
   if ns.at.mail and C_Mail.IsCommandPending() then return end
   M.Track()
-  local done = collecting and collecting.done + 1 or 0
-  local n, i, mail = scanMail(fits, true)
+  local n, i, mail = scanMail(function(m) return not (M.HasGoods(m) and refused[m.id]) and fits(m) end, true)
   if not i or not ns.at.mail then return stop() end
   local same = like(mail)
   local before, _, _, unreadBefore = scanMail(same, false, mail.header)
@@ -53,20 +52,29 @@ function M.Collect()
   C_Timer.NewTicker(PACE, function(t)
     if collecting ~= mine then return t:Cancel() end -- the mailbox was opened again: its inbox may not have loaded yet
     local pending = C_Mail.IsCommandPending()
-    if ns.at.mail and not collecting.failed and pending then return end
+    local failed = mine.failed
+    local named = failed and M.HasGoods(mail) and failed == mail.id
+    if ns.at.mail and pending and (not failed or named) then return end
     if not pending then tries = tries + 1 end
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
     if ns.at.mail and not collecting.failed and not taken and tries < WAIT / PACE then return end
     t:Cancel()
+    if failed and not taken then arrived = nil end
     if taken then
       if not ns.at.mail then M.Track(mail) end
-      if not pending or not ns.at.mail then return M.Collect() end
+      if not pending or not ns.at.mail then return collect(refused, done + 1) end
+    elseif ns.at.mail and named then
+      refused[mail.id] = true
+      ns.Say("Could not collect " .. mail.item .. ".")
+      return collect(refused, done)
     end
     if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
     stop()
   end)
 end
+
+function M.Collect() return collect({}, 0) end
 
 function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
@@ -101,6 +109,6 @@ ns.On("MAIL_INBOX_UPDATE", function()
   if arrived and not collecting and not C_Mail.IsCommandPending() and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
-ns.On("MAIL_FAILED", function() if collecting then collecting.failed = true end end)
+ns.On("MAIL_FAILED", function(id) if collecting then collecting.failed = id or true end end)
 -- MAIL_CLOSED never comes in this game.
 ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind) if kind == Enum.PlayerInteractionType.MailInfo then ns.Closed("mail") end end)
