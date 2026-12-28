@@ -39,7 +39,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
 3. The first plan follows by itself, and so does every next one. Nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
 4. Choose a profile at the top left of the window. A new plan follows, unless you are still busy with the current one:
-   - Balanced: the most gold per hour.
+   - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: only levels your professions. It plans crafts that give skill, and nothing just for gold. A craft that gives skill without losing gold is never too slow. It loses nothing for a point until you allow it in the gear, which only asks this with this profile. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, the plan stays empty and says why. When a higher rank would allow more skill, the button also leads to the next rank and learns it by a click. Goods you already made are still posted.
 5. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.

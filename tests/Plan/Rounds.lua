@@ -30,10 +30,10 @@ eq(OneButtonGoldCharDB.rounds.n, 2, "another round") eq(math.abs(OneButtonGoldCh
 
 do -- choosing a profile plans with it, but never replaces work in progress
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
-  eq(core.Profile().key, "balanced", "the default") core.SetProfile("balanced") eq(char.plan, plan, "the same one changes nothing")
+  eq(core.Profile().key, "earner", "the default") core.SetProfile("earner") eq(char.plan, plan, "the same one changes nothing")
   char.rounds = { n = 9, wage = 1e9, at = G.clock } core.SetProfile("crafter")
   eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it") eq(char.rounds, nil, "the usual gold per hour starts again")
-  char.mode = "gone" eq(core.Profile().key, "balanced", "an unknown mode is the default")
+  char.mode = "balanced" eq(core.Profile().key, "earner", "a key from before is the default")
   core = bought() char = OneButtonGoldCharDB plan = char.plan core.SetProfile("crafter")
   eq(char.mode, "crafter", "saved for the next plan") eq(char.plan, plan, "paid materials keep their plan")
 end

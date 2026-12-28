@@ -15,7 +15,7 @@ for i, p in ipairs(P.PROFILES) do
   for _, name in ipairs({ "gold", "share", "maxListed" }) do assert(p[name] > 0 and p[name] <= 1, p.key .. "." .. name .. " is a part of a whole") end
   assert(p.listed <= p.maxListed, p.key .. " starts with more than its most")
 end
-eq(P.PROFILES[1].key, "balanced", "the default") for _, key in ipairs({ "balanced", "crafter", "leveler" }) do eq(seen[key], true, key .. " is saved by players") end
+eq(P.PROFILES[1].key, "earner", "the default") for _, key in ipairs({ "earner", "crafter", "leveler" }) do eq(seen[key], true, key .. " is saved by players") end
 
 -- One setting at a time, against the same world.
 local function runs(profile, w)

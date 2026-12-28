@@ -21,7 +21,7 @@ P.BASE = {
 
 -- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
 P.PROFILES = {
-  { key = "balanced", label = "Balanced", about = "The most gold per hour." },
+  { key = "earner", label = "Earner", about = "The most gold per hour." },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0 },

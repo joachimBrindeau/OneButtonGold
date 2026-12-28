@@ -20,7 +20,7 @@ eq(points({ color = color.orange }, 50, 75, "Mining"), 1, "Smelting levels Minin
 G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75
 G.professions = { "Leatherworking" } G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
 local C, char = G.ns.Core, OneButtonGoldCharDB
-C.MakePlan() local old = char.plan eq(old.points, nil, "Balanced counts no points")
+C.MakePlan() local old = char.plan eq(old.points, nil, "Earner counts no points")
 for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
 eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan, old, "the old plan stays until then")
 G.learn() eq(char.plan ~= old, true, "planned after the last one") eq(char.plan.points.Leatherworking, 25, "up to the cap")
@@ -67,7 +67,7 @@ end
 -- Recipes saved by an older version have no color.
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 0, "nothing just for gold") eq(char.plan.why[1][1], "No recipe you know gives skill now", "says why")
-C.SetProfile("balanced") eq(char.read.Leatherworking, true, "going back asks nothing")
+C.SetProfile("earner") eq(char.read.Leatherworking, true, "going back asks nothing")
 
 -- A /reload before the profession is open does not lose the plan that was asked for.
 C.SetProfile("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
@@ -75,7 +75,7 @@ G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the las
 
 -- That plan does not follow on old prices.
 local function asked(change)
-  C.SetProfile("balanced") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
+  C.SetProfile("earner") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
   G.learn() return OneButtonGoldCharDB.plan ~= old
 end
 eq(asked(function() end), true, "planned")

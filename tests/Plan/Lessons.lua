@@ -101,7 +101,7 @@ do
   -- The button leads there, learns by a click, and plans with it. The same for every source and profile.
   local text = S.text
   local function replanned() G.frameEnds() G.frameEnds() for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
-  for _, mode in ipairs({ "balanced", "crafter", "leveler" }) do
+  for _, mode in ipairs({ "earner", "crafter", "leveler" }) do
     train({ cost = 40, skill = 200, recipe = 90 }, function()
       OneButtonGoldCharDB.mode = mode
       if mode == "leveler" then G.rank, G.cap, G.skill = 200, 300, { color = 0 } end -- it only learns what gives skill
@@ -176,7 +176,7 @@ do
     end) G.fire("MERCHANT_CLOSED")
     for _, r in ipairs(OneButtonGoldCharDB.learn or {}) do if r.cap then return r end end
   end
-  eq(ranked("balanced", 40), nil, "no use without skill points")
+  eq(ranked("earner", 40), nil, "no use without skill points")
   eq(ranked("leveler", 40, function() G.rank = 40 end), nil, "not before he teaches it")
   eq(ranked("leveler", 40, function() G.skill.grey = 75 end), nil, "no recipe gives skill after it")
   eq(ranked("leveler", 40, function() UnitLevel = function() return 9 end end), nil, "not at our level")

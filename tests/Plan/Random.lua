@@ -505,7 +505,7 @@ local ACTS = {
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
-  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "balanced", "leveler" })[random(3)]) end },
+  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "earner", "leveler" })[random(3)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
