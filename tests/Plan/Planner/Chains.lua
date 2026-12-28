@@ -1,5 +1,5 @@
 -- Exercises which materials are made or bought.
-local G, _, F = ...
+local G, P, F = ...
 local eq = G.eq
 local sale, recipe, find, chain = F.sale, F.recipe, F.find, F.chain
 
@@ -18,6 +18,14 @@ p = chain(90, { skip = { r1 = true } }) eq(#p.lines, 1, "a recipe the player nev
 local three = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }), recipe(6, { 7, 1 }) }
 p = chain(nil, { recipes = three, prices = { [3] = sale(1000), [7] = sale(10) } })
 eq(#p.lines, 3, "a chain of three") eq(p.lines[1].output, 6, "deepest first") eq(p.lines[2].output, 1, "then what needs it") eq(find(p, 3).unitCost, 10, "cost of the whole chain")
+do -- at most so many crafts in a row to make one material
+  local function deep(parts) -- Item3 needs Item11, which needs Item12, and so on: only the last one is for sale
+    local recipes = { recipe(3, { 11, 1 }) }
+    for i = 1, parts do recipes[i + 1] = recipe(10 + i, { 11 + i, 1 }) end
+    return #chain(nil, { recipes = recipes, prices = { [3] = sale(1000), [11 + parts] = sale(10) } }).lines
+  end
+  eq(deep(P.MAX_DEPTH), P.MAX_DEPTH + 1, "as deep as allowed") eq(deep(P.MAX_DEPTH + 1), 0, "no deeper")
+end
 local circle = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }), recipe(6, { 1, 1 }) }
 eq(#chain(nil, { recipes = circle, prices = { [3] = sale(1000) } }).lines, 0, "a circle is no source")
 p = chain(nil, { recipes = circle, prices = { [1] = sale(100), [3] = sale(1000) } }) eq(#p.lines, 1, "bought, not made from itself")

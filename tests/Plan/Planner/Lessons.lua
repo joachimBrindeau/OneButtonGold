@@ -16,6 +16,9 @@ do
   local order = {}
   for i, l in ipairs(P.Learn({}, lessons, env, 1000000, P.Plan({}, env, 1000000))) do order[i] = l.recipe end
   eq(table.concat(order, " "), "4 3 5", "best first")
+  lessons[2].learn.cost, order = 5000, {} -- Item3 and Item5 gain the same
+  for i, l in ipairs(P.Learn({}, lessons, env, 1000000, P.Plan({}, env, 1000000))) do order[i] = l.recipe end
+  eq(table.concat(order, " "), "4 5 3", "at the same gain, the cheaper one first") lessons[2].learn.cost = 100
   env.seconds = function(id) return id == 3 and 500 or 1 end
   local known = { recipe(4, { 1, 1 }) }
   local learn = P.Learn(known, { lessons[1], lessons[2] }, env, 1000000, P.Plan(known, env, 1000000))
