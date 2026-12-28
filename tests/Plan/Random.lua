@@ -182,6 +182,11 @@ end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
 
+-- What the player spends by hand is at work from then on. It can be more: the highest price counts for all we have.
+local function atWork(worked, spent)
+  local missing = worked + spent - G.ns.AtWork()
+  if missing > 1 then error("of " .. spent .. " spent by hand, " .. missing .. " is not at work", 0) end
+end
 -- The player buys some Item1 in Blizzard's own window. That may cost more than the plan allows.
 local function buyByHand()
   local text = S.text()
@@ -190,8 +195,10 @@ local function buyByHand()
   C_AuctionHouse.StartCommoditiesPurchase(1, n) answerQuote()
   if total > G.gold then return end
   byHand, handBuys = true, handBuys + 1
+  local worked, gold = G.ns.AtWork(), G.gold
   C_AuctionHouse.ConfirmCommoditiesPurchase(1, n)
   byHand = false
+  atWork(worked, gold - G.gold)
 end
 -- The player posts some goods in Blizzard's own window: of the plan, skipped, or others we paid for.
 local handPosts = 0
@@ -219,11 +226,12 @@ local function vendorByHand()
       g.refused = ERR_INV_FULL vendor() g.refused = nil
       local n = math.min(l.left, random(20), g.stock < 0 and 20 or g.stock) -- nothing left when it became too dear
       if n <= 0 or n * g.price > G.gold or S.text():find("^Buying ") then return end
-      local slow, worked = G.slow, G.ns.AtWork()
+      local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
       vendorBuys, G.slow = vendorBuys + 1, true -- they reach the bags a moment later
       BuyMerchantItem(i, n)
       G.slow = slow
       deliverGoods()
+      atWork(worked, gold - G.gold)
       own = own + math.max(0, G.ns.AtWork() - worked)
       return
     end
