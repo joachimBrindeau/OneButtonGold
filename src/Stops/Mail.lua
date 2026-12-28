@@ -98,4 +98,5 @@ ns.On("MAIL_INBOX_UPDATE", function()
   ns.Refresh()
 end)
 ns.On("MAIL_FAILED", function() if collecting then collecting.failed = true end end)
-ns.On("MAIL_CLOSED", function() ns.Closed("mail") end)
+-- MAIL_CLOSED never comes in this game.
+ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind) if kind == Enum.PlayerInteractionType.MailInfo then ns.Closed("mail") end end)

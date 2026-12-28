@@ -72,7 +72,7 @@ function S.purchase()
   return G.ns.Core
 end
 
-function S.inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = OneButtonGoldCharDB.mail[1] G.fire("MAIL_CLOSED") G.tick() G.looted = nil return n end -- leaves before anything is collected
+function S.inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = OneButtonGoldCharDB.mail[1] G.closeMail() G.tick() G.looted = nil return n end -- leaves before anything is collected
 function S.find(id) for _, l in ipairs(G.ns.Core.Lines()) do if l.output == id then return l end end end
 function S.confirmed() S.quoted() G.ns.Core.Run() eq(G.confirmed, 1, "confirmed") return G.ns.Core end
 function S.awaited(n, what) eq(OneButtonGoldCharDB.mail[1], n, what) end

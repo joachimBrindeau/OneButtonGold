@@ -60,7 +60,7 @@ do
   local function sell(n, bid, nocount)
     G.inbox = { { kind = "seller", id = 3, n = n, bid = bid, nocount = nocount, cash = math.floor((bid or 0) * 0.95) } }
     if not bid then G.inbox[1].cash = nil end
-    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+    G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
     return OneButtonGoldDB.sales["PvP Horde"].Item3
   end
   local r = sell(20, 20 * 900) eq(r.sold, 20, "sold") eq(r.unit, 900, "price of one, before the cut")

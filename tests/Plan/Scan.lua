@@ -170,3 +170,35 @@ do -- goods to post hold up the plan of a visit only when they are in the bags
     G.eq(OneButtonGoldCharDB.plan ~= plan, where == "bank", "planned with goods in the " .. where)
   end
 end
+
+do -- the scan of another addon asks for page after page: ours waits until it is done, and never replaces its results
+  local theirs = { { itemKey = { itemID = 99 }, minPrice = 1, totalQuantity = 1 } }
+  local WAITS = "Waiting for another addon to finish..."
+  local function page(more, first) -- one answer to the other addon
+    G.found, G.more = theirs, more
+    if first then G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") else G.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", theirs) end
+    G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+  end
+  local function second(n) G.clock = G.clock + (n or 1) G.second() end
+  for _, first in ipairs({ true, false }) do -- it starts before our scan, or during it
+    C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW")
+    if not first then C.Scan() second(5) end
+    local ours = first and 0 or 1
+    C_AuctionHouse.SendBrowseQuery({}) if first then C.Scan() end
+    eq(G.scans, ours, "it goes first") eq(text(), WAITS, "says so") eq(C.NextStep().run, nil, "nothing to click")
+    page(true, true)
+    for _ = 1, 8 do second(8) C_AuctionHouse.RequestMoreBrowseResults() second() page(true) eq(text(), WAITS, "for as long as it takes") end
+    page(false) eq(G.scans, ours, "it may still use what it read") second()
+    eq(G.scans, ours + 1, "then ours") has(text(), "Reading prices") second(1) G.finish()
+    eq(OneButtonGoldCharDB.scan.ended, "done", "complete") eq(OneButtonGoldCharDB.scan.lost, 0, "nothing got lost") eq(OneButtonGoldCharDB.scan.took <= 7, true, "the wait is no work")
+    eq(OneButtonGoldDB.prices["PvP Horde"][99], nil, "its results are not ours")
+  end
+  C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.SendBrowseQuery({}) C.Scan()
+  page(true, true) second(9) eq(text(), WAITS, "the player looks at the first page") second() eq(G.scans, 1, "but does not hold us up for ever")
+  C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW") C.Scan() local late = G.wanted C_AuctionHouse.SendBrowseQuery({})
+  G.answer() second() eq(text(), WAITS, "a late answer to ours does not end it") eq(#late > 0, true, "it had rows")
+  C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.ReplicateItems() C.Scan() eq(text(), WAITS, "a copy of the whole house")
+  G.fire("REPLICATE_ITEM_LIST_UPDATE") second() eq(G.scans, 1, "done")
+  C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.SendBrowseQuery({}) G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") C.Scan()
+  eq(G.scans, 1, "leaving ends it")
+end

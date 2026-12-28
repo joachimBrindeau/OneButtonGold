@@ -7,12 +7,16 @@ local TRIES = 3 -- how often one search may get lost
 local LOADING = 3 -- seconds that item levels get to load
 -- The scan in progress. ids: all items to ask for. from: where the current search starts in ids. batch: its items. rows: its answer so far.
 -- sent: when we last asked. more: the rest of the answer is still to ask. lost, empty: how often this search got no answer, or an empty one.
--- other: someone else searched meanwhile. since: the last answer. began: when it started, or went on after a break.
+-- since: the last answer. began: when it started, or went on after a break.
 -- note: what is kept of it in ns.char.scan, also when it is cut off: { at, items, found, lost, took, ended, done }.
 -- at: when it started. took: seconds of work, without breaks. ended: "done", "closed", "busy" or "lost", nil when the game was reloaded.
 -- done: the items read so far, or known to be bound, so that the next scan asks only for others.
 local scan
 local asking -- true while we search ourselves
+-- The search of the player or another addon, whose results ours would replace: { at, full }. at: its last sign of life.
+-- full: all of it was read. A scan like Auctionator's asks for page after page, for minutes. The game does not tell when one is given up.
+local other
+local function waiting() return other and time() - other.at < (other.full and 1 or ns.ANSWER) end -- a second to use what it read
 
 function C.Scanning() return ns.at.ah and scan ~= nil end
 
@@ -42,14 +46,16 @@ end
 
 -- Asks what is next, when the game is ready for it. Names and icons are not needed, so we never wait for them.
 function C.ScanOn()
-  if not C.Scanning() or scan.sent and time() - scan.sent < ns.ANSWER then return end
+  if not C.Scanning() then return end
+  if waiting() then scan.since, scan.began = time(), time() return end
+  if scan.sent and time() - scan.sent < ns.ANSWER then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
     if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end
     return
   end
   if scan.sent then -- lost: search again from the start of this batch
-    if not scan.other then scan.lost, scan.note.lost = scan.lost + 1, scan.note.lost + 1 end
-    scan.sent, scan.more, scan.other = nil, nil, nil
+    scan.lost, scan.note.lost = scan.lost + 1, scan.note.lost + 1
+    scan.sent, scan.more = nil, nil
     if scan.lost >= TRIES then return fail("lost") end
   end
   if scan.more then
@@ -62,7 +68,7 @@ function C.ScanOn()
     if loading and time() - scan.since < LOADING then return end
     batch[scan.ids[i]], keys[#keys + 1] = true, key
   end
-  scan.sent, scan.batch, scan.rows, asking = time(), batch, nil, true
+  scan.sent, scan.batch, scan.rows, asking, other = time(), batch, nil, true, nil
   C_AuctionHouse.SearchForItemKeys(keys, {})
   asking = false
 end
@@ -88,11 +94,14 @@ end
 
 -- added: the next part of an answer. Without it, a new answer.
 local function answered(added)
-  if not C.Scanning() or scan.other or not (added and scan.rows or not added and scan.sent) then return end
-  local rows = added or C_AuctionHouse.GetBrowseResults()
-  for _, row in ipairs(rows) do
-    if not scan.batch[row.itemKey.itemID] then return end -- the answer to another search
+  local rows, batch = added or C_AuctionHouse.GetBrowseResults(), scan and scan.batch
+  local ours = batch ~= nil
+  for _, row in ipairs(rows) do ours = ours and batch[row.itemKey.itemID] end
+  if other then -- a late answer to ours says nothing about the other search
+    if not ours or #rows == 0 then other.at, other.full = time(), C_AuctionHouse.HasFullBrowseResults() end
+    return
   end
+  if not (C.Scanning() and ours and (added and scan.rows or not added and scan.sent)) then return end
   if not added then scan.rows = {} end
   for _, row in ipairs(rows) do scan.rows[#scan.rows + 1] = row end
   scan.sent, scan.since, scan.more = nil, time(), not C_AuctionHouse.HasFullBrowseResults()
@@ -132,6 +141,9 @@ function C.Scan() start() end
 function C.ScanStep()
   local done, all = C.Progress()
   local items = scan.note.items
+  if waiting() then
+    return ns.Step("plan", "Waiting for another addon to finish...", nil, "It is searching the Auction House. Reading prices for your plan follows by itself")
+  end
   return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (items - #scan.ids + scan.from - 1) / items), nil,
     C.waiting and "Your plan follows by itself"
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Only what you can make, buy or resell")
@@ -215,18 +227,24 @@ end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() answered() end)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", answered)
--- A search by the player or another addon replaces ours. Leave it alone for a while, then ask this batch again.
-for _, name in ipairs({ "SearchForItemKeys", "SendBrowseQuery", "SearchForFavorites" }) do
+-- A search by the player or another addon replaces ours. Leave it alone until it is done, then ask this batch again.
+-- Seen without a scan too, as it may start first.
+for _, name in ipairs({ "SearchForItemKeys", "SendBrowseQuery", "SearchForFavorites", "ReplicateItems" }) do
   hooksecurefunc(C_AuctionHouse, name, function()
-    if scan and not asking then scan.sent, scan.other, scan.more, scan.rows = time(), true, nil, nil end
+    if asking then return end
+    if C.Scanning() and not waiting() then note() end -- the wait is no work
+    other = { at = time() }
+    if scan then scan.sent, scan.more, scan.rows = nil, nil, nil end
   end)
 end
+hooksecurefunc(C_AuctionHouse, "RequestMoreBrowseResults", function() if other then other.at, other.full = time(), nil end end)
+ns.On("REPLICATE_ITEM_LIST_UPDATE", function() if other then other.at, other.full = time(), true end end)
 ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", C.ScanOn)
 -- Refused: asked again on the next look.
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED AUCTION_HOUSE_BROWSE_FAILURE", function() if scan and scan.sent then scan.sent = 0 end end)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.
 ns.On("AUCTION_HOUSE_CLOSED", function() -- this ends a scan
   if scan then note("closed") end
-  C.waiting, scan, C.arrived = nil, nil, nil
+  C.waiting, scan, C.arrived, other = nil, nil, nil, nil
   ns.Refresh()
 end)

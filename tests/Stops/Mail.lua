@@ -18,12 +18,12 @@ C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButt
 
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
-G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.tick()
+G.fire("MAIL_SHOW") C.Run() G.closeMail() G.tick()
 eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "a mail not taken is not recorded")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited")
 
 C = purchase() -- opened again before the next look: an inbox that has not loaded does not mean the mail was taken
-G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED")
+G.fire("MAIL_SHOW") C.Run() G.closeMail()
 do
   local inbox = G.inbox
   G.inbox, G.looted = {}, nil G.fire("MAIL_SHOW") G.tick()
@@ -35,7 +35,7 @@ for _, taken in ipairs({ true, false }) do -- opened again before the next look:
   for _, kind in ipairs({ "seller", "expired" }) do
     bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 40, cost = 2000 }
     G.inbox = { { kind = kind, id = 5, n = 40, bid = 4000, cash = 3800 } }
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.looted = nil
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.looted = nil
     if taken then G.inbox = {} end
     G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_INBOX_UPDATE")
     local p = OneButtonGoldCharDB.posted.Item5
@@ -87,7 +87,7 @@ do -- A new letter pushes the oldest purchase past Blizzard's 100-mail inbox cap
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") awaited(200, "purchase is visible")
   G.inbox[1], G.hidden = { kind = "letter", id = 4, n = 1 }, 1
   G.fire("MAIL_INBOX_UPDATE") awaited(200, "purchase hidden by new mail was not collected")
-  G.fire("MAIL_CLOSED") awaited(200, "still awaited after leaving the overflowed inbox")
+  G.closeMail() awaited(200, "still awaited after leaving the overflowed inbox")
 end
 
 do -- no mail icon: no trip to an empty mailbox
@@ -98,7 +98,7 @@ do -- no mail icon: no trip to an empty mailbox
   G.icon = false waits(nil, "gone") G.icon = nil G.fire("UPDATE_PENDING_MAIL") waits(nil, "other mail brings nothing back")
   for _, hidden in ipairs({ 0, 1 }) do -- seen but left in the mailbox, or not all in view
     purchase() G.fire("AUCTION_HOUSE_CLOSED") G.slots, G.hidden = 0, hidden
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false waits(200, "still in the mailbox")
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.icon = false waits(200, "still in the mailbox")
   end
 end
 
@@ -131,7 +131,7 @@ G.inbox = { { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "expired", id = 4, n = 4 } }, nil G.tick() eq(line().toPost, 104, "the right quality is back")
 
 C = bought() -- the mail arrives just as the player walks away
-G.inbox = { sold, sold } G.fire("MAIL_SHOW") C.Run() G.fire("MAIL_CLOSED") G.inbox, G.looted = { sold }, nil G.tick()
+G.inbox = { sold, sold } G.fire("MAIL_SHOW") C.Run() G.closeMail() G.inbox, G.looted = { sold }, nil G.tick()
 eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
 G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Make a plan") -- nothing in it
 
@@ -148,7 +148,7 @@ for _, loading in ipairs({ true, 2 }) do -- the inbox header arrived before some
   G.fire("MAIL_INBOX_UPDATE")
   eq(G.looted, nil, "a purchase with an unread attachment must not be looted")
   awaited(200, "the unread goods are still awaited")
-  G.fire("MAIL_CLOSED") G.login() awaited(200, "still awaited after a reload")
+  G.closeMail() G.login() awaited(200, "still awaited after a reload")
   G.inbox[1].loading, G.slots = nil, 1000
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   awaited(nil, "readable goods can be collected once") eq(G.bag[1], 200, "all goods reached the bags")
@@ -196,7 +196,7 @@ for _, kind in ipairs({ "expired", "cancelled", "buyer", "seller" }) do
     for _ = 1, 21 do G.tick() end
     eq(said("stopped responding"), false, kind .. ": unread neighbor does not stall collection")
     eq(#G.inbox, 1, "every readable mail was taken")
-    G.fire("MAIL_CLOSED") G.login()
+    G.closeMail() G.login()
     if kind == "buyer" then eq(char.mail[5], other == 5 and 4 or nil, "only the real purchase was deducted")
     elseif kind == "seller" then eq(sales.Item5.sold, 4, "the sale survived reload")
     else
@@ -248,7 +248,7 @@ do -- if a visit ends before the ambiguity clears, purchases are still awaited a
   G.inbox = { { kind = "buyer", id = 5, n = 4 }, other }
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   table.remove(G.inbox, 1) other.loading = true G.fire("MAIL_INBOX_UPDATE")
-  G.fire("MAIL_CLOSED") G.login()
+  G.closeMail() G.login()
   eq(OneButtonGoldCharDB.mail[5], 8, "don't order more while the count is unresolved")
   other.loading, G.slots = nil, 1000 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   eq(OneButtonGoldCharDB.mail[5], nil, "a later complete inbox can settle what remains")
@@ -289,7 +289,7 @@ do
   -- a craft that is complete comes off the list
   eq(G.ns.Rank(1, 100), math.huge, "enough of it") eq(G.ns.Rank(3, 100), 3, "goods to sell after materials") eq(G.ns.Rank(99, 100), math.huge, "not in the plan: last")
   G.goods = { { id = 6, price = 1, stock = -1 }, { id = 4, price = 1, stock = -1 } } G.bag[4], G.bag[6] = 20, 0 G.slots = 5
-  G.slow = true G.fire("MAIL_CLOSED") G.fire("MERCHANT_SHOW") has(text(), "Item6")
+  G.slow = true G.closeMail() G.fire("MERCHANT_SHOW") has(text(), "Item6")
 end
 
 -- The mailbox empties itself once per visit.
@@ -305,9 +305,16 @@ do -- new mail can be about our auctions: look inside once, before the next plan
   idle() eq(text() == go, false, "no news") G.fire("UPDATE_PENDING_MAIL") eq(text(), go, "new mail")
   G.login() eq(text(), go, "also after a /reload")
   G.icon = false eq(text() == go, false, "read meanwhile") G.icon = nil
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") eq(text() == go, false, "other mail left unread does not send us back")
-  G.fire("MAIL_SHOW") G.inbox = { { kind = "expired", id = 5, n = 100 } } G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.icon = false eq(text(), go, "auction mail left inside, also without the icon")
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail() eq(text() == go, false, "other mail left unread does not send us back")
+  G.fire("MAIL_SHOW") G.inbox = { { kind = "expired", id = 5, n = 100 } } G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.icon = false eq(text(), go, "auction mail left inside, also without the icon")
   G.icon = nil idle() OneButtonGoldCharDB.posted = {} G.fire("UPDATE_PENDING_MAIL") eq(text() == go, false, "nothing of ours can have sold")
   local sale = { key = "1", name = "Item5", left = 0, due = G.clock + 60, unit = 100 } OneButtonGoldCharDB.sold = { sale }
   eq(text() == go, false, "that sale was paid") sale.left = 1 eq(text(), go, "its money may be there")
+end
+
+do -- from the mailbox to the Auction House with mail left: the goods in the bags are posted, and no mail is collected from there
+  S.bought() G.slots = 0 G.inbox = { { kind = "seller", id = 5, n = 1 } }
+  G.fire("MAIL_SHOW") G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Auctioneer) eq(G.ns.at.mail, true, "another window closed")
+  G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.MailInfo) eq(G.ns.at.mail, nil, "left the mailbox")
+  S.arrive(5) has(text(), "Post 100 Item5")
 end

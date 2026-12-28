@@ -29,20 +29,20 @@ G.fire("AUCTION_CANCELED", 70) eq(OneButtonGoldCharDB.returning[5], 100, "on its
 G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED")
 C.MakePlan() eq(#C.Lines(), 0, "a new plan does not make them again")
 has(text(), "Collect your returned goods") C = G.login() has(text(), "Collect your returned goods") -- after a reload too
-G.fire("MAIL_SHOW") G.fire("MAIL_CLOSED") -- CheckInbox has not answered yet.
+G.fire("MAIL_SHOW") G.closeMail() -- CheckInbox has not answered yet.
 eq(OneButtonGoldCharDB.returning[5], 100, "closed before the inbox loaded: still awaited")
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.hidden = 1
-G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") G.hidden = 0
+G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.hidden = 0
 eq(OneButtonGoldCharDB.returning[5], 100, "a return may be in the hidden mail")
 local name = C_Item.GetItemNameByID
 C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
-G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
 eq(OneButtonGoldCharDB.returning[5], 100, "cancelled mail with a name still loading is not missing")
 C_Item.GetItemNameByID = name
-G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.fire("MAIL_CLOSED") G.tick()
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.closeMail() G.tick()
 eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your returned goods")
-G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldCharDB.returning[5], nil, "in the bags: counted once") G.fire("MAIL_CLOSED")
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldCharDB.returning[5], nil, "in the bags: counted once") G.closeMail()
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
 
@@ -72,7 +72,7 @@ kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })
 do -- cancelled goods are only forgotten once the whole inbox was seen without them
   local function left(hidden, loaded)
     S.bought() OneButtonGoldCharDB.returning = { [5] = 100 } G.inbox, G.hidden = {}, hidden
-    G.fire("MAIL_SHOW") if loaded then G.fire("MAIL_INBOX_UPDATE") end G.fire("MAIL_CLOSED")
+    G.fire("MAIL_SHOW") if loaded then G.fire("MAIL_INBOX_UPDATE") end G.closeMail()
     return OneButtonGoldCharDB.returning[5]
   end
   eq(left(0, false), 100, "closed before the mail was there") eq(left(3, true), 100, "hidden by other mail") eq(left(0, true), nil, "not in the mailbox")
@@ -158,7 +158,7 @@ for _, order in ipairs({ "after closing mail", "while mail is open", "before mai
       G.inbox[1].n, G.inbox[1].stacks = 20, 1
       G.add(5, 20)
     else G.deliver() end
-    if order ~= "while mail is open" then G.fire("MAIL_CLOSED") end
+    if order ~= "while mail is open" then G.closeMail() end
   end
   G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_CANCELED", 70)
   eq(db.listed[5], 60, order .. ": sibling still listed")

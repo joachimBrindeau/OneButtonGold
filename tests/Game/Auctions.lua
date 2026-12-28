@@ -63,7 +63,7 @@ return function()
       assert(#keys > 0 and #keys <= 100, "the game takes 1 to 100 items") assert(sorts, "sorts are required") assert(not G.throttled, "not ready")
       G.wanted, G.scans, G.more = keys, G.scans + 1, false
     end,
-    SendBrowseQuery = none, SearchForFavorites = none,
+    SendBrowseQuery = none, SearchForFavorites = none, ReplicateItems = none,
     RequestMoreBrowseResults = function() assert(G.more, "there is no more") G.pages = G.pages + 1 end,
     GetBrowseResults = function() return G.found end, HasFullBrowseResults = function() return not G.more end,
     IsThrottledMessageSystemReady = function() return not G.throttled end,

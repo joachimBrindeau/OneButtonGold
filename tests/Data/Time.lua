@@ -62,8 +62,8 @@ do
   local auctioneer = G.ns.Nearest("Auctioneer") eq(auctioneer.x, 0, "knows where it was") eq(G.ns.Nearest("Mailbox").at.x, 560, "the mailbox too")
   G.reach = "Creature-0-1-2-3-55-9" eq(G.ns.InReach(auctioneer), true, "and who serves there") G.reach, G.npc = nil, nil
   G.ns.Opened("craft") eq(G.ns.char.spots[UnitName("npc")], nil, "a profession window is no place")
-  open(580, "MAIL_SHOW") open(580, "MAIL_CLOSED") eq(#G.ns.char.spots.Mailbox, 1, "20 yards away: the same one")
-  open(581, "MAIL_SHOW") open(581, "MAIL_CLOSED") eq(#G.ns.char.spots.Mailbox, 2, "farther: another") table.remove(G.ns.char.spots.Mailbox)
+  open(580, "MAIL_SHOW") G.closeMail() eq(#G.ns.char.spots.Mailbox, 1, "20 yards away: the same one")
+  open(581, "MAIL_SHOW") G.closeMail() eq(#G.ns.char.spots.Mailbox, 2, "farther: another") table.remove(G.ns.char.spots.Mailbox)
   G.place = { 0, 0, 0, 1 } local before = T.Left() eq(before, 268, "purchase 15, mail 3, post 10, the least to the Auction House, and 100 to the mailbox and back")
   G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
   G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")

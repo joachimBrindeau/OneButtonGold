@@ -151,12 +151,13 @@ end
 
 ---------------------------------------------------------------- the player
 
-local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", mail = "MAIL_CLOSED", merchant = "MERCHANT_CLOSED" }
+local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", merchant = "MERCHANT_CLOSED" }
 local function leave()
   answerPost()
   G.looted = nil -- no mail is taken once the mailbox is closed
   quotes, payments = 0, {}
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
+  if G.ns.at.mail then G.closeMail() end
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
   deliverGoods() -- they are faster than the way to the next place
 end
@@ -400,7 +401,7 @@ local function reopenMail()
   if not i then return end
   reopened = reopened + 1
   G.looted = nil
-  G.fire("MAIL_CLOSED")
+  G.closeMail()
   if random(2) == 1 then
     local m = table.remove(G.inbox, i)
     if m.kind ~= "seller" then G.add(m.id, m.n) end
@@ -490,6 +491,7 @@ local ACTS = {
   { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
   { 2, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end }, { 2, "some from the bank", function() leave() someFromBank() end },
   { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
+  { 2, "another addon searches", function() if G.ns.at.ah then C_AuctionHouse.SendBrowseQuery({}) G.wanted = nil end end },
   { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },

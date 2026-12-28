@@ -11,10 +11,14 @@ function G.deliver()
   end
 end
 
+-- The game never sends MAIL_CLOSED: only this tells.
+function G.closeMail() G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.MailInfo) end
+
 -- Mails: { kind = "buyer"|"seller"|"expired"|"cancelled"|"letter", id, n, cod, cash, empty, stacks, invoice, other }. stacks: attachments that share n
 -- other: { item, count } in one more attachment
 -- invoice: the count on the invoice, when some attachments were already taken. nocount: the invoice has none. bid: paid for all of them. deposit: comes back with a sale
 return function()
+  Enum.PlayerInteractionType = { MailInfo = 17, Auctioneer = 21 }
   AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
   C_Mail = { IsCommandPending = function() return G.pending or false end }
   HasNewMail = function() return G.icon ~= false end -- the mail icon of the minimap

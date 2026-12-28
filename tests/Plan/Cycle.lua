@@ -30,7 +30,7 @@ G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
 has(text(), "mailbox")
 
 G.fire("MAIL_SHOW") C.Run() G.deliver() eq(G.bag[1], 200, "materials collected") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
-G.fire("MAIL_CLOSED") has(text(), "Craft 100 Item3") eq(C.NextStep().spell, "Leatherworking", "the same click opens the profession")
+G.closeMail() has(text(), "Craft 100 Item3") eq(C.NextStep().spell, "Leatherworking", "the same click opens the profession")
 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") has(text(), "Craft 100 Item3")
 G.casting = "x" has(text(), "Casting x...") G.casting = nil C.Run()
 G.profession = nil G.fire("TRADE_SKILL_CLOSE") eq(G.bag[3], 100, "crafted") has(text(), "Auction House to post")
@@ -42,7 +42,7 @@ has(text(), "Post 100 Item3 at 990c") C.Run()
 eq(G.posted[1][2], 100, "posted in one click") eq(C.Lines()[1].toPost, 0, "nothing left to post") G.fire("AUCTION_HOUSE_CLOSED")
 
 G.inbox = { { kind = "seller", id = 3, n = 60 }, { kind = "expired", id = 3, n = 40 } }
-G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
+G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
 eq(OneButtonGoldDB.sales["PvP Horde"].Item3.sold, 60, "sales learned") eq(OneButtonGoldDB.sales["PvP Horde"].Item3.expired, 40, "expiry learned")
 eq(C.Lines()[1].toPost, 40, "expired goods are posted again")
 

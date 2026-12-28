@@ -59,11 +59,11 @@ do
   eq(OneButtonGoldCharDB.returning[5], nil, "the already expired row does not also count as cancelled")
   G.has(S.text(), "Collect your returned goods", "the expired mail trip survives reload")
   eq(G.ns.AtWork(), 5000, "their saved cost still counts")
-  G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], 100, "a full inbox scan retains mail left there")
-  G.inbox, G.hidden = {}, 1 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  G.inbox, G.hidden = {}, 1 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], 100, "an incomplete inbox cannot disprove the return")
-  G.hidden = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+  G.hidden = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], nil, "a full empty inbox clears uncollected returns")
 
   for _, first in ipairs({ "cancelled", "expired", "unseen" }) do
@@ -81,7 +81,7 @@ do
     eq(char.returning[5], first ~= "cancelled" and 30 or nil, "expiry does not consume cancelled stock")
     eq(char.expired[5], first == "cancelled" and 30 or nil, "cancellation does not consume expired stock")
     listed(40, "collecting one return leaves the active auction alone")
-    G.looted = 1 G.deliver() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED")
+    G.looted = 1 G.deliver() G.fire("MAIL_INBOX_UPDATE") G.closeMail()
     eq(G.ns.Returning(5), 0, "both returns are now in the bags")
     eq(G.ns.AtWork(), 5000, "bags and remaining auction count once")
   end

@@ -25,7 +25,7 @@ do
     m.id = 3 G.inbox = { m } G.fire("MAIL_SHOW") C.Run()
     local before = OneButtonGoldCharDB.earned
     G.tick() earned(before, "still in the inbox: not counted")
-    G.deliver() eq(#G.inbox, 0, "collected") G.fire("MAIL_CLOSED")
+    G.deliver() eq(#G.inbox, 0, "collected") G.closeMail()
   end
   local function sold(n, cash, deposit, nocount) mail({ kind = "seller", n = n, cash = cash, bid = cash, deposit = deposit, nocount = nocount }) end
   local function expired(n) mail({ kind = "expired", n = n }) end
@@ -103,7 +103,7 @@ do
     G.clock = G.clock + 61 coming(1900, 2850, "paid out")
     G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(1900, 2850, "seen in the mailbox: counted once")
     C = G.login() coming(1900, 2850, "after a reload")
-    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.fire("MAIL_CLOSED") coming(0, 2850, "collected")
+    G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.closeMail() coming(0, 2850, "collected")
     -- The money can come before our estimate, and stay in the mailbox.
     posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 3000, 8)) G.clock = G.clock + 45
     G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
