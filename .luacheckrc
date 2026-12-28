@@ -13,7 +13,7 @@ globals = {
 read_globals = {
   "ADDONS", "ATTC", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
   "AuctionHouseFrame", "AuctionHouseFrameDisplayMode", "AuctionHouseUtil", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
-  "BuyMerchantItem", "BuyTrainerService", "C_AuctionHouse", "C_Container", "C_GameRules", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_Spell",
+  "BuyMerchantItem", "BuyTrainerService", "C_AuctionHouse", "C_Container", "C_CurrencyInfo", "C_GameRules", "C_Item", "C_Mail", "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearOverrideBindings", "debugprofilestop",
   "ColorManager", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
@@ -22,7 +22,7 @@ read_globals = {
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingKey", "GetBindingText",
   "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB", "GetLocale",
-  "GetMerchantFilter", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString",
+  "GetMerchantFilter", "GetMerchantItemCostItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "MAX_ITEM_COST",
   "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
   "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GetTrainerServiceStepIndex", "GRAY_FONT_COLOR", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick",

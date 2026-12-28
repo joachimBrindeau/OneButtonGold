@@ -13,6 +13,14 @@ return function()
     return { price = g.price * (g.stack or 1), stackCount = g.stack or 1, numAvailable = g.stock,
       hasExtendedCost = g.extended, isPurchasable = not g.forbidden }
   end }
+  -- costs: { id, quantity, name of the currency, nil for an item } each, for a whole stack
+  MAX_ITEM_COST = 3
+  GetMerchantItemCostItem = function(i, n)
+    local cost = (G.goods[i].costs or { { 3402, 1, "Token" } })[n]
+    if cost then return 1, cost[2], G.goods[i].unloaded and "" or (cost[3] and "currency:" or "item:") .. cost[1], cost[3] end
+  end
+  C_CurrencyInfo = C_CurrencyInfo or {}
+  C_CurrencyInfo.GetCurrencyIDFromLink = function(link) return tonumber(link:match("^currency:(%d+)")) or 0 end
   ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT = "Inventory is full.", "Bag full", "Not enough money", "Too many"
   ERR_PURCHASE_LEVEL_TOO_LOW = "You must reach level %d to purchase that item."
   BuyMerchantItem = function(i, n)

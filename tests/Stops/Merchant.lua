@@ -89,6 +89,15 @@ eq(G.bag[2], 10, "five for each") eq(find(2).toPost, 5, "five to post")
 G.start() -- what a merchant really sells for gold
 G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, extended = true }, { id = 7, price = 0, stock = -1 }, { id = 8, price = 50, stock = -1, stack = 5 } }
 G.fire("MERCHANT_SHOW") for id = 5, 7 do eq(OneButtonGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(OneButtonGoldDB.vendor[8].price, 50, "price of one")
+do
+  local special = OneButtonGoldDB.special
+  eq(special[5].price, 50, "its gold") eq(special[5].costs[1].key, "c3402", "and its currency") eq(special[5].who, "Trader Bob", "from him")
+  G.goods[2].costs = { { 77, 4 }, { 3402, 10, "Token" } } G.fire("MERCHANT_UPDATE")
+  eq(special[6].costs[1].key, "i77", "an item as a cost") eq(special[6].costs[1].qty, 4, "how many") eq(special[6].costs[2].qty, 10, "all that it costs")
+  G.goods[2].costs, G.goods[2].unloaded = { { 78, 9 } }, true G.fire("MERCHANT_UPDATE") eq(special[6].costs[1].key, "i77", "still loading: what we knew stays")
+  local gone = table.remove(G.goods, 2) G.fire("MERCHANT_UPDATE") eq(special[6].stock, 0, "no longer listed") eq(special[5].stock, nil, "still there")
+  table.insert(G.goods, 2, gone) gone.unloaded = nil
+end
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")

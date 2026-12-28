@@ -28,6 +28,36 @@ local function eachItem(fn)
   return loaded
 end
 
+-- What a stack costs besides gold: { key, qty } each, "c" and a currency or "i" and an item. Nil while the game still loads it.
+local function costsOf(slot)
+  local out = {}
+  for i = 1, MAX_ITEM_COST do
+    local _, qty, link, currency = GetMerchantItemCostItem(slot, i)
+    if (qty or 0) > 0 then
+      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or tonumber(link:match("item:(%d+)"))) or 0
+      if id == 0 then return end
+      out[#out + 1] = { key = (currency and "c" or "i") .. id, qty = qty }
+    end
+  end
+  return out[1] and out
+end
+
+-- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
+local function scanSpecial(who)
+  local offered = {}
+  for i = 1, GetMerchantNumItems() do
+    local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
+    if id and info and info.hasExtendedCost then
+      offered[id] = true
+      local costs = costsOf(i)
+      if costs then
+        ns.db.special[id] = { price = info.price, costs = costs, stock = (info.numAvailable or -1) >= 0 and info.numAvailable or nil, who = who }
+      end
+    end
+  end
+  return offered
+end
+
 local offers = {} -- gold prices of the in-stock items in this window only
 local function scan()
   local who, offered, available = UnitName("npc"), {}, {}
@@ -37,6 +67,8 @@ local function scan()
   end)
   -- What he sold before and no longer lists is gone too. An empty list, or one the player filters, tells nothing.
   for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.vendor or {}) do if v.who == who and not offered[id] then v.stock = 0 end end
+  local special = scanSpecial(who)
+  for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.special or {}) do if v.who == who and not special[id] then v.stock = 0 end end
   local changed = false
   for id, unit in pairs(offers) do if available[id] ~= unit then changed = true break end end
   for id, unit in pairs(available) do if offers[id] ~= unit then changed = true break end end
