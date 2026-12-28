@@ -388,6 +388,24 @@ local function mailByHand()
   G.fire("MAIL_INBOX_UPDATE")
   if random(2) == 1 then takeMail() end
 end
+-- The mailbox closes while a mail is being taken, and is opened again before the next look. The mail may have left just before.
+local reopened = 0
+local function reopenMail()
+  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  local i = G.looted
+  if not i then return end
+  reopened = reopened + 1
+  G.looted = nil
+  G.fire("MAIL_CLOSED")
+  if random(2) == 1 then
+    local m = table.remove(G.inbox, i)
+    if m.kind ~= "seller" then G.add(m.id, m.n) end
+  end
+  local inbox = G.inbox
+  G.inbox = {} G.fire("MAIL_SHOW") G.tick() -- not loaded yet
+  G.inbox = inbox G.fire("MAIL_INBOX_UPDATE")
+  if random(2) == 1 then takeMail() end
+end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   if not G.looted then return end
@@ -461,7 +479,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 14, "vendor twice", vendorTwice }, { 3, "buy back", buyBack }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 14, "vendor twice", vendorTwice }, { 3, "buy back", buyBack }, { 6, "mail by hand", mailByHand }, { 3, "mail reopened", reopenMail }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -685,6 +703,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)
 assert(buybacks > RUNS / 10, "too few goods bought back: " .. buybacks)
 assert(quickBuys > RUNS / 50 and lateRefusals > RUNS / 50, ("too few: %d quick vendor purchases, %d late refusals"):format(quickBuys, lateRefusals))
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
