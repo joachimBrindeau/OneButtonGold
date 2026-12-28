@@ -80,6 +80,15 @@ for _, replace in ipairs({ false, true }) do
   eq(goods.toPost, 10, "a subsequent manual cast is the player's own")
 end
 
+do -- the game dropped the order without a word, and nobody looked at the button since: a much later craft is the player's own
+  C = bench(5) open("Leatherworking")
+  local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
+  C.Run() C.Reset() G.clock = G.clock + 3600
+  G.casting, G.spell = "Recipe77", 77 G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
+  G.casting, G.spell = nil, nil craft(77, 1)
+  eq(S.find(3), nil, "not to post")
+end
+
 -- Replacing the plan with the same recipe does not count the same cast twice.
 do
   C = bench() open("Leatherworking")
