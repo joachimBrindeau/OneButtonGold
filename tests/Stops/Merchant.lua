@@ -159,6 +159,8 @@ do -- goods of the plan bought by hand in Blizzard's window: counted, not bought
   eq(OneButtonGoldCharDB.paid[5], 50, "at what they cost") eq(G.gold, 998000, "no more stacks by themselves")
   flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying 0 of 5 Item5", "one pack")
   flip() G.slow = true BuyMerchantItem(1, 150) G.add(5, 150) eq(line().toPost, 100, "more than planned is the player's own")
+  flip() G.slow = true BuyMerchantItem(1, 20) G.fire("MERCHANT_CLOSED") G.clock = G.clock + 3600 G.add(5, 7)
+  eq(line().toPost, 0, "found much later: not what was bought") eq(line().left, 100, "still to buy")
   materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = -1 }, { id = 9, price = 10, stock = -1 } }
   G.slow = true G.ns.at.merchant = true BuyMerchantItem(2, 5) G.add(9, 5) eq(OneButtonGoldCharDB.paid[9], nil, "not in the plan")
   BuyMerchantItem(1, 20) G.add(2, 20) eq(OneButtonGoldCharDB.paid[2], 50, "a material too") eq(line().toPost, 0, "which is not posted")

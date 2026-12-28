@@ -12,7 +12,8 @@ local function findInBags(id) return (select(2, ns.Postable(id))) end
 
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
-local awaited = {} -- the newest post of each item whose goods have not all left the bags: { loc, sent, text, left }
+local awaited = {} -- the newest post of each item whose goods have not all left the bags: { loc, sent, text, left, several }
+-- several: left counts an earlier post too.
 -- Nobody waits for it any more: goods that leave the bags now were used or sold elsewhere.
 local function over(p) return not ns.at.ah and time() - p.sent >= ns.ANSWER end
 
@@ -23,7 +24,7 @@ local function await(line, loc, qty, unit)
   local id = line.output
   local earlier = awaited[id] -- an earlier post of the same goods can still be on its way
   local left = qty + (earlier and time() - earlier.sent < ns.ANSWER and earlier.left or 0)
-  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = left }
+  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = left, several = left > qty }
   posting, awaited[id] = mine, mine
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
@@ -135,10 +136,14 @@ function A.PostStep()
   elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data") end
 end
 
--- The game refused the post: no need to wait for an answer.
+-- The game refused a post, but does not say which: with several on their way, the others must still count.
 ns.On("AUCTION_HOUSE_POST_ERROR", function()
-  if not posting then return end
-  posting, awaited = nil, {}
-  ns.Watch(nil)
+  local id, only = next(awaited)
+  if not id then return end
+  posting = nil
+  if not next(awaited, id) and not only.several then
+    awaited[id] = nil
+    ns.Watch(id)
+  end
   ns.Refresh()
 end)
