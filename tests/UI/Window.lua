@@ -4,7 +4,7 @@ G.new()
 local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
-local step, age, budget, ran, planned, skipped = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil
+local step, age, budget, ran, planned, skipped, skippedLine = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil, nil
 local lines = {}
 local scanningNow = false
 local stale, allowed = false, nil
@@ -15,7 +15,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
-  Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
+  Run = function() ran = ran + 1 end, Skip = function(target, forever) skipped, skippedLine = forever and "never" or "once", target end }
 local on = {}
 local left = 0
 local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
@@ -67,7 +67,7 @@ SlashCmdList.ONEBUTTONGOLD() OneButtonGold_Next() eq(ran, 1, "key only opens the
 SlashCmdList.ONEBUTTONGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
 G.rows = {} ns.UI.Dock(G.frame()) assert(#G.rows > 0, "docks and opens when there is something to do")
 eq(OneButtonGoldFrame.point, "RIGHT", "and never moves by itself")
-G.rows = {} ns.UI.Dock(nil) assert(#G.rows > 0, "refreshes when Blizzard's window is not loaded yet")
+do local drawn = G.rows ns.UI.Dock(nil) eq(G.rows, drawn, "an unchanged dock does not redraw") end
 
 -- Labels are held by both edges and nothing else, so the game cuts them at any size of the window.
 for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows[1].row }) do
@@ -125,13 +125,29 @@ eq(over.attributes.spell, "Cooking", "opens its profession") eq(over.attributes.
 G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), nil, "not on the press") over.scripts.PostClick(over, "RightButton", false)
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
 over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
-ns.UI.Refresh() eq(over.shown, true, "a refresh between press and release changes nothing")
+local drawn = G.rows
+local newLine = { unitCost = 101, price = 300, usual = 300, days = 6 }
+craft = { id = 1, qty = 7, line = newLine, spell = "Cooking", craft = { recipe = 31 } }
+ns.UI.Refresh() eq(G.rows, drawn, "same appearance does not replace the list")
+eq(over.shown, true, "a refresh between press and release keeps the offer")
+over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "secure hover uses the latest craft on release")
+G.menu["Skip this time"]() eq(skippedLine, newLine, "an already opened menu uses the latest line")
+G.has(hover(), "Costs you 101c")
+over.scripts.PostClick(over, "LeftButton", true)
+craft = { id = 1, qty = 8, line = item.line, spell = "Cooking", craft = { recipe = 32 } }
+ns.UI.Refresh() eq(G.rows ~= drawn, true, "changed quantity redraws")
+eq(over.shown, true, "a compatible redraw keeps the pressed offer")
+over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "release finds what the same spell now offers")
+G.menu["Skip this time"]() eq(skipped, "once", "an open choice still works after a redraw") eq(skippedLine, newLine, "it acts on the menu's product")
+G.menu["Never suggest"]() eq(skipped, "never", "the other open choice still works") eq(skippedLine, newLine, "it also acts on the menu's product")
 G.releaseRow(OneButtonGoldFrame.list, G.rows[1].row) eq(over.shown, true, "nor does another row that scrolls out")
 G.releaseRow(OneButtonGoldFrame.list, over.row)
 eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
 eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
+G.rows[2].row:Show() G.fillRow(G.rows[2].row, G.rows[2]) -- scroll back to the same item
 hover()
-over.row.data = { id = 2, item = { spell = "Tailoring" } } ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
+craft.spell = "Tailoring" ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
+craft.spell = "Cooking"
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false
 hover() OneButtonGold_Toggle() eq(over.shown, false, "closes with the window") OneButtonGold_Toggle()
@@ -151,6 +167,7 @@ C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } 
 G.has(hover(), "in the Auction House") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
 item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
+eq(G.rows[2].row:GetHighlightTexture().alpha, 0, "losing the action redraws the highlight even with identical text")
 -- A recipe worth learning: what it costs, what it adds, and a click marks its vendor.
 local pinned C.PinLesson = function(l) pinned = l end
 local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "vendor", about = true } }
@@ -196,6 +213,24 @@ do
   local kept, had = ns.char.plan, lines lines = {} ns.char.plan = { profit = 0, spend = 0, why = { { "Not enough profit", 7 } } }
   C.Phases = function() return {} end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
+  GameTooltip.lines = {} G.rows[1].row.scripts.OnEnter(G.rows[1].row)
+  eq(#GameTooltip.lines, 0, "an uncut reason needs no tooltip")
+  local longName, longNote = ("Why the plan is empty. "):rep(30), "Soulbound, use it or sell it to a vendor"
+  local window = OneButtonGoldFrame
+  local width, height = window:GetSize()
+  window:SetSize(440, height)
+  ns.char.plan.why[1] = { longName, longNote } ns.UI.Refresh()
+  local drawn, row = G.rows, G.rows[1].row
+  eq(row.note:IsTruncated(), true, "the long note is clipped at minimum width")
+  eq(row:GetWidth() - row.note:GetWidth() - 16 >= 180, true, "a long name still has room at minimum width")
+  row.scripts.OnEnter(row)
+  G.has(table.concat(GameTooltip.lines, "\n"), longName) G.has(table.concat(GameTooltip.lines, "\n"), longNote)
+  window:SetSize(700, height)
+  eq(G.rows, drawn, "resizing does not replace the list")
+  eq(row.note:IsTruncated(), false, "the same note fits in a wide window")
+  window:SetSize(440, height)
+  eq(row.note:IsTruncated(), true, "the note gives room back to the name when narrowed")
+  window:SetSize(width, height)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
   -- Goods on hold are red, and only among what is to be posted.
@@ -262,7 +297,7 @@ do
 end
 -- How each kind of row looks.
 do
-  local function look(d) d.text = "x" local r = G.frame() G.fillRow(r, d) return r end
+  local function look(d) d.text = "x" ns.UI.ShowRows(OneButtonGoldFrame, { d }) return G.rows[1].row end
   local function kind(d, font, bar, x, what) local r = look(d) eq(r.font, font, what .. ": font") eq(r.bar.shown, bar, what .. ": bar") eq(r:GetFontString().x, x, what .. ": where its text starts") end
   kind({ phase = "a" }, GameFontHighlight, true, 24, "a header") kind({ phase = "a", active = true }, GameFontNormal, true, 24, "the current step")
   kind({ id = 1 }, GameFontHighlight, false, 20, "an item") kind({ id = 1, lead = "Sold" }, GameFontHighlight, false, 106, "an item in the log")
@@ -286,4 +321,25 @@ do
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
   gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")
+end
+
+-- A large list only replaces its provider when something visible or securely bound changes.
+do
+  local C = G.start(true)
+  local ns = G.ns
+  local window, items = OneButtonGoldFrame, {}
+  for i = 1, 350 do items[i] = { id = i, qty = 1 } end
+  C.Setup = function() end
+  C.Fresh = function() end
+  C.Phases = function() return { { key = "many", label = "Many items", items = items } } end
+  ns.UI.open.many = true
+  window:Show()
+  ns.UI.Refresh()
+  local drawn = window.list.rows
+  eq(#drawn >= 351, true, "all items of the section")
+  for _ = 1, 20 do ns.UI.Refresh() end
+  eq(window.list.rows, drawn, "no replacements on twenty unchanged refreshes")
+  items[350].qty = 2 ns.UI.Refresh()
+  eq(window.list.rows ~= drawn, true, "a change at the end replaces the provider")
+  G.has(window.list.rows[#drawn].text, " x2")
 end
