@@ -29,6 +29,13 @@ do -- goods to post are no materials, in the bank either
 end
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
+do -- The live purchase ceiling stops new spending, not work already paid for.
+  C = materials()
+  C.SetLimit(1) has(text(), "No room under your gold-at-work limit")
+  OneButtonGoldCharDB.mail[1] = 50
+  has(text(), "Collect your purchases", "paid materials come before a blocked purchase")
+end
+
 do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1
   local l = C.Lines()[1] OneButtonGoldCharDB.mail[1] = 200

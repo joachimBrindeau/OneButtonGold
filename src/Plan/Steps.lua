@@ -31,7 +31,7 @@ end
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
 -- posting make room. So goods to post go before fetching what fits only in part. Only when nothing else is left, the
 -- player must make room.
-local function directions()
+local function directions(auctionCapped)
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
@@ -74,7 +74,7 @@ local function directions()
     return out
   end
   local shops, ah, poor, capped = ns.ToBuy()
-  shops, ah = fitting(shops), fitting(ah)
+  shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
   for _ = 1, #shops do
@@ -86,7 +86,9 @@ local function directions()
   if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
-  if not tight then return capped and C.CapStep("plan") or poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor)) end
+  if not tight then
+    return capped and C.CapStep("plan") or not auctionCapped and poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor))
+  end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
     "No room for " .. ns.Goods(count, tight))
@@ -105,7 +107,9 @@ function C.NextStep()
   ns.Mail.Forget()
   ns.Merchant.DropBlocked()
   P.Parts(ns.Lines(), ns.Incoming)
-  local here = (at.ah and ns.Auction.Step()) -- first, in case the game did not tell that another window closed
+  local atAuction = at.ah and ns.Auction.Step() -- first, in case the game did not tell that another window closed
+  local auctionCapped = atAuction and atAuction.capped
+  local here = (not auctionCapped and atAuction)
     or (at.mail and ns.Mail.Step())
     or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
@@ -114,11 +118,14 @@ function C.NextStep()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   local lesson = C.Unbegun() and ns.Lesson.Away(true)
-  local away = lesson and (post(true) or lesson) or directions() or ns.Lesson.Away()
+  local away = lesson and (post(true) or lesson) or directions(auctionCapped)
+  local capped = away and away.capped and away
+  if not away or capped then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")
   end
+  if auctionCapped or capped then return auctionCapped and atAuction or capped end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end

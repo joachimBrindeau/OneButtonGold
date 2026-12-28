@@ -13,7 +13,9 @@ function C.Spendable()
   return GetMoney(), limit and math.max(0, limit - ns.AtWork())
 end
 function C.CapStep(phase)
-  return ns.Step(phase, "No room under your gold-at-work limit", nil, "Come back when goods have sold, or change the limit in the gear above")
+  local step = ns.Step(phase, "No room under your gold-at-work limit", nil, "Come back when goods have sold, or change the limit in the gear above")
+  step.capped = true
+  return step
 end
 -- The most gold at work, nil for no limit.
 function C.SetLimit(copper) ns.char.limit = copper end
