@@ -6,20 +6,24 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 local function withBank(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
 function ns.Bank(id) return withBank(id) - ns.Bags(id) end
--- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound, such as
--- gear the player has worn.
-function ns.Postable(id)
-  local n, place = 0, nil
-  if ns.Bags(id) == 0 then return n end -- planning asks for many items
+-- Visit the native slot data: only it says whether each stack is bound.
+local function eachPostable(visit)
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == id and not info.isBound then
-        n = n + info.stackCount
-        place = place or not info.isLocked and ItemLocation:CreateFromBagAndSlot(bag, slot) or nil
-      end
+      if info and not info.isBound then visit(info, bag, slot) end
     end
   end
+end
+-- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound.
+function ns.Postable(id)
+  local n, place = 0, nil
+  if ns.Bags(id) == 0 then return n end -- planning asks for many items
+  eachPostable(function(info, bag, slot)
+    if info.itemID ~= id then return end
+    n = n + info.stackCount
+    place = place or not info.isLocked and ItemLocation:CreateFromBagAndSlot(bag, slot) or nil
+  end)
   return n, place
 end
 -- What can be posted without waiting for mail. The game does not tell what is bound in the bank.
@@ -146,18 +150,6 @@ local function toFetch(have, stock)
 end
 function ns.Returning(id) return (ns.char.returning[id] or 0) + (ns.char.expired[id] or 0) end
 
--- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
--- Then returned auctions (back). At the mailbox, only the visible inbox is used.
-function ns.ToCollect()
-  local out = toFetch(ns.Free, mailed)
-  if ns.at.mail then return out end
-  for _, i in ipairs(ns.LeftOver()) do if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, mailed(i.id)) } end end
-  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
-  for id, qty in pairs(ns.char.expired) do
-    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
-  end
-  return out
-end
 -- Materials in the bank, and goods to post that the player put there.
 function ns.ToWithdraw()
   local out = toFetch(beforeBank, bankedMaterials)
@@ -214,12 +206,15 @@ end
 -- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
 local WAITS = "Keep it for a better price"
-local function advice(id, why, known)
+local function advice(id, why, known, unbound)
   if known.tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
   local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never["v" .. id] or nil
-  if ns.Bags(id) + ns.Bank(id) == 0 then return "Collect it at a mailbox", ours and "collect" end
-  local vendor = select(11, C_Item.GetItemInfo(id)) or 0
-  if ns.Loose(id) == 0 then return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it" end
+  local owned = withBank(id)
+  if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
+  local vendor, bags = select(11, C_Item.GetItemInfo(id)) or 0, ns.Bags(id)
+  if (bags > 0 and unbound(id) or 0) + owned - bags <= ns.ToPost(id) then
+    return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it"
+  end
   local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
   if not sale then return "Keep it, no price known now" end
   local net = ns.Planner.Net(sale.now)
@@ -232,19 +227,50 @@ end
 
 -- Paid materials that these lines do not use, by default those of the plan: { id, qty, why, advice, act } each.
 -- Goods to post are not materials. act: the step that deals with it, nil when it stays.
-function ns.LeftOver(lines)
+local function leftOver(lines, inMail)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
-  for id in pairs(ns.char.paid) do
-    local qty = ns.Owned(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
-    if qty > 0 and not ns.Lesson.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+  for id in pairs(inMail and ns.char.mail or ns.char.paid) do
+    local owned = ns.char.paid[id] and withBank(id)
+    if owned and (not inMail or owned == 0) then
+      local qty = owned + mailed(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
+      if qty > 0 and not ns.Lesson.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+    end
   end
   local known = out[1] and crafting()
-  for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known) end
+  -- Share one live bag walk within this list only. Callers that act on a single item still read it live.
+  local counts
+  local function unbound(id)
+    if not counts then
+      counts = {}
+      eachPostable(function(info) counts[info.itemID] = (counts[info.itemID] or 0) + info.stackCount end)
+    end
+    return counts[id] or 0
+  end
+  for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known, unbound) end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
 end
 
+function ns.LeftOver(lines) return leftOver(lines) end
+
+-- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
+-- Then returned auctions (back). At the mailbox, only the visible inbox is used.
+function ns.ToCollect()
+  local out = toFetch(ns.Free, mailed)
+  if ns.at.mail then return out end
+  -- Only goods that are entirely in the mail can get the collect advice.
+  if next(ns.char.mail) then
+    for _, i in ipairs(leftOver(nil, true)) do
+      if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, mailed(i.id)) } end
+    end
+  end
+  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
+  for id, qty in pairs(ns.char.expired) do
+    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
+  end
+  return out
+end
 local watches = {} -- bag counts we expect to change, by item: { count, fn }. Several can be on their way
 
 -- One for each item: a new one replaces it. Without an item, all are forgotten. Without fn, only that of this item.
