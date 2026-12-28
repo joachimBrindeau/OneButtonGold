@@ -134,12 +134,13 @@ end
 -- but stop and cost. seconds: its work, nil when nobody knows. costs: { key, qty } each, what it takes besides gold. needs: why it is not open.
 -- env: wage, the gold a second is worth, 0 when unknown. start, far(a, b): seconds between places. have(key). pause: called often.
 -- Returns stops in order, { key, title, place, group, items }, with { recipe, way, other, gap } each. The rest is locked, or unknown
--- without any way. Then its seconds and gold, and how many have no estimate (guesses) or no known price (asks).
+-- without any way. Then its seconds, gold and costs, and how many have no estimate (guesses) or no known price (asks).
 function P.Route(recipes, env)
   local closed = {}
   local stops, choices = choose(recipes, closed, env)
   while share(choices, closed, env) do stops, choices = choose(recipes, closed, env) end
-  local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, guesses = 0, asks = 0 }, {}
+  local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, costs = {}, guesses = 0, asks = 0 }, {}
+  local sums = {} -- by key, the same entries as in costs
   local from = env.start
   for group = SURE, GUESS do
     local part = {}
@@ -154,6 +155,11 @@ function P.Route(recipes, env)
   for _, c in ipairs(choices) do
     open[c.recipe] = true
     out.seconds, out.gold = out.seconds + (c.way.seconds or 0), out.gold + c.way.cost
+    for _, cost in ipairs(c.way.costs or {}) do
+      local sum = sums[cost.key]
+      if not sum then sum = { key = cost.key, qty = 0 } sums[cost.key], out.costs[#out.costs + 1] = sum, sum end
+      sum.qty = sum.qty + cost.qty
+    end
     if not c.way.seconds then out.guesses = out.guesses + 1 end
     if c.way.ask then out.asks = out.asks + 1 end
   end

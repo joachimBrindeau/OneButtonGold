@@ -63,7 +63,7 @@ eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unk
 local function token(at, qty) return way(at, 0, 1, { costs = { { key = "c1", qty = qty } } }) end
 local function purse(n) return { have = function(key) return key == "c1" and n or 0 end } end
 r = go(recipes({ token(5, 9) }, { token(5, 3) }, { token(5, 4) }), purse(10))
-eq(told(r), "5:2,3", "as many as possible") eq(r.locked[1].recipe.id, 1, "the dearest waits") eq(r.locked[1].short, true, "for its currency")
+eq(told(r), "5:2,3", "as many as possible") eq(r.locked[1].recipe.id, 1, "the dearest waits") eq(r.locked[1].short, true, "for its currency") eq(#r.costs, 1, "one currency") eq(r.costs[1].qty, 7, "all that the route takes of it")
 eq(told(go(recipes({ token(5, 9), way(50, 0, 1) }), purse(3))), "50:1", "else the next way")
 eq(told(go(recipes({ way(5, 0, 1, { costs = { { key = "c1", qty = 1 }, { key = "i2", qty = 1 } } }) }), purse(5))), "", "all that it costs")
 

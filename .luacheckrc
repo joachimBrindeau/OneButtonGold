@@ -33,7 +33,7 @@ read_globals = {
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings", "SetTrainerServiceTypeFilter",
   "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Show", "strsplit", "time",
   "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
-  "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition",
+  "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
 }
 
 -- The tests replace the game's globals and reuse short names.

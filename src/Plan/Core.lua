@@ -258,6 +258,5 @@ end
 -- never: true to leave this out of all plans, nil to allow it again.
 function C.Never(key, never)
   ns.db.never[key] = never
-  ns.Collector.Refresh()
   C.Fresh()
 end

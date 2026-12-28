@@ -123,7 +123,9 @@ end
 function K.Rest()
   if not C.Collecting() then return ns.Step("plan", "Learn a crafting profession first") end
   if not current() then return ns.Step("plan", "Planning your route...") end
-  if #route.locked + #route.unknown + #route.stops == 0 then return ns.Step("plan", "You know every recipe") end
+  if #route.locked + #route.stops == 0 then
+    return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
+  end
   return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe still needs")
 end
 

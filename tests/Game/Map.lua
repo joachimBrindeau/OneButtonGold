@@ -8,6 +8,8 @@ return function()
   G.side = "Horde" -- of the NPC we talk to, nil when neutral
   UnitExists = function() return true end
   UnitFactionGroup = function(unit) if unit == "npc" then return G.side end return "Horde" end
+  UnitRace = function() return "Orc", "Orc", 2 end
+  UnitClass = function() return "Warrior", "WARRIOR", 1 end
   CalculateDistance = function(x1, y1, x2, y2) return math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) end
   UnitPosition = function() return unpack(G.place, 1, 4) end
   CreateVector2D = function(x, y) return { x = x, y = y } end

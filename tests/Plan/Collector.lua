@@ -24,7 +24,8 @@ local function start(change, window)
     Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
       vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
-    Quest = { name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
+    Enum = { raceMaskById = {} },
+    Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
       preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end },
   } end
   ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and att[id] or nil end }
@@ -65,11 +66,12 @@ end
 
 -- a special cost
 local held = 0
-local function tokens(change) start(function() C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = held } end att[90] = { vendor(50, { cost = { { "c", 3402, 10 } } }) } if change then change() end end) end
+local function tokens(change) start(function() C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = held } end att[90] = { vendor(50, { cost = { { "c", 3402, 10 } } }) } if change then change() end end, true) end
 tokens() eq(section("Npc1"), nil, "we have none") eq(section("Not yet")[1].short, true, "it waits for its currency")
 held = 10 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(#section("Npc1"), 1, "enough")
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } })
-eq(text(), "Buy Item50, 10 Token", "all that it costs") eq(G.bag[50], nil, "never by itself") C.Run() eq(G.bag[50], 1, "bought by a click")
+eq(text(), "Buy Item50, 10 Token", "all that it costs") eq(G.bag[50], nil, "never by itself")
+G.ns.UI.GoldTooltip({}) has(table.concat(GameTooltip.lines, " "), "10 of 10 Token") C.Run() eq(G.bag[50], 1, "bought by a click")
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
@@ -92,8 +94,8 @@ eq(text(), "Learn Recipe90, 40c", "his price") C.Run() settle() eq(char.lessons[
 C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().toPost, 100, "nothing is dropped")
 
 -- nothing to do, and missing addons
-start() eq(text(), "Nothing to learn now", "says so") GetLibQuestieDB, ATTC = nil, nil
-start(function() GetLibQuestieDB, ATTC = nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "Nothing to learn now", "and no error")
+start(function() att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end) eq(text(), "Nothing to learn now", "says so") GetLibQuestieDB, ATTC = nil, nil
+start(function() GetLibQuestieDB, ATTC = nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "You know every recipe with a known source", "and no error")
 start(function() GetLibQuestieDB, ATTC = nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe92" then row.row.scripts.OnEnter(row.row) end end
 has(table.concat(GameTooltip.lines, " "), "Blizzard's text")

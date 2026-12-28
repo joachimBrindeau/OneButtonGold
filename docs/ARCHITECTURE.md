@@ -26,7 +26,8 @@ To change something, open the file of that job:
 | | `Data/Inventory.lua` | Bags, bank, awaited mail, and what is still to get |
 | | `Data/Slices.lua` | Long work, spread over many frames |
 | | `Data/Questie.lua` | Everything read from QuestieDB and Questie |
-| | `Data/AllTheThings.lua` | Which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
+| | `Data/AllTheThings.lua` | Where a recipe comes from, which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
+| | `Data/ForeverDB.lua` | Drop chances, read from ForeverDB |
 | | `Data/Places.lua` | Where things are, and which is nearest |
 | `ns.Sources` | `Data/Sources.lua` | Prices, and how old they are |
 | | `Data/History.lua` | The prices our scans found, per market and day |
@@ -35,13 +36,15 @@ To change something, open the file of that job:
 | | `Data/Professions.lua` | The crafting professions of the character |
 | | `Data/Recipes.lua` | Known recipes, their places, tools and cooldowns |
 | | `Data/Opportunities.lua` | What could be sold |
-| | `Data/Lessons.lua` | Recipes to learn, and every way to learn each |
+| | `Data/Lessons.lua` | Recipes worth learning for gold or skill, and the ways that count for that |
+| | `Data/RecipeWays.lua` | Every way to get a recipe, with its costs and what it still needs |
 | `ns.Time` | `Data/Time.lua` | How long things take |
 | `ns.Planner` | `Plan/Planner/Prices.lua` | Prices to sell at, and how much to have on sale |
 | | `Plan/Planner/Profiles.lua` | The profiles: all tuning, as plain numbers |
 | | `Plan/Planner/Lines.lua` | What happens to a line of the plan. The only file that changes one |
 | | `Plan/Planner/Planner.lua` | Which batches make the plan |
 | | `Plan/Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
+| | `Plan/Planner/Route.lua` | The way to learn each recipe, and the order to go in |
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
 | | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
 | | `Plan/Scans.lua` | Scans the Auction House, and plans or prices again after it |
@@ -50,6 +53,7 @@ To change something, open the file of that job:
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |
 | | `Plan/Phases.lua` | The lists of the window |
+| `ns.Collector` | `Plan/Collector.lua` | The route to every recipe of one profession: makes it, leads along it and lists it |
 | `ns.Merchant` | `Stops/Merchant.lua` | Buys from a vendor |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
@@ -160,6 +164,15 @@ A module may read another module's table only inside functions, never while load
 - The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`.
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Plan/Planner/Profiles.lua`.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
+
+## The route of a collector
+- A profile with `collect` above 0, as Learner, makes no plan for gold. `C.Collects()` tells, `C.Collecting()` is the profession, kept in `ns.char.collect` by the ID of its spell.
+- `ns.char.lessons` has every recipe not known. One that cannot be planned for gold has no `inputs`, and the planner never sees it. `ns.char.known` counts the known ones by profession.
+- `Sources.Ways(id, recipe, ranks, told)` lists every way, in one form: `from`, `title`, `stop`, `place`, `cost`, `costs`, `seconds`, `chance`, `needs`. A new source is added there. A way with `needs` is locked, and says why. What is not known stays nil: never a guess.
+- What vendors sell for more than gold is in `ns.db.special`, apart from `ns.db.vendor`, so no plan takes it for a price. A cost is `{ key, qty }`, its key "c" and a currency or "i" and an item. `Sources.Have(key)` is what we have of it.
+- `Planner.Route(recipes, env)` is pure: it picks a way for each recipe and orders the stops. What is sure comes first, then hunts with a known chance, then what nobody can estimate.
+- `Collector.Refresh()` asks for a new route. Several changes within a second lead to one, made over several frames, and the old one stays until then. It is not saved. Only its first ten stops ask the route planner for a time.
+- `Collector.List()` gives its ways to `Lesson.lua`, which leads to them, buys and learns as for any other profile. `Collector.Skip(way, why)` closes a way that did not work until the next scan, or without `why` puts the recipe last.
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button: what happens and why. What the player must know belongs in `text`.

@@ -14,7 +14,9 @@ local function start(change)
     Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
     Item = { vendors = function() return vendors end, npcDrops = function() return drops end, objectDrops = function() end, questRewards = function() return {} end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function() return { [10] = { { 30, 40 } } } end },
-    Quest = { name = function(id) return "Quest" .. id end, startedBy = function() return { { 3 } } end, requiredLevel = function(id) return quests[id].level or 0 end,
+    Enum = { raceMaskById = { [2] = 2 } },
+    Quest = { requiredRaces = function(id) return quests[id].races end, requiredClasses = function(id) return quests[id].classes end,
+      name = function(id) return "Quest" .. id end, startedBy = function() return { { 3 } } end, requiredLevel = function(id) return quests[id].level or 0 end,
       requiredMinRep = function() end, preQuestSingle = function(id) return quests[id].any end, preQuestGroup = function(id) return quests[id].all end,
       specialFlags = function(id) return quests[id].again and 1 or 0 end },
   } end
@@ -65,6 +67,8 @@ local function rewarded(quest)
 end
 w = from(rewarded({})(), "quest") eq(w.title, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
 w = rewarded({ level = 61 })() eq(from(w, "quest").needs[1], "Level 61", "our level")
+eq(from(rewarded({ races = 77 })(), "quest"), nil, "only for the other faction") eq(from(rewarded({ races = 8589934592 + 178 })(), "quest").quest, 600, "for ours, with more than 32 bits")
+eq(from(rewarded({ classes = 128 })(), "quest"), nil, "only for another class") eq(from(rewarded({ classes = 1, races = 0 })(), "quest").quest, 600, "for our class")
 w = rewarded({ all = { 598, 599 } }) done[598] = true eq(from(w(), "quest").needs[1], "The quest Quest599", "all that come first") done[599] = true eq(from(w(), "quest").needs, nil, "are done")
 w = rewarded({ any = { 598, 599 } }) eq(from(w(), "quest").needs[1], "The quest Quest598", "one of them") done[599] = true eq(from(w(), "quest").needs, nil, "is enough")
 w = rewarded({}) done[600] = true eq(from(w(), "quest"), nil, "done: no way any more") w = rewarded({ again = true }) done[600] = true eq(from(w(), "quest").quest, 600, "unless it can be repeated")

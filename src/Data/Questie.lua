@@ -143,11 +143,15 @@ function ns.ItemSources(item)
 end
 
 local REPEATABLE = 1 -- of specialFlags
+-- Whether a quest for some races or classes is for the one with this bit. By division, as bit.band stops at 32 bits.
+local function allows(mask, bit) return (mask or 0) == 0 or not bit or math.floor(mask / bit) % 2 == 1 end
 -- A quest: { name, from, level, standing, before, any, again }. from: who starts it. standing: { faction, value }. before: quests to
 -- do first, any: one of them is enough. again: it can be done more than once.
 function ns.Quest(id)
   return ask(function()
     local q = quests.Quest
+    local race, class = select(3, UnitRace("player")), select(3, UnitClass("player"))
+    if not (allows(q.requiredRaces(id), quests.Enum.raceMaskById[race]) and allows(q.requiredClasses(id), 2 ^ (class - 1))) then return end
     local by, any = q.startedBy(id) or {}, q.preQuestSingle(id)
     return { name = q.name(id), from = keyed(keyed({}, "c", by[1]), "o", by[2]), level = q.requiredLevel(id) or 0, standing = q.requiredMinRep(id),
       before = any and any[1] and any or q.preQuestGroup(id) or {}, any = any and any[1] ~= nil or nil, again = (q.specialFlags(id) or 0) % 2 == REPEATABLE }
