@@ -193,16 +193,16 @@ local function buyByHand()
   C_AuctionHouse.ConfirmCommoditiesPurchase(1, n)
   byHand = false
 end
--- The player posts some goods of the plan in Blizzard's own window.
+-- The player posts some goods in Blizzard's own window: of the plan, skipped, or others we paid for.
 local handPosts = 0
 local function postByHand()
-  local l = G.ns.Line(random(2) == 1 and 3 or 5)
-  local n = l and math.min(l.toPost, G.unbound(l.output)) or 0
+  local id = random(2) == 1 and 3 or 5
+  local n = math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id))
   if n == 0 or not G.ns.at.ah or refusePost or S.text():find("^Posting ") then return end
   n, handPosts, G.asks = random(n), handPosts + 1, true -- they leave the bags a moment later
-  C_AuctionHouse.PostCommodity({ id = l.output }, 2, n, 1000)
+  C_AuctionHouse.PostCommodity({ id = id }, 2, n, 1000)
   G.asks = nil
-  G.add(l.output, -n)
+  G.add(id, -n)
 end
 -- The player buys some of the planned Item5 in the vendor's own window: the bags were full on arrival, so we could not.
 local vendorBuys = 0

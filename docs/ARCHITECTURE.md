@@ -101,6 +101,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold. `ns.Core.Recheck()` looks at those on hold again, at each visit and after each scan.
 - `ns.RecipeKey(id)`: how a recipe is named in plans and in `ns.db.never`.
 - `ns.ToPost(id)`: how many wait to be posted, those skipped this time too. They never count as materials.
+- `ns.Posted(id, n)`: that many were posted, so they no longer wait. Those of the plan first, then skipped ones.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Room(id, making)`: how many more fit in the bags, one slot kept free unless `making`. Unlimited while the item is not loaded.
 - `ns.FitAll(list)`: whether all of `{ id, qty }` fit together. When the mail does not, goods in the bags are posted first.
@@ -192,7 +193,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
   - `ns.Mail.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`. Money seen in the mailbox is matched to sales by the same rule as money taken (`salesPaid`), so a payout that comes early counts once.
-  - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Other goods
+  - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Posts by hand too, of goods to post or paid for. Other goods
     never count.
 
 ## `ns.Core`: the plan and the next step

@@ -32,6 +32,17 @@ function ns.ToPost(id)
   for _, l in ipairs(ns.Skipped()) do if l.output == id then n = n + l.toPost end end
   return n
 end
+-- Goods that were posted no longer wait for it: first those of the plan, then the skipped ones.
+function ns.Posted(id, n)
+  local function take(l)
+    local part = math.min(n, l.toPost)
+    ns.Planner.Posted(l, part)
+    n = n - part
+  end
+  local line = ns.Line(id)
+  if line then take(line) end
+  for _, l in ipairs(ns.Skipped()) do if l.output == id then take(l) end end
+end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
 -- How a recipe is named in plans and in what the player never wants.

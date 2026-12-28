@@ -31,8 +31,7 @@ local function await(line, loc, qty, unit)
     -- Now, because the Auction House can close before our auctions are counted again.
     ns.Count("listed", id, done)
     -- By item, not by line: a new plan may have replaced the line meanwhile.
-    local l = ns.Line(id)
-    if l then ns.Planner.Posted(l, done) end
+    ns.Posted(id, done)
     ns.Mail.Posted(id, done, cost, gain)
     ns.Log("posted", { id = id, qty = done, unit = unit })
   end)
@@ -51,11 +50,19 @@ local function post(line, loc, qty, unit, status)
   ours = nil
 end
 
--- After every post, ours too: what its deposit is. By hand, goods of the plan count as when we post them. Others are the player's own.
+-- The line whose goods these are when posted by hand: of the plan, or skipped. Else what we paid for, such as materials left over.
+local function lineOf(id)
+  local line = ns.Line(id)
+  if line and line.toPost > 0 then return line end
+  for _, l in ipairs(ns.Skipped()) do if l.output == id and l.toPost > 0 then return l end end
+  return ns.char.paid[id] and { output = id, unitCost = ns.char.paid[id] }
+end
+-- After every post, ours too: what its deposit is. By hand, goods we paid for count as when we post them, or their cost
+-- would leave the gold at work. Others are the player's own.
 local function posted(id, loc, qty, unit, deposit)
   if deposit then ns.db.deposit[id] = deposit / qty end
-  local line = not ours and ns.Line(id)
-  if line and line.toPost > 0 then await(line, loc, math.min(qty, line.toPost), unit) end
+  local line = not ours and lineOf(id)
+  if line then await(line, loc, ns.char.paid[id] and qty or math.min(qty, ns.ToPost(id)), unit) end
 end
 hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, unit)
   local id = ns.char and C_Item.GetItemID(loc)

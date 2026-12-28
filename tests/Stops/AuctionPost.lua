@@ -53,6 +53,19 @@ bought() ask() G.warnPost()
 G.clock = G.clock + G.ns.ANSWER + 1 G.postWarning = nil
 S.lookUp(5) has(text(), "Post 100 Item5")
 
+do -- goods we paid for that are not to post in the plan, posted by hand: they stay in the gold at work
+  local function byHand(id, n)
+    G.fire("AUCTION_HOUSE_SHOW")
+    local before = G.ns.AtWork()
+    G.asks = true C_AuctionHouse.PostCommodity({ id = id }, 2, n, 900) G.asks = nil G.add(id, -n)
+    eq(OneButtonGoldCharDB.listed[id], n, "on sale") eq(G.ns.AtWork(), before, "as much gold at work")
+  end
+  bought() G.bag[1] = 40 G.ns.Pay(1, 100) byHand(1, 40)
+  bought() G.ns.Core.Skip(line()) byHand(5, 60) eq(G.ns.ToPost(5), 40, "skipped goods: the rest still waits")
+  bought() G.bag[4] = 10 G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.PostCommodity({ id = 4 }, 2, 10, 900)
+  eq(OneButtonGoldCharDB.posted.Item4, nil, "never paid for: the player's own")
+end
+
 bought() -- nobody else sells it, then one absurd listing, then one just below our floor
 G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
