@@ -8,6 +8,7 @@ local LOADING = 3 -- seconds that item levels get to load
 -- The scan in progress. ids: all items to ask for. from: where the current search starts in ids. batch: its items. rows: its answer so far.
 -- sent: when we last asked. more: the rest of the answer is still to ask. lost, empty: how often this search got no answer, or an empty one.
 -- since: the last answer. began: when it started, or went on after a break.
+-- loading: the item whose level the next batch still needs.
 -- note: what is kept of it in ns.char.scan, also when it is cut off: { at, items, found, lost, took, ended, done }.
 -- at: when it started. took: seconds of work, without breaks. ended: "done", "closed", "busy" or "lost", nil when the game was reloaded.
 -- done: the items read so far, or known to be bound, so that the next scan asks only for others.
@@ -63,10 +64,12 @@ function C.ScanOn()
     return C_AuctionHouse.RequestMoreBrowseResults()
   end
   local keys, batch = {}, {}
+  scan.loading = nil
   for i = scan.from, math.min(scan.from + BATCH - 1, #scan.ids) do
-    local key, loading = ns.Sources.ItemKey(scan.ids[i])
-    if loading and time() - scan.since < LOADING then return end
-    batch[scan.ids[i]], keys[#keys + 1] = true, key
+    local id = scan.ids[i]
+    local key, loading = ns.Sources.ItemKey(id)
+    if loading and time() - scan.since < LOADING then scan.loading = id return end
+    batch[id], keys[#keys + 1] = true, key
   end
   scan.sent, scan.batch, scan.rows, asking, other = time(), batch, nil, true, nil
   C_AuctionHouse.SearchForItemKeys(keys, {})
@@ -265,6 +268,12 @@ end
 hooksecurefunc(C_AuctionHouse, "RequestMoreBrowseResults", function() if other then other.at, other.full = time(), nil end end)
 ns.On("REPLICATE_ITEM_LIST_UPDATE", function() if other then other.at, other.full = time(), true end end)
 ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", C.ScanOn)
+ns.On("ITEM_DATA_LOAD_RESULT", function(id, success)
+  if success and scan and scan.loading == id then
+    scan.loading = nil
+    C.ScanOn()
+  end
+end)
 -- Refused: asked again on the next look.
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED AUCTION_HOUSE_BROWSE_FAILURE", function() if scan and scan.sent then scan.sent = 0 end end)
 -- "new" until prices and the plan are looked at, then "planning" until the plan is made.

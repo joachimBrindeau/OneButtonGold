@@ -72,6 +72,15 @@ do -- item levels of gear may still load
   C = G.start() G.learn() G.items[3], G.levels[3] = true, false open() C.Scan() G.clock = G.clock + 3 C.ScanOn() eq(G.scans, 1, "one item holds up nothing for long")
 end
 
+do -- a scan waiting for an item level resumes as soon as the game tells
+  C = G.start() G.learn() G.items[3], G.levels[3] = true, false open() C.Scan()
+  G.levels[3] = 42
+  G.fire("ITEM_DATA_LOAD_RESULT", 2, true) eq(G.scans, 0, "not an unrelated item")
+  G.fire("ITEM_DATA_LOAD_RESULT", 3, true) eq(G.scans, 1, "without waiting for a look")
+  eq(G.wanted[#G.wanted].itemLevel, 42, "asks with the level")
+  G.fire("ITEM_DATA_LOAD_RESULT", 3, true) eq(G.scans, 1, "does not ask twice")
+end
+
 do -- a scan that was cut off goes on where it stopped, unless that was long ago
   local function cut()
     C = G.start() G.learn() vendor(250) for id = 1000, 1249 do G.scan[tostring(id)] = 1 end open() C.Scan()
