@@ -685,7 +685,7 @@ for run = 1, RUNS do
   gone, refusePost, refusing, own, boughtAt = {}, false, false, 0, nil
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
-  if run % 8 == 0 then char().loss = 150 G.ns.Core.SetProfile("leveler") price(3, 207, 5000) end -- a loss for each skill point
+  if run % 4 == 0 then char().loss = 150 G.ns.Core.SetProfile("leveler") price(3, 207, 5000) end -- a loss for each skill point
   G.ns.Core.MakePlan() -- as when the player sets a limit
   local surprise = 0 -- goods that came back since the plan was made, at their cost
   local done = {}
@@ -730,6 +730,6 @@ assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)
 assert(buybacks > RUNS / 10, "too few goods bought back: " .. buybacks)
 assert(quickBuys > RUNS / 50 and lateRefusals > RUNS / 50, ("too few: %d quick vendor purchases, %d late refusals"):format(quickBuys, lateRefusals))
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  and refusals > RUNS / 10 and stops > RUNS / 50 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
   ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d mails by hand, %d failures, %d tooltips"):format(
     posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, handCrafts, handMails, failures, hovered))

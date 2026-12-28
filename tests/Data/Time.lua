@@ -58,7 +58,7 @@ do
   -- No other addon: the places are those where the player opened a window
   materials() T, G.map = G.ns.Time, 11
   local function open(x, event, npc) G.place, G.npc = { x, 0, 0, 1 }, npc G.fire(event) end
-  open(0, "AUCTION_HOUSE_CLOSED") open(0, "AUCTION_HOUSE_SHOW", "Creature-0-1-2-3-55-0") open(0, "AUCTION_HOUSE_CLOSED") open(560, "MAIL_SHOW") open(560, "MAIL_CLOSED")
+  open(0, "AUCTION_HOUSE_CLOSED") open(0, "AUCTION_HOUSE_SHOW", "Creature-0-1-2-3-55-0") open(0, "AUCTION_HOUSE_CLOSED") open(560, "MAIL_SHOW") G.closeMail()
   local auctioneer = G.ns.Nearest("Auctioneer") eq(auctioneer.x, 0, "knows where it was") eq(G.ns.Nearest("Mailbox").at.x, 560, "the mailbox too")
   G.reach = "Creature-0-1-2-3-55-9" eq(G.ns.InReach(auctioneer), true, "and who serves there") G.reach, G.npc = nil, nil
   G.ns.Opened("craft") eq(G.ns.char.spots[UnitName("npc")], nil, "a profession window is no place")
