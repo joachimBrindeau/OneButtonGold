@@ -21,8 +21,10 @@ local function lesson(item)
     return sale and ns.Planner.Net(sale.now) or 0, "bags"
   end
   local cost = ns.Merchant.LessonPrice(item)
+  local near
+  if not cost then near, cost = ns.Merchant.LessonVendor(item) end
   local ah = ns.Sources.Price(item)
-  if cost and (not ah or cost <= ah.now) then return cost, "vendor" end
+  if cost and (not ah or cost <= ah.now) then return cost, "vendor", near and near.name end
   return ah and ah.now, "ah"
 end
 
@@ -35,14 +37,14 @@ end
 
 -- Every way we know to learn a recipe, best first: { item, cost, from, skill, who, ask }. A new source only adds its own here.
 -- ask: the cost is not known, only the trainer tells. skill: what the profession must reach first,
--- nil when it already has. who: a trainer by name, or a list of NPC IDs. told: what a trainer said, false when he refused.
+-- nil when it already has. who: a merchant or trainer by name, or trainer NPC IDs. told: what a trainer said, false when he refused.
 local function ways(id, r, ranks, told)
   local out = {}
   for _, item in ipairs(r.items or {}) do
-    local cost, from = lesson(item)
+    local cost, from, who = lesson(item)
     local skill, enough
     if cost then skill, enough = ns.Sources.SkillFor(item, ranks) end
-    if skill then out[#out + 1] = { item = item, cost = cost, from = from, skill = not enough and skill or nil } end
+    if skill then out[#out + 1] = { item = item, cost = cost, from = from, who = who, skill = not enough and skill or nil } end
   end
   local rank, t = ranks[r.prof], told
   if t == nil then t = ns.TaughtBy(id) end -- what he said himself counts more
@@ -95,8 +97,8 @@ local function addRanks(out, ranks, caps)
       if t == nil then t = ns.TaughtBy(id) end
       if t and not t.lacks then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
       for item, book in pairs(ns.RankBooks(id)) do
-        local cost, from = lesson(item)
-        if cost then add({ item = item, cost = cost, from = from }, book) end
+        local cost, from, who = lesson(item)
+        if cost then add({ item = item, cost = cost, from = from, who = who }, book) end
       end
     end
   end

@@ -23,8 +23,8 @@ function A.MustCount() return recount == "ask" end
 function A.Counted() return not A.Cancelling() and (not recount or time() - since >= ns.ANSWER) end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
--- A notification: such as a sale.
-ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_CANCELED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
+-- A notification: such as a sale. AuctionReprice does it for a cancel, when needed.
+ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   local missing = recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()

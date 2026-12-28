@@ -102,6 +102,11 @@ function L.Away(first)
       if not (first or ns.at.ah) and possible(l) then
         return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
       end
+    elseif l.from == "vendor" and l.who then
+      local near, cost = ns.Merchant.LessonVendor(l.item, l.who)
+      if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
+        return ns.Core.Go("learn", ("Buy the recipe for %s from %s"):format(name, near.name), near, "It should repay its cost and the trip")
+      end
     elseif l.from == "trainer" then
       local near = ns.NearestVendor(l.who or l.item)
       if near and possible(l) then -- without a known place it would only be in the way
