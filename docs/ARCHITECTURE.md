@@ -104,7 +104,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Posted(id, n)`: that many were posted, so they no longer wait. Those of the plan first, then skipped ones.
 - `ns.Free(id)`: bags minus goods waiting to be posted. `ns.Bank(id)`: count in the bank.
 - `ns.Room(id, making)`: how many more fit in the bags, one slot kept free unless `making`. Unlimited while the item is not loaded.
-- `ns.FitAll(list)`: whether all of `{ id, qty }` fit together. When the mail does not, goods in the bags are posted first.
+- `ns.FitAll(list)`: whether all of `{ id, qty }` fit together. When the mail does not, goods in the bags are posted first. Returned goods always wait for that.
 - `ns.SlotsShort(id, count)`: how many slots the player must free before that many fit.
 - `ns.Most(id)`: the most of one product to have, a third of the bag slots that take it.
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.

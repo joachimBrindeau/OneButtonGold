@@ -41,11 +41,12 @@ local function directions()
     if fit > 0 then return fit end
     noRoom(id, qty)
   end
-  -- The first of these that fits. What does not all fit waits until the goods in the bags are posted.
+  -- The first of these that fits. What does not all fit waits until the goods in the bags are posted. So do returned
+  -- goods, which nothing else needs: one trip for all of them. Not at the Auction House, where all that can be is posted.
   local function fetch(list, go)
     for _, g in ipairs(list) do
       local n = fits(g.id, g.qty)
-      if n then return not ns.FitAll(list) and post(true) or go(g, n) end
+      if n then return (g.back and not ns.at.ah or not ns.FitAll(list)) and post(true) or go(g, n) end
     end
   end
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)

@@ -41,6 +41,17 @@ do
   OneButtonGoldCharDB.mail[1], l.toPost, G.bag[3], G.bag[1], G.slots = nil, 0, 0, 200, 0 eq(text(), "Free 1 bag slot", "no place for the craft") G.slots = 1 has(text(), "Craft ")
 end
 
+do -- returned goods wait in the mail until the bags are posted: one trip for all of them, not one for each few letters
+  S.bought() local char = OneButtonGoldCharDB char.returning = { [6] = 1 }
+  eq(text(), "Go to the Auction House to post", "what is in the bags first, also when the letter fits")
+  char.returning, char.expired = {}, { [6] = 1 } eq(text(), "Go to the Auction House to post", "expired goods too")
+  G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item5", "and there") G.fire("AUCTION_HOUSE_CLOSED")
+  S.line().held = 4 has(text(), "Collect your returned goods", "goods on hold do not wait") S.line().held = nil
+  G.unknownPost = 5 G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + G.ns.ANSWER G.second()
+  has(text(), "Collect your returned goods", "nor what cannot be posted now") G.unknownPost = nil G.fire("AUCTION_HOUSE_CLOSED")
+  S.line().toPost, G.bag[5] = 0, 0 has(text(), "Collect your returned goods", "then the mail")
+end
+
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
 do -- all a vendor has to add fits: bought before the trip to post. What does not fit is named in order
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1000
