@@ -5,16 +5,29 @@ local text, line, said, flip, bought = S.text, S.line, S.said, S.flip, S.bought
 local purchase, inboxUpdate, find, awaited, two = S.purchase, S.inboxUpdate, S.find, S.awaited, S.two
 local C
 
----------------------------------------------------------------- full bags at the mailbox
+---------------------------------------------------------------- refusals and timeouts at the mailbox
 C = purchase()
 G.fire("MAIL_SHOW") has(text(), "Collect ") C.Run()
 for _ = 1, 41 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
-eq(said("bags full"), false, "patient until the 6.3-second timeout")
-G.tick() eq(said("Are your bags full?"), true, "then says so") eq(G.tick(), 0, "and stops checking")
+eq(said("Mail collection stopped"), false, "patient until the 6.3-second timeout")
+G.tick() eq(said("Mail collection stopped: no clear result from the game. Try again."), true, "does not guess at the cause")
+eq(G.tick(), 0, "stops checking")
 C.Run() G.pending = true for _ = 1, 80 do G.tick() end has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
-G.said = {} G.fire("MAIL_FAILED") G.tick() eq(said("Are your bags full?"), true, "at once when the game says it failed")
+G.said = {} G.fire("MAIL_FAILED") G.tick()
+eq(said("Mail collection stopped: no clear result from the game. Try again."), true, "an unnamed refusal has no known cause")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
-C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
+C.Run() G.deliver() eq(G.bag[1], 200, "works when retried") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
+
+C = purchase()
+G.fire("MAIL_SHOW") C.Run() G.slots = 0 -- room can change while a command is waiting
+G.fire("MAIL_FAILED") G.tick()
+eq(said("No bag space for Item1. Make room and try again."), true, "give the action when no bag can take the item")
+awaited(200, "still awaited")
+
+C = purchase()
+G.fire("MAIL_SHOW") C.Run() G.slots = 1 -- collection reserves a slot, but the bags are not full
+G.fire("MAIL_FAILED") G.tick()
+eq(said("Mail collection stopped: no clear result from the game. Try again."), true, "a reserved slot is not a full bag")
 
 C = purchase()
 G.inbox[2] = G.inbox[1]
@@ -52,8 +65,8 @@ do -- one refused return must not keep the remaining mail from being taken
   char.returning[5] = 8
   G.deliver() G.fire("MAIL_INBOX_UPDATE")
   eq(G.looted, nil, "do not retry either mail for the refused item on the next inbox update")
-  eq(said("Could not collect Item5"), true, "name the item that could not be collected")
-  eq(said("Are your bags full?"), false, "the named failure is not an unknown failure")
+  eq(said("The game refused Item5. Skipped for now. Try again after this run."), true, "name the refused item and next step")
+  eq(#G.said, 1, "one message for the refusal")
   eq(char.returning[5], 8, "the refused returns still wait")
   eq(char.posted.Item5.qty, 4, "the refused return does not settle the posted goods")
   eq(OneButtonGoldDB.sales["PvP Horde"].Item7.sold, 2, "the following sale counts once")
@@ -207,7 +220,7 @@ C = bought() -- a new mail arrives while a sale is being collected
 G.inbox = { { kind = "seller", id = 5, n = 60 } }
 G.fire("MAIL_SHOW") C.Run()
 G.inbox, G.looted = { { kind = "letter", id = 4, n = 1 } }, nil G.tick()
-eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "the sale is recorded") eq(said("bags full"), false, "no false alarm")
+eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "the sale is recorded") eq(said("Mail collection stopped"), false, "no false alarm")
 
 ---------------------------------------------------------------- mail collected by hand
 
@@ -347,7 +360,7 @@ for _, kind in ipairs({ "expired", "cancelled", "buyer", "seller" }) do
     G.inbox = { { kind = "seller", id = 7, n = 1 }, unread, { kind = kind, id = 5, n = 4 } }
     G.fire("MAIL_SHOW") C.Run() G.deliver()
     for _ = 1, 21 do G.tick() end
-    eq(said("stopped responding"), false, kind .. ": unread neighbor does not stall collection")
+    eq(said("Mail collection stopped"), false, kind .. ": unread neighbor does not stall collection")
     eq(#G.inbox, 1, "every readable mail was taken")
     G.closeMail() G.login()
     if kind == "buyer" then eq(char.mail[5], other == 5 and 4 or nil, "only the real purchase was deducted")

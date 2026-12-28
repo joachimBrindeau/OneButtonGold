@@ -24,7 +24,10 @@ function A.ForgetPurchase() purchase = nil forget() end
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(id, qty, goods, total)
   local money, room = ns.Core.Spendable()
-  if total > money then return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total)) end
+  if total > money then
+    return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total), nil,
+      ("You have %s. You need %s more."):format(ns.Money(money), ns.Money(total - money)))
+  end
   if room and ns.PurchaseCost(id, qty, total) > room then return ns.Core.CapStep("ah") end
 end
 
@@ -87,7 +90,10 @@ function A.OrderStep(id, qty, total, limit)
   local poor = tooDear(id, qty, goods, total)
   if poor then return poor end
   -- A late answer could be taken for this price.
-  if unanswered() > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
+  if unanswered() > 0 then
+    return ns.Step("ah", "No answer yet. Reopen the Auction House to buy", nil,
+      "A late reply could be mistaken for the next order. If it arrives, you can buy without reopening.")
+  end
   return ns.Step("ah", "Buy " .. goods .. ", " .. ns.Money(total), function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
     A.live, purchase = nil, { id = id, qty = qty, limit = limit * qty, sent = time() }
@@ -129,7 +135,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   if purchase and not purchase.confirmed then
     if total > purchase.limit then
       A.DropQuote()
-      ns.Say("The price just went up, so I cancelled that purchase.")
+      ns.Say("Final price was over your limit. No gold spent. Checking prices again.")
     else
       purchase.total = total
     end

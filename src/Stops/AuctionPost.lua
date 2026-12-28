@@ -175,8 +175,11 @@ local function postStep(known)
 end
 
 function A.PostStep()
-  if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
-    return ns.Step("post", posting.text)
+  if posting then
+    if StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING") then
+      return ns.Step("post", "Review the Auction House warning", nil, "Accept or cancel the post in the popup.")
+    end
+    if time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
   end
   return postStep(true) or postStep()
 end

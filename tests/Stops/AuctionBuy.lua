@@ -27,8 +27,11 @@ C.Run() C.Run() eq(G.started, 1, "asked once") eq(G.confirmed, 0, "not bought wi
 G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) has(text(), "Confirm 200 Item1, 22000c") eq(G.confirmed, 0, "a second click is needed")
 C = materials()
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22001) eq(G.cancelled, 1, "one copper above the limit is cancelled")
+eq(said("Final price was over your limit. No gold spent. Checking prices again."), true, "say why the quote was cancelled")
 C = materials()
-G.gold = 99 has(text(), "Not enough gold for 200 Item1, 20000c") C.Run() eq(G.started, 0, "no purchase without the gold")
+G.gold = 99 has(text(), "Not enough gold for 200 Item1, 20000c")
+eq(C.NextStep().about, "You have 99c. You need 19901c more.")
+C.Run() eq(G.started, 0, "no purchase without the gold")
 G.gold = 19999 has(text(), "Buy 199 Item1, 19900c") eq(line().left, 100, "what the gold allows, and the plan stays") C.Run() eq(G.started, 1, "asked")
 C = materials()
 C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item1") -- leaving forgets it
@@ -48,6 +51,11 @@ C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail)
 C = materials() -- the price never comes
 C.Run() G.clock = G.clock + 9 has(text(), "Getting final price")
 G.clock = G.clock + 1 has(S.checking(), "Checking Item1") eq(G.cancelled, 1, "asked again after 10 seconds")
+G.results(1) has(text(), "Reopen the Auction House to buy")
+local blocked = C.NextStep()
+has(blocked.about, "A late reply could be mistaken for the next order.")
+has(blocked.about, "If it arrives, you can buy without reopening.")
+eq(blocked.run, nil, "no new purchase while a reply is missing")
 
 C = materials() -- a material that is not sold in bulk
 G.items[1] = true arrive(1) text()

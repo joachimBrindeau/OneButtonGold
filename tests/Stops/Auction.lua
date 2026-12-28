@@ -138,7 +138,8 @@ end
 for _, side in ipairs({ "Alliance", false }) do
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
   G.scanner(true) local before = OneButtonGoldCharDB.scanned G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
-  eq(said("neutral Auction House"), true, "says so") C.Scan() eq(G.scans, 0, "not scanned")
+  eq(said("The neutral Auction House has different prices. Use your faction's Auction House for this plan."), true, "where to go instead")
+  C.Scan() eq(G.scans, 0, "not scanned")
   eq(#G.searches, 0, "nothing looked up") C.Run() eq(#G.posted + G.started, 0, "nothing posted or bought")
   eq(OneButtonGoldCharDB.scanned, before, "nor noted")
   eq(OneButtonGoldCharDB.spots.Auctioneer, nil, "its place is not learned")

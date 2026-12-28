@@ -111,6 +111,7 @@ do
     start() answer(3) has(S.checking(), "Checking Item4")
     if response == "missing row" then G.market[4] = { { 60, 5000 }, false } G.results(4) end
     silence(4) has(text(), "No complete prices for Item4", response)
+    has(C.NextStep().about, "Products that need this item wait for its prices.")
     C.Run() eq(G.started, 0, "no quote from an incomplete market") eq(left(), 5, "the product waits, it is not dropped")
     G.clock = G.clock + 3 * G.ns.ANSWER G.second() has(text(), "No complete prices for Item4", "keeps asking")
     G.market[4] = { { 60, 5000 } } G.results(4) answer(1) has(text(), "Buy 10 Item1", "goes on in the same visit")

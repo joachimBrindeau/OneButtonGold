@@ -18,7 +18,10 @@ for _, how in ipairs({ "commodity", "item" }) do -- Blizzard asks to confirm the
   G.items[5], G.asks = how == "item" or nil, true
   arrive(5) C.Run()
   eq(G.cached[how], 1, "handed to Blizzard's " .. how .. " frame") eq(line().toPost, 100, "not posted until it leaves the bags")
-  G.warnPost() G.clock = G.clock + G.ns.ANSWER + 1 G.acceptPost()
+  G.warnPost()
+  eq(text(), "Review the Auction House warning", "the player must act in the native popup")
+  has(C.NextStep().about, "Accept or cancel the post in the popup.")
+  G.clock = G.clock + G.ns.ANSWER + 1 G.acceptPost()
   S.lookUp(5) -- the warning closed, but the server has not changed the bags
   has(text(), "Posting 100 Item5")
   C.Run() eq(#G.posted, 1, "no second post after late acceptance")
@@ -29,7 +32,7 @@ end
 bought() ask() G.warnPost()
 G.clock = G.clock + G.ns.ANSWER + 1
 G.fire("AUCTION_HOUSE_SHOW_ERROR", 24) -- unrelated FavoritesMaxed, not a post refusal
-has(text(), "Posting 100 Item5")
+eq(text(), "Review the Auction House warning", "the warning has no timeout")
 G.ns.Core.Run() eq(#G.posted, 1, "cannot offer a second post over the native confirmation")
 G.acceptPost() G.finishPost()
 eq(line().toPost, 0, "late native confirmation still counts")

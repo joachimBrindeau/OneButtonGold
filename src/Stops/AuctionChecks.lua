@@ -193,7 +193,8 @@ local function silentOne()
 end
 function A.NoPricesStep()
   local id = silentOne()
-  return id and ns.Step("ah", "No complete prices for " .. ns.Name(id) .. " yet", nil, "Still asking. Skip what needs it, or come back later")
+  return id and ns.Step("ah", "No complete prices for " .. ns.Name(id) .. " yet", nil,
+    "Products that need this item wait for its prices. You can skip them or come back later.")
 end
 -- Nothing else to buy: ask for those again, one after the other. Nil meanwhile, as there may be other things to do.
 local function askAgain()

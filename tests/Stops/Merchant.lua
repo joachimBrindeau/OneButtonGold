@@ -79,9 +79,12 @@ G.goods[1].stock = 3 G.fire("MERCHANT_UPDATE") has(text(), "Buy 3 Item5")
 
 flip() -- the vendor is now more than 10% dearer than planned
 G.goods[1].price = 56 G.fire("MERCHANT_UPDATE")
-has(text(), "Nothing to do now") eq(line().left, 0, "a dearer vendor leaves the plan") eq(phase("changes")[1].why, "Now costs 56c", "with the new price") eq(G.gold, 1000000, "nothing spent")
+has(text(), "Nothing to do now") eq(line().left, 0, "a dearer vendor leaves the plan")
+eq(phase("changes")[1].why, "56c each; limit 55c", "show both unit price and limit") eq(G.gold, 1000000, "nothing spent")
 flip() G.goods[1].price = 55 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 5500c")
 line().inputs[1].unit, G.goods[1].price = 10, 11 G.fire("MERCHANT_UPDATE") has(text(), "Buy 100 Item5, 1100c") -- exactly 10%
+flip() line().inputs[1].unit, G.goods[1].price = 49, 54 G.fire("MERCHANT_UPDATE") text()
+eq(phase("changes")[1].why, "54c each; limit 53c", "a fractional limit must not round up to the rejected price")
 
 flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
@@ -131,7 +134,8 @@ C = flip() G.goods = { { id = 9, price = 1, stock = -1 }, { id = 5, price = 50, 
 has(text(), "Buy 100 Item5, 5000c") C.Run() eq(G.bag[5], 100, "the right goods") eq(G.bag[9], nil, "nothing else")
 
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the same 10% limit
-G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") text() eq(phase("changes")[1].why, "Now costs 56c", "too dear") eq(phase("vendor"), nil, "not asked for again")
+G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") text()
+eq(phase("changes")[1].why, "56c each; limit 55c", "too dear") eq(phase("vendor"), nil, "not asked for again")
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0
 G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true G.fire("MERCHANT_SHOW") has(text(), "Buy 100 Item2", "the first round waits for a click")
 G.fire("MERCHANT_CLOSED") S.agreed() G.fire("MERCHANT_SHOW") has(text(), "Buying 0 of 20 Item2")

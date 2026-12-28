@@ -158,7 +158,8 @@ local function resaleLimit(line) return line.inputs[1].unit * ns.Planner.SLIPPAG
 -- Why no vendor sells it to us for this much, as last seen. Nil when one may.
 local function obstacle(id, limit)
   local seen = ns.db.vendor[id]
-  return ns.Sources.VendorBlocked(id) or seen and seen.price > limit and "Now costs " .. ns.Money(seen.price) or nil
+  return ns.Sources.VendorBlocked(id) or seen and seen.price > limit
+    and ("%s each; limit %s"):format(ns.Money(seen.price), ns.Money(math.floor(limit))) or nil
 end
 
 local function arriving() return fresh(buying) end
