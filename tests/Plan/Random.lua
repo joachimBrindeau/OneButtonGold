@@ -630,6 +630,7 @@ local function broken()
   if text:find("at a mailbox", 1, true) then
     if #ns.ToCollect() == 0 and not ns.Mail.News() or #G.inbox == 0 then return "nothing to collect" end
     if inBags and not ns.FitAll(ns.ToCollect()) then return "to the mailbox with full bags" end
+    if inBags and not ns.at.ah and text:find("returned goods", 1, true) then return "to the mailbox before posting" end
   end
   if text:find("from your bank", 1, true) and #ns.ToWithdraw() == 0 then return "nothing in the bank" end
   if text == "Go to the Auction House to post" and not ready then return "nothing to post" end

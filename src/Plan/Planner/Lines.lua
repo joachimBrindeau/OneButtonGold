@@ -54,7 +54,7 @@ function P.Paid(l, unit) l.unitCost = math.max(l.unitCost, unit) end
 -- Bought to resell. A new plan may craft them instead: then its runs stay.
 function P.Bought(l, qty, unit)
   if l.kind == "vendor" then l.left = math.max(0, l.left - qty) end
-  l.toPost = l.toPost + qty
+  l.toPost, l.spare = l.toPost + qty, nil
   P.Paid(l, unit)
 end
 
@@ -64,7 +64,7 @@ function P.Made(l, unit)
   if l.part then
     l.runs = l.runs - 1
     l.left = math.min(l.left, l.runs) -- the next craft can come before the bags are counted again
-  else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+  else l.left, l.toPost, l.spare = l.left - 1, l.toPost + l.yield, nil end
   return (l.part and l.runs or l.left) == 0
 end
 
@@ -72,7 +72,7 @@ function P.Posted(l, qty) l.toPost = math.max(0, l.toPost - qty) end
 -- Goods came back. unknown: how many of them the plan did not count on. They replace goods still to buy, but no crafts:
 -- their materials may be paid.
 function P.Returned(l, qty, unknown)
-  l.toPost, l.held = l.toPost + qty, nil
+  l.toPost, l.held, l.spare = l.toPost + qty, nil, nil
   if l.kind == "vendor" and unknown > 0 then P.Cut(l, math.max(0, l.left - unknown)) end
 end
 function P.Hold(l, loss) l.held = loss end
@@ -81,6 +81,8 @@ function P.Recheck(l, owned) l.toPost, l.held = math.min(l.toPost, owned), nil e
 
 -- Only its goods stay, as no part of what the next plan costs and gains.
 function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share = 0, toPost, 0, 0, 0 end
+-- Left over by this plan, only to post. The next plan looks at them again, unless other goods join them.
+function P.Spare(l) l.spare = true end
 -- late: it waited for prices when the first purchase was made, so nothing is paid for it yet.
 function P.Late(l, late) l.late = late end
 -- Another line has the same goods: this one takes them over.

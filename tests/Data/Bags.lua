@@ -18,11 +18,11 @@ end
 do
   S.bought() G.stack, G.slots, G.bag[5], S.line().toPost = 20, 0, 95, 95 OneButtonGoldCharDB.returning = { [5] = 60 }
   eq(text(), "Go to the Auction House to post", "room for 5 of 60: posting makes room first")
-  G.slots = 4 has(text(), "Collect your returned goods", "room for all of them")
+  G.slots = 4 eq(text(), "Go to the Auction House to post", "also with room for all of them")
   G.slots, S.line().toPost = 0, 0 has(text(), "Collect your returned goods", "nothing to post: a mail may still fit")
   S.bought() G.stack, G.slots = 20, 2 OneButtonGoldCharDB.returning = { [6] = 20, [7] = 20 }
   eq(text(), "Go to the Auction House to post", "each of them fits, but not both")
-  G.slots = 3 has(text(), "Collect your returned goods", "both fit")
+  G.slots = 3 eq(text(), "Go to the Auction House to post", "nor when both fit")
   S.two() G.fire("MERCHANT_CLOSED") G.stack, G.slots, G.bag[5], G.bank[1], G.bank[2] = 20, 2, 20, 20, 20
   S.find(5).left, S.find(5).toPost, S.find(3).left = 0, 20, 10
   eq(text(), "Go to the Auction House to post", "the same for the bank") G.slots = 3 has(text(), "from your bank", "both materials fit")

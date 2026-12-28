@@ -136,6 +136,7 @@ function ns.Returning(id) return (ns.char.returning[id] or 0) + (ns.char.expired
 function ns.ToCollect()
   local out = toFetch(ns.Free, mailed)
   if ns.at.mail then return out end
+  for _, i in ipairs(ns.LeftOver()) do if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, mailed(i.id)) } end end
   for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
   for id, qty in pairs(ns.char.expired) do
     if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
@@ -185,24 +186,37 @@ function ns.AtWork()
   return total
 end
 
--- What to do with something we paid for and the plan does not use. tools: the names of what our recipes need.
-local WAITS = "Keep it for a better price"
-local function advice(id, why, tools)
-  if tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
-  if why == ns.Planner.WAITS then return WAITS end -- its craft
-  if ns.Bags(id) + ns.Bank(id) == 0 then return "Collect it at a mailbox" end
-  local vendor = select(11, C_Item.GetItemInfo(id)) or 0
-  local sale = ns.AtHand(id) > 0 and ns.Sources.Bound(id) == false and ns.Sources.Price(id)
-  local net = sale and ns.Planner.Net(sale.now) or 0
-  if net > vendor then
-    local gain = net - ns.char.paid[id]
-    return gain > 0 and "Auction it, " .. ns.Signed(gain, ns.Rounded) .. " each" or WAITS
+-- What our recipes need and make: { tools = { [name] = true }, goods = { [id] = true } }.
+local function crafting()
+  local tools, goods = {}, {}
+  for _, r in pairs(ns.char.recipes) do
+    goods[r.output] = true
+    for _, i in ipairs(r.inputs) do goods[i[1]] = true end
+    for _, name in ipairs(r.tools or {}) do tools[name] = true end
   end
-  if vendor > 0 and (sale or ns.AtHand(id) == 0) then return "Sell it to a vendor" end
-  return ns.AtHand(id) == 0 and "Soulbound, use it or drop it" or "Keep it, no price known now"
+  return { tools = tools, goods = goods }
+end
+-- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
+-- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
+local WAITS = "Keep it for a better price"
+local function advice(id, why, known)
+  if known.tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
+  local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never["v" .. id] or nil
+  if ns.Bags(id) + ns.Bank(id) == 0 then return "Collect it at a mailbox", ours and "collect" end
+  local vendor = select(11, C_Item.GetItemInfo(id)) or 0
+  if ns.AtHand(id) == 0 then return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it" end
+  local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
+  if not sale then return "Keep it, no price known now" end
+  local net = ns.Planner.Net(sale.now)
+  local gain = net - ns.char.paid[id]
+  if net > vendor and gain > 0 then return "Auction it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
+  -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
+  if why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
+  return "Sell it to a vendor", ours and "vendor"
 end
 
--- Paid materials that these lines do not use, by default those of the plan, why, and what to do with them. Goods to post are not materials.
+-- Paid materials that these lines do not use, by default those of the plan: { id, qty, why, advice, act } each.
+-- Goods to post are not materials. act: the step that deals with it, nil when it stays.
 function ns.LeftOver(lines)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
@@ -210,9 +224,8 @@ function ns.LeftOver(lines)
     local qty = ns.Owned(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
     if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
   end
-  local tools = {}
-  for _, r in pairs(out[1] and ns.char.recipes or {}) do for _, name in ipairs(r.tools or {}) do tools[name] = true end end
-  for _, i in ipairs(out) do i.advice = advice(i.id, i.why, tools) end
+  local known = out[1] and crafting()
+  for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known) end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
 end

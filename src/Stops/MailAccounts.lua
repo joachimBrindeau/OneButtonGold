@@ -168,11 +168,13 @@ function M.Returned(m, count)
   end
   if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
-  local seen = ns.Sources.Price(m.id)
-  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
-  l = ns.Planner.NewLine({ key = "v" .. m.id, kind = "vendor", output = m.id, yield = 1 }, {}, unit,
-    { price = usual, usual = usual, days = seen and seen.days })
-  ns.Planner.Retire(l, n)
   ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
-  table.insert(ns.char.plan.lines, l)
+  table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit))
+end
+
+-- Paid goods went to a vendor, who pays this much for one.
+function M.Vendored(id, qty, unit)
+  local profit = (unit - ns.char.paid[id]) * qty
+  tally(id, qty, 0, profit)
+  ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
 end

@@ -2,7 +2,7 @@
 local G = ...
 local eq = G.eq
 
--- Item1, paid 100 each. w: price in the scan, sells (what a vendor pays), and where it is.
+-- Item1, paid 100 each. w: price in the scan, usual (when it differs), sells (what a vendor pays), and where it is.
 local function advice(w)
   G.start() G.learn()
   local char = OneButtonGoldCharDB
@@ -10,19 +10,57 @@ local function advice(w)
   G.bound[1], char.mail[1] = w.bound, w.mail
   if w.unused then char.plan = G.ns.Planner.NewPlan() char.plan.unused = { [1] = w.unused } end
   if w.tool then char.recipes[77].tools = { "Item1" } end
-  G.ns.Sources.Price = function() return w.price and { now = w.price } or nil end
+  G.ns.Sources.Price = function() return w.price and { now = w.price, median = w.usual or w.price } or nil end
   local left = G.ns.LeftOver()
   eq(#left, 1, "left over") eq(left[1].id, 1, "this one")
-  return left[1].advice
+  return left[1].advice, left[1].act
 end
 
 eq(advice({ price = 1000, sells = 20 }), "Auction it, +850c each", "after the cut and what it cost")
 eq(advice({ price = 100, sells = 20 }), "Keep it for a better price", "the cut makes it a loss")
 eq(advice({ price = 20, sells = 25 }), "Sell it to a vendor", "who pays more")
 eq(advice({ sells = 25 }), "Keep it, no price known now", "not sold for little when it may bring more")
-eq(advice({ price = 1000, sells = 25, bound = true }), "Sell it to a vendor", "soulbound")
+eq(advice({ price = 1000, sells = 25, bound = true }), "Soulbound, use it or sell it to a vendor", "the player may wear it")
 eq(advice({ price = 1000, bound = true }), "Soulbound, use it or drop it", "and worth nothing")
 eq(advice({ price = 1000, tool = true }), "Keep it, a tool to craft with", "needed again")
-eq(advice({ price = 1000, unused = "Waits for a better price" }), "Keep it for a better price", "its craft waits")
+eq(advice({ price = 20, sells = 25, unused = "Waits for a better price" }), "Keep it for a better price", "its craft waits") eq(advice({ price = 1000, unused = "Waits for a better price" }), "Auction it, +850c each", "a gain now is better than waiting")
 eq(advice({ price = 1000, unused = "Selling it brings more" }), "Auction it, +850c each", "more than its craft")
 eq(advice({ price = 1000, bags = 0, mail = 5 }), "Collect it at a mailbox", "still in the mail")
+
+-- Which step deals with it.
+local function act(w) return (select(2, advice(w))) end
+eq(act({ price = 1000 }), "post", "sells for more than it cost") eq(act({ price = 20, sells = 25 }), "vendor", "he pays more") eq(act({ price = 1000, bags = 0, mail = 5 }), "collect", "first")
+eq(act({ price = 20, usual = 500, sells = 25 }), nil, "only cheap today: no vendor") eq(act({ price = 100, sells = 20 }), nil, "never at a loss") eq(act({ price = 1000, tool = true }), nil, "a tool stays") eq(act({ price = 20, sells = 25, bound = true }), nil, "nor what is worn")
+
+-- The button does it. Item5 is no material: we only know it from a vendor.
+local function setup(price, sells)
+  G.start() G.learn()
+  local char, db = OneButtonGoldCharDB, OneButtonGoldDB
+  char.paid[5], G.bag[5], G.sells, G.scan["5"] = 100, 10, sells, price
+  db.vendor[5] = { price = 100, stock = 0, who = "Vendor" } -- sold out, so no plan buys more
+  G.market[5] = { { price, 50 } }
+  return G.ns.Core, char, db
+end
+local function line() for _, l in ipairs(G.ns.Lines()) do if l.output == 5 then return l end end end
+local function left() for _, i in ipairs(G.ns.LeftOver()) do if i.id == 5 then return i end end end
+
+local C = setup(1000, 25)
+C.MakePlan() eq(line().toPost, 10, "a new plan posts them") eq(line().unitCost, 100, "with their cost as the floor") eq(left(), nil, "no longer left over")
+eq(G.ns.Free(5), 0, "no materials of this plan") eq(G.ns.Spare(5), 10, "but of the next") C.MakePlan() eq(line().toPost, 10, "not twice")
+G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() G.ns.Core.NextStep() G.results(5) G.has(C.NextStep().text, "Post 10 Item5") C.Run() eq(G.posted[1] ~= nil, true, "one click")
+local db C, _, db = setup(1000, 25) db.never.v5 = true C.MakePlan() eq(line(), nil, "never suggested") eq(left().act, nil, "stays")
+C, _, db = setup(1000, 25) db.vendor[5] = nil C.MakePlan() eq(line(), nil, "maybe bought by the player for himself")
+C = setup(1000, 25) C.MakePlan() C.Reset() eq(line().toPost, 10, "goods to post stay after a reset")
+C = setup(1000, 25) C.MakePlan() C.Skip(line()) eq(line(), nil, "skipped this time") C.MakePlan() eq(line().toPost, 10, "back with the next plan")
+
+local char C, char = setup(20, 25) C.MakePlan() eq(line(), nil, "not posted for less than a vendor pays")
+G.goods = {} G.fire("MERCHANT_SHOW") eq(#G.vendored, 0, "never by itself")
+G.has(C.NextStep().text, "Sell 10 Item5 to this vendor, 250c") local gold, before = G.gold, char.earned or 0
+local step = C.NextStep() C.Run() eq(#G.vendored, 1, "one click") eq(G.gold - gold, 250, "paid") eq(char.earned - before, -750, "an honest loss") eq(left(), nil, "gone")
+G.fire("MERCHANT_CLOSED") G.bag[5] = 10 step.run() eq(#G.vendored, 1, "never used away from a vendor")
+
+-- A recipe that starts to pay uses what was going to be posted.
+G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C = G.ns.Core
+G.bag[1], G.bag[2], OneButtonGoldCharDB.paid[1], G.scan["1"], G.scan["3"] = 20, 10, 10, 100, 1
+C.MakePlan() eq(G.ns.Line(1) and G.ns.Line(1).toPost, 20, "its craft does not pay: posted")
+G.scan["3"] = 1000 C.MakePlan() eq(G.ns.Line(1), nil, "used again") eq(G.ns.Line(3).left >= 10, true, "for the craft") eq(G.ns.Free(1), 20, "as materials")
