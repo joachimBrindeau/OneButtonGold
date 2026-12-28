@@ -42,6 +42,7 @@ function ns.UI.RowTooltip(row)
   local l = item.line
   if l then
     addValue("Costs you", ns.Money(l.unitCost))
+    if l.loss then addValue("You accept to lose", ns.Money(l.loss)) end
     addValue("Planned at", ns.Money(l.price))
     addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))

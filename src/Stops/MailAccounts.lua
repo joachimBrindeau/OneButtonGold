@@ -57,12 +57,13 @@ function M.UnitCost(name)
   return p and math.max(p.most or 0, p.cost / p.qty)
 end
 
--- gain: what the plan expects of each one sold.
-function M.Posted(id, qty, unitCost, gain)
+-- gain: what the plan expects of each one sold. loss: what each may lose, the least of all that are unsold.
+function M.Posted(id, qty, unitCost, gain, loss)
   local name = ns.Name(id)
   local most = math.max(M.UnitCost(name) or 0, unitCost)
-  local p = ns.char.posted[name] or { qty = 0, cost = 0 }
-  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain }
+  local p = ns.char.posted[name] or { qty = 0, cost = 0, loss = loss }
+  ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain,
+    loss = p.loss and loss and math.min(p.loss, loss) }
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
@@ -73,7 +74,7 @@ local function settle(name, qty)
   if not p then return 0, 0 end
   local n = math.min(qty, p.qty)
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain } or nil
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss } or nil
   if p.id then ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id))) end
   return n, cost, p.id
 end
@@ -151,7 +152,7 @@ function M.Returned(m, count)
   local before = known()
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(M.BACK[m.kind], m.id, -count) -- in the bags now
-  local unit = M.UnitCost(m.item)
+  local unit, loss = M.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
   local n = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
   if n > 0 then
@@ -163,13 +164,13 @@ function M.Returned(m, count)
   if unit then ns.Pay(m.id, unit) end
   local l = ns.Line(m.id)
   if l then
-    if unit then ns.Planner.Paid(l, unit) end
+    if unit then ns.Planner.Inherit(l, { toPost = 0, unitCost = unit, loss = loss }) end -- they may allow less of a loss
     return ns.Planner.Returned(l, count, count - (before - known()))
   end
   if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
   ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
-  table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit))
+  table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit, loss))
 end
 
 -- Paid goods went to a vendor, who pays this much for one.

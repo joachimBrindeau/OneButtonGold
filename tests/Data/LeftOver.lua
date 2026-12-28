@@ -59,6 +59,12 @@ G.has(C.NextStep().text, "Sell 10 Item5 to this vendor, 250c") local gold, befor
 local step = C.NextStep() C.Run() eq(#G.vendored, 1, "one click") eq(G.gold - gold, 250, "paid") eq(char.earned - before, -750, "an honest loss") eq(left(), nil, "gone")
 G.fire("MERCHANT_CLOSED") G.bag[5] = 10 step.run() eq(#G.vendored, 1, "never used away from a vendor")
 
+-- Two of three are soulbound: those are left over, and the one that can be sold waits to be posted.
+C, char = setup(20, 25) G.bag[5], G.bound[5], G.goods = 3, 2, {}
+char.plan = G.ns.Planner.NewPlan({ G.ns.GoodsLine(5, 1, 100) })
+G.fire("MERCHANT_SHOW") eq(left().qty, 2, "the soulbound ones") eq(C.NextStep().text:find("^Sell "), nil, "goods to post are not sold to a vendor")
+G.bag[5] = 4 line().toPost = 0 G.has(C.NextStep().text, "Sell 2 Item5 to this vendor") -- nothing waits any more
+
 -- A recipe that starts to pay uses what was going to be posted.
 G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C = G.ns.Core
 G.bag[1], G.bag[2], OneButtonGoldCharDB.paid[1], G.scan["1"], G.scan["3"] = 20, 10, 10, 100, 1

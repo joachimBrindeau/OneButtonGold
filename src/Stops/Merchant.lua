@@ -133,7 +133,7 @@ local function sellStep()
     if i.act == "vendor" and loc then
       local bag, slot = loc:GetBagAndSlot()
       local n, unit = C_Container.GetContainerItemInfo(bag, slot).stackCount, select(11, C_Item.GetItemInfo(i.id))
-      if n <= i.qty then
+      if n <= math.min(i.qty, ns.Loose(i.id)) then
         return ns.Step("left", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
           ns.Watch(i.id, function(change)

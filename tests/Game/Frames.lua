@@ -61,9 +61,11 @@ function G.releaseRow(list, row)
 end
 
 -- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
-function G.invest(copper, enter)
+-- loss: the same for what a skill point may lose.
+function G.invest(copper, enter, loss)
   local d = assert(G.popup, "no popup")
   if copper then d.MoneyInputFrame.copper = copper end
+  if loss then OneButtonGoldLoss.copper = loss end
   if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
   elseif not d.info.OnAccept(d) then d:Hide() end
 end

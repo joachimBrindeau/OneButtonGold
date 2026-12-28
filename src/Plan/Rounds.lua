@@ -28,12 +28,11 @@ function C.Poor(plan)
 end
 
 -- How the player likes to make gold. craft: what a second of crafting counts for. The first is the default.
--- point: the seconds of work that a skill point is worth. Only crafts that pay are planned, in every mode.
--- A mode only changes which products are chosen: price limits stay the same.
+-- point: the seconds of work that a skill point is worth. Only there may a craft lose gold: char.loss for a point, at most.
 C.MODES = {
   { key = "balanced", label = "Balanced: the most gold per hour", craft = 1 },
   { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
-  { key = "leveler", label = "Leveler: profession skill, from crafts that pay", craft = 1, point = 60 },
+  { key = "leveler", label = "Leveler: profession skill, at little or no loss", craft = 1, point = 60 },
 }
 function C.Mode()
   for _, m in ipairs(C.MODES) do if m.key == ns.char.mode then return m end end

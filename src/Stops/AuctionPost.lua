@@ -11,7 +11,7 @@ local function findInBags(id) return (select(2, ns.Postable(id))) end
 
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
-local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, answer }
+local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, loss, answer }
 local refused = 0 -- how many of those the game refused. It does not say which
 local function late(p) return time() - p.sent >= ns.ANSWER end
 -- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
@@ -43,7 +43,7 @@ local function left(p, n)
   ns.Count("listed", p.id, n)
   -- By item, not by line: a new plan may have replaced the line meanwhile.
   ns.Posted(p.id, n)
-  ns.Mail.Posted(p.id, n, p.cost, p.gain)
+  ns.Mail.Posted(p.id, n, p.cost, p.gain, p.loss)
   ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
 end
 -- Goods left the bags: those of the post with just as many, else of the oldest first.
@@ -64,7 +64,7 @@ local function await(line, loc, qty, unit)
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
   posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty,
-    unit = unit, cost = cost, gain = gain, answer = answer }
+    unit = unit, cost = cost, gain = gain, loss = line.loss, answer = answer }
   awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
     forget(function(p) return not ns.at.ah and late(p) end)

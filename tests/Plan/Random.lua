@@ -1,7 +1,7 @@
 -- Plays whole rounds at random, and compares what we count with what the market really has.
 -- A failure names its run and what was done.
 local G, S = ...
-local RUNS, STEPS = 150, 100
+local RUNS, STEPS = tonumber(os.getenv("ONEBUTTONGOLD_RUNS")) or 150, 100 -- more runs find what is rare
 
 local state -- our own random numbers, so that a run is the same on every machine
 local function random(n) state = (state * 16807) % 2147483647 return state % n + 1 end

@@ -18,7 +18,7 @@ local function plan(w)
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
   local env = { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, most = function() return 200 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = function() return 0, 0 end }
-  if w.points then return P.Level(opps, env, w.budget or 1000000, w.points, w.worth or 60) end
+  if w.points then return P.Level(opps, env, w.budget or 1000000, w.points, w.worth or 60, w.loss or 0) end
   return P.Plan(opps, env, w.budget or 1000000)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
@@ -46,7 +46,7 @@ local function follow(w, p, what)
   assert(spent <= (w.budget or 1000000) + 0.01, what .. ": over budget")
   for _, l in ipairs(p.lines) do
     eq(l.toPost, 0, what .. ": nothing to post yet") if l.part then eq(l.price, nil, what .. ": a part has no price") end
-    if not l.part then income = income + P.Net(l.price) * l.yield * l.left end
+    if not l.part then income = income + (P.Net(l.price) + (l.loss or 0)) * l.yield * l.left end
   end
   -- Each product alone must profit too, with every material at its limit. A part costs what its own materials do.
   local function worst(l)
@@ -59,7 +59,7 @@ local function follow(w, p, what)
     return cost / l.yield
   end
   for _, l in ipairs(p.lines) do
-    if not l.part and not next(free) then assert(P.Net(l.price) > worst(l), what .. ": a product that loses money at the limits") end
+    if not l.part and not next(free) then assert(P.Net(l.price) + (l.loss or 0) > worst(l) - 0.001, what .. ": a product that loses money at the limits") end
   end
   local todo, crafted = {}, true
   for i, l in ipairs(p.lines) do todo[i] = l.left end

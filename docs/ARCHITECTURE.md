@@ -113,7 +113,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
 - `ns.Postable(id)`: how many in the bags can be posted, not what is bound, and where the first of them lies.
-- `ns.AtHand(id)`: those and the bank, so what can be posted without waiting for mail.
+- `ns.AtHand(id)`: those and the bank, so what can be posted without waiting for mail. `ns.Loose(id)`: those that do not wait to be posted, so what may be sold to a vendor.
 - `ns.Count(where, id, change)`: changes how many goods are in `mail` (purchases), `listed`, `returning` (cancelled), or `expired`. `ns.CountAtMost(where, id, most)` only lowers it. `ns.Returning(id)` adds both kinds of returning stock.
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. Crafted goods cost what was paid for their materials. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor. The planner counts it too (`env.paid`), or the
@@ -144,7 +144,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Learn(name)` keeps where each stop is, in `ns.char.spots`, whenever its window opens. So places are known without Questie.
 - `Add(todo, kind, id)`: fills `{ [what] = seconds }`, so that a shared material counts once. `Trip(id)`: the vendor of an item, and the way there from the Auction House and back.
 - `Planner.Plan` adds the batch that gains the most, time paid, until nothing pays. It does so again with a second priced at what that plan earns with it (`plan.wage`), until gold per hour no longer rises. `TRIPS` stands for the trips every plan needs, or the best plan would be one tiny quick craft. `Planner.Learn` pays for time at the same rate.
-- `Planner.Level` first makes that plan. Its gold per second prices the time and the skill points of a second one, which is kept when it gives points (`plan.points`, by profession). A batch must still profit without them, and `plan.wage` is real gold.
+- `Planner.Level` first makes that plan. Its gold per second prices the time and the skill points of a second one, which is kept when it gives points (`plan.points`, by profession). A batch must still profit without them, except for `ns.char.loss`, the most the player accepts to lose for a point. That counts with materials at their highest price, and only for points of the product, not of its parts. `line.loss` is that loss for one of the goods: the live check, `Planner.Floor` and goods that come back (`ns.char.posted`) keep to it. An undercut auction is still only cancelled when posting it again pays its full cost. `plan.wage` is real gold, never below zero.
 - `plan.time` is the first full answer of `Left()` for a plan. Current plan in the log divides the expected profit by it: gold per hour.
 - The planner gets the same times through `env.errand`, and charges each product only what it adds to the plan. Trips to the Auction House and the mailbox are part of every plan, so there only vendors count.
 
@@ -213,7 +213,7 @@ A material that is cheaper to make than to buy gets its own plan line with `part
 posted, and its craft item has no `line`. `Planner.Parts(lines, have)` recounts how many are still needed.
 `Planner.Shrink(lines, id, available, have)` cuts the crafts that a shortage leaves without materials, including those that use a short part.
 `available` is the total already owned and still available to buy for `id`; `have` counts owned or incoming stock for other materials.
-A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher.
+A product is planned only if it also pays with its Auction House materials at their usual price, when that is higher. A craft that may lose gold for its skill is measured at today's price instead.
 The selling price is the lower of today's price and the low days. After `PROVEN` own sales with a known price, their average
 replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's
 sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The first batch
@@ -227,7 +227,7 @@ A click on the main button then also runs the craft step: the profession is open
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: mail, merchant, auction, craft, directions, new mail (`ns.Mail.News()`), "Make a plan".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left. Vendors come before posting while a full stack, or all we need of an item, still fits: fill the bags, then go to the Auction House once.
 While a crafting profession was never opened, `NextStep()` only opens those, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. With prices over a day old and nothing else to do, it leads to the Auction House, as `Outdated()` tells. There, asking for a plan scans first when prices are old, and the plan follows by itself. `Setup()` then gives the list of both, which `SetupRows.lua` shows instead of the plan.
-`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. `point` is how many seconds of work a skill point is worth in a mode. Choosing such a mode asks to open each profession again, for today's colors, and `Read()` plans after the last one, unless the plan was reset meanwhile or prices are too old. A plan that gives points is never set aside. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
+`Progress()` counts the products of the plan that are done, and all of them. `AskPlan()` opens the popup for the mode, the accepted loss and the limit, where empty means none. `C.MODES` in `Rounds.lua` says what a second of crafting counts for. A mode (`ns.char.mode`) only changes which products are chosen, never a price limit, and changing it starts the usual gold per hour again. `point` is how many seconds of work a skill point is worth in a mode. Choosing such a mode asks to open each profession again, for today's colors, and `Read()` plans after the last one, unless the plan was reset meanwhile or prices are too old. A plan that gives points is never set aside. It also has "Reset the plan" while there is one, even with old prices. That calls `AskReset()`, which asks before it drops a plan while the player has paid materials. `line.held` is what one of the goods on hold would lose.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.
@@ -241,7 +241,7 @@ While a crafting profession was never opened, `NextStep()` only opens those, and
 - Smart means one general rule that replaces several cases, and a good default instead of a setting.
 - Least code: extend or delete before adding. There is no limit of lines, but `luacheck` limits their length.
   Never save code by cutting safety, tests or clarity.
-- Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor.
+- Real gold is at stake. Never weaken a price limit, the two-click purchase, or the "never below cost" floor. Its one exception is the loss for a skill point that the player sets.
   The second click cannot go: tried in the real game, it ignores a payment without a click of its own and reports nothing (#13).
 - Every bug fix comes with a test that fails without it.
 - An improvement changes a decision, can be tested, and adds no setting. Replay a new pricing rule on recorded scans first,
