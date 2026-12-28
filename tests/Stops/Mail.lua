@@ -8,10 +8,10 @@ local C
 ---------------------------------------------------------------- full bags at the mailbox
 C = purchase()
 G.fire("MAIL_SHOW") has(text(), "Collect ") C.Run()
-for _ = 1, 20 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
-eq(said("bags full"), false, "patient for 20 checks")
+for _ = 1, 41 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
+eq(said("bags full"), false, "patient until the 6.3-second timeout")
 G.tick() eq(said("Are your bags full?"), true, "then says so") eq(G.tick(), 0, "and stops checking")
-C.Run() G.pending = true for _ = 1, 40 do G.tick() end has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
+C.Run() G.pending = true for _ = 1, 80 do G.tick() end has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
 G.said = {} G.fire("MAIL_FAILED") G.tick() eq(said("Are your bags full?"), true, "at once when the game says it failed")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
 C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
@@ -22,6 +22,19 @@ G.fire("MAIL_SHOW") C.Run()
 table.remove(G.inbox, G.looted) G.looted, G.pending = nil, true
 G.tick() eq(G.looted, nil, "the next loot waits for the server even after the first mail is gone")
 G.pending = nil G.tick() eq(G.looted, 1, "the next loot can start now")
+
+do -- two ready sales, without waiting the old 300 ms between them
+  C = bought()
+  G.inbox = { { kind = "seller", id = 5, n = 2 }, { kind = "seller", id = 5, n = 2 } }
+  G.fire("MAIL_SHOW") C.Run()
+  local check = G.tickers[#G.tickers]
+  eq(check.every, 0.15, "use the native Open All Mail cadence")
+  table.remove(G.inbox, G.looted) G.looted = nil
+  check.f(check)
+  eq(G.looted, 1, "a ready command can start at the first 150 ms check")
+  G.deliver() G.fire("MAIL_INBOX_UPDATE")
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 4, "both identical sales count exactly once")
+end
 
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
@@ -197,7 +210,7 @@ C = bought() -- unread details can remain unavailable after the server command e
 G.inbox = { { kind = "cancelled", id = 5, n = 4 } }
 G.fire("MAIL_SHOW") C.Run() G.inbox[1].loading = true G.looted = nil
 G.fire("MAIL_INBOX_UPDATE")
-for _ = 1, 21 do G.tick() end
+for _ = 1, 42 do G.tick() end
 eq(G.tick(), 0, "unread mail does not keep a finished command waiting")
 eq(line().toPost, 100, "timing out does not count the goods")
 G.inbox[1].loading = nil G.fire("MAIL_INBOX_UPDATE") G.deliver()

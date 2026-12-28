@@ -6,6 +6,7 @@ ns.Mail = M
 local collecting -- while we empty the inbox: { done, total, mail }, in mails. mail: the one we are taking
 local unsettled -- the mail we were taking when the mailbox was opened again: its inbox tells whether it left
 local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
+local PACE, WAIT = 0.15, 6.3 -- Open All Mail uses the same pace, and waits for the current command to finish.
 
 local function fits(m) return not M.HasGoods(m) or m.count <= ns.Room(m.id) end
 local function tooBig(m) return not fits(m) end
@@ -49,13 +50,14 @@ function M.Collect()
   collecting = { done = done, total = done + n, mail = mail }
   local mine = collecting
   AutoLootMailItem(i)
-  C_Timer.NewTicker(0.3, function(t)
+  C_Timer.NewTicker(PACE, function(t)
     if collecting ~= mine then return t:Cancel() end -- the mailbox was opened again: its inbox may not have loaded yet
     local pending = C_Mail.IsCommandPending()
+    if ns.at.mail and not collecting.failed and pending then return end
     if not pending then tries = tries + 1 end
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
-    if ns.at.mail and not collecting.failed and (pending or not taken and tries <= 20) then return end
+    if ns.at.mail and not collecting.failed and not taken and tries < WAIT / PACE then return end
     t:Cancel()
     if taken then
       if not ns.at.mail then M.Track(mail) end
