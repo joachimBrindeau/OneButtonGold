@@ -240,7 +240,10 @@ local function craftByHand()
   local n = G.ns.Craft.Craftable(l) -- opening it can change the plan
   if n == 0 then return end
   handCrafts = handCrafts + 1
+  local worked = G.ns.AtWork()
   C_TradeSkillUI.CraftRecipe(l.recipe, random(n))
+  local lost = worked - G.ns.AtWork() -- it can rise: the highest price counts for all we have
+  if lost > 1 then error("crafting Item" .. l.output .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
