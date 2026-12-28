@@ -17,6 +17,7 @@ return function()
   ERR_PURCHASE_LEVEL_TOO_LOW = "You must reach level %d to purchase that item."
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
+    n = n or g.stack or 1 -- one pack
     if g.refused then return G.fire("UI_ERROR_MESSAGE", 1, g.refused) end
     G.gold = G.gold - n * g.price
     if g.stock > 0 then g.stock = g.stock - n end

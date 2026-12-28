@@ -28,6 +28,7 @@ return function()
     G.add(loc.id, -qty)
   end
   hooksecurefunc = function(t, name, hook)
+    if type(t) == "string" then t, name, hook = _G, t, name end -- a global function
     local original = t[name]
     t[name] = function(...) local result = original(...) hook(...) return result end
   end

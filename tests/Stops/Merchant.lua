@@ -153,6 +153,17 @@ do
   C = flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(G.gold, 999000, "another plan needs another click") has(text(), "Buy 80 Item5")
 end
 
+do -- goods of the plan bought by hand in Blizzard's window: counted, not bought again
+  flip() G.slow = true BuyMerchantItem(1, 20) BuyMerchantItem(1, 20) has(text(), "Buying 0 of 40 Item5", "two clicks")
+  G.add(5, 20) G.add(5, 20) eq(line().left, 60, "the rest is still to buy") eq(line().toPost, 40, "to post")
+  eq(OneButtonGoldCharDB.paid[5], 50, "at what they cost") eq(G.gold, 998000, "no more stacks by themselves")
+  flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying 0 of 5 Item5", "one pack")
+  flip() G.slow = true BuyMerchantItem(1, 150) G.add(5, 150) eq(line().toPost, 100, "more than planned is the player's own")
+  materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = -1 }, { id = 9, price = 10, stock = -1 } }
+  G.slow = true G.ns.at.merchant = true BuyMerchantItem(2, 5) G.add(9, 5) eq(OneButtonGoldCharDB.paid[9], nil, "not in the plan")
+  BuyMerchantItem(1, 20) G.add(2, 20) eq(OneButtonGoldCharDB.paid[2], 50, "a material too") eq(line().toPost, 0, "which is not posted")
+end
+
 -- Goods shown in red are tried. Only what the game refuses leaves the plan, or we would be sent back for ever.
 do
   local LEVEL = "You must reach level 40 to purchase that item."

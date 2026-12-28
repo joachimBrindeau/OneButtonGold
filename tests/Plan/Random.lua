@@ -204,6 +204,26 @@ local function postByHand()
   G.asks = nil
   G.add(l.output, -n)
 end
+-- The player buys some of the planned Item5 in the vendor's own window: the bags were full on arrival, so we could not.
+local vendorBuys = 0
+local function vendorByHand()
+  local l = G.ns.Line(5)
+  if not (l and G.ns.Planner.Resells(l)) then return end
+  for i, g in ipairs(G.goods) do
+    if g.id == 5 and not g.refused then
+      g.refused = ERR_INV_FULL vendor() g.refused = nil
+      local n = math.min(l.left, random(20), g.stock < 0 and 20 or g.stock) -- nothing left when it became too dear
+      if n <= 0 or n * g.price > G.gold or S.text():find("^Buying ") then return end
+      local slow, worked = G.slow, G.ns.AtWork()
+      vendorBuys, G.slow = vendorBuys + 1, true -- they reach the bags a moment later
+      BuyMerchantItem(i, n)
+      G.slow = slow
+      deliverGoods()
+      own = own + math.max(0, G.ns.AtWork() - worked)
+      return
+    end
+  end
+end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   if not G.looted then return end
@@ -267,7 +287,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 1, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 6, "vendor by hand", vendorByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -482,6 +502,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and failures > RUNS / 10 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d failures, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, failures, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d failures, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, vendorBuys, failures, hovered))

@@ -28,8 +28,8 @@ local function scan()
   return loaded
 end
 
--- resale: the line these goods are for, nil for materials.
-local function buy(slot, id, want, unit, resale, red)
+-- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
+local function await(id, want, unit, resale, red)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
   local stack = { id = id, qty = want, due = want, at = time(), red = red }
   buying = stack
@@ -37,6 +37,7 @@ local function buy(slot, id, want, unit, resale, red)
     if stack.due <= 0 then return end
     net = net + change
     if net <= 0 then return end
+    net = math.min(net, stack.due) -- the player may have bought more than the plan needs
     ns.Pay(id, unit)
     ns.Core.Began()
     ns.char.refused[id] = nil
@@ -50,8 +51,15 @@ local function buy(slot, id, want, unit, resale, red)
     local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
     if step and step.run then step.run() else going = nil end
   end)
-  BuyMerchantItem(slot, want)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
+end
+
+local ours = 0 -- purchases we are asking for right now: those made by hand go through the same function
+local function buy(slot, id, want, unit, resale, red)
+  await(id, want, unit, resale, red)
+  ours = ours + 1
+  BuyMerchantItem(slot, want)
+  ours = ours - 1
 end
 
 -- The most to pay for one of the goods a line resells.
@@ -64,6 +72,22 @@ local function obstacle(id, limit)
 end
 
 local function arriving() return buying and time() - buying.at < ns.ANSWER end
+
+-- Bought by hand: goods of the plan count as when we buy them, or we would buy them again. More than it needs is the player's own.
+-- qty: nil for one pack. Several clicks can come before the first goods do. Other goods still on their way are counted first.
+hooksecurefunc("BuyMerchantItem", function(slot, qty)
+  if ours > 0 or not ns.char or not ns.at.merchant then return end
+  local coming = arriving() and buying or nil
+  eachItem(function(i, id, unit, _, red)
+    if i ~= slot or coming and coming.id ~= id then return end
+    local line, needed = ns.Line(id), 0
+    local resale = line and ns.Planner.Resells(line) and line or nil
+    for _, s in ipairs(ns.Shortages()) do if s.id == id then needed = s.qty end end
+    local want = (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0)
+    want = math.min(want, resale and resale.left or needed)
+    if want > 0 then await(id, want, unit, resale, red) end
+  end)
+end)
 
 -- What we cannot buy leaves the plan, or the next step would lead to its vendor for nothing. Not while goods still
 -- arrive: they may be the last ones he had.
