@@ -12,9 +12,12 @@ do
     if #C.Lines() == 0 then G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() end
     local l = line()
     G.bag[3], l.left, l.toPost, l.unitCost, G.asks = n, 0, n, cost, true
+    local paid = OneButtonGoldCharDB.paid
+    paid[3] = cost -- as buying or crafting them does
     arrive(3) C.Run()
-    l.unitCost = 9999 -- crafting more can change it before the goods leave the bags
+    l.unitCost, paid[3] = 9999, 9999 -- crafting more can change it before the goods leave the bags
     for _ = 1, parts or 1 do G.add(3, -n / (parts or 1)) end
+    paid[3] = cost
     G.asks = nil G.fire("AUCTION_HOUSE_CLOSED")
   end
   local function posted(n, cost, deposit, parts, window) C = G.start(window) post(n, cost, parts) OneButtonGoldDB.deposit[3] = deposit end

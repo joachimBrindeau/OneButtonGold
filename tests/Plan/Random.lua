@@ -196,13 +196,18 @@ end
 -- The player posts some goods in Blizzard's own window: of the plan, skipped, or others we paid for.
 local handPosts = 0
 local function postByHand()
-  local id = random(2) == 1 and 3 or 5
+  local id = ({ 1, 3, 5 })[random(3)]
   local n = math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id))
   if n == 0 or not G.ns.at.ah or refusePost or S.text():find("^Posting ") then return end
+  local worked, p = G.ns.AtWork(), char().posted["Item" .. id]
+  -- Some ended, and only their mail will tell: until then the average cost is over those too.
+  local ended = p and p.qty > (char().listed[id] or 0) + G.ns.Returning(id)
   n, handPosts, G.asks = random(n), handPosts + 1, true -- they leave the bags a moment later
   C_AuctionHouse.PostCommodity({ id = id }, 2, n, 1000)
   G.asks = nil
   G.add(id, -n)
+  local lost = worked - G.ns.AtWork()
+  if not ended and math.abs(lost) > 1 then error("posting " .. n .. " Item" .. id .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
 -- The player buys some of the planned Item5 in the vendor's own window: the bags were full on arrival, so we could not.
 local vendorBuys = 0

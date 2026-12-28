@@ -18,7 +18,8 @@ local function await(line, loc, qty, unit)
   A.live = nil
   local id = line.output
   posting = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
-  local cost, gain = line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost -- crafting more can change them before these goods leave the bags
+  -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
+  local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
   local left = qty
   ns.Watch(id, function(change)
     if change >= 0 then return end

@@ -66,6 +66,11 @@ do -- goods we paid for that are not to post in the plan, posted by hand: they s
   eq(OneButtonGoldCharDB.posted.Item4, nil, "never paid for: the player's own")
 end
 
+do -- bought for less than planned: the profit counts what they really cost
+  C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
+  arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")
+end
+
 bought() -- nobody else sells it, then one absurd listing, then one just below our floor
 G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
