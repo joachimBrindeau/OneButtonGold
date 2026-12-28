@@ -34,13 +34,14 @@ end
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
-local function eachItem(fn)
+-- special: only what costs more than gold, instead of only what does not.
+local function eachItem(fn, special)
   local loaded = GetMerchantNumItems() > 0
   for i = 1, GetMerchantNumItems() do
     local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
     if not id or not info then
       loaded = false
-    elseif not info.hasExtendedCost and info.price > 0 then
+    elseif special and info.hasExtendedCost or not (special or info.hasExtendedCost) and info.price > 0 then
       fn(i, id, info.price / info.stackCount, (info.numAvailable or -1) >= 0 and info.numAvailable or nil, info.isPurchasable == false)
     end
   end
@@ -64,16 +65,11 @@ end
 -- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
 local function scanSpecial(who)
   local offered = {}
-  for i = 1, GetMerchantNumItems() do
-    local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if id and info and info.hasExtendedCost then
-      offered[id] = true
-      local costs = costsOf(i)
-      if costs then
-        ns.db.special[id] = { price = info.price, costs = costs, stock = (info.numAvailable or -1) >= 0 and info.numAvailable or nil, who = who }
-      end
-    end
-  end
+  eachItem(function(slot, id, unit, stock)
+    local costs = costsOf(slot)
+    offered[id] = true
+    if costs then ns.db.special[id] = { price = unit, costs = costs, stock = stock, who = who } end
+  end, true)
   return offered
 end
 
@@ -226,27 +222,20 @@ local function sellStep()
   end
 end
 
--- The same for one that costs more than gold: the button tells all of it.
-local function special(item, limit)
-  local seen = ns.db.special[item]
-  if not seen or seen.who ~= UnitName("npc") or seen.stock == 0 or seen.price > limit or ns.Sources.VendorBlocked(item) or ns.Room(item) < 1 then return end
-  for _, c in ipairs(seen.costs) do if ns.Sources.Have(c.key) < c.qty then return end end
-  for i = 1, GetMerchantNumItems() do
-    if GetMerchantItemID(i) == item then
-      return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(item), ns.Sources.CostText(seen.price, seen.costs)), function() buy(i, item, 1, seen.price) end)
-    end
-  end
-end
-
--- Buys the item of a recipe worth learning, for this much at most. Nil when he does not sell it.
+-- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
 function M.Lesson(item, limit)
   if arriving() then return M.Step() end
   local step
-  eachItem(function(slot, id, unit, stock, red)
-    if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
-    step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Money(unit)), function() buy(slot, id, 1, unit, nil, red) end)
-  end)
-  return step or special(item, limit)
+  for _, special in ipairs({ false, true }) do
+    eachItem(function(slot, id, unit, stock, red)
+      if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+      local costs = special and costsOf(slot)
+      if special and not costs then return end
+      for _, c in ipairs(costs or {}) do if ns.Sources.Have(c.key) < c.qty then return end end
+      step = step or ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(unit, costs)), function() buy(slot, id, 1, unit, nil, red) end)
+    end, special)
+  end
+  return step
 end
 
 function M.Step(automatic)

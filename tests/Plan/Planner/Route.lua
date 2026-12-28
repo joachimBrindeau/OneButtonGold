@@ -57,7 +57,7 @@ eq(told(go(recipes({ way(1, 0, nil), hunt(50, 0.02) }))), "50:1", "and never cou
 -- needs
 local r = go(recipes({ way(5, 0, 1, { needs = { "level 60" } }), way(9, 0, 1, { needs = { "a", "b" } }) }, {}, { way(5, 0, 1, { needs = { "x" } }), way(70, 0, 1) }))
 eq(told(r), "70:3", "only what is open") eq(#r.locked, 1, "the first is locked")
-eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unknown[1].id, 2, "no known source")
+eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unknown[1].recipe.id, 2, "no known source")
 
 -- what is locked: the closest to open first
 r = go(recipes({ way(5, 0, 1, { needs = { "a", "b" } }) }, { way(5, 0, 1, { needs = { "x 300", skill = 300 } }) }, { way(5, 0, 1, { needs = { "x 90", skill = 90 } }) }))
@@ -95,7 +95,7 @@ for world = 1, 150 do
     for _, i in ipairs(s.items) do once(i.recipe.id) eq(i.way.needs, nil, "open") spent = spent + (i.way.costs and i.way.costs[1].qty or 0) end
   end
   for _, i in ipairs(route.locked) do once(i.recipe.id) end
-  for _, x in ipairs(route.unknown) do once(x.id) end
+  for _, x in ipairs(route.unknown) do once(x.recipe.id) end
   eq(n, #list, "world " .. world .. ": all of them") eq(spent <= 12, true, "within the currency")
   eq(told(go(list, change)), told(route), "world " .. world .. ": the same again")
   local first = 1

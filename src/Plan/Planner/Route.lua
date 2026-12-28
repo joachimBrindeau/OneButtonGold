@@ -148,7 +148,6 @@ function P.Route(recipes, env)
   local stops, choices = choose(recipes, closed, env)
   while share(choices, closed, env) do stops, choices = choose(recipes, closed, env) end
   local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, costs = {}, guesses = 0, asks = 0 }, {}
-  local sums = {} -- by key, the same entries as in costs
   local from = env.start
   for group = SURE, GUESS do
     local part = {}
@@ -164,15 +163,15 @@ function P.Route(recipes, env)
     open[c.recipe] = true
     out.seconds, out.gold = out.seconds + (c.way.seconds or 0), out.gold + c.way.cost
     for _, cost in ipairs(c.way.costs or {}) do
-      local sum = sums[cost.key]
-      if not sum then sum = { key = cost.key, qty = 0 } sums[cost.key], out.costs[#out.costs + 1] = sum, sum end
+      local sum = out.costs[cost.key] or { key = cost.key, qty = 0 } -- in the list, and by its key
+      if sum.qty == 0 then out.costs[cost.key], out.costs[#out.costs + 1] = sum, sum end
       sum.qty = sum.qty + cost.qty
     end
     if not c.way.seconds then out.guesses = out.guesses + 1 end
     if c.way.ask then out.asks = out.asks + 1 end
   end
   for _, r in ipairs(recipes) do
-    if not r.ways[1] then table.insert(out.unknown, r) elseif not open[r] then table.insert(out.locked, locked(r, closed, env)) end
+    if not r.ways[1] then table.insert(out.unknown, { recipe = r }) elseif not open[r] then table.insert(out.locked, locked(r, closed, env)) end
   end
   table.sort(out.locked, sooner)
   return out
