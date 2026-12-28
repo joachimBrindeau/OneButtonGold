@@ -63,6 +63,10 @@ do
   G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_CLOSED")
   eq(own.toPost, sell + 4, "returned goods are posted again") eq(part.toPost, 0, "and counted once, not for the part too")
 
+  world(false, 20) part, own = get("r80", true), get("r80") want = part.left -- by hand, all at once: one more than the parts
+  G.add(6, want + 1) open("Mining") C_TradeSkillUI.CraftRecipe(80, want + 1)
+  eq(part.runs, 0, "all parts made") eq(own.toPost, 1, "the one after them is for sale") close()
+
   -- A material for the part runs out after planning, at either kind of seller.
   for _, source in ipairs({ "ah", "vendor" }) do
     world() G.bag[1], OneButtonGoldCharDB.paid[1], G.bag[2] = 2, 100, 100

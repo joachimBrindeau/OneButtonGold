@@ -216,15 +216,23 @@ local function postByHand()
   local lost = worked - G.ns.AtWork()
   if not ended and math.abs(lost) > 1 then error("posting " .. n .. " Item" .. id .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
--- The player buys some of the planned Item5 in the vendor's own window: the bags were full on arrival, so we could not.
+-- How many of an item the plan still needs from a vendor, to resell or as a material.
+local function wanted(id)
+  local l = G.ns.Line(id)
+  if l and G.ns.Planner.Resells(l) then return l.left end
+  for _, s in ipairs(G.ns.Shortages()) do if s.id == id then return s.qty end end
+  return 0
+end
+-- The player buys some of the planned Item5 or Item2 in the vendor's own window: the bags were full on arrival, so we could not.
 local vendorBuys = 0
 local function vendorByHand()
-  local l = G.ns.Line(5)
-  if not (l and G.ns.Planner.Resells(l)) then return end
+  local id = wanted(5) > 0 and 5 or 2
+  if wanted(id) == 0 then return end
   for i, g in ipairs(G.goods) do
-    if g.id == 5 and not g.refused then
+    if g.id == id and not g.refused then
       g.refused = ERR_INV_FULL vendor() g.refused = nil
-      local n = math.min(l.left, random(20), g.stock < 0 and 20 or g.stock) -- nothing left when it became too dear
+      local stock = g.stock or -1
+      local n = math.min(wanted(id), random(20), stock < 0 and 20 or stock) -- nothing left when it became too dear
       if n <= 0 or n * g.price > G.gold or S.text():find("^Buying ") then return end
       local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
       vendorBuys, G.slow = vendorBuys + 1, true -- they reach the bags a moment later

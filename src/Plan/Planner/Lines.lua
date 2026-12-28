@@ -61,7 +61,10 @@ end
 -- One craft is done. Parts are counted from the bags, see P.Parts. Returns true when it was the last one.
 function P.Made(l, unit)
   P.Paid(l, unit)
-  if l.part then l.runs = l.runs - 1 else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
+  if l.part then
+    l.runs = l.runs - 1
+    l.left = math.min(l.left, l.runs) -- the next craft can come before the bags are counted again
+  else l.left, l.toPost = l.left - 1, l.toPost + l.yield end
   return (l.part and l.runs or l.left) == 0
 end
 
