@@ -29,12 +29,12 @@ function ns.Loose(id) return math.max(0, ns.AtHand(id) - ns.ToPost(id)) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
--- Slots of the bags that take an item, counted by one of the game's functions.
-local function slots(id, all)
+-- Empty slots of the bags that take an item, counted by one of the game's functions.
+local function slots(id)
   local n, kind = 0, C_Item.GetItemFamily(id) or 0
   for bag = 0, NUM_BAG_SLOTS do
     local free, family = C_Container.GetContainerNumFreeSlots(bag)
-    if family == 0 or bit.band(family or 0, kind) > 0 then n = n + (all and C_Container.GetContainerNumSlots(bag) or free) end
+    if family == 0 or bit.band(family or 0, kind) > 0 then n = n + free end
   end
   return n
 end
@@ -62,10 +62,8 @@ function ns.FitAll(list)
   end
   return true
 end
--- The most of one product to have: the same share of the bags as of the gold.
-function ns.Most(id)
-  return math.max(1, math.floor(slots(id, true) * ns.Core.Profile().share)) * stackSize(id)
-end
+-- What a plan can fill with an item: the empty slots, one kept free as above, and how many fit in each.
+function ns.Space(id) return math.max(1, slots(id) - 1), stackSize(id) end
 -- What to take first when not everything fits, lowest first: what needs no empty slot, then materials of the best
 -- craft, the one we have least of before the others, so that it can be made and gives its room back. Then goods to
 -- sell, in the order of the plan.

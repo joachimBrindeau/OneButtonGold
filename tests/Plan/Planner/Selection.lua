@@ -2,15 +2,15 @@
 local G, P = ...
 local eq = G.eq
 
-eq(P.Target(5000, 0, 0, math.huge), 100, "2% of listings") eq(P.Target(5000, 0, 0, math.huge, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 200, 0.05), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, math.huge, 0.05), 25, "expired goods lower that too")
+eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 250, "or more") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
 local most = P.BASE.maxListed
 P.BASE.maxListed = P.BASE.listed -- the tests below are about the other limits
-eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
-eq(P.Target(63, 10, 0, math.huge), 20, "own sales raise the target")
-eq(P.Target(400, 300, 0, math.huge, 0.05, 200), 200, "not above what sells") eq(P.Target(400, 300, 0, math.huge, 0.05, 0), 20, "which never lowers the first batch")
-eq(P.Target(5000, 0, 5, math.huge), 50, "expired goods lower it")
-eq(P.Target(5000, 5000, 0, 200), 200, "own sales are capped") eq(P.Target(63, 60, 50, math.huge), 70, "expired goods count against sales")
-eq(P.Target(63, 10, 40, math.huge), 1, "mostly expired") eq(P.Target(63, 2.6, 0, math.huge), 5, "whole numbers")
+eq(P.Target(63, 0, 0), 1, "thin market starts at one")
+eq(P.Target(63, 10, 0), 20, "own sales raise the target")
+eq(P.Target(400, 300, 0, 0.05, 200), 200, "not above what sells") eq(P.Target(400, 300, 0, 0.05, 0), 20, "which never lowers the first batch")
+eq(P.Target(5000, 0, 5), 50, "expired goods lower it")
+eq(P.Target(63, 60, 50), 70, "expired goods count against sales")
+eq(P.Target(63, 10, 40), 1, "mostly expired") eq(P.Target(63, 2.6, 0), 5, "whole numbers")
 local low, median = P.History({ 500, 100, 900, 200, 300 })
 local low4, median4 = P.History({ 400, 100, 300, 200 }) eq(low4, 100, "the low end of four days") eq(median4, 200, "the lower one in the middle")
 eq(low, 200, "low end") eq(median, 300, "median")
@@ -22,7 +22,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
     prices[2].supply = supply
     local out = {}
     for _, l in ipairs(P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", kind = "craft", output = 3, yield = 1, inputs = { { 4, 1 } } } },
-      { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() end,
+      { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() end,
         have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 10000).lines) do out[l.key] = l.runs end
     return out
   end
@@ -30,7 +30,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
 end
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {},
+  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { errand = function() end, seconds = function() return 0 end, skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
 end
@@ -47,11 +47,10 @@ local function make(count, o)
     opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
-  return P.Plan(opps, { most = function() return math.huge end, errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
+  return P.Plan(opps, { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
     have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
-eq(P.Target(1000000, 0, 0, 200), 200, "never more than the bags may hold")
 eq(#make(1, { now = 115 }).lines, 0, "a loss when bought at the price limit") eq(#make(1, { now = 117 }).lines, 1, "any gain at that limit, with 5 days of history")
 eq(runs(make(1, { budget = 10000 })), 34, "one product uses a third of the budget")
 eq(make(4, { budget = 10000 }).spend, 10000, "all products together stay within the budget")

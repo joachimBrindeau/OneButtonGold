@@ -39,9 +39,8 @@ do -- choosing a profile plans with it, but never replaces work in progress
 end
 do -- what the profile sets outside the planner
   local core, char = flip(), OneButtonGoldCharDB local base = G.ns.Planner.BASE
-  local gold, worth, share, bags = base.gold, base.worth, base.share, G.ns.Most(5)
+  local gold, worth = base.gold, base.worth
   eq(core.Budget(), G.gold * gold, "half of the gold") base.gold = 0.25 eq(core.Budget(), G.gold * 0.25, "gold") base.gold = gold
-  base.share = share * 2 eq(G.ns.Most(5) > bags, true, "share, of the bags too") base.share = share
   char.rounds = { n = 9, wage = char.plan.wage * 3, at = G.clock } eq(core.Poor(char.plan), true, "too poor")
   base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
   core.AskSettings() eq(G.popup.insertedFrame, nil, "no question about skill") has(G.popup.text, "gold at work") G.invest(300000, true)
