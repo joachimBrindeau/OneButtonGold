@@ -87,7 +87,8 @@ local function directions(auctionCapped)
   local posting = post()
   if posting then return posting end
   if not tight then
-    return capped and C.CapStep("plan") or not auctionCapped and poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor))
+    return capped and C.CapStep("plan") or not auctionCapped and poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil,
+      "The plan continues when you have enough gold to buy one.")
   end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
