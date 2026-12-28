@@ -20,12 +20,12 @@ function ns.UI.SecureButton(name, template)
   return b
 end
 
--- One tooltip for all buttons. The hint can be fixed text or describe what a click does now.
+-- One tooltip for all buttons. The title and the hint can be fixed text, or tell what a click does now.
 function ns.UI.Explain(button, title, hint, about)
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    GameTooltip:SetText(title)
+    GameTooltip_SetTitle(GameTooltip, type(title) == "string" and title or title())
     local more = about and about()
     if more then GameTooltip_AddNormalLine(GameTooltip, more) end
     GameTooltip_AddInstructionLine(GameTooltip, type(hint) == "string" and hint or hint())
@@ -41,6 +41,7 @@ function ns.UI.IconButton(owner, x, texture, run, ...)
   button:SetPoint("TOPRIGHT", x, -34)
   ns.UI.Explain(button, ...)
   if texture then button:SetNormalTexture(texture) button:SetHighlightTexture(texture, "ADD") end
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:SetScript("OnClick", run)
   return button
 end

@@ -80,9 +80,25 @@ start(function()
   ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = 0.02, looted = 500 } } or {} end }
 end)
 eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Lesson.Skip(section("Npc1")[1].learn)
-eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
+eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.Phases()[1].label, "Npc12", "and last in the list") eq(C.Phases()[1].key, "learn", "which opens where the button leads") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
 G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil ForeverDBAPI = nil
 start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "not on the map")
+
+-- many stops: the next three, then the rest together. A quest is not free, and all needs are counted
+start(function()
+  G.list = { 77, 90, 91, 92, 93, 94 }
+  for i = 1, 5 do att[89 + i], spots[11 + i] = { { itemID = 49 + i, cr = 11 + i, parent = {} } }, { 25 * i, 40 } end
+end)
+eq(labels(), "Npc12, Npc13, Npc14, Later stops", "not a section for each") eq(#section("Later stops"), 2, "the others") eq(C.Phases()[4].note, "2 stops", "counted")
+has(C.Phases()[2].note, "away")
+start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end, true) OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
+for _, row in ipairs(G.rows) do if row.text == "Recipe90" then eq(row.note, "Quest", "what it takes") end end
+start(function() G.requires = "Requires Tailoring (301)" att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
+local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more = row.note end end eq(more, "Tailoring 301 +1 more", "all that it needs")
+
+-- set up without a scan, and a mark that stays says so
+start(function() char.scanned = nil end) eq(C.Setup(), nil, "no scan needed") char.read = {} for _, p in ipairs(C.Setup()) do eq(p.name:find("Scan"), nil, "nor asked for") end
+start(function() att[90] = { vendor(50) } end) C.PinLesson(section("Npc1")[1].learn) eq(S.said("The mark stays until"), true, "says how to go on")
 
 -- a trainer
 start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who = "Npc1" } char.spots.Npc1 = { { name = "Npc1", map = 1, x = 0.1, y = 0.1, continent = 1, at = { x = 10, y = 10 }, folk = {} } } end)
@@ -109,6 +125,7 @@ eq(frame.collect.shown, true, "the setting shows") eq(G.rows[1].text, "Tailoring
 has(frame.gold.rate.text, "About ")
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
-eq(seen["Add ForeverDB to see drop chances"], true, "what a missing addon adds") eq(seen.Recipe90, true, "the first stop is open")
+eq(seen["To know more sources, add"], true, "one line for the missing addons")
+has(frame.collect.tooltip and (frame.collect.tooltip(GameTooltip) or table.concat(GameTooltip.lines, " ")), "every recipe of this profession") eq(seen.Recipe90, true, "the first stop is open")
 C.SetProfile("earner") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
 ATTC, GetLibQuestieDB = nil, nil

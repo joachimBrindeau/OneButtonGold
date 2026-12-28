@@ -18,7 +18,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   Run = function() ran = ran + 1 end, Skip = function(_, forever) skipped = forever and "never" or "once" end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 ns.Settling = function() return false end
@@ -44,7 +44,10 @@ do -- the gold bar
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
   eq(calls, 1, "a refresh estimates time once even with the log closed")
   ns.Time.Left = estimate
-  eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
+  eq(OneButtonGoldFrame.title, "One Button Gold", "nothing planned: only the name")
+  C.Progress = function() return 1, 6 end ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: 1 of 6 done", "how far the plan is") C.Progress = function() return 0, 0 end ns.UI.Refresh()
+  ns.char.plan.points = { Cooking = 3, Alchemy = 1 } ns.UI.Refresh() eq(bar.rate.text, "Expect about +4 skill", "a plan for skill says so") ns.char.plan.points = nil ns.UI.Refresh()
+  eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
   G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
   ns.char.limit = 900 G.has(tip(), "300c of 900c")
   earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
@@ -170,8 +173,11 @@ eq(OneButtonGoldFrame.rescan, nil, "nothing about scans to look after")
 -- Why the step is what it is: only in the tooltip of the button, and no empty line without a reason.
 do
   local function tip() ns.UI.Refresh() GameTooltip.lines = {} OneButtonGoldFrame.go.scripts.OnEnter(OneButtonGoldFrame.go) return GameTooltip.lines end
-  eq(OneButtonGoldFrame.about, nil, "no line above the button") eq(#tip(), 2, "a title and the key")
-  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key")
+  local above = OneButtonGoldFrame.about
+  eq(#tip(), 2, "the step and the key") eq(tip()[1], step.text, "all of its text, as the button may cut it") eq(above.text, "", "nothing to add")
+  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key") eq(above.text, "No room for 5 Item1", "also above a button without a click")
+  step.run = function() end tip() eq(above.text, "", "not when there is something to click") step.near = { away = "3 min away" } tip() eq(above.text, "3 min away", "how far to go") step.run, step.near = nil, nil
+  step.spell = "Cooking" G.combat = true ns.UI.ShowStep() eq(above.text, "Waits until the fight is over", "a spell in a fight") G.combat, step.spell = false, nil
   step.about = "No room for 2 Item1" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "follows the step under the mouse")
   GameTooltip.owner = nil step.about = "Other" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "never takes the tooltip of something else")
   step = normal ns.UI.Refresh()
@@ -241,6 +247,14 @@ do
   GetLibQuestieDB = function() end eq(hint(), nil, "all are there")
   QuestieLoader, TomTom, TSM_API, GetLibQuestieDB = nil, tomtom, tsm, db
 end
+-- Only rows that do something on a click light up. Crafts have the colour of their difficulty.
+do
+  C.Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line }, { id = 2, qty = 5, done = 1, craft = {}, points = 0.75 }, { id = 3, qty = 1, craft = {}, points = 1 } } } } end
+  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") end
+  local function lit(i) return G.rows[i].row:GetHighlightTexture().alpha end
+  eq(lit(1), 1, "a header") eq(lit(2), 0, "goods to post") eq(lit(3), 1, "a craft")
+  eq(G.rows[3].note, "<yellow>1 of 6", "yellow") eq(G.rows[4].note, "<orange>Gives skill", "orange")
+end
 -- How each kind of row looks.
 do
   local function look(d) d.text = "x" local r = G.frame() G.fillRow(r, d) return r end
@@ -266,4 +280,5 @@ do
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
+  gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")
 end

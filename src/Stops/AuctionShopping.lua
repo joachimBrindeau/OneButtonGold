@@ -11,7 +11,7 @@ function A.Shop()
   for _, s in ipairs(A.Shortages()) do
     local seen, limit = ns.Sources.Price(s.id), ns.BuyLimit(s)
     if seen and seen.now > limit then
-      ns.Say(("%s cost %s in the last scan, above my limit of %s. Click the gear at the top of the window for a new plan."):format(
+      ns.Say(("%s cost %s in the last scan, above my limit of %s. I only buy it within that limit."):format(
         ns.Name(s.id), ns.Money(seen.now), ns.Money(limit)))
     end
     if #keys == MOST then

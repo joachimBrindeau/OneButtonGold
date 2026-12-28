@@ -20,7 +20,7 @@ local function mark(near, ours)
 end
 local function markByClick(near, ours)
   mark(near, ours)
-  ns.Say(near.name .. " is marked on your map.")
+  ns.Say(near.name .. " is marked on your map." .. (ours and "" or " The mark stays until you remove it, or click the main button when it leads elsewhere."))
 end
 local function canMark(near) return near and C_Map.CanSetUserWaypointOnMap(near.map) end
 

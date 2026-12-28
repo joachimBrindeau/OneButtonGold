@@ -130,6 +130,14 @@ local function locked(recipe, closed, env)
   return choice
 end
 
+-- What is closest to open comes first: the fewest needs, then the least skill.
+local function sooner(a, b)
+  local x, y = a.way.needs or { true }, b.way.needs or { true } -- without needs, it lacks a currency
+  if #x ~= #y then return #x < #y end
+  if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
+  return a.recipe.id < b.recipe.id
+end
+
 -- recipes: { id, ways } each, by ID. A way: { stop, title, place, cost, seconds, chance, costs, needs, ask }, all of it optional
 -- but stop and cost. seconds: its work, nil when nobody knows. costs: { key, qty } each, what it takes besides gold. needs: why it is not open.
 -- env: wage, the gold a second is worth, 0 when unknown. start, far(a, b): seconds between places. have(key). pause: called often.
@@ -166,5 +174,6 @@ function P.Route(recipes, env)
   for _, r in ipairs(recipes) do
     if not r.ways[1] then table.insert(out.unknown, r) elseif not open[r] then table.insert(out.locked, locked(r, closed, env)) end
   end
+  table.sort(out.locked, sooner)
   return out
 end

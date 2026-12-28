@@ -3,19 +3,35 @@ local _, ns = ...
 
 local current
 
+function ns.UI.Skill(points) return ("about +%d skill"):format(math.max(1, math.floor(points + 0.5))) end
+
+-- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes.lua.
+local function difficulty(points)
+  return points >= 1 and DIFFICULT_DIFFICULTY_COLOR or points > 0.5 and FAIR_DIFFICULTY_COLOR or EASY_DIFFICULTY_COLOR
+end
+
+-- The same for a recipe on the route of a collector: what it needs first, else how to get it.
+local function routeNote(l, short)
+  if l.needs then return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") end
+  if short then return "Not enough of its currency" end
+  if l.from == "drop" then return ns.Collector.Chance(l) end
+  if l.ask then return "Ask the trainer" end
+  if not l.cost then return "" end -- no known source
+  if l.cost + #(l.costs or {}) == 0 then return l.from == "quest" and "Quest" or "Free" end
+  return (l.about and "about " or "") .. ns.Sources.CostText(l.cost, l.costs)
+end
+
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
 local function noteOf(i)
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
-  if i.learn and i.learn.stop then -- on the route of a collector
-    local l = i.learn
-    return l.needs and l.needs[1] or i.short and "Not enough of its currency" or l.from == "drop" and ns.Collector.Chance(l) or l.ask and "Ask the trainer"
-      or l.cost and (l.about and "about " or "") .. (l.cost + #(l.costs or {}) > 0 and ns.Sources.CostText(l.cost, l.costs) or "Free") or ""
-  end
+  if i.learn and i.learn.stop then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
-  if i.learn and i.learn.points then return ("about +%d skill"):format(math.max(1, math.floor(i.learn.points + 0.5))) end
+  if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
   local done = i.done or i.bags and i.bags + i.mail
-  if done then return ("%d of %d"):format(done, done + i.qty) end
+  local progress = done and ("%d of %d"):format(done, done + i.qty)
+  if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not done and i.qty or nil end
+  if done then return progress end
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
@@ -34,10 +50,11 @@ function ns.UI.PlanRows(active)
   local totals = ns.Collector.Totals()
   if totals then
     table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
-    for _, addon in ipairs({ { ns.HasDrops(), "Add ForeverDB to see drop chances" }, { GetLibQuestieDB, "Add Questie to find recipes and places" },
-      { ATTC, "Add AllTheThings to find trainers and costs" } }) do
-      if not addon[1] then rows[#rows + 1] = ns.UI.Line(addon[2], nil, ns.UI.NOTE_ICON) end
+    local missing = {}
+    for _, addon in ipairs({ { GetLibQuestieDB, "Questie" }, { ATTC, "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
+      if not addon[1] then missing[#missing + 1] = addon[2] end
     end
+    if missing[1] then rows[#rows + 1] = ns.UI.Line("To know more sources, add", table.concat(missing, ", "), ns.UI.NOTE_ICON) end
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0

@@ -1,6 +1,8 @@
 -- Manages the main window.
 local _, ns = ...
 
+local NAME = "One Button Gold"
+
 -- The gold bar at the bottom: the box of the bags, with our own amounts in it.
 local function createGold(frame)
   local bar = CreateFrame("Frame", nil, frame, "ContainerMoneyFrameTemplate")
@@ -41,6 +43,10 @@ local function createCollecting(frame)
   frame.collect = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
   frame.collect:SetWidth(130)
   frame.collect:SetPoint("TOPLEFT", 130, -28)
+  frame.collect:SetTooltip(function(tooltip)
+    GameTooltip_SetTitle(tooltip, "Profession")
+    GameTooltip_AddNormalLine(tooltip, "The route leads to every recipe of this profession that you do not know.")
+  end)
   frame.collect:SetupMenu(function(_, menu)
     for _, p in ipairs(ns.Sources.Professions()) do
       menu:CreateRadio(p.name, function(id) local now = ns.Core.Collecting() return now ~= nil and now.id == id end, ns.Core.SetCollecting, p.id)
@@ -48,16 +54,22 @@ local function createCollecting(frame)
   end)
 end
 
--- What the route takes. Recipes nobody can estimate are counted apart.
+-- What the route takes. The tooltip counts the recipes nobody can estimate.
 local function routeText(found)
   if not found or #found.stops == 0 then return "" end
-  return ("About %s, %s%s"):format(SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold),
-    found.guesses > 0 and (", and %d without an estimate"):format(found.guesses) or "")
+  return ("%s %s, %s"):format(found.guesses > 0 and "At least" or "About", SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold))
+end
+-- What the plan is for: skill when it gives any, else gold.
+local function planText(plan, rate, left)
+  if not (plan and plan.points and left > 0) then return rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "" end
+  local points = 0
+  for _, n in pairs(plan.points) do points = points + n end
+  return "Expect " .. ns.UI.Skill(points)
 end
 
-local function showGold(rate)
+local function showGold(rate, left)
   local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
-  bar.rate:SetText(totals and routeText(totals.route) or rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
+  bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
   local earned = ns.Mail.Earned()
   bar.earned:SetText(earned and "Earned " .. ns.Signed(earned, ns.Rounded) or "Nothing earned yet")
 end
@@ -72,7 +84,9 @@ function ns.UI.Refresh()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
   local rate, left = ns.UI.PerHour(ns.char.plan)
-  showGold(rate)
+  showGold(rate, left)
+  local done, all = ns.Core.Progress()
+  ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
   ns.UI.frame.amount:SetShown(not locked)
   ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
   ns.UI.DrawLog(rate, left)
@@ -90,13 +104,16 @@ local function tellAddons()
 end
 
 function ns.UI.Create()
-  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", "One Button Gold", UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
+  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   ns.UI.frame:SetFrameStrata("HIGH")
   ns.UI.frame:SetClampedToScreen(true)
-  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
+  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 80)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskSettings, "Settings", function()
-    return ns.Core.Profile().point > 0 and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work"
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function(_, button)
+    if button == "RightButton" then ns.UI.SetKey() else ns.Core.AskSettings() end
+  end, "Settings", function()
+    return (ns.Core.Profile().point > 0 and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work")
+      .. "\nRight-click to set a key for the next step"
   end, function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."

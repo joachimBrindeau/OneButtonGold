@@ -31,6 +31,7 @@ local function stop()
   note("done")
   local n = scan.note
   ns.Say(("Read the prices of %d items in %d seconds. %d are on sale."):format(n.items, n.took, n.found))
+  if n.took > 0 then FlashClientIcon() end -- only when the game is in the background
   scan = nil
   ns.char.scanned = time()
   ns.Sources.Prune()

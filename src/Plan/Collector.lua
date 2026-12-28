@@ -7,6 +7,7 @@ ns.Collector = K
 local WAIT = 1 -- seconds in which several changes lead to one new route
 local ASK = 10 -- the stops for which the route planner is asked: one answer can take 40 ms
 local TRIES = 20 -- looks at what the game still loads
+local SHOWN = 3 -- the stops with a section of their own
 
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
@@ -138,10 +139,22 @@ function K.Totals()
   return { name = p.name, known = known, all = known + all, route = current() }
 end
 
--- The sections of the window: the stops in order, then what has to wait and why.
+-- The stops in the order the button leads to them: those the player skipped come last.
+local function ahead(found)
+  local out, last = {}, {}
+  for _, stop in ipairs(found.stops) do
+    local waits = true
+    for _, i in ipairs(stop.items) do waits = waits and later[i.recipe.id] end
+    table.insert(waits and last or out, stop)
+  end
+  for _, stop in ipairs(last) do out[#out + 1] = stop end
+  return out
+end
+
+-- The sections of the window: the next stops, the later ones in one, then what has to wait and why.
 function K.Phases()
   local out, found = {}, current()
-  local function section(key, label, list, get)
+  local function section(key, label, list, get, note)
     local items = {}
     for _, x in ipairs(list) do
       local id, way, other, gap = get(x)
@@ -150,10 +163,17 @@ function K.Phases()
           learn = way or { recipe = id, stop = "" }, other = other, gap = gap, short = x.short }
       end
     end
-    if items[1] then out[#out + 1] = { key = key, label = label, items = items } end
+    if items[1] then out[#out + 1] = { key = key, label = label, items = items, note = note } end
   end
   local function chosen(i) return i.recipe.id, i.way, i.other, i.gap end
-  for i, stop in ipairs(found and found.stops or {}) do section(i == 1 and "learn" or "stop" .. stop.key, stop.title, stop.items, chosen) end
+  local rest, stops, from = {}, found and ahead(found) or {}, nil
+  for i, stop in ipairs(stops) do
+    if i <= SHOWN then
+      section(out[1] and "stop" .. stop.key or "learn", stop.title, stop.items, chosen, ns.Time.Away(stop.place, from))
+      from = stop.place
+    else for _, item in ipairs(stop.items) do rest[#rest + 1] = item end end
+  end
+  section("later", "Later stops", rest, chosen, #stops == SHOWN + 1 and "1 stop" or #stops - SHOWN .. " stops")
   section("level", "Not yet", found and found.locked or {}, chosen)
   section("unknown", "No known source", found and found.unknown or {}, function(r) return r.id end)
   return out

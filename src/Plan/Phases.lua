@@ -6,7 +6,7 @@ local C = ns.Core
 function C.Setup()
   local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
   if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0 or C.Collects()) then return end
-  todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned }
+  if not C.Collects() then todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned } end -- a route needs no prices
   return todo
 end
 
@@ -21,7 +21,12 @@ local function refused()
       if recipe then out[#out + 1] = { id = output, name = not output and ns.Sources.RecipeName(id) or nil, qty = 1, never = key } end
     elseif id then out[#out + 1] = { id = id, qty = 1, never = key } end
   end
-  table.sort(out, function(a, b) return a.never < b.never end)
+  local function name(i) return i.name or ns.Name(i.id) end
+  table.sort(out, function(a, b)
+    local x, y = name(a), name(b)
+    if x ~= y then return x < y end
+    return a.never < b.never
+  end)
   return out
 end
 
@@ -45,7 +50,7 @@ function C.Phases()
     table.insert(buy[from], item)
     cost[from] = cost[from] + item.qty * unit
   end
-  local shown = ns.Sources.OpenProfession()
+  local shown, leveling = ns.Sources.OpenProfession(), C.Profile().point > 0
   for _, s in ipairs(ns.Shortages()) do
     add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, tool = s.tool,
       limit = not s.tool and ns.BuyLimit(s) or nil,
@@ -59,6 +64,7 @@ function C.Phases()
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
         done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
+        points = leveling and (ns.char.recipes[l.recipe] or {}).points or nil, -- the skill one craft gives
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end

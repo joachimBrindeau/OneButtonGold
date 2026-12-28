@@ -28,6 +28,8 @@ function M:SetSize(w, h) self.w, self.h = w, h end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
+function M:GetText() return self.text end
+function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() return self.highlight end
 function M:SetTitle(t) self.title = t end
 function M:SetupMenu(f) G.dropdown = f end
 function M:SetTooltip(f) self.tooltip = f end
@@ -132,6 +134,8 @@ return function()
   SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   GRAY_FONT_COLOR, GREEN_FONT_COLOR = NORMAL_FONT_COLOR, NORMAL_FONT_COLOR
+  local function colour(name) return { WrapTextInColorCode = function(_, t) return "<" .. name .. ">" .. t end } end
+  DIFFICULT_DIFFICULTY_COLOR, FAIR_DIFFICULTY_COLOR, EASY_DIFFICULTY_COLOR = colour("orange"), colour("yellow"), colour("green")
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }

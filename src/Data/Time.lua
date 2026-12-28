@@ -58,6 +58,13 @@ end
 
 T.Way = way
 
+-- How far a place is, for the player. from: as above. Nil when it is near or unknown.
+function T.Away(to, from)
+  local start = from or ns.Here()
+  if not (start and to) or ns.Far(start, to) <= ns.SAME then return end
+  return SecondsToTime(math.max(90, way(from, to)), true, false, 1) .. " away"
+end
+
 -- The vendor of an item: name, and place when known. from: as above.
 local function vendorOf(id, from)
   local near, seen = ns.NearestVendor(id, from), ns.db.vendor[id]

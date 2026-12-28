@@ -43,7 +43,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: only levels your professions. It plans crafts that give skill, and nothing just for gold. The hardest recipes come first, as they give a point most often: orange, then yellow, then green. A craft that gives skill without losing gold is never too slow. It loses nothing for a point until you allow it in the gear, which only asks this with this profile. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, the plan stays empty and says why. When a higher rank would allow more skill, the button also leads to the next rank and learns it by a click. Goods you already made are still posted.
    - Learner: leads to every recipe of one profession, which you choose beside the profile. It makes no new plans for gold and does not raise your skill. Goods you already made are finished first. See "Every recipe of a profession".
-5. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
+5. Keep clicking the button. You can also set a key for it: right-click the gear, or use the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
@@ -73,7 +73,7 @@ The Learner profile compares every known way to get each recipe you miss: vendor
 
 - Recipes you can surely get come first, then hunts with a known drop chance, then those nobody can estimate. A chance counted on fewer than 20 looted bodies is shown, but not trusted.
 - A special currency goes to as many recipes as possible.
-- "Not yet" lists what a recipe still needs: skill, level, standing, a quest, an event, currency or gold. It joins the route once you have it.
+- "Not yet" lists what a recipe still needs, the closest first: skill, level, standing, a quest, an event, currency or gold. It joins the route once you have it.
 - "No known source" lists the rest, with the game's own text when there is one.
 - Each recipe is bought or learned by its own click, at the real price.
 
@@ -82,7 +82,7 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 ## Your plan, your choice
 
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
-- The bar at the bottom shows what you earned and what the plan should earn an hour. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
+- The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
 - "Worth learning" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and one click buys or learns each. Your next plan uses them.
 

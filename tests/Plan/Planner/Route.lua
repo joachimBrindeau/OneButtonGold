@@ -59,6 +59,10 @@ local r = go(recipes({ way(5, 0, 1, { needs = { "level 60" } }), way(9, 0, 1, { 
 eq(told(r), "70:3", "only what is open") eq(#r.locked, 1, "the first is locked")
 eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unknown[1].id, 2, "no known source")
 
+-- what is locked: the closest to open first
+r = go(recipes({ way(5, 0, 1, { needs = { "a", "b" } }) }, { way(5, 0, 1, { needs = { "x 300", skill = 300 } }) }, { way(5, 0, 1, { needs = { "x 90", skill = 90 } }) }))
+eq(r.locked[1].recipe.id .. r.locked[2].recipe.id .. r.locked[3].recipe.id, "321", "the least skill, then the most needs")
+
 -- a currency for two of three
 local function token(at, qty) return way(at, 0, 1, { costs = { { key = "c1", qty = qty } } }) end
 local function purse(n) return { have = function(key) return key == "c1" and n or 0 end } end

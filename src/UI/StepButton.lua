@@ -8,10 +8,18 @@ local shown -- the step on the button
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
-  return key and "Your key: " .. GetBindingText(key) or "Set a key for this in Options, Keybindings, AddOns"
+  return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "right-click the gear above" or "see the list")
+end
+
+-- The game's own page for it.
+function ns.UI.SetKey()
+  if not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
 end
 
 function ns.UI.CreateStepButton(frame)
+  frame.about = ns.UI.Text(frame, "GameFontNormalSmall", "BOTTOMLEFT", 20, 66) -- one line, always there, so that the list never jumps
+  frame.about:SetPoint("BOTTOMRIGHT", -20, 66)
+  frame.about:SetWordWrap(false)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
@@ -22,7 +30,7 @@ function ns.UI.CreateStepButton(frame)
     local label = ns.UI.OneLine(button, "CENTER")
     label:SetPoint("LEFT", 12, 0)
     label:SetPoint("RIGHT", -12, 0)
-    ns.UI.Explain(button, "Next step", keyHint, function() return frame.why end)
+    ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, function() return frame.why end)
   end
   -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
   cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
@@ -60,6 +68,12 @@ function ns.UI.OfferSpell(step)
   end
 end
 
+-- The line above the button: why there is nothing to click, or how far to go.
+local function lineOf(step)
+  if InCombatLockdown() and (step.spell or step.item) then return "Waits until the fight is over" end
+  return step.near and ns.Time.Away(step.near) or not (step.run or step.spell or step.item) and step.about or ""
+end
+
 local function show(step, waiting)
   shown = step
   ns.UI.OfferSpell(step)
@@ -67,6 +81,7 @@ local function show(step, waiting)
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   ns.UI.frame.why = step.about
+  ns.UI.frame.about:SetText(lineOf(step))
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   if GameTooltip:IsOwned(ns.UI.frame.go) then ns.UI.frame.go:GetScript("OnEnter")() end -- the mouse stays there from step to step
   return step
@@ -89,7 +104,11 @@ function ns.UI.ShowStep()
 end
 
 -- The last moment they can be hidden: they must not float over a fight.
-ns.On("PLAYER_REGEN_DISABLED", function() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
+ns.On("PLAYER_REGEN_DISABLED", function()
+  ns.UI.OfferSpell()
+  ns.UI.LeaveRow()
+  C_Timer.After(0, ns.UI.ShowStep) -- the fight has begun by then: says what waits for its end
+end)
 ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
 ns.On("UPDATE_BINDINGS", function()

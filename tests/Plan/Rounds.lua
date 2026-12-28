@@ -16,7 +16,7 @@ eq(select(2, after(5, 1.9)), 1, "more than half of the usual is worth it")
 eq(select(2, after(5, 3, 60)), 1, "better days are forgotten")
 
 local C, n = after(5, 3)
-eq(n, 0, "less than half is not offered") has(text(), "Nothing worth doing now") eq(phase("vendor"), nil, "nothing to buy")
+eq(n, 0, "less than half is not offered") has(text(), "Nothing worth doing now. Click to do it anyway") eq(phase("vendor"), nil, "nothing to buy")
 C.Run() eq(#C.Lines(), 1, "a click does it anyway") has(text(), "Buy ")
 
 C = after(5, 1) line().toPost = 2 OneButtonGoldCharDB.rounds.wage = OneButtonGoldCharDB.rounds.wage * 3 C.MakePlan()

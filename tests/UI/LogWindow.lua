@@ -113,7 +113,7 @@ end
 
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
-  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold", "no plan")
+  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")
   local function progress() return table.concat({ C.Progress() }, " of ") end
   C.MakePlan() eq(progress(), "0 of 1", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.

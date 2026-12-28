@@ -45,7 +45,7 @@ function ns.UI.LogPlanStats(plan, rate, left)
   for prof in pairs(plan.points or {}) do profs[#profs + 1] = prof end
   table.sort(profs)
   for _, prof in ipairs(profs) do
-    rows[#rows + 1] = ns.UI.Line("Expect " .. prof, ("about +%d skill"):format(math.max(1, math.floor(plan.points[prof] + 0.5))))
+    rows[#rows + 1] = ns.UI.Line("Expect " .. prof, ns.UI.Skill(plan.points[prof]))
   end
   return rows
 end

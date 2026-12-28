@@ -35,18 +35,18 @@ local function add(out, way, where, needs)
   local near = where and ns.Nearest(where)
   way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
   way.stop = way.from .. way.title
-  way.needs = needs[1] and needs or nil
+  way.needs = needs[1] and { skill = needs.skill, unpack(needs) } or nil -- its own: more may be added to it
   out[#out + 1] = way
 end
 
--- What an item asks before it can be learned.
+-- What an item asks before it can be learned. skill: the same as a number, to sort by.
 local function skillNeeds(item, prof, ranks)
   local need, enough = S.SkillFor(item, ranks)
-  return need and not enough and { ("%s %d"):format(prof, need) } or {}
+  return need and not enough and { skill = need, ("%s %d"):format(prof, need) } or {}
 end
 local function more(needs, source)
   local lacks = source.standing and S.Lacks(source.standing)
-  local out = { unpack(needs) }
+  local out = { skill = needs.skill, unpack(needs) }
   if lacks then out[#out + 1] = lacks end
   if source.event then out[#out + 1] = "Its event is not running" end
   return out
@@ -128,7 +128,7 @@ function S.Ways(id, r, ranks, told)
   if t == nil then t = ns.TaughtBy(id) end
   if t then
     local needs = {}
-    if t.skill > (ranks[r.prof] or 0) then needs[1] = ("%s %d"):format(r.prof, t.skill) end
+    if t.skill > (ranks[r.prof] or 0) then needs[1], needs.skill = ("%s %d"):format(r.prof, t.skill), t.skill end
     if (t.level or 0) > UnitLevel("player") then needs[#needs + 1] = "Level " .. t.level end
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
     add(out, { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil, seconds = ns.Time.Pace("vendor") }, t.who, needs)

@@ -8,6 +8,17 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
+-- What a left click on an item does, nil for nothing.
+local function actionOf(item)
+  local l = item and item.learn
+  if not item then return
+  elseif item.shop then return ns.Auction.Shop
+  elseif item.craft then return function() ns.Craft.Find(item.craft) end
+  elseif l then return (l.place or not l.stop and (l.from == "vendor" or l.from == "trainer")) and function() ns.Core.PinLesson(l) end or nil
+  elseif item.never then return function() ns.Core.Never(item.never) end
+  elseif item.setKey then return ns.UI.SetKey end
+end
+
 local function clicked(row, button)
   local d = row.data
   local item = d.item
@@ -17,11 +28,8 @@ local function clicked(row, button)
     ns.UI.log.drawn = nil -- it may be a section of the log
     ns.UI.Refresh()
   elseif item and button == "LeftButton" then
-    if item.shop then ns.Auction.Shop()
-    elseif item.craft then ns.Craft.Find(item.craft)
-    elseif item.learn then ns.Core.PinLesson(item.learn)
-    elseif item.never then ns.Core.Never(item.never)
-    elseif item.setKey and not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
+    local act = actionOf(item)
+    if act then act() end
   elseif item and button == "RightButton" and (item.line or item.learn) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
@@ -111,6 +119,7 @@ local function fill(row, d)
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
   row:EnableMouse(not d.done) -- nothing to open
+  row:GetHighlightTexture():SetAlpha((d.phase or actionOf(d.item)) and 1 or 0) -- only what a click does something for
   local menu = d.item and (d.item.line or d.item.learn) ~= nil or false
   row.menu:SetShown(menu)
   row.gear:SetShown(menu)
