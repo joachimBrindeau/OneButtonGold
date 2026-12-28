@@ -1,0 +1,41 @@
+-- Exercises larger bags: found, valued, bought or kept, then worn.
+local G, S = ...
+local eq, has, text, phase = G.eq, G.has, S.text, S.phase
+
+-- Bag 9 has 16 slots. We wear one of 6 in place 2, and the plan needs several loads.
+local function world(change)
+  local C = S.two()
+  G.bags[9], G.worn, G.scan["9"] = 16, { [1] = 10, [2] = 6 }, 300
+  G.stack, G.slots = 5, 2
+  if change then change() end
+  S.plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  local learn = phase("learn")
+  return learn and learn[1].learn, C
+end
+local function known() OneButtonGoldDB.bags = { 9 } end
+
+eq(world(), nil, "a bag nobody told us about")
+local l = world(known)
+eq(l.slots, 10, "more than the smallest") eq(l.cost, 300, "its price") eq(l.from, "ah", "where") eq(l.gain * 10 > l.cost, true, "repays its cost")
+eq(world(function() known() G.worn = { 16, 16, 16, 16 } end), nil, "no larger than ours")
+eq(world(function() known() G.slots = 1000 end), nil, "all fits already")
+eq(world(function() known() G.scan["9"] = 1e8 end), nil, "too dear")
+eq(world(function() known() OneButtonGoldDB.never.b9 = true end), nil, "never suggest")
+eq(world(function() known() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading")
+eq(world(function() known() G.worn[3] = 0 end).slots, 16, "an empty place counts in full")
+
+-- One in the bags is worn by a click, in place of the smallest, and is no longer for sale.
+local C
+l, C = world(function() known() G.bag[9] = 1 end)
+eq(l.from, "bags", "ours already") eq(l.cost, 285, "what selling it would bring")
+G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9") has(C.NextStep().about, "10 more bag slots")
+G.combat = true C.Run() eq(G.worn[2], 6, "not in combat") G.combat = nil
+C.Run() eq(G.worn[2], 16, "in place of the smallest") eq(G.worn[1], 10, "no other") eq(G.bag[9], 0, "worn")
+G.frameEnds() eq(text():find("Equip"), nil, "done") eq(phase("learn")[1].learn.slots, 6, "the next one would replace the bag of 10")
+
+-- One the plan makes costs what selling it would bring. It is worn once made, and no longer waits to be posted.
+l, C = world(function() G.bags[3], G.stack, G.slots = 16, 20, 20 end)
+eq(l.item, 3, "made by the plan") eq(l.from, "craft", "nothing to buy") eq(l.cost, G.ns.Planner.Net(S.find(3).price), "what selling it would bring")
+G.fire("MERCHANT_CLOSED") eq(text():find("Equip"), nil, "not made yet")
+S.find(3).toPost = 1 G.add(3, 1) eq(text(), "Equip Item3")
+C.Run() eq(G.worn[2], 16, "worn") eq(G.ns.ToPost(3), 0, "not for sale")

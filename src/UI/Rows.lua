@@ -40,7 +40,7 @@ local function clicked(row, button)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
         local live = d.item
-        if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.RecipeKey(live.learn.recipe), true) end
+        if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.LessonKey(live.learn), true) end
       end)
     end)
   end

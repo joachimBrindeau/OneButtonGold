@@ -18,7 +18,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   Run = function() ran = ran + 1 end, Skip = function(target, forever) skipped, skippedLine = forever and "never" or "once", target end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, RecipeKey = function(id) return "r" .. id end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 ns.Settling = function() return false end
@@ -245,6 +245,8 @@ do
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
+  item.learn = { item = 60, slots = 10, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Bag slots +10") G.has(hover(), "More room saves trips")
+  G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.
   local previous = step

@@ -42,6 +42,18 @@ local function slots(id)
   end
   return n
 end
+-- The smallest bag that takes everything, how many slots it has, 0 for an empty place, and the slots of all of these.
+function ns.SmallestBag()
+  local smallest, size, total = nil, math.huge, 0
+  for bag = 1, NUM_BAG_SLOTS do
+    local n, _, family = C_Container.GetContainerNumSlots(bag), C_Container.GetContainerNumFreeSlots(bag)
+    if n == 0 or family == 0 then
+      total = total + n
+      if n < size then smallest, size = bag, n end
+    end
+  end
+  return smallest, size, total
+end
 -- Endless while the item is not loaded: better than sending the player to clean up for nothing.
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
 -- How many more fit in the stacks we already have.
@@ -95,6 +107,8 @@ local function bankedGoods(id, toPost)
   return math.max(0, math.min(toPost - ns.Postable(id), bank))
 end
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
+-- All we have of a bag that is not worn: the game may count worn ones too.
+function ns.Unworn(id) return ns.AtHand(id) + mailed(id) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
 function ns.Owned(id) return withBank(id) + mailed(id) end

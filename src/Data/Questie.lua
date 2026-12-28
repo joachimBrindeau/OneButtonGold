@@ -118,6 +118,22 @@ function ns.FindRecipeItems(recipes)
   return searching
 end
 
+-- The bags that QuestieDB knows. Looked up once per session, some each frame. Until then, those of the last time.
+local lookedForBags
+function ns.FindBags()
+  if not lookedForBags and library() then
+    lookedForBags = true
+    local found = {}
+    ns.Sliced(function()
+      for i, id in ipairs(quests.Item.GetAllIds()) do
+        if quests.Item.Get(id, "class") == Enum.ItemClass.Container then found[#found + 1] = id end
+        if i % 250 == 0 then coroutine.yield() end
+      end
+    end, function(ok) if ok then ns.db.bags = found else quests = false end end)
+  end
+  return ns.db.bags
+end
+
 -- Runs a look in the library. Nil without it, or when it has changed.
 local function ask(look, ...)
   if not library() then return end

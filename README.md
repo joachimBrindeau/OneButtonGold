@@ -84,7 +84,7 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth learning" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and one click buys or learns each. Your next plan uses them.
+- "Worth getting" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and one click buys or learns each. Your next plan uses them.
 
 ## Works with Questie, AllTheThings, ForeverDB, TomTom and TradeSkillMaster
 

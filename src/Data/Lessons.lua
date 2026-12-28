@@ -14,9 +14,9 @@ function ns.Sources.SkillFor(item, ranks)
   end
 end
 
--- What a recipe item costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
-local function lesson(item)
-  if ns.Owned(item) > 0 then -- it costs what selling it would bring
+-- What a recipe item or a bag costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
+local function lesson(item, owned)
+  if (owned or ns.Owned(item)) > 0 then -- it costs what selling it would bring
     local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
     return sale and ns.Planner.Net(sale.now) or 0, "bags"
   end
@@ -104,8 +104,58 @@ local function addRanks(out, ranks, caps)
   end
 end
 
--- True once a recipe is known, or the cap of a rank was raised.
+local MOST_SLOTS = 40 -- more than any bag has
+local function isBag(id)
+  local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
+  return class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
+end
+-- Every bag for all goods that we can make, learn to make, saw at a vendor or know from QuestieDB: { [item] = true }.
+function ns.Sources.BagItems()
+  local out = {}
+  local function add(id) if id and isBag(id) then out[id] = true end end
+  for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do add(r.output) end end
+  for id in pairs(ns.db.vendor) do add(id) end
+  for _, id in ipairs(ns.FindBags()) do add(id) end
+  return out
+end
+
+local sizes = {} -- by item, false when its tooltip tells none
+-- How many slots a bag has. Only its tooltip tells, so look for the line the game would write for each size.
+local function bagSize(id)
+  if sizes[id] == nil then
+    local _, _, name = C_Item.GetItemInfoInstant(id)
+    local tip = C_TooltipInfo.GetItemByID(id)
+    if not tip or not tip.lines or #tip.lines < 2 then ns.Sources.RequestItem(id) return false end
+    local size = false
+    for n = 1, MOST_SLOTS do
+      local text = CONTAINER_SLOTS:format(n, name)
+      for _, line in ipairs(tip.lines) do if line.leftText == text then size = n end end
+    end
+    sizes[id] = size
+  end
+  return sizes[id]
+end
+
+-- Bags larger than the smallest we wear, in the same form as a recipe. learn.slots: how many more slots it gives.
+-- learn.total: the slots of all bags before it. One we have, or that the plan makes, costs what selling it would bring.
+local function addBags(out)
+  local smallest, size, total = ns.SmallestBag()
+  for id in pairs(smallest and ns.Sources.BagItems() or {}) do
+    local l = { item = id, slots = 0, total = total }
+    local cost, from, who = lesson(id, ns.Unworn(id))
+    local line = ns.Line(id)
+    if from ~= "bags" and line and line.kind == "craft" and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
+    if cost and not ns.db.never[ns.LessonKey(l)] then l.slots = (bagSize(id) or 0) - size end
+    if l.slots > 0 then
+      l.name, l.cost, l.from, l.who = ns.Name(id), cost, from, who
+      out[#out + 1] = { learn = l }
+    end
+  end
+end
+
+-- True once a recipe is known, the cap of a rank was raised, or a larger bag is worn.
 function ns.Sources.Learned(l)
+  if l.slots then return select(3, ns.SmallestBag()) > l.total end
   if not l.cap then return ns.Sources.Knows(l.recipe) end
   local _, caps = ns.Sources.ProfessionRanks()
   return caps[l.prof] ~= l.cap
@@ -119,6 +169,7 @@ function ns.Sources.Learnable()
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
+  addBags(out)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
