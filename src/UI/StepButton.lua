@@ -8,7 +8,12 @@ local shown -- the step on the button
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
+  if not shown or not (shown.run or not InCombatLockdown() and (shown.spell or shown.item or key and offered == INTERACT)) then return end
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "right-click the gear above" or "see the list")
+end
+
+function ns.UI.RunStep()
+  if shown then ns.Core.Run(shown) else ns.UI.ShowStep() end
 end
 
 -- The game's own page for it.
@@ -23,7 +28,7 @@ function ns.UI.CreateStepButton(frame)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
-  frame.go:SetScript("OnClick", ns.Core.Run)
+  frame.go:SetScript("OnClick", ns.UI.RunStep)
   cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   for _, button in ipairs({ frame.go, cast }) do
     button:SetText(" ") -- creates its label
@@ -83,7 +88,10 @@ local function show(step, waiting)
   ns.UI.frame.why = step.about
   ns.UI.frame.about:SetText(lineOf(step))
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
-  if GameTooltip:IsOwned(ns.UI.frame.go) then ns.UI.frame.go:GetScript("OnEnter")() end -- the mouse stays there from step to step
+  -- The mouse stays there from step to step, including over the secure overlay.
+  local go = ns.UI.frame.go
+  if GameTooltip:IsOwned(go) then go:GetScript("OnEnter")()
+  elseif not InCombatLockdown() and cast:IsShown() and GameTooltip:IsOwned(cast) then cast:GetScript("OnEnter")() end
   return step
 end
 

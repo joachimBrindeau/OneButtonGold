@@ -152,7 +152,7 @@ end
 
 function OneButtonGold_Toggle() ns.UI.frame:SetShown(not ns.UI.frame:IsShown()) end
 function OneButtonGold_Next()
-  if ns.UI.frame:IsShown() then ns.Core.Run() else ns.UI.frame:Show() end
+  if ns.UI.frame:IsShown() then ns.UI.RunStep() else ns.UI.frame:Show() end
 end
 
 BINDING_NAME_ONEBUTTONGOLD_TOGGLE = "One Button Gold: open or close"

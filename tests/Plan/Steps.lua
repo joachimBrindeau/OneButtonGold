@@ -29,6 +29,15 @@ do -- goods to post are no materials, in the bank either
 end
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 
+do -- Lack of gold is different from the player's spending ceiling.
+  C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.gold = 0
+  local step = C.NextStep()
+  eq(step.text, "Not enough gold for 1 Item1", "names the first purchase that is blocked")
+  eq(step.run, nil, "not clickable")
+  eq(step.about, "The plan continues when you have enough gold to buy one.", "says what will unblock it")
+  G.gold = 100 has(text(), "Auction House to buy", "one unit is enough to continue")
+end
+
 do -- The live purchase ceiling stops new spending, not work already paid for.
   C = materials()
   C.SetLimit(1) has(text(), "No room under your gold-at-work limit")

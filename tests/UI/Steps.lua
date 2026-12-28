@@ -5,6 +5,88 @@ local said, plan = S.said, S.plan
 local C
 
 ---------------------------------------------------------------- the real window on the real steps
+do -- A purchase must match the quantity the mouse click or key was shown.
+  for _, click in ipairs({ function() OneButtonGoldFrame.go.scripts.OnClick(OneButtonGoldFrame.go, "LeftButton") end, function() OneButtonGold_Next() end }) do
+    C = G.start(true)
+    local qty = 200
+    C.NextStep = function() return G.ns.Auction.OrderStep(1, qty, qty * 100, 30000) end
+    OneButtonGoldFrame:Show()
+    local button = OneButtonGoldFrame.go
+    eq(button.text, "Buy 200 Item1, 20000c", "the original offer was drawn")
+    qty = 150 -- the new offer is available before the next redraw
+    click()
+    eq(G.started, 0, "the first click does not ask for a different purchase")
+    eq(button.text, "Buy 150 Item1, 15000c", "redraws with the fresh offer")
+    click()
+    eq(G.quote and G.quote[2], 150, "the next click asks for the displayed quantity")
+    eq(G.confirmed, 0, "it still takes a separate click to buy")
+  end
+end
+
+do -- A secure spell is offered again when combat ends, not during the fight.
+  G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show()
+  local cast, button = OneButtonGoldCastButton, OneButtonGoldFrame.go
+  eq(cast.shown, true, "the spell is offered before combat")
+  G.fire("PLAYER_REGEN_DISABLED") G.combat = true G.frameEnds()
+  eq(cast.shown, false, "the cast button lets go before combat")
+  eq(button.enabled, false, "there is no spell to click")
+  eq(OneButtonGoldFrame.about.text, "Waits until the fight is over", "the window explains the block")
+  button.scripts.OnEnter()
+  eq(#GameTooltip.lines, 1, "a spell blocked by combat has no key hint")
+  G.combat = false G.fire("PLAYER_REGEN_ENABLED")
+  eq(cast.shown, true, "the spell returns on the combat event")
+  eq(G.keys.F, "OneButtonGoldCastButton", "the key can cast again")
+  OneButtonGoldFrame:Hide()
+  local old = button.text
+  for _, name in ipairs({ "SetText", "ClearAllPoints", "SetAllPoints", "SetShown", "SetAttribute" }) do
+    cast[name] = function() error("combat touched the hidden secure button: " .. name) end
+  end
+  G.fire("PLAYER_REGEN_DISABLED") G.combat = true G.frameEnds()
+  eq(button.text, old, "a closed window is not redrawn")
+  eq(G.keys.F, nil, "a closed window does not take the key")
+end
+
+do -- A hovered spell can change its explanation without changing which spell it casts.
+  C = G.start(true)
+  local about = "Needs a forge nearby"
+  C.NextStep = function() local step = G.ns.Step("craft", "Open Mining", nil, about) step.spell = "Smelting" return step end
+  OneButtonGoldFrame:Show()
+  local cast = OneButtonGoldCastButton
+  cast.scripts.OnEnter()
+  eq(GameTooltip.lines[2], about, "the secure button has its own tooltip")
+  about = "Opens Mining"
+  G.ns.UI.ShowStep()
+  eq(GameTooltip.lines[2], about, "the secure tooltip follows the step under the mouse")
+  eq(GameTooltip:IsOwned(cast), true, "the secure button still owns it")
+  has(table.concat(GameTooltip.lines, "\n"), "Your key: <F>")
+end
+
+do -- A disabled button explains itself without implying that a key can activate it.
+  C = G.start(true)
+  C.NextStep = function() return G.ns.Step("room", "Free 1 bag slot", nil, "No room for 2 Item1") end
+  OneButtonGoldFrame:Show()
+  local button = OneButtonGoldFrame.go
+  eq(button.enabled, false, "no action to click")
+  button.scripts.OnEnter()
+  eq(GameTooltip.lines[2], "No room for 2 Item1", "the reason stays visible")
+  eq(#GameTooltip.lines, 2, "only the title and reason, with no key hint")
+end
+
+do -- The key still works when the game handles interaction instead of a click.
+  C = G.start(true)
+  local step = G.ns.Step("collect", "Go to the mailbox")
+  step.near = { name = "Mailbox", map = 11, x = 0.5, y = 0.5, continent = 1, at = { x = 0, y = 0 }, folk = { GameObject2 = true } }
+  C.NextStep = function() return step end
+  G.reach = "GameObject-0-1-1-1-2-00AB" OneButtonGoldFrame:Show()
+  local button = OneButtonGoldFrame.go
+  eq(button.enabled, false, "the mouse button has no action")
+  eq(G.keys.F, "INTERACTTARGET", "the key is lent to the game")
+  button.scripts.OnEnter()
+  eq(GameTooltip.lines[2], "Your key: <F>", "the borrowed key stays in the tooltip")
+  G.reach = nil G.fire("PLAYER_SOFT_INTERACT_CHANGED")
+  eq(#GameTooltip.lines, 1, "walking away removes the key hint")
+end
+
 -- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
 do
   C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
