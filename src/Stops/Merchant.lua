@@ -3,6 +3,25 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
+function M.Go(phase, text, near, about)
+  local step = ns.Core.Go(phase, text, near, about)
+  step.shop = near -- the destination even if its map does not allow waypoints
+  return step
+end
+
+ns.On("GOSSIP_SHOW", function()
+  if ns.at.merchant or InCombatLockdown() or IsShiftKeyDown() then return end
+  local G = C_GossipInfo
+  if G.GetNumAvailableQuests() ~= 0 or G.GetNumActiveQuests() ~= 0 then return end
+  local options = G.GetOptions()
+  local only = options[1]
+  -- Forever exposes the vendor gossip icon (132060), not a service type. Let the game handle its own auto-selection.
+  if #options ~= 1 or only.icon ~= 132060 or only.status ~= Enum.GossipOptionStatus.Available then return end
+  if only.selectOptionWhenOnlyOption and not G.ForceGossip() then return end
+  local shop = ns.Core.NextStep().shop
+  if ns.AtStopNPC(shop) then G.SelectOptionByIndex(only.orderIndex) end
+end)
+
 local buying -- the newest stack the button waits for, until the goods arrive
 local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
 local function fresh(stack) return stack and time() - stack.at < ns.ANSWER end
@@ -164,11 +183,11 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
 end)
 
 -- What we cannot buy leaves the plan, or the next step would lead to its vendor for nothing. Not while goods still
--- arrive: they may be the last ones he had.
+-- arrive: they may be the last ones he had. So does what the profile has no use for.
 function M.DropBlocked()
   if arriving() then return end
   for _, l in ipairs(ns.Lines()) do
-    local why = ns.Planner.Resells(l) and obstacle(l.output, resaleLimit(l))
+    local why = ns.Core.Useless(l) and "Gives no skill" or ns.Planner.Resells(l) and obstacle(l.output, resaleLimit(l))
     if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do
@@ -266,14 +285,15 @@ function M.Step(automatic)
 end
 
 -- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
--- What is left after that, such as when the bags were full, takes a click.
+-- What is left after that, such as when the bags were full, takes a click. So does the first round, and the first with another
+-- profile: plans come by themselves, but the player must have agreed to spend gold on them.
 local arrived -- that plan, until then
 local function buyOnArrival(loaded)
   if not arrived or not loaded then return end
   local same = arrived == ns.char.plan
   arrived = nil
   local step = same and ns.Core.NextStep()
-  if not (step and step.here and step.phase == "vendor" and step.run) then return end
+  if not (ns.char.rounds and step and step.here and step.phase == "vendor" and step.run) then return end
   step = M.Step(true)
   if step and step.run then step.run() ns.Refresh() end
 end

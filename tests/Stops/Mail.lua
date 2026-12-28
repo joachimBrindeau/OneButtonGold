@@ -124,7 +124,7 @@ end
 
 G.start() -- only auction mail is taken, and never one that asks for gold
 G.inbox = { { kind = "letter", id = 4, n = 1 }, { kind = "buyer", id = 4, n = 1, cod = 500 } }
-G.fire("MAIL_SHOW") has(text(), "Make a plan")
+G.fire("MAIL_SHOW") has(text(), "Nothing to do now")
 
 ---------------------------------------------------------------- mail limits
 C = purchase() G.inbox[1].n = 150 G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(50, "the rest is still on its way")
@@ -153,7 +153,7 @@ G.inbox, G.looted = { { kind = "expired", id = 4, n = 4 } }, nil G.tick() eq(lin
 C = bought() -- the mail arrives just as the player walks away
 G.inbox = { sold, sold } G.fire("MAIL_SHOW") C.Run() G.closeMail() G.inbox, G.looted = { sold }, nil G.tick()
 eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "recorded") eq(G.looted, nil, "no other mail is taken")
-G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Make a plan") -- nothing in it
+G.start() G.inbox = { { kind = "seller", id = 5, n = 1, empty = true } } G.fire("MAIL_SHOW") has(text(), "Nothing to do now") -- nothing in it
 
 ---------------------------------------------------------------- one mail with many attachments
 for _, loading in ipairs({ true, 2 }) do -- the inbox header arrived before some or all of its attachment details
@@ -275,7 +275,7 @@ do -- if a visit ends before the ambiguity clears, purchases are still awaited a
 end
 
 G.new() AUCTION_EXPIRED_MAIL_SUBJECT = "%s: expired" G.login() -- a language with the item name first
-G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_SHOW") has(text(), "Make a plan")
+G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_SHOW") has(text(), "Nothing to do now")
 G.inbox[2] = { kind = "expired", id = 5, n = 4 } has(text(), "Collect ")
 C = purchase() G.inbox[1].stacks = 10 G.fire("MAIL_SHOW") C.Run()
 G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: still awaited in full") has(text(), "Collecting mail ")

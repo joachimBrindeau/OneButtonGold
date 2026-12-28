@@ -38,7 +38,7 @@ local function section(label) for _, p in ipairs(C.Phases()) do if p.label == la
 -- the setting
 start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(2550) eq(C.Collecting().name, "Cooking", "the one we chose")
 eq(char.collect, 2550, "kept by its spell") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")
-C.SetProfile("balanced") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Collector.List(), nil, "nor a route")
+C.SetProfile("earner") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Collector.List(), nil, "nor a route")
 
 -- what is listed
 start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
@@ -108,5 +108,5 @@ has(frame.gold.rate.text, "About ")
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
 eq(seen["Add ForeverDB to see drop chances"], true, "what a missing addon adds") eq(seen.Recipe90, true, "the first stop is open")
-C.SetProfile("balanced") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
+C.SetProfile("earner") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
 ATTC, GetLibQuestieDB = nil, nil

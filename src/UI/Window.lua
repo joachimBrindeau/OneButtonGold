@@ -67,6 +67,7 @@ function ns.UI.Refresh()
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
   end
+  if ns.Core.Continue() then return end -- draws again
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
@@ -94,7 +95,9 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a limit, or to reset the plan", function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskSettings, "Settings", function()
+    return ns.Core.Profile().point > 0 and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work"
+  end, function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."
   end)

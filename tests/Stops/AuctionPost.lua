@@ -123,7 +123,7 @@ bought() -- nobody else sells it, then one absurd listing, then one just below o
 G.market[5] = {} arrive(5) has(text(), "at 1000c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 99999, 1 } } arrive(5) has(text(), "at 1500c") G.fire("AUCTION_HOUSE_CLOSED")
 G.market[5] = { { 53, 1 } } arrive(5) has(text(), "at 53c") G.fire("AUCTION_HOUSE_CLOSED")
-G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Make a plan")
+G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Nothing to do now")
 -- The window shows the same loss.
 eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held))
 eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")

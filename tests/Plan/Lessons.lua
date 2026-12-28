@@ -101,7 +101,7 @@ do
   -- The button leads there, learns by a click, and plans with it. The same for every source and profile.
   local text = S.text
   local function replanned() G.frameEnds() G.frameEnds() for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
-  for _, mode in ipairs({ "balanced", "crafter", "leveler" }) do
+  for _, mode in ipairs({ "earner", "crafter", "leveler" }) do
     train({ cost = 40, skill = 200, recipe = 90 }, function()
       OneButtonGoldCharDB.mode = mode
       if mode == "leveler" then G.rank, G.cap, G.skill = 200, 300, { color = 0 } end -- it only learns what gives skill
@@ -134,6 +134,9 @@ do
   advise(function() G.map, G.npc, G.scan["50"] = 1, "Creature-0-0-0-0-9-0", 300 end)
   G.fire("MERCHANT_CLOSED") G.frameEnds()
   G.has(text(), "Buy the recipe for Robe from Trader Bob")
+  G.gossip = { { icon = 132060, status = 0, orderIndex = 1 } }
+  G.fire("GOSSIP_SHOW") eq(G.selectedGossip, 1, "opens the planned recipe merchant too")
+  G.fire("MERCHANT_CLOSED") G.frameEnds()
   l = phase("learn")[1].learn
   eq(l.seconds > 0, true, "charges for the trip")
   G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the observed merchant")
@@ -145,6 +148,13 @@ do
   eq(phase("learn")[1].learn.who, "Trader Bob", "restocking restores the merchant route")
   offer(100, 0) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
   eq(phase("learn")[1].learn.from, "ah", "also reconsiders the source when stock reaches zero")
+  -- The limits hold by themselves too, not only because a dearer offer changes the advice.
+  vendor(100) local worth = phase("learn")[1].learn
+  eq(G.ns.Merchant.Lesson(50, 99), nil, "never above the limit it is given") eq(G.ns.Merchant.Lesson(50, 100) ~= nil, true, "at the limit it is")
+  worth.worth = 1e6 C.SetLimit(G.ns.AtWork() + 99) eq(text():find("Item50"), nil, "nor for more than the budget has") C.SetLimit(G.ns.AtWork() + 100) eq(text(), "Buy Item50, 100c", "with room for it") C.SetLimit(nil)
+  -- Chosen for another profile, while the plan has work in progress: the next plan tells again what is worth learning.
+  vendor(100) OneButtonGoldCharDB.plan.counted = true C.SetProfile("leveler") eq(#(OneButtonGoldCharDB.learn or {}), 0, "advice for the old profile is gone")
+  vendor(100) C.Run() OneButtonGoldCharDB.plan.counted = true C.SetProfile("leveler") eq(G.ns.Lesson.Teaches(50), true, "but not that for a recipe already bought")
   advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
   local lesson = phase("learn")[1].learn G.ns.Lesson.Skip(lesson) eq(phase("learn"), nil, "skipped this time")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
@@ -173,7 +183,7 @@ do
     end) G.fire("MERCHANT_CLOSED")
     for _, r in ipairs(OneButtonGoldCharDB.learn or {}) do if r.cap then return r end end
   end
-  eq(ranked("balanced", 40), nil, "no use without skill points")
+  eq(ranked("earner", 40), nil, "no use without skill points")
   eq(ranked("leveler", 40, function() G.rank = 40 end), nil, "not before he teaches it")
   eq(ranked("leveler", 40, function() G.skill.grey = 75 end), nil, "no recipe gives skill after it")
   eq(ranked("leveler", 40, function() UnitLevel = function() return 9 end end), nil, "not at our level")

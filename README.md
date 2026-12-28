@@ -37,11 +37,11 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later.
+3. The first plan follows by itself, and so does every next one. Nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
 4. Choose a profile at the top left of the window. A new plan follows, unless you are still busy with the current one:
-   - Balanced: the most gold per hour.
+   - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: only levels your professions. It plans crafts that give skill, and nothing just for gold. The hardest recipes come first, as they give a point most often: orange, then yellow, then green. A craft that gives skill without losing gold is never too slow. In the gear, you set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, the plan stays empty and says why. When a higher rank would allow more skill, the button also leads to the next rank and learns it by a click. Goods you already made are still posted.
+   - Leveler: only levels your professions. It plans crafts that give skill, and nothing just for gold. The hardest recipes come first, as they give a point most often: orange, then yellow, then green. A craft that gives skill without losing gold is never too slow. It loses nothing for a point until you allow it in the gear, which only asks this with this profile. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, the plan stays empty and says why. When a higher rank would allow more skill, the button also leads to the next rank and learns it by a click. Goods you already made are still posted.
 5. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
@@ -61,9 +61,9 @@ These are estimates from listings and from your own sales, so goods can still st
 
 Some things happen without a click:
 
-- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted, also after a reset. Only the first plan needs a click. A plan you began stays while only vendor goods are left to buy.
-- When prices or stock changed before the first purchase, a new plan is made.
-- Opening a vendor buys what your plan needs there, within the price limits.
+- Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted. A plan you began stays while only vendor goods are left to buy.
+- When a plan is done, or prices or stock changed before the first purchase, a new plan is made.
+- Opening a vendor buys what your plan needs there, within the price limits. The first time, and after you choose another profile, it waits for your click.
 - Opening a mailbox collects your auction mail.
 
 ## Your plan, your choice

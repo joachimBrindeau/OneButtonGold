@@ -21,7 +21,7 @@ do
   C.Scan() eq(G.scans, 0, "not away from the Auction House") OneButtonGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan() C.Scan() eq(G.scans, 1, "once")
   local plan = OneButtonGoldCharDB.plan G.finish()
-  eq(OneButtonGoldCharDB.plan, plan, "nothing planned before") C.MakePlan() plan = OneButtonGoldCharDB.plan C.Fresh() eq(OneButtonGoldCharDB.plan, plan, "the same prices")
+  eq(OneButtonGoldCharDB.plan ~= plan, true, "the plan follows") plan = OneButtonGoldCharDB.plan
   OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(OneButtonGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
 
@@ -35,8 +35,8 @@ do
   local function leave() G.fire("AUCTION_HOUSE_CLOSED") end
   ready(true) G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "never used: stays closed") G.second() eq(G.scans, 1, "scans by itself")
   G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
-  newer() G.finish() eq(#C.Lines(), 0, "no first plan without a click") eq(OneButtonGoldFrame.go.text, "Make a plan", "offers one")
-  OneButtonGoldFrame.go.scripts.OnClick() eq(G.popup.MoneyInputFrame.copper, 0, "asks") G.invest(300000, true) eq(G.popup, nil, "Enter closes it") eq(C.Budget(), 300000, "the amount") eq(#C.Lines(), 1, "planned")
+  newer() G.finish() eq(#C.Lines(), 1, "the first plan needs no click") eq(OneButtonGoldCharDB.plan.counted, nil, "and spends nothing")
+  C.AskSettings() G.invest(300000) eq(C.Budget(), 300000, "the amount") eq(OneButtonGoldCharDB.plan.budget, 300000, "planned with it")
   local made = OneButtonGoldCharDB.plan newer() C.Fresh() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.popup, nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
   leave() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan ~= made, true, "a new visit: a new plan, also at the same prices")
   made = OneButtonGoldCharDB.plan G.second() eq(OneButtonGoldCharDB.plan, made, "once per visit")
@@ -48,8 +48,6 @@ do
   made = OneButtonGoldCharDB.plan made.bought = true newer() C.Fresh() eq(OneButtonGoldCharDB.plan, made, "but not after a purchase in this visit") made.bought = nil
   leave() C.Lines()[1].left = 0 OneButtonGoldFrame:Hide() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "all done: offers the next round")
   G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan ~= made, true, "which starts by itself") eq(G.popup, nil, "without asking") eq(C.Budget(), 300000, "with the last limit")
-  made = OneButtonGoldCharDB.plan C.AskPlan() eq(G.popup.MoneyInputFrame.copper, 300000, "shows the limit")
-  G.popup:Hide() eq(OneButtonGoldCharDB.plan, made, "cancel changes nothing")
   C.Scan() has(text(), "Reading prices") leave() eq(OneButtonGoldFrame.go.text:find("Reading prices"), nil, "leaving stops the wait")
 end
 -- A second visit with half of the crafts left: a new product joins, and paid materials are not bought again.
@@ -80,16 +78,6 @@ do
   G.gold, OneButtonGoldDB.vendor[5].price = 52, 54 has(text(), "Not enough gold for 1 Item5")
   eq(visit(), false, "the vendor asks more than we have: a new plan")
 end
--- After a reset, nothing is planned until the next visit. That one plans by itself.
-do
-  C = S.purchase() local char = OneButtonGoldCharDB
-  G.fire("AUCTION_HOUSE_CLOSED") C.Reset() local reset = char.plan
-  G.second() eq(char.plan, reset, "no plan right after a reset")
-  G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second()
-  eq(char.plan ~= reset, true, "the next visit plans again") eq(char.plan.at ~= nil, true, "a real plan")
-  eq(S.find(3) ~= nil, true, "with crafts")
-  G.fire("AUCTION_HOUSE_CLOSED")
-end
 -- The previous visit's checked plan may not buy before this visit has planned again.
 for _, banked in ipairs({ false, true }) do
   C = S.purchase()
@@ -103,12 +91,12 @@ for _, banked in ipairs({ false, true }) do
   G.second() eq(OneButtonGoldCharDB.plan ~= old, true, "planned on this visit, even with goods in the bank")
   if banked then eq(S.find(3).toPost, 1, "banked goods still to post") end
 end
--- Asking for a plan reads old prices first. One click, then the plan follows.
+-- A new plan reads old prices first, then follows by itself.
 do
   C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() G.scanner(false)
-  local function ask() OneButtonGoldFrame.go.scripts.OnClick() G.invest(300000) end
+  local function ask() C.NewPlan() end
   G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 0, "new prices: no scan") G.lastScan(true)
-  eq(text(), "Make a plan", "one button") ask() eq(G.scans, 1, "old prices: scans first") eq(#C.Lines(), 0, "no plan on old prices")
+  S.drop() eq(text(), "Nothing to do now", "says so") C.Run() eq(G.scans, 1, "old prices: scans first") eq(#C.Lines(), 0, "no plan on old prices")
   eq(text(), "Reading prices for your next plan (0%)...", "says what for") eq(C.NextStep().about, "Your plan follows by itself", "and what comes")
   G.finish() eq(#C.Lines(), 1, "planned") eq(G.scans, 1, "one scan")
   C.Scan() eq(C.NextStep().about, "Only what you can make, buy or resell", "work left: no word about leaving")

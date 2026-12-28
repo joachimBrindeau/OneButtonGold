@@ -15,6 +15,15 @@ function ns.InReach(near)
   return who and near.folk[who] or false
 end
 
+-- Gossip must match the specific NPC, not the group that can serve the same purpose.
+function ns.AtStopNPC(near)
+  local who = near and whois("npc")
+  if not who then return false end
+  if near.unit then return near.unit == who end
+  local known = next(near.folk)
+  return known == who and next(near.folk, known) == nil -- a learned spot must identify one seller
+end
+
 -- Where we stand, as a place. Nil inside a dungeon. map is missing when the game has none.
 function ns.Here()
   local x, y, _, continent = UnitPosition("player")

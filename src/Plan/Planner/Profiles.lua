@@ -7,7 +7,6 @@ local P = ns.Planner
 P.BASE = {
   craft = 1, -- what a second of crafting counts for, 0 when the player is away from the keyboard
   point = 0, -- the seconds of work that a skill point is worth. Above 0, a craft may lose gold for one: what the player accepts
-  loss = 100, -- the copper proposed for that, until the player answers
   skillTime = 1, -- what a second counts for in runs that give skill and lose no gold, trips for them too. 0: never too slow
   plain = 1, -- 0: only runs that give skill, so nothing just for gold. Only where a point is worth something
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
@@ -23,7 +22,7 @@ P.BASE = {
 
 -- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
 P.PROFILES = {
-  { key = "balanced", label = "Balanced", about = "The most gold per hour." },
+  { key = "earner", label = "Earner", about = "The most gold per hour." },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0 },

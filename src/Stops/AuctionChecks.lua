@@ -177,7 +177,7 @@ local function checkStep()
   if failed and plan.profit > 0 and plan.profit >= plan.expected * P.FILLED then failed = nil return end
   -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
   replan = failed and function() failed, replan = nil, nil ns.Core.NewPlan() end or nil
-  return replan and ns.Step("plan", "Make a new plan", replan, "Prices or stock changed. Uses your gold for what pays now") or nil
+  return replan and ns.Step("plan", "Making a new plan...", replan, "Prices or stock changed. Uses your gold for what pays now") or nil
 end
 -- Planning spends nothing, so it needs no click. Not once materials are paid, such as by hand meanwhile.
 function A.Replan() if replan and not ns.Core.InUse() then replan() end end

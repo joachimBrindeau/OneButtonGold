@@ -27,7 +27,7 @@ ns.On("PLAYER_LOGIN", function()
   -- db.special: what vendors sell for more than gold: { price, costs, stock, who }, see Merchant.lua.
   for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
   db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
-  -- char.loss: the most to lose for a skill point in the Leveler profile, nil until the player answered.
+  -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.
   -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
   -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.

@@ -58,7 +58,7 @@ for _, names in ipairs({ { "frFR", "Brassards barbares", "Patron : Brassards bar
   G.learn()
   local recipes = OneButtonGoldCharDB.lessons
   recipes[78].items = {} -- the first scan with the old lookup already cached a miss
-  if locale ~= "frFR" then recipes[78].itemsLocale = locale end -- it knew the locale but not its recipe separator
+  recipes[78].itemsLocale = locale ~= "frFR" and locale or nil -- it knew the locale but not its recipe separator
   G.ns.FindRecipeItems(recipes)
   eq(recipes[78].items[1], 12, "finds a recipe item on " .. locale .. " even after a cached miss")
   local cache = recipes[78].itemsLocale

@@ -15,7 +15,7 @@ G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) eq(line().toPost, 100, "a 
 C = bench() open("Leatherworking") G.search = "mine" C.Run() eq(G.search, "mine", "the player's own search stays")
 C = bench() open("Tailoring") eq(C.NextStep().run, nil, "another profession")
 C = bench() G.bag[1], OneButtonGoldCharDB.mail[1] = 0, 200 open("Leatherworking") eq(C.NextStep().run, nil, "materials in the mail cannot be used")
-bench() open("Leatherworking") G.cooldown = 100 has(text(), "Make a plan") eq(logged("changed", "On cooldown"), true, "says why") eq(line().left, 0, "left out")
+bench() open("Leatherworking") G.cooldown = 100 has(text(), "Nothing to do now") eq(logged("changed", "On cooldown"), true, "says why") eq(line().left, 0, "left out")
 for _, who in ipairs({ "linked", "guild", "npc" }) do
   C = bench() G.viewing = who open("Leatherworking") eq(C.NextStep().run, nil, "not our own window: " .. who)
 end

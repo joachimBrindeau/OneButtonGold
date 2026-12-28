@@ -20,7 +20,6 @@ do
   local function finish() local n = 0 while C.Planning() do n = n + 1 assert(n < 5000, "never ends") G.frameEnds() end return n end
   local old = slow() C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "not in the frame of the click") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
   eq(finish() > 1, true, "over many frames") eq(OneButtonGoldCharDB.plan ~= old, true, "then the plan") eq(#C.Lines(), 1, "the same as at once")
-  slow() C.MakePlan() G.frameEnds() C.Reset() for _ = 1, 500 do G.frameEnds() end eq(#C.Lines(), 0, "a reset stops it") eq(C.Planning(), false, "for good")
   slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = OneButtonGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(OneButtonGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
 end
 
@@ -65,7 +64,7 @@ do -- if goods keep arriving, finish the Auction House visit without replacing t
   for _ = 1, 10 do G.second() end
   eq(#G.said, messages, "the visit does not keep retrying")
   eq(C.Planning(), false, "no new automatic attempt")
-  eq(text(), "Make a plan", "the player can ask again") eq(C.NextStep().run, C.AskPlan, "the button can be clicked")
+  eq(text(), "Nothing to do now", "the player can ask again") eq(C.NextStep().run, C.NewPlan, "the button can be clicked")
 end
 
 ---------------------------------------------------------------- making the plan
@@ -77,7 +76,7 @@ eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "th
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
-C = flip() C.Reset() G.bag[5] = 1000 C.MakePlan() eq(#C.Lines(), 0, "enough of it to sell") G.bound[5] = true C.MakePlan() eq(#C.Lines(), 1, "what is soulbound is no stock")
+C = flip() S.drop() G.bag[5] = 1000 C.MakePlan() eq(#C.Lines(), 0, "enough of it to sell") G.bound[5] = true C.MakePlan() eq(#C.Lines(), 1, "what is soulbound is no stock")
 C = materials() eq(C.InUse(), true, "paid materials to use") line().left = 0 eq(C.InUse(), nil, "all of them used")
 C = flip() G.ns.Sources.Opportunities = function() error("broken") end pcall(C.MakePlan) eq(C.Planning(), false, "an error does not leave it planning for ever")
 do -- gold at work: what we can still find, at what it cost
@@ -134,27 +133,23 @@ end
 for _, at in ipairs({ -90000, false }) do -- scanned over a day ago, or never
   C = flip() G.learn() G.fire("MERCHANT_CLOSED") C.Lines()[1].left = 0 OneButtonGoldCharDB.scanned = at or nil
   local plan = OneButtonGoldCharDB.plan eq(text(), "Go to the Auction House to plan", "no plan on old prices")
-  C.AskPlan() eq(said("too old"), false, "opens, to reset it") G.invest() eq(G.popup ~= nil, true, "but makes no plan") eq(said("too old"), true, "says why") eq(OneButtonGoldCharDB.plan, plan, "the plan stays")
-  G.third() eq(#C.Lines(), 0, "dropped, also with old prices") C.AskPlan() eq(G.popup, nil, "nothing to drop: asks for no amount")
+  C.Fresh() C.Replan() eq(OneButtonGoldCharDB.plan, plan, "nor by itself")
 end
 
--- The popup for a plan also drops it, but never goods that are paid for.
+-- The next plan follows by itself when all is done, and what the player skipped does not come back at once.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show()
-  local function click() C.AskPlan() G.third() end
-  click() eq(#C.Lines(), 0, "dropped") eq(G.popup, nil, "and closed") C.AskPlan() eq(G.popup.info.DisplayButton3(), false, "nothing to drop") G.popup:Hide() eq(text(), "Make a plan", "ready for another")
-  OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(#C.Lines(), 0, "stays dropped with newer prices")
-  C.MakePlan() local l = C.Lines()[1] l.toPost = 2 C.Reset() eq(#C.Lines(), 1, "goods to post stay") eq(C.Lines()[1].left, 0, "nothing more to make") eq(C.Lines()[1].unitCost, l.unitCost, "with their cost")
-  -- Paid materials are of no use without their plan, so then a click asks first.
-  C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 local plan = OneButtonGoldCharDB.plan
-  eq(phase("left"), nil, "the plan uses them")
-  click() eq(OneButtonGoldCharDB.plan, plan, "asks first") eq(G.confirm ~= nil, true, "in the game's own popup")
-  G.confirm() eq(OneButtonGoldCharDB.plan ~= plan, true, "dropped once confirmed")
-  eq(phase("left")[1].id, 1, "then listed as left over") eq(phase("left")[1].qty, 10, "all of them") eq(phase("left")[1].why, "Not in this plan", "and why")
-  G.confirm = nil C.MakePlan() G.bag[1] = 0 click() eq(G.confirm, nil, "all used: nothing to ask")
-  C.MakePlan() OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 G.scan["3"] = 1 C.MakePlan() eq(line().left, 0, "its price fell")
+  C = G.start(true) G.learn() OneButtonGoldFrame:Show() G.fire("MERCHANT_SHOW") eq(#C.Lines(), 0, "nothing seen yet")
+  G.fire("MERCHANT_CLOSED") eq(#C.Lines(), 1, "the first plan needs no click")
+  local plan = OneButtonGoldCharDB.plan G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") eq(OneButtonGoldCharDB.plan, plan, "one that has work stays")
+  line().left = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldCharDB.plan ~= plan, true, "done: the next one") eq(line().left > 0, true, "with work")
+  C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.fire("PLAYER_MONEY") C.Fresh() eq(#C.Lines(), 0, "for this time")
+  C.MakePlan() C.Skip(line(), true) eq(#C.Lines(), 0, "never") C.Never("r77") eq(#C.Lines(), 1, "allowed again: planned at once")
+  OneButtonGoldCharDB.scanned = G.clock - 90000 plan = OneButtonGoldCharDB.plan line().left = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldCharDB.plan, plan, "never on old prices")
+  -- A craft with paid materials that a new plan drops is told.
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 eq(phase("left"), nil, "the plan uses them") G.scan["3"] = 1 C.MakePlan() -- its price fell
   eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("left")[1].id, 1, "and what is left of it")
-  C.Reset() G.scan["3"] = 1000 C.MakePlan() G.bag[2] = 5 G.scan["3"] = 1 C.MakePlan() eq(phase("changes")[1].why, "Waits for a better price", "with the reason")
+  S.drop() G.scan["3"] = 1000 C.MakePlan() G.bag[2] = 5 G.scan["3"] = 1 C.MakePlan() eq(phase("changes")[1].why, "Waits for a better price", "with the reason")
 end
 
 -- What a material may cost at most, newer prices than the plan, and products never suggested.

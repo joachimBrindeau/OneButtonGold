@@ -128,6 +128,6 @@ do
   eq(line().left, 100, "100 crafts of 2 seconds") eq(head(), "1 item, 200s", "the time they take")
   line().left = 31 eq(stat("Time"), G.ns.Time.Left() .. "s") eq(stat("Expect per hour"), rate, "the same") eq(G.ns.Time.Left() < plan.time, true, "less left") G.fire("PLAYER_MONEY") eq(head(), "1 item, 90s", "less with each craft") line().left = 29 G.fire("PLAYER_MONEY") eq(head(), "1 item", "under a minute says nothing")
   line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "not before it is posted")
-  line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "1 of 1", "posted") eq(stat("Time"), nil, "no time left")
+  line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "posted: the next plan") eq(OneButtonGoldCharDB.plan ~= plan, true, "by itself")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(progress(), "0 of 0", "what a check took off does not count") G.cast = 0
 end

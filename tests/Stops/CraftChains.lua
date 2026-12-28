@@ -41,7 +41,7 @@ do
   world() G.add(6, 200) open("Mining")
   local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
   OneButtonGoldCharDB.paid[6] = 110
-  C.Run() C.Reset() craft(80, 1)
+  C.Run() S.drop() craft(80, 1)
   eq(G.bag[1], 1, "the completed part is in the bags")
   eq(OneButtonGoldCharDB.paid[1], 110, "the part keeps its material cost")
   eq(#C.Lines(), 0, "an orphaned part is not added as goods to sell")
@@ -71,7 +71,7 @@ do
   for _, source in ipairs({ "ah", "vendor" }) do
     world() G.bag[1], OneButtonGoldCharDB.paid[1], G.bag[2] = 2, 100, 100
     if source == "vendor" then
-      C.Reset() G.scan["1"], G.scan["6"] = nil, nil G.goods[2] = { id = 6, price = 90, stock = 200 }
+      S.drop() G.scan["1"], G.scan["6"] = nil, nil G.goods[2] = { id = 6, price = 90, stock = 200 }
       G.fire("MERCHANT_SHOW") C.MakePlan() G.fire("MERCHANT_CLOSED")
       G.goods[2].stock = 0 G.fire("MERCHANT_SHOW")
     else

@@ -66,15 +66,9 @@ function G.invest(copper, enter, loss)
   local d = assert(G.popup, "no popup")
   if copper then d.MoneyInputFrame.copper = copper end
   if loss then OneButtonGoldLoss.copper = loss end
+  if loss then assert(d.insertedFrame, "does not ask for a loss") end
   if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
   elseif not d.info.OnAccept(d) then d:Hide() end
-end
-
--- The player clicks the third button of the popup, which is only there when the popup shows it.
-function G.third()
-  local d = assert(G.popup, "no popup")
-  assert(d.info.DisplayButton3(d), "no third button")
-  d.info.OnAlt(d) d:Hide()
 end
 
 function G.fire(e, ...)
@@ -142,17 +136,15 @@ return function()
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
   MoneyFrame_SetType = function(f, kind) f.moneyType = kind end
-  CANCEL, StaticPopupDialogs, G.popup = "Cancel", {}, nil
+  CANCEL, SAVE, StaticPopupDialogs, G.popup = "Cancel", "Save", {}, nil
   MoneyInputFrame_GetCopper = function(f) return f.copper end
   MoneyInputFrame_SetCopper = function(f, c) f.copper = c end
   MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
-  StaticPopup_Show = function(which)
-    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 } }
+  StaticPopup_Show = function(which, text, _, _, inserted)
+    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 }, text = text, insertedFrame = inserted }
     function d:Hide() info.OnHide(d) G.popup = nil end
     d.info, G.popup = info, d
     info.OnShow(d)
   end
-  StaticPopup_ShowGenericConfirmation = function(_, yes) G.confirm = yes end
-  G.confirm = nil
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end

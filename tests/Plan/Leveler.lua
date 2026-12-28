@@ -20,7 +20,7 @@ eq(points({ color = color.orange }, 50, 75, "Mining"), 1, "Smelting levels Minin
 G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75
 G.professions = { "Leatherworking" } G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
 local C, char = G.ns.Core, OneButtonGoldCharDB
-C.MakePlan() local old = char.plan eq(old.points, nil, "Balanced counts no points")
+C.MakePlan() local old = char.plan eq(old.points, nil, "Earner counts no points")
 for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
 eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan, old, "the old plan stays until then")
 G.learn() eq(char.plan ~= old, true, "planned after the last one") eq(char.plan.points.Leatherworking, 25, "up to the cap")
@@ -37,12 +37,12 @@ do
   local function lossy(loss)
     G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.scan["3"], G.market[3] = 250, { { 250, 5000 } }
     G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.mode = "leveler"
-    local core = G.ns.Core core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "proposed") G.invest(nil, nil, loss)
+    local core = G.ns.Core core.AskSettings() eq(OneButtonGoldLoss.copper, 0, "nothing until the player sets it") G.invest(nil, nil, loss)
     return core, core.Lines()[1]
   end
   local _, l = lossy(0) eq(l, nil, "nothing at a loss") eq(OneButtonGoldCharDB.loss, 0, "none is an answer too")
   local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
-  core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "shown again") G.popup:Hide()
+  core.AskSettings() eq(OneButtonGoldLoss.copper, 100, "shown again") G.popup:Hide()
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
   local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
   eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")
@@ -64,20 +64,35 @@ do
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
 end
 
+-- A plan from before the profile was chosen: nothing is bought for a craft without skill, unless its materials are paid.
+do
+  local function old(change)
+    S.materials() G.professions, G.rank, G.cap = { "Leatherworking" }, 50, 75
+    local c = OneButtonGoldCharDB
+    c.recipes[77].points, c.mode = nil, "leveler" if change then change(c) end
+    return S.text(), G.ns.Lines()[1].left
+  end
+  local step, left = old() eq(step:find("^Buy "), nil, "buys nothing for it") eq(left, 0, "off the plan")
+  has(old(function(c) c.recipes[77].points = 1 end), "Buy 200 Item1") has(old(function(c) c.paid[2] = 50 end), "Buy 200 Item1")
+  eq(select(2, old(function(c) c.recipes[77].points = 1 G.rank = 75 end)), 0, "nor at the cap")
+  C, char = G.ns.Core, OneButtonGoldCharDB
+  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
+  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+end
+
 -- Recipes saved by an older version have no color.
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 0, "nothing just for gold") eq(char.plan.why[1][1], "No recipe you know gives skill now", "says why")
-C.SetProfile("balanced") eq(char.read.Leatherworking, true, "going back asks nothing")
+C.SetProfile("earner") eq(char.read.Leatherworking, true, "going back asks nothing")
 
 -- A /reload before the profession is open does not lose the plan that was asked for.
 C.SetProfile("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
 G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the last one")
 
--- That plan does not follow on old prices, nor after the player dropped it.
+-- That plan does not follow on old prices.
 local function asked(change)
-  C.SetProfile("balanced") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
+  C.SetProfile("earner") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
   G.learn() return OneButtonGoldCharDB.plan ~= old
 end
 eq(asked(function() end), true, "planned")
-eq(asked(function() C.Reset() end), false, "dropped meanwhile")
-eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old") has(S.text(), "Go to the Auction House")
+eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old")

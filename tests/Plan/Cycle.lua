@@ -4,16 +4,15 @@ local eq, has = G.eq, G.has
 
 local C = G.start()
 local function text() return C.NextStep().text end
-eq(text(), "Make a plan", "starts with a plan")
+eq(text(), "Nothing to do now", "starts with a plan")
 G.learn()
 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
-C.Run() eq(#C.Lines(), 0, "asks first") eq(G.popup.MoneyInputFrame.copper, 0, "no limit yet") G.invest() eq(OneButtonGoldCharDB.limit, nil, "empty is no limit")
-eq(#C.Lines(), 1, "only the learned recipe is planned")
+C.Fresh() eq(#C.Lines(), 1, "only the learned recipe is planned, without a click")
 eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")
 
-G.fire("MERCHANT_SHOW")
-eq(G.bag[2], 100, "bought when the vendor opens")
+G.fire("MERCHANT_SHOW") eq(G.bag[2] or 0, 0, "the first round spends nothing without a click") C.Run()
+eq(G.bag[2], 100, "bought")
 G.fire("MERCHANT_CLOSED")
 has(text(), "Auction House to buy")
 
@@ -53,7 +52,7 @@ eq(next(OneButtonGoldCharDB.listed), nil, "sold and expired goods are no longer 
 G.bag = {} C.Lines()[1].toPost = 0 C.MakePlan() G.bag[2] = 500 G.market[1] = { { 500, 5000 } }
 G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) text()
 eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad price")
-has(text(), "Make a new plan") C.Run() eq(#C.Lines(), 0, "the new plan knows that Item1 is too expensive")
+has(text(), "Making a new plan") C.Run() eq(#C.Lines(), 0, "the new plan knows that Item1 is too expensive")
 G.ns.Sources.live = {} -- a new scan replaces what the checks found
 -- a recipe with a long cooldown is planned once, whatever the market could take
 G.market[1] = { { 100, 5000 } } G.bag = {}

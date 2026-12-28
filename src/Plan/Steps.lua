@@ -24,7 +24,7 @@ end
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
   local near = ns.NearestVendor(id)
-  return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
+  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
 end
 
@@ -137,7 +137,7 @@ function C.NextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
-  return ns.Step("plan", "Make a plan", C.AskPlan)
+  return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 
 function C.Run()

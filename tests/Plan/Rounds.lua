@@ -30,10 +30,10 @@ eq(OneButtonGoldCharDB.rounds.n, 2, "another round") eq(math.abs(OneButtonGoldCh
 
 do -- choosing a profile plans with it, but never replaces work in progress
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
-  eq(core.Profile().key, "balanced", "the default") core.SetProfile("balanced") eq(char.plan, plan, "the same one changes nothing")
+  eq(core.Profile().key, "earner", "the default") core.SetProfile("earner") eq(char.plan, plan, "the same one changes nothing")
   char.rounds = { n = 9, wage = 1e9, at = G.clock } core.SetProfile("crafter")
   eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it") eq(char.rounds, nil, "the usual gold per hour starts again")
-  char.mode = "gone" eq(core.Profile().key, "balanced", "an unknown mode is the default")
+  char.mode = "balanced" eq(core.Profile().key, "earner", "a key from before is the default")
   core = bought() char = OneButtonGoldCharDB plan = char.plan core.SetProfile("crafter")
   eq(char.mode, "crafter", "saved for the next plan") eq(char.plan, plan, "paid materials keep their plan")
 end
@@ -44,7 +44,10 @@ do -- what the profile sets outside the planner
   base.share = share * 2 eq(G.ns.Most(5) > bags, true, "share, of the bags too") base.share = share
   char.rounds = { n = 9, wage = char.plan.wage * 3, at = G.clock } eq(core.Poor(char.plan), true, "too poor")
   base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
-  local loss = base.loss base.loss = 70 core.AskPlan() eq(OneButtonGoldLoss.copper, 70, "loss") G.popup:Hide() base.loss = loss
+  core.AskSettings() eq(G.popup.insertedFrame, nil, "no question about skill") has(G.popup.text, "gold at work") G.invest(300000, true)
+  eq(G.popup, nil, "Enter closes it") eq(char.limit, 300000, "saved") eq(char.loss, nil, "nothing else")
+  core.AskSettings() eq(G.popup.MoneyInputFrame.copper, 300000, "shows the limit") G.popup:Hide() eq(char.limit, 300000, "cancel changes nothing")
+  core.AskSettings() G.invest(0) eq(char.limit, nil, "empty is no limit")
 end
 do -- crafting time counts, but not for a crafter
   G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") local core, char = G.ns.Core, OneButtonGoldCharDB

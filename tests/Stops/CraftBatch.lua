@@ -60,7 +60,7 @@ for _, replace in ipairs({ false, true }) do
   C_TradeSkillUI.CraftRecipe = function() end
   OneButtonGoldCharDB.paid[1] = 400
   C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
-  if replace then G.scan["3"] = 1 C.MakePlan() else C.Reset() end
+  if replace then G.scan["3"] = 1 C.MakePlan() else S.drop() end
   eq(S.find(3), nil, "the old work is no longer planned")
   G.casting, G.spell = nil, nil craft(77, 1)
   local goods = S.find(3)
@@ -83,7 +83,7 @@ end
 do -- the game dropped the order without a word, and nobody looked at the button since: a much later craft is the player's own
   C = bench(5) open("Leatherworking")
   local craft = C_TradeSkillUI.CraftRecipe C_TradeSkillUI.CraftRecipe = function() end
-  C.Run() C.Reset() G.clock = G.clock + 3600
+  C.Run() S.drop() G.clock = G.clock + 3600
   G.casting, G.spell = "Recipe77", 77 G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
   G.casting, G.spell = nil, nil craft(77, 1)
   eq(S.find(3), nil, "not to post")
