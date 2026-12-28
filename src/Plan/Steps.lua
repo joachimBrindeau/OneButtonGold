@@ -141,10 +141,17 @@ function C.NextStep()
   return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 
-function C.Run()
+-- Steps and their closures are rebuilt at each look. Compare what the player was offered, not the closure.
+local function matches(a, b)
+  if a.phase ~= b.phase or a.text ~= b.text or a.spell ~= b.spell or a.item ~= b.item or a.here ~= b.here then return false end
+  if a.near == b.near then return true end
+  return a.near and b.near and a.near.name == b.near.name and a.near.map == b.near.map and a.near.x == b.near.x and a.near.y == b.near.y
+end
+
+function C.Run(shown)
   local step = C.NextStep()
   if step.phase == "craft" and ns.Settling() then return end
-  if step.run then step.run() end
+  if step.run and (not shown or shown.run and matches(step, shown)) then step.run() end
   ns.Refresh()
 end
 

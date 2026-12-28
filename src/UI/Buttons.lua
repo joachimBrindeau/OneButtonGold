@@ -28,7 +28,9 @@ function ns.UI.Explain(button, title, hint, about)
     GameTooltip_SetTitle(GameTooltip, type(title) == "string" and title or title())
     local more = about and about()
     if more then GameTooltip_AddNormalLine(GameTooltip, more) end
-    GameTooltip_AddInstructionLine(GameTooltip, type(hint) == "string" and hint or hint())
+    local instruction = hint
+    if type(hint) == "function" then instruction = hint() end
+    if instruction then GameTooltip_AddInstructionLine(GameTooltip, instruction) end
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", GameTooltip_Hide)

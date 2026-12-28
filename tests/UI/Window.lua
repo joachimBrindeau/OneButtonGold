@@ -174,8 +174,9 @@ eq(OneButtonGoldFrame.rescan, nil, "nothing about scans to look after")
 do
   local function tip() ns.UI.Refresh() GameTooltip.lines = {} OneButtonGoldFrame.go.scripts.OnEnter(OneButtonGoldFrame.go) return GameTooltip.lines end
   local above = OneButtonGoldFrame.about
+  step = { phase = "plan", text = "Make a plan", run = C.Run }
   eq(#tip(), 2, "the step and the key") eq(tip()[1], step.text, "all of its text, as the button may cut it") eq(above.text, "", "nothing to add")
-  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 3, "and the key") eq(above.text, "No room for 5 Item1", "also above a button without a click")
+  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 2, "no key") eq(above.text, "No room for 5 Item1", "also above a button without a click")
   step.run = function() end tip() eq(above.text, "", "not when there is something to click") step.near = { away = "3 min away" } tip() eq(above.text, "3 min away", "how far to go") step.run, step.near = nil, nil
   step.spell = "Cooking" G.combat = true ns.UI.ShowStep() eq(above.text, "Waits until the fight is over", "a spell in a fight") G.combat, step.spell = false, nil
   step.about = "No room for 2 Item1" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "follows the step under the mouse")
@@ -211,9 +212,13 @@ do
   G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.
-  for _, b in ipairs({ OneButtonGoldFrame.go, cast }) do
+  local previous = step
+  for _, offer in ipairs({ { run = C.Run, button = OneButtonGoldFrame.go }, { spell = "Cooking", button = cast } }) do
+    step = { phase = "plan", text = "Make a plan", run = offer.run, spell = offer.spell } ns.UI.ShowStep()
+    local b = offer.button
     GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
   end
+  step = previous ns.UI.ShowStep()
 end
 -- Items have their quality colour, and a modified click links them like anywhere in the game.
 do
