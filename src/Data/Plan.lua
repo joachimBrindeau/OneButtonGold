@@ -24,12 +24,29 @@ function ns.LineFor(old, unit)
   end
   return l
 end
+-- A line only to post goods we have. unit: what one cost.
+function ns.GoodsLine(id, qty, unit)
+  local seen = ns.Sources.Price(id)
+  local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
+  local l = ns.Planner.NewLine({ key = "v" .. id, kind = "vendor", output = id, yield = 1 }, {}, unit,
+    { price = usual, usual = usual, days = seen and seen.days })
+  ns.Planner.Retire(l, qty)
+  return l
+end
 ns.LOSS = "Would lose %s each"
 -- How many of an item wait to be posted, those skipped this time too: they are no materials.
 function ns.ToPost(id)
   local line = ns.Line(id)
   local n = line and line.toPost or 0
   for _, l in ipairs(ns.Skipped()) do if l.output == id then n = n + l.toPost end end
+  return n
+end
+-- How many of those were left over by this plan. The next one may use them as materials.
+function ns.Spare(id)
+  local n = 0
+  for _, list in ipairs({ ns.Lines(), ns.Skipped() }) do
+    for _, l in ipairs(list) do if l.output == id and l.spare then n = n + l.toPost end end
+  end
   return n
 end
 -- Goods that were posted no longer wait for it: first those of the plan, then the skipped ones.

@@ -44,10 +44,11 @@ local function loaded(job, look)
 end
 
 -- Goods made earlier but not posted yet: they stay when the plan goes. Those skipped this time come back with the next one.
-local function unposted()
+-- replan: what the old plan left over goes, as the new one looks at it again.
+local function unposted(replan)
   local kept, by = {}, {}
   local function keep(l)
-    if l.toPost <= 0 then return end
+    if l.toPost <= 0 or replan and l.spare then return end
     P.Retire(l, l.toPost)
     if by[l.output] then return P.Inherit(by[l.output], l) end
     kept[#kept + 1], by[l.output] = l, l
@@ -74,6 +75,9 @@ local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Re
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
 
+-- What a new plan may use as materials.
+local function material(id) return ns.Incoming(id) + ns.Spare(id) end
+
 local function moved(known, read)
   for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
 end
@@ -93,12 +97,20 @@ end
 
 -- Makes this the current plan. Goods still to post come along.
 local function adopt(plan)
-  local paid, kept = begun(), unposted()
+  local paid, kept = begun(), unposted(true)
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
   ns.char.plan = plan
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
+  end
+  -- What it leaves over and sells for more than it cost is posted too.
+  for _, i in ipairs(ns.LeftOver()) do
+    if i.act == "post" and not ns.Line(i.id) then
+      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.AtHand(i.id)), ns.char.paid[i.id])
+      P.Spare(l)
+      table.insert(plan.lines, l)
+    end
   end
   for _, b in ipairs(paid) do
     local new = ns.Line(b.id)
@@ -122,7 +134,7 @@ local function make(job)
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(stock)
-  local free, materials = cached(ns.Incoming)
+  local free, materials = cached(material)
   local mode, castTime = C.Mode(), cached(ns.Sources.CastTime)
   local env = {
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
@@ -140,7 +152,7 @@ local function make(job)
   local plan = mode.point and P.Level(opps, env, budget, ns.Sources.Points(), mode.point) or P.Plan(opps, env, budget)
   if making ~= job then return end
   -- A delivery between frames can change what still needs to be bought.
-  if moved(held, stock) or moved(materials, ns.Incoming) then
+  if moved(held, stock) or moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
     making = nil
     arrived()

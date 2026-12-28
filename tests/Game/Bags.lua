@@ -26,12 +26,15 @@ return function()
     end
     return both
   end }
-  C_Container = { GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
+  -- At a vendor this sells the stack, elsewhere it uses it.
+  G.vendored = {}
+  local function sell(_, s) G.vendored[#G.vendored + 1] = { s, G.bag[s] } G.gold = G.gold + G.bag[s] * G.sells G.add(s, -G.bag[s]) end
+  C_Container = { UseContainerItem = sell, GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
     GetContainerItemInfo = function(_, s)
       local id = s > 10 and s - 10 or s
       local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
       if n > 0 then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end
     end }
-  ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s } end }
+  ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s, GetBagAndSlot = function() return 0, s end } end }
 end

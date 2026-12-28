@@ -3,7 +3,7 @@ local _, ns = ...
 
 local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought", crafted = "Crafted", posted = "Posted",
   sold = "Sold", expired = "Expired", cancelled = "Cancelled", changed = "Planned less", held = "On hold",
-  skipped = "No tool" }
+  skipped = "No tool", vendored = "To vendor" }
 
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
