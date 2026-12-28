@@ -87,7 +87,10 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
     for _, s in ipairs(ns.Shortages()) do if s.id == id then needed = s.qty end end
     local want = (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0)
     want = math.min(want, resale and resale.left or needed)
-    if want > 0 then await(id, want, unit, resale, red) end
+    if want > 0 then
+      await(id, want, unit, resale, red)
+      buying.several = coming ~= nil
+    end
   end)
 end)
 
@@ -172,6 +175,8 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
   if not (level or buying.red or blocked) then return end
   if not blocked then ns.char.refused[buying.id] = level or 0 end
+  -- Surely refused: the same goods can still come from elsewhere. With several on their way, the others may be paid.
+  if (blocked or level) and not buying.several then ns.Watch(buying.id) end
   buying, going = nil, nil
   ns.Refresh()
 end)

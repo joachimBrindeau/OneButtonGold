@@ -161,6 +161,10 @@ do -- goods of the plan bought by hand in Blizzard's window: counted, not bought
   flip() G.slow = true BuyMerchantItem(1, 150) G.add(5, 150) eq(line().toPost, 100, "more than planned is the player's own")
   flip() G.slow = true BuyMerchantItem(1, 20) G.fire("MERCHANT_CLOSED") G.clock = G.clock + 3600 G.add(5, 7)
   eq(line().toPost, 0, "found much later: not what was bought") eq(line().left, 100, "still to buy")
+  flip() G.slow = true BuyMerchantItem(1, 20) G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) G.add(5, 7)
+  eq(line().toPost, 0, "refused: what comes from elsewhere is not what was bought") eq(line().left, 100, "all still to buy")
+  flip() G.slow = true BuyMerchantItem(1, 20) BuyMerchantItem(1, 20) G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) G.add(5, 20)
+  eq(line().toPost, 20, "one of two refused: the other was paid")
   materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") G.goods = { { id = 2, price = 50, stock = -1 }, { id = 9, price = 10, stock = -1 } }
   G.slow = true G.ns.at.merchant = true BuyMerchantItem(2, 5) G.add(9, 5) eq(OneButtonGoldCharDB.paid[9], nil, "not in the plan")
   BuyMerchantItem(1, 20) G.add(2, 20) eq(OneButtonGoldCharDB.paid[2], 50, "a material too") eq(line().toPost, 0, "which is not posted")
