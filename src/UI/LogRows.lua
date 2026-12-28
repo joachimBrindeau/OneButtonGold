@@ -59,8 +59,8 @@ end
 
 -- Status: what was really earned, and the gold at work.
 -- Items: the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
-local function addTotals(rows)
-  local stats, earned, tied, items, fromItems = {}, ns.Mail.Earned(), ns.AtWork(), {}, 0
+local function addTotals(rows, tied)
+  local stats, earned, items, fromItems = {}, ns.Mail.Earned(), {}, 0
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
     local sold = t.sold > 0
@@ -78,10 +78,10 @@ local function addTotals(rows)
 end
 
 -- Under those, newest first: one section for each day.
-function ns.UI.LogRows(stats)
+function ns.UI.LogRows(stats, tied)
   local rows, lines, earned = {}, {}, nil
   addSection(rows, "logPlan", "Current plan", nil, stats)
-  addTotals(rows)
+  addTotals(rows, tied)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
     lines[#lines + 1] = logItem(e)

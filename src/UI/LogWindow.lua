@@ -4,11 +4,12 @@ local _, ns = ...
 function ns.UI.DrawLog(rate, left)
   if not ns.UI.log:IsShown() then return end
   local stats = ns.UI.LogPlanStats(ns.char.plan, rate, left)
-  local state = ns.Day(time()) .. " " .. ns.logged
+  local tied = ns.AtWork()
+  local state = ns.Day(time()) .. " " .. ns.logged .. " " .. tied
   for _, s in ipairs(stats) do state = state .. " " .. s.note end
   if ns.UI.log.drawn == state then return end
   ns.UI.log.drawn = state
-  ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats), "Nothing happened yet")
+  ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats, tied), "Nothing happened yet")
 end
 
 -- At the right of the main window, or at its left when the screen ends there. As high, until the player gives it a size.

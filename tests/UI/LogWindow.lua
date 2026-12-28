@@ -81,7 +81,8 @@ end
 do
   G.start(true)
   for id, profit in pairs({ 10, 30, 20, 30 }) do G.ns.Total(id, 1, 0, profit) end
-  local order = {} for _, d in ipairs(G.ns.UI.LogRows({})) do if d.item and d.item.logged.total then order[#order + 1] = d.id end end
+  local order = {}
+  for _, d in ipairs(G.ns.UI.LogRows({}, G.ns.AtWork())) do if d.item and d.item.logged.total then order[#order + 1] = d.id end end
   eq(table.concat(order, " "), "2 4 3 1", "the best first")
   eq(G.ns.UI.Item({ id = 5 }).icon, nil, "an item has its own icon")
 end
@@ -94,6 +95,20 @@ do
   eq(OneButtonGoldLogFrame.list.rows[1].text, "Today", "before midnight")
   G.clock = G.clock + 120 G.fire("PLAYER_MONEY")
   eq(OneButtonGoldLogFrame.list.rows[1].text, "Yesterday", "an open log refreshed after midnight relabels the day")
+end
+
+-- Gold at work changes when goods leave the bags without a log entry.
+do
+  G.start(true) G.ns.Pay(5, 1200) G.add(5, 2)
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local function atWork()
+    for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == "Gold at work" then return r.note end end
+  end
+  eq(atWork(), "2400c", "all paid goods in the bags")
+  local logged = G.ns.logged
+  G.add(5, -1) eq(G.ns.logged, logged, "no new log entry")
+  eq(atWork(), "1200c", "an open log updates when paid goods leave the bags")
+  G.add(5, -1) eq(atWork(), nil, "the row disappears when no gold is at work")
 end
 
 ---------------------------------------------------------------- how far the plan is, and what other addons add
