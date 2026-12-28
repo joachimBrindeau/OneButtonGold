@@ -65,8 +65,8 @@ end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
   unanswered = unanswered + 1
-  purchase = { id = id, qty = qty, sent = time(), confirmed = true }
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
+  purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
   bought(id, qty, total, true) -- now, because the answer can be lost when the Auction House closes
 end)
 
@@ -112,6 +112,7 @@ ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
   -- When it may be about another purchase, keep waiting: that is better than buying twice.
   if purchase.confirmed and unanswered == 0 then
     ns.Count("mail", purchase.id, -purchase.qty)
+    if purchase.unit then ns.Unpay(purchase.id, purchase.unit, purchase.before) end
     ns.Log("failed", { id = purchase.id, qty = purchase.qty })
   end
   purchase = nil

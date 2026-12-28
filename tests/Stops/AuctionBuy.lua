@@ -85,6 +85,17 @@ do -- the list is not opened during a scan, which it would disturb, and a materi
   local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) if id ~= 1 then return seen(id) end end
   G.ns.Auction.Shop() eq(G.wanted and #G.wanted, 1, "listed without a known price") eq(S.said("in the last scan"), false, "nothing to warn about")
 end
+do -- a refused purchase leaves no trace in what our goods cost
+  S.materials() G.bag[1] = 10 G.ns.Pay(1, 100)
+  local before = G.ns.AtWork()
+  local function refused(unit)
+    C_AuctionHouse.StartCommoditiesPurchase(1, 5) G.fire("COMMODITY_PRICE_UPDATED", unit, unit * 5)
+    C_AuctionHouse.ConfirmCommoditiesPurchase(1, 5) table.remove(G.inbox) G.fire("COMMODITY_PURCHASE_FAILED")
+    G.eq(OneButtonGoldCharDB.paid[1], 100, "as before, refused at " .. unit) G.eq(G.ns.AtWork(), before, "nothing more at work")
+  end
+  refused(180) refused(60)
+end
+
 do -- gold at work has a purchase at once, also one made by hand: its mail may wait for long
   S.materials() local before = G.ns.AtWork()
   C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED", 90, 900) C_AuctionHouse.ConfirmCommoditiesPurchase(1, 10)

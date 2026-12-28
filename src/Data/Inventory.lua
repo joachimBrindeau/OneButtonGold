@@ -163,6 +163,8 @@ function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - 
 
 -- The most we paid for one of an item, while we have any: old and new ones look the same in the bags.
 function ns.Pay(id, unit) ns.char.paid[id] = math.max(ns.char.paid[id] or 0, unit) end
+-- That purchase failed: back to what we paid before it, unless something dearer came since.
+function ns.Unpay(id, unit, before) if ns.char.paid[id] == unit then ns.char.paid[id] = before end end
 
 -- Gold at work: what we paid for all we can still find, in the bags, the bank, the mail and our auctions.
 -- The records of unsold goods know what auctions cost, also cancelled and expired ones: a new plan may forget what we paid.
