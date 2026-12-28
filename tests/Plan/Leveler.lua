@@ -64,6 +64,22 @@ do
   G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
 end
 
+-- A plan from before the profile was chosen: nothing is bought for a craft without skill, unless its materials are paid.
+do
+  local function old(change)
+    S.materials() G.professions, G.rank, G.cap = { "Leatherworking" }, 50, 75
+    local c = OneButtonGoldCharDB
+    c.recipes[77].points, c.mode = nil, "leveler" if change then change(c) end
+    return S.text(), G.ns.Lines()[1].left
+  end
+  local step, left = old() eq(step:find("^Buy "), nil, "buys nothing for it") eq(left, 0, "off the plan")
+  has(old(function(c) c.recipes[77].points = 1 end), "Buy 200 Item1") has(old(function(c) c.paid[2] = 50 end), "Buy 200 Item1")
+  eq(select(2, old(function(c) c.recipes[77].points = 1 G.rank = 75 end)), 0, "nor at the cap")
+  C, char = G.ns.Core, OneButtonGoldCharDB
+  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
+  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+end
+
 -- Recipes saved by an older version have no color.
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 0, "nothing just for gold") eq(char.plan.why[1][1], "No recipe you know gives skill now", "says why")

@@ -15,6 +15,13 @@ function L.Skip(learn)
   for i, l in ipairs(ns.char.learn or {}) do if l == learn then table.remove(ns.char.learn, i) break end end
 end
 
+-- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.
+function L.Forget()
+  local kept = {}
+  for _, l in ipairs(ns.char.learn or {}) do if owned(l) then kept[#kept + 1] = l end end
+  ns.char.learn = kept
+end
+
 -- What can be learned at our skill, best first. Those we already have the item of come before the others.
 local function open()
   local have, out = {}, {}

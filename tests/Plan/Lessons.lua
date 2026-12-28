@@ -148,6 +148,13 @@ do
   eq(phase("learn")[1].learn.who, "Trader Bob", "restocking restores the merchant route")
   offer(100, 0) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
   eq(phase("learn")[1].learn.from, "ah", "also reconsiders the source when stock reaches zero")
+  -- The limits hold by themselves too, not only because a dearer offer changes the advice.
+  vendor(100) local worth = phase("learn")[1].learn
+  eq(G.ns.Merchant.Lesson(50, 99), nil, "never above the limit it is given") eq(G.ns.Merchant.Lesson(50, 100) ~= nil, true, "at the limit it is")
+  worth.worth = 1e6 C.SetLimit(G.ns.AtWork() + 99) eq(text():find("Item50"), nil, "nor for more than the budget has") C.SetLimit(G.ns.AtWork() + 100) eq(text(), "Buy Item50, 100c", "with room for it") C.SetLimit(nil)
+  -- Chosen for another profile, while the plan has work in progress: the next plan tells again what is worth learning.
+  vendor(100) OneButtonGoldCharDB.plan.counted = true C.SetProfile("leveler") eq(#(OneButtonGoldCharDB.learn or {}), 0, "advice for the old profile is gone")
+  vendor(100) C.Run() OneButtonGoldCharDB.plan.counted = true C.SetProfile("leveler") eq(G.ns.Lesson.Teaches(50), true, "but not that for a recipe already bought")
   advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
   local lesson = phase("learn")[1].learn G.ns.Lesson.Skip(lesson) eq(phase("learn"), nil, "skipped this time")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")

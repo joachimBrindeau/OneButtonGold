@@ -152,13 +152,11 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
 end)
 
 -- What we cannot buy leaves the plan, or the next step would lead to its vendor for nothing. Not while goods still
--- arrive: they may be the last ones he had. So do goods to resell in a profile that only wants skill: the plan can be
--- older than the choice of that profile.
+-- arrive: they may be the last ones he had. So does what the profile has no use for.
 function M.DropBlocked()
   if arriving() then return end
-  local skillOnly = ns.Core.Profile().plain == 0
   for _, l in ipairs(ns.Lines()) do
-    local why = ns.Planner.Resells(l) and (skillOnly and "Gives no skill" or obstacle(l.output, resaleLimit(l)))
+    local why = ns.Core.Useless(l) and "Gives no skill" or ns.Planner.Resells(l) and obstacle(l.output, resaleLimit(l))
     if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do

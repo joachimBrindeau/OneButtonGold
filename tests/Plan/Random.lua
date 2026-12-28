@@ -25,11 +25,38 @@ local stopsAfter -- crafts made before the next batch is interrupted, nil when i
 local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
 local leveled, lossy = 0, 0 -- steps with a plan that gives skill points, and posts of Item3 for less than it cost
 local refusePost, refusing, refused = false, false, 0 -- the next post is refused, the game still has to say so, and how many were
+local checked, leveling = 0, 0 -- purchases by the button that were checked, and those of them while only leveling
+-- Why the button should not have bought this now, nil when it should. Counted here from the plan, the bags and the profile,
+-- not with what the addon buys by: a mistake there must not excuse itself.
+local function needless(id, n, unit)
+  local need, toPost, useful = 0, 0, char().mode ~= "leveler"
+  checked = checked + 1
+  if char().mode == "leveler" then leveling = leveling + 1 end
+  for _, l in ipairs(char().plan and char().plan.lines or {}) do
+    if l.output == id and not l.part then toPost = toPost + l.toPost end
+    for _, i in ipairs(l.left > 0 and l.inputs or {}) do
+      if i.id == id and l.kind == "vendor" then
+        if char().mode == "leveler" then return ("bought %d Item%d to resell while only leveling"):format(n, id) end
+        if n > l.left then return ("bought %d Item%d to resell, planned %d"):format(n, id, l.left) end
+        return unit > i.unit * 1.1 + 0.001 and ("bought Item%d at %s, planned at %s"):format(id, unit, i.unit) or nil
+      elseif i.id == id then
+        need = need + i.qty * l.left
+        useful = useful or l.part or (char().recipes[l.recipe].points or 0) > 0
+        for _, other in ipairs(l.inputs) do useful = useful or (char().paid[other.id] or 0) > 0 end -- it was begun
+      end
+    end
+  end
+  if not useful then return ("bought %d Item%d for a craft without skill while only leveling"):format(n, id) end
+  local have = math.max(0, (G.bag[id] or 0) + (G.bank[id] or 0) - toPost)
+  for _, m in ipairs(G.inbox) do if m.kind == "buyer" and m.id == id then have = have + m.n end end
+  if n > need - have then return ("bought %d Item%d, needed %d and had %d"):format(n, id, need, have) end
+end
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
   BuyMerchantItem = function(i, n)
     local g = G.goods[i]
+    if not byHand then dear = dear or needless(g.id, n, g.price) end
     if g.refused then refusals = refusals + 1 return buy(i, n) end
     lastBought, boughtAt = g.id, G.clock
     if g.id == 5 then cheapest = math.min(cheapest or g.price, g.price) end
@@ -63,6 +90,7 @@ local function openMarket()
     local l = G.ns.Line(3) -- two Item1, bought here or made from one Item6 each, and Item2 at 50 from the vendor
     local pays = l and l.left > 0 and total / n * 2 + 50 <= (l.price * 0.95 + (l.loss or 0)) * l.yield + 0.001
     if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
+    if not byHand then dear = dear or needless(id, n, total / n) end
     lastBought, G.gold = id, G.gold - total
     payments[#payments + 1] = { id, n }
     return confirm(id, n)
@@ -301,7 +329,7 @@ local function vendorByHand()
       if n <= 0 or n * g.price > G.gold or S.text():find("^Buying ") then return end
       local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
       vendorBuys, G.slow = vendorBuys + 1, true -- they reach the bags a moment later
-      BuyMerchantItem(i, n)
+      byHand = true BuyMerchantItem(i, n) byHand = false
       G.slow = slow
       deliverGoods()
       atWork(worked, gold - G.gold)
@@ -331,7 +359,9 @@ local function vendorTwice()
   if random(2) == 1 then goods[1], goods[2] = goods[2], goods[1] end
   local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
   quickBuys, G.slow = quickBuys + 1, true
+  byHand = true
   for _, b in ipairs(goods) do BuyMerchantItem(b.i, b.n) end
+  byHand = false
   G.slow = slow
   local fails = goods[random(3)] -- the third: none
   if fails then
@@ -506,6 +536,7 @@ local ACTS = {
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "earner", "leveler" })[random(3)]) end },
+  { 2, "recipes turn grey", function() if G.skill then G.skill.color = 3 end end }, { 2, "recipes give skill", function() if G.skill then G.skill.color = 0 end end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
@@ -719,6 +750,7 @@ for run = 1, RUNS do
     if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   end
   local ok, why = pcall(settles)
+  why = dear or why
   if why or not ok then error(("run %d: %s, after: %s"):format(run, tostring(why), table.concat(done, ", ")), 0) end
   posts, purchases, cancels = posts + #G.posted, purchases + G.confirmed, cancels + (G.withdrawn and 1 or 0)
   early = early + #char().sold -- sales counted before their mail
@@ -726,6 +758,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(checked > RUNS and leveling > RUNS / 10, ("too few purchases checked: %d, %d while leveling"):format(checked, leveling))
 assert(lossy > 0, "no post at the loss the player accepts")
 assert(unclear > 0, "no refusal while something else had no answer")
 assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)
