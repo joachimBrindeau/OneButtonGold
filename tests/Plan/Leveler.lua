@@ -32,6 +32,33 @@ has(told or "", "about +25 skill")
 local function bar() char.rounds = { n = 9, wage = 1e9, at = G.clock } C.MakePlan() return #C.Lines() end
 eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it is a round as any other")
 
+-- The accepted loss: asked with the mode, kept, and the same limit from the plan to the post, also when goods come back.
+do
+  local function lossy(loss)
+    G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.scan["3"], G.market[3] = 250, { { 250, 5000 } }
+    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.mode = "leveler"
+    local core = G.ns.Core core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "proposed") G.invest(nil, nil, loss)
+    return core, core.Lines()[1]
+  end
+  local _, l = lossy(0) eq(l, nil, "nothing at a loss") eq(OneButtonGoldCharDB.loss, 0, "none is an answer too")
+  local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
+  core.AskPlan() eq(OneButtonGoldLoss.copper, 100, "shown again") G.popup:Hide()
+  local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
+  local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
+  eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")
+  local M, name = G.ns.Mail, G.ns.Name(3)
+  M.Posted(3, 5, 250, -20, 100) eq(OneButtonGoldCharDB.posted[name].loss, 100, "kept while on sale")
+  OneButtonGoldCharDB.plan = nil M.Returned({ id = 3, item = name, kind = "expired" }, 2) eq(core.Lines()[1].loss, 100, "back at the same limit")
+  eq(OneButtonGoldCharDB.posted[name].loss, 100, "and for the others") M.Posted(3, 1, 250, 20) eq(OneButtonGoldCharDB.posted[name].loss, nil, "goods without one end it")
+  OneButtonGoldCharDB.posted[name] = nil M.Posted(3, 1, 300, 20) M.Returned({ id = 3, item = name, kind = "expired" }, 1)
+  eq(core.Lines()[1].unitCost - (core.Lines()[1].loss or 0), 300, "goods that may lose nothing come back to a line that may")
+  local P = G.ns.Planner
+  local a, b = { toPost = 1, unitCost = 64 }, { toPost = 1, unitCost = 200, loss = 150 }
+  P.Inherit(a, b) eq(a.unitCost - a.loss, 64, "together: the stricter of both")
+  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
+  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+end
+
 -- Recipes saved by an older version have no color.
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 1, "planned as usual") eq(char.plan.points, nil, "without points")

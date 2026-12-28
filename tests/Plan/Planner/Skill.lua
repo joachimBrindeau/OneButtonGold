@@ -28,6 +28,20 @@ eq(find(world(gives({ [4] = 0.25 })), 4), nil, "a point too rare is not worth th
 eq(find(world(gives({ [4] = 5 }), { price = 500, worth = 1e6 }), 4), nil, "sells for less than it costs")
 eq(find(world(gives({ [4] = 5 }), { price = 560, worth = 1e6 }), 4), nil, "nor when it only pays at today's prices")
 
+-- unless the player accepts a loss for each point. It counts at the highest price we pay for materials
+local function lossy(loss, each, room, w)
+  w = w or {}
+  w.recipes, w.prices, w.loss = { recipe(4, { 1, 1 }) }, { [1] = sale(500), [4] = sale(400) }, loss -- brings 380, costs 550 at most
+  p = follow(w, world(gives({ [4] = each or 1 }, room), w), "loss of " .. loss) return find(p, 4)
+end
+eq(lossy(0), nil, "none accepted") eq(lossy(169), nil, "too little") eq(lossy(171) ~= nil, true, "enough, even when nothing else pays")
+eq(p.points.X, p.lines[1].runs, "for its points") eq(p.profit < 0, true, "the loss is told") eq(p.wage, 0, "time is not worth less than nothing")
+eq(lossy(171).loss, 171, "what one may lose") eq(P.Floor(lossy(171)), math.ceil((500 - 171) / 0.95), "it may be posted for that much less")
+eq(lossy(300, 0.5), nil, "half a point, half the loss") eq(lossy(400, 0.5) ~= nil, true, "or twice as much for a point")
+local cheap = { recipes = { recipe(4, { 1, 1 }) }, prices = { [1] = sale(500, nil, 900), [4] = sale(400) }, loss = 171 }
+eq(find(world(gives({ [4] = 1 }), cheap), 4) ~= nil, true, "a loss is what we pay today, also when that is less than usual")
+eq(lossy(1000, 1, 10).runs, 10, "no loss without a point") eq(lossy(1000, 0), nil, "nor for a grey recipe") eq(lossy(1000, 1, 0), nil, "nor at the cap")
+
 -- nothing gives points: the plan of the other modes
 for what, points in pairs({ grey = gives({}), ["at the cap"] = gives({ [3] = 1, [4] = 1 }, 0), ["past grey"] = gives({ [3] = 1, [4] = 1 }, -5) }) do
   p = world(points) eq(p.points, nil, what) eq(#p.lines, #gold.lines, what) eq(p.profit, gold.profit, what) eq(p.wage, gold.wage, what)
@@ -63,9 +77,11 @@ for k = 1, 2000 do
     each[id], time[id] = ({ 0, 0.25, 0.75, 1 })[random(4)], random(60)
     if id < 8 and random(4) > 1 then w.recipes[#w.recipes + 1] = recipe(id, { id + random(8 - id), random(3) }, random(3)) end
   end
-  w.points = gives(each, room)
+  w.points, w.loss = gives(each, room), k % 2 == 0 and random(200) or 0
   p = follow(w, plan(w), "skill world " .. k)
-  for _, l in ipairs(p.lines) do assert(l.part or l.profit > 0, "a product at a loss in skill world " .. k) end
+  for _, l in ipairs(p.lines) do assert(l.part or l.profit + (l.loss or 0) * l.runs * l.yield > 0, "a product loses too much in skill world " .. k) end
+  local most = 0 for _, l in ipairs(p.lines) do most = most + (l.loss or 0) * l.runs * l.yield end
+  assert(most <= (p.points and p.points.X or 0) * w.loss + 0.001, "more accepted than its points allow in skill world " .. k)
   if p.points then leveled = leveled + 1 assert(p.points.X > 0 and p.points.X <= room, "more points than there are in skill world " .. k) end
 end
 assert(leveled > 100, "too few plans with points: " .. leveled)

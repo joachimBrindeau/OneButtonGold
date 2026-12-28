@@ -50,8 +50,10 @@ function costOf(o, env, busy, depth)
   return cost, safe, units
 end
 
+-- A loss counts in full: goods that do not sell bring nothing back.
 local function expectedProfit(income, cost, share, lost)
-  return (income - cost) * share - lost
+  local gain = income - cost
+  return (gain > 0 and gain * share or gain) - lost
 end
 
 -- What selling one of a material we own would bring, never more than getting it costs. Nothing without a price.
@@ -81,14 +83,16 @@ local function candidate(o, env)
   local share = P.Share(sold, expired, rate)
   local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * o.yield
-  local pays = income > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
+  local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run
+  if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
+  local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
   local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
-  return { o = o, units = units, cost = cost, income = income, pays = pays,
+  return { o = o, units = units, cost = cost, safe = safe, income = income,
     share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
@@ -188,6 +192,9 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
+  local points, enough = skill(c.o, n, after.gained, env)
+  local accepted = points * (env.loss or 0) -- what these runs may lose for their skill
+  local brings = income + accepted
   local recordedCost, worst = 0, 0
   if c.o.kind == "craft" then
     -- take() adds the parts of each part before that part, so their recorded costs are ready here.
@@ -198,28 +205,28 @@ local function try(c, n, stock, gold, env)
     recordedCost, worst = recorded(c.units, env, after.made, after.bought)
   end
   if spend == 0 then cost = paid
-  elseif not c.pays then return
+  elseif brings <= c.safe * n * P.SLIPPAGE then return
   elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
     local safe
     cost, safe = take(c.units, n, unlimited(), {})
-    if income <= safe * P.SLIPPAGE then return end
+    if accepted > 0 then safe = cost end
+    if brings <= safe * P.SLIPPAGE then return end
   end
   -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
   local dearest = env.paid and env.paid(c.o.output) or 0
   cost = math.max(cost, paid, recordedCost * n, dearest * c.o.yield * n)
   -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
   -- the recorded cost may also rise for owned copies of a material we buy more of.
-  local waits = income < worst * n or not P.Covers(income, cost, spend)
-  if env.unused and spend == 0 and (waits or income <= worth) then
+  local waits = brings < worst * n or not P.Covers(brings, cost, spend)
+  if env.unused and spend == 0 and (waits or brings <= worth) then
     for u in pairs(after.used) do
-      env.unused[u.id] = income < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
+      env.unused[u.id] = brings < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
     end
   end
   if waits then return end
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
-  if profit <= 0 then return end -- skill points never make up for a loss
+  if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env)
-  local points, enough = skill(c.o, n, after.gained, env)
   for _, p in ipairs(parts) do
     seconds = seconds + crafting(p.u.recipe, p.runs, env)
     points = points + (skill(p.u.recipe, p.runs, after.gained, env))
@@ -230,7 +237,7 @@ local function try(c, n, stock, gold, env)
   local value = profit + points * (env.point or 0) - seconds * (env.wage or 0) -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
-    enough = enough }
+    enough = enough, loss = accepted }
 end
 
 -- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
@@ -303,6 +310,7 @@ end
 --       unused: gets { [material] = why a craft we have all materials for was left out }. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
+--       loss: the most to lose for a skill point, with points only. Optional
 --       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
@@ -364,12 +372,14 @@ end
 
 -- The same for a player who wants skill: a point is worth this many seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
+-- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the best plan.
-function P.Level(opps, env, budget, points, seconds)
+function P.Level(opps, env, budget, points, seconds, loss)
   local best = P.Plan(opps, env, budget)
-  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * seconds }, { __index = env }), budget)
+  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * seconds + loss, loss = loss },
+    { __index = env }), budget)
   if not plan.points then return best end
-  plan.wage = wageOf(plan)
+  plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
   return plan
 end
 

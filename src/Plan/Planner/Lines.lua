@@ -4,6 +4,7 @@ local P = ns.Planner
 
 -- One recipe to make, or goods to resell. left: runs still to do. runs: those and the ones done. toPost: goods ready to sell.
 -- unitCost: the most one of them cost us. held: what one would lose now, while it waits for a better price.
+-- loss: how much less than that one may bring, for the skill it gives. Nil for none.
 -- sale: how it sells. Without it the line is a part, a material we make ourselves: never posted.
 function P.NewLine(o, units, unitCost, sale)
   local inputs = {}
@@ -11,12 +12,14 @@ function P.NewLine(o, units, unitCost, sale)
   sale = sale or {}
   return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
     left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0,
-    price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0 }
+    price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end
 
 -- Plans more runs. batch: what they cost and gain, nil for a part.
 function P.Grow(l, n, batch)
   if batch then
+    local loss = ((l.loss or 0) * l.runs + (batch.loss or 0) / l.yield) / (l.runs + n)
+    l.loss = loss > 0 and loss or nil
     l.unitCost = (l.unitCost * l.runs + batch.cost / l.yield) / (l.runs + n)
     l.spend, l.profit = l.spend + batch.spend, l.profit + batch.profit
   end
@@ -85,5 +88,9 @@ function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share = 0, t
 function P.Spare(l) l.spare = true end
 -- late: it waited for prices when the first purchase was made, so nothing is paid for it yet.
 function P.Late(l, late) l.late = late end
--- Another line has the same goods: this one takes them over.
-function P.Inherit(l, old) l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost) end
+-- Another line has the same goods: this one takes them over. None may sell for less than either line allows.
+function P.Inherit(l, old)
+  local least = math.max(l.unitCost - (l.loss or 0), old.unitCost - (old.loss or 0))
+  l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost)
+  l.loss = l.unitCost > least and l.unitCost - least or nil
+end

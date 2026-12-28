@@ -24,12 +24,12 @@ function ns.LineFor(old, unit)
   end
   return l
 end
--- A line only to post goods we have. unit: what one cost.
-function ns.GoodsLine(id, qty, unit)
+-- A line only to post goods we have. unit: what one cost. loss: what one may lose, nil for nothing.
+function ns.GoodsLine(id, qty, unit, loss)
   local seen = ns.Sources.Price(id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
   local l = ns.Planner.NewLine({ key = "v" .. id, kind = "vendor", output = id, yield = 1 }, {}, unit,
-    { price = usual, usual = usual, days = seen and seen.days })
+    { price = usual, usual = usual, days = seen and seen.days, loss = loss })
   ns.Planner.Retire(l, qty)
   return l
 end

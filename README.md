@@ -40,7 +40,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a mode:
    - Balanced: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: levels your professions with crafts that should still make a profit. It accepts less gold per hour for skill points, but never a loss. When no such craft gives skill, it plans like Balanced.
+   - Leveler: levels your professions. It accepts less gold per hour for skill points, and you set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, it plans like Balanced.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then. Do you have
@@ -48,12 +48,12 @@ Auctionator? Its prices are taken over at your first login.
 
 ## How it picks crafts and Auction House trades
 
-- It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more.
+- It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more. Leveler may also plan crafts within the loss you accept.
 - Without a limit, a plan spends up to half of the gold you carry. With one, it spends at most what your materials and unsold goods leave of it.
 - It puts about a third of what a plan may spend into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
-- It does not post goods below what they cost you. They wait, and the window says how much you would lose.
+- It does not post goods below what they cost you, less the loss you accept for skill. They wait, and the window says how much you would lose.
 - It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. What is left over is posted when it sells for more than it cost, or sold at the next vendor you visit when he pays more than the Auction House. The rest is listed as "Left over", with the reason to keep it.
 - After five rounds, it tells you to come back later when a round would earn less than half of your usual gold per hour. A click does it anyway.
 
