@@ -69,3 +69,43 @@ G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C = G.ns.C
 G.bag[1], G.bag[2], OneButtonGoldCharDB.paid[1], G.scan["1"], G.scan["3"] = 20, 10, 10, 100, 1
 C.MakePlan() eq(G.ns.Line(1) and G.ns.Line(1).toPost, 20, "its craft does not pay: posted")
 G.scan["3"] = 1000 C.MakePlan() eq(G.ns.Line(1), nil, "used again") eq(G.ns.Line(3).left >= 10, true, "for the craft") eq(G.ns.Free(1), 20, "as materials")
+
+-- Drawing leftovers uses a single live bag walk, not one walk per paid item.
+do
+  G.start()
+  local ns, scans = G.ns, 0
+  local slot = C_Container.GetContainerItemInfo
+  C_Container.GetContainerItemInfo = function(...) scans = scans + 1 return slot(...) end
+  for id = 1, 4 do
+    ns.char.paid[id], G.bag[id], ns.db.vendor[id] = 100, 10, { price = 100 }
+  end
+  ns.Sources.Price = function() return { now = 1000, median = 1000 } end
+  G.bound[2], G.locked[4] = true, true
+  local rows = ns.LeftOver()
+  eq(scans, C_Container.GetContainerNumSlots(0), "one live bag walk for four leftovers")
+  eq(rows[1].act, "post", "a free stack is eligible")
+  eq(rows[2].act, nil, "a bound stack is not eligible")
+  eq(rows[4].act, "post", "a locked stack still counts, but cannot be selected for posting")
+  G.bound[1], G.bound[2] = true, false -- no bag update needed
+  rows = ns.LeftOver()
+  eq(rows[1].act, nil, "the latest binding is observed")
+  eq(rows[2].act, "post", "no persistent slot cache")
+
+  -- A mail-only list neither appraises goods already owned nor includes unplanned personal mail.
+  local info = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function() error("no selling advice when collecting mail") end
+  ns.char.mail = { [1] = 5, [3] = 8, [5] = 9, [6] = 4, [7] = 3 }
+  ns.char.paid[5], ns.char.paid[6] = 100, 100
+  ns.db.vendor[6], ns.db.vendor[7] = { price = 100 }, { price = 100 }
+  G.bag[3], G.bank[1], G.bag[1] = nil, 1, nil
+  scans = 0
+  local collect = ns.ToCollect()
+  eq(scans, 0, "mail collection does not scan bag slots for leftovers")
+  eq(#collect, 2, "only paid goods we can use and own nowhere else")
+  eq(collect[1].id, 3, "leftovers remain sorted")
+  eq(collect[1].qty, 8, "the actual mail quantity")
+  eq(collect[2].id, 6, "the other mail-only item")
+  G.bag[3] = 1
+  eq(#ns.ToCollect(), 1, "a newly bagged stack counts immediately")
+  C_Item.GetItemInfo = info
+end
