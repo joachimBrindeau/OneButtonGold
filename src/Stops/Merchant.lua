@@ -206,6 +206,18 @@ local function sellStep()
   end
 end
 
+-- The same for one that costs more than gold: the button tells all of it.
+local function special(item, limit)
+  local seen = ns.db.special[item]
+  if not seen or seen.who ~= UnitName("npc") or seen.stock == 0 or seen.price > limit or ns.Sources.VendorBlocked(item) or ns.Room(item) < 1 then return end
+  for _, c in ipairs(seen.costs) do if ns.Sources.Have(c.key) < c.qty then return end end
+  for i = 1, GetMerchantNumItems() do
+    if GetMerchantItemID(i) == item then
+      return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(item), ns.Sources.CostText(seen.price, seen.costs)), function() buy(i, item, 1, seen.price) end)
+    end
+  end
+end
+
 -- Buys the item of a recipe worth learning, for this much at most. Nil when he does not sell it.
 function M.Lesson(item, limit)
   if arriving() then return M.Step() end
@@ -214,7 +226,7 @@ function M.Lesson(item, limit)
     if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
     step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Money(unit)), function() buy(slot, id, 1, unit, nil, red) end)
   end)
-  return step
+  return step or special(item, limit)
 end
 
 function M.Step(automatic)

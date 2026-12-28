@@ -40,7 +40,9 @@ local RESTARTS = 2 -- the number of times a plan may start again when stock keep
 local making -- the plan being made, while it is
 local learnAgain -- rescoring lessons must not replace the crafting and sales plan
 
-function C.RefreshLessons() if learnAgain then learnAgain() end end
+function C.RefreshLessons()
+  if C.Collects() then ns.Collector.Refresh() elseif learnAgain then learnAgain() end
+end
 
 -- Materials paid at the Auction House that the plan still has to use.
 function C.InUse()
@@ -59,6 +61,8 @@ local function loaded(job, look)
     coroutine.yield(RETRY)
   end
 end
+
+C.Loaded = loaded
 
 -- Goods made earlier but not posted yet: they stay when the plan goes. Those skipped this time come back with the next one.
 -- replan: what the old plan left over goes, as the new one looks at it again.
@@ -155,6 +159,7 @@ end
 -- Makes the plan over several frames. job: no longer the one being made when the player reset it, or asked again.
 local function make(job)
   local opps, loading, recipes = loaded(job, ns.Sources.Opportunities)
+  if C.Collects() then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   local price = cached(ns.Sources.Price)
@@ -187,7 +192,7 @@ local function make(job)
   making = nil
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
-  if #plan.lines == 0 then
+  if #plan.lines == 0 and not C.Collects() then
     local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
@@ -202,6 +207,7 @@ local function make(job)
   adopt(current)
   arrived()
   ns.Refresh()
+  if C.Collects() then return ns.Collector.Refresh() end
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   local latest
   learnAgain = function()
@@ -266,5 +272,6 @@ end
 -- never: true to leave this out of all plans, nil to allow it again.
 function C.Never(key, never)
   ns.db.never[key] = never
+  ns.Collector.Refresh()
   ns.Refresh()
 end

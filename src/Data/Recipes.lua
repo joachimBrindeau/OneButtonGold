@@ -74,12 +74,13 @@ local function scanRecipes()
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
   ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
-  local found, unlearned, lessons, any = {}, {}, ns.char.lessons, false
+  local found, unlearned, lessons, any = {}, {}, ns.char.lessons, 0
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)
-    if info and info.learned then found[id], any = readRecipe(id, prof, info) or false, true elseif info then unlearned[id] = info end
+    if info and info.learned then found[id], any = readRecipe(id, prof, info) or false, any + 1 elseif info then unlearned[id] = info end
   end
-  if any then -- else the list is not loaded yet
+  if any > 0 then -- else the list is not loaded yet
+    ns.char.known[prof] = any
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id, info in pairs(unlearned) do
       -- One that cannot be planned for gold can still be learned: it has no inputs.
@@ -121,6 +122,12 @@ function ns.Sources.Recipes()
     if (r.ready or 0) <= time() and hasTools(id) then out[r.output] = out[r.output] or {} table.insert(out[r.output], r) end
   end
   return out
+end
+
+-- The name of a recipe, also while the game has not loaded its spell.
+function ns.Sources.RecipeName(id)
+  local r = ns.char.recipes[id] or ns.char.lessons[id]
+  return C_Spell.GetSpellName(id) or r and r.output and ns.Name(r.output) or "Recipe " .. id
 end
 
 -- True right after learning it too, before its profession is opened again.

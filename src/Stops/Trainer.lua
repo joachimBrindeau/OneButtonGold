@@ -41,10 +41,11 @@ local function read()
     end
   end
   -- We were led to him for a recipe he does not have: never again.
-  for _, l in ipairs(n > 0 and loaded and ns.char.learn or {}) do
-    local name, near = l.name or C_Spell.GetSpellName(l.recipe), l.from == "trainer" and ns.Nearest(l.who)
+  for _, l in ipairs(n > 0 and loaded and ns.Lesson.All() or {}) do
+    local name, near = l.name or C_Spell.GetSpellName(l.recipe), l.from == "trainer" and (l.place or ns.Nearest(l.who))
     if name and near and near.name == UnitName("npc") and not listed[name] then ns.char.taught[name] = false end
   end
+  ns.Collector.Refresh()
   ns.Refresh()
 end
 

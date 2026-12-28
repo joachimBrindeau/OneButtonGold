@@ -25,6 +25,27 @@ function ns.UI.GoldTooltip(bar)
   GameTooltip:Show()
 end
 
+local WHERE = { vendor = "Sold by", trainer = "Taught by", ah = "Sold at the", quest = "Quest", drop = "Drops from", bags = "Recipe" }
+-- A recipe on the route of a collector.
+local function collected(item)
+  local l = item.learn
+  if not l.from then
+    GameTooltip_AddNormalLine(GameTooltip, C_TradeSkillUI.GetRecipeSourceText(l.recipe) or "No addon you have knows where it comes from.")
+    return
+  end
+  addValue(WHERE[l.from], l.title)
+  if l.ask then addValue("Costs", "Only the trainer tells")
+  elseif l.cost + #(l.costs or {}) > 0 then addValue("Costs", (l.about and "about " or "") .. ns.Sources.CostText(l.cost, l.costs, true)) end
+  if l.from == "drop" then addValue("Drops", ns.Collector.Chance(l)) end
+  for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
+  if item.other then
+    addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
+    if ns.Core.Wage() > 0 and item.other.seconds then addValue("Takes more", SecondsToTime(math.max(60, item.gap), true, false, 2)) end
+  end
+  if l.place then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark it on your map") end
+  GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
+end
+
 function ns.UI.RowTooltip(row)
   local d = row.data
   local item, e = d.item, d.item and d.item.logged
@@ -60,6 +81,7 @@ function ns.UI.RowTooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
   local learn = item.learn
+  if learn and learn.stop then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     else addValue(learn.from == "bags" and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end

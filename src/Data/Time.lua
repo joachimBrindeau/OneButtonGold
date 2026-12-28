@@ -56,6 +56,8 @@ local function way(from, to)
   return ways[key] or walk
 end
 
+T.Way = way
+
 -- The vendor of an item: name, and place when known. from: as above.
 local function vendorOf(id, from)
   local near, seen = ns.NearestVendor(id, from), ns.db.vendor[id]

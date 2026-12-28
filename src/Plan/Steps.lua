@@ -117,14 +117,16 @@ function C.NextStep()
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
-  local lesson = C.Unbegun() and ns.Lesson.Away(true)
+  local collecting = C.Collects()
+  local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
   local capped = away and away.capped and away
-  if not away or capped then away = ns.Lesson.Away() end
+  if not collecting and (not away or capped) then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")
   end
+  if collecting then return ns.Lesson.Away() or ns.Collector.Rest() end
   if auctionCapped or capped then return auctionCapped and atAuction or capped end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end

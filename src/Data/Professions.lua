@@ -46,7 +46,7 @@ function ns.Sources.Professions()
     if prof and ranks[prof] then
       local opens = ns.Sources.OpeningSpell(prof)
       -- Its window may go by the name of its spell. Nothing works before all are read, so accept both.
-      out[#out + 1] = { name = prof, spell = opens, read = read[prof] or read[opens] or false }
+      out[#out + 1] = { id = spell, name = prof, spell = opens, read = read[prof] or read[opens] or false }
     end
   end
   return out

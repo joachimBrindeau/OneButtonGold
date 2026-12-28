@@ -28,7 +28,8 @@ ns.On("PLAYER_LOGIN", function()
   for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
   db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil until the player answered.
-  -- char.mode: the key of the profile.
+  -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
+  -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
@@ -41,6 +42,6 @@ ns.On("PLAYER_LOGIN", function()
   -- the level they need, or 0 when the game did not tell.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
-  for _, k in ipairs({ "recipes", "lessons", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
+  for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
     "returning", "expired" }) do char[k] = char[k] or {} end
 end)

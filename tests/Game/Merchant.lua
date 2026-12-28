@@ -19,7 +19,7 @@ return function()
     local cost = (G.goods[i].costs or { { 3402, 1, "Token" } })[n]
     if cost then return 1, cost[2], G.goods[i].unloaded and "" or (cost[3] and "currency:" or "item:") .. cost[1], cost[3] end
   end
-  C_CurrencyInfo = C_CurrencyInfo or {}
+  C_CurrencyInfo = { GetCurrencyInfo = function() end }
   C_CurrencyInfo.GetCurrencyIDFromLink = function(link) return tonumber(link:match("^currency:(%d+)")) or 0 end
   ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT = "Inventory is full.", "Bag full", "Not enough money", "Too many"
   ERR_PURCHASE_LEVEL_TOO_LOW = "You must reach level %d to purchase that item."

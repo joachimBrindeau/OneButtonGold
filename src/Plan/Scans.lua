@@ -198,11 +198,14 @@ end
 -- A recipe was learned or the profile changed: plan with it, unless there is work in progress. Then the next plan has it.
 -- With old prices, the next visit to the Auction House makes it.
 function C.Replan()
-  if open() and ns.char.plan.at and not C.Outdated() then C.NewPlan() end
+  if C.Collects() then -- needs no prices
+    if open() then C.MakePlan() else ns.Collector.Refresh() end
+  elseif open() and ns.char.plan.at and not C.Outdated() then C.NewPlan() end
 end
 function C.Fresh()
   if C.waiting or open() and C.Stale() then return C.MakePlan() end
   reprice()
+  if C.Collects() then ns.Collector.Refresh() end
   ns.Refresh()
 end
 

@@ -506,7 +506,7 @@ local ACTS = {
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 1, "reset", function() G.ns.Core.Reset() end },
-  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "balanced", "leveler" })[random(3)]) end },
+  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "balanced", "leveler", "learner" })[random(4)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
@@ -527,9 +527,13 @@ local ACTS = {
     leave()
     -- A vendor purchase keeps its line until its wait ends, also when some were used as they came. A reload ends that wait.
     if boughtAt and G.clock - boughtAt < G.ns.ANSWER then wait(G.ns.ANSWER) end
-    local before = S.text()
+    local function stepNow() -- a route is not saved: it is made again first
+      for _ = 1, 50 do if S.text() ~= "Planning your route..." then break end G.frameEnds() G.retry() end
+      return S.text()
+    end
+    local before = stepNow()
     G.login() openMarket()
-    G.eq(S.text(), before, "the step after a reload")
+    G.eq(stepNow(), before, "the step after a reload")
   end },
   { 2, "reload at a stop", function() -- its window closes, but the game only tells that it saves
     G.looted, G.profession = nil, nil

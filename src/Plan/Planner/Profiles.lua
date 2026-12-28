@@ -17,6 +17,7 @@ P.BASE = {
   hold = 0.1, -- the part of their cost that goods count as losing for each day they wait for a buyer, after the first
   listed = 0.02, maxListed = 0.05, -- how much of what is listed we add of a product: at first, and at most, to use the gold
   worth = 0.5, -- the part of the usual gold per hour that a round must earn
+  collect = 0, -- 1: makes no plan for gold, but leads to every recipe of one profession
   payback = 10, -- plans within which a new recipe must repay its cost
 }
 
@@ -26,5 +27,6 @@ P.PROFILES = {
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0 },
+  { key = "learner", label = "Learner", about = "Leads to every recipe of the profession you choose. Makes no new plans for gold.", collect = 1 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

@@ -36,9 +36,28 @@ local function createProfiles(frame)
   end)
 end
 
+-- The profession to collect recipes of, beside the profile and only for one that collects.
+local function createCollecting(frame)
+  frame.collect = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+  frame.collect:SetWidth(130)
+  frame.collect:SetPoint("TOPLEFT", 130, -28)
+  frame.collect:SetupMenu(function(_, menu)
+    for _, p in ipairs(ns.Sources.Professions()) do
+      menu:CreateRadio(p.name, function(id) local now = ns.Core.Collecting() return now ~= nil and now.id == id end, ns.Core.SetCollecting, p.id)
+    end
+  end)
+end
+
+-- What the route takes. Recipes nobody can estimate are counted apart.
+local function routeText(found)
+  if not found or #found.stops == 0 then return "" end
+  return ("About %s, %s%s"):format(SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold),
+    found.guesses > 0 and (", and %d without an estimate"):format(found.guesses) or "")
+end
+
 local function showGold(rate)
-  local bar = ns.UI.frame.gold
-  bar.rate:SetText(rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
+  local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
+  bar.rate:SetText(totals and routeText(totals.route) or rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
   local earned = ns.Mail.Earned()
   bar.earned:SetText(earned and "Earned " .. ns.Signed(earned, ns.Rounded) or "Nothing earned yet")
 end
@@ -54,6 +73,7 @@ function ns.UI.Refresh()
   local rate, left = ns.UI.PerHour(ns.char.plan)
   showGold(rate)
   ns.UI.frame.amount:SetShown(not locked)
+  ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
   ns.UI.DrawLog(rate, left)
 end
 
@@ -84,6 +104,7 @@ function ns.UI.Create()
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   createGold(ns.UI.frame)
+  createCollecting(ns.UI.frame)
   createProfiles(ns.UI.frame)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)

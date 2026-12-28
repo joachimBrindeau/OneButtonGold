@@ -23,6 +23,8 @@ local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left
 ns.InReach = function() return false end
 local earned, tied = nil, 0
 ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
+C.Collecting = function() end -- the profile that collects recipes has its own tests
+ns.Collector = { Totals = function() end }
 G.ns = ns G.load(ns, G.window)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
@@ -259,7 +261,7 @@ do
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
   G.has(tip(), "a limit") G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
-  local all = G.choices() eq(#all, 3, "every profile") eq(all[1].chosen, true, "the current one is marked")
+  local all = G.choices() eq(#all, 4, "every profile") eq(all[1].chosen, true, "the current one is marked")
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
 end

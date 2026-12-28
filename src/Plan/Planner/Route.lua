@@ -22,7 +22,7 @@ local function take(stops, choice)
   local key = group .. way.stop
   local stop = stops[key]
   if not stop then
-    stop = { key = key, name = way.name, place = way.place, group = group, items = {} }
+    stop = { key = key, title = way.title, place = way.place, group = group, items = {} }
     stops[key], stops[#stops + 1] = stop, stop
   end
   table.insert(stop.items, choice)
@@ -130,10 +130,10 @@ local function locked(recipe, closed, env)
   return choice
 end
 
--- recipes: { id, ways } each, by ID. A way: { stop, name, place, cost, seconds, chance, costs, needs, ask }, all of it optional
+-- recipes: { id, ways } each, by ID. A way: { stop, title, place, cost, seconds, chance, costs, needs, ask }, all of it optional
 -- but stop and cost. seconds: its work, nil when nobody knows. costs: { key, qty } each, what it takes besides gold. needs: why it is not open.
 -- env: wage, the gold a second is worth, 0 when unknown. start, far(a, b): seconds between places. have(key). pause: called often.
--- Returns stops in order, { key, name, place, group, items }, with { recipe, way, other, gap } each. The rest is locked, or unknown
+-- Returns stops in order, { key, title, place, group, items }, with { recipe, way, other, gap } each. The rest is locked, or unknown
 -- without any way. Then its seconds and gold, and how many have no estimate (guesses) or no known price (asks).
 function P.Route(recipes, env)
   local closed = {}

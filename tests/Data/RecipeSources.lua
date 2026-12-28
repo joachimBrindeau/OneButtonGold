@@ -31,7 +31,9 @@ G.start() eq(G.ns.ItemSources(50), nil, "without QuestieDB") eq(G.ns.Quest(600),
 
 -- ForeverDB
 ns = start()
-eq(ns.Drops(50), nil, "not installed")
+local tries = 0 C_AddOns.LoadAddOn = function() tries = tries + 1 end
+eq(ns.Drops(50), nil, "not installed") ns.Drops(51) eq(tries, 1, "asked once")
+ns = start()
 local loads = 0
 C_AddOns.LoadAddOn = function(name)
   loads = loads + 1 eq(name, "ForeverDB", "asked for")

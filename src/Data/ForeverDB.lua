@@ -4,11 +4,14 @@ local _, ns = ...
 local ADDON = "ForeverDB"
 local ENOUGH = 20 -- looted bodies: a chance from fewer tells nothing yet
 
--- True when it can be asked, which loads it.
+-- True when it can be asked, which loads it. Tried once: an addon cannot be installed while the game runs.
+local tried
 local function ready()
-  if not ForeverDBAPI then C_AddOns.LoadAddOn(ADDON) end
-  return ForeverDBAPI and ForeverDBAPI.GetDrops ~= nil
+  if not (ForeverDBAPI or tried) then tried = true C_AddOns.LoadAddOn(ADDON) end
+  return ForeverDBAPI ~= nil and ForeverDBAPI.GetDrops ~= nil
 end
+
+ns.HasDrops = ready
 
 -- The known sources of an item: { [key] = { chance, looted, sure } }, keys as in ns.SourceOf. chance: 0 to 1, nil when unknown.
 -- looted: the bodies behind it, nil when it comes from a server database. sure: good enough to compare with. Nil without the addon.

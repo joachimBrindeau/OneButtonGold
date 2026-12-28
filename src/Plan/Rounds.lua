@@ -11,6 +11,9 @@ local function usual()
   return r and r.wage * ns.Fade(r.at) or 0, r and r.n or 0
 end
 
+-- The gold a second of the player usually earns, 0 when unknown.
+function C.Wage() return (usual()) end
+
 -- Something was bought or crafted for the plan: its round counts, once.
 function C.Began(plan)
   plan = plan or ns.char.plan

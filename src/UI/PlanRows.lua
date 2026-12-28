@@ -6,6 +6,11 @@ local current
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
 local function noteOf(i)
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
+  if i.learn and i.learn.stop then -- on the route of a collector
+    local l = i.learn
+    return l.needs and l.needs[1] or i.short and "Not enough of its currency" or l.from == "drop" and ns.Collector.Chance(l) or l.ask and "Ask the trainer"
+      or l.cost and (l.about and "about " or "") .. (l.cost + #(l.costs or {}) > 0 and ns.Sources.CostText(l.cost, l.costs) or "Free") or ""
+  end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
   if i.learn and i.learn.points then return ("about +%d skill"):format(math.max(1, math.floor(i.learn.points + 0.5))) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
@@ -26,6 +31,14 @@ function ns.UI.PlanRows(active)
   local rows, phases, plan = {}, ns.Core.Phases(), ns.char.plan
   local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
   for i, w in ipairs(why) do rows[i] = ns.UI.Line(w[1], w[2], ns.UI.NOTE_ICON, { active = i == 1 }) end
+  local totals = ns.Collector.Totals()
+  if totals then
+    table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
+    for _, addon in ipairs({ { ns.HasDrops(), "Add ForeverDB to see drop chances" }, { GetLibQuestieDB, "Add Questie to find recipes and places" },
+      { ATTC, "Add AllTheThings to find trainers and costs" } }) do
+      if not addon[1] then rows[#rows + 1] = ns.UI.Line(addon[2], nil, ns.UI.NOTE_ICON) end
+    end
+  end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
     local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")

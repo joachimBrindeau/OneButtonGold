@@ -33,6 +33,7 @@ return function()
     GetRecipeInfo = function(id) local s = G.skill or {} return { learned = G.learned[id], name = "Recipe" .. id, relativeDifficulty = s.color, canSkillUp = s.color ~= nil and s.color < 3, numSkillUps = s.ups or 1, maxTrivialLevel = s.grey or 0 } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
     GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
       { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } }, G.slot } } end,
+    GetRecipeSourceText = function(id) return id == 92 and "Sold in Blizzard's text" or nil end,
     CraftRecipe = function(id, n)
       for _ = 1, n do
         G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1

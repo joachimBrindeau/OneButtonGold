@@ -5,20 +5,25 @@ ns.Lesson = L
 
 local bid -- a recipe we asked the Auction House for, until it answers: { item, at }
 
-local function nameOf(l) return l.name or C_Spell.GetSpellName(l.recipe) or ns.Name(l.item or l.output) end
+local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 -- The most to pay: what it brings, less the trip.
 local function limit(l) return math.min(l.cost + l.worth, ns.Core.Budget()) end
+local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(l.cost + l.worth) end
 local function owned(l) return l.item and ns.Owned(l.item) > 0 end
 
--- Not for now: the next plan may find it again.
-function L.Skip(learn)
+-- What the player can learn: the route of a collector, or what is worth it besides a plan.
+function L.All() return ns.Collector.List() or ns.char.learn or {} end
+
+-- Not for now: the next plan may find it again. why: when this way does not work, so that a collector takes another.
+function L.Skip(learn, why)
+  if learn.stop then return ns.Collector.Skip(learn, why) end
   for i, l in ipairs(ns.char.learn or {}) do if l == learn then table.remove(ns.char.learn, i) break end end
 end
 
 -- What can be learned at our skill, best first. Those we already have the item of come before the others.
 local function open()
   local have, out = {}, {}
-  for _, l in ipairs(ns.char.learn or {}) do
+  for _, l in ipairs(L.All()) do
     if not l.skill and not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
       table.insert(owned(l) and have or out, l)
     end
@@ -29,7 +34,7 @@ end
 
 -- True for the item of a recipe worth learning: neither a material nor left over.
 function L.Teaches(id)
-  for _, l in ipairs(ns.char.learn or {}) do if l.item == id and not ns.Sources.Learned(l) then return true end end
+  for _, l in ipairs(L.All()) do if l.item == id and not ns.Sources.Learned(l) then return true end end
   return false
 end
 
@@ -48,7 +53,7 @@ local function train(l)
   local i, cost = ns.Trainer.Offer(l)
   if i and cost <= limit(l) then
     return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l) end,
-      "Worth paying up to " .. ns.Rounded(l.cost + l.worth))
+      most(l))
   end
 end
 
@@ -58,11 +63,11 @@ local function buyout(l)
   if not A.Settled(ready) then return A.CheckingStep("learn", l.item, "What does this recipe cost now?") end
   local best = ready and not A.live.commodity and A.live.tiers[1]
   for _, t in ipairs(best and A.live.tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
-  if not best or best.qty ~= 1 or best.price > limit(l) then return L.Skip(l) end
+  if not best or best.qty ~= 1 or best.price > limit(l) then return L.Skip(l, "Gone from the Auction House, or dearer") end
   return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(l.item), ns.Money(best.price)), function()
     bid = { item = l.item, at = time() }
     C_AuctionHouse.PlaceBid(best.auction, best.price)
-  end, "Worth paying up to " .. ns.Rounded(l.cost + l.worth))
+  end, most(l))
 end
 
 -- What can be learned or bought right here.
@@ -73,6 +78,10 @@ function L.Here()
     if owned(l) then step = ns.Bags(l.item) > 0 and use(l)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
+      -- We were led here for it: another way counts now.
+      if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
+        L.Skip(l, "Not for sale there, or dearer")
+      end
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return step end
   end
@@ -92,12 +101,14 @@ end
 
 -- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
 function L.Away(first)
-  if ns.Core.Outdated() then return end -- what it is worth may have changed: the next plan tells
+  if not ns.Core.Collects() and ns.Core.Outdated() then return end -- what it is worth may have changed: the next plan tells
   for _, l in ipairs(open()) do
     local name = nameOf(l)
     if owned(l) then
       local bank = ns.Bank(l.item) > 0
       return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+    elseif l.stop then
+      if possible(l) then return ns.Collector.Go(l, name) end
     elseif l.from == "ah" then
       if not (first or ns.at.ah) and possible(l) then
         return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
@@ -135,8 +146,9 @@ end)
 ns.On("NEW_RECIPE_LEARNED", function(id)
   local r = ns.char.lessons[id]
   if not r then return end
+  ns.char.known[r.prof] = (ns.char.known[r.prof] or 0) + 1
   ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.inputs and r or nil, nil, nil, nil
-  ns.Log("learned", { id = r.output, name = not r.output and C_Spell.GetSpellName(id) or nil, copper = ns.Trainer.Paid(id) })
+  ns.Log("learned", { id = r.output, name = not r.output and ns.Sources.RecipeName(id) or nil, copper = ns.Trainer.Paid(id) })
   ns.Core.Replan()
   ns.Refresh()
 end)

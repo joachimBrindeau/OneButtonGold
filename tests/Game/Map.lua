@@ -17,6 +17,8 @@ return function()
     CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
+  C_QuestLog = { IsQuestFlaggedCompleted = function() return false end }
+  C_Reputation = { GetFactionDataByID = function() end }
   C_AddOns = { LoadAddOn = function() end } -- nothing is installed
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
 end

@@ -5,7 +5,7 @@ local C = ns.Core
 -- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.
 function C.Setup()
   local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
-  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0) then return end
+  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0 or C.Collects()) then return end
   todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned }
   return todo
 end
@@ -17,9 +17,9 @@ local function refused()
     local id = tonumber(key:sub(2))
     if key == ns.RecipeKey(id) then
       local recipe = ns.char.recipes[id] or ns.char.lessons[id]
-      id = recipe and recipe.output
-    end
-    if id then out[#out + 1] = { id = id, qty = 1, never = key } end
+      local output = recipe and recipe.output
+      if recipe then out[#out + 1] = { id = output, name = not output and ns.Sources.RecipeName(id) or nil, qty = 1, never = key } end
+    elseif id then out[#out + 1] = { id = id, qty = 1, never = key } end
   end
   table.sort(out, function(a, b) return a.never < b.never end)
   return out
@@ -65,7 +65,7 @@ function C.Phases()
   end
   -- Recipes worth learning that the player neither knows nor refused, grouped by the skill they need.
   local lessons = { [false] = {}, [true] = {} }
-  for _, l in ipairs(ns.char.learn or {}) do
+  for _, l in ipairs(not C.Collects() and ns.char.learn or {}) do
     if not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
       table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
@@ -86,5 +86,6 @@ function C.Phases()
     if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end
     if #p.items > 0 then phases[#phases + 1] = p end
   end
+  for _, p in ipairs(ns.Collector.Phases()) do phases[#phases + 1] = p end
   return phases
 end

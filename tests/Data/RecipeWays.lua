@@ -39,7 +39,7 @@ end
 
 -- a vendor
 start(function(vendors) vendors[1] = 1 end)
-local w = from(ways(), "vendor") eq(w.about, true, "a price we did not see is an estimate") eq(w.name, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
+local w = from(ways(), "vendor") eq(w.about, true, "a price we did not see is an estimate") eq(w.title, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
 OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.about, nil, "is no estimate")
 OneButtonGoldDB.vendor[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out")
 start() sold({ cost = { { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
@@ -63,7 +63,7 @@ local function rewarded(quest)
   start() quests[600], quests[598], quests[599] = quest, {}, {} att[1] = { itemID = 50, parent = { questID = 600 } }
   return ways
 end
-w = from(rewarded({})(), "quest") eq(w.name, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
+w = from(rewarded({})(), "quest") eq(w.title, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
 w = rewarded({ level = 61 })() eq(from(w, "quest").needs[1], "Level 61", "our level")
 w = rewarded({ all = { 598, 599 } }) done[598] = true eq(from(w(), "quest").needs[1], "The quest Quest599", "all that come first") done[599] = true eq(from(w(), "quest").needs, nil, "are done")
 w = rewarded({ any = { 598, 599 } }) eq(from(w(), "quest").needs[1], "The quest Quest598", "one of them") done[599] = true eq(from(w(), "quest").needs, nil, "is enough")
@@ -72,7 +72,7 @@ start() quests[600] = {} att[1] = { parent = { questID = 600 } } eq(from(ways(ni
 
 -- creatures
 start() drops = { 12 }
-w = from(ways(), "drop") eq(w.name, "Npc12", "a hostile creature") eq(w.seconds, nil, "without a chance no estimate") eq(w.place ~= nil, true, "but a place")
+w = from(ways(), "drop") eq(w.title, "Npc12", "a hostile creature") eq(w.seconds, nil, "without a chance no estimate") eq(w.place ~= nil, true, "but a place")
 local function chance(value, looted) ForeverDBAPI = { GetDrops = function() return { { source = "c12", chance = value, looted = looted } } end } return from(ways(), "drop") end
 w = chance(0.02, 500) eq(w.kills, 50, "50 kills") eq(w.seconds, 50 * ns.Time.KILL, "take this long")
 w = chance(0.5, 2) eq(w.seconds, nil, "two bodies tell nothing") eq(w.chance, 0.5, "it is shown") eq(w.looted, 2, "with its count") ForeverDBAPI = nil

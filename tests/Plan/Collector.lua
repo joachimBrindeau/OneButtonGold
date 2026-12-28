@@ -1,0 +1,112 @@
+-- Exercises the profile that collects recipes: its setting, the route, each step of it, and the window.
+local G, S = ...
+local eq, has, text = G.eq, G.has, S.text
+
+local att, spots, C, char
+-- Time goes on until the route is made again.
+local function settle() for _ = 1, 6 do G.clock = G.clock + 1 G.second() G.frameEnds() end end
+local function vendor(id, more)
+  local entry = { itemID = id, parent = { npcID = 1, parent = { headerID = -58 } } }
+  for k, v in pairs(more or {}) do entry[k] = v end
+  return entry
+end
+-- Tailoring lists the recipes 90, 91 and 92, taught by the items 50, 51 and 52. The player knows 77.
+local function start(change, window)
+  G.new()
+  G.professions, G.requires = { "Tailoring", "Cooking" }, "Requires Tailoring (300)"
+  att, spots = {}, { [1] = { 30, 40 }, [2] = { 60, 40 }, [12] = { 80, 40 } }
+  C = G.login(window) char, G.list = OneButtonGoldCharDB, { 77, 90, 91, 92 }
+  local name = C_Spell.GetSpellName
+  C_Spell.GetSpellName = function(id) return id >= 90 and id <= 92 and "Recipe" .. id or name(id) end
+  local items = { [50] = "Pattern: Recipe90", [51] = "Pattern: Recipe91", [52] = "Pattern: Recipe92" }
+  GetLibQuestieDB = function() return {
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
+      vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
+    Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
+    Quest = { name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
+      preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end },
+  } end
+  ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and att[id] or nil end }
+  char.read = { Cooking = true }
+  if change then change() end
+  G.learn("Tailoring") C.SetProfile("learner") G.learn("Tailoring") settle()
+end
+local function labels() local out = {} for i, p in ipairs(C.Phases()) do out[i] = p.label end return table.concat(out, ", ") end
+local function section(label) for _, p in ipairs(C.Phases()) do if p.label == label then return p.items end end end
+
+-- the setting
+start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(2550) eq(C.Collecting().name, "Cooking", "the one we chose")
+eq(char.collect, 2550, "kept by its spell") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")
+C.SetProfile("balanced") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Collector.List(), nil, "nor a route")
+
+-- what is listed
+start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
+eq(labels(), "Npc1, Not yet", "one stop, then what has to wait")
+eq(section("Not yet")[1].learn.recipe, 91, "by its standing") has(section("Not yet")[1].learn.needs[1], "9000 standing") has(section("Not yet")[2].learn.needs[1], "Not on sale now")
+eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Collector.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
+C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Never("r90") settle() eq(#section("Npc1"), 1, "back again")
+
+-- a vendor: led there, bought by a click at his real price, used, and gone
+eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
+local function counter(goods) UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end G.goods = goods G.fire("MERCHANT_SHOW") end
+local gold = G.gold counter({ { id = 50, price = 80, stock = -1 } })
+eq(text(), "Buy Item50, 80c", "his price") eq(G.gold, gold, "never by itself") C.Run() eq(G.gold, gold - 80, "one click")
+has(text(), "Close this window") G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it")
+G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) settle()
+eq(section("Npc1"), nil, "learned") eq(G.ns.Collector.Totals().known, 2, "and counted") eq(#C.Lines(), 0, "still no plan for gold")
+
+-- he does not have it, or asks too much
+for what, goods in pairs({ ["not listed"] = { { id = 9, price = 5, stock = -1 } }, ["too dear"] = { { id = 50, price = 1e8, stock = -1 } } }) do
+  start(function() att[90] = { vendor(50), { itemID = 50, cr = 12, parent = {} } } end)
+  counter(goods) text() settle() eq(text():find("Buy Item50"), nil, what .. ": not bought") G.fire("MERCHANT_CLOSED") settle()
+  eq(text(), "Get Recipe90 from Npc12", what .. ": the next way")
+end
+
+-- a special cost
+local held = 0
+local function tokens(change) start(function() C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = held } end att[90] = { vendor(50, { cost = { { "c", 3402, 10 } } }) } if change then change() end end) end
+tokens() eq(section("Npc1"), nil, "we have none") eq(section("Not yet")[1].short, true, "it waits for its currency")
+held = 10 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(#section("Npc1"), 1, "enough")
+counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } })
+eq(text(), "Buy Item50, 10 Token", "all that it costs") eq(G.bag[50], nil, "never by itself") C.Run() eq(G.bag[50], 1, "bought by a click")
+
+-- a quest and a creature
+start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
+start(function()
+  att[90], att[91] = { { itemID = 50, cr = 12, parent = {} } }, { vendor(51) }
+  ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = 0.02, looted = 500 } } or {} end }
+end)
+eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Lesson.Skip(section("Npc1")[1].learn)
+eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
+G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil ForeverDBAPI = nil
+start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "not on the map")
+
+-- a trainer
+start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who = "Npc1" } char.spots.Npc1 = { { name = "Npc1", map = 1, x = 0.1, y = 0.1, continent = 1, at = { x = 10, y = 10 }, folk = {} } } end)
+eq(text(), "Learn Recipe90 from Npc1", "a trainer") UnitName = function() return "Npc1" end
+G.services = { { name = "Recipe90", cost = 40, skill = 200, recipe = 90 } } G.fire("TRAINER_SHOW") G.frameEnds()
+eq(text(), "Learn Recipe90, 40c", "his price") C.Run() settle() eq(char.lessons[90], nil, "learned by a click")
+
+-- goods of the old plan come first
+C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().toPost, 100, "nothing is dropped")
+
+-- nothing to do, and missing addons
+start() eq(text(), "Nothing to learn now", "says so") GetLibQuestieDB, ATTC = nil, nil
+start(function() GetLibQuestieDB, ATTC = nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "Nothing to learn now", "and no error")
+start(function() GetLibQuestieDB, ATTC = nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
+for _, row in ipairs(G.rows) do if row.text == "Recipe92" then row.row.scripts.OnEnter(row.row) end end
+has(table.concat(GameTooltip.lines, " "), "Blizzard's text")
+G.new() C = G.login() C.SetProfile("learner") settle() eq(text(), "Learn a crafting profession first", "no profession")
+
+-- the window
+start(function() att[90] = { vendor(50) } char.scanned = nil end, true)
+OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
+local frame = OneButtonGoldFrame
+eq(frame.collect.shown, true, "the setting shows") eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4", "known of all")
+has(frame.gold.rate.text, "About ")
+for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
+local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
+eq(seen["Add ForeverDB to see drop chances"], true, "what a missing addon adds") eq(seen.Recipe90, true, "the first stop is open")
+C.SetProfile("balanced") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
+ATTC, GetLibQuestieDB = nil, nil

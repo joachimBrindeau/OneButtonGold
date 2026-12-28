@@ -4,17 +4,37 @@ local S = ns.Sources
 
 local VENDOR = 4 -- vendors ask four times what they pay, until we have seen the real price
 
-local function standing(faction, value)
-  local data = C_Reputation.GetFactionDataByID(faction)
-  if data and data.currentStanding >= value then return end
-  return ("%d standing with %s"):format(value, data and data.name or "faction " .. faction)
+-- How many we have of a special cost: "c" and a currency, or "i" and an item.
+function S.Have(key)
+  local id = tonumber(key:sub(2))
+  if key:sub(1, 1) == "i" then return ns.Owned(id) end
+  local info = C_CurrencyInfo.GetCurrencyInfo(id)
+  return info and info.quantity or 0
+end
+-- What a way costs, gold and all. have: also what we have of it.
+function S.CostText(price, costs, have)
+  local out = { (price > 0 or not costs) and ns.Money(price) or nil }
+  for _, c in ipairs(costs or {}) do
+    local id = tonumber(c.key:sub(2))
+    local info = c.key:sub(1, 1) == "c" and C_CurrencyInfo.GetCurrencyInfo(id)
+    out[#out + 1] = (have and ("%d of "):format(S.Have(c.key)) or "") .. c.qty .. " " .. (info and info.name or ns.Name(id))
+  end
+  return table.concat(out, ", ")
+end
+
+-- What is missing of a standing, { faction, value }. Nil when it is enough.
+function S.Lacks(standing)
+  local data = C_Reputation.GetFactionDataByID(standing[1])
+  if data and data.currentStanding >= standing[2] then return end
+  return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
 end
 
 -- Adds a way, with what it still needs. from: "bags", "vendor", "trainer", "ah", "quest" or "drop". where: anything ns.Nearest takes.
+local TITLES = { bags = "You have these", ah = "Auction House" }
 local function add(out, way, where, needs)
   local near = where and ns.Nearest(where)
-  way.place, way.name = near, way.name or near and near.name
-  way.stop = way.from .. (way.name or way.item or way.recipe)
+  way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
+  way.stop = way.from .. way.title
   way.needs = needs[1] and needs or nil
   out[#out + 1] = way
 end
@@ -25,7 +45,7 @@ local function skillNeeds(item, prof, ranks)
   return need and not enough and { ("%s %d"):format(prof, need) } or {}
 end
 local function more(needs, source)
-  local lacks = source.standing and standing(source.standing[1], source.standing[2])
+  local lacks = source.standing and S.Lacks(source.standing)
   local out = { unpack(needs) }
   if lacks then out[#out + 1] = lacks end
   if source.event then out[#out + 1] = "Its event is not running" end
@@ -40,7 +60,7 @@ local function vendor(out, item, source, needs)
   local costs = not seen and (special and special.costs or source.costs) or nil
   local estimate = not seen and not costs and select(11, C_Item.GetItemInfo(item))
   if not (seen or costs or estimate) then S.RequestItem(item) end
-  add(out, { from = "vendor", item = item, cost = seen or special and special.price or estimate and estimate * VENDOR or 0, costs = costs,
+  add(out, { from = "vendor", item = item, cost = seen or special and special.price or estimate and estimate * VENDOR or 0, costs = costs, standing = source.standing,
     about = not (seen or special) or nil, seconds = ns.Time.Pace("vendor") }, source.vendor and { source.vendor } or item, more(needs, source))
 end
 
@@ -57,13 +77,13 @@ local function quest(out, item, id, source, needs)
     local first = ns.Quest(missing)
     needs[#needs + 1] = "The quest " .. (first and first.name or missing)
   end
-  add(out, { from = "quest", item = item, quest = id, name = q.name, cost = 0, costs = source.costs }, q.from[1], needs)
+  add(out, { from = "quest", item = item, quest = id, title = q.name, cost = 0, costs = source.costs, standing = q.standing or source.standing }, q.from[1], needs)
 end
 
 local function drop(out, item, key, known, needs)
   local d = known or {}
   local kills = ns.SourceOf(key) == "c" and d.sure and 1 / d.chance or nil
-  add(out, { from = "drop", item = item, source = key, name = ns.SourceName(key), cost = 0, chance = d.chance, looted = d.looted,
+  add(out, { from = "drop", item = item, source = key, title = ns.SourceName(key), cost = 0, chance = d.chance, looted = d.looted,
     kills = kills, seconds = kills and kills * ns.Time.KILL }, key, needs)
 end
 
@@ -111,7 +131,8 @@ function S.Ways(id, r, ranks, told)
     if t.skill > (ranks[r.prof] or 0) then needs[1] = ("%s %d"):format(r.prof, t.skill) end
     if (t.level or 0) > UnitLevel("player") then needs[#needs + 1] = "Level " .. t.level end
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
-    add(out, { from = "trainer", recipe = id, who = t.who, cost = t.cost or 0, ask = not t.cost or nil, seconds = ns.Time.Pace("vendor") }, t.who, needs)
+    add(out, { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil, seconds = ns.Time.Pace("vendor") }, t.who, needs)
   end
+  for _, way in ipairs(out) do way.recipe, way.prof = id, r.prof end
   return out
 end
