@@ -3,6 +3,7 @@ local _, ns = ...
 local A = ns.Auction
 
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
+local paid -- the newest confirmed purchase until its answer, which can come after the button stopped waiting
 local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
 
 -- Cancel only quotes. When the wait expires, drop the local order, not its awaited mail.
@@ -13,7 +14,7 @@ function A.DropQuote(expired)
   elseif not expired then return end
   purchase = nil
 end
-function A.ForgetPurchase() purchase, unanswered = nil, 0 end
+function A.ForgetPurchase() purchase, paid, unanswered = nil, nil, 0 end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(goods, total)
@@ -67,6 +68,7 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   unanswered = unanswered + 1
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
+  paid = purchase
   bought(id, qty, total, true) -- now, because the answer can be lost when the Auction House closes
 end)
 
@@ -88,6 +90,7 @@ local function answered() unanswered = math.max(0, unanswered - 1) end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
   answered()
+  if unanswered == 0 then paid = nil end -- its own answer came before: a later failure is about something else
   if asked then asked.total = total end
   if purchase and not purchase.confirmed then
     if total > purchase.limit then
@@ -108,13 +111,15 @@ end)
 
 ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
   answered()
-  if not purchase then return ns.Refresh() end
   -- When it may be about another purchase, keep waiting: that is better than buying twice.
-  if purchase.confirmed and unanswered == 0 then
-    ns.Count("mail", purchase.id, -purchase.qty)
-    if purchase.unit then ns.Unpay(purchase.id, purchase.unit, purchase.before) end
-    ns.Log("failed", { id = purchase.id, qty = purchase.qty })
+  local failed = unanswered == 0 and paid or nil
+  if failed then
+    paid = nil
+    ns.Count("mail", failed.id, -failed.qty)
+    if failed.unit then ns.Unpay(failed.id, failed.unit, failed.before) end
+    ns.Log("failed", { id = failed.id, qty = failed.qty })
   end
+  if not (purchase or failed) then return ns.Refresh() end
   purchase = nil
   ns.Say("That purchase did not go through. Checking the price again.")
   ns.Refresh()
@@ -122,6 +127,7 @@ end)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
   answered()
+  paid = nil
   if purchase and purchase.confirmed then purchase = nil end
   ns.Refresh()
 end)

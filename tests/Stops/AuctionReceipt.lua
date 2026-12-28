@@ -66,5 +66,11 @@ end
 ---------------------------------------------------------------- a payment that fails late
 for _, refreshed in ipairs({ true, false }) do
   C = confirmed() G.clock = G.clock + 10 if refreshed then text() end
-  G.fire("COMMODITY_PURCHASE_FAILED") awaited(refreshed and 200 or nil, refreshed and "given up waiting, so it stays awaited" or "still ours, so released")
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "released, also when the button stopped waiting")
+  eq(OneButtonGoldCharDB.paid[1], nil, "and not paid")
+end
+do -- the last answer was for a quote: a failure after it is about something else
+  C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3)
+  G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PRICE_UPDATED", 60, 180)
+  C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(200, "not taken back")
 end
