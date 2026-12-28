@@ -24,6 +24,7 @@ do
   G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().run ~= nil, true, "another continent")
   G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().run, nil, "inside a dungeon: the vendor we saw")
   G.place = { 0, 0, 0, 1 } OneButtonGoldDB.vendor[2].stock = 5 has(text(), "from Trader Bob") -- others may not have a limited item
+  eq(G.ns.Time.Trip(2).stop, "at Trader Bob", "the trip uses the same limited-stock seller as the directions")
   OneButtonGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
   has(text(), "from Near Ann") eq(C.NextStep().run, nil, "named, when the map takes no pin")
   away() questie({}) has(text(), "from Trader Bob") -- its data changed shape

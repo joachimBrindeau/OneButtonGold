@@ -60,9 +60,16 @@ function ns.Nearest(id, from)
   if not best and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character
   return best
 end
+
+-- For limited stock only the seller who was seen is known to have it.
+function ns.NearestVendor(id, from)
+  local seen = ns.db.vendor[id]
+  return ns.Nearest(seen and seen.stock and seen.who or id, from)
+end
+
 -- True when we know that an item is only sold on another continent.
 function ns.Overseas(id)
-  local here, near = ns.Here(), ns.Nearest(id)
+  local here, near = ns.Here(), ns.NearestVendor(id)
   return here and near and here.continent ~= near.continent or false
 end
 
@@ -70,7 +77,7 @@ end
 function ns.TakeNearest(list, from)
   local best, least = 1, math.huge
   for i, item in ipairs(list) do
-    local near = ns.Nearest(item.id, from)
+    local near = ns.NearestVendor(item.id, from)
     local far = near and ns.Far(from or ns.Here(), near) or math.huge
     if far < least then best, least = i, far end
   end

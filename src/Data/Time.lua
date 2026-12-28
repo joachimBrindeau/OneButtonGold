@@ -49,7 +49,7 @@ end
 
 -- The vendor of an item: name, and place when known. from: as above.
 local function vendorOf(id, from)
-  local near, seen = ns.Nearest(id, from), ns.db.vendor[id]
+  local near, seen = ns.NearestVendor(id, from), ns.db.vendor[id]
   return near and near.name or seen and seen.who or "vendor " .. id, near or false
 end
 

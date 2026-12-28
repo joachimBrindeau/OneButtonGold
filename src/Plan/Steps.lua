@@ -23,8 +23,7 @@ end
 
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
-  -- With few in stock, only the vendor we saw is known to have them.
-  local near = ns.Nearest(seen and seen.stock and seen.who or id)
+  local near = ns.NearestVendor(id)
   return C.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
 end
