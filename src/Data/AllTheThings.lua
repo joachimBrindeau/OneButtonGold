@@ -28,6 +28,41 @@ function ns.RankBooks(id)
   return out
 end
 
+-- What it costs besides gold, as { key, qty } each: "c" and a currency, or "i" and an item. Nil for nothing.
+local function costsOf(o)
+  local out = {}
+  for _, c in ipairs(type(o.cost) == "table" and o.cost or {}) do
+    if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or 1 } end
+  end
+  return out[1] and out or nil
+end
+
+-- Where a recipe comes from: { item, vendor, quest, drops, costs, standing, event } each. vendor: the NPC ID of a seller. quest: its ID.
+-- drops: keys as in ns.SourceOf. standing: { faction, value }. event: true while the event it needs is not running.
+function ns.RecipeSources(recipe)
+  local att, out = ATTC, {}
+  local events, headers = att and att.Modules and att.Modules.Events, att and att.HeaderConstants or {}
+  for _, r in ipairs(entries(recipe) or {}) do
+    local way, from, up, sells = { item = r.itemID }, nil, r, false
+    while up do
+      if up ~= r and not from and (up.questID or up.npcID or up.objectID) then from = up end
+      if up.headerID and up.headerID == headers.VENDORS then sells = true end
+      if up.e and events and events.GetEventActive and not events.GetEventActive(up.e) then way.event = true end
+      up = up.parent
+    end
+    if from and from.questID then way.quest = from.questID
+    elseif from and from.npcID and sells then way.vendor = from.npcID
+    else
+      way.drops = {}
+      if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end
+      for _, npc in ipairs(r.crs or { r.cr }) do way.drops[#way.drops + 1] = "c" .. npc end
+    end
+    way.costs, way.standing = costsOf(r) or from and costsOf(from), r.minReputation or from and from.minReputation
+    if way.quest or way.vendor or way.drops[1] then out[#out + 1] = way end
+  end
+  return out
+end
+
 -- { skill, level, who }: who is a list of NPC IDs, as ns.Vendors takes it. Nil when no trainer on our side is known to teach it to us.
 function ns.TaughtBy(recipe)
   local att = ATTC
