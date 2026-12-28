@@ -144,22 +144,21 @@ local function make(job)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(stock)
   local free, materials = cached(material)
-  local mode, castTime = C.Mode(), cached(ns.Sources.CastTime)
   local env = {
+    profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
     recipes = ns.Sources.Recipes(), skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {},
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = ns.Sources.SoldPerDay,
-    seconds = function(id) return castTime(id) * mode.craft end, most = cached(ns.Most), pause = ns.Pause,
+    seconds = cached(ns.Sources.CastTime), most = cached(ns.Most), pause = ns.Pause,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
   local budget = C.Budget()
-  local plan = mode.point and P.Level(opps, env, budget, ns.Sources.Points(), mode.point, ns.char.loss or 0)
-    or P.Plan(opps, env, budget)
+  local plan = P.Plan(opps, env, budget)
   if making ~= job then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then

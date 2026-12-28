@@ -1,0 +1,43 @@
+-- Exercises that profiles are all defined the same way, and that each of their settings reaches the planner.
+local G, P, F = ...
+local eq, sale, recipe = G.eq, F.sale, F.recipe
+
+local seen = {}
+for i, p in ipairs(P.PROFILES) do
+  assert(type(p.key) == "string" and type(p.label) == "string", "profile " .. i .. " needs a key and a label")
+  eq(seen[p.key], nil, p.key .. " only once") seen[p.key] = true
+  for name, value in pairs(p) do
+    if name ~= "key" and name ~= "label" then
+      assert(P.BASE[name], p.key .. " sets " .. name .. ", which no profile has") eq(type(value), "number", p.key .. "." .. name)
+    end
+  end
+  for name in pairs(P.BASE) do assert(p[name] >= 0, p.key .. "." .. name) end
+  for _, name in ipairs({ "gold", "share", "maxListed" }) do assert(p[name] > 0 and p[name] <= 1, p.key .. "." .. name .. " is a part of a whole") end
+  assert(p.listed <= p.maxListed, p.key .. " starts with more than its most")
+end
+eq(P.PROFILES[1].key, "balanced", "the default") for _, key in ipairs({ "balanced", "crafter", "leveler" }) do eq(seen[key], true, key .. " is saved by players") end
+
+-- One setting at a time, against the same world.
+local function runs(profile, w)
+  w = w or {} w.profile = profile
+  w.recipes, w.prices = w.recipes or { recipe(3, { 1, 1 }) }, w.prices or { [1] = sale(500), [3] = sale(2000, 1000) }
+  local l = F.find(F.plan(w), w.item or 3) return l and l.runs or 0
+end
+local most = P.BASE.maxListed P.BASE.maxListed = P.BASE.listed
+eq(runs({}), 20, "2% of what is listed") eq(runs({ listed = 0.03, maxListed = 0.03 }), 30, "listed") eq(runs({ maxListed = 0.04 }), 40, "maxListed")
+eq(runs({}, { budget = 10000 }), 6, "a third of the gold") eq(runs({ share = 0.5 }, { budget = 10000 }), 10, "share")
+local function slow() return { item = 4, recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800) }, seconds = function(id) return id == 4 and 60 or 3 end } end
+eq(runs({}, slow()), 0, "too slow") eq(runs({ craft = 0 }, slow()) > 0, true, "craft")
+local function daily(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 1000 end }) end
+eq(daily({ days = 1, listed = 0.02 }) * 3, daily({ days = 3, listed = 0.02 }), "days")
+do -- payback
+  local prices = { [1] = sale(100), [3] = sale(1000) }
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
+    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3, cost = 1 }
+  local none = P.Plan({}, env, 1000000)
+  local cost = P.Learn({}, { lesson }, env, 1000000, none)[1].gain * 5 lesson.learn.cost = cost
+  local function learns(payback) env.profile = setmetatable({ payback = payback }, { __index = P.BASE }) return #P.Learn({}, { lesson }, env, 1000000, none) end
+  eq(learns(6), 1, "payback") eq(learns(4), 0, "not repaid in time")
+end
+P.BASE.maxListed = most

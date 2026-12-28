@@ -502,7 +502,7 @@ local ACTS = {
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 1, "reset", function() G.ns.Core.Reset() end },
-  { 3, "mode", function() G.ns.Core.SetMode(({ "crafter", "balanced", "leveler" })[random(3)]) end },
+  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "balanced", "leveler" })[random(3)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
@@ -683,7 +683,7 @@ for run = 1, RUNS do
   gone, refusePost, refusing, own, boughtAt = {}, false, false, 0, nil
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
-  if run % 8 == 0 then char().loss = 150 G.ns.Core.SetMode("leveler") price(3, 207, 5000) end -- a loss for each skill point
+  if run % 8 == 0 then char().loss = 150 G.ns.Core.SetProfile("leveler") price(3, 207, 5000) end -- a loss for each skill point
   G.ns.Core.MakePlan() -- as when the player sets a limit
   local surprise = 0 -- goods that came back since the plan was made, at their cost
   local done = {}

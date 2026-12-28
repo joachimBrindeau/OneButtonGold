@@ -27,7 +27,7 @@ function ns.Sources.ProfessionRanks()
   return ranks, caps
 end
 
--- For Planner.Level: the skill points one craft of a recipe should give, its profession, and how many it can still give:
+-- For env.skill of the planner: the skill points one craft of a recipe should give, its profession, and how many it can still give:
 -- up to the cap, or until it turns grey.
 function ns.Sources.Points()
   local ranks, caps = ns.Sources.ProfessionRanks()

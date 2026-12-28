@@ -1,0 +1,25 @@
+-- The profiles: how a player likes to make gold. All tuning is here, and the planner only reads it.
+-- What keeps the gold safe is no part of a profile: price limits, days of history and the cost floor are the same in all.
+local _, ns = ...
+local P = ns.Planner
+
+-- What a profile can set, with the value it has when it does not.
+P.BASE = {
+  craft = 1, -- what a second of crafting counts for, 0 when the player is away from the keyboard
+  point = 0, -- the seconds of work that a skill point is worth. Above 0, a craft may lose gold for one: what the player accepts
+  loss = 100, -- the copper proposed for that, until the player answers
+  gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
+  share = 0.34, -- most of that, and of the bags, one product may use
+  days = 2, -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
+  listed = 0.02, maxListed = 0.05, -- how much of what is listed we add of a product: at first, and at most, to use the gold
+  worth = 0.5, -- the part of the usual gold per hour that a round must earn
+  payback = 10, -- plans within which a new recipe must repay its cost
+}
+
+-- In the order of the popup. The first is the default. key is saved: never change one.
+P.PROFILES = {
+  { key = "balanced", label = "Balanced: the most gold per hour" },
+  { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
+  { key = "leveler", label = "Leveler: profession skill, at little or no loss", point = 60 },
+}
+for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

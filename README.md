@@ -37,7 +37,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a mode:
+3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a profile:
    - Balanced: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: levels your professions. It accepts less gold per hour for skill points, and you set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, it plans like Balanced.

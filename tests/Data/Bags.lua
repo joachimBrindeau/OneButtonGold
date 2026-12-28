@@ -9,7 +9,7 @@ do
   G.start() local R = G.ns.Room
   G.stack, G.slots = 20, 3 eq(R(1), 40, "two slots, one stays empty") eq(R(1, true), 60, "for a craft all three") G.bag[1] = 25 eq(R(1), 55, "and a started stack") G.slots = 0 eq(R(1), 15, "only that") G.bag[1] = 40 eq(R(1), 0, "full") G.family[1] = 32 eq(R(1), 700, "herb bags take herbs") G.family[1] = 8 eq(R(1), 0, "and nothing else")
   C_Item.GetItemMaxStackSizeByID = function() end eq(R(1), math.huge, "not loaded: no false alarm")
-  G.start() G.stack = 20 eq(G.ns.Most(1), math.floor(30 * G.ns.Planner.MAX_SHARE) * 20, "a share of all slots, also the full ones")
+  G.start() G.stack = 20 eq(G.ns.Most(1), math.floor(30 * G.ns.Planner.BASE.share) * 20, "a share of all slots, also the full ones")
   C = G.start() G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } plan() G.stack, G.slots = 20, 3
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end

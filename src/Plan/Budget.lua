@@ -2,10 +2,10 @@
 local _, ns = ...
 local C = ns.Core
 
--- Half of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
+-- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
 function C.Budget()
   local money, limit = GetMoney(), ns.char.limit
-  return limit and math.max(0, math.min(limit - ns.AtWork(), money)) or math.floor(money / 2)
+  return limit and math.max(0, math.min(limit - ns.AtWork(), money)) or math.floor(money * C.Profile().gold)
 end
 -- The most gold at work, nil for no limit.
 function C.SetLimit(copper) ns.char.limit = copper end
@@ -15,11 +15,10 @@ local function tooOld()
 end
 local function canReset() return #ns.Lines() > 0 end
 
--- What the popup shows above the limit: the mode and the accepted loss, saved only when a plan is made with them.
-local LOSS = 100 -- proposed until the player answers
+-- What the popup shows above the limit: the profile and the accepted loss, saved only when a plan is made with them.
 local chosen, options
 local function choices()
-  chosen = C.Mode().key
+  chosen = C.Profile().key
   if not options then
     options = CreateFrame("Frame", nil, UIParent)
     options:SetSize(290, 100)
@@ -27,7 +26,7 @@ local function choices()
     dropdown:SetWidth(280)
     dropdown:SetPoint("TOP")
     dropdown:SetupMenu(function(_, menu)
-      for _, m in ipairs(C.MODES) do
+      for _, m in ipairs(ns.Planner.PROFILES) do
         menu:CreateRadio(m.label, function(key) return chosen == key end, function(key) chosen = key end, m.key)
       end
     end)
@@ -41,17 +40,17 @@ local function choices()
     options.loss:SetPoint("TOP", 0, -52)
     label("Most gold at work, empty for no limit", -82) -- the popup's own input follows
   end
-  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or LOSS)
+  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or C.Profile().loss)
   return options
 end
 
--- Asks for a mode, a loss and a limit, in the game's own money popup, and plans with them. The current plan can be dropped there too.
+-- Asks for a profile, a loss and a limit, in the game's own money popup, and plans with them. The current plan can be dropped there too.
 local function accept(dialog)
   if tooOld() then return true end -- stays open
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
   C.SetLimit(copper > 0 and copper or nil)
   ns.char.loss = MoneyInputFrame_GetCopper(options.loss)
-  C.SetMode(chosen)
+  C.SetProfile(chosen)
   C.NewPlan()
 end
 StaticPopupDialogs.ONEBUTTONGOLD_PLAN = {

@@ -10,12 +10,12 @@ end
 local G = dofile("tests/game.lua")
 G.new()
 local P = G.planner()
-local most = P.MAX_LISTED
+local most = P.BASE.maxListed
 local fixtures = suite("Plan/Planner/Fixtures", G, P)
-for _, name in ipairs({ "Lines", "Selection", "Shortages", "Chains", "Wage", "Skill", "Capacity", "Lessons", "Parts", "Supply", "Worlds" }) do
+for _, name in ipairs({ "Lines", "Selection", "Profiles", "Shortages", "Chains", "Wage", "Skill", "Capacity", "Lessons", "Parts", "Supply", "Worlds" }) do
   suite("Plan/Planner/" .. name, G, P, fixtures)
 end
-P.MAX_LISTED = most
+P.BASE.maxListed = most
 suite("Plan/Replay", P, arg[1], print)
 suite("Plan/Cycle", G)
 

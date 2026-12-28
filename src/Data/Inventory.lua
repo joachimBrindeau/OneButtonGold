@@ -63,7 +63,7 @@ function ns.FitAll(list)
 end
 -- The most of one product to have: the same share of the bags as of the gold.
 function ns.Most(id)
-  return math.max(1, math.floor(slots(id, true) * ns.Planner.MAX_SHARE)) * stackSize(id)
+  return math.max(1, math.floor(slots(id, true) * ns.Core.Profile().share)) * stackSize(id)
 end
 -- What to take first when not everything fits, lowest first: what needs no empty slot, then materials of the best
 -- craft, the one we have least of before the others, so that it can be made and gives its room back. Then goods to

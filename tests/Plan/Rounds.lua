@@ -33,15 +33,24 @@ do -- the mode is chosen in the popup, and saved only with a plan
   local function pick(key) for _, c in ipairs(G.choices()) do if c.key == key then c.pick() end end end
   local function chosen() for _, c in ipairs(G.choices()) do if c.chosen then return c.key end end end
   core.AskPlan() eq(chosen(), "balanced", "the default") pick("crafter") eq(chosen(), "crafter", "shown")
-  G.popup:Hide() eq(core.Mode().key, "balanced", "cancel changes nothing") eq(char.plan, plan, "nor the plan")
+  G.popup:Hide() eq(core.Profile().key, "balanced", "cancel changes nothing") eq(char.plan, plan, "nor the plan")
   core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("crafter") char.rounds = { n = 9, wage = 1e9, at = G.clock }
   G.invest() eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it")
-  eq(char.rounds, nil, "the usual gold per hour starts again") char.mode = "gone" eq(core.Mode().key, "balanced", "an unknown mode is the default")
+  eq(char.rounds, nil, "the usual gold per hour starts again") char.mode = "gone" eq(core.Profile().key, "balanced", "an unknown mode is the default")
+end
+do -- what the profile sets outside the planner
+  local core, char = flip(), OneButtonGoldCharDB local base = G.ns.Planner.BASE
+  local gold, worth, share, bags = base.gold, base.worth, base.share, G.ns.Most(5)
+  eq(core.Budget(), G.gold * gold, "half of the gold") base.gold = 0.25 eq(core.Budget(), G.gold * 0.25, "gold") base.gold = gold
+  base.share = share * 2 eq(G.ns.Most(5) > bags, true, "share, of the bags too") base.share = share
+  char.rounds = { n = 9, wage = char.plan.wage * 3, at = G.clock } eq(core.Poor(char.plan), true, "too poor")
+  base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
+  local loss = base.loss base.loss = 70 core.AskPlan() eq(OneButtonGoldLoss.copper, 70, "loss") G.popup:Hide() base.loss = loss
 end
 do -- crafting time counts, but not for a crafter
   G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") local core, char = G.ns.Core, OneButtonGoldCharDB
   G.ns.Sources.CastTime = function() return 60 end core.MakePlan() local wage = char.plan.wage
-  core.SetMode("crafter") core.MakePlan() eq(#core.Lines(), 1, "planned") eq(char.plan.wage > wage, true, "crafting time is free")
+  core.SetProfile("crafter") core.MakePlan() eq(#core.Lines(), 1, "planned") eq(char.plan.wage > wage, true, "crafting time is free")
 end
 
 do -- a round done anyway uses the gold and the goods of now, not of when it was set aside

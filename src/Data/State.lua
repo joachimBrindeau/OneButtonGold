@@ -26,10 +26,11 @@ ns.On("PLAYER_LOGIN", function()
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   for _, k in ipairs({ "vendor", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
   db.scans = nil -- scan times of Auctionator, from before our own scan: char.scanned
-  -- char.loss: the most to lose for a skill point in the Leveler mode, nil until the player answered.
+  -- char.loss: the most to lose for a skill point in the Leveler profile, nil until the player answered.
+  -- char.mode: the key of the profile.
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
-  -- char.reading: true until all of them are open once for a new mode, as its plan waits for that.
+  -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
   -- char.asked: what one of them brings after the cut, by item.
   -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units it is for, by name.
   -- char.sold: sales counted before their mail came, see MailAccounts.lua.

@@ -67,15 +67,15 @@ end
 -- Recipes saved by an older version have no color.
 G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
 C.MakePlan() eq(#C.Lines(), 1, "planned as usual") eq(char.plan.points, nil, "without points")
-C.SetMode("balanced") eq(char.read.Leatherworking, true, "going back asks nothing")
+C.SetProfile("balanced") eq(char.read.Leatherworking, true, "going back asks nothing")
 
 -- A /reload before the profession is open does not lose the plan that was asked for.
-C.SetMode("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
+C.SetProfile("leveler") C = G.login(true) old = OneButtonGoldCharDB.plan
 G.learn() eq(OneButtonGoldCharDB.plan ~= old, true, "still planned after the last one")
 
 -- That plan does not follow on old prices, nor after the player dropped it.
 local function asked(change)
-  C.SetMode("balanced") C.SetMode("leveler") change() old = OneButtonGoldCharDB.plan
+  C.SetProfile("balanced") C.SetProfile("leveler") change() old = OneButtonGoldCharDB.plan
   G.learn() return OneButtonGoldCharDB.plan ~= old
 end
 eq(asked(function() end), true, "planned")

@@ -3,8 +3,8 @@ local G, P = ...
 local eq = G.eq
 
 eq(P.Target(5000, 0, 0, math.huge), 100, "2% of listings") eq(P.Target(5000, 0, 0, math.huge, 0.05), 250, "or more") eq(P.Target(5000, 0, 0, 200, 0.05), 200, "up to what the bags may hold") eq(P.Target(1000, 0, 5, math.huge, 0.05), 25, "expired goods lower that too")
-local most = P.MAX_LISTED
-P.MAX_LISTED = P.LISTED -- the tests below are about the other limits
+local most = P.BASE.maxListed
+P.BASE.maxListed = P.BASE.listed -- the tests below are about the other limits
 eq(P.Target(63, 0, 0, math.huge), 1, "thin market starts at one")
 eq(P.Target(63, 10, 0, math.huge), 20, "own sales raise the target")
 eq(P.Target(5000, 0, 5, math.huge), 50, "expired goods lower it")
@@ -58,10 +58,10 @@ eq(#make(13, {}).lines, 13, "as many products as pay") eq(#make(2, { same = true
 eq(#make(1, { budget = 100, now = 200 }).lines, 0, "one costs more than a product may use")
 eq(#make(1, { budget = 400, now = 200 }).lines, 1, "small amounts count with a small budget")
 eq(runs(make(1, { have = 40 })), 60, "goods we already have count")
-P.MAX_LISTED = most -- gold that would stay unused buys more of each product, up to 5% of what is listed
+P.BASE.maxListed = most -- gold that would stay unused buys more of each product, up to 5% of what is listed
 eq(runs(make(1, { listed = 1000 })), 50, "5% when there is gold left") eq(runs(make(1, { listed = 1000, have = 40 })), 10, "less what we already have")
 eq(runs(make(4, { listed = 1000, budget = 8800 })), 80, "2% when that uses nine tenths of the gold") eq(runs(make(4, { listed = 1000, budget = 10000 })), 100, "more when it does not")
-P.MAX_LISTED = P.LISTED
+P.BASE.maxListed = P.BASE.listed
 eq(make(1, { free = 100 }).spend, 0, "own materials cost nothing") eq(make(2, { free = 100 }).spend, 10000, "but are used once")
 for count = 1, 2 do eq(runs(make(count, { noVendor = true, material = sale(100, 100) })), 25, "a quarter of the listed materials") end
 local cheap, free = make(1, { material = sale(80) }).lines[1].inputs[1], make(1, { material = sale(0) }).lines[1].inputs[1]

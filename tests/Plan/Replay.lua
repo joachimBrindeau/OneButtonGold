@@ -77,7 +77,7 @@ local function oldPlanner()
   for _, name in ipairs(files) do os.remove(dirOld .. "/" .. name .. ".lua") end
   assert(os.remove(dirOld))
   assert(ok, err)
-  assert(ns.Planner.DAYS == 5 and P.DAYS == 2, "expected the five-day and two-day planners")
+  assert(ns.Planner.DAYS == 5 and P.BASE.days == 2, "expected the five-day and two-day planners")
   return ns.Planner
 end
 
@@ -98,7 +98,7 @@ local function replay(label, planner, opps, vendor, all, days, first, last, roll
   end
   -- Keep the copper paid, even as materials become goods or go up for sale.
   local function atWork() return materialsCost() + goodsCost() end
-  local ns = { Core = {}, char = { limit = limit }, AtWork = atWork }
+  local ns = { Core = { Profile = function() return P.BASE end }, char = { limit = limit }, AtWork = atWork }
   local budgetFile = assert(loadfile((os.getenv("ONEBUTTONGOLD_DIR") or ".") .. "/src/Plan/Budget.lua"))
   setfenv(budgetFile, { GetMoney = function() return money end, StaticPopupDialogs = {}, math = math })("OneButtonGold", ns)
 

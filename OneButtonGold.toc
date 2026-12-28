@@ -10,6 +10,7 @@
 ## AddonCompartmentFunc: OneButtonGold_Toggle
 
 src/Plan/Planner/Prices.lua
+src/Plan/Planner/Profiles.lua
 src/Plan/Planner/Lines.lua
 src/Plan/Planner/Planner.lua
 src/Plan/Planner/Materials.lua
@@ -49,6 +50,7 @@ src/Plan/Core.lua
 src/Plan/Budget.lua
 src/Plan/Scans.lua
 src/Plan/Rounds.lua
+src/Plan/Profile.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/Plan/Phases.lua

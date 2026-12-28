@@ -7,7 +7,6 @@ local AH_CUT = 0.05
 P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price. A product must still profit then
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
-P.LISTED, P.MAX_LISTED = 0.02, 0.05 -- how much of what is listed we add of a product: at first, and at most, to use the gold
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
 
@@ -31,7 +30,7 @@ end
 -- How many of a product to have on sale: small until our own sales prove demand.
 -- most: what the bags may hold of it. share: of what is listed, when not the least.
 function P.Target(listed, sold, expired, most, share)
-  local target = math.max(1, math.min(most, math.floor(listed * (share or P.LISTED))))
+  local target = math.max(1, math.min(most, math.floor(listed * (share or P.BASE.listed))))
   if expired > sold then target = math.max(1, math.floor(target / 2)) end
   return math.max(target, math.min(most, math.floor(sold * 2 - expired)))
 end

@@ -2,16 +2,14 @@
 local _, ns = ...
 local P = ns.Planner
 
-P.MAX_SHARE = 0.34 -- most of the budget, and of the bags, one product may use
-P.DAYS = 2 -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.TRIPS = 300 -- seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back
-P.PAYBACK = 10 -- plans within which a new recipe must repay its cost
 P.WAITS = "Waits for a better price" -- why a craft with paid materials is not in the plan
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 local costOf
+local function profile(env) return env.profile or P.BASE end
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
@@ -87,7 +85,7 @@ local function candidate(o, env)
   if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
-  local cap = P.Target(rate and env.daily(o.output) * P.DAYS or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
+  local cap = P.Target(rate and env.daily(o.output) * profile(env).days or sale.listed, sold, expired, env.most(o.output), env.listed) - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
@@ -140,7 +138,7 @@ local function take(units, n, stock, parts)
 end
 
 -- The time n runs take, and what time costs. Only used to choose: plans show real gold.
-local function crafting(o, n, env) return o.recipe and env.seconds(o.recipe) * n or 0 end
+local function crafting(o, n, env) return o.recipe and env.seconds(o.recipe) * n * profile(env).craft or 0 end
 
 -- The skill points n runs should give, and how many runs that takes when no more can be gained. gained: those of the plan so far.
 local function skill(o, n, gained, env)
@@ -313,7 +311,8 @@ end
 --       unused: gets { [material] = why a craft we have all materials for was left out }. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
---       loss: the most to lose for a skill point, with points only. Optional
+--       profile: one of P.PROFILES, P.BASE without. Optional
+--       skill: { points, loss }, for a profile where a skill point is worth something. See level(). Optional
 --       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
@@ -322,7 +321,8 @@ local function fill(opps, env, budget, swap)
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
-  for percent = P.LISTED * 100, P.MAX_LISTED * 100 do
+  local way = profile(env)
+  for percent = way.listed * 100, way.maxListed * 100 do
     if budget > 0 and budget - left >= budget * P.FILLED then break end
     now.listed = percent / 100
     local open, best, still = opps
@@ -330,7 +330,7 @@ local function fill(opps, env, budget, swap)
       best, still = nil, {}
       for _, o in ipairs(open) do
         local line = lines[o.output]
-        local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * P.MAX_SHARE, swap)
+        local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * way.share, swap)
         if fit then
           still[#still + 1] = o -- what does not fit now will not fit later
           if not best or fit.value > best.value or fit.value == best.value and o.key < best.c.o.key then best = fit end
@@ -366,44 +366,49 @@ end
 local function wageOf(plan) return plan.profit / (plan.seconds + P.TRIPS) end
 
 -- The plan that earns the most for its time. A second costs what the best plan so far earns with it, until that no longer rises.
-function P.Plan(opps, env, budget, best)
+local function earn(opps, env, budget, best)
   local plan = bestPlan(opps, setmetatable({ wage = best and best.wage }, { __index = env }), budget)
   plan.wage = wageOf(plan) -- also for the recipes worth learning
   if best and plan.wage <= best.wage then return best end
-  return P.Plan(opps, env, budget, plan)
+  return earn(opps, env, budget, plan)
 end
 
--- The same for a player who wants skill: a point is worth this many seconds of what the best plan earns.
+-- The same for a player who wants skill: a point is worth some seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the best plan.
-function P.Level(opps, env, budget, points, seconds, loss)
-  local best = P.Plan(opps, env, budget)
-  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * seconds + loss, loss = loss },
+local function level(opps, env, budget)
+  local best, points, loss = earn(opps, env, budget), env.skill.points, env.skill.loss
+  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * profile(env).point + loss, loss = loss },
     { __index = env }), budget)
   if not plan.points then return best end
   plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
   return plan
 end
 
+-- The best plan for the profile. The one way in.
+function P.Plan(opps, env, budget)
+  return (env.skill and profile(env).point > 0 and level or earn)(opps, env, budget)
+end
+
 -- The recipes that repay their cost within some plans, time paid, best first. plan: the one without them.
 -- learn.gain: what it adds to each plan.
 function P.Learn(opps, lessons, env, budget, plan)
-  local out, all = {}, {}
+  local out, all, payback = {}, {}, profile(env).payback
   env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
   local before = bestPlan(opps, env, budget).value
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if bestPlan({ o }, env, budget).value * P.PAYBACK > l.cost then
+    if bestPlan({ o }, env, budget).value * payback > l.cost then
       all[#opps + 1] = o
       l.gain, l.output = bestPlan(all, env, budget).value - before, o.output
-      if l.gain * P.PAYBACK > l.cost then out[#out + 1] = l end
+      if l.gain * payback > l.cost then out[#out + 1] = l end
     end
   end
   table.sort(out, function(a, b)
-    local x, y = a.gain * P.PAYBACK - a.cost, b.gain * P.PAYBACK - b.cost
+    local x, y = a.gain * payback - a.cost, b.gain * payback - b.cost
     if x ~= y then return x > y end
     return a.recipe < b.recipe
   end)
