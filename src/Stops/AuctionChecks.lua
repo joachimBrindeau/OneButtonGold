@@ -83,13 +83,24 @@ local function unchecked()
   return out
 end
 
--- What the listings offer of a material: quantity, total price, and our unit limit. gold: the most to spend, if any.
-local function offer(s, gold)
+-- What the listings offer of a material: quantity, total price, and our unit limit. gold and room optionally cap the order.
+local function offer(s, gold, room)
   if not A.live.commodity then return 0 end
   local limit, qty, total = ns.BuyLimit(s), 0, 0
   for _, tier in ipairs(A.live.tiers) do
     if tier.price > limit or qty >= s.qty then break end
     local take = math.min(tier.qty, s.qty - qty, math.floor(((gold or math.huge) - total) / tier.price))
+    local function fits(n)
+      return ns.PurchaseCost(s.id, qty + n, total + n * tier.price) <= room
+    end
+    if room and take > 0 and not fits(take) then
+      local lo, hi = 0, take
+      while lo < hi do
+        local n = math.ceil((lo + hi) / 2)
+        if fits(n) then lo = n else hi = n - 1 end
+      end
+      return qty + lo, total + lo * tier.price, limit
+    end
     qty, total = qty + take, total + take * tier.price
   end
   return qty, total, limit
@@ -207,7 +218,9 @@ function A.BuyStep()
   if not ready then silent[s.id] = time() return A.BuyStep() end
   local qty, total, limit = offer(s)
   if qty ~= 0 then
-    local part, cost = offer(s, GetMoney()) -- as at a vendor: what the gold allows
+    local money, room = ns.Core.Spendable()
+    local part, cost = offer(s, money, room)
+    if part == 0 and room and offer(s, money) > 0 then return ns.Core.CapStep("ah") end
     if part > 0 then qty, total = part, cost end
     return A.OrderStep(s.id, qty, total, limit)
   end

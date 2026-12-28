@@ -155,13 +155,18 @@ function M.Step()
   M.DropBlocked()
   local short = {}
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
+  local money, room = ns.Core.Spendable()
   local best, first -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock, red)
     local s, line = short[id], ns.Line(id)
     local resale = line and ns.Planner.Resells(line) and line or nil
     if not resale and not s then return end
     local limit = resale and resaleLimit(resale) or s.limit
-    local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(GetMoney() / unit))
+    local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
+    if room then
+      local firstCost, cost = ns.PurchaseCost(id, 1, unit)
+      needed = math.min(needed, 1 + math.floor((room - firstCost) / cost))
+    end
     local want = unit <= limit and math.min(needed, ns.Room(id)) or 0
     if want <= 0 then return end
     local rank = ns.Rank(id, needed)

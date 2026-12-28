@@ -73,7 +73,7 @@ local function directions()
     end
     return out
   end
-  local shops, ah, poor = ns.ToBuy()
+  local shops, ah, poor, capped = ns.ToBuy()
   shops, ah = fitting(shops), fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
@@ -86,7 +86,7 @@ local function directions()
   if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
-  if not tight then return poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor)) end
+  if not tight then return capped and C.CapStep("plan") or poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor)) end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
     "No room for " .. ns.Goods(count, tight))

@@ -4,8 +4,16 @@ local C = ns.Core
 
 -- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
 function C.Budget()
-  local money, limit = GetMoney(), ns.char.limit
-  return limit and math.max(0, math.min(limit - ns.AtWork(), money)) or math.floor(money * C.Profile().gold)
+  local money, room = C.Spendable()
+  return room and math.min(room, money) or math.floor(money * C.Profile().gold)
+end
+-- Gold in the purse, and room under the explicit ceiling, if set. The profile's share sizes a new plan only.
+function C.Spendable()
+  local limit = ns.char.limit
+  return GetMoney(), limit and math.max(0, limit - ns.AtWork())
+end
+function C.CapStep(phase)
+  return ns.Step(phase, "No room under your gold-at-work limit", nil, "Come back when goods have sold, or change the limit in the gear above")
 end
 -- The most gold at work, nil for no limit.
 function C.SetLimit(copper) ns.char.limit = copper end

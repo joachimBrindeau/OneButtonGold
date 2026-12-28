@@ -113,7 +113,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Most(id)`: the most of one product to have, a third of the bag slots that take it.
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
-- `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay. Decides both where to go and whether a plan goes on.
+- `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay and whether the ceiling blocks it. Decides both where to go and whether a plan goes on.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
 - `ns.Postable(id)`: how many in the bags can be posted, not what is bound, and where the first of them lies.
@@ -211,6 +211,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 
 ## `ns.Core`: the plan and the next step
 Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, AskPlan`.
+
+`Spendable()` gives the gold in the purse and, when set, the room under the gold-at-work ceiling. Addon purchases at vendors and the Auction House use both, including the final quote. `ns.PurchaseCost` also accounts for the higher recorded value of supplies already owned when buying more at a higher price. Without a ceiling, the profile's gold share sizes a new plan but does not limit individual purchases.
 `MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`): only the first plan needs a click. After a reset, the next visit makes a new one. A purchase in this visit keeps the plan, one from an earlier visit does not. A plan that was begun and still leads to a vendor stays for up to a day (`GoesOn()`), unless it needs something from the Auction House, which needs new price checks. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. `Reset()` or another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scan()` asks for `Wanted()` with `C_AuctionHouse.SearchForItemKeys`, 100 items at a time, the most the game takes. It keeps only the lowest price and the quantity, and never waits for names.

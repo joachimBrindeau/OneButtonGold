@@ -31,6 +31,10 @@ line().inputs[1].unit, G.goods[1].price = 10, 11 G.fire("MERCHANT_UPDATE") has(t
 flip() -- gold for three only
 G.gold = 170 has(text(), "Buy 3 Item5, 150c")
 
+C = flip() C.SetLimit(1125)
+C.Run() eq(G.bag[5], 22, "the automatic stack chain stops at the gold-at-work ceiling")
+eq(G.ns.AtWork(), 1100, "only whole units fit the budget")
+
 C = flip() -- not even gold for one: no way back to the vendor, but the plan stays
 for _, where in ipairs({ "at the vendor", "away" }) do
   G.gold = 49 eq(text(), "Not enough gold for 1 Item5", where) eq(C.NextStep().run, nil, where .. ": nothing to click") eq(line().left, 100, where .. ": still planned")

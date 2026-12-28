@@ -20,8 +20,10 @@ end
 function A.ForgetPurchase() purchase = nil forget() end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
-local function tooDear(goods, total)
-  return total > GetMoney() and ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total)) or nil
+local function tooDear(id, qty, goods, total)
+  local money, room = ns.Core.Spendable()
+  if total > money then return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total)) end
+  if room and ns.PurchaseCost(id, qty, total) > room then return ns.Core.CapStep("ah") end
 end
 
 -- The purchase in progress, if any.
@@ -40,7 +42,7 @@ function A.PurchaseStep()
   if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
   local limit = math.min(purchase.limit, ns.BuyLimit(shortage) * purchase.qty)
   if purchase.total > limit then return A.DropQuote() end
-  local poor = tooDear(goods, purchase.total)
+  local poor = tooDear(purchase.id, purchase.qty, goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
     function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit))
@@ -80,7 +82,7 @@ end)
 
 function A.OrderStep(id, qty, total, limit)
   local goods = ns.Goods(qty, id)
-  local poor = tooDear(goods, total)
+  local poor = tooDear(id, qty, goods, total)
   if poor then return poor end
   -- A late answer could be taken for this price.
   if unanswered() > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end

@@ -21,6 +21,21 @@ G.fire("COMMODITY_PRICE_UPDATED", 105, 21000) -- Blizzard's Buy Now is disabled 
 C.Run() eq(G.confirmed, 0, "an unaffordable quote cannot be confirmed") awaited(nil, "nothing paid")
 G.gold = 21000 C.Run() eq(G.confirmed, 1, "exact gold is enough on the second click")
 
+C = quoted()
+C.SetLimit(20000) G.fire("COMMODITY_PRICE_UPDATED", 105, 21000)
+C.Run() eq(G.confirmed, 0, "the quote exceeds the current gold-at-work limit") awaited(nil, "nothing paid above the ceiling")
+C.SetLimit(21000) C.Run() eq(G.confirmed, 1, "the exact ceiling allows the second click")
+
+C = materials() G.bag[1] = 10 G.ns.Pay(1, 90)
+C.SetLimit(10800) -- 10 existing goods also rise to the new recorded cost of 100c
+C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 9800) C.Run()
+awaited(98, "only the quantity that fits after repricing holdings") eq(G.ns.AtWork(), 10800, "at the ceiling")
+
+C = materials() G.market[1] = { { 100, 50 }, { 110, 150 } } visit(1)
+C.SetLimit(10500) has(text(), "Buy 100 Item1, 10500c", "fill from both tiers up to the ceiling")
+C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 10500) C.Run()
+awaited(100, "confirmed across tiers") eq(G.ns.AtWork(), 10500, "the combined price fits exactly")
+
 C = confirmed() -- a quote after the confirmation changes nothing
 G.fire("COMMODITY_PRICE_UPDATED", 900, 180000) eq(G.cancelled, 0, "too late to cancel") eq(said("cancelled that purchase"), false, "and does not say so") C.Run() eq(G.confirmed, 1, "bought once") awaited(200, "paid")
 G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "counted once")

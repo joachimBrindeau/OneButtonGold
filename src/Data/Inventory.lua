@@ -107,20 +107,29 @@ function ns.Shortages(have)
 end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
+-- The added gold at work: buying dearer also raises the recorded cost of goods we already own.
+function ns.PurchaseCost(id, qty, total)
+  local paid = ns.char.paid[id] or 0
+  local unit = total / qty
+  return math.max(total, qty * paid) + math.max(0, unit - paid) * ns.Owned(id), math.max(unit, paid)
+end
 -- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
--- Then the first item we cannot pay even one of.
+-- Then the first item we cannot pay even one of, and whether the ceiling is what prevents it.
 function ns.ToBuy()
-  local shops, ah, money, poor = {}, {}, GetMoney(), nil
+  local shops, ah, poor, capped = {}, {}
+  local money, room = ns.Core.Spendable()
   local function want(from, id, qty, unit)
     if qty <= 0 then return end
-    if (from == shops and ns.Sources.VendorPrice(id) or unit) > money then poor = poor or id return end
+    unit = from == shops and ns.Sources.VendorPrice(id) or unit
+    if unit > money then poor = poor or id return end
+    if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
     from[#from + 1] = { id = id, qty = qty }
   end
   for _, s in ipairs(ns.Shortages()) do
     if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
   end
   for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
-  return shops, ah, poor
+  return shops, ah, poor or capped, not poor and capped ~= nil
 end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
 local function toFetch(have, stock)
