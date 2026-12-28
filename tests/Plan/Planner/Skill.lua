@@ -24,6 +24,20 @@ eq(find(p, 4) ~= nil, true, "planned for its points") eq(find(p, 3) ~= nil, true
 eq(p.wage < gold.wage, true, "for less gold per hour") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "which is real gold only")
 eq(find(world(gives({ [4] = 0.25 })), 4), nil, "a point too rare is not worth the time")
 
+-- where time does not count for skill: never too slow, as long as it loses no gold
+local function patient(points, w) w = w or {} w.profile = { point = w.worth or 60, skillTime = 0 } return world(points, w) end
+local function ages(id) return id == 4 and 100000 or 3 end
+eq(find(world(gives({ [4] = 0.25 }), { seconds = ages }), 4), nil, "too slow") p = patient(gives({ [4] = 0.25 }), { seconds = ages })
+eq(find(p, 4) ~= nil, true, "however slow, and however rare the point") eq(p.seconds > 100000, true, "its real time is still told")
+eq(find(patient(gives({ [3] = 1 }), { seconds = ages }), 4), nil, "but not without skill")
+eq(find(patient(gives({ [4] = 1 }, 10), { seconds = ages }), 4).runs, 10, "nor for more runs than give skill")
+eq(find(patient(gives({ [4] = 1 }), { seconds = ages, price = 500, loss = 1000 }), 4), nil, "at a loss, time counts")
+local function far(way)
+  return { recipes = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }) }, vendor = { [6] = 500 },
+    errand = function(todo, kind, id) if kind == "vendor" and id == 6 then todo.far = way end end }
+end
+eq(find(world(gives({ [4] = 1 }), far(1e6)), 4), nil, "too far") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "nor is the way too long")
+
 -- never at a loss, whatever a point is worth
 eq(find(world(gives({ [4] = 5 }), { price = 500, worth = 1e6 }), 4), nil, "sells for less than it costs")
 eq(find(world(gives({ [4] = 5 }), { price = 560, worth = 1e6 }), 4), nil, "nor when it only pays at today's prices")
@@ -78,6 +92,7 @@ for k = 1, 2000 do
     if id < 8 and random(4) > 1 then w.recipes[#w.recipes + 1] = recipe(id, { id + random(8 - id), random(3) }, random(3)) end
   end
   w.points, w.loss = gives(each, room), k % 2 == 0 and random(200) or 0
+  w.profile = { point = w.worth, skillTime = k % 3 == 0 and 0 or 1 }
   p = follow(w, plan(w), "skill world " .. k)
   for _, l in ipairs(p.lines) do assert(l.part or l.profit + (l.loss or 0) * l.runs * l.yield > 0, "a product loses too much in skill world " .. k) end
   local most = 0 for _, l in ipairs(p.lines) do most = most + (l.loss or 0) * l.runs * l.yield end

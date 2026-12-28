@@ -227,14 +227,20 @@ local function try(c, n, stock, gold, env)
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
   if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env)
+  local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
   for _, p in ipairs(parts) do
-    seconds = seconds + crafting(p.u.recipe, p.runs, env)
-    points = points + (skill(p.u.recipe, p.runs, after.gained, env))
+    local got, runs = skill(p.u.recipe, p.runs, after.gained, env)
+    seconds, points = seconds + crafting(p.u.recipe, p.runs, env), points + got
+    if got > 0 then skilled = skilled + crafting(p.u.recipe, runs or p.runs, env) end
   end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
   env.errand(after.todo, "post", c.o.output)
-  for what, s in pairs(after.todo) do if not stock.todo[what] then seconds = seconds + s end end -- only what this product adds
-  local value = profit + points * (env.point or 0) - seconds * (env.wage or 0) -- what is left once our time is paid
+  local trips = 0
+  for what, s in pairs(after.todo) do if not stock.todo[what] then trips = trips + s end end -- only what this product adds
+  seconds = seconds + trips
+  local counted = seconds
+  if points > 0 and profit >= 0 then counted = seconds - (skilled + trips) * (1 - profile(env).skillTime) end
+  local value = profit + points * (env.point or 0) - counted * (env.wage or 0) -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
     enough = enough, loss = accepted }
@@ -252,7 +258,7 @@ local function tooFew(c, stock, env)
       env.errand(todo, u.source, u.id)
     else gain = gain - u.qty * resale(u, env) end
   end
-  if not buys then return 0 end
+  if not buys or profile(env).skillTime < 1 and skill(c.o, 1, over(stock.gained), env) > 0 then return 0 end
   env.errand(todo, "post", c.o.output)
   local wage, trips = env.wage or 0, 0
   for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
