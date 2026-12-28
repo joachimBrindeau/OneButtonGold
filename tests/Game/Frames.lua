@@ -30,10 +30,11 @@ function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t end
 function M:SetTitle(t) self.title = t end
 function M:SetupMenu(f) G.dropdown = f end
--- The choices of the dropdown in the popup: { key, chosen, pick } each.
+function M:SetTooltip(f) self.tooltip = f end
+-- The choices of the dropdown in the window: { key, chosen, pick, tooltip } each.
 function G.choices()
   local out = {}
-  G.dropdown(nil, { CreateRadio = function(_, _, is, set, key) out[#out + 1] = { key = key, chosen = is(key), pick = function() set(key) end } end })
+  G.dropdown(nil, { CreateRadio = function(_, _, is, set, key) local c = G.frame() c.key, c.chosen, c.pick = key, is(key), function() set(key) end out[#out + 1] = c return c end })
   return out
 end
 function M:GetScript(name) return self.scripts[name] end
@@ -122,6 +123,7 @@ return function()
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
   ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
+  GameTooltip_SetTitle = function(t, l) t:SetText(l) end
   GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
   GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end

@@ -251,13 +251,15 @@ do
   eq(#stats, 4, "a row for each profession") eq(stats[3].text .. ": " .. stats[3].note, "Expect Alchemy: about +1 skill", "by name") eq(stats[4].note, "about +3 skill", "and the other")
 end
 
--- Hover the gear with the real planner and window loaded together.
+-- The gear and the profile menu, with the real planner and window loaded together.
 do
   local core = G.start(true)
-  local gear = OneButtonGoldFrame.amount
+  local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile
   local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
-  G.has(tip(), "Balanced") G.has(tip(), "a limit")
-  core.SetProfile("crafter") G.ns.char.plan = { budget = 1000 }
-  local text = tip()
-  G.has(text, "up to 1000c") G.has(text, "Crafter")
+  local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
+  G.has(tip(), "a limit") G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
+  eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
+  local all = G.choices() eq(#all, 3, "every profile") eq(all[1].chosen, true, "the current one is marked")
+  G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
+  all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
 end

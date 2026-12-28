@@ -16,6 +16,26 @@ local function createGold(frame)
   frame.gold = bar
 end
 
+-- The profile, at the top left. Each one tells what it does in its tooltip, and the closed menu tells it of the current one.
+local function createProfiles(frame)
+  local function about(p)
+    return function(tooltip)
+      local shown = p or ns.Core.Profile()
+      GameTooltip_SetTitle(tooltip, shown.label)
+      GameTooltip_AddNormalLine(tooltip, shown.about)
+    end
+  end
+  frame.profile = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+  frame.profile:SetWidth(110)
+  frame.profile:SetPoint("TOPLEFT", 14, -28)
+  frame.profile:SetTooltip(about())
+  frame.profile:SetupMenu(function(_, menu)
+    for _, p in ipairs(ns.Planner.PROFILES) do
+      menu:CreateRadio(p.label, function(key) return ns.Core.Profile().key == key end, ns.Core.SetProfile, p.key):SetTooltip(about(p))
+    end
+  end)
+end
+
 local function showGold(rate)
   local bar = ns.UI.frame.gold
   bar.rate:SetText(rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
@@ -54,10 +74,9 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a profile, a limit, or to reset the plan", function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.Core.AskPlan, "Your plan", "Click for a new plan, a limit, or to reset the plan", function()
     local plan = ns.char.plan or {}
-    return (plan.budget and "You invest up to " .. ns.Money(plan.budget) .. ". " or "")
-      .. ns.Core.Profile().label .. "."
+    return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."
   end)
   ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
   ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")
@@ -65,6 +84,7 @@ function ns.UI.Create()
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   createGold(ns.UI.frame)
+  createProfiles(ns.UI.frame)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
   ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)

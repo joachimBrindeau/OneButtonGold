@@ -28,15 +28,14 @@ bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(One
 G.ns.Core.Began({ wage = OneButtonGoldCharDB.plan.wage * 3 })
 eq(OneButtonGoldCharDB.rounds.n, 2, "another round") eq(math.abs(OneButtonGoldCharDB.rounds.wage / OneButtonGoldCharDB.plan.wage - 2) < 0.001, true, "the average of both")
 
-do -- the mode is chosen in the popup, and saved only with a plan
+do -- choosing a profile plans with it, but never replaces work in progress
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
-  local function pick(key) for _, c in ipairs(G.choices()) do if c.key == key then c.pick() end end end
-  local function chosen() for _, c in ipairs(G.choices()) do if c.chosen then return c.key end end end
-  core.AskPlan() eq(chosen(), "balanced", "the default") pick("crafter") eq(chosen(), "crafter", "shown")
-  G.popup:Hide() eq(core.Profile().key, "balanced", "cancel changes nothing") eq(char.plan, plan, "nor the plan")
-  core.AskPlan() eq(chosen(), "balanced", "opens with the saved mode") pick("crafter") char.rounds = { n = 9, wage = 1e9, at = G.clock }
-  G.invest() eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it")
-  eq(char.rounds, nil, "the usual gold per hour starts again") char.mode = "gone" eq(core.Profile().key, "balanced", "an unknown mode is the default")
+  eq(core.Profile().key, "balanced", "the default") core.SetProfile("balanced") eq(char.plan, plan, "the same one changes nothing")
+  char.rounds = { n = 9, wage = 1e9, at = G.clock } core.SetProfile("crafter")
+  eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it") eq(char.rounds, nil, "the usual gold per hour starts again")
+  char.mode = "gone" eq(core.Profile().key, "balanced", "an unknown mode is the default")
+  core = bought() char = OneButtonGoldCharDB plan = char.plan core.SetProfile("crafter")
+  eq(char.mode, "crafter", "saved for the next plan") eq(char.plan, plan, "paid materials keep their plan")
 end
 do -- what the profile sets outside the planner
   local core, char = flip(), OneButtonGoldCharDB local base = G.ns.Planner.BASE

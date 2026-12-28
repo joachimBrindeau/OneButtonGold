@@ -20,10 +20,11 @@ P.BASE = {
   payback = 10, -- plans within which a new recipe must repay its cost
 }
 
--- In the order of the popup. The first is the default. key is saved: never change one.
+-- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
 P.PROFILES = {
-  { key = "balanced", label = "Balanced: the most gold per hour" },
-  { key = "crafter", label = "Crafter: more AFK, long crafts are fine", craft = 0 },
-  { key = "leveler", label = "Leveler: only profession skill, at little or no loss", point = 60, skillTime = 0, plain = 0 },
+  { key = "balanced", label = "Balanced", about = "The most gold per hour." },
+  { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
+  { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
+    point = 60, skillTime = 0, plain = 0 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

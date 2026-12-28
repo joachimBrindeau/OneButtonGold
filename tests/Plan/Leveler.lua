@@ -21,7 +21,7 @@ G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75
 G.professions = { "Leatherworking" } G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
 local C, char = G.ns.Core, OneButtonGoldCharDB
 C.MakePlan() local old = char.plan eq(old.points, nil, "Balanced counts no points")
-C.AskPlan() for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end G.invest()
+for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
 eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan, old, "the old plan stays until then")
 G.learn() eq(char.plan ~= old, true, "planned after the last one") eq(char.plan.points.Leatherworking, 25, "up to the cap")
 local plan = char.plan G.learn() eq(char.plan, plan, "only once")

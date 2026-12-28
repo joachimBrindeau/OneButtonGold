@@ -4,10 +4,10 @@ local eq, sale, recipe = G.eq, F.sale, F.recipe
 
 local seen = {}
 for i, p in ipairs(P.PROFILES) do
-  assert(type(p.key) == "string" and type(p.label) == "string", "profile " .. i .. " needs a key and a label")
+  assert(type(p.key) == "string" and type(p.label) == "string" and type(p.about) == "string", "profile " .. i .. " needs a key, a label and what it does")
   eq(seen[p.key], nil, p.key .. " only once") seen[p.key] = true
   for name, value in pairs(p) do
-    if name ~= "key" and name ~= "label" then
+    if name ~= "key" and name ~= "label" and name ~= "about" then
       assert(P.BASE[name], p.key .. " sets " .. name .. ", which no profile has") eq(type(value), "number", p.key .. "." .. name)
     end
   end

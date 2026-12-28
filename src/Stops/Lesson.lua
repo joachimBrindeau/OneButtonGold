@@ -120,6 +120,6 @@ ns.On("NEW_RECIPE_LEARNED", function(id)
   if not r then return end
   ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r, nil, nil, nil
   ns.Log("learned", { id = r.output, copper = ns.Trainer.Paid(id) })
-  ns.Core.Learned()
+  ns.Core.Replan()
   ns.Refresh()
 end)

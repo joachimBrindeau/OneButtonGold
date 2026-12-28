@@ -195,8 +195,9 @@ local function reprice()
     end
   end
 end
--- A recipe was learned: plan with it, unless there is work in progress. Then the next plan has it.
-function C.Learned()
+-- A recipe was learned or the profile changed: plan with it, unless there is work in progress. Then the next plan has it.
+-- With old prices, the next visit to the Auction House makes it.
+function C.Replan()
   if open() and ns.char.plan.at and not C.Outdated() then C.NewPlan() end
 end
 function C.Fresh()
