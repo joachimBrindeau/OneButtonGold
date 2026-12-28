@@ -12,37 +12,57 @@ local function findInBags(id) return (select(2, ns.Postable(id))) end
 
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
-local awaited = {} -- the newest post of each item whose goods have not all left the bags: { loc, sent, text, left, several }
--- several: left counts an earlier post too.
--- Nobody waits for it any more: goods that leave the bags now were used or sold elsewhere.
-local function over(p) return not ns.at.ah and time() - p.sent >= ns.ANSWER end
+local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, answer }
+local refused = 0 -- how many of those the game refused. It does not say which
+local function late(p) return time() - p.sent >= ns.ANSWER end
+-- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
+-- bags after that were used or sold elsewhere.
+local function forget(test)
+  local kept, ids = {}, {}
+  for _, p in ipairs(awaited) do if not test(p) then kept[#kept + 1] = p end end
+  if #kept <= refused then kept, refused = {}, 0 end
+  for _, p in ipairs(kept) do ids[p.id] = true end
+  for _, p in ipairs(awaited) do if not ids[p.id] then ns.Watch(p.id) end end
+  awaited = kept
+end
+
+-- This many goods of a post left the bags.
+local function left(p, n)
+  p.left = p.left - n
+  if posting == p then posting = nil end -- other goods may still be on their way
+  A.live = A.live or p.answer -- the next auction of these goods needs no new lookup
+  A.Recount()
+  -- Now, because the Auction House can close before our auctions are counted again.
+  ns.Count("listed", p.id, n)
+  -- By item, not by line: a new plan may have replaced the line meanwhile.
+  ns.Posted(p.id, n)
+  ns.Mail.Posted(p.id, n, p.cost, p.gain)
+  ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
+end
+-- Goods left the bags: those of the post with just as many, else of the oldest first.
+local function leave(id, n)
+  for _, p in ipairs(awaited) do if p.id == id and p.left == n then return left(p, n) end end
+  for _, p in ipairs(awaited) do
+    local part = p.id == id and math.min(n, p.left) or 0
+    if part > 0 then left(p, part) n = n - part end
+  end
+end
 
 -- Waits until posted goods leave the bags, and counts them then.
 local function await(line, loc, qty, unit)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
-  local earlier = awaited[id] -- an earlier post of the same goods can still be on its way
-  local left = qty + (earlier and time() - earlier.sent < ns.ANSWER and earlier.left or 0)
-  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = left, several = left > qty }
-  posting, awaited[id] = mine, mine
+  forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
+  posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty,
+    unit = unit, cost = cost, gain = gain, answer = answer }
+  awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
-    if over(mine) then awaited[id] = nil return ns.Watch(id) end
-    if change >= 0 then return end
-    local done = math.min(-change, mine.left)
-    mine.left = mine.left - done
-    if mine.left == 0 then awaited[id] = nil ns.Watch(id) end
-    if posting == mine then posting = nil end -- other goods may still be on their way
-    A.live = A.live or answer -- the next auction of these goods needs no new lookup
-    A.Recount()
-    -- Now, because the Auction House can close before our auctions are counted again.
-    ns.Count("listed", id, done)
-    -- By item, not by line: a new plan may have replaced the line meanwhile.
-    ns.Posted(id, done)
-    ns.Mail.Posted(id, done, cost, gain)
-    ns.Log("posted", { id = id, qty = done, unit = unit })
+    forget(function(p) return not ns.at.ah and late(p) end)
+    if change < 0 then leave(id, -change) end
+    forget(function(p) return p.left == 0 end)
   end)
 end
 
@@ -138,12 +158,8 @@ end
 
 -- The game refused a post, but does not say which: with several on their way, the others must still count.
 ns.On("AUCTION_HOUSE_POST_ERROR", function()
-  local id, only = next(awaited)
-  if not id then return end
-  posting = nil
-  if not next(awaited, id) and not only.several then
-    awaited[id] = nil
-    ns.Watch(id)
-  end
+  if #awaited == 0 then return end
+  posting, refused = nil, refused + 1
+  forget(function() return false end)
   ns.Refresh()
 end)

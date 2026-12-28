@@ -91,6 +91,13 @@ for _, refused in ipairs({ 1, 5 }) do -- two posts by hand, and the game refuses
   eq(OneButtonGoldCharDB.listed[other], 40, "on sale") eq(OneButtonGoldCharDB.listed[refused], nil, "refused") eq(G.ns.AtWork(), before, "as much gold at work")
 end
 
+do -- two quick posts of the same goods, one refused: goods used after that are not taken for the refused ones
+  bought() G.fire("AUCTION_HOUSE_SHOW")
+  G.asks = true C_AuctionHouse.PostCommodity({ id = 5 }, 2, 30, 900) C_AuctionHouse.PostCommodity({ id = 5 }, 2, 20, 900) G.asks = nil
+  G.fire("AUCTION_HOUSE_POST_ERROR") G.add(5, -20) G.add(5, -7)
+  eq(OneButtonGoldCharDB.posted.Item5.qty, 20, "only what was posted") eq(line().toPost, 80, "the refused ones are still to post")
+end
+
 do -- bought for less than planned: the profit counts what they really cost
   C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
   arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")

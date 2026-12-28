@@ -61,7 +61,14 @@ local function openMarket()
     return confirm(id, n)
   end
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
-    if refusePost then refusePost, refusing, refused = false, true, refused + 1 return end
+    if refusePost then -- the addon still sees the call, but nothing leaves the bags
+      local asks = G.asks
+      refusePost, refusing, refused, G.asks = false, true, refused + 1, true
+      post(loc, duration, n, unit)
+      G.asks = asks
+      table.remove(G.posted)
+      return
+    end
     lastAuction = lastAuction + 1
     if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
     table.insert(G.owned, { loc.id, n, total = unit, auction = lastAuction })
@@ -225,6 +232,40 @@ local function postByHand()
   local lost = worked - G.ns.AtWork()
   if not ended and math.abs(lost) > 1 then error("posting " .. n .. " Item" .. id .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
+-- Two posts by hand before the first goods leave the bags. The game may refuse one, without saying which.
+local quickPosts = 0
+local function postTwice()
+  if refusePost or refusing then return end
+  if not G.ns.at.ah then auctionHouse() end
+  if S.text():find("^Posting ") then return end
+  local sent = {}
+  for _, id in ipairs({ 1, 3, 5 }) do
+    local n = math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id))
+    if n > 0 and #sent < 2 then sent[#sent + 1] = { id = id, n = random(n) } end
+  end
+  if #sent == 1 and sent[1].n > 1 then -- the same goods, in two parts
+    local p = sent[1]
+    local part = random(p.n - 1)
+    p.n, sent[2] = p.n - part, { id = p.id, n = part }
+  end
+  if #sent < 2 then return end
+  quickPosts = quickPosts + 1
+  local fails = random(3) -- the third: none
+  G.asks = true
+  for i, p in ipairs(sent) do
+    refusePost = i == fails
+    C_AuctionHouse.PostCommodity({ id = p.id }, 2, p.n, 1000)
+  end
+  G.asks = nil
+  answerPost()
+  for i, p in ipairs(sent) do
+    local before = char().listed[p.id] or 0
+    if i ~= fails then
+      G.add(p.id, -p.n)
+      if (char().listed[p.id] or 0) < before + p.n then error("a quick post of Item" .. p.id .. " was not counted", 0) end
+    end
+  end
+end
 -- How many of an item the plan still needs from a vendor, to resell or as a material.
 local function wanted(id)
   local l = G.ns.Line(id)
@@ -357,14 +398,14 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 6, "vendor by hand", vendorByHand }, { 3, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 6, "mail by hand", mailByHand }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 1, "reset", function() G.ns.Core.Reset() end },
-  { 1, "mode", function() G.ns.Core.SetMode(({ "crafter", "balanced", "leveler" })[random(3)]) end },
+  { 3, "mode", function() G.ns.Core.SetMode(({ "crafter", "balanced", "leveler" })[random(3)]) end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
   { 2, "few in stock", function() vendorChanges(function(g) g.stock = random(40) - 1 end) end },
@@ -374,7 +415,7 @@ local ACTS = {
     vendorChanges(function(g) g.refused = why end)
   end },
   { 2, "vendor sells again", function() vendorChanges(function(g) g.refused = nil end) G.fire("PLAYER_LEVEL_UP") end },
-  { 6, "craft stops", function() stopsAfter = random(6) - 1 end },
+  { 10, "craft stops", function() stopsAfter = random(6) - 1 end },
   { 2, "server busy", function() G.throttled = true end }, { 4, "server ready", serverReady },
   { 2, "ore price", function() price(6, 20 + random(120), 5000) end },
   { 3, "price near cost", function() price(5, 45 + random(35), 500) end },
@@ -571,6 +612,7 @@ for run = 1, RUNS do
 end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
+assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
   and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and vendorBuys > RUNS / 50 and handCrafts > RUNS / 10 and handMails > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
   ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d vendor purchases by hand, %d crafts by hand, %d mails by hand, %d failures, %d tooltips"):format(
