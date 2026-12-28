@@ -3,12 +3,21 @@ local _, ns = ...
 local A = ns.Auction
 
 -- What comes before all else here: a purchase that has begun, then goods to post.
-function A.First() return A.PurchaseStep() or A.WhenReady(A.PostStep()) end
+function A.BeforeScan()
+  local purchase = A.PurchaseStep()
+  if purchase then return purchase, true end
+  return A.PostStep()
+end
+
+function A.First()
+  local step, buying = A.BeforeScan()
+  return buying and step or A.WhenReady(step)
+end
 
 function A.Step()
-  local pending = A.PurchaseStep()
-  if pending then return pending end
-  local step, scanning = A.PostStep(), ns.Core.Scanning()
+  local step, buying = A.BeforeScan()
+  if buying then return step end
+  local scanning = ns.Core.Scanning()
   if scanning and not step then
     A.checkingSince = nil -- the wait for a price starts again after it
     return ns.Core.ScanStep()

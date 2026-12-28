@@ -47,7 +47,7 @@ end
 -- Asks what is next, when the game is ready for it. Names and icons are not needed, so we never wait for them.
 function C.ScanOn()
   if not C.Scanning() then return end
-  if waiting() or ns.Auction.PostStep() then scan.since, scan.began = time(), time() return end -- goods in the bags are posted first
+  if waiting() or ns.Auction.BeforeScan() then scan.since, scan.began = time(), time() return end
   if scan.sent and time() - scan.sent < ns.ANSWER then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
     if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end
@@ -209,7 +209,7 @@ end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.
 function C.Arrive()
-  if not arriving() or C.Scanning() or ns.Auction.PostStep() or not ns.Auction.Counted() then return end
+  if not arriving() or C.Scanning() or ns.Auction.BeforeScan() or not ns.Auction.Counted() then return end
   local stays = C.GoesOn()
   C.arrived = not stays and "planning" or nil
   start(true)

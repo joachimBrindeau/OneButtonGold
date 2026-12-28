@@ -203,6 +203,27 @@ do -- the scan of another addon asks for page after page: ours waits until it is
   eq(G.scans, 1, "leaving ends it")
 end
 
+do -- an in-flight purchase comes before posting and scanning
+  C = S.quoted()
+  local asked = #G.searches
+  local product = S.line()
+  G.bag[product.output], product.toPost = 1, 1 -- a finished item becomes available while the quote is open
+  C.Scan()
+  eq(#G.searches, asked, "a scan must not start a posting lookup over the quote")
+  eq(G.scans, 0, "the browse request waits too")
+  has(text(), "Confirm 200 Item1")
+  C.Run()
+  eq(G.confirmed, 1, "the quote can still be confirmed")
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  G.second()
+  has(S.checking(), "Checking Item" .. product.output)
+  eq(G.scans, 0, "posting still comes before the scan")
+  G.results(product.output)
+  C.Run()
+  G.second()
+  eq(G.scans, 1, "the scan resumes after posting")
+end
+
 do -- at the Auction House, goods in the bags are posted before anything else
   local function goods() C = S.bought() G.scanner(false) G.market[5], G.scan["5"] = { { 1000, 50 } }, 1000 S.arrive(5) end
   goods() has(text(), "Post 100 Item5") local asked = G.scans C.Scan() S.lookUp(5)
