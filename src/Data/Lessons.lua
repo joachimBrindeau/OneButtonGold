@@ -2,7 +2,7 @@
 local _, ns = ...
 
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil when it is not our profession.
-local function skillFor(item, ranks)
+function ns.Sources.SkillFor(item, ranks)
   local tip = C_TooltipInfo.GetItemByID(item)
   if not tip or not tip.lines or #tip.lines < 2 then ns.Sources.loading = true return end
   for _, line in ipairs(tip.lines) do
@@ -41,12 +41,12 @@ local function ways(id, r, ranks, told)
   for _, item in ipairs(r.items or {}) do
     local cost, from = lesson(item)
     local skill, enough
-    if cost then skill, enough = skillFor(item, ranks) end
+    if cost then skill, enough = ns.Sources.SkillFor(item, ranks) end
     if skill then out[#out + 1] = { item = item, cost = cost, from = from, skill = not enough and skill or nil } end
   end
   local rank, t = ranks[r.prof], told
   if t == nil then t = ns.TaughtBy(id) end -- what he said himself counts more
-  if t and rank and UnitLevel("player") >= (t.level or 0) then
+  if t and not t.lacks and rank and UnitLevel("player") >= (t.level or 0) then
     out[#out + 1] = { cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who, skill = t.skill > rank and t.skill or nil }
   end
   table.sort(out, before)
@@ -54,7 +54,7 @@ local function ways(id, r, ranks, told)
 end
 
 -- What trainers told us, by recipe. A name that two recipes share tells nothing.
-local function told()
+function ns.Sources.Told()
   local byName, out = {}, {}
   for id in pairs(ns.char.lessons) do
     local name = C_Spell.GetSpellName(id)
@@ -93,7 +93,7 @@ local function addRanks(out, ranks, caps)
       end
       local t = ns.char.taught[ns.RankName(prof, cap)]
       if t == nil then t = ns.TaughtBy(id) end
-      if t then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
+      if t and not t.lacks then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
       for item, book in pairs(ns.RankBooks(id)) do
         local cost, from = lesson(item)
         if cost then add({ item = item, cost = cost, from = from }, book) end
@@ -115,7 +115,7 @@ function ns.Sources.Learnable()
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then ns.Sources.loading = true return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
-  local trainers = told()
+  local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()

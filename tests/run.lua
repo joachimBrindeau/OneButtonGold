@@ -50,6 +50,7 @@ for _, name in ipairs({
   "Data/Events",
   "Data/Recipes",
   "Data/RecipeSources",
+  "Data/RecipeWays",
   "Data/Prices",
   "Data/History",
   "Data/Sales",

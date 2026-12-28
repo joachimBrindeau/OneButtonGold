@@ -8,6 +8,16 @@ ns.Time = T
 local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40, sea = 600 }
 local RUN = 7 / 1.25 -- yards a second on foot, as roads are longer than the straight line
 
+T.KILL = 30 -- for one creature, with the way to the next
+function T.Pace(kind) return PACE[kind] end
+
+-- Seconds between two places in a straight line, for comparing many at once. Without a known place: the least.
+function T.Rough(from, to)
+  if not (from and to) then return PACE.trip end
+  local far = ns.Far(from, to)
+  return far < math.huge and math.max(PACE.trip, far / RUN) or PACE.sea
+end
+
 -- todo: { [what] = seconds }, so that nothing counts twice.
 function T.Add(todo, kind, id)
   todo[kind .. id] = PACE[kind]
@@ -29,8 +39,7 @@ local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME,
 local function way(from, to)
   local start = from or from == nil and ns.Here()
   if not (start and to) then return PACE.trip end
-  local far = ns.Far(start, to)
-  local walk = far < math.huge and math.max(PACE.trip, far / RUN) or PACE.sea
+  local walk = T.Rough(start, to)
   local nav, here = planner()
   if not (nav and to.map and (not from or from.map)) then return walk end
   if time() - born > 300 then ways, born = {}, time() end

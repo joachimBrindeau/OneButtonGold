@@ -1,0 +1,87 @@
+-- Exercises every way to get a recipe, and what each still needs.
+local G = ...
+local eq = G.eq
+
+local ns, att, done, standing, quests, drops
+-- Item 50 teaches recipe 90. Who sells, drops or rewards it is up to each test.
+local function start(change)
+  G.start() G.professions, G.requires = { "Tailoring" }, "Requires Tailoring (300)"
+  ns, att, done, standing, quests, drops = G.ns, {}, {}, 0, {}, {}
+  local vendors = {}
+  C_QuestLog = { IsQuestFlaggedCompleted = function(id) return done[id] or false end }
+  C_Reputation = { GetFactionDataByID = function(id) return { name = "Faction" .. id, currentStanding = standing } end }
+  GetLibQuestieDB = function() return {
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Item = { vendors = function() return vendors end, npcDrops = function() return drops end, objectDrops = function() end, questRewards = function() return {} end },
+    Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function() return { [10] = { { 30, 40 } } } end },
+    Quest = { name = function(id) return "Quest" .. id end, startedBy = function() return { { 3 } } end, requiredLevel = function(id) return quests[id].level or 0 end,
+      requiredMinRep = function() end, preQuestSingle = function(id) return quests[id].any end, preQuestGroup = function(id) return quests[id].all end,
+      specialFlags = function(id) return quests[id].again and 1 or 0 end },
+  } end
+  if change then change(vendors) end
+  ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and att or nil end }
+end
+local function ways(told, items)
+  local ranks = ns.Sources.ProfessionRanks()
+  return ns.Sources.Ways(90, { prof = "Tailoring", items = items or { 50 } }, ranks, told)
+end
+-- The only way from there.
+local function from(list, kind)
+  local one
+  for _, w in ipairs(list) do if w.from == kind then eq(one, nil, "one way: " .. kind) one = w end end
+  return one
+end
+local function sold(more)
+  local entry = { itemID = 50, parent = { npcID = 1, parent = { headerID = -58 } } }
+  for k, v in pairs(more or {}) do entry[k] = v end
+  att[#att + 1] = entry
+end
+
+-- a vendor
+start(function(vendors) vendors[1] = 1 end)
+local w = from(ways(), "vendor") eq(w.about, true, "a price we did not see is an estimate") eq(w.name, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
+OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.about, nil, "is no estimate")
+OneButtonGoldDB.vendor[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out")
+start() sold({ cost = { { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
+w = from(ways(), "vendor") eq(w.cost, 0, "never an estimated gold price for a special cost") eq(w.costs[1].qty, 240, "but what it takes") eq(w.needs[1], "9000 standing with Faction576", "standing")
+standing = 9000 eq(from(ways(), "vendor").needs, nil, "enough standing")
+OneButtonGoldDB.special[50] = { price = 5, costs = { { key = "c3402", qty = 100 } }, who = "Npc1" }
+w = from(ways(), "vendor") eq(w.costs[1].qty, 100, "what we saw there counts more") eq(w.cost, 5, "with its gold")
+OneButtonGoldDB.special[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out too")
+
+-- skill, for every way to get the item
+start() sold() G.requires = "Requires Tailoring (301)" eq(from(ways(), "vendor").needs[1], "Tailoring 301", "needs more skill")
+
+-- the Auction House, and what we have
+start() ns.Sources.Price = function(id) return id == 50 and { now = 300 } or nil end
+w = from(ways(), "ah") eq(w.cost, 300, "today's price") eq(w.needs, nil, "on sale") eq(w.seconds > 0, true, "one purchase")
+start() w = ways() eq(#w, 1, "a world drop") eq(w[1].from, "ah", "comes from the Auction House") eq(w[1].needs[1], "Not on sale now", "when someone sells it")
+start() sold() G.bag[50] = 1 w = ways() eq(#w, 1, "nothing else to do") eq(w[1].from, "bags", "we have it")
+
+-- quests
+local function rewarded(quest)
+  start() quests[600], quests[598], quests[599] = quest, {}, {} att[1] = { itemID = 50, parent = { questID = 600 } }
+  return ways
+end
+w = from(rewarded({})(), "quest") eq(w.name, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
+w = rewarded({ level = 61 })() eq(from(w, "quest").needs[1], "Level 61", "our level")
+w = rewarded({ all = { 598, 599 } }) done[598] = true eq(from(w(), "quest").needs[1], "The quest Quest599", "all that come first") done[599] = true eq(from(w(), "quest").needs, nil, "are done")
+w = rewarded({ any = { 598, 599 } }) eq(from(w(), "quest").needs[1], "The quest Quest598", "one of them") done[599] = true eq(from(w(), "quest").needs, nil, "is enough")
+w = rewarded({}) done[600] = true eq(from(w(), "quest"), nil, "done: no way any more") w = rewarded({ again = true }) done[600] = true eq(from(w(), "quest").quest, 600, "unless it can be repeated")
+start() quests[600] = {} att[1] = { parent = { questID = 600 } } eq(from(ways(nil, {}), "quest").item, nil, "a quest that teaches it itself")
+
+-- creatures
+start() drops = { 12 }
+w = from(ways(), "drop") eq(w.name, "Npc12", "a hostile creature") eq(w.seconds, nil, "without a chance no estimate") eq(w.place ~= nil, true, "but a place")
+local function chance(value, looted) ForeverDBAPI = { GetDrops = function() return { { source = "c12", chance = value, looted = looted } } end } return from(ways(), "drop") end
+w = chance(0.02, 500) eq(w.kills, 50, "50 kills") eq(w.seconds, 50 * ns.Time.KILL, "take this long")
+w = chance(0.5, 2) eq(w.seconds, nil, "two bodies tell nothing") eq(w.chance, 0.5, "it is shown") eq(w.looted, 2, "with its count") ForeverDBAPI = nil
+
+-- a trainer
+start() w = from(ways({ skill = 200, cost = 40, level = 1, who = "Trader Bob" }), "trainer") eq(w.cost, 40, "his price") eq(w.needs, nil, "open")
+eq(from(ways({ skill = 301, cost = 40, level = 61 }), "trainer").needs[2], "Level 61", "skill, then level") eq(from(ways(false), "trainer"), nil, "he refused")
+ns.TaughtBy = function() return { skill = 1, who = { 1 }, lacks = 3908 } end
+w = from(ways(), "trainer") eq(w.ask, true, "only he tells his price") eq(w.needs[1], "Tailoring", "a specialization we lack")
+
+-- the same facts give the same list, and nothing at all is no way
+start() eq(#ways(nil, {}), 0, "no known source") ATTC, GetLibQuestieDB = nil, nil

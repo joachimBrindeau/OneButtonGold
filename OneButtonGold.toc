@@ -29,6 +29,7 @@ src/Data/Professions.lua
 src/Data/Recipes.lua
 src/Data/Opportunities.lua
 src/Data/Lessons.lua
+src/Data/RecipeWays.lua
 src/Data/Time.lua
 src/Data/Slices.lua
 src/Data/Questie.lua

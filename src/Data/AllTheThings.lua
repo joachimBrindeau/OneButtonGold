@@ -63,20 +63,27 @@ function ns.RecipeSources(recipe)
   return out
 end
 
--- { skill, level, who }: who is a list of NPC IDs, as ns.Vendors takes it. Nil when no trainer on our side is known to teach it to us.
+-- { skill, level, who, lacks }: who is a list of NPC IDs, as ns.Vendors takes it. lacks: the spell of a specialization we must have
+-- first. Nil when no trainer on our side is known to teach it.
 function ns.TaughtBy(recipe)
-  local att = ATTC
+  local att, closed = ATTC, nil
   for _, r in ipairs(entries(recipe) or {}) do
     local list, up = r.parent, 1
     while list and not list.symselector and up < HEADERS do list, up = list.parent, up + 1 end
     local key = list and list.symselector
-    if key and r.learnedAt and open(list) then
+    if key and r.learnedAt then
       local npcs = att.GetRawField("symselectorRef", key) or {}
       if not teachers[key] or #teachers[key] ~= #npcs then -- it fills its lists over many frames
         teachers[key] = {}
         for i, npc in ipairs(npcs) do teachers[key][i] = npc.npcID end
       end
-      if #ns.Vendors(teachers[key]) > 0 then return { skill = r.learnedAt, level = r.lvl, who = teachers[key] } end
+      if #ns.Vendors(teachers[key]) > 0 then
+        local taught = { skill = r.learnedAt, level = r.lvl, who = teachers[key] }
+        if open(list) then return taught end
+        taught.lacks = list.headerID
+        closed = closed or taught
+      end
     end
   end
+  return closed
 end
