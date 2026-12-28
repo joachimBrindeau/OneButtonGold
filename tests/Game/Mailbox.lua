@@ -20,7 +20,7 @@ function G.closeMail() G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.Play
 return function()
   Enum.PlayerInteractionType = { MailInfo = 17, Auctioneer = 21 }
   AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "Auction expired: %s", "Auction cancelled: %s"
-  C_Mail = { IsCommandPending = function() return G.pending or false end }
+  C_Mail = { IsCommandPending = function() return G.pending or false end, CanCheckInbox = function() return true, 0 end }
   HasNewMail = function() return G.icon ~= false end -- the mail icon of the minimap
   GetInboxNumItems = function() return #G.inbox, #G.inbox + G.hidden end
   GetInboxInvoiceInfo = function(i)

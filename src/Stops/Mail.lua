@@ -6,6 +6,7 @@ ns.Mail = M
 local collecting -- while we empty the inbox: { done, total, mail }, in mails. mail: the one we are taking
 local unsettled -- the mail we were taking when the mailbox was opened again: its inbox tells whether it left
 local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
+local refill -- waiting for the game's inbox refresh after a take opened room: { shown, refused, done }
 local PACE, WAIT = 0.15, 6.3 -- Open All Mail uses the same pace, and waits for the current command to finish.
 
 local function fits(m) return not M.HasGoods(m) or m.count <= ns.Room(m.id) end
@@ -38,10 +39,19 @@ end
 
 local function stop() collecting = nil ns.Refresh() end
 
-local function collect(refused, done)
+local function collect(refused, done, openedRoom)
   if ns.at.mail and C_Mail.IsCommandPending() then return end
   M.Track()
   local n, i, mail = scanMail(function(m) return not (M.HasGoods(m) and refused[m.id]) and fits(m) end, true)
+  local shown, total = GetInboxNumItems()
+  if ns.at.mail and not i and openedRoom and total and total > shown then
+    local _, delay = C_Mail.CanCheckInbox()
+    local waiting = { shown = shown, refused = refused, done = done }
+    arrived, refill = nil, waiting
+    C_Timer.After(delay + ns.ANSWER, function()
+      if refill == waiting then refill = nil ns.Refresh() end
+    end)
+  end
   if not i or not ns.at.mail then return stop() end
   local same = like(mail)
   local before, _, _, unreadBefore = scanMail(same, false, mail.header)
@@ -63,7 +73,7 @@ local function collect(refused, done)
     if failed and not taken then arrived = nil end
     if taken then
       if not ns.at.mail then M.Track(mail) end
-      if not pending or not ns.at.mail then return collect(refused, done + 1) end
+      if not pending or not ns.at.mail then return collect(refused, done + 1, not failed and GetInboxNumItems() < shown) end
     elseif ns.at.mail and named then
       refused[mail.id] = true
       ns.Say("Could not collect " .. mail.item .. ".")
@@ -78,6 +88,7 @@ function M.Collect() return collect({}, 0) end
 
 function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
+  if refill then return ns.Step("collect", "Waiting for more mail...") end
   local n = scanMail(fits)
   if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
 end
@@ -93,7 +104,7 @@ end
 -- Goods that come by mail are counted here, not by the watch of an earlier purchase.
 ns.On("MAIL_SHOW", function()
   unsettled = collecting and collecting.mail or unsettled
-  arrived, collecting = true, nil
+  arrived, collecting, refill = true, nil, nil
   M.ResetInbox(unsettled)
   ns.Watch(nil)
   ns.Opened("mail", MailFrame)
@@ -106,9 +117,19 @@ ns.On("MAIL_INBOX_UPDATE", function()
     M.ResetInbox()
   end
   M.Track()
+  if refill and not C_Mail.IsCommandPending() then
+    local shown, total = GetInboxNumItems()
+    if shown > refill.shown or shown == total then
+      local waiting = refill
+      refill = nil
+      collect(waiting.refused, waiting.done)
+    end
+  end
   if arrived and not collecting and not C_Mail.IsCommandPending() and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
 ns.On("MAIL_FAILED", function(id) if collecting then collecting.failed = id or true end end)
 -- MAIL_CLOSED never comes in this game.
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind) if kind == Enum.PlayerInteractionType.MailInfo then ns.Closed("mail") end end)
+ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind)
+  if kind == Enum.PlayerInteractionType.MailInfo then refill = nil ns.Closed("mail") end
+end)

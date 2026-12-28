@@ -216,6 +216,8 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
   Collection checks at the same 0.15-second pace as Open All Mail and sends only one command at a time.
   If a refusal names an item and its mail remains, other mail can go ahead. Mail with that item waits for another run.
+  When a take makes room in an overflowed inbox, collection can resume on the game's next batch without another click.
+  The wait ends if the player leaves or the game's refresh does not come in time. Collection never asks for another batch itself.
   The subject groups mail of the same kind without assuming a stable inbox index. Already unread mail does not block other mail.
   If more mail of the same group becomes unread, keep the last readable count for this visit rather than guessing what was taken.
   The mail files are the only place that records sales and expiries.

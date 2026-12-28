@@ -96,6 +96,66 @@ for _, failure in ipairs({ 0, 7 }) do -- no item ID or an unrelated item ID
   awaited(200, "the uncollected purchase still waits")
 end
 
+do -- Blizzard can publish the next batch later, after the last collectable mail left
+  local function drain()
+    bought()
+    C_Mail.CanCheckInbox = function() return false, 5 end
+    G.inbox[1], G.inbox[2], G.hidden = { kind = "seller", id = 5, n = 2 }, { kind = "seller", id = 5, n = 1 }, 2
+    for i = 3, 100 do G.inbox[i] = { kind = "letter", id = 4, n = 1 } end
+    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  end
+  local function refill(full)
+    G.inbox[99] = { kind = "cancelled", id = 5, n = 4 }
+    G.hidden = full and 1 or 0
+    if not full then G.inbox[100] = { kind = "seller", id = 5, n = 3 } end
+    G.fire("MAIL_INBOX_UPDATE")
+  end
+  drain() eq(text(), "Waiting for more mail...", "one take made room for a native refresh")
+  eq(G.ns.Core.NextStep().run, nil, "no second click is needed")
+  G.inbox[1], G.hidden = { kind = "letter", id = 6, n = 1 }, 3
+  G.fire("MAIL_INBOX_UPDATE") eq(G.looted, nil, "new mail at the same shown count is not evidence that the batch refilled")
+  eq(text(), "Waiting for more mail...", "unrelated new mail does not consume the continuation")
+  refill(false) eq(G.looted, 100, "the next batch starts without a click or trip")
+  G.deliver() G.fire("MAIL_INBOX_UPDATE")
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 6, "both batches' sales count exactly once")
+  eq(line().toPost, 104, "the hidden cancelled auction counts exactly once")
+
+  drain() G.slots, G.stack, G.bag[5] = 0, 100, 100
+  refill(true) eq(G.looted, nil, "a full bag prevents taking the new return")
+  eq(text() == "Waiting for more mail...", false, "the new batch arrived even if it did not fit")
+  G.slots = 1000 G.fire("MAIL_INBOX_UPDATE")
+  eq(G.looted, nil, "the refill does not re-arm when no new mail was taken")
+
+  drain() G.closeMail() refill(false)
+  eq(G.looted, nil, "walking away cancels the overflow continuation")
+
+  drain() eq(G.tickers[#G.tickers].every, 5 + G.ns.ANSWER, "include the native refresh throttle in the wait limit")
+  G.second()
+  eq(text() == "Waiting for more mail...", false, "a native refresh cannot leave the button waiting forever")
+  refill(false) eq(G.looted, nil, "a refill after timeout does not restart collection")
+
+  drain() refill(false) G.deliver()
+  G.hidden = 1
+  G.inbox[99] = { kind = "seller", id = 7, n = 1 } G.fire("MAIL_INBOX_UPDATE")
+  G.inbox[99] = nil -- the player takes it with no addon command in flight
+  G.fire("MAIL_INBOX_UPDATE")
+  eq(text() == "Waiting for more mail...", false, "hand-looted mail does not arm a continuation")
+  G.inbox[99], G.hidden = { kind = "seller", id = 7, n = 3 }, 0
+  G.fire("MAIL_INBOX_UPDATE") eq(G.looted, nil, "mail after a hand-looted sale still waits for a click")
+
+  bought()
+  G.inbox[1], G.hidden = { kind = "cancelled", id = 5, n = 4 }, 2
+  for i = 2, 100 do G.inbox[i] = { kind = "letter", id = 4, n = 1 } end
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  G.looted = nil G.fire("MAIL_FAILED", 5)
+  G.inbox[99], G.inbox[100] = { kind = "seller", id = 7, n = 1 }, { kind = "seller", id = 7, n = 2 }
+  G.tick() G.deliver()
+  refill(false) G.deliver()
+  eq(G.inbox[1].kind, "cancelled", "the refused item still waits after a native refill")
+  eq(G.inbox[99].kind, "cancelled", "another return for that item is still excluded")
+  eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 3, "sale gold for the refused item remains eligible")
+end
+
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.closeMail() G.tick()
