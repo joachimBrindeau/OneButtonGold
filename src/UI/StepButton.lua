@@ -4,6 +4,7 @@ local _, ns = ...
 local cast -- lies over the main button when the step casts a spell or uses an item, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
 local offered, offeredKey, offeredSecondKey -- the offered spell, item or interact action, plus its bindings
+local shownPhase
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -59,18 +60,30 @@ function ns.UI.OfferSpell(step)
   end
 end
 
--- The main button. Cheap, for what changes often. Returns the step.
-function ns.UI.ShowStep()
-  if not ns.UI.frame or not ns.UI.frame:IsShown() then return end
-  local step = ns.Core.NextStep()
+local function show(step, waiting)
+  shownPhase = step.phase
   ns.UI.OfferSpell(step)
-  ns.Core.Guide(step)
-  local key = offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
+  if not waiting then ns.Core.Guide(step) end
+  local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   ns.UI.frame.why = step.about
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   if GameTooltip:IsOwned(ns.UI.frame.go) then ns.UI.frame.go:GetScript("OnEnter")() end -- the mouse stays there from step to step
   return step
+end
+
+local function waitingForCraft() return show(ns.Step("craft", "Waiting for your bags..."), true) end
+
+function ns.UI.PauseCraftOffer()
+  if shownPhase == "craft" and ns.UI.frame:IsShown() then waitingForCraft() end
+end
+
+-- The main button. Cheap, for what changes often. Returns the step.
+function ns.UI.ShowStep()
+  if not ns.UI.frame or not ns.UI.frame:IsShown() then return end
+  local step = ns.Core.NextStep()
+  if step.phase == "craft" and ns.Settling() then return waitingForCraft() end
+  return show(step)
 end
 
 -- The last moment they can be hidden: they must not float over a fight.

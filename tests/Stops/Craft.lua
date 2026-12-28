@@ -10,6 +10,7 @@ local C
 C = bench(5) eq(line().left, 20, "runs of five") eq(phase("craft")[1].qty, 100, "a hundred units") open("Leatherworking") has(text(), "Craft 100 Item3")
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "g", 77) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 99) eq(line().left, 20, "not our craft")
 G.search = "Recipe77" G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) eq(G.search, "Recipe77", "more to make") line().left, line().toPost = 20, 0
+G.tick() -- settle the simulated manual cast before asking for the next batch
 C.Run() eq(G.search, "", "search cleared") eq(line().left, 0, "all crafted") eq(line().toPost, 100, "all to post") eq(G.bag[1], 960, "no more than planned")
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) eq(line().toPost, 100, "a craft beyond the plan is the player's") eq(line().left, 0, "never negative")
 C = bench() open("Leatherworking") G.search = "mine" C.Run() eq(G.search, "mine", "the player's own search stays")

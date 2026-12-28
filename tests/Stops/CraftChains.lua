@@ -32,7 +32,7 @@ do
   close() C = G.login() part, goods = get("r80", true), get("r77") eq(C.NextStep().about, "Opens Mining", "goes on after a reload")
   open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n - 10), "with the rest") C.Run()
   eq(part.toPost, 0, "a part is never posted") eq(G.bag[1], 2 * n, "all made") text() eq(part.left, 0, "none left to make")
-  close() eq(C.NextStep().about, "Opens Leatherworking", "then the product") open("Leatherworking") C.Run() text()
+  G.tick() close() eq(C.NextStep().about, "Opens Leatherworking", "then the product") open("Leatherworking") C.Run() text()
   eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") close() eq(text(), "Go to the Auction House to post", "done")
 
   world() part = get("r80", true) local runs = part.runs G.add(6, runs) open("Mining") C_TradeSkillUI.CraftRecipe(80, 1)
@@ -57,7 +57,7 @@ do
   world(false, 20) part, goods = get("r80", true), get("r77") -- cheap ore: Item1 is sold too, made by the same recipe
   local own = get("r80") local want, sell = part.left, own.left
   eq(#C.Lines(), 3, "part, product and goods") G.add(6, want + sell) G.add(2, goods.left) open("Mining")
-  for _ = 1, 3 do local s = C.NextStep() if s.run and s.text:find("Item1") then C.Run() end end
+  for _ = 1, 3 do local s = C.NextStep() if s.run and s.text:find("Item1") then C.Run() G.tick() end end
   eq(own.toPost, sell, "own goods are posted") eq(own.left, 0, "all of them") eq(G.bag[1], want + sell, "all made") eq(part.left, 0, "parts too")
   open("Leatherworking") C.Run() eq(goods.left, 0, "enough parts") eq(G.bag[1], sell, "goods for sale are not used as materials")
   G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()

@@ -4,11 +4,13 @@ local _, ns = ...
 ns.at = {} -- which windows are open: ah, mail, merchant, trainer, craft, bank
 
 local settling -- goods and counts change in separate events: between those, the lists would be wrong
+function ns.Settling() return settling end
 function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
 function ns.Settle()
   if settling then return end
   settling = true
   C_Timer.After(0.5, function() settling = nil ns.Refresh() end)
+  if ns.UI and ns.UI.PauseCraftOffer then ns.UI.PauseCraftOffer() end
 end
 local STOPS = { ah = "Auctioneer", mail = "Mailbox", bank = "Banker" } -- named as in Questie. A vendor has its own name
 -- The name of the stop whose window is open. Nil when none is.

@@ -26,6 +26,74 @@ do
   C_TradeSkillUI.CraftRecipe, G.profession = craft, nil
 end
 
+-- A cast can finish before the bags report the materials it used. Nothing may order those materials twice.
+for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
+  for _, last in ipairs({ false, true }) do
+    G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
+    G.bag[1], G.bag[2] = last and 2 or 4, last and 1 or 2
+    S.open("Leatherworking") OneButtonGoldFrame:Show()
+    local button, orders = OneButtonGoldFrame.go, {}
+    C_TradeSkillUI.CraftRecipe = function(_, n) orders[#orders + 1] = n end
+    button.scripts.OnClick()
+    eq(button.enabled, false, "the first order waits")
+    local what = order .. (last and " last craft" or " interrupted batch")
+    eq(orders[1], last and 1 or 2, "one click orders the initial batch")
+    for event in order:gmatch(".") do
+      if event == "B" then G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1 G.add(3, 1)
+      elseif event == "C" then G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+      else G.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", 77) end
+      button.scripts.OnClick()
+      eq(#orders, 1, "a dispatched mouse click cannot order another craft early: " .. what)
+      OneButtonGold_Next()
+      eq(#orders, 1, "the key cannot order another craft early: " .. what)
+      G.fire("PLAYER_SOFT_INTERACT_CHANGED")
+      eq(button.enabled, false, "soft interact cannot offer a craft from half-updated bags: " .. what)
+      G.second()
+      eq(button.enabled, false, "the ticker cannot offer a craft from half-updated bags: " .. what)
+    end
+    G.tick()
+    eq(button.enabled, not last, "the next step uses settled counts: " .. what)
+    if not last then
+      if order:sub(1, 1) == "B" then OneButtonGold_Next() else button.scripts.OnClick() end
+      eq(orders[2], 1, "one click orders only what fits")
+    end
+    eq(#orders, last and 1 or 2, "no extra order: " .. what)
+  end
+end
+
+do -- A manual success can arrive while a secure craft offer is still on the button.
+  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  G.bag[1], G.bag[2], G.professions = 4, 2, { "Mining" }
+  OneButtonGoldFrame:Show()
+  local cast = OneButtonGoldCastButton
+  eq(cast.shown, true, "the profession spell is offered")
+  G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+  eq(cast.shown, false, "the old spell is removed even before another redraw")
+  eq(G.keys.F, nil, "the key is given back at once")
+  G.fire("PLAYER_REGEN_DISABLED") G.combat = true
+  G.fire("PLAYER_SOFT_INTERACT_CHANGED")
+  eq(cast.shown, false, "a settling craft is not restored in combat")
+  G.combat = false G.fire("PLAYER_REGEN_ENABLED")
+  eq(cast.shown, false, "combat ending does not end settlement")
+  G.bag[1], G.bag[2] = 2, 1 G.add(3, 1) G.tick()
+  eq(cast.shown, true, "the next spell is restored by the timer")
+  has(cast.text, "Craft 1 Item3")
+end
+
+do -- Mail has its own progress, even while a bag update keeps the lists steady.
+  G.start(true) OneButtonGoldFrame:Show()
+  G.inbox = { { kind = "seller", id = 5, n = 1, cash = 100, bid = 100 }, { kind = "seller", id = 5, n = 2, cash = 200, bid = 200 } }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  local button = OneButtonGoldFrame.go
+  eq(button.text, "Collecting mail 1 of 2...", "collection begins")
+  G.fire("BAG_UPDATE_DELAYED")
+  table.remove(G.inbox, G.looted) G.looted = nil
+  G.tick()
+  eq(button.text, "Collecting mail 2 of 2...", "the button advances after settlement")
+  G.deliver()
+  eq(button.text:find("Collecting", 1, true), nil, "then collection finishes")
+end
+
 do -- A recipe in the bags is used by the same button, and a spell can follow it.
   G.start(true) OneButtonGoldFrame:Show()
   local cast = OneButtonGoldCastButton

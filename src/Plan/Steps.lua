@@ -142,6 +142,7 @@ end
 
 function C.Run()
   local step = C.NextStep()
+  if step.phase == "craft" and ns.Settling() then return end
   if step.run then step.run() end
   ns.Refresh()
 end
