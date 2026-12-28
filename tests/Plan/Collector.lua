@@ -82,7 +82,7 @@ end)
 eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Lesson.Skip(section("Npc1")[1].learn)
 eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.Phases()[1].label, "Npc12", "and last in the list") eq(C.Phases()[1].key, "learn", "which opens where the button leads") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
 G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil ForeverDBAPI = nil
-start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "not on the map")
+start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "Not on the map")
 
 -- many stops: the next three, then the rest together. A quest is not free, and all needs are counted
 start(function()
@@ -98,7 +98,7 @@ local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more =
 
 -- set up without a scan, and a mark that stays says so
 start(function() char.scanned = nil end) eq(C.Setup(), nil, "no scan needed") char.read = {} for _, p in ipairs(C.Setup()) do eq(p.name:find("Scan"), nil, "nor asked for") end
-start(function() att[90] = { vendor(50) } end) C.PinLesson(section("Npc1")[1].learn) eq(S.said("The mark stays until"), true, "says how to go on")
+start(function() att[90] = { vendor(50) } end) C.PinLesson(section("Npc1")[1].learn) eq(S.said("It stays until"), true, "says how to go on")
 
 -- a trainer
 start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who = "Npc1" } char.spots.Npc1 = { { name = "Npc1", map = 1, x = 0.1, y = 0.1, continent = 1, at = { x = 10, y = 10 }, folk = {} } } end)

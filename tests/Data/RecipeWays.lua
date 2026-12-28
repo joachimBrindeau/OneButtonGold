@@ -67,11 +67,11 @@ local function rewarded(quest)
 end
 w = from(rewarded({})(), "quest") eq(w.title, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
 w = rewarded({ level = 61 })() eq(from(w, "quest").needs[1], "Level 61", "our level")
-eq(from(rewarded({ races = 77 })(), "quest"), nil, "only for the other faction") eq(from(rewarded({ races = 8589934592 + 178 })(), "quest").quest, 600, "for ours, with more than 32 bits")
-eq(from(rewarded({ classes = 128 })(), "quest"), nil, "only for another class") eq(from(rewarded({ classes = 1, races = 0 })(), "quest").quest, 600, "for our class")
+eq(from(rewarded({ races = 77 })(), "quest"), nil, "only for the other faction") eq(from(rewarded({ races = 8589934592 + 178 })(), "quest").title, "Quest600", "for ours, with more than 32 bits")
+eq(from(rewarded({ classes = 128 })(), "quest"), nil, "only for another class") eq(from(rewarded({ classes = 1, races = 0 })(), "quest").title, "Quest600", "for our class")
 w = rewarded({ all = { 598, 599 } }) done[598] = true eq(from(w(), "quest").needs[1], "The quest Quest599", "all that come first") done[599] = true eq(from(w(), "quest").needs, nil, "are done")
 w = rewarded({ any = { 598, 599 } }) eq(from(w(), "quest").needs[1], "The quest Quest598", "one of them") done[599] = true eq(from(w(), "quest").needs, nil, "is enough")
-w = rewarded({}) done[600] = true eq(from(w(), "quest"), nil, "done: no way any more") w = rewarded({ again = true }) done[600] = true eq(from(w(), "quest").quest, 600, "unless it can be repeated")
+w = rewarded({}) done[600] = true eq(from(w(), "quest"), nil, "done: no way any more") w = rewarded({ again = true }) done[600] = true eq(from(w(), "quest").title, "Quest600", "unless it can be repeated")
 start() quests[600] = {} att[1] = { parent = { questID = 600 } } eq(from(ways(nil, {}), "quest").item, nil, "a quest that teaches it itself")
 
 -- creatures

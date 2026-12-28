@@ -23,7 +23,7 @@ function S.CostText(price, costs, have)
 end
 
 -- What is missing of a standing, { faction, value }. Nil when it is enough.
-function S.Lacks(standing)
+local function lacking(standing)
   local data = C_Reputation.GetFactionDataByID(standing[1])
   if data and data.currentStanding >= standing[2] then return end
   return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
@@ -45,7 +45,7 @@ local function skillNeeds(item, prof, ranks)
   return need and not enough and { skill = need, ("%s %d"):format(prof, need) } or {}
 end
 local function more(needs, source)
-  local lacks = source.standing and S.Lacks(source.standing)
+  local lacks = source.standing and lacking(source.standing)
   local out = { skill = needs.skill, unpack(needs) }
   if lacks then out[#out + 1] = lacks end
   if source.event then out[#out + 1] = "Its event is not running" end
@@ -60,7 +60,7 @@ local function vendor(out, item, source, needs)
   local costs = not seen and (special and special.costs or source.costs) or nil
   local estimate = not seen and not costs and select(11, C_Item.GetItemInfo(item))
   if not (seen or costs or estimate) then S.RequestItem(item) end
-  add(out, { from = "vendor", item = item, cost = seen or special and special.price or estimate and estimate * VENDOR or 0, costs = costs, standing = source.standing,
+  add(out, { from = "vendor", item = item, cost = seen or special and special.price or estimate and estimate * VENDOR or 0, costs = costs,
     about = not (seen or special) or nil, seconds = ns.Time.Pace("vendor") }, source.vendor and { source.vendor } or item, more(needs, source))
 end
 
@@ -77,13 +77,13 @@ local function quest(out, item, id, source, needs)
     local first = ns.Quest(missing)
     needs[#needs + 1] = "The quest " .. (first and first.name or missing)
   end
-  add(out, { from = "quest", item = item, quest = id, title = q.name, cost = 0, costs = source.costs, standing = q.standing or source.standing }, q.from[1], needs)
+  add(out, { from = "quest", item = item, title = q.name, cost = 0, costs = source.costs }, q.from[1], needs)
 end
 
 local function drop(out, item, key, known, needs)
   local d = known or {}
   local kills = ns.SourceOf(key) == "c" and d.sure and 1 / d.chance or nil
-  add(out, { from = "drop", item = item, source = key, title = ns.SourceName(key), cost = 0, chance = d.chance, looted = d.looted,
+  add(out, { from = "drop", item = item, title = ns.SourceName(key), cost = 0, chance = d.chance, looted = d.looted,
     kills = kills, seconds = kills and kills * ns.Time.KILL }, key, needs)
 end
 

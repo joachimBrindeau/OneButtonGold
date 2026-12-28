@@ -15,13 +15,20 @@ local later, failed = {}, {} -- by recipe: skipped by the player. By way: { why,
 
 local function keyOf(way) return way.recipe .. way.stop end
 
+-- The recipes of a profession that we do not know, by ID.
+local function missing(p)
+  local out = {}
+  for id, r in pairs(ns.char.lessons) do if (r.prof == p.name or r.prof == p.spell) and not S.Knows(id) then out[id] = r end end
+  return out
+end
+
 -- The recipes still to learn, by ID, each with its ways. A way that is too dear or did not work is not open.
 local function recipes(p)
   local out, budget = {}, C.Budget()
   if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
   local ranks, told = S.ProfessionRanks(), S.Told()
-  for id, r in pairs(ns.char.lessons) do
-    if (r.prof == p.name or r.prof == p.spell) and not S.Knows(id) and not ns.db.never[ns.RecipeKey(id)] then
+  for id, r in pairs(missing(p)) do
+    if not ns.db.never[ns.RecipeKey(id)] then
       ns.Pause()
       local ways = S.Ways(id, r, ranks, told[id])
       for _, way in ipairs(ways) do
@@ -86,15 +93,22 @@ local function current()
   if not building then K.Refresh() end
 end
 
+-- The same list, with those the player skipped last.
+local function skippedLast(list, skipped)
+  local out, last = {}, {}
+  for _, x in ipairs(list) do table.insert(skipped(x) and last or out, x) end
+  for _, x in ipairs(last) do out[#out + 1] = x end
+  return out
+end
+
 -- The ways of the route in order, those the player skipped last. Nil in other profiles.
 function K.List()
   if not C.Collects() then return end
-  local out, last, found = {}, {}, current()
+  local out, found = {}, current()
   for _, stop in ipairs(found and found.stops or {}) do
-    for _, item in ipairs(stop.items) do table.insert(later[item.way.recipe] and last or out, item.way) end
+    for _, item in ipairs(stop.items) do out[#out + 1] = item.way end
   end
-  for _, way in ipairs(last) do out[#out + 1] = way end
-  return out
+  return skippedLast(out, function(way) return later[way.recipe] end)
 end
 
 -- why: this way does not work until the next scan. Without it, the player wants to do it later.
@@ -112,12 +126,12 @@ function K.Chance(way)
 end
 
 local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s from %s", ah = "Buy the recipe for %s at the %s",
-  quest = "Get %s from the quest %s", c = "Get %s from %s", o = "Get %s from %s" }
+  quest = "Get %s from the quest %s", drop = "Get %s from %s" }
 -- The step that leads to a way.
 function K.Go(way, name)
   local about = way.from == "drop" and K.Chance(way) or way.ask and "Only the trainer tells his price" or way.about and "The price is an estimate" or nil
-  if not way.place then about = (about and about .. ". " or "") .. "Its place is not on the map, it may be inside a dungeon" end
-  return C.Go("learn", (TEXTS[way.from] or TEXTS.c):format(name, way.title), way.place, about)
+  if not way.place then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
+  return C.Go("learn", TEXTS[way.from]:format(name, way.title), way.place, about)
 end
 
 -- What the button says when nothing on the route can be done.
@@ -127,55 +141,49 @@ function K.Rest()
   if #route.locked + #route.stops == 0 then
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
   end
-  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe still needs. The Leveler profile raises your skill")
+  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe needs. Leveler raises your skill")
 end
 
 -- Known and all recipes of the profession, then the time and gold of the route, for the window. Nil in other profiles.
 function K.Totals()
   local p = C.Collecting()
   if not p then return end
-  local known, all = ns.char.known[p.name] or ns.char.known[p.spell] or 0, 0
-  for id, r in pairs(ns.char.lessons) do if (r.prof == p.name or r.prof == p.spell) and not S.Knows(id) then all = all + 1 end end
-  return { name = p.name, known = known, all = known + all, route = current() }
+  local known = ns.char.known[p.name] or ns.char.known[p.spell] or 0
+  local all = known
+  for _ in pairs(missing(p)) do all = all + 1 end
+  return { name = p.name, known = known, all = all, route = current() }
 end
 
--- The stops in the order the button leads to them: those the player skipped come last.
-local function ahead(found)
-  local out, last = {}, {}
-  for _, stop in ipairs(found.stops) do
-    local waits = true
-    for _, i in ipairs(stop.items) do waits = waits and later[i.recipe.id] end
-    table.insert(waits and last or out, stop)
-  end
-  for _, stop in ipairs(last) do out[#out + 1] = stop end
-  return out
+-- Whether the player skipped all of a stop.
+local function passed(stop)
+  for _, i in ipairs(stop.items) do if not later[i.recipe.id] then return false end end
+  return true
 end
 
 -- The sections of the window: the next stops, the later ones in one, then what has to wait and why.
 function K.Phases()
-  local out, found = {}, current()
-  local function section(key, label, list, get, note)
+  local out, found = {}, current() or {}
+  local function section(key, label, list, note)
     local items = {}
-    for _, x in ipairs(list) do
-      local id, way, other, gap = get(x)
+    for _, x in ipairs(list or {}) do
+      local id, way = x.recipe.id, x.way
       if not S.Knows(id) and not ns.db.never[ns.RecipeKey(id)] then
         items[#items + 1] = { id = way and way.item, name = S.RecipeName(id), qty = 1,
-          learn = way or { recipe = id, stop = "" }, other = other, gap = gap, short = x.short }
+          learn = way or { recipe = id, stop = "" }, other = x.other, gap = x.gap, short = x.short }
       end
     end
     if items[1] then out[#out + 1] = { key = key, label = label, items = items, note = note } end
   end
-  local function chosen(i) return i.recipe.id, i.way, i.other, i.gap end
-  local rest, stops, from = {}, found and ahead(found) or {}, nil
+  local rest, stops, from = {}, skippedLast(found.stops or {}, passed), nil
   for i, stop in ipairs(stops) do
     if i <= SHOWN then
-      section(out[1] and "stop" .. stop.key or "learn", stop.title, stop.items, chosen, ns.Time.Away(stop.place, from))
+      section(out[1] and "stop" .. stop.key or "learn", stop.title, stop.items, ns.Time.Away(stop.place, from))
       from = stop.place
     else for _, item in ipairs(stop.items) do rest[#rest + 1] = item end end
   end
-  section("later", "Later stops", rest, chosen, #stops == SHOWN + 1 and "1 stop" or #stops - SHOWN .. " stops")
-  section("level", "Not yet", found and found.locked or {}, chosen)
-  section("unknown", "No known source", found and found.unknown or {}, function(r) return r.id end)
+  section("later", "Later stops", rest, #stops == SHOWN + 1 and "1 stop" or #stops - SHOWN .. " stops")
+  section("level", "Not yet", found.locked)
+  section("unknown", "No known source", found.unknown)
   return out
 end
 
