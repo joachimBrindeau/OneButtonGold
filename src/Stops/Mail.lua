@@ -38,6 +38,7 @@ end
 local function stop() collecting = nil ns.Refresh() end
 
 function M.Collect()
+  if ns.at.mail and C_Mail.IsCommandPending() then return end
   M.Track()
   local done = collecting and collecting.done + 1 or 0
   local n, i, mail = scanMail(fits, true)
@@ -95,7 +96,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
     M.ResetInbox()
   end
   M.Track()
-  if arrived and not collecting and scanMail(fits) > 0 then arrived = nil M.Collect() end
+  if arrived and not collecting and not C_Mail.IsCommandPending() and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
 ns.On("MAIL_FAILED", function() if collecting then collecting.failed = true end end)

@@ -38,6 +38,14 @@ do
   G.inbox = inbox G.fire("MAIL_INBOX_UPDATE") G.deliver() eq(G.bag[1], 200, "collected once it loaded")
 end
 
+C = purchase()
+G.fire("MAIL_SHOW") C.Run() eq(G.looted, 1, "the first collection was sent")
+G.pending, G.looted = true, nil -- native command still pending after the window closes
+G.closeMail() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") C.Run()
+eq(G.looted, nil, "reopening does not start a second command while the first is pending")
+G.pending = nil G.fire("MAIL_INBOX_UPDATE")
+eq(G.looted, 1, "auto-collection resumes once the inbox is ready")
+
 for _, taken in ipairs({ true, false }) do -- opened again before the next look: the new inbox tells whether the mail we were taking left
   for _, kind in ipairs({ "seller", "expired" }) do
     bought() OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 40, cost = 2000 }
