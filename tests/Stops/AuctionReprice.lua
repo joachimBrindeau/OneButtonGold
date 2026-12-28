@@ -76,6 +76,14 @@ do -- cancelled goods are only forgotten once the whole inbox was seen without t
     return OneButtonGoldCharDB.returning[5]
   end
   eq(left(0, false), 100, "closed before the mail was there") eq(left(3, true), 100, "hidden by other mail") eq(left(0, true), nil, "not in the mailbox")
+  -- As soon as the inbox is read: the game may never tell that the mailbox closed.
+  for _, where in ipairs({ "returning", "expired" }) do
+    local kind = where == "returning" and "cancelled" or where
+    S.bought() OneButtonGoldCharDB[where] = { [5] = 100, [7] = 4 } G.hidden = 0
+    G.inbox = { { kind = kind, id = 7, n = 4, loading = true } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    eq(OneButtonGoldCharDB[where][5], nil, where .. ": forgotten while the mailbox is open")
+    eq(OneButtonGoldCharDB[where][7], 4, where .. ": its own mail still loads")
+  end
 end
 do -- every cancel of our goods counts, whoever asked for it
   local function returning(id) return OneButtonGoldCharDB.returning[id] end

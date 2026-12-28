@@ -144,11 +144,13 @@ function M.Paid(m)
   if rest > 0 then sold({ item = m.item, count = rest, unit = m.unit, cash = m.cash * part, deposit = m.deposit * part }) end
 end
 
+-- Where goods that come back are counted, by the kind of their mail.
+M.BACK = { cancelled = "returning", expired = "expired" }
 function M.Returned(m, count)
   local function known() return (ns.char.listed[m.id] or 0) + ns.Returning(m.id) end
   local before = known()
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
-  ns.Count(m.kind == "cancelled" and "returning" or "expired", m.id, -count) -- in the bags now
+  ns.Count(M.BACK[m.kind], m.id, -count) -- in the bags now
   local unit = M.UnitCost(m.item)
   local n = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]

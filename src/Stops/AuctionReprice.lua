@@ -125,7 +125,3 @@ end
 ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
   for _, c in pairs(cancelling) do c.sent = nil end -- no auction ID: stop waiting without discarding a real cancel
 end)
-ns.On("MAIL_CLOSED", function()
-  for id in pairs(ns.char.returning) do ns.CountAtMost("returning", id, ns.Mail.Returns("cancelled", id)) end
-  for id in pairs(ns.char.expired) do ns.CountAtMost("expired", id, ns.Mail.Returns("expired", id)) end
-end)

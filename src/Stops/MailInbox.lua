@@ -41,19 +41,24 @@ function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
 local mails, mailsShown
-local updated -- the inbox has answered in this visit
-local whole -- all mail was in view and readable: what is not there is not in the mailbox
 -- keep: what the inbox had is still needed, to tell whether a mail left it.
 function M.ResetInbox(keep)
   if not keep then mails, mailsShown = {}, 0 end
-  updated, whole = false, false
 end
-ns.On("MAIL_INBOX_UPDATE", function() updated = ns.at.mail end)
--- How many returned goods the inbox still had when we last looked. Endless when we did not see all of it.
-function M.Returns(kind, id)
-  if not (updated and whole) then return math.huge end
-  local left = mails[kind .. id]
-  return left and left.n or 0
+
+-- All mail is in view: no more goods come back than it has. A mail that still loads can only be about the goods its
+-- subject names. headers: of those mails.
+local function onlyReturns(headers)
+  for kind, where in pairs(M.BACK) do
+    for id in pairs(ns.char[where]) do
+      local name, seen = ns.Name(id), mails[kind .. id]
+      local loading = false
+      for header in pairs(headers) do
+        loading = loading or header:find(kind .. ":", 1, true) == 1 and (name == ns.LOADING or header:find(name, 1, true))
+      end
+      if not loading then ns.CountAtMost(where, id, seen and seen.n or 0) end
+    end
+  end
 end
 
 -- No other purchase is on its way: only goods visible in the last full inbox still wait.
@@ -106,7 +111,7 @@ function M.Track(collected)
     end
   end
   if only then return end
-  whole = not (hidden or unread.cancelled or unread.expired)
+  if not hidden then onlyReturns(unread) end
   local awaited = ns.char.mail
   for _, o in pairs(now) do if o.mail.kind == "buyer" then purchases[o.mail.id] = o.n end end
   for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
