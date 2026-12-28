@@ -126,7 +126,7 @@ function K.Rest()
   if #route.locked + #route.stops == 0 then
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
   end
-  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe still needs")
+  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe still needs. The Leveler profile raises your skill")
 end
 
 -- Known and all recipes of the profession, then the time and gold of the route, for the window. Nil in other profiles.

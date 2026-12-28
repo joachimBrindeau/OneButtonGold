@@ -94,7 +94,7 @@ eq(text(), "Learn Recipe90, 40c", "his price") C.Run() settle() eq(char.lessons[
 C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().toPost, 100, "nothing is dropped")
 
 -- nothing to do, and missing addons
-start(function() att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end) eq(text(), "Nothing to learn now", "says so") GetLibQuestieDB, ATTC = nil, nil
+start(function() att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end) eq(text(), "Nothing to learn now", "says so") has(C.NextStep().about, "Leveler") GetLibQuestieDB, ATTC = nil, nil
 start(function() GetLibQuestieDB, ATTC = nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "You know every recipe with a known source", "and no error")
 start(function() GetLibQuestieDB, ATTC = nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe92" then row.row.scripts.OnEnter(row.row) end end
