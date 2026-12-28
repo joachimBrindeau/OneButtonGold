@@ -253,16 +253,23 @@ local function craftByHand()
   local lost = worked - G.ns.AtWork() -- it can rise: the highest price counts for all we have
   if lost > 1 then error("crafting Item" .. l.output .. " by hand took " .. lost .. " from the gold at work", 0) end
 end
--- The player takes a mail himself, while we wait for another one or have no room for it.
+-- The player takes a mail himself, or one of its attachments, while we wait for another one or have no room for it.
 local handMails = 0
 local function mailByHand()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
   local i = #G.inbox > 0 and random(#G.inbox)
   if not i or i == G.looted then return takeMail() end
-  local m = table.remove(G.inbox, i)
+  local m = G.inbox[i]
   handMails = handMails + 1
-  if G.looted and G.looted > i then G.looted = G.looted - 1 end -- the others move up
-  if m.kind ~= "seller" then G.add(m.id, m.n) end
+  if m.kind ~= "seller" and m.n > 1 and random(2) == 1 then
+    local part = random(m.n - 1)
+    m.invoice, m.n = m.invoice or m.n, m.n - part -- the invoice still tells how many were bought
+    G.add(m.id, part)
+  else
+    table.remove(G.inbox, i)
+    if G.looted and G.looted > i then G.looted = G.looted - 1 end -- the others move up
+    if m.kind ~= "seller" then G.add(m.id, m.n) end
+  end
   G.fire("MAIL_INBOX_UPDATE")
   if random(2) == 1 then takeMail() end
 end
