@@ -10,6 +10,8 @@ P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
 local costOf
 local function profile(env) return env.profile or P.BASE end
+-- True when only runs that give skill may be planned. Not for the plan that tells what time is worth: it has no points.
+local function skillOnly(env) return env.points and profile(env).plain == 0 end
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
@@ -238,11 +240,14 @@ local function try(c, n, stock, gold, env)
   if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env)
   local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
+  local useful = points > 0 and (enough or n) >= n -- all runs of the product, or of one of its parts, give skill
   for _, p in ipairs(parts) do
     local got, runs = skill(p.u.recipe, p.runs, after.gained, env)
     seconds, points = seconds + crafting(p.u.recipe, p.runs, env), points + got
     if got > 0 then skilled = skilled + crafting(p.u.recipe, runs or p.runs, env) end
+    useful = useful or got > 0 and (runs or p.runs) >= p.runs
   end
+  if skillOnly(env) and not useful then return end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
   env.errand(after.todo, "post", c.o.output)
   local trips = 0
@@ -271,7 +276,9 @@ local function tooFew(c, stock, env)
       env.errand(todo, u.source, u.id)
     else gain = gain - u.qty * resale(u, env) end
   end
-  if not buys or profile(env).skillTime < 1 and skill(c.o, 1, over(stock.gained), env) > 0 then return 0 end
+  local skilled = skill(c.o, 1, over(stock.gained), env) > 0
+  if skillOnly(env) and not skilled then return math.huge end
+  if not buys or profile(env).skillTime < 1 and skilled then return 0 end
   env.errand(todo, "post", c.o.output)
   local wage, trips = env.wage or 0, 0
   for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
@@ -401,13 +408,14 @@ local function skilled(env, wage)
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
--- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most.
+-- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
+-- for a profile that only wants skill.
 function P.Plan(opps, env, budget)
   local best = earn(opps, env, budget)
   if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
   local terms = skilled(env, best.wage)
   local plan = bestPlan(opps, terms, budget)
-  if not plan.points then return best, terms end
+  if not plan.points and not skillOnly(terms) then return best, terms end
   plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
   return plan, terms
 end
@@ -421,6 +429,7 @@ local function worthOf(o, with, without, terms)
   local points = math.max(0, (with.points and with.points[prof] or 0) - (without.points and without.points[prof] or 0))
   if points == 0 then return gain * payback, gain end
   local gold, plans = gain - points * terms.point, math.min(payback, math.max(1, room / points))
+  if skillOnly(terms) then return gain * plans, gold, points end -- not made any more after its points
   return gain * plans + math.max(0, gold) * (payback - plans), gold, points
 end
 

@@ -23,6 +23,18 @@ local function whyEmpty(opps, price, budget)
     { "Try again after a later scan" } }
 end
 
+-- The products a profile may plan: all, or only those that still give skill.
+local function wanted(opps, env)
+  if env.profile.plain > 0 then return opps end
+  local out = {}
+  for _, o in ipairs(opps) do
+    local each, _, room = 0, nil, 0
+    if o.recipe then each, _, room = env.skill.points(o) end
+    if each > 0 and room > 0 then out[#out + 1] = o end
+  end
+  return out
+end
+
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
 local RESTARTS = 2 -- the number of times a plan may start again when stock keeps changing
 local making -- the plan being made, while it is
@@ -173,8 +185,10 @@ local function make(job)
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 then
+    local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Click Make a plan in a moment" } }
-      or whyEmpty(opps, price, budget)
+      or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
+      or whyEmpty(fitting, price, budget)
   end
   local current = plan
   if not job.anyway and C.Poor(plan) then

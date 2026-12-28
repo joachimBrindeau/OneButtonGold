@@ -71,6 +71,23 @@ local both = { recipes = { recipe(4, { 1, 1 }), recipe(5, { 1, 1 }), recipe(3, {
 p = world(gives({ [4] = 1, [5] = 1 }, 10), both) eq(p.points.X, 10, "shared by two products")
 p = world(gives({ [4] = 1, [5] = 1 }, 10, { [5] = "Y" }), both) eq(p.points.X, 10, "one profession") eq(p.points.Y, 10, "and the other")
 
+do -- a profile that only wants skill
+  local function only(points, w) w = w or {} w.profile = { point = 60, skillTime = 0, plain = 0 } return follow(w, world(points, w), "skill only") end
+  p = only(gives({ [4] = 1 })) eq(find(p, 4) ~= nil, true, "what gives skill") eq(find(p, 3), nil, "nothing just for gold")
+  for what, points in pairs({ grey = gives({}), ["at the cap"] = gives({ [3] = 1, [4] = 1 }, 0) }) do
+    p = only(points) eq(#p.lines, 0, what .. ": no plan for gold instead") eq(p.points, nil, what)
+  end
+  p = only(gives({ [3] = 1 }, 10)) eq(find(p, 3).runs, 10, "no more than give skill, even when more would pay")
+  p = only(gives({ [3] = 0.75 }, 10)) eq(find(p, 3).runs, 14, "the last run may give part of a point")
+  p = only(gives({ [3] = 1 }, 10), { free = { [1] = 50 } }) eq(find(p, 3).runs, 10, "nor of materials we own")
+  eq(#only(gives({}), { free = { [1] = 50 } }).lines, 0, "which are no reason either")
+  local function resell() return { recipes = { { key = "v5", kind = "vendor", output = 5, yield = 1, inputs = { { 5, 1 } } } }, prices = { [5] = sale(2000) }, vendor = { [5] = 500 } } end
+  eq(find(world(gives({}), resell()), 5) ~= nil, true, "resold in the other modes") local w = resell() w.profile = { point = 60, plain = 0 }
+  eq(find(world(gives({}), w), 5), nil, "but not here")
+  local chain = { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [6] = sale(50) } }
+  p = only(gives({ [1] = 1 }, 10), chain) eq(find(p, 3).runs, 10, "a product may sell the parts that give skill") eq(find(p, 1, true).runs, 10, "those")
+end
+
 -- parts give points too
 p = F.plan({ recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(50) }, points = gives({ [1] = 1 }, 25) })
 eq(find(p, 1, true) ~= nil, true, "made") eq(p.points.X, 25, "the points of a part")

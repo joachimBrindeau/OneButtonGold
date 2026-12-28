@@ -99,7 +99,10 @@ do
   local text = S.text
   local function replanned() G.frameEnds() G.frameEnds() for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
   for _, mode in ipairs({ "balanced", "crafter", "leveler" }) do
-    train({ cost = 40, skill = 200, recipe = 90 }, function() OneButtonGoldCharDB.mode = mode end)
+    train({ cost = 40, skill = 200, recipe = 90 }, function()
+      OneButtonGoldCharDB.mode = mode
+      if mode == "leveler" then G.rank, G.cap, G.skill = 200, 300, { color = 0 } end -- it only learns what gives skill
+    end)
     G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
     G.has(text(), "Learn Robe from Trader Bob") local gold = G.gold
     G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Robe, 40c", "his price") eq(G.gold, gold, "never by itself")
@@ -139,5 +142,6 @@ do
   end
   l = leveler(200, 100000) eq(l.points > 0, true, "for its skill")
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
+  eq(leveler(200, 200), nil, "not just for its gold")
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end

@@ -40,14 +40,14 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 3. Click "Make a plan". Profits are invested again, and you can set a limit on the gold at work. Prices are scanned first when they are old. The gear opens the same settings later, with a profile:
    - Balanced: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: levels your professions. It accepts less gold per hour for skill points: a craft that gives skill without losing gold is never too slow. You set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, it plans like Balanced.
+   - Leveler: only levels your professions. It plans crafts that give skill, and nothing just for gold. A craft that gives skill without losing gold is never too slow. You set the most gold to lose for each point, empty for none. How often a yellow or green recipe gives a point is an estimate. When no craft gives skill within that loss, the plan stays empty and says why. Goods you already made are still posted.
 4. Keep clicking the button. You can also set a key for it in the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
 ## How it picks crafts and Auction House trades
 
-- It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more. Leveler may also plan crafts within the loss you accept.
+- It picks what earns the most gold per hour, and only products that still profit when their materials cost 10% more. Leveler only plans crafts that give skill, also within the loss you accept.
 - Without a limit, a plan spends up to half of the gold you carry. With one, it spends at most what your materials and unsold goods leave of it.
 - It puts about a third of what a plan may spend into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.

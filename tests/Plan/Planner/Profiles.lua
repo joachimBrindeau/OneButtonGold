@@ -28,6 +28,11 @@ eq(runs({}), 20, "2% of what is listed") eq(runs({ listed = 0.03, maxListed = 0.
 eq(runs({}, { budget = 10000 }), 6, "a third of the gold") eq(runs({ share = 0.5 }, { budget = 10000 }), 10, "share")
 local function slow() return { item = 4, recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800) }, seconds = function(id) return id == 4 and 60 or 3 end } end
 eq(runs({}, slow()), 0, "too slow") eq(runs({ craft = 0 }, slow()) > 0, true, "craft")
+do -- plain
+  local function points(r) return r.output == 4 and 1 or 0, "X", 1000 end
+  local function plain(n, item) local w = slow() w.points, w.item = points, item return runs({ point = 60, plain = n }, w) > 0 end
+  eq(plain(1, 3), true, "also what only earns gold") eq(plain(0, 3), false, "plain") eq(plain(0, 4), true, "what gives skill stays")
+end
 local function daily(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 1000 end }) end
 eq(daily({ days = 1, listed = 0.02 }) * 3, daily({ days = 3, listed = 0.02 }), "days")
 local function proven(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 100 end, sales = function() return 100, 0, nil, 0 end }) end
