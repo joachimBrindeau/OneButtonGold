@@ -69,7 +69,12 @@ end
 function A.Waits() return more end
 -- id: only the prices of this item, as we just bought some.
 function A.ForgetPrices(id)
-  if id then others[id] = nil else others, early, more, blocked, queued = {}, {}, false, nil, nil end
+  if id then
+    others[id] = nil
+    if A.live and A.live.id == id then A.live, A.checkingSince = nil, nil end
+  else
+    others, early, more, blocked, queued = {}, {}, false, nil, nil
+  end
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.

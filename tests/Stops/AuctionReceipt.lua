@@ -41,6 +41,7 @@ do
   buying() C = G.login() G.fire("AUCTION_HOUSE_SHOW") byHand(1, 6) awaited(6, "a reload does not count it twice")
   buying() byHand(1, 4) C.Run() eq(G.confirmed, 1, "waits for the answer")
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(4, "kept") G.fire("COMMODITY_PURCHASE_FAILED") awaited(4, "a later failure is not its own")
+  has(S.checking(), "Checking Item1", "a purchase invalidates the current tiers")
   lookUp(1) has(text(), "Buy 6 Item1")
   buying() OneButtonGoldCharDB.mail[1] = 3 byHand(1, 4) awaited(7, "added")
   G.fire("COMMODITY_PURCHASE_FAILED") awaited(3, "taken back, the earlier purchase stays")
