@@ -224,10 +224,14 @@ local function wear(id)
 end
 -- The player sells or uses some by hand. Not while a post is on its way: the game could not tell which of them left.
 local gone, uses = {}, 0 -- goods to sell that left so, by ID: only the next visit to the Auction House finds out
+local swapped = {} -- how many were used while more came from a vendor, by ID: those that came look like the same goods coming back
 local function use(id)
   local n = math.min(G.unbound(id), random(30))
   if n == 0 or refusing then return end
   gone[id], uses = (gone[id] or 0) + n, uses + 1
+  local coming = 0
+  for _, l in ipairs(late) do if l[1] == id then coming = coming + l[2] end end
+  swapped[id] = (swapped[id] or 0) + math.min(n, coming)
   G.add(id, -n)
 end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
@@ -633,7 +637,7 @@ local function miscounted(id)
   local have = ns.Bags(id) + ns.Bank(id) - worn
   local toPost = line and line.toPost or 0
   if toPost > have + worn + (gone[id] or 0) then return "more to post than we have" end -- what was worn or used since is only seen at the next visit
-  if have > toPost + skipped and not unwanted[id] then return "goods that nobody posts" end
+  if have > toPost + skipped + (swapped[id] or 0) and not unwanted[id] then return "goods that nobody posts" end
   if ns.Incoming(id) > math.max(0, have + worn - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
@@ -718,7 +722,7 @@ for run = 1, RUNS do
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
-  gone, refusePost, refusing, own, boughtAt = {}, false, false, 0, nil
+  gone, swapped, refusePost, refusing, own, boughtAt = {}, {}, false, false, 0, nil
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
   if run % 4 == 0 then char().loss = 150 G.ns.Core.SetProfile("leveler") price(3, 207, 5000) end -- a loss for each skill point
