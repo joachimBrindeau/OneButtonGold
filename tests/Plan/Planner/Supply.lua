@@ -54,6 +54,15 @@ local function tenfold(median) -- one craft of the part makes ten, and we need o
 end
 eq(tenfold(200), 0, "one product must pay for all of a part at its usual price") eq(tenfold(60) > 0, true, "and it can")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
+do -- a chain can still be tried when its usual price does not pay, in case the materials are already owned
+  local prices = { [3] = sale(200, 50), [6] = sale(50, nil, 200) }
+  local result = P.Plan(viaOre, { recipes = { [1] = { viaOre[2] } }, skip = {},
+    price = function(id) return prices[id] end,
+    vendor = function() end, have = function() return 0 end, free = function() return 0 end,
+    sales = function() return 0, 0 end, most = function() return 200 end,
+    paid = function() error("a purchase refused at the usual price does not need its recorded cost") end }, 100000)
+  eq(#result.lines, 0, "do not buy for a chain that only pays at today's price")
+end
 do -- materials we own count at what selling them would bring
   -- Ten of Item1 are owned, at this price each.
   local function using(inputs, prices, paid, gold)

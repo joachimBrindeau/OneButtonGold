@@ -209,13 +209,23 @@ local function try(c, n, stock, gold, env)
   if not spend then return nil, short end
   if resold then after.owned[resold] = nil end -- crafts may still use them
   if spend > math.max(0, gold) then return end -- what we own already costs nothing more
-  local income, cost, worth, paid = c.income * n, c.cost * n, spend, spend
-  for u, qty in pairs(after.used) do
-    worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
-  end
+  local income, cost = c.income * n, c.cost * n
   local points, enough = skill(c.o, n, after.gained, env)
   local accepted = points * (env.loss or 0) -- what these runs may lose for their skill
   local brings = income + accepted
+  if spend ~= 0 then
+    if brings <= c.safe * n * P.SLIPPAGE then return end
+    if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
+      local safe
+      cost, safe = take(c.units, n, unlimited(), {})
+      if accepted > 0 then safe = cost end
+      if brings <= safe * P.SLIPPAGE then return end
+    end
+  end
+  local worth, paid = spend, spend
+  for u, qty in pairs(after.used) do
+    worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
+  end
   local recordedCost, worst = 0, 0
   if c.o.kind == "craft" then
     -- take() adds the parts of each part before that part, so their recorded costs are ready here.
@@ -225,14 +235,7 @@ local function try(c, n, stock, gold, env)
     end
     recordedCost, worst = recorded(c.units, env, after.made, after.bought)
   end
-  if spend == 0 then cost = paid
-  elseif brings <= c.safe * n * P.SLIPPAGE then return
-  elseif #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
-    local safe
-    cost, safe = take(c.units, n, unlimited(), {})
-    if accepted > 0 then safe = cost end
-    if brings <= safe * P.SLIPPAGE then return end
-  end
+  if spend == 0 then cost = paid end
   -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
   local dearest = env.paid and env.paid(c.o.output) or 0
   cost = math.max(cost, paid, recordedCost * n, dearest * c.o.yield * n)
