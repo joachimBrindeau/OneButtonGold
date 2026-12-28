@@ -88,6 +88,23 @@ do -- a profile that only wants skill
   p = only(gives({ [1] = 1 }, 10), chain) eq(find(p, 3).runs, 10, "a product may sell the parts that give skill") eq(find(p, 1, true).runs, 10, "those")
 end
 
+do -- the hardest recipe comes first where only skill counts, even when an easier one earns much more
+  local function hard(each, room, change)
+    local w = { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(5, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(700), [5] = sale(3000) },
+      profile = { point = 60, skillTime = 0, plain = 0 } }
+    for k, v in pairs(change or {}) do w[k] = v end
+    return follow(w, world(gives(each, room), w), "hard first")
+  end
+  local tiers = { [3] = 0.25, [4] = 1, [5] = 0.75 }
+  p = hard(tiers, 10) eq(find(p, 4).runs, 10, "all points from the orange one") eq(#p.lines, 1, "none left for the others")
+  p = hard(tiers) eq(p.lines[1].output, 4, "orange") eq(p.lines[2].output, 5, "then yellow") eq(p.lines[3].output, 3, "then green, crafted in that order")
+  p = hard(tiers, 10, { profile = { point = 60, skillTime = 0 } }) eq(p.lines[1].output, 3, "where gold counts too, the value decides")
+  p = hard({ [3] = 1, [4] = 1 }, 10) eq(p.lines[1].output, 3, "equally hard: the one that brings more")
+  p = hard({ [6] = 1, [5] = 0.75 }, 10, { recipes = { recipe(4, { 6, 1 }), recipe(6, { 1, 1 }), recipe(5, { 1, 1 }) }, prices = { [1] = sale(500), [4] = sale(900), [5] = sale(9000) } })
+  eq(find(p, 4) ~= nil, true, "a hard part counts as much") eq(find(p, 5), nil, "it leaves no points for the easier one")
+  p = hard(tiers, 10, { prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(400), [5] = sale(3000) } }) eq(find(p, 4), nil, "never beyond the loss that is accepted")
+end
+
 -- parts give points too
 p = F.plan({ recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(50) }, points = gives({ [1] = 1 }, 25) })
 eq(find(p, 1, true) ~= nil, true, "made") eq(p.points.X, 25, "the points of a part")

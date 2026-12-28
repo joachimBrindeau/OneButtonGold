@@ -251,11 +251,14 @@ local function try(c, n, stock, gold, env)
   if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env)
   local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
+  local hard = points > 0 and (env.points(c.o)) or 0 -- the most skill one craft in it gives
   local useful = points > 0 and (enough or n) >= n -- all runs of the product, or of one of its parts, give skill
   for _, p in ipairs(parts) do
     local got, runs = skill(p.u.recipe, p.runs, after.gained, env)
     seconds, points = seconds + crafting(p.u.recipe, p.runs, env), points + got
-    if got > 0 then skilled = skilled + crafting(p.u.recipe, runs or p.runs, env) end
+    if got > 0 then
+      skilled, hard = skilled + crafting(p.u.recipe, runs or p.runs, env), math.max(hard, (env.points(p.u.recipe)))
+    end
     useful = useful or got > 0 and (runs or p.runs) >= p.runs
   end
   if skillOnly(env) and not useful then return end
@@ -272,7 +275,7 @@ local function try(c, n, stock, gold, env)
   local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
-    enough = enough, loss = accepted }
+    enough = enough, loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
 
 -- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
@@ -328,6 +331,13 @@ local function fitBest(o, env, stock, left, share, swap)
   end
 end
 
+-- Whether a fit comes before another: where only skill counts, the harder recipe, whose crafts give a point more often. Then what gains more.
+local function better(a, b)
+  if a.hard ~= b.hard then return a.hard > b.hard end
+  if a.value ~= b.value then return a.value > b.value end
+  return a.c.o.key < b.c.o.key
+end
+
 -- The line with this key in known, new at the end of the plan when there is none yet.
 local function lineOf(plan, known, key, ...)
   if not known[key] then
@@ -371,7 +381,7 @@ local function fill(opps, env, budget, swap)
         local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * way.share, swap)
         if fit then
           still[#still + 1] = o -- what does not fit now will not fit later
-          if not best or fit.value > best.value or fit.value == best.value and o.key < best.c.o.key then best = fit end
+          if not best or better(fit, best) then best = fit end
         end
       end
       open = still
