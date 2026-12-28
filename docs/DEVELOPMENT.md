@@ -22,6 +22,7 @@ luacheck .            # lint
 
 All three run before each commit and in CI.
 
+- `ONEBUTTONGOLD_RUNS=4000 lua5.1 tests/run.lua` plays more random rounds than the usual 150. Do so after changing how goods or gold are counted.
 - `/reload` in game loads your changes. Restart the game after adding or moving a file.
 - BugSack and BugGrabber show the errors.
 - A new game function must be added to `.luacheckrc`.

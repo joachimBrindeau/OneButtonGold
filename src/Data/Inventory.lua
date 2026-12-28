@@ -23,6 +23,8 @@ function ns.Postable(id)
 end
 -- What can be posted without waiting for mail. The game does not tell what is bound in the bank.
 function ns.AtHand(id) return ns.Postable(id) + ns.Bank(id) end
+-- Those of them that do not wait to be posted: soulbound ones can be left over while the others are for sale.
+function ns.Loose(id) return math.max(0, ns.AtHand(id) - ns.ToPost(id)) end
 -- What crafting may use: goods waiting to be posted are not materials.
 function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
@@ -204,7 +206,7 @@ local function advice(id, why, known)
   local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never["v" .. id] or nil
   if ns.Bags(id) + ns.Bank(id) == 0 then return "Collect it at a mailbox", ours and "collect" end
   local vendor = select(11, C_Item.GetItemInfo(id)) or 0
-  if ns.AtHand(id) == 0 then return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it" end
+  if ns.Loose(id) == 0 then return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it" end
   local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
   if not sale then return "Keep it, no price known now" end
   local net = ns.Planner.Net(sale.now)
