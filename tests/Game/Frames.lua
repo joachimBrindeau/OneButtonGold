@@ -25,7 +25,14 @@ function M:SetWidth(w) self.w = w end
 function M:SetPoint(point, x) self.point, self.x = point, x self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
-function M:SetSize(w, h) self.w, self.h = w, h end
+function M:SetSize(w, h)
+  local changed = w ~= self.w or h ~= self.h
+  self.w, self.h = w, h
+  if not changed then return end
+  if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
+  if self.list then self.list:SetSize(w - 28, h) end -- ScrollBox insets
+  for _, d in ipairs(self.rows or {}) do d.row:SetSize(w, d.row.h) end
+end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t if self.label then self.label.text = t end end
@@ -59,7 +66,11 @@ function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   self.rows = p
   if not OneButtonGoldLogFrame or OneButtonGoldLogFrame.list ~= self then G.rows = p end
   for _, d in ipairs(old) do G.releaseRow(self, d.row) end
-  for i, d in ipairs(p) do local r = old[i] and old[i].row or G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r r:Show() end
+  for i, d in ipairs(p) do
+    local r = old[i] and old[i].row or G.frame()
+    r:SetSize(self:GetWidth(), 22) -- layout comes before the initializer
+    G.fillRow(r, d) G.fillRow(r, d) d.row = r r:Show()
+  end
 end
 
 function G.releaseRow(list, row)
@@ -89,8 +100,9 @@ return function()
   OneButtonGold_Toggle, OneButtonGold_Next, SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = nil, nil, nil, nil
   BINDING_NAME_ONEBUTTONGOLD_TOGGLE, BINDING_NAME_ONEBUTTONGOLD_NEXT = nil, nil
   G.rows, G.menu, G.made = {}, {}, {}
-  CreateFrame = function(_, name)
+  CreateFrame = function(_, name, parent, template)
     local f = G.frame()
+    if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
     f.Inset, f.TopTileStreaks = G.frame(), G.frame()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     G.made[#G.made + 1] = f

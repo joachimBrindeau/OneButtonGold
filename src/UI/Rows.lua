@@ -6,7 +6,6 @@ local replacingRows -- after a refresh, keep the offer if its row still casts th
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
-local NOTE_WIDTH = math.floor(ns.UI.WIDTH / 3) -- leave room for the name and the log's leading column
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
 -- What a left click on an item does, nil for nothing.
@@ -74,9 +73,14 @@ local function enterRow(row)
   hover:Show()
 end
 
+local function sizeNote(row, width)
+  row.note:SetWidth(math.max(1, math.min(math.floor(width / 2), math.ceil(row.note:GetUnboundedStringWidth()))))
+end
+
 local function build(row)
   row.note = ns.UI.Text(row, "GameFontHighlight", "RIGHT", -6, 0)
   row.note:SetWordWrap(false)
+  row:SetScript("OnSizeChanged", sizeNote)
   row.lead = ns.UI.Text(row, "GameFontDisable", "LEFT", 20, 0) -- a column of its own, so that the names line up
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
@@ -149,7 +153,7 @@ local function fill(row, d)
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
   row.note:SetText(d.note or "")
-  row.note:SetWidth(math.max(1, math.min(NOTE_WIDTH, row.note:GetUnboundedStringWidth())))
+  sizeNote(row, row:GetWidth()) -- the ScrollBox lays out the row before filling it
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
   row:SetEnabled(not d.done) -- completed rows can still show clipped text on hover

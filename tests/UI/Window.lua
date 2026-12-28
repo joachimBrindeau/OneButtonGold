@@ -215,12 +215,22 @@ do
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
   GameTooltip.lines = {} G.rows[1].row.scripts.OnEnter(G.rows[1].row)
   eq(#GameTooltip.lines, 0, "an uncut reason needs no tooltip")
-  local longName, longNote = ("Why the plan is empty. "):rep(30), ("Long note. "):rep(30)
+  local longName, longNote = ("Why the plan is empty. "):rep(30), "Soulbound, use it or sell it to a vendor"
+  local window = OneButtonGoldFrame
+  local width, height = window:GetSize()
+  window:SetSize(440, height)
   ns.char.plan.why[1] = { longName, longNote } ns.UI.Refresh()
-  local row = G.rows[1].row
-  eq(row.note:GetWidth(), math.floor(ns.UI.WIDTH / 3), "an oversized note is capped at minimum width")
+  local drawn, row = G.rows, G.rows[1].row
+  eq(row.note:IsTruncated(), true, "the long note is clipped at minimum width")
+  eq(row:GetWidth() - row.note:GetWidth() - 16 >= 180, true, "a long name still has room at minimum width")
   row.scripts.OnEnter(row)
   G.has(table.concat(GameTooltip.lines, "\n"), longName) G.has(table.concat(GameTooltip.lines, "\n"), longNote)
+  window:SetSize(700, height)
+  eq(G.rows, drawn, "resizing does not replace the list")
+  eq(row.note:IsTruncated(), false, "the same note fits in a wide window")
+  window:SetSize(440, height)
+  eq(row.note:IsTruncated(), true, "the note gives room back to the name when narrowed")
+  window:SetSize(width, height)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
   -- Goods on hold are red, and only among what is to be posted.
