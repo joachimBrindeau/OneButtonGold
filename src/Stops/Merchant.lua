@@ -31,13 +31,17 @@ end
 local offers = {} -- gold prices of the in-stock items in this window only
 local function scan()
   local who, offered, available = UnitName("npc"), {}, {}
+  local changed = false
   local loaded = eachItem(function(_, id, unit, stock)
+    local seen = ns.db.vendor[id]
+    if stock == 0 and seen and seen.stock ~= 0 then changed = true end
     offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who }
     if stock ~= 0 then available[id] = unit end
   end)
-  -- What he sold before and no longer lists is gone too. An empty list, or one the player filters, tells nothing.
-  for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.vendor or {}) do if v.who == who and not offered[id] then v.stock = 0 end end
-  local changed = false
+  -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
+  for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.vendor or {}) do
+    if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end
+  end
   for id, unit in pairs(offers) do if available[id] ~= unit then changed = true break end end
   for id, unit in pairs(available) do if offers[id] ~= unit then changed = true break end end
   offers = available
@@ -46,6 +50,17 @@ end
 
 function M.LessonPrice(id)
   if ns.at.merchant and not ns.char.refused[id] then return offers[id] end
+end
+
+-- Away from the counter, only an offer we saw ourselves is worth an errand.
+function M.LessonVendor(id, seller)
+  local seen = ns.db.vendor[id]
+  local who = seen and seen.who
+  if who and (not seller or who == seller) and not (ns.at.merchant and who == UnitName("npc")) then
+    local cost = ns.Sources.VendorPrice(id)
+    local near = cost and ns.Nearest(who)
+    if near then return near, cost end
+  end
 end
 
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.

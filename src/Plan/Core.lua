@@ -211,9 +211,9 @@ local function make(job)
     ns.Sliced(function()
       local lessons = loaded(check, ns.Sources.Learnable)
       if ns.char.plan ~= current or latest ~= check then return end
-      for _, o in ipairs(lessons) do -- only a trainer takes a trip of its own
+      for _, o in ipairs(lessons) do -- the Auction House is already on the way
         local l = o.learn
-        if l.from == "trainer" then l.seconds = trip(l.who).seconds end
+        if l.who then l.seconds = trip(l.who).seconds end
       end
       local learn = P.Learn(opps, lessons, terms, budget)
       if ns.char.plan == current and latest == check then ns.char.learn = learn end
