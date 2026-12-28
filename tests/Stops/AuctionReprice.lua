@@ -139,6 +139,44 @@ do -- the game answers our own cancel with 0 instead of the auction
   C_AuctionHouse.CancelAuction(72) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.clock = G.clock + 1 C_AuctionHouse.CancelAuction(70)
   G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 40, "the one that waits, not the one refused before")
 end
+do -- only an answer to a cancel ends its wait, and each answer is for one cancel
+  local db
+  local function two()
+    undercut({ { 1000, 50 } }, function()
+      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, { 3, 1, total = 100, auction = 71 } }
+      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+    end)
+    db = OneButtonGoldCharDB
+  end
+  two() C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) has(text(), "Cancelling 40 Item5") -- DoubleBid
+  G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], 40, "an unrelated error does not refuse the cancel")
+  two() C_AuctionHouse.CancelAuction(70) G.clock = G.clock + 1 C_AuctionHouse.CancelAuction(72)
+  local asked = G.asked
+  G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) has(text(), "Cancelling 60 Item5") -- ItemNotFound
+  G.second() eq(G.asked, asked + 1, "a refused auction may have sold: counted again")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], 60, "one refusal is for one cancel")
+  two() C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.fire("AUCTION_CANCELED", 0)
+  eq(db.returning[5], 40, "answered after all: that error was about something else")
+  G.fire("AUCTION_CANCELED", 70) eq(db.returning[5], 40, "counted once")
+  two() C_AuctionHouse.CancelAuction(70) G.clock = G.clock + G.ns.ANSWER C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 0)
+  eq(db.returning[5], nil, "the answer was for the player's own goods") eq(db.returning[3], nil, "which are not counted")
+  eq(db.listed[5], 100, "ours are still on sale")
+end
+do -- a new scan during the visit finds what was undercut since
+  kept("only a few are cheaper yet", { { 800, 4 }, { 1000, 500 } })
+  G.scanner(false) G.market[5], G.scan["5"] = { { 800, 50 } }, 800
+  G.clock = G.clock + 60 G.ns.Core.Scan() G.finish() text() G.results(5)
+  has(text(), "Cancel 100 Item5 to repost at 800c")
+end
+do -- the prices of all auctions that may be undercut are asked together
+  undercut({ { 800, 50 } }, function()
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
+    G.market[3], G.scan["3"] = { { 80, 5 } }, 80
+  end)
+  local asked = {}
+  for _, id in ipairs(G.searches) do asked[id] = (asked[id] or 0) + 1 end
+  eq(asked[5], 1, "the first") eq(asked[3], 1, "and the next one, ahead")
+end
 undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
 eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()

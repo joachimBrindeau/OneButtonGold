@@ -93,7 +93,7 @@ local function openMarket()
         return
       end
     end
-    G.fire("AUCTION_HOUSE_SHOW_ERROR") -- sold meanwhile: refused
+    G.fire("AUCTION_HOUSE_SHOW_ERROR", Enum.AuctionHouseError.ItemNotFound) -- sold meanwhile: refused
   end
 end
 local function answerCancels()

@@ -2,8 +2,10 @@
 local _, ns = ...
 local A = ns.Auction
 
-local checked = {} -- auctions we looked at during this visit
-local cancelling = {} -- auctions being cancelled, until the game answers: auctionID -> { id, qty, sent, gone }
+local checked = {} -- when we looked at each auction during this visit
+-- Auctions being cancelled, until the game answers: auctionID -> { id, qty, ours, sent, gone }. ours: goods we posted.
+-- sent: nil once refused, or when the Auction House closed long after.
+local cancelling = {}
 local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
 -- A cancel the game still has to answer, if any.
 function A.Cancelling()
@@ -16,7 +18,7 @@ local function cancelled(auctionID)
   if not c then return end
   cancelling[auctionID] = nil
   A.RemoveOwned(auctionID)
-  ns.Count("returning", c.id, c.qty)
+  if c.ours then ns.Count("returning", c.id, c.qty) end -- others are the player's own
   if not c.gone then ns.Count("listed", c.id, -c.qty) end -- now, or they count twice until our auctions are read again
 end
 
@@ -52,14 +54,15 @@ ns.On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(kind, _, auctionID)
   if kind == Enum.AuctionHouseNotification.AuctionExpired then expired(auctionID) end
 end)
 
--- Every cancel: ours, and those made by hand in Blizzard's list. Only of goods we posted, others are the player's own.
+-- Every cancel: ours, and those made by hand in Blizzard's list. Of the player's own goods too, or their answer would
+-- count for one of ours.
 hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
   if A.removed[auctionID] then return end
-  checked[auctionID] = true
+  checked[auctionID] = time()
   for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
     local id = a.itemKey.itemID
-    if a.auctionID == auctionID and ns.char.posted[ns.Name(id)] then
-      cancelling[auctionID] = { id = id, qty = a.quantity, sent = time() }
+    if a.auctionID == auctionID then
+      cancelling[auctionID] = { id = id, qty = a.quantity, ours = ns.char.posted[ns.Name(id)] ~= nil, sent = time() }
       C_Timer.After(ns.ANSWER, ns.Refresh) -- move on even when the game never answers
     end
   end
@@ -89,12 +92,25 @@ function A.CancelStep()
   return c and ns.Step("post", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
 end
 
+-- What an auction must bring back when it is worth a lookup: the last scan saw a lower price, and we did not look since.
+local function suspect(a)
+  local at, id = checked[a.auctionID], a.itemKey.itemID
+  if at and at >= (ns.char.scanned or 0) or not a.buyoutAmount or a.bidder then return end
+  local seen = ns.Sources.Price(id)
+  return seen and seen.now < a.buyoutAmount and costOf(id) or nil
+end
+
+-- The goods whose auctions we look at next, for A.Ahead.
+function A.RepricesSoon()
+  local ids = {}
+  for _, a in ipairs(A.owned or {}) do if suspect(a) then ids[#ids + 1] = a.itemKey.itemID end end
+  return ids
+end
+
 function A.RepriceStep()
   for _, a in ipairs(A.owned or {}) do
-    local id = a.itemKey.itemID
-    local cost = not checked[a.auctionID] and a.buyoutAmount and not a.bidder and costOf(id)
-    local seen = cost and ns.Sources.Price(id)
-    if seen and seen.now < a.buyoutAmount then -- the last scan tells which are worth a lookup
+    local id, cost = a.itemKey.itemID, suspect(a)
+    if cost then
       local ready = A.Lookup("post", id)
       if not A.Settled(ready) then return A.CheckingStep("post", id, "Did someone undercut your auction?") end
       local unit = ready and betterPrice(a, cost, A.live.tiers)
@@ -104,22 +120,23 @@ function A.RepriceStep()
         end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
           ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
       end
-      checked[a.auctionID] = true
+      checked[a.auctionID] = time()
     end
   end
 end
 
--- The game answers our own cancel with 0 instead of the auction: that is the oldest one that waits, else one given up before.
-local function oldest()
+-- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
+-- that waits. all: else one that got no answer in time, else one refused, as that error was about something else.
+local function oldest(all)
   local first, best
   for auctionID, c in pairs(cancelling) do
-    local rank = waiting(c) and c.sent or math.huge
-    if not first or rank < best then first, best = auctionID, rank end
+    local rank = waiting(c) and c.sent or all and (c.sent and c.sent + time() or math.huge)
+    if rank and (not first or rank < best) then first, best = auctionID, rank end
   end
   return first
 end
 ns.On("AUCTION_CANCELED", function(auctionID)
-  if auctionID == 0 then auctionID = oldest() end
+  if auctionID == 0 then auctionID = oldest(true) end
   if auctionID then cancelled(auctionID) end
   ns.Refresh()
 end)
@@ -132,6 +149,12 @@ function A.CollectedCancel(id, qty)
   end
   if match then cancelling[match] = nil end
 end
-ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
-  for _, c in pairs(cancelling) do c.sent = nil end -- no auction ID: stop waiting without discarding a real cancel
+-- The errors that refuse a cancel, as TradeSkillMaster found. Others are about a purchase, a post or a favorite.
+ns.On("AUCTION_HOUSE_SHOW_ERROR", function(why)
+  local E = Enum.AuctionHouseError
+  local auctionID = (why == E.ItemNotFound or why == E.NotEnoughMoney or why == E.DatabaseError) and oldest()
+  if not auctionID then return end
+  cancelling[auctionID].sent = nil -- not forgotten: the error may still be about something else
+  A.Recount() -- it may have sold
+  ns.Refresh()
 end)

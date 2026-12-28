@@ -8,6 +8,7 @@ end
 
 return function()
   Enum.AuctionHouseNotification = { AuctionExpired = 5 }
+  Enum.AuctionHouseError = { NotEnoughMoney = 0, ItemNotFound = 4, DatabaseError = 10 }
   G.postWarning = nil
   local pending, accepted = {}, nil
   StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end

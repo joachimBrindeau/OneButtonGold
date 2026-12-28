@@ -25,7 +25,10 @@ function A.Step()
   step = step or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
   if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
     A.Ahead("post", A.PostsSoon())
-    if not (ns.Core.arrived or scanning) then A.Ahead("ah", A.ChecksSoon()) end -- a new visit may still change the plan
+    if not (ns.Core.arrived or scanning) then -- a new visit may still change the plan
+      A.Ahead("post", A.RepricesSoon())
+      A.Ahead("ah", A.ChecksSoon())
+    end
   end
   return A.WhenReady(step)
 end
