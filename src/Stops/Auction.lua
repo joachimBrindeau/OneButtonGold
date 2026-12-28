@@ -2,17 +2,21 @@
 local _, ns = ...
 local A = ns.Auction
 
+-- What comes before all else here: a purchase that has begun, then goods to post.
+function A.First() return A.PurchaseStep() or A.WhenReady(A.PostStep()) end
+
 function A.Step()
   local pending = A.PurchaseStep()
   if pending then return pending end
-  if ns.Core.Scanning() then
+  local step, scanning = A.PostStep(), ns.Core.Scanning()
+  if scanning and not step then
     A.checkingSince = nil -- the wait for a price starts again after it
     return ns.Core.ScanStep()
   end
-  local step = A.PostStep() or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
+  step = step or A.CancelStep() or ns.Core.ArrivalStep() or A.RepriceStep() or A.BuyStep()
   if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
     A.Ahead("post", A.PostsSoon())
-    if not ns.Core.arrived then A.Ahead("ah", A.ChecksSoon()) end -- a new visit may still change the plan
+    if not (ns.Core.arrived or scanning) then A.Ahead("ah", A.ChecksSoon()) end -- a new visit may still change the plan
   end
   return A.WhenReady(step)
 end

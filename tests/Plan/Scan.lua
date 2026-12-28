@@ -202,3 +202,15 @@ do -- the scan of another addon asks for page after page: ours waits until it is
   C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.SendBrowseQuery({}) G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") C.Scan()
   eq(G.scans, 1, "leaving ends it")
 end
+
+do -- at the Auction House, goods in the bags are posted before anything else
+  local function goods() C = S.bought() G.scanner(false) G.market[5], G.scan["5"] = { { 1000, 50 } }, 1000 S.arrive(5) end
+  goods() has(text(), "Post 100 Item5") local asked = G.scans C.Scan() S.lookUp(5)
+  has(text(), "Post 100 Item5", "also when a scan was asked for") for _ = 1, 30 do G.clock = G.clock + 1 G.second() end
+  eq(G.scans, asked, "which waits") S.lookUp(5) C.Run() G.add(5, -100) eq(#G.posted, 1, "posted") G.clock = G.clock + 1 G.second()
+  eq(G.scans, asked + 1, "then it reads the prices") has(text(), "Reading prices") G.finish() eq(OneButtonGoldCharDB.scan.ended, "done", "all of them")
+  goods() C_AuctionHouse.SendBrowseQuery({}) C.Scan() S.lookUp(5) has(text(), "Post 100 Item5", "also while another addon searches")
+  goods() G.ns.Sources.UnreadProfession = function() return "Alchemy" end has(text(), "Post 100 Item5", "also before a profession is opened")
+  G.bag[5] = 0 has(text(), "Open Alchemy", "which comes next")
+  goods() G.ns.at.mail, G.inbox = true, { { "Auction House", "Auction successful: Item5", 100 } } has(text(), "Post 100 Item5", "whatever other window did not tell that it closed")
+end

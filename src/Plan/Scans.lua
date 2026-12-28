@@ -47,7 +47,7 @@ end
 -- Asks what is next, when the game is ready for it. Names and icons are not needed, so we never wait for them.
 function C.ScanOn()
   if not C.Scanning() then return end
-  if waiting() then scan.since, scan.began = time(), time() return end
+  if waiting() or ns.Auction.PostStep() then scan.since, scan.began = time(), time() return end -- goods in the bags are posted first
   if scan.sent and time() - scan.sent < ns.ANSWER then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
     if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end

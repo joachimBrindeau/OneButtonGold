@@ -94,16 +94,20 @@ end
 
 function C.NextStep()
   local at = ns.at
-  -- Nothing else before all recipes are known.
-  local unread = ns.Sources.UnreadProfession()
-  if unread then return openProfession(unread) end
   if C.Planning() then return ns.Step("plan", "Making your plan...") end
+  -- Only posting comes before all recipes are known.
+  local unread = ns.Sources.UnreadProfession()
+  if unread then
+    local first = at.ah and ns.Auction.First()
+    if first then first.here = true end
+    return first or openProfession(unread)
+  end
   ns.Mail.Forget()
   ns.Merchant.DropBlocked()
   P.Parts(ns.Lines(), ns.Incoming)
-  local here = (at.mail and ns.Mail.Step())
+  local here = (at.ah and ns.Auction.Step()) -- first, in case the game did not tell that another window closed
+    or (at.mail and ns.Mail.Step())
     or (at.merchant and ns.Merchant.Step())
-    or (at.ah and ns.Auction.Step())
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
