@@ -87,8 +87,7 @@ local function possible(l)
     if t and (t.skill > (ns.Sources.ProfessionRanks()[l.prof] or 0) or t.level > UnitLevel("player")) then return false end
     return (t and t.cost or l.cost) <= limit(l) and limit(l) > 0
   end
-  if l.from == "vendor" and ns.Sources.VendorBlocked(l.item) then return false end
-  return (l.from == "vendor" and ns.Sources.VendorPrice(l.item) or l.cost) <= limit(l)
+  return l.cost <= limit(l)
 end
 
 -- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
@@ -103,10 +102,10 @@ function L.Away(first)
       if not (first or ns.at.ah) and possible(l) then
         return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
       end
-    elseif l.from ~= "bags" then
+    elseif l.from == "trainer" then
       local near = ns.NearestVendor(l.who or l.item)
       if near and possible(l) then -- without a known place it would only be in the way
-        return ns.Core.Go("learn", (l.from == "trainer" and "Learn %s from %s" or "Buy the recipe for %s from %s"):format(name, near.name), near,
+        return ns.Core.Go("learn", ("Learn %s from %s"):format(name, near.name), near,
           l.ask and "Only the trainer tells his price. It is worth up to " .. ns.Rounded(l.worth) or "It should repay its cost and the trip")
       end
     end

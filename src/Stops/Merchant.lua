@@ -28,12 +28,24 @@ local function eachItem(fn)
   return loaded
 end
 
+local offers = {} -- gold prices of the in-stock items in this window only
 local function scan()
-  local who, offered = UnitName("npc"), {}
-  local loaded = eachItem(function(_, id, unit, stock) offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who } end)
+  local who, offered, available = UnitName("npc"), {}, {}
+  local loaded = eachItem(function(_, id, unit, stock)
+    offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who }
+    if stock ~= 0 then available[id] = unit end
+  end)
   -- What he sold before and no longer lists is gone too. An empty list, or one the player filters, tells nothing.
   for id, v in pairs(loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and ns.db.vendor or {}) do if v.who == who and not offered[id] then v.stock = 0 end end
-  return loaded
+  local changed = false
+  for id, unit in pairs(offers) do if available[id] ~= unit then changed = true break end end
+  for id, unit in pairs(available) do if offers[id] ~= unit then changed = true break end end
+  offers = available
+  return loaded, changed
+end
+
+function M.LessonPrice(id)
+  if ns.at.merchant and not ns.char.refused[id] then return offers[id] end
 end
 
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
@@ -210,14 +222,17 @@ end
 
 ns.On("MERCHANT_SHOW", function()
   SetMerchantFilter(LE_LOOT_FILTER_ALL) -- Blizzard's filter would hide goods from us too
-  local loaded = scan()
+  local loaded, changed = scan()
   arrived = ns.char.plan
   ns.Opened("merchant", MerchantFrame)
   buyOnArrival(loaded)
+  if changed then ns.Core.RefreshLessons() end
 end)
 ns.On("MERCHANT_UPDATE", function()
   if not ns.at.merchant then return end
-  buyOnArrival(scan())
+  local loaded, changed = scan()
+  buyOnArrival(loaded)
+  if changed then ns.Core.RefreshLessons() end
   ns.Refresh()
 end)
 local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
@@ -239,4 +254,9 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
-ns.On("MERCHANT_CLOSED", function() going, arrived = nil, nil ns.Closed("merchant") end)
+ns.On("MERCHANT_CLOSED", function()
+  local changed = next(offers)
+  going, arrived, offers = nil, nil, {}
+  ns.Closed("merchant")
+  if changed then ns.Core.RefreshLessons() end
+end)

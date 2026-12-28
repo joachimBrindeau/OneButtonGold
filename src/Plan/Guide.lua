@@ -60,6 +60,6 @@ function C.Go(phase, text, near, about)
 end
 
 function C.PinLesson(learn)
-  local near = (learn.from == "vendor" or learn.from == "trainer") and ns.NearestVendor(learn.who or learn.item)
+  local near = learn.from == "trainer" and ns.NearestVendor(learn.who)
   if canMark(near) then markByClick(near) end -- chosen by the player, so it stays
 end

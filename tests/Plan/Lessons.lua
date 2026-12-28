@@ -7,6 +7,7 @@ local C
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. QuestieDB knows that Item50 teaches it.
 do
   local items, side
+  local function offer(price, stock) G.goods[2] = { id = 50, price = price or 100, stock = stock or -1 } end
   local function advise(change)
     C = G.start() G.scan["8"] = 1000 G.professions = { "Tailoring" } G.requires = "Requires Tailoring (300)"
     items, side = { [50] = { "Pattern: Robe", 9 } }, "H"
@@ -21,24 +22,26 @@ do
       Item = { GetAllIds = function() return ids end, Get = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.list = { 77, 90 }
+    offer()
     if change then change() end
     G.learn("Tailoring") plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
     local learn = phase("learn") or phase("level")
     return learn and learn[1].learn
   end
-  local l = advise() eq(l.from, "vendor", "sold by a vendor") eq(l.cost, 100, "four times what vendors pay") eq(l.about, true, "an estimate")
+  local l = advise() eq(l.from, "vendor", "sold by a vendor") eq(l.cost, 100, "the live merchant price")
   eq(l.gain > l.cost, true, "repays its cost") eq(l.skill, nil, "we have the skill") eq(phase("learn")[1].id, 50, "shows the recipe item") eq(C.Lines()[1].output ~= 8, true, "not planned before it is learned")
-  C.PinLesson(l) eq(G.pin.x, 0.3, "marks the vendor")
+  C.PinLesson(l) eq(G.pin, nil, "vendor lessons never mark a trip")
   items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() G.frameEnds() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
   G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(OneButtonGoldCharDB.lessons[90], nil, "forgotten") eq(OneButtonGoldCharDB.recipes[90].output, 8, "and known")
-  l = advise(function() OneButtonGoldDB.vendor[50] = { price = 70 } end) eq(l.cost, 70, "the price we saw") eq(l.about, false, "is exact")
-  local function soldOut() OneButtonGoldDB.vendor[50] = { price = 70, stock = 0 } end eq(advise(soldOut), nil, "not when the vendor sold out")
+  l = advise(function() offer(70) end) eq(l.cost, 70, "the price we see")
+  local function soldOut() offer(70, 0) end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
-  l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
-  l = advise(function() G.sells = 0 G.scan["50"] = 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
-  eq(advise(function() side = "A" end), nil, "not for sale")
-  l = advise(function() items[100] = { "Pattern: Robe", 9 } side = "A" G.scan["50"], G.scan["100"] = 300, 200 end) eq(l.cost, 200, "the cheaper of two items that teach it")
-  eq(advise(function() side = "A" G.scan["50"] = 1e8 end), nil, "does not repay its cost")
+  l = advise(function() offer(400) G.scan["50"] = 300 end) eq(l.from, "ah", "the Auction House is cheaper") eq(l.cost, 300, "its price there")
+  l = advise(function() G.goods[2], G.sells, G.scan["50"] = nil, 0, 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
+  eq(advise(function() G.goods[2] = nil end), nil, "a database listing alone is not a lesson")
+  eq(advise(function() G.goods[2] = nil OneButtonGoldDB.vendor[50] = { price = 70, who = "Ann" } end), nil, "old inventory is not a live offer")
+  l = advise(function() items[100] = { "Pattern: Robe", 9 } G.goods[2] = nil G.scan["50"], G.scan["100"] = 300, 200 end) eq(l.cost, 200, "the cheaper of two items that teach it")
+  eq(advise(function() G.goods[2] = nil G.scan["50"] = 1e8 end), nil, "does not repay its cost")
   l = advise(function() G.requires = "Requires Tailoring (301)" end) eq(l.skill, 301, "worth more skill") eq(l.prof, "Tailoring", "of this profession") eq(phase("learn"), nil, "not to learn yet")
   eq(advise(function() G.requires = "Requires Cooking (1)" end), nil, "not our profession")
   eq(advise(function() items[50][2] = 0 end), nil, "not a recipe item")
@@ -57,7 +60,7 @@ do
   G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the trainer")
   eq(train({ cost = 400, skill = 200 }).from, "vendor", "the vendor is cheaper")
   l = train({ cost = 400, skill = 200 }, function() G.requires = "Requires Tailoring (301)" end) eq(l.from, "trainer", "dearer, but we can learn it now")
-  l = train({ cost = 1, skill = 310 }, function() OneButtonGoldDB.vendor[50] = { price = 1e8 } end) eq(l.skill, 310, "what we can learn now is too dear, but not later")
+  l = train({ cost = 1, skill = 310 }, function() offer(1e8) end) eq(l.skill, 310, "what we can learn now is too dear, but not later")
   local function alone() GetLibQuestieDB = nil end
   eq(train({ cost = 40, skill = 200 }, alone).from, "trainer", "without QuestieDB too")
   l = train({ cost = 40, skill = 310 }, alone) eq(l.skill, 310, "needs more skill") eq(phase("learn"), nil, "not to learn yet")
@@ -89,7 +92,7 @@ do
   eq(known(function() ATTC = {} end), nil, "it has changed")
   local refs known(function(_, _, fields) refs = fields.symselectorRef[7] refs[1] = nil end) eq(G.ns.TaughtBy(90), nil, "AllTheThings still fills its lists")
   refs[1] = { npcID = 1 } eq(#G.ns.TaughtBy(90).who, 1, "a trainer that comes later counts too")
-  eq(known(function() items[50][2] = 9 end).from, "vendor", "a known price comes first") eq(known(function() items[50][2] = 9 OneButtonGoldDB.vendor[50] = { price = 1e8 } end).ask, true, "unless it is too dear")
+  eq(known(function() items[50][2] = 9 end).from, "vendor", "a known price comes first") eq(known(function() items[50][2] = 9 offer(1e8) end).ask, true, "unless it is too dear")
   local function visited(service) return known(function()
     service.name, G.services = "Robe", { service } G.learn("Tailoring") G.fire("TRAINER_SHOW") G.frameEnds()
   end) end
@@ -115,8 +118,12 @@ do
   eq(text():find("Robe"), nil, "he does not teach it after all") UnitName = function() return "Trader Bob" end ATTC = nil
   -- A vendor: buy it, then use it.
   local function vendor(price)
-    advise() G.fire("MERCHANT_CLOSED") G.has(text(), "Buy the recipe for Robe from Ann")
-    G.goods = { { id = 2, price = 50, stock = -1 }, { id = 50, price = price, stock = -1 } } G.fire("MERCHANT_SHOW")
+    advise(function() G.goods[2], G.bag[2] = nil, 100 end) G.fire("MERCHANT_CLOSED")
+    eq(text():find("Robe"), nil, "no trip for a database listing")
+    local current = OneButtonGoldCharDB.plan
+    G.fire("MERCHANT_SHOW") eq(text():find("Robe"), nil, "no offer before the inventory update")
+    offer(price) G.fire("MERCHANT_UPDATE")
+    eq(OneButtonGoldCharDB.plan, current, "a live recipe offer does not restart the plan")
   end
   vendor(100) local gold = G.gold eq(text(), "Buy Item50, 100c", "his recipe") C.Run() eq(G.gold, gold - 100, "one click") eq(G.bag[50], 1, "bought once")
   eq(G.ns.LeftOver()[1], nil, "not left over") G.has(text(), "Close this window") eq(C.NextStep().item, nil, "a vendor would buy it") eq(OneButtonGoldCharDB.plan.counted, nil, "the plan is not begun by it")
@@ -124,12 +131,12 @@ do
   C.MakePlan() for _ = 1, 3 do G.frameEnds() end eq(C.NextStep().item, 50, "a new plan still wants it")
   G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) eq(replanned(), true, "planned with it")
   vendor(1e8) eq(text():find("Robe") or text():find("Item50"), nil, "too dear") G.fire("MERCHANT_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
-  advise() G.fire("MERCHANT_CLOSED") G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
+  advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
   local lesson = phase("learn")[1].learn G.ns.Lesson.Skip(lesson) eq(phase("learn"), nil, "skipped this time")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
   -- The Auction House sells the item one by one.
   local function auction(price)
-    advise(function() side = "A" G.scan["50"], G.items[50] = 300, true end) G.fire("MERCHANT_CLOSED")
+    advise(function() G.goods[2] = nil G.scan["50"], G.items[50] = 300, true end) G.fire("MERCHANT_CLOSED")
     G.market[50] = { { price, 1 } } G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
     text() G.results(50)
   end
@@ -167,7 +174,7 @@ do
   G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150, "), nil, "a later rank is not ours yet") G.fire("TRAINER_CLOSED") G.has(text(), "up to 150 from Ann")
   ranked("leveler", 1e8) G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150"), nil, "not at any price") G.fire("TRAINER_CLOSED") eq(text():find("up to 150"), nil, "nor back to him")
   l = ranked("leveler", 40, function(fields)
-    fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, itemID = 50, parent = {} } } OneButtonGoldDB.vendor[50] = { price = 70 }
+    fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, itemID = 50, parent = {} } } G.scan["50"] = 70
   end) eq(l and l.item, 50, "or from a book") eq(l.cost, 70, "at its price")
   ATTC = nil
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")

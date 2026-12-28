@@ -20,14 +20,9 @@ local function lesson(item)
     local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
     return sale and ns.Planner.Net(sale.now) or 0, "bags"
   end
-  if #ns.Vendors(item) > 0 and not ns.Sources.VendorBlocked(item) then
-    -- Vendors ask four times what they pay, until we have seen the real price.
-    local seen = ns.Sources.VendorPrice(item)
-    local cost = seen or select(11, C_Item.GetItemInfo(item))
-    if not cost then ns.Sources.RequestItem(item) return end
-    if cost > 0 then return seen or cost * 4, "vendor", not seen end
-  end
+  local cost = ns.Merchant.LessonPrice(item)
   local ah = ns.Sources.Price(item)
+  if cost and (not ah or cost <= ah.now) then return cost, "vendor" end
   return ah and ah.now, "ah"
 end
 
@@ -38,16 +33,16 @@ local function before(a, b)
   return a.cost < b.cost
 end
 
--- Every way we know to learn a recipe, best first: { item, cost, from, about, skill, who, ask }. A new source only adds its own here.
--- about: the cost is an estimate. ask: it is not known, only the trainer tells. skill: what the profession must reach first,
+-- Every way we know to learn a recipe, best first: { item, cost, from, skill, who, ask }. A new source only adds its own here.
+-- ask: the cost is not known, only the trainer tells. skill: what the profession must reach first,
 -- nil when it already has. who: a trainer by name, or a list of NPC IDs. told: what a trainer said, false when he refused.
 local function ways(id, r, ranks, told)
   local out = {}
   for _, item in ipairs(r.items or {}) do
-    local cost, from, about = lesson(item)
+    local cost, from = lesson(item)
     local skill, enough
     if cost then skill, enough = skillFor(item, ranks) end
-    if skill then out[#out + 1] = { item = item, cost = cost, from = from, about = about, skill = not enough and skill or nil } end
+    if skill then out[#out + 1] = { item = item, cost = cost, from = from, skill = not enough and skill or nil } end
   end
   local rank, t = ranks[r.prof], told
   if t == nil then t = ns.TaughtBy(id) end -- what he said himself counts more
@@ -100,8 +95,8 @@ local function addRanks(out, ranks, caps)
       if t == nil then t = ns.TaughtBy(id) end
       if t then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
       for item, book in pairs(ns.RankBooks(id)) do
-        local cost, from, about = lesson(item)
-        if cost then add({ item = item, cost = cost, from = from, about = about }, book) end
+        local cost, from = lesson(item)
+        if cost then add({ item = item, cost = cost, from = from }, book) end
       end
     end
   end
