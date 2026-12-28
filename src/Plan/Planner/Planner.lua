@@ -99,7 +99,7 @@ local function candidate(o, env, changed)
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
   local daily, way = rate and env.daily(o.output), profile(env)
-  local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.most(o.output), env.listed, daily and daily * way.demand)
+  local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.listed, daily and daily * way.demand)
     - env.have(o.output)
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
@@ -145,6 +145,7 @@ local function take(units, n, stock, parts)
         if need > supply then return end
         stock.supply[u.id] = supply - need
         stock.bought[u.id] = u.source
+        stock.carried[u.id] = (stock.carried[u.id] or 0) + need
         cost, safe = cost + need * u.unit, safe + need * u.safe
       end
     end
@@ -179,7 +180,7 @@ local nothing = { __index = function() return 0 end }
 local endless = { __index = function() return math.huge end }
 -- Owns nothing, can get everything: what goods cost when all of it must be paid.
 local function unlimited()
-  return { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), bought = {},
+  return { owned = setmetatable({}, nothing), supply = setmetatable({}, endless), casts = setmetatable({}, endless), bought = {}, carried = {},
     from = setmetatable({}, { __newindex = nothing.__index }) }
 end
 
@@ -196,13 +197,28 @@ local function recorded(units, env, made, bought)
   return cost, worst
 end
 
+-- How often the bags are filled: once for all that is bought, or for all that is made, as crafting turns one into the other.
+-- The first load is part of every plan.
+local function loads(full) return math.max(1, full.carried or 0, full.goods or 0) end
+-- The loads that this stock adds to those of the one it lies over.
+local function moreLoads(after, stock, env)
+  if not env.fills then return 0 end
+  for _, what in ipairs({ "carried", "goods" }) do
+    local full = stock.full[what] or 0
+    for id, n in pairs(after[what]) do full = full + env.fills(id, n, env.slots) - env.fills(id, stock[what][id] or 0, env.slots) end
+    after.full[what] = full
+  end
+  return loads(after.full) - loads(stock.full)
+end
+
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
-    todo = over(stock.todo), made = over(stock.made), gained = over(stock.gained), bought = {}, used = {} }, {}
+    todo = over(stock.todo), made = over(stock.made), gained = over(stock.gained), carried = over(stock.carried), goods = over(stock.goods),
+    full = over(stock.full), bought = {}, used = {} }, {}
   local resold = c.o.kind == "vendor" and c.o.output -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
@@ -269,6 +285,9 @@ local function try(c, n, stock, gold, env)
   env.errand(after.todo, "post", c.o.output)
   local trips = 0
   for what, s in pairs(after.todo) do if not stock.todo[what] then trips = trips + s end end -- only what this product adds
+  after.goods[c.o.output] = (after.goods[c.o.output] or 0) + n * c.o.yield
+  local more = moreLoads(after, stock, env)
+  trips = trips + more * P.TRIPS
   seconds = seconds + trips
   local counted, waits = seconds, waiting(c, n, worth, env)
   if points > 0 and profit >= 0 then
@@ -278,7 +297,8 @@ local function try(c, n, stock, gold, env)
   local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
-    enough = enough, loss = accepted, hard = skillOnly(env) and hard or 0 }
+    enough = enough, oneLoad = more > 0 and math.floor(n * (1 - more / (loads(after.full) - math.max(stock.full.carried or 0, stock.full.goods or 0)))) or nil,
+    loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
 
 -- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
@@ -319,9 +339,11 @@ local function fitBest(o, env, stock, left, share, swap)
       if env.pause then env.pause() end
       local fit, by = try(c, n, stock, gold, env)
       if fit then
-        -- Runs that give no more points may not pay for their time: also try only those that do.
-        local less = fit.enough and try(c, fit.enough, stock, gold, env)
-        if less and less.value > fit.value then fit = less end
+        -- Runs that give no more points, or need another load, may not pay for their time: also try without them.
+        for _, fewer in pairs({ fit.enough or 0, fit.oneLoad or 0 }) do
+          local less = fewer > 0 and try(c, fewer, stock, gold, env)
+          if less and less.value > fit.value then fit = less end
+        end
         if not best or fit.value > best.value then best = fit end
         break
       end
@@ -355,7 +377,8 @@ end
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
---       as { [what] = seconds }, kind = "ah"|"vendor"|"post", most(id) -> count the bags may hold of a product,
+--       as { [what] = seconds }, kind = "ah"|"vendor"|"post",
+--       fills(id, n, slots) -> the part of the free bags that n of an item fill, with so many slots more. Optional
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional
 --       least(id) -> what one of the goods we still have to post must bring | nil. Optional
@@ -369,7 +392,7 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 local function fill(opps, env, budget, swap)
   local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
-  local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {},
+  local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   local way = profile(env)
@@ -402,7 +425,7 @@ local function fill(opps, env, budget, swap)
     until not best
   end
   P.Total(plan)
-  plan.points = next(stock.gained) and stock.gained or nil
+  plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   return plan
 end
 

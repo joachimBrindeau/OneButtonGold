@@ -1,12 +1,13 @@
 -- Exercises the value of learning recipes.
 local G, P, F = ...
 local eq = G.eq
-local sale, recipe = F.sale, F.recipe
+local recipe = F.recipe
+local function sale(now) return F.sale(now, 500) end -- ten sell
 
 -- recipes worth learning: the most gain after their cost first, then by recipe
 do
   local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 0 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
   local lessons = {}
   for i, output in ipairs({ 5, 3, 4 }) do
@@ -38,7 +39,7 @@ end
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.
 do
   local prices = { [1] = sale(500), [3] = sale(600), [4] = sale(2000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 10 end,
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 10 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
   local room, known = 1000, { recipe(4, { 1, 1 }) }
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3 }

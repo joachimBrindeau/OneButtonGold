@@ -121,7 +121,7 @@ local function replay(label, planner, opps, vendor, all, days, first, last, roll
         price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
         have = function(id) return count(have, id) + free(id) end, free = free,
         paid = rolling and function(id) return bags[id] and bags[id].paid or 0 end or nil,
-        most = function() return math.huge end, sales = function() return 0, 0 end,
+        sales = function() return 0, 0 end,
         seconds = zero, errand = nothing, skip = {},
       }, budget)
       lines, plans = plan.lines, plans + (#plan.lines > 0 and 1 or 0)
