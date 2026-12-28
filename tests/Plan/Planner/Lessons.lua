@@ -59,3 +59,22 @@ do
   -- The accepted loss counts here as in a plan.
   prices[3] = sale(400) eq(learn(level(), 1), nil, "only at a loss") l = learn(level(), 1, 300) eq(l ~= nil, true, "within what the player accepts") eq(l.gain < 0, true, "the loss is told")
 end
+
+-- A bag is worth what the same plan earns with more slots. It competes with recipes, and only the best one counts.
+do
+  local w = { sale = sale(1000), cost = sale(100) }
+  local env = { recipes = {}, skip = {}, price = function(id) return id == 3 and w.sale or w.cost end, vendor = function() end, seconds = function() return 0 end,
+    errand = function(todo) todo.far = 600 end, have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end,
+    fills = function(_, n, more) return n / (w.free + (more or 0)) end }
+  local opps = { recipe(3, { 1, 1 }) }
+  local function bag(slots, cost) return { learn = { slots = slots, item = slots, cost = cost } } end
+  local function best(free, ...)
+    w.free = free
+    local _, terms = P.Plan(opps, env, 1000000)
+    return P.Learn(opps, { ... }, terms, 1000000)
+  end
+  local l = best(2, bag(4, 100)) eq(#l, 1, "fewer trips") eq(l[1].gain > 0, true, "add to each plan") eq(math.abs(l[1].worth - l[1].gain * P.BASE.payback + 100) < 0.01, true, "less its cost")
+  eq(#best(2, bag(4, l[1].worth + 101)), 0, "not for more than it brings") eq(#best(100, bag(4, 1)), 0, "nor when all fits already")
+  l = best(2, bag(4, 100), bag(8, 100), bag(6, 100)) eq(#l, 1, "one at a time") eq(l[1].slots, 8, "the best")
+  eq(best(2, bag(4, 100), bag(8, 1e6))[1].slots, 4, "for its price")
+end

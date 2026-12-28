@@ -1,4 +1,4 @@
--- Leads to the recipes worth learning, and learns them: one click for each, never by itself.
+-- Leads to the recipes and bags worth getting, and learns or wears them: one click for each, never by itself.
 local _, ns = ...
 local L = {}
 ns.Lesson = L
@@ -9,7 +9,8 @@ local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 -- The most to pay: what it brings, less the trip.
 local function limit(l) return math.min(l.cost + l.worth, ns.Core.Budget()) end
 local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(l.cost + l.worth) end
-local function owned(l) return l.item and ns.Owned(l.item) > 0 end
+local function owned(l) return l.item and (l.slots and ns.Unworn(l.item) or ns.Owned(l.item)) > 0 end
+local function inBags(l) return (l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
 
 -- What the player can learn: the route of a collector, or what is worth it besides a plan.
 function L.All() return ns.Collector.List() or ns.char.learn or {} end
@@ -31,7 +32,7 @@ end
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(L.All()) do
-    if not l.skill and not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+    if not l.skill and not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] then
       table.insert(owned(l) and have or out, l)
     end
   end
@@ -43,6 +44,14 @@ end
 function L.Teaches(id)
   for _, l in ipairs(L.All()) do if l.item == id and not ns.Sources.Learned(l) then return true end end
   return false
+end
+
+-- In place of the smallest bag. The game moves what is in it.
+local function wear(l)
+  return ns.Step("learn", "Equip " .. nameOf(l), function()
+    if InCombatLockdown() then return end
+    C_Item.EquipItemByName(l.item, C_Container.ContainerIDToInventoryID((ns.SmallestBag())))
+  end, ("%d more bag slots"):format(l.slots))
 end
 
 -- Used by the secure button. With a window open the game could sell or move the item instead.
@@ -67,7 +76,7 @@ end
 local function buyout(l)
   local A = ns.Auction
   local ready = A.Lookup("ah", l.item)
-  if not A.Settled(ready) then return A.CheckingStep("learn", l.item, "What does this recipe cost now?") end
+  if not A.Settled(ready) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
   local best = ready and not A.live.commodity and A.live.tiers[1]
   for _, t in ipairs(best and A.live.tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
   if not best or best.qty ~= 1 or best.price > limit(l) then return L.Skip(l, "Gone from the Auction House, or dearer") end
@@ -82,7 +91,7 @@ function L.Here()
   if ns.at.ah and bid and time() - bid.at < ns.ANSWER then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
   for _, l in ipairs(open()) do
     local step
-    if owned(l) then step = ns.Bags(l.item) > 0 and use(l)
+    if owned(l) then step = inBags(l) and (l.slots and wear or use)(l)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
@@ -123,7 +132,8 @@ function L.Away(first)
     elseif l.from == "vendor" and l.who then
       local near, cost = ns.Merchant.LessonVendor(l.item, l.who)
       if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
-        return ns.Merchant.Go("learn", ("Buy the recipe for %s from %s"):format(name, near.name), near, "It should repay its cost and the trip")
+        local text = l.slots and "Buy %s from %s" or "Buy the recipe for %s from %s"
+        return ns.Merchant.Go("learn", text:format(name, near.name), near, "It should repay its cost and the trip")
       end
     elseif l.from == "trainer" then
       local near = ns.NearestVendor(l.who or l.item)
@@ -139,6 +149,18 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR", function()
   if bid then bid = nil ns.Refresh() end
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction.lua refreshes after clearing ns.at.ah
+-- A larger bag is worn. It is no longer for sale, and the next plan has its room.
+ns.On("BAG_UPDATE_DELAYED", function()
+  for i, l in ipairs(ns.char.learn or {}) do
+    if l.slots and ns.Sources.Learned(l) then
+      table.remove(ns.char.learn, i)
+      ns.Posted(l.item, math.max(0, ns.ToPost(l.item) - ns.AtHand(l.item)))
+      if ns.Unworn(l.item) == 0 then ns.char.paid[l.item] = nil end
+      ns.Core.Replan()
+      return
+    end
+  end
+end)
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
   local _, caps = ns.Sources.ProfessionRanks()

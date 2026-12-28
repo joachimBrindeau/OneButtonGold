@@ -10,11 +10,14 @@ return function()
     GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
     GetItemInfoInstant = function(item)
       local id = tonumber(item) or tonumber(item:match("^Item(%d+)$"))
+      if G.bags[id] then return id, nil, "Bag", nil, nil, 1, 0 end
       return id, nil, nil, nil, nil, G.items[id] and 4 or 7
     end,
     GetDetailedItemLevelInfo = function(id) if G.levels[id] == nil then return 1 end return G.levels[id] or nil end,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
+  CONTAINER_SLOTS, G.bags, G.worn = "%d Slot %s", {}, {} -- bags: slots by item. worn: slots of the bags for all goods, by place
+  C_Item.EquipItemByName = function(id, place) G.bag[id], G.worn[place - 30] = G.bag[id] - 1, G.bags[id] G.fire("BAG_UPDATE_DELAYED") end
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
   C_Item.GetItemMaxStackSizeByID = function() return G.stack end
   G.family, G.cast = {}, 0 C_Item.GetItemFamily = function(id) return G.family[id] or 0 end
@@ -29,7 +32,8 @@ return function()
   -- At a vendor this sells the stack, elsewhere it uses it.
   G.vendored = {}
   local function sell(_, s) G.vendored[#G.vendored + 1] = { s, G.bag[s] } G.gold = G.gold + G.bag[s] * G.sells G.add(s, -G.bag[s]) end
-  C_Container = { UseContainerItem = sell, GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or 9, b == 0 and 0 or 32 end, GetContainerNumSlots = function() return 30 end, -- item N lies in slot N
+  C_Container = { UseContainerItem = sell, ContainerIDToInventoryID = function(b) return 30 + b end,
+    GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return G.worn[b] or 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
     GetContainerItemInfo = function(_, s)
       local id = s > 10 and s - 10 or s

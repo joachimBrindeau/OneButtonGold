@@ -69,10 +69,10 @@ function C.Phases()
     end
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
-  -- Recipes worth learning that the player neither knows nor refused, grouped by the skill they need.
+  -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
   local lessons = { [false] = {}, [true] = {} }
   for _, l in ipairs(not C.Collects() and ns.char.learn or {}) do
-    if not ns.Sources.Learned(l) and not ns.db.never[ns.RecipeKey(l.recipe)] then
+    if not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] then
       table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
@@ -85,7 +85,7 @@ function C.Phases()
     { key = "post", label = "Post", items = post },
     { key = "left", label = "Left over", items = ns.LeftOver() },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
-    { key = "learn", label = "Worth learning", items = lessons[false] },
+    { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },
     { key = "never", label = "Never suggested", items = refused() },
   }) do

@@ -27,6 +27,7 @@ function ns.Sources.Wanted()
     end
   end
   for id in pairs(ns.db.vendor) do want(id) end
+  for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end
   for _, l in ipairs(ns.Lines()) do want(l.output) end
   for _, id in ipairs(gear) do out[#out + 1] = id end

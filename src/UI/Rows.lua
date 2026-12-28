@@ -38,7 +38,7 @@ local function clicked(row, button)
       end)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
-        if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.RecipeKey(item.learn.recipe), true) end
+        if item.line then ns.Core.Skip(item.line, true) else ns.Core.Never(ns.LessonKey(item.learn), true) end
       end)
     end)
   end

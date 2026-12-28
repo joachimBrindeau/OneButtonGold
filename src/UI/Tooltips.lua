@@ -1,7 +1,7 @@
 -- Describes the contents of a row under the mouse.
 local _, ns = ...
 
-local LESSONS = { vendor = "a vendor", ah = "the Auction House", trainer = "a trainer", bags = "the recipe you have" }
+local LESSONS = { vendor = "a vendor", ah = "the Auction House", trainer = "a trainer", bags = "the recipe you have", craft = "your plan" }
 local LEAVE_OUT = "Click the gear or right-click to leave it out"
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
@@ -92,8 +92,9 @@ function ns.UI.RowTooltip(row)
   if learn and learn.stop then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
-    else addValue(learn.from == "bags" and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
+    else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
+    if learn.slots then addValue("Bag slots", "+" .. learn.slots) end
     if not learn.cap then addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded)) end
     if learn.cap then addValue("Makes possible", ("+%d %s"):format(learn.room, learn.prof))
     elseif learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
@@ -101,8 +102,10 @@ function ns.UI.RowTooltip(row)
       local plans = math.ceil(learn.cost / learn.gain)
       addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     end
-    addValue("Learn from", type(learn.who) == "string" and learn.who or LESSONS[learn.from])
-    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time and the trip are worth. Joins your plans once learned.")
+    local from = learn.slots and learn.from == "bags" and "your bags" or LESSONS[learn.from]
+    addValue(learn.slots and "Get it from" or "Learn from", type(learn.who) == "string" and learn.who or from)
+    GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time and the trip are worth. "
+      .. (learn.slots and "More room saves trips." or "Joins your plans once learned."))
     if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
     if learn.ask then GameTooltip_AddDisabledLine(GameTooltip, "Only the trainer tells his price. A visit is enough to know it.") end
     if learn.from == "vendor" or learn.from == "trainer" then

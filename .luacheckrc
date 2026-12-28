@@ -16,7 +16,7 @@ read_globals = {
   "BuyMerchantItem", "BuyTrainerService", "C_AddOns", "C_AuctionHouse", "C_Container", "C_CurrencyInfo", "C_GameRules", "C_GossipInfo", "C_Item", "C_Mail",
   "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_QuestLog", "C_Reputation", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearOverrideBindings", "debugprofilestop", "DIFFICULT_DIFFICULTY_COLOR", "EASY_DIFFICULTY_COLOR", "FAIR_DIFFICULTY_COLOR",
-  "ColorManager", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
+  "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
   "FlashClientIcon", "FormatShortDate", "GameFontDisable", "GameFontHighlight", "GameFontHighlightSmall",
   "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip",

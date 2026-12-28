@@ -64,6 +64,8 @@ end
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
 -- How a recipe is named in plans and in what the player never wants.
 function ns.RecipeKey(id) return "r" .. id end
+-- The same for anything worth getting: a recipe, or a bag.
+function ns.LessonKey(l) return l.slots and "b" .. l.item or ns.RecipeKey(l.recipe) end
 
 -- Something a check changed in the plan: in the list of the window, and in the log.
 function ns.Changed(id, why)

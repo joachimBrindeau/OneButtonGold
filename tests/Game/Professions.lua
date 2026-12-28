@@ -19,7 +19,7 @@ return function()
   end
   GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, G.rank or 300, G.cap or 300, 0, 0, 100 + i end
   C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
-  C_TooltipInfo = { GetItemByID = function() return { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
+  C_TooltipInfo = { GetItemByID = function(id) return G.bags[id] and { lines = { { leftText = "Bag" }, { leftText = CONTAINER_SLOTS:format(G.bags[id], "Bag") } } } or { lines = { { leftText = "Recipe" }, { leftText = G.requires } } } end }
   G.skill, G.rank, G.cap = nil, nil, nil -- skill: { color, ups, grey } of every recipe, none by default
   G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags, or the place is G.near
   C_TradeSkillUI = { GetRecipeRequirements = function(id)
