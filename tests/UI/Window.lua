@@ -189,6 +189,7 @@ do
   local sold = { id = 1, qty = 4, line = { held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "post", label = "Post", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
   at("post") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4") click(3)
+  sold.line.unitCost = 10 G.has(hover(), "Brings now, after the cut 6c") sold.line.unitCost = 1
   -- Products never suggested, and recipes the player does not want.
   C.Phases = function() return { { key = "left", label = "Left over", items = { { id = 1, qty = 10, why = "Not in this plan" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
   at("left") eq(G.rows[2].note, "Not in this plan", "why") G.has(G.rows[2].text, " x10") eq(G.rows[3].text:find(" x"), nil, "no amount of nothing")
