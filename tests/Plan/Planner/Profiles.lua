@@ -39,9 +39,9 @@ do -- payback
   local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, most = function() return 10 end, errand = function() end, seconds = function() return 0 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3, cost = 1 }
-  local none = P.Plan({}, env, 1000000)
-  local cost = P.Learn({}, { lesson }, env, 1000000, none)[1].gain * 5 lesson.learn.cost = cost
-  local function learns(payback) env.profile = setmetatable({ payback = payback }, { __index = P.BASE }) return #P.Learn({}, { lesson }, env, 1000000, none) end
+  local function learn() return P.Learn({}, { lesson }, select(2, P.Plan({}, env, 1000000)), 1000000) end
+  local cost = learn()[1].gain * 5 lesson.learn.cost = cost
+  local function learns(payback) env.profile = setmetatable({ payback = payback }, { __index = P.BASE }) return #learn() end
   eq(learns(6), 1, "payback") eq(learns(4), 0, "not repaid in time")
 end
 P.BASE.maxListed = most

@@ -331,7 +331,7 @@ end
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
 --       profile: one of P.PROFILES, P.BASE without. Optional
---       skill: { points, loss }, for a profile where a skill point is worth something. See level(). Optional
+--       skill: { points, loss }, for a profile where a skill point is worth something. See skilled(). Optional
 --       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
@@ -392,43 +392,56 @@ local function earn(opps, env, budget, best)
   return earn(opps, env, budget, plan)
 end
 
--- The same for a player who wants skill: a point is worth some seconds of what the best plan earns.
+-- The terms for a player who wants skill: a point is worth some seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
--- plan.points: { [profession] = points }, nil when it gives none. Then it is the best plan.
-local function level(opps, env, budget)
-  local best, points, loss = earn(opps, env, budget), env.skill.points, env.skill.loss
-  local plan = bestPlan(opps, setmetatable({ wage = best.wage, points = points, point = best.wage * profile(env).point + loss, loss = loss },
-    { __index = env }), budget)
-  if not plan.points then return best end
-  plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
-  return plan
+local function skilled(env, wage)
+  local loss = env.skill.loss
+  return setmetatable({ wage = wage, points = env.skill.points, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
 end
 
--- The best plan for the profile. The one way in.
+-- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
+-- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most.
 function P.Plan(opps, env, budget)
-  return (env.skill and profile(env).point > 0 and level or earn)(opps, env, budget)
+  local best = earn(opps, env, budget)
+  if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
+  local terms = skilled(env, best.wage)
+  local plan = bestPlan(opps, terms, budget)
+  if not plan.points then return best, terms end
+  plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
+  return plan, terms
 end
 
--- The recipes that repay their cost within some plans, time paid, best first. plan: the one without them.
--- learn.gain: what it adds to each plan.
-function P.Learn(opps, lessons, env, budget, plan)
-  local out, all, payback = {}, {}, profile(env).payback
-  env = setmetatable({ wage = plan.wage }, { __index = env }) -- time costs the same, so that only the recipe makes a difference
-  local before = bestPlan(opps, env, budget).value
+-- What a recipe brings within the plans it has to repay its cost, then what it adds to each: gold, time paid, and skill points.
+-- Its points end where it gives no more. After that it only counts for its gold, if it earns any.
+local function worthOf(o, with, without, terms)
+  local payback, gain = profile(terms).payback, with.value - without.value
+  if not terms.points then return gain * payback, gain end
+  local _, prof, room = terms.points(o)
+  local points = math.max(0, (with.points and with.points[prof] or 0) - (without.points and without.points[prof] or 0))
+  if points == 0 then return gain * payback, gain end
+  local gold, plans = gain - points * terms.point, math.min(payback, math.max(1, room / points))
+  return gain * plans + math.max(0, gold) * (payback - plans), gold, points
+end
+
+-- The recipes that repay their cost within some plans, best first. The same for every profile: terms, from P.Plan, tell what counts.
+-- learn.worth: what is left of that after its cost. learn.gain, learn.points: what it adds to each plan.
+function P.Learn(opps, lessons, terms, budget)
+  local out, all, none = {}, {}, { value = 0 }
+  local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   for _, o in ipairs(lessons) do
     local l = o.learn
     -- Alone first: a full plan for each recipe would be slow.
-    if bestPlan({ o }, env, budget).value * payback > l.cost then
+    if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > l.cost then
       all[#opps + 1] = o
-      l.gain, l.output = bestPlan(all, env, budget).value - before, o.output
-      if l.gain * payback > l.cost then out[#out + 1] = l end
+      local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
+      l.worth, l.gain, l.points, l.output = worth - l.cost, gain, points, o.output
+      if l.worth > 0 then out[#out + 1] = l end
     end
   end
   table.sort(out, function(a, b)
-    local x, y = a.gain * payback - a.cost, b.gain * payback - b.cost
-    if x ~= y then return x > y end
+    if a.worth ~= b.worth then return a.worth > b.worth end
     return a.recipe < b.recipe
   end)
   return out

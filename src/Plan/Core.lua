@@ -158,7 +158,7 @@ local function make(job)
     end,
   }
   local budget = C.Budget()
-  local plan = P.Plan(opps, env, budget)
+  local plan, terms = P.Plan(opps, env, budget)
   if making ~= job then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then
@@ -185,7 +185,7 @@ local function make(job)
   ns.Refresh()
   -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
   job.tries = TRIES
-  local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), env, plan.budget, plan)
+  local learn = P.Learn(opps, loaded(job, ns.Sources.Learnable), terms, budget)
   if ns.char.plan == current then ns.char.learn = learn end
 end
 -- anyway: also when it earns less than usual.
