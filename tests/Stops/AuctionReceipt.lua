@@ -69,8 +69,29 @@ for _, refreshed in ipairs({ true, false }) do
   G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "released, also when the button stopped waiting")
   eq(OneButtonGoldCharDB.paid[1], nil, "and not paid")
 end
-do -- the last answer was for a quote: a failure after it is about something else
-  C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3)
-  G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PRICE_UPDATED", 60, 180)
-  C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(200, "not taken back")
+do -- a payment and a quote are on their way, and one fails: the answer to the other tells which
+  local function both() C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PURCHASE_FAILED") awaited(200, "not known yet") end
+  both() G.fire("COMMODITY_PRICE_UPDATED", 60, 180) awaited(nil, "the quote came, so the payment failed")
+  both() G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "the payment went through, so the quote failed")
+  C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(200, "a later failure is not its own")
+  both() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(nil, "both failed")
+end
+do -- two payments, and one fails: the game names the one that went through, before or after its success
+  local function pay(id, n, unit)
+    C_AuctionHouse.StartCommoditiesPurchase(id, n) G.fire("COMMODITY_PRICE_UPDATED", unit, unit * n) C_AuctionHouse.ConfirmCommoditiesPurchase(id, n)
+  end
+  for _, named in ipairs({ "before", "after", "never" }) do
+    for bought = 1, 2 do
+      S.materials() pay(1, 4, 100) pay(1, 3, 90)
+      local n = bought == 1 and 4 or 3
+      G.fire("COMMODITY_PURCHASE_FAILED") awaited(7, "not known yet")
+      if named == "before" then G.fire("COMMODITY_PURCHASED", 1, n) awaited(7, "nor before its success") end
+      G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+      if named == "after" then awaited(7, "one of them") G.fire("COMMODITY_PURCHASED", 1, n) end
+      awaited(named == "never" and 7 or n, "named " .. named)
+      if named ~= "never" then eq(OneButtonGoldCharDB.paid[1], bought == 1 and 100 or 90, "what that one cost") end
+    end
+  end
+  S.materials() pay(1, 4, 100) pay(1, 3, 150) G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED")
+  awaited(nil, "both refused") eq(OneButtonGoldCharDB.paid[1], nil, "nothing paid")
 end

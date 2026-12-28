@@ -3,8 +3,11 @@ local _, ns = ...
 local A = ns.Auction
 
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
-local paid -- the newest confirmed purchase until its answer, which can come after the button stopped waiting
-local unanswered = 0 -- quotes and payments the server still has to answer. Its answers do not say which one they are for
+-- What the server still has to answer, which can come after the button stopped waiting. A failure does not say what it is about.
+local quotes, payments = 0, {} -- payments: { id, qty, unit, before, arrived } each, oldest first, until all is answered
+local succeeded, failures = 0, 0 -- the answers so far to those payments, and failures of either kind
+local function unanswered() return quotes + #payments - succeeded - failures end
+local function forget() quotes, payments, succeeded, failures = 0, {}, 0, 0 end
 
 -- Cancel only quotes. When the wait expires, drop the local order, not its awaited mail.
 function A.DropQuote(expired)
@@ -14,7 +17,7 @@ function A.DropQuote(expired)
   elseif not expired then return end
   purchase = nil
 end
-function A.ForgetPurchase() purchase, paid, unanswered = nil, nil, 0 end
+function A.ForgetPurchase() purchase = nil forget() end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(goods, total)
@@ -60,15 +63,16 @@ end
 -- These run after every purchase: ours, and those made by hand in another window.
 local asked -- what the newest quote is for: { id, qty }, then its total
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
-  unanswered, asked = unanswered + 1, { id = id, qty = qty }
+  if unanswered() == 0 then forget() end
+  quotes, asked = quotes + 1, { id = id, qty = qty }
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
-  unanswered = unanswered + 1
+  if unanswered() == 0 then forget() end
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
-  paid = purchase
+  payments[#payments + 1] = purchase
   bought(id, qty, total, true) -- now, because the answer can be lost when the Auction House closes
 end)
 
@@ -77,7 +81,7 @@ function A.OrderStep(id, qty, total, limit)
   local poor = tooDear(goods, total)
   if poor then return poor end
   -- A late answer could be taken for this price.
-  if unanswered > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
+  if unanswered() > 0 then return ns.Step("ah", "No answer yet. Reopen the Auction House to buy") end
   return ns.Step("ah", "Buy " .. goods .. ", " .. ns.Money(total), function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
     A.live, purchase = nil, { id = id, qty = qty, limit = limit * qty, sent = time() }
@@ -86,11 +90,35 @@ end
 
 ---------------------------------------------------------------- events
 
-local function answered() unanswered = math.max(0, unanswered - 1) end
+-- Once all is answered, the payments without a success were refused. When only some were, the game must have named the others:
+-- until then all stay awaited, as that is better than buying twice. True when a purchase was taken back.
+local function settle()
+  if unanswered() > 0 then return end
+  local refused, kept = {}, {}
+  for _, p in ipairs(payments) do
+    local list = succeeded > 0 and p.arrived and kept or refused
+    list[#list + 1] = p
+  end
+  if succeeded == #payments then return forget() end
+  if #refused ~= #payments - succeeded then return end
+  for i = #refused, 1, -1 do -- newest first, as each knows the price before it
+    local p = refused[i]
+    ns.Count("mail", p.id, -p.qty)
+    if p.unit then ns.Unpay(p.id, p.unit, p.before) end
+    ns.Log("failed", { id = p.id, qty = p.qty })
+  end
+  for _, p in ipairs(kept) do if p.unit then ns.Pay(p.id, p.unit) end end
+  forget()
+  return true
+end
+local function tookBack()
+  purchase = nil
+  ns.Say("That purchase did not go through. Checking the price again.")
+end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
-  answered()
-  if unanswered == 0 then paid = nil end -- its own answer came before: a later failure is about something else
+  quotes = math.max(0, quotes - 1)
+  if settle() then tookBack() end
   if asked then asked.total = total end
   if purchase and not purchase.confirmed then
     if total > purchase.limit then
@@ -110,25 +138,23 @@ ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
 end)
 
 ns.On("COMMODITY_PRICE_UNAVAILABLE COMMODITY_PURCHASE_FAILED", function()
-  answered()
-  -- When it may be about another purchase, keep waiting: that is better than buying twice.
-  local failed = unanswered == 0 and paid or nil
-  if failed then
-    paid = nil
-    ns.Count("mail", failed.id, -failed.qty)
-    if failed.unit then ns.Unpay(failed.id, failed.unit, failed.before) end
-    ns.Log("failed", { id = failed.id, qty = failed.qty })
-  end
-  if not (purchase or failed) then return ns.Refresh() end
-  purchase = nil
-  ns.Say("That purchase did not go through. Checking the price again.")
+  if unanswered() > 0 then failures = failures + 1 end
+  if settle() or purchase then tookBack() end
   ns.Refresh()
 end)
 
 ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
-  answered()
-  paid = nil
+  if unanswered() > 0 and succeeded < #payments then succeeded = succeeded + 1 end
   if purchase and purchase.confirmed then purchase = nil end
+  if settle() then tookBack() end
+  ns.Refresh()
+end)
+-- Names what was bought. It can come before or after the success.
+ns.On("COMMODITY_PURCHASED", function(id, qty)
+  for _, p in ipairs(payments) do
+    if not p.arrived and p.id == id and p.qty == qty then p.arrived = true break end
+  end
+  if succeeded > 0 and settle() then tookBack() end
   ns.Refresh()
 end)
 

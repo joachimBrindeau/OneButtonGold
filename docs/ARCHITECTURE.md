@@ -52,7 +52,7 @@ To change something, open the file of that job:
 | | `Stops/AuctionPost.lua` | Posts |
 | | `Stops/AuctionInventory.lua` | Counts our auctions |
 | | `Stops/AuctionReprice.lua` | Takes back undercut auctions, to post them for less |
-| | `Stops/AuctionBuy.lua` | Buys, and follows a purchase until it is answered |
+| | `Stops/AuctionBuy.lua` | Buys, and follows a purchase until it is answered. A failure does not say what it is about: once all quotes and payments are answered, their number and `COMMODITY_PURCHASED` tell |
 | | `Stops/AuctionChecks.lua` | Checks the plan against live prices |
 | | `Stops/AuctionShopping.lua` | Shows the materials in Blizzard's list |
 | | `Stops/Auction.lua` | Opens, closes, and picks which of these has the next step |

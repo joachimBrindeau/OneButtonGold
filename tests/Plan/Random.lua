@@ -39,10 +39,10 @@ local function openVendor()
 end
 -- Each stack that arrives can start the next one.
 local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1))) end end
-local quotes = 0 -- quotes and payments of this visit to the Auction House that still have no answer
+local quotes, payments = 0, {} -- of this visit to the Auction House, still without an answer: how many quotes, and the payments, { id, quantity } each
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
-  quotes = 0
+  quotes, payments = 0, {}
   local start = C_AuctionHouse.StartCommoditiesPurchase
   C_AuctionHouse.StartCommoditiesPurchase = function(...) quotes = quotes + 1 return start(...) end
   local post, cancel = C_AuctionHouse.PostCommodity, C_AuctionHouse.CancelAuction
@@ -63,7 +63,7 @@ local function openMarket()
     local pays = l and l.left > 0 and total / n * 2 + 50 <= l.price * 0.95 * l.yield + 0.001
     if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     lastBought, G.gold = id, G.gold - total
-    quotes = quotes + 1
+    payments[#payments + 1] = { id, n }
     return confirm(id, n)
   end
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
@@ -152,7 +152,7 @@ local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", mail = "MAIL_CLOSED", merchant = "
 local function leave()
   answerPost()
   G.looted = nil -- no mail is taken once the mailbox is closed
-  quotes = 0
+  quotes, payments = 0, {}
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
   deliverGoods() -- they are faster than the way to the next place
@@ -418,16 +418,28 @@ local function scanFails()
   G.fire("AUCTION_HOUSE_BROWSE_FAILURE")
 end
 
+-- A payment goes through. The game names it before or after it says so.
+local function answerPay()
+  local p = table.remove(payments, 1)
+  local first = p and random(2) == 1
+  if first then G.fire("COMMODITY_PURCHASED", p[1], p[2]) end
+  G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  if p and not first then G.fire("COMMODITY_PURCHASED", p[1], p[2]) end
+end
 -- The server refuses the purchase we wait for, sometimes only after the button stopped waiting.
--- Not while another quote or payment has no answer: the refusal could be about that one, so the goods stay awaited until the next mailbox.
-local lateRefusals = 0
+-- It does not say which one it refused: the answers to the others tell.
+local lateRefusals, unclear = 0, 0
 local function refuse()
-  local m = G.inbox[#G.inbox]
-  if quotes ~= 1 or not (G.ns.at.ah and S.text():find("^Buying ") and m and m.kind == "buyer") then return end
+  local m, p = G.inbox[#G.inbox], payments[#payments]
+  if not (p and G.ns.at.ah and S.text():find("^Buying ") and m and m.kind == "buyer" and m.id == p[1] and m.n == p[2]) then return end
   table.remove(G.inbox)
+  table.remove(payments)
+  if random(2) == 1 then C_AuctionHouse.StartCommoditiesPurchase(1, random(20)) end -- the player asks for another price meanwhile
   if random(2) == 1 then lateRefusals = lateRefusals + 1 wait(11) S.text() end
-  quotes = 0
+  if quotes > 0 or payments[1] then unclear = unclear + 1 end
   G.fire("COMMODITY_PURCHASE_FAILED")
+  while quotes > 0 do answerQuote() end
+  while payments[1] do answerPay() end
 end
 local function price(id, copper, n) G.market[id], G.scan[tostring(id)] = { { copper, n } }, copper end
 -- Something changes at the vendor of Item5, who shows it when we are there.
@@ -448,7 +460,7 @@ local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", funct
     if late[1] then return deliverGoods() end
     if G.ns.at.ah and random(5) == 1 then refuse() end -- when it did, the button no longer waits
     if not S.text():find("^Buying ") then return end
-    if G.ns.at.ah then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PURCHASE_SUCCEEDED") else wait(1) end -- some were used as they came: it gives up on those
+    if G.ns.at.ah then answerPay() else wait(1) end -- some were used as they came: it gives up on those
   end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
 local function follow()
   local step = G.ns.Core.NextStep()
@@ -703,6 +715,7 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
+assert(unclear > 0, "no refusal while something else had no answer")
 assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)
 assert(buybacks > RUNS / 10, "too few goods bought back: " .. buybacks)
 assert(quickBuys > RUNS / 50 and lateRefusals > RUNS / 50, ("too few: %d quick vendor purchases, %d late refusals"):format(quickBuys, lateRefusals))
