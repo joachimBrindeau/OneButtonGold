@@ -35,6 +35,17 @@ do
   listed(40, "recounts after a lost owned-auctions answer without reopening")
   eq(G.asked, 2, "one retry recovered the count")
 
+  selling({ 5, 40 }) G.unanswered = true G.ns.Auction.Recount() G.second()
+  local inFlight = G.asked
+  for _ = 1, 3 do G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second() end
+  eq(G.asked, inFlight, "dirty events do not send overlapping owned requests")
+  eq(G.ns.Auction.MustCount(), true, "another count still has priority over background prices")
+  eq(G.ns.Auction.Counted(), false, "the dirty count does not release planning early")
+  own({ 5, 20 }) listed(40, "an invalidated answer does not replace the old count")
+  eq(G.asked, inFlight + 1, "one fresh query after the stale answer")
+  own({ 5, 15 }) listed(15, "the clean answer counts")
+  eq(G.asked, inFlight + 1, "no more queries needed")
+
   posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once") G.second() own({ 5, 100 }) listed(100, "not twice")
   G.fire("AUCTION_HOUSE_CLOSED") G.login() listed(100, "after a reload")
   posted() G.second() local before = G.asked C.Run() G.second() eq(G.asked, before + 1, "asked after the goods left the bags") own({ 5, 100 }) listed(100, "once")
@@ -111,7 +122,7 @@ do
       G.throttled = false G.second() eq(G.asked, 1, "still asks when the game is ready")
     end
     if mode == "repeated" then
-      eq(G.asked, 6, "each notification prompted another count")
+      eq(G.asked, 2, "the notifications coalesce into one retry at the existing deadline")
       own({ 5, 15 }) listed(15, "an answer after the deadline still counts")
     elseif mode == "unanswered" then
       G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")

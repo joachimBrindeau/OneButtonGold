@@ -259,7 +259,7 @@ Without a sale rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post, also by hand }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
-The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Unanswered or incomplete counts are retried while the house stays open, without extending that wait. Mail of a sale or of expired goods lowers the count too.
+The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Changes during an outstanding count call for one fresh count after its answer or timeout, without extending the wait for the plan. Unanswered or incomplete counts are retried while the house stays open. Mail of a sale or of expired goods lowers the count too.
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: auction, mail, merchant, craft, directions, new mail (`ns.Mail.News()`), "Nothing to do now".

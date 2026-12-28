@@ -13,12 +13,17 @@ end
 local recount -- our running auctions must be counted again: "ask" for them, wait once "asked", then "read" the answer
 local since = 0 -- when this visit first needed a new count
 local sent -- the last query, separate from the planning deadline
+local dirty -- something changed while the last query was out; its answer cannot be counted
 function A.Recount(fresh)
   if fresh or not recount then since = time() end
-  recount, sent = "ask", nil
+  if not fresh and sent and (recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()) then
+    dirty = true
+  else
+    recount, sent, dirty = "ask", nil, nil
+  end
 end
 -- True while that count still has to be asked for: it goes before prices we only need later.
-function A.MustCount() return recount == "ask" end
+function A.MustCount() return recount == "ask" or dirty == true end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
 function A.Counted() return not A.Cancelling() and (not recount or time() - since >= ns.ANSWER) end
 
@@ -27,13 +32,13 @@ function A.Counted() return not A.Cancelling() and (not recount or time() - sinc
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
-  local missing = recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()
-  if (recount == "ask" or missing and sent and time() - sent >= ns.ANSWER)
+  local complete = recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults()
+  if (recount == "ask" or dirty and complete or recount and not complete and sent and time() - sent >= ns.ANSWER)
     and not ns.Core.Scanning() and C_AuctionHouse.IsThrottledMessageSystemReady() then
-    recount, sent = "asked", time()
+    recount, sent, dirty = "asked", time(), nil
     C_AuctionHouse.QueryOwnedAuctions({})
   end
-  if recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
+  if not dirty and recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
     recount = nil
     local listed, sold, owned, asked = {}, {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
