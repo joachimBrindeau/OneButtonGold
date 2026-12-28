@@ -55,14 +55,15 @@ local function spotsOf(id)
     local friend = not isObject and from.friendlyToFaction(who) or ""
     -- An auctioneer who serves both sides has the neutral Auction House, see Auction.lua.
     if isObject or friend == side or id ~= "Auctioneer" and friend:find(side) then
-      folk[(isObject and "GameObject" or "Creature") .. who] = true
+      local unit = (isObject and "GameObject" or "Creature") .. who
+      folk[unit] = true
       for area, spots in pairs(from.spawns(who) or {}) do
         local map = zones[1][area] or zones[2][area]
         for _, spot in ipairs(map and map > 0 and spots or {}) do
           local x, y = spot[1] / 100, spot[2] / 100
           local continent, at
           if x >= 0 then continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end -- below 0: inside a dungeon
-          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at, folk = folk } end
+          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at, folk = folk, unit = unit } end
         end
       end
     end

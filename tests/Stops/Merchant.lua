@@ -37,6 +37,21 @@ do
   talk(4, "opens the material vendor as well")
   G.fire("MERCHANT_CLOSED") G.bag[2] = 100
   talk(nil, "no shop shortcut once it is no longer the next stop")
+
+  C = flip() G.fire("MERCHANT_CLOSED")
+  GetLibQuestieDB = function() return {
+    Item = { vendors = function() return { 9, 8 } end },
+    Npc = { name = UnitName, friendlyToFaction = function() return "H" end,
+      spawns = function(id) return { [10] = { { id == 9 and 5 or 90, 0 } } } end },
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+  } end
+  G.gossip = { { icon = 132060, status = 0, orderIndex = 4 } }
+  G.npc = "Creature-0-0-0-0-8-0"
+  G.reach = G.npc
+  eq(G.ns.InReach(C.NextStep().shop), true, "both sellers share the interact group")
+  G.reach = merchant
+  talk(nil, "not the other same-name seller in the destination's vendor group")
+  G.npc = merchant talk(4, "only the seller chosen by the current plan")
 end
 
 ---------------------------------------------------------------- vendor flips

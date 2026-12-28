@@ -19,7 +19,7 @@ ns.On("GOSSIP_SHOW", function()
   if #options ~= 1 or only.icon ~= 132060 or only.status ~= Enum.GossipOptionStatus.Available then return end
   if only.selectOptionWhenOnlyOption and not G.ForceGossip() then return end
   local shop = ns.Core.NextStep().shop
-  if ns.InReach(shop, "npc") and UnitName("npc") == shop.name then G.SelectOptionByIndex(only.orderIndex) end
+  if ns.AtStopNPC(shop) then G.SelectOptionByIndex(only.orderIndex) end
 end)
 
 local buying -- the newest stack the button waits for, until the goods arrive
