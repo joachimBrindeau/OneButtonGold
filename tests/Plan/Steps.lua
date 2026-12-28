@@ -48,6 +48,7 @@ do -- all a vendor has to add fits: bought before the trip to post. What does no
   has(text(), "Buy 5 Item2 from Trader Bob", "less than a stack, but all we need")
   l.left, l.toPost, G.bag[1], G.bag[3], G.slots, OneButtonGoldCharDB.mail[1] = 100, 0, 0, 0, 0, 200
   has(text(), "Free ") eq(C.NextStep().about, "No room for 200 Item1", "the first that does not fit, not the last")
+  OneButtonGoldCharDB.mail[1] = nil has(text(), "Free ") eq(C.NextStep().about:find("Item3"), nil, "no room for a craft says nothing while its materials are missing")
 end
 do
   S.bought() G.stack, G.slots, G.bag[5], G.bank[5] = 20, 0, 0, 100

@@ -35,6 +35,13 @@ for _, first in ipairs({ "cast", "bags" }) do
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
 end
 
+do -- the casts of others change nothing here
+  bench() open("Leatherworking") local looks = 0
+  G.ns.UI = { Refresh = function() looks = looks + 1 end }
+  G.fire("UNIT_SPELLCAST_START", "party1") eq(looks, 0, "not ours") G.fire("UNIT_SPELLCAST_START", "player") eq(looks, 1, "ours")
+  G.ns.UI = nil
+end
+
 -- Resetting or replanning does not cancel a cast already accepted by the game.
 for _, replace in ipairs({ false, true }) do
   C = bench(5) open("Leatherworking")

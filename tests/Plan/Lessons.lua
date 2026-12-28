@@ -35,6 +35,7 @@ do
   local function soldOut() OneButtonGoldDB.vendor[50] = { price = 70, stock = 0 } end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
   l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
+  l = advise(function() G.sells = 0 G.scan["50"] = 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
   eq(advise(function() side = "A" end), nil, "not for sale")
   eq(advise(function() side = "A" G.scan["50"] = 1e8 end), nil, "does not repay its cost")
   l = advise(function() G.requires = "Requires Tailoring (301)" end) eq(l.skill, 301, "worth more skill") eq(l.prof, "Tailoring", "of this profession") eq(phase("learn"), nil, "not to learn yet")

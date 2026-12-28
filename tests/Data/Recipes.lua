@@ -23,6 +23,8 @@ do
   eq(S.planned(), 1, "can plan while carrying the tool")
   G.bag[9] = nil
   eq(S.planned(), 0, "no materials planned after removing the required tool")
+  eq(S.logged("skipped", "No vendor known"), true, "says why") local at = S.entry("skipped").at
+  G.clock = G.clock + 60 S.planned() eq(S.entry("skipped").at, at, "once, not with every plan")
   G.bag[9] = 1
   eq(S.planned(), 1, "can plan again when the tool is back")
 end
