@@ -54,7 +54,7 @@ Auctionator? Its prices are taken over at your first login.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
 - It does not post goods below what they cost you. They wait, and the window says how much you would lose.
-- It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. Those are listed as "Left over".
+- It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. Those are listed as "Left over", with what to do with them.
 - After five rounds, it tells you to come back later when a round would earn less than half of your usual gold per hour. A click does it anyway.
 
 These are estimates from listings and from your own sales, so goods can still stay unsold.

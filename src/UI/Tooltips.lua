@@ -46,7 +46,14 @@ function ns.UI.RowTooltip(row)
     addValue("Usual price", ns.Money(l.usual))
     GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     if l.days then GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days)) end -- nil: never seen in a scan
-    if l.held then GameTooltip_AddErrorLine(GameTooltip, "On hold: it now lists below your cost.") end
+    if l.held then
+      addValue("Brings now, after the cut", ns.Money(l.unitCost - l.held))
+      GameTooltip_AddErrorLine(GameTooltip, "On hold: others ask less than it cost you.")
+    end
+  end
+  if item.advice then
+    addValue("Costs you", ns.Money(ns.char.paid[d.id]))
+    addValue("Left over because", item.why)
   end
   if item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")

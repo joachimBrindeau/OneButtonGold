@@ -185,7 +185,24 @@ function ns.AtWork()
   return total
 end
 
--- Paid materials that these lines do not use, by default those of the plan, and why. Goods to post are not materials.
+-- What to do with something we paid for and the plan does not use. tools: the names of what our recipes need.
+local WAITS = "Keep it for a better price"
+local function advice(id, why, tools)
+  if tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
+  if why == ns.Planner.WAITS then return WAITS end -- its craft
+  if ns.Bags(id) + ns.Bank(id) == 0 then return "Collect it at a mailbox" end
+  local vendor = select(11, C_Item.GetItemInfo(id)) or 0
+  local sale = ns.AtHand(id) > 0 and ns.Sources.Bound(id) == false and ns.Sources.Price(id)
+  local net = sale and ns.Planner.Net(sale.now) or 0
+  if net > vendor then
+    local gain = net - ns.char.paid[id]
+    return gain > 0 and "Auction it, " .. ns.Signed(gain, ns.Rounded) .. " each" or WAITS
+  end
+  if vendor > 0 and (sale or ns.AtHand(id) == 0) then return "Sell it to a vendor" end
+  return ns.AtHand(id) == 0 and "Soulbound, use it or drop it" or "Keep it, no price known now"
+end
+
+-- Paid materials that these lines do not use, by default those of the plan, why, and what to do with them. Goods to post are not materials.
 function ns.LeftOver(lines)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
@@ -193,6 +210,9 @@ function ns.LeftOver(lines)
     local qty = ns.Owned(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
     if qty > 0 then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
   end
+  local tools = {}
+  for _, r in pairs(out[1] and ns.char.recipes or {}) do for _, name in ipairs(r.tools or {}) do tools[name] = true end end
+  for _, i in ipairs(out) do i.advice = advice(i.id, i.why, tools) end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
 end

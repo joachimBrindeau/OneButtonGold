@@ -7,6 +7,7 @@ P.DAYS = 2 -- where the daily sales are known, those of this many days count ins
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
 P.TRIPS = 300 -- seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back
 P.PAYBACK = 10 -- plans within which a new recipe must repay its cost
+P.WAITS = "Waits for a better price" -- why a craft with paid materials is not in the plan
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
 P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 
@@ -211,7 +212,7 @@ local function try(c, n, stock, gold, env)
   local waits = income < worst * n or not P.Covers(income, cost, spend)
   if env.unused and spend == 0 and (waits or income <= worth) then
     for u in pairs(after.used) do
-      env.unused[u.id] = income < paid and "Waits for a better price" or env.unused[u.id] or "Selling it brings more"
+      env.unused[u.id] = income < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
     end
   end
   if waits then return end
