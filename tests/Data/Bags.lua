@@ -4,6 +4,33 @@ local eq, has = G.eq, G.has
 local text, plan = S.text, S.plan
 local C
 
+-- Stock comes from the game, but no bag slots need reading unless banked goods could be reserved for posting.
+do
+  S.bought()
+  local ns, id = G.ns, 5
+  local counts, slots = 0, 0
+  local itemCount, slotInfo = C_Item.GetItemCount, C_Container.GetContainerItemInfo
+  C_Item.GetItemCount = function(...) counts = counts + 1 return itemCount(...) end
+  C_Container.GetContainerItemInfo = function(...) slots = slots + 1 return slotInfo(...) end
+  S.line().toPost = 0
+  G.bag[id], G.bank[id], OneButtonGoldCharDB.mail[id] = 4, 6, 8
+  eq(ns.Owned(id), 18, "all paid goods, no matter where they are")
+  eq(counts, 1, "owned uses the inclusive game count once")
+  eq(ns.Incoming(id), 18, "nothing reserved for posting")
+  eq(slots, 0, "no slot read for an item without goods to post")
+  S.line().toPost, G.bank[id], G.bound[id] = 5, 0, 2
+  eq(ns.Incoming(id), 8, "the posted stock is not a crafting reagent")
+  eq(slots, 0, "no slot read when there is no banked stock")
+  G.bank[id] = 6
+  eq(ns.Incoming(id), 11, "two postable in bags and three reserved in the bank")
+  G.bound[id] = 0
+  eq(ns.Incoming(id), 13, "binding and bank counts are read live, even before a bag event")
+  C_Item.GetItemCount = function() end
+  eq(ns.Owned(id), 8, "unloaded item: mail still counts toward ownership")
+  eq(ns.Incoming(id), 8, "unloaded item: mail still counts toward materials")
+  eq(ns.Bank(id), 0, "unloaded item: no known bank stock")
+end
+
 -- Bag space: what does not fit waits, and one slot stays empty for crafting.
 do
   G.start() local R = G.ns.Room

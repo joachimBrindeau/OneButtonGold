@@ -4,7 +4,8 @@ local _, ns = ...
 function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 
 -- Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
-function ns.Bank(id) return C_Item.GetItemCount(id, true, false, true, false) - ns.Bags(id) end
+local function withBank(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
+function ns.Bank(id) return withBank(id) - ns.Bags(id) end
 -- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound, such as
 -- gear the player has worn.
 function ns.Postable(id)
@@ -85,11 +86,16 @@ end
 local function mailed(id) return ns.char.mail[id] or 0 end
 local function beforeBank(id) return ns.Free(id) + mailed(id) end
 -- Goods to post that the player put in the bank, and what else is there: only that is material.
-local function bankedGoods(id, toPost) return math.max(0, math.min(toPost - ns.Postable(id), ns.Bank(id))) end
+local function bankedGoods(id, toPost)
+  if toPost <= 0 then return 0 end
+  local bank = ns.Bank(id)
+  if bank <= 0 then return 0 end
+  return math.max(0, math.min(toPost - ns.Postable(id), bank))
+end
 local function bankedMaterials(id) return ns.Bank(id) - bankedGoods(id, ns.ToPost(id)) end
 function ns.Incoming(id) return beforeBank(id) + bankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
-function ns.Owned(id) return ns.Bags(id) + ns.Bank(id) + mailed(id) end
+function ns.Owned(id) return withBank(id) + mailed(id) end
 -- Materials still to get. have: what counts as ours, all of the above unless told otherwise.
 function ns.Shortages(have)
   ns.Planner.Parts(ns.Lines(), ns.Incoming)
