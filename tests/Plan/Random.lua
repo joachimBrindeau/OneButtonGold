@@ -40,6 +40,7 @@ end
 -- Each stack that arrives can start the next one.
 local function deliverGoods() while late[1] do G.add(unpack(table.remove(late, 1))) end end
 local quotes, payments = 0, {} -- of this visit to the Auction House, still without an answer: how many quotes, and the payments, { id, quantity } each
+local answerCancels
 -- Posts become auctions, and cancelled goods come back by mail. Again after each login, which makes a new Auction House.
 local function openMarket()
   quotes, payments = 0, {}
@@ -93,10 +94,11 @@ local function openMarket()
         return
       end
     end
+    answerCancels() -- the server answers in the order it was asked
     G.fire("AUCTION_HOUSE_SHOW_ERROR", Enum.AuctionHouseError.ItemNotFound) -- sold meanwhile: refused
   end
 end
-local function answerCancels()
+function answerCancels()
   local cancels = unanswered
   unanswered = {}
   for _, c in ipairs(cancels) do G.fire("AUCTION_CANCELED", c.auction % 2 == 0 and c.auction or 0) end -- the game may not say which

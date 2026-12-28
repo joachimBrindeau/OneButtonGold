@@ -30,6 +30,13 @@ local function ask(phase, id, lost)
   return { id = id, key = key, phase = phase, sent = time(), since = lost and lost.sent }
 end
 
+local function lookupOf(id) return A.live and A.live.id == id and A.live or others[id] end
+-- True when A.Lookup would have the answer at once.
+function A.Known(phase, id)
+  local l = lookupOf(id)
+  return l and l.phase == phase and l.tiers and fresh(l) or false
+end
+
 -- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
 function A.Lookup(phase, id)
   if looking ~= phase .. id then looking, A.checkingSince = phase .. id, nil end
@@ -128,7 +135,6 @@ local function results(l, has, full, quantity)
   if l == A.live then A.live = nil end
   ns.Refresh()
 end
-local function lookupOf(id) return A.live and A.live.id == id and A.live or others[id] end
 
 -- Not during a scan, which brings these events by the thousand.
 local function unblocked(id)

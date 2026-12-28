@@ -177,6 +177,39 @@ do -- the prices of all auctions that may be undercut are asked together
   for _, id in ipairs(G.searches) do asked[id] = (asked[id] or 0) + 1 end
   eq(asked[5], 1, "the first") eq(asked[3], 1, "and the next one, ahead")
 end
+do -- cancels follow each other without waiting for an answer, or for our auctions to be read again
+  for _, ids in ipairs({ { 70, 72 }, { 72, 70 } }) do
+    undercut({ { 800, 50 } }, function()
+      G.owned = { { 5, 40, total = 1000, auction = ids[1] }, { 5, 60, total = 1000, auction = ids[2] } }
+      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+    end)
+    local db, asked, searches = OneButtonGoldCharDB, G.asked, #G.searches
+    has(text(), "Cancel 40 Item5") C.Run() eq(G.withdrawn, ids[1], "the first")
+    has(text(), "Cancel 60 Item5", "the next one at once") C.Run() eq(G.withdrawn, ids[2], "before any answer")
+    has(text(), "Cancelling", "then waits for the answers") eq(C.NextStep().run, nil, "nothing more to click")
+    G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 40, "the first answer is for the first one, also in the same second")
+    G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 100, "both on their way back") eq(db.listed[5], nil, "none left on sale")
+    G.second() eq(G.asked, asked, "we know what changed: our auctions are not read again") eq(#G.searches, searches, "one lookup for both")
+  end
+end
+do -- the second of two quick cancels is refused, as it sold meanwhile
+  undercut({ { 800, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  local asked = G.asked
+  C.Run() C.Run() G.fire("AUCTION_CANCELED", 0) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4)
+  eq(OneButtonGoldCharDB.returning[5], 40, "only the first comes back") eq(OneButtonGoldCharDB.listed[5], 60, "the other is not on its way")
+  G.second() eq(G.asked, asked + 1, "our auctions are read again after a refusal")
+end
+do -- an answer that is there goes before one we still wait for
+  undercut({ { 800, 50 } }, function()
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
+    G.market[3], G.scan["3"] = { { 80, 5 } }, 80
+    G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
+  end)
+  has(text(), "Cancel 100 Item5") C.Run() has(text(), "Checking prices", "then the other") G.results(3) has(text(), "Cancel 1 Item3")
+end
 undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
 eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()
