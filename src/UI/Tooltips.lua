@@ -21,7 +21,8 @@ function ns.UI.GoldTooltip(bar)
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   addValue("Profit so far", ns.Signed(ns.Mail.Earned() or 0, ns.Money))
   if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
-  local route = (ns.Collector.Totals() or {}).route
+  local totals = ns.Collector.Totals()
+  local route = totals and totals.route
   if route and #route.stops > 0 then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("Your route costs", ns.Sources.CostText(route.gold, route.costs[1] and route.costs, true))
