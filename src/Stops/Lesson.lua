@@ -135,7 +135,10 @@ function L.Away(first)
   end
 end
 
-ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR AUCTION_HOUSE_CLOSED", function() bid = nil ns.Refresh() end)
+ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR", function()
+  if bid then bid = nil ns.Refresh() end
+end)
+ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction.lua refreshes after clearing ns.at.ah
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
   local _, caps = ns.Sources.ProfessionRanks()

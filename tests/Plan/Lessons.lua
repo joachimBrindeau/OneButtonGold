@@ -166,6 +166,34 @@ do
   end
   auction(300) eq(text(), "Buy Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying Item50")
   G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5001) eq(OneButtonGoldCharDB.mail[50], 1, "comes by mail") G.fire("AUCTION_HOUSE_CLOSED") G.has(text(), "Get Item50 at a mailbox")
+  auction(300) C.Run() G.has(text(), "Buying Item50")
+  G.clock = G.clock + 31 -- the cached recipe price expired before the close
+  local button, searches = nil, #G.searches
+  G.ns.UI = { Refresh = function() button = text() end }
+  G.fire("AUCTION_HOUSE_CLOSED")
+  eq(#G.searches, searches, "closing a pending bid sends no new recipe search")
+  eq(button:find("Buying Item50", 1, true), nil, "the button moves on from the closed auction")
+  auction(300)
+  local looks, openLooks = 0, 0
+  G.ns.UI = { Refresh = function()
+    looks = looks + 1
+    if G.ns.at.ah then openLooks = openLooks + 1 end
+  end }
+  G.fire("AUCTION_HOUSE_CLOSED")
+  eq(looks, 2, "only the auction and scan redraw when closing without a bid")
+  eq(openLooks, 0, "neither redraw treats the closing Auction House as open")
+  for _, event in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_CLOSED" }) do
+    auction(300) C.Run() G.has(text(), "Buying Item50")
+    button = nil
+    G.ns.UI = { Refresh = function() button = text() end }
+    G.fire(event, event == "AUCTION_HOUSE_SHOW_ERROR" and Enum.AuctionHouseError.DatabaseError or 5001)
+    eq(button:find("Buying Item50", 1, true), nil, event .. " ends the wait on the button")
+    if event == "AUCTION_HOUSE_CLOSED" then
+      G.ns.UI = nil G.fire("AUCTION_HOUSE_SHOW")
+      local step = G.ns.Lesson.Here()
+      eq(step and step.text:find("Buying Item50", 1, true), nil, "reopening does not bring back the pending bid")
+    end
+  end
   auction(1e8) eq(text():find("Item50"), nil, "too dear now")
   -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
   local function leveler(skill, cap)
