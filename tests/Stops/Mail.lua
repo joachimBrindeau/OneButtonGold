@@ -16,6 +16,13 @@ G.said = {} G.fire("MAIL_FAILED") G.tick() eq(said("Are your bags full?"), true,
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited") has(text(), "Collect ")
 C.Run() G.deliver() eq(G.bag[1], 200, "works after making room") eq(next(OneButtonGoldCharDB.mail), nil, "nothing awaited")
 
+C = purchase()
+G.inbox[2] = G.inbox[1]
+G.fire("MAIL_SHOW") C.Run()
+table.remove(G.inbox, G.looted) G.looted, G.pending = nil, true
+G.tick() eq(G.looted, nil, "the next loot waits for the server even after the first mail is gone")
+G.pending = nil G.tick() eq(G.looted, 1, "the next loot can start now")
+
 C = purchase() -- leaving while a mail is on its way
 G.inbox[2] = { kind = "expired", id = 3, n = 4 }
 G.fire("MAIL_SHOW") C.Run() G.closeMail() G.tick()

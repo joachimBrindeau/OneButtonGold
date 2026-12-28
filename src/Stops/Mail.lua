@@ -50,14 +50,15 @@ function M.Collect()
   AutoLootMailItem(i)
   C_Timer.NewTicker(0.3, function(t)
     if collecting ~= mine then return t:Cancel() end -- the mailbox was opened again: its inbox may not have loaded yet
-    if not C_Mail.IsCommandPending() then tries = tries + 1 end -- the server is still busy with it
+    local pending = C_Mail.IsCommandPending()
+    if not pending then tries = tries + 1 end
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
-    if not taken and ns.at.mail and tries <= 20 and not collecting.failed then return end
+    if ns.at.mail and not collecting.failed and (pending or not taken and tries <= 20) then return end
     t:Cancel()
     if taken then
       if not ns.at.mail then M.Track(mail) end
-      return M.Collect()
+      if not pending or not ns.at.mail then return M.Collect() end
     end
     if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
     stop()
