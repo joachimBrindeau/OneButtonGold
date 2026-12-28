@@ -124,6 +124,17 @@ do -- every cancel of our goods counts, whoever asked for it
     G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "the late cancel counts once")
   end
 end
+do -- the game answers our own cancel with 0 instead of the auction
+  undercut({ { 800, 50 } }) C.Run() has(text(), "Cancelling 100 Item5") G.fire("AUCTION_CANCELED", 0)
+  eq(text():find("Cancelling", 1, true), nil, "goes on at once") eq(OneButtonGoldCharDB.returning[5], 100, "on its way back") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
+  G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 100, "counted once")
+  undercut({ { 1000, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  C_AuctionHouse.CancelAuction(72) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.clock = G.clock + 1 C_AuctionHouse.CancelAuction(70)
+  G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 40, "the one that waits, not the one refused before")
+end
 undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
 eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
 undercut({ { 800, 50 } }, nil, true) OneButtonGoldFrame:Show()

@@ -99,7 +99,7 @@ end
 local function answerCancels()
   local cancels = unanswered
   unanswered = {}
-  for _, c in ipairs(cancels) do G.fire("AUCTION_CANCELED", c.auction) end
+  for _, c in ipairs(cancels) do G.fire("AUCTION_CANCELED", c.auction % 2 == 0 and c.auction or 0) end -- the game may not say which
 end
 -- New mail about our auctions, and the game tells.
 local function send(mail)

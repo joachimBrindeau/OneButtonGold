@@ -112,7 +112,20 @@ function A.RepriceStep()
   end
 end
 
-ns.On("AUCTION_CANCELED", function(auctionID) cancelled(auctionID) ns.Refresh() end)
+-- The game answers our own cancel with 0 instead of the auction: that is the oldest one that waits, else one given up before.
+local function oldest()
+  local first, best
+  for auctionID, c in pairs(cancelling) do
+    local rank = waiting(c) and c.sent or math.huge
+    if not first or rank < best then first, best = auctionID, rank end
+  end
+  return first
+end
+ns.On("AUCTION_CANCELED", function(auctionID)
+  if auctionID == 0 then auctionID = oldest() end
+  if auctionID then cancelled(auctionID) end
+  ns.Refresh()
+end)
 function A.CollectedCancel(id, qty)
   if ns.char.returning[id] then return end -- the mail may belong to a cancel already counted
   local match -- mail has no auction ID, so require a unique match that the owned count no longer shows
