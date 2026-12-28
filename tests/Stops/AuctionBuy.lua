@@ -79,6 +79,12 @@ for price, warned in pairs({ [110] = false, [111] = true }) do -- the list knows
   materials() G.bag[1] = 0 local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) local p = seen(id) if p and id == 1 then p.now = price end return p end
   G.ns.Auction.Shop() eq(S.said("in the last scan, above my limit"), warned, "a price of " .. price)
 end
+do -- the list is not opened during a scan, which it would disturb, and a material without a known price is no problem
+  C = materials() G.bag[1], G.wanted = 0, nil local scanning = C.Scanning
+  C.Scanning = function() return true end G.ns.Auction.Shop() eq(G.wanted, nil, "not during a scan") C.Scanning = scanning
+  local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) if id ~= 1 then return seen(id) end end
+  G.ns.Auction.Shop() eq(G.wanted and #G.wanted, 1, "listed without a known price") eq(S.said("in the last scan"), false, "nothing to warn about")
+end
 materials() -- too expensive: what is in the bags or on its way is still crafted
 G.bag[1], OneButtonGoldCharDB.mail[1], G.market[1] = 61, 40, { { 500, 5000 } } visit(1) text() eq(line().left, 50, "shrunk to what we have")
 materials() -- vendor goods are not bought at the Auction House

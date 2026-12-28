@@ -34,6 +34,12 @@ G.ns.Core.Run() eq(#G.posted, 1, "cannot offer a second post over the native con
 G.acceptPost() G.finishPost()
 eq(line().toPost, 0, "late native confirmation still counts")
 
+do -- the player confirms a post of their own: nothing of ours to wait for
+  bought() G.asks = true G.fire("AUCTION_HOUSE_SHOW") local loc = { id = 5 }
+  C_AuctionHouse.PostCommodity(loc, 2, 1, 900) AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, 1, 900)
+  G.warnPost() G.acceptPost() S.lookUp(5) has(text(), "Post 100 Item5")
+end
+
 bought() ask() G.warnPost()
 G.clock = G.clock + G.ns.ANSWER + 1 G.postWarning = nil
 S.lookUp(5) has(text(), "Post 100 Item5")

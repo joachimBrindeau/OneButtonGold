@@ -18,6 +18,17 @@ for _, busy in ipairs({ "throttled", "loading" }) do -- the server is not ready 
   G[busy] = false text() eq(#G.searches, 2, "looked up as soon as possible")
 end
 
+do -- item data that loads wakes the window only for the item we wait for, once, and never during a scan
+  C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.loading = true G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item1")
+  local looks, scanning = 0, C.Scanning
+  G.ns.UI = { Refresh = function() looks = looks + 1 end }
+  G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", 2) eq(looks, 0, "data of another item")
+  C.Scanning = function() return true end G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", 1) eq(looks, 0, "not during a scan") C.Scanning = scanning
+  G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", 1) eq(looks, 1, "data of the item we wait for")
+  G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", 1) eq(looks, 1, "only once")
+  G.ns.UI, G.loading = nil, false
+end
+
 -- The game can count a search row before its data is available. Do not use only part of the list.
 C = materials()
 G.market[1] = { { 100, 100 }, false, { 105, 100 } }
