@@ -169,6 +169,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `ns.NearestVendor(id, from)` is the purchase destination for steps and travel estimates. For limited stock it only looks for the vendor whose stock we saw.
 - `Places.lua` also has `ns.InReach(near)`: whether the game's interact key would pick someone who serves at that place. Then `StepButton.lua` lends the next step key to the game's own interact binding, with the same override as for a spell. Without a next step key, or with the interact key off in the game's options, nothing changes.
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor runs that step once per visit, when all goods are loaded and only for the plan the player came with. What is left takes a click.
+  `Merchant.Go` marks a buying destination, including for recipes. On `GOSSIP_SHOW`, NextGold opens that NPC's only option if it is an available shop and no quests are shown. Shift keeps the next dialogue manual. The shortcut does not confirm purchases.
   Goods of the plan that the player buys in Blizzard's own window count like ours, once they reach the bags.
   `DropBlocked()` takes goods off the plan that their vendor is known not to sell to us, or only for too much. It runs before every step, so the player is not sent there for nothing.
   What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever.

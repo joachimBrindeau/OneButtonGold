@@ -3,6 +3,25 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
+function M.Go(phase, text, near, about)
+  local step = ns.Core.Go(phase, text, near, about)
+  step.shop = near -- the destination even if its map does not allow waypoints
+  return step
+end
+
+ns.On("GOSSIP_SHOW", function()
+  if ns.at.merchant or InCombatLockdown() or IsShiftKeyDown() then return end
+  local G = C_GossipInfo
+  if G.GetNumAvailableQuests() ~= 0 or G.GetNumActiveQuests() ~= 0 then return end
+  local options = G.GetOptions()
+  local only = options[1]
+  -- Forever exposes the vendor gossip icon (132060), not a service type. Let the game handle its own auto-selection.
+  if #options ~= 1 or only.icon ~= 132060 or only.status ~= Enum.GossipOptionStatus.Available then return end
+  if only.selectOptionWhenOnlyOption and not G.ForceGossip() then return end
+  local shop = ns.Core.NextStep().shop
+  if ns.InReach(shop, "npc") and UnitName("npc") == shop.name then G.SelectOptionByIndex(only.orderIndex) end
+end)
+
 local buying -- the newest stack the button waits for, until the goods arrive
 local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
 local function fresh(stack) return stack and time() - stack.at < ns.ANSWER end

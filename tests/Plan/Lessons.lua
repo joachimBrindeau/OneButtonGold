@@ -134,6 +134,9 @@ do
   advise(function() G.map, G.npc, G.scan["50"] = 1, "Creature-0-0-0-0-9-0", 300 end)
   G.fire("MERCHANT_CLOSED") G.frameEnds()
   G.has(text(), "Buy the recipe for Robe from Trader Bob")
+  G.gossip = { { icon = 132060, status = 0, orderIndex = 1 } }
+  G.fire("GOSSIP_SHOW") eq(G.selectedGossip, 1, "opens the planned recipe merchant too")
+  G.fire("MERCHANT_CLOSED") G.frameEnds()
   l = phase("learn")[1].learn
   eq(l.seconds > 0, true, "charges for the trip")
   G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the observed merchant")

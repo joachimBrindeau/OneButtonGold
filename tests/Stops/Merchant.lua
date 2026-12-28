@@ -5,6 +5,40 @@ local phase, text, line, logged, arrive = S.phase, S.text, S.line, S.logged, S.a
 local plan, flip, materials, find = S.plan, S.flip, S.materials, S.find
 local C
 
+---------------------------------------------------------------- shop dialogue on a buying route
+do
+  local merchant = "Creature-0-0-0-0-9-0"
+  local function nearby()
+    G.map, G.npc = 13, merchant -- a known location that cannot be marked
+    G.gossip = { { icon = 132060, status = 0, orderIndex = 4 } }
+    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  end
+  C = flip() G.fire("MERCHANT_CLOSED") nearby()
+  eq(C.NextStep().near, nil, "the shortcut does not depend on a waypoint")
+  eq(C.NextStep().phase, "vendor", "buying for resale")
+  local option = G.gossip[1]
+  local function talk(expected, why)
+    G.selectedGossip = nil G.fire("GOSSIP_SHOW") eq(G.selectedGossip, expected, why)
+  end
+  G.npc = "Creature-0-0-0-0-8-0" talk(nil, "not the shop even with the same name") G.npc = merchant
+  G.shift = true talk(nil, "Shift leaves the dialogue open") G.shift = nil
+  G.combat = true talk(nil, "no dialogue shortcut in combat") G.combat = nil
+  G.activeQuests = 1 talk(nil, "do not skip active quests") G.activeQuests = nil
+  G.offeredQuests = 1 talk(nil, "do not skip offered quests") G.offeredQuests = nil
+  G.gossip[2] = option talk(nil, "do not choose between services") G.gossip[2] = nil
+  option.icon = 132058 talk(nil, "not a trainer option") option.icon = 132060
+  option.status = 1 talk(nil, "not an unavailable option") option.status = 0
+  option.selectOptionWhenOnlyOption = true talk(nil, "leave native auto-selection to Blizzard")
+  G.forceGossip = true talk(4, "select the current shop's option by its native order index")
+  eq(G.ns.at.merchant, true, "opens the shop") eq(G.gold, 1000000, "does not confirm a purchase")
+  talk(nil, "not again when the shop is already open")
+  C = G.start() G.learn() nearby() C.MakePlan()
+  eq(C.NextStep().phase, "vendor", "buying crafting supplies")
+  talk(4, "opens the material vendor as well")
+  G.fire("MERCHANT_CLOSED") G.bag[2] = 100
+  talk(nil, "no shop shortcut once it is no longer the next stop")
+end
+
 ---------------------------------------------------------------- vendor flips
 C = flip()
 has(text(), "Buy 100 Item5, 5000c") C.Run() -- one click, five stacks

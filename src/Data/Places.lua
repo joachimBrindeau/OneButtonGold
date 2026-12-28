@@ -9,9 +9,9 @@ local function whois(unit)
   return kind .. (id or "")
 end
 
--- True when the game's interact key would now pick one of those who serve at this place, whichever is closest.
-function ns.InReach(near)
-  local who = near and whois("softinteract")
+-- Does this unit serve at the stop? By default check who the game's interact key would pick.
+function ns.InReach(near, unit)
+  local who = near and whois(unit or "softinteract")
   return who and near.folk[who] or false
 end
 
