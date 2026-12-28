@@ -62,11 +62,10 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
 end)
 
 -- Requests can be throttled, and lookups can be lost: try again while the Auction House is open.
+-- An error in one of these must not hold up the others at each look.
 C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
-  A.CountListed()
-  ns.Core.ScanOn()
-  ns.Core.Arrive()
+  for _, look in ipairs({ A.CountListed, ns.Core.ScanOn, ns.Core.Arrive }) do securecallfunction(look) end
   if ns.Core.Scanning() then
     if ns.UI then ns.UI.ShowStep() end
   elseif A.Waits() or A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end

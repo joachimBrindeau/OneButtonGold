@@ -257,7 +257,7 @@ ns.On("BAG_UPDATE_DELAYED", function()
     if count ~= w.count then changed[#changed + 1] = { id = id, watch = w, change = count - w.count } end
     w.count = count
   end
-  for _, c in ipairs(changed) do if watches[c.id] == c.watch then c.watch.fn(c.change) end end
+  for _, c in ipairs(changed) do if watches[c.id] == c.watch then securecallfunction(c.watch.fn, c.change) end end
   if ns.at.craft or ns.at.mail then ns.Settle() end
   ns.Refresh()
 end)

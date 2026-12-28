@@ -85,7 +85,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
 - `ns.market`: the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.prices` are kept per market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `trainer`, `craft` and `bank`.
-- `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order. Only `PLAYER_LOGIN` runs before `ns.db` exists.
+- `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order, each through the game's `securecallfunction`: an error is shown, and the others still run. So do bag watches and the looks of each second at the Auction House. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.

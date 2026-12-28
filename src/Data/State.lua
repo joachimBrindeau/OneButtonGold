@@ -5,7 +5,7 @@ local handlers = {}
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, ...)
   if not ns.db and event ~= "PLAYER_LOGIN" then return end
-  for _, fn in ipairs(handlers[event]) do fn(...) end
+  for _, fn in ipairs(handlers[event]) do securecallfunction(fn, ...) end -- shows an error and goes on: the others must still hear it
 end)
 
 -- events: one or more, with spaces between them.
