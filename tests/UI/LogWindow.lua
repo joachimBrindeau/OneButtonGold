@@ -43,7 +43,8 @@ do
   end
   for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
   do -- an item looks the same in Items and in a day
-    local day = OneButtonGoldLogFrame.list.rows[6].row click(3) local item = OneButtonGoldLogFrame.list.rows[4].row
+    click(3)
+    local item, day = OneButtonGoldLogFrame.list.rows[4].row, OneButtonGoldLogFrame.list.rows[7].row
     eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it")
     local function tip(b) GameTooltip.lines = {} b.scripts.OnEnter(b) return table.concat(GameTooltip.lines, "\n") end
     has(tip(day), "Profit +66500c") eq(tip(day):find("Sold %d%d:%d%d") ~= nil, true, "when") has(tip(item), "Profit +66480c") -- less the deposit of what expired

@@ -4,7 +4,7 @@ local G, none = ...
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
-  "SetWidth", "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
+  "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
@@ -21,14 +21,17 @@ function M:GetNumPoints() return self.restored and 1 or 0 end
 function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
 function M:GetRight() return self.right or 500 end
 function M:GetWidth() return self.w or 380 end
+function M:SetWidth(w) self.w = w end
 function M:SetPoint(point, x) self.point, self.x = point, x self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h) self.w, self.h = w, h end
 function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
-function M:SetText(t) self.text = t end
+function M:SetText(t) self.text = t if self.label then self.label.text = t end end
 function M:GetText() return self.text end
+function M:GetUnboundedStringWidth() return #(tostring(self.text or "")) * 6 end
+function M:IsTruncated() return self:GetUnboundedStringWidth() > self:GetWidth() end
 function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() return self.highlight end
 function M:SetTitle(t) self.title = t end
 function M:SetupMenu(f) G.dropdown = f end
@@ -48,13 +51,15 @@ function M:CreateFontString() return G.frame() end
 M.CreateTexture = M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end
 function M:GetFontString() -- a button has no label before its first text. The game centers it
-  if self.text and not self.label then self.label = G.frame() self.label:SetPoint("CENTER") end
+  if self.text and not self.label then self.label = G.frame() self.label:SetText(self.text) self.label:SetPoint("CENTER") end
   return self.label
 end
 function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
+  local old = self.rows or {}
   self.rows = p
   if not OneButtonGoldLogFrame or OneButtonGoldLogFrame.list ~= self then G.rows = p end
-  for _, d in ipairs(p) do local r = G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r end
+  for _, d in ipairs(old) do G.releaseRow(self, d.row) end
+  for i, d in ipairs(p) do local r = old[i] and old[i].row or G.frame() G.fillRow(r, d) G.fillRow(r, d) d.row = r r:Show() end
 end
 
 function G.releaseRow(list, row)
