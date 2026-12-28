@@ -2,9 +2,11 @@
 local _, ns = ...
 
 local hover -- a secure button for the craft under the mouse: lies over its row
+local replacingRows -- after a refresh, keep the offer if its row still casts the same spell
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
+local NOTE_WIDTH = math.floor(ns.UI.WIDTH / 3) -- leave room for the name and the log's leading column
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
 -- What a left click on an item does, nil for nothing.
@@ -33,13 +35,11 @@ local function clicked(row, button)
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
       menu:CreateButton("Skip this time", function()
-        if row.data ~= d then return end
         local live = d.item
         if live.line then ns.Core.Skip(live.line) else ns.Lesson.Skip(live.learn) ns.Refresh() end
       end)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
-        if row.data ~= d then return end
         local live = d.item
         if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.RecipeKey(live.learn.recipe), true) end
       end)
@@ -76,6 +76,7 @@ end
 
 local function build(row)
   row.note = ns.UI.Text(row, "GameFontHighlight", "RIGHT", -6, 0)
+  row.note:SetWordWrap(false)
   row.lead = ns.UI.Text(row, "GameFontDisable", "LEFT", 20, 0) -- a column of its own, so that the names line up
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
@@ -85,6 +86,8 @@ local function build(row)
   ns.UI.OneLine(row, "LEFT"):SetPoint("RIGHT", row.note, "LEFT", -6, 0) -- fill sets the left edge
   row:SetHighlightTexture(ROW_HIGHLIGHT, "ADD")
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  row:EnableMouse(true)
+  row:SetMotionScriptsWhileDisabled(true)
   row:SetScript("OnClick", clicked)
   row:SetScript("OnEnter", enterRow)
   row:SetScript("OnLeave", GameTooltip_Hide)
@@ -122,7 +125,6 @@ function ns.UI.ShowRows(window, rows, empty)
   local same = drawn and #drawn == #rows
   for i, d in ipairs(rows) do
     display(d)
-    d.list = window.list
     if same and not sameDisplay(d, drawn[i]) then same = false end
   end
   if same then
@@ -130,8 +132,11 @@ function ns.UI.ShowRows(window, rows, empty)
     return
   end
   window.drawnRows = rows
-  if hover.row and hover.row.data and hover.row.data.list == window.list then ns.UI.LeaveRow() end
+  replacingRows = true
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+  replacingRows = nil
+  local row = hover.row
+  if row and not (row:IsShown() and row.data.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
@@ -144,9 +149,10 @@ local function fill(row, d)
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
   row.note:SetText(d.note or "")
+  row.note:SetWidth(math.max(1, math.min(NOTE_WIDTH, row.note:GetUnboundedStringWidth())))
   row.bar:SetShown(d.phase ~= nil)
   row.sign:SetShown(d.phase ~= nil)
-  row:EnableMouse(not d.done) -- nothing to open
+  row:SetEnabled(not d.done) -- completed rows can still show clipped text on hover
   row:GetHighlightTexture():SetAlpha(d.clickable and 1 or 0) -- only what a click does something for
   local menu = d.menu ~= nil
   row.menu:SetShown(menu)
@@ -187,10 +193,7 @@ function ns.UI.CreateList(window)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(ROW_HEIGHT)
   view:SetElementInitializer("Button", fill)
-  view:SetElementResetter(function(row)
-    row.data = nil
-    if row == hover.row then ns.UI.LeaveRow() end
-  end)
+  view:SetElementResetter(function(row) if not replacingRows and row == hover.row then ns.UI.LeaveRow() end end)
   ScrollUtil.InitScrollBoxListWithScrollBar(window.list, bar, view)
 end
 

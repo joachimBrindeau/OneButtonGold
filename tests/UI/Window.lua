@@ -133,6 +133,13 @@ eq(over.shown, true, "a refresh between press and release keeps the offer")
 over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "secure hover uses the latest craft on release")
 G.menu["Skip this time"]() eq(skippedLine, newLine, "an already opened menu uses the latest line")
 G.has(hover(), "Costs you 101c")
+over.scripts.PostClick(over, "LeftButton", true)
+craft = { id = 1, qty = 8, line = item.line, spell = "Cooking", craft = { recipe = 32 } }
+ns.UI.Refresh() eq(G.rows ~= drawn, true, "changed quantity redraws")
+eq(over.shown, true, "a compatible redraw keeps the pressed offer")
+over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "release finds what the same spell now offers")
+G.menu["Skip this time"]() eq(skipped, "once", "an open choice still works after a redraw") eq(skippedLine, newLine, "it acts on the menu's product")
+G.menu["Never suggest"]() eq(skipped, "never", "the other open choice still works") eq(skippedLine, newLine, "it also acts on the menu's product")
 G.releaseRow(OneButtonGoldFrame.list, G.rows[1].row) eq(over.shown, true, "nor does another row that scrolls out")
 G.releaseRow(OneButtonGoldFrame.list, over.row)
 eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
@@ -160,6 +167,7 @@ C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } 
 G.has(hover(), "in the Auction House") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
 G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
 item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
+eq(G.rows[2].row:GetHighlightTexture().alpha, 0, "losing the action redraws the highlight even with identical text")
 -- A recipe worth learning: what it costs, what it adds, and a click marks its vendor.
 local pinned C.PinLesson = function(l) pinned = l end
 local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "vendor", about = true } }
@@ -205,6 +213,14 @@ do
   local kept, had = ns.char.plan, lines lines = {} ns.char.plan = { profit = 0, spend = 0, why = { { "Not enough profit", 7 } } }
   C.Phases = function() return {} end
   ns.UI.Refresh() eq(#G.rows, 1, "only the reason") eq(G.rows[1].text, "Not enough profit", "says it") G.rows[1].row.scripts.OnEnter(G.rows[1].row) click(1)
+  GameTooltip.lines = {} G.rows[1].row.scripts.OnEnter(G.rows[1].row)
+  eq(#GameTooltip.lines, 0, "an uncut reason needs no tooltip")
+  local longName, longNote = ("Why the plan is empty. "):rep(30), ("Long note. "):rep(30)
+  ns.char.plan.why[1] = { longName, longNote } ns.UI.Refresh()
+  local row = G.rows[1].row
+  eq(row.note:GetWidth(), math.floor(ns.UI.WIDTH / 3), "an oversized note is capped at minimum width")
+  row.scripts.OnEnter(row)
+  G.has(table.concat(GameTooltip.lines, "\n"), longName) G.has(table.concat(GameTooltip.lines, "\n"), longNote)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
   -- Goods on hold are red, and only among what is to be posted.

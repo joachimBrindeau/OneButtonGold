@@ -57,9 +57,14 @@ end
 function ns.UI.RowTooltip(row)
   local d = row.data
   local item, e = d.item, d.item and d.item.logged
-  if not (d.id or e or item and item.learn) then return end
+  local details = d.id or e or item and item.learn
+  local labelCut, noteCut = row:GetFontString():IsTruncated(), row.note:IsTruncated()
+  if not (details or labelCut or noteCut) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-  if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip:SetText(d.text) end
+  if d.id then GameTooltip:SetItemByID(d.id) else GameTooltip_SetTitle(GameTooltip, d.text) end
+  if d.id and labelCut then GameTooltip_AddNormalLine(GameTooltip, d.text) end
+  if noteCut then GameTooltip_AddNormalLine(GameTooltip, d.note) end
+  if not (details and item) then GameTooltip:Show() return end
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   if item.bags then
     addValue("In bags", item.bags)
