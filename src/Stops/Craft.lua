@@ -84,8 +84,11 @@ local function made(l, order)
   ns.Settle()
   ns.Core.Began(order and order.plan)
   local recipe = order and order.line or l
-  local cost = 0
-  for _, i in ipairs(recipe.inputs) do cost = cost + i.qty * ns.Planner.MaterialCost(i.unit, ns.char.paid[i.id]) end
+  local cost, spent = 0, 0 -- for the floor, never less than planned. spent: what we really paid
+  for _, i in ipairs(recipe.inputs) do
+    local paid = ns.char.paid[i.id]
+    cost, spent = cost + i.qty * ns.Planner.MaterialCost(i.unit, paid), spent + i.qty * (paid or i.unit)
+  end
   local unit = math.max(recipe.unitCost, cost / recipe.yield)
   if l then
     if ns.Planner.Made(l, unit) then M.Unfind(l) end
@@ -94,7 +97,7 @@ local function made(l, order)
     ns.Planner.Returned(l, recipe.yield, recipe.yield)
     ns.Planner.Paid(l, unit)
   end
-  ns.Pay(recipe.output, l and l.unitCost or unit)
+  ns.Pay(recipe.output, spent / recipe.yield)
   ns.Log("crafted", { id = recipe.output, qty = recipe.yield })
   cooling = recipe.recipe
   ns.Refresh()

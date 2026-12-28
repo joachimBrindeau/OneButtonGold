@@ -42,6 +42,16 @@ do -- the casts of others change nothing here
   G.ns.UI = nil
 end
 
+do -- materials bought for less than planned: the goods count at what was spent, and are still not posted for less than planned
+  bench(5) open("Leatherworking")
+  local planned = S.find(3).unitCost
+  OneButtonGoldCharDB.paid[1], OneButtonGoldCharDB.paid[2] = 80, 50
+  local before = G.ns.AtWork()
+  C_TradeSkillUI.CraftRecipe(77, 1)
+  eq(OneButtonGoldCharDB.paid[3], 42, "two at 80 and one at 50 make five") eq(G.ns.AtWork(), before, "crafting spends nothing")
+  eq(S.find(3).unitCost, planned, "the floor stays")
+end
+
 -- Resetting or replanning does not cancel a cast already accepted by the game.
 for _, replace in ipairs({ false, true }) do
   C = bench(5) open("Leatherworking")
