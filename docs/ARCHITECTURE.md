@@ -162,6 +162,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
   The Auction House ticker retries when Blizzard cannot yet classify a bag item. That item is never offered for posting while unknown, does not block other posts, and after `ns.ANSWER` seconds no longer delays planning.
   Blizzard's posting warning has no timeout. The addon waits while it is visible. Accepting it starts a fresh wait for the bag update.
+  Goods of the plan that the player posts in Blizzard's own window count like ours, once they leave the bags.
 - `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
   until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request without an error when the Auction House closes. A timeout or general error stops the wait but still lets a late answer confirm the cancel by auction ID.

@@ -15,7 +15,9 @@ local late -- vendor goods still on their way to the bags: { id, quantity } each
 local cheapest, loss -- the least one of our Item5 cost, nil when we have none. loss: a post for less than that
 local jump, total, dear -- jump: how the price moves between lookup and quote. total: the last quote. dear: a purchase that cannot pay
 local lastBought -- the item of the newest purchase
-local byHand, handBuys, own, failures = false, 0, 0, 0 -- byHand: the player buys in Blizzard's own window. own: what that cost since the plan was made. failures: of mail and scans
+-- byHand: the player buys in Blizzard's own window. failures: of mail and scans
+local byHand, handBuys, failures = false, 0, 0
+local own -- what that added to the gold at work since the plan was made, as a higher price counts for all we have
 local scans, parts = 0, 0 -- searches of a scan that were answered, and Item1 made from Item6
 local unwanted -- products refused for ever in this run, by ID: their goods are left to the player
 local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
@@ -187,9 +189,20 @@ local function buyByHand()
   local n = random(20)
   C_AuctionHouse.StartCommoditiesPurchase(1, n) answerQuote()
   if total > G.gold then return end
-  byHand, handBuys, own = true, handBuys + 1, own + total
+  byHand, handBuys = true, handBuys + 1
   C_AuctionHouse.ConfirmCommoditiesPurchase(1, n)
   byHand = false
+end
+-- The player posts some goods of the plan in Blizzard's own window.
+local handPosts = 0
+local function postByHand()
+  local l = G.ns.Line(random(2) == 1 and 3 or 5)
+  local n = l and math.min(l.toPost, G.unbound(l.output)) or 0
+  if n == 0 or not G.ns.at.ah or refusePost or S.text():find("^Posting ") then return end
+  n, handPosts, G.asks = random(n), handPosts + 1, true -- they leave the bags a moment later
+  C_AuctionHouse.PostCommodity({ id = l.output }, 2, n, 1000)
+  G.asks = nil
+  G.add(l.output, -n)
 end
 local function mailFails()
   leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
@@ -254,7 +267,7 @@ local ACTS = {
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
   { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
   { 3, "post refused", function() refusePost = true end },
-  { 3, "buy by hand", buyByHand }, { 1, "mail fails", mailFails }, { 2, "scan fails", scanFails },
+  { 3, "buy by hand", buyByHand }, { 3, "post by hand", postByHand }, { 1, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
@@ -451,6 +464,7 @@ for run = 1, RUNS do
       if char().plan and char().plan.points then leveled = leveled + 1 end
       if work > LIMIT * 0.8 then tight = tight + 1 end
       if char().plan ~= plan then surprise, own = 0, 0 elseif G.gold >= before then surprise = surprise + math.max(0, work - worked) end
+      if act[3] == buyByHand then own = own + math.max(0, work - worked) end
       -- Only spending can break it. A tenth more, as prices move. A craft that was begun goes on after goods came back
       -- unexpectedly, but no more of those goods are bought.
       if G.gold < before and act[3] ~= buyByHand and work > LIMIT * 1.1 + own + (lastBought == 5 and 0 or surprise) then return "spent over the limit" end
@@ -468,6 +482,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and failures > RUNS / 10 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d failures, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, failures, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and handBuys > RUNS / 10 and handPosts > RUNS / 20 and failures > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d bought by hand, %d posted by hand, %d failures, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, handBuys, handPosts, failures, hovered))

@@ -10,7 +10,10 @@ function A.WaitingForPostData() return waitingSince ~= nil end
 
 local function findInBags(id) return (select(2, ns.Postable(id))) end
 
-local function post(line, loc, qty, unit, status)
+local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
+
+-- Waits until posted goods leave the bags, and counts them then.
+local function await(line, loc, qty, unit)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
@@ -33,6 +36,12 @@ local function post(line, loc, qty, unit, status)
     ns.Mail.Posted(id, done, cost, gain)
     ns.Log("posted", { id = id, qty = done, unit = unit })
   end)
+end
+
+local function post(line, loc, qty, unit, status)
+  local id = line.output
+  await(line, loc, qty, unit)
+  ours = true
   local deposit -- asked after posting, so it can never stop a post
   if status == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
@@ -45,8 +54,17 @@ local function post(line, loc, qty, unit, status)
     end
     deposit = C_AuctionHouse.CalculateItemDeposit(loc, 2, qty)
   end
+  ours = nil
   if deposit then ns.db.deposit[id] = deposit / qty end
 end
+
+-- Posted by hand: goods of the plan count as when we post them. Others are the player's own.
+local function byHand(loc, qty, unit)
+  local line = not ours and ns.char and ns.Line(C_Item.GetItemID(loc))
+  if line and line.toPost > 0 then await(line, loc, math.min(qty, line.toPost), unit) end
+end
+hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, _, qty, unit) byHand(loc, qty, unit) end)
+hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, _, qty, _, unit) byHand(loc, qty, unit) end)
 
 -- Blizzard confirms the cached location before the goods leave the bags.
 local function confirmed(loc)
