@@ -12,6 +12,13 @@ P.Bought(l, 5, 40) eq(l.left, 15, "less to buy") eq(l.toPost, 5, "more to sell")
 P.Hold(l, 3) P.Posted(l, 4) eq(l.toPost, 2, "posted") eq(l.held, 3, "still on hold") P.Returned(l, 3, 0) eq(l.toPost, 5, "came back") eq(l.held, nil, "looked at again")
 local before = l.left P.Returned(l, 3, 2) eq(l.left, before - 2, "those the plan did not count on replace purchases") P.Posted(l, 3)
 P.Recheck(l, 1) eq(l.toPost, 1, "sold by hand") P.Posted(l, 9) eq(l.toPost, 0, "never below nothing")
+do -- one line makes a material, another buys it: what is short is bought, whichever comes first
+  local function line(made) return { kind = "craft", left = 1, inputs = { { id = 6, qty = 2, unit = made and 10 or 30, source = "ah", made = made } } } end
+  for _, lines in ipairs({ { line(true), line() }, { line(), line(true) } }) do
+    local need = P.Needs(lines)[6] eq(need.qty, 4, "for both") eq(need.made, nil, "bought") eq(need.unit, 30, "at what buying costs")
+  end
+  eq(P.Needs({ line(true), line(true) })[6].made, true, "made for both: not bought")
+end
 P.Retire(l, 2) eq(l.left + l.spend + l.profit + l.share, 0, "nothing left to do or gain") eq(l.toPost, 2, "its goods stay")
 local new = P.NewLine(craft, {}, 30, sale) P.Grow(new, 2, { cost = 60, spend = 60, profit = 9 }) P.Inherit(new, l) eq(new.toPost, 2, "taken over") eq(new.unitCost, 70, "at what they cost")
 eq(P.Made(new, 10), false, "one more to make") eq(new.toPost, 4, "two from each craft") P.Bought(new, 1, 10) eq(new.left, 1, "bought ones do not count as crafts") eq(P.Made(new, 10), true, "the last one")

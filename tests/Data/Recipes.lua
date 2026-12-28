@@ -16,6 +16,9 @@ G.start() G.learn()
 G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
+for wait, stock in pairs({ [60000] = false, [60001] = 1 }) do -- a minute is no reason to make only one
+  G.start() GetSpellBaseCooldown = function() return wait end G.learn() eq(OneButtonGoldCharDB.recipes[77].stock or false, stock, wait .. " ms")
+end
 -- Totem requirements remain in Blizzard's list when met. The tool can leave the bags while the profession is closed.
 do
   G.start() G.bag[9], G.needs = 1, { { "Item9", 1 } }

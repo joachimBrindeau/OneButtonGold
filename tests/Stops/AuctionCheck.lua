@@ -109,6 +109,10 @@ do
   do -- it names the one without prices, also when that is the first of the list
     start() answer(3) answer(4) silence(1) has(text(), "No complete prices for Item1")
   end
+  do -- what the checks will need is asked ahead, the products first
+    start() second(5) local soon = G.ns.Auction.ChecksSoon()
+    eq(table.concat(soon, " "), "6 3 4 1", "both products, then their materials, in the order of the checks")
+  end
   local function buy() -- the other product goes on, with only its own share of the material they both need
     start() second(5) answer(6) answer(3) silence(4) answer(1)
     has(text(), "Buy 10 Item1", "not the 20 for both") C.Run()

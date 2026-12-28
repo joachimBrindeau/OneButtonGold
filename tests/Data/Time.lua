@@ -61,7 +61,17 @@ do
   open(0, "AUCTION_HOUSE_CLOSED") open(0, "AUCTION_HOUSE_SHOW", "Creature-0-1-2-3-55-0") open(0, "AUCTION_HOUSE_CLOSED") open(560, "MAIL_SHOW") open(560, "MAIL_CLOSED")
   local auctioneer = G.ns.Nearest("Auctioneer") eq(auctioneer.x, 0, "knows where it was") eq(G.ns.Nearest("Mailbox").at.x, 560, "the mailbox too")
   G.reach = "Creature-0-1-2-3-55-9" eq(G.ns.InReach(auctioneer), true, "and who serves there") G.reach, G.npc = nil, nil
+  G.ns.Opened("craft") eq(G.ns.char.spots[UnitName("npc")], nil, "a profession window is no place")
+  open(580, "MAIL_SHOW") open(580, "MAIL_CLOSED") eq(#G.ns.char.spots.Mailbox, 1, "20 yards away: the same one")
+  open(581, "MAIL_SHOW") open(581, "MAIL_CLOSED") eq(#G.ns.char.spots.Mailbox, 2, "farther: another") table.remove(G.ns.char.spots.Mailbox)
   G.place = { 0, 0, 0, 1 } local before = T.Left() eq(before, 268, "purchase 15, mail 3, post 10, the least to the Auction House, and 100 to the mailbox and back")
   G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
   G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")
+end
+do -- every vendor on the way counts
+  S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0 local T = G.ns.Time
+  G.ns.Nearest = function(id) return (id == 2 or id == 5) and { name = "N" .. id, continent = 1, at = { x = id, y = 0 } } or nil end
+  local first, second = S.find(5), S.find(3) eq(first.left > 0 and second.left > 0, true, "Item2 for a craft, and Item5 to resell")
+  local both = T.Left() first.left, first.toPost, G.bag[5] = 0, first.left, first.left
+  eq(both - T.Left(), 45, "the purchase, and the way to its vendor")
 end

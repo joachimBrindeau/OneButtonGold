@@ -37,6 +37,7 @@ do
   l = advise(function() side = "A" G.scan["50"] = 300 end) eq(l.from, "ah", "the other side's vendor: Auction House") eq(l.cost, 300, "its price there")
   l = advise(function() G.sells = 0 G.scan["50"] = 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
   eq(advise(function() side = "A" end), nil, "not for sale")
+  l = advise(function() items[100] = { "Pattern: Robe", 9 } side = "A" G.scan["50"], G.scan["100"] = 300, 200 end) eq(l.cost, 200, "the cheaper of two items that teach it")
   eq(advise(function() side = "A" G.scan["50"] = 1e8 end), nil, "does not repay its cost")
   l = advise(function() G.requires = "Requires Tailoring (301)" end) eq(l.skill, 301, "worth more skill") eq(l.prof, "Tailoring", "of this profession") eq(phase("learn"), nil, "not to learn yet")
   eq(advise(function() G.requires = "Requires Cooking (1)" end), nil, "not our profession")
