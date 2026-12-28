@@ -20,6 +20,7 @@ local unwanted -- products refused for ever in this run, by ID: their goods are 
 local stopsAfter -- crafts made before the next batch is interrupted, nil when it is not
 local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
 local leveled = 0 -- steps with a plan that gives skill points
+local refusePost, refusing, refused = false, false, 0 -- the next post is refused, the game still has to say so, and how many were
 -- With G.slow, vendor goods arrive later. Once per run: a login keeps the vendor.
 local function openVendor()
   local buy = BuyMerchantItem
@@ -57,6 +58,7 @@ local function openMarket()
     return confirm(id, n)
   end
   C_AuctionHouse.PostCommodity = function(loc, duration, n, unit)
+    if refusePost then refusePost, refusing, refused = false, true, refused + 1 return end
     lastAuction = lastAuction + 1
     if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
     table.insert(G.owned, { loc.id, n, total = unit, auction = lastAuction })
@@ -86,6 +88,7 @@ local function send(mail)
   G.fire("UPDATE_PENDING_MAIL")
   if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end -- an open inbox shows it
 end
+local function answerPost() if refusing then refusing = false G.fire("AUCTION_HOUSE_POST_ERROR") end end
 local function answerLookup() local live = G.ns.Auction.live if live and G.market[live.id] then G.results(live.id) end end
 local function answerQuote()
   local unit = math.floor(G.market[G.quote[1]][1][1] * jump)
@@ -130,6 +133,7 @@ end
 
 local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", mail = "MAIL_CLOSED", merchant = "MERCHANT_CLOSED" }
 local function leave()
+  answerPost()
   G.looted = nil -- no mail is taken once the mailbox is closed
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
@@ -164,6 +168,14 @@ local function wear(id)
   G.bound[id], wears = (G.bound[id] or 0) + 1, wears + 1
   G.fire("BAG_UPDATE_DELAYED")
 end
+-- The player sells or uses some by hand. Not while a post is on its way: the game could not tell which of them left.
+local gone, uses = {}, 0 -- goods to sell that left so, by ID: only the next visit to the Auction House finds out
+local function use(id)
+  local n = math.min(G.unbound(id), random(30))
+  if n == 0 or refusing then return end
+  gone[id], uses = (gone[id] or 0) + n, uses + 1
+  G.add(id, -n)
+end
 local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
 local function click() G.ns.Core.Run() end
 
@@ -189,7 +201,7 @@ end
 local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
   { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
-  { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels } }
+  { "^Buying ", function() if late[1] then deliverGoods() else G.fire("COMMODITY_PURCHASE_SUCCEEDED") end end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
 local function follow()
   local step = G.ns.Core.NextStep()
   if step.run then return click() end
@@ -216,6 +228,10 @@ local ACTS = {
   { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
   { 1, "price crash", function() price(random(2) == 1 and 3 or 5, 20, 500) end }, { 2, "prices recover", function() price(3, 1000, 50) price(5, 1000, 50) end },
   { 8, "bags", function() G.slots = random(7) - 1 end }, { 4, "wear", function() wear(random(2) == 1 and 3 or 5) end },
+  { 3, "use goods", function() use(random(2) == 1 and 3 or 5) end }, { 2, "use materials", function() use(random(2)) end },
+  { 3, "post refused", function() refusePost = true end },
+  { 2, "no quote", function() if S.text():find("^Getting final price") then G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
+  { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
@@ -309,7 +325,7 @@ local function miscounted(id)
   local line, worn = ns.Line(id), G.bound[id] or 0
   local have = ns.Bags(id) + ns.Bank(id) - worn
   local toPost = line and line.toPost or 0
-  if toPost > have + worn then return "more to post than we have" end -- what was worn since is only seen at the next visit
+  if toPost > have + worn + (gone[id] or 0) then return "more to post than we have" end -- what was worn or used since is only seen at the next visit
   if have > toPost + skipped and not unwanted[id] then return "goods that nobody posts" end
   if ns.Incoming(id) > math.max(0, have + worn - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
@@ -363,7 +379,7 @@ end
 -- From here on the player only follows the button: that must end, with nothing left to collect or to post.
 local function settles()
   local last, same = nil, 0
-  G.slow, jump = false, 1
+  G.slow, jump, refusePost = false, 1, false
   stopsAfter = nil
   vendorChanges(function(g) g.stock, g.refused = -1, nil end)
   serverReady()
@@ -394,6 +410,7 @@ for run = 1, RUNS do
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
+  gone, refusePost, refusing = {}, false, false
   stopsAfter = nil
   char().limit = run % 4 < 2 and LIMIT or nil
   G.ns.Core.MakePlan() -- as when the player sets a limit
@@ -426,6 +443,6 @@ end
 G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(posts > RUNS and purchases > RUNS / 5 and cancels > RUNS / 5 and early > RUNS / 5 and tight > RUNS and scans > RUNS / 5 and parts > RUNS
-  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and hovered > RUNS * STEPS,
-  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d tooltips"):format(
-    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, hovered))
+  and refusals > RUNS / 10 and stops > RUNS / 20 and leveled > RUNS / 5 and wears > RUNS / 5 and uses > RUNS / 5 and refused > RUNS / 10 and hovered > RUNS * STEPS,
+  ("too little happened: %d posts, %d purchases, %d cancels, %d early sales, %d steps near the limit, %d scans, %d parts, %d refusals, %d stopped crafts, %d steps for skill, %d worn, %d used, %d refused posts, %d tooltips"):format(
+    posts, purchases, cancels, early, tight, scans, parts, refusals, stops, leveled, wears, uses, refused, hovered))
