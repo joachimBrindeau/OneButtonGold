@@ -39,32 +39,32 @@ local function await(line, loc, qty, unit)
 end
 
 local function post(line, loc, qty, unit, status)
-  local id = line.output
   await(line, loc, qty, unit)
   ours = true
-  local deposit -- asked after posting, so it can never stop a post
   if status == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
       AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, qty, unit)
     end
-    deposit = C_AuctionHouse.CalculateCommodityDeposit(id, 2, qty)
-  else
-    if C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
-      AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
-    end
-    deposit = C_AuctionHouse.CalculateItemDeposit(loc, 2, qty)
+  elseif C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
+    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
   end
   ours = nil
-  if deposit then ns.db.deposit[id] = deposit / qty end
 end
 
--- Posted by hand: goods of the plan count as when we post them. Others are the player's own.
-local function byHand(loc, qty, unit)
-  local line = not ours and ns.char and ns.Line(C_Item.GetItemID(loc))
+-- After every post, ours too: what its deposit is. By hand, goods of the plan count as when we post them. Others are the player's own.
+local function posted(id, loc, qty, unit, deposit)
+  if deposit then ns.db.deposit[id] = deposit / qty end
+  local line = not ours and ns.Line(id)
   if line and line.toPost > 0 then await(line, loc, math.min(qty, line.toPost), unit) end
 end
-hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, _, qty, unit) byHand(loc, qty, unit) end)
-hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, _, qty, _, unit) byHand(loc, qty, unit) end)
+hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, unit)
+  local id = ns.char and C_Item.GetItemID(loc)
+  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateCommodityDeposit(id, duration, qty)) end
+end)
+hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, duration, qty, _, unit)
+  local id = ns.char and C_Item.GetItemID(loc)
+  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateItemDeposit(loc, duration, qty)) end
+end)
 
 -- Blizzard confirms the cached location before the goods leave the bags.
 local function confirmed(loc)

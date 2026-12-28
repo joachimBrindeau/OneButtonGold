@@ -41,8 +41,9 @@ do -- the player confirms a post of goods that are not in the plan: nothing of o
 end
 
 for _, how in ipairs({ "commodity", "item" }) do -- goods of the plan, posted by hand in Blizzard's window: counted as ours
-  bought() G.items[5], G.asks = how == "item" or nil, true arrive(5)
+  bought() G.items[5], G.asks = how == "item" or nil, true arrive(5) OneButtonGoldDB.deposit[5] = nil
   if how == "item" then C_AuctionHouse.PostItem({ id = 5 }, 2, 60, nil, 900) else C_AuctionHouse.PostCommodity({ id = 5 }, 2, 60, 900) end
+  eq(OneButtonGoldDB.deposit[5], 1, "its deposit, lost when they expire")
   has(text(), "Posting 60 Item5", "not offered twice") eq(line().toPost, 100, "not before they leave the bags")
   G.add(5, -60) eq(line().toPost, 40, "the rest is still to post") eq(OneButtonGoldCharDB.listed[5], 60, "on sale")
   eq(OneButtonGoldCharDB.posted.Item5.cost, 3000, "at what they cost, for the profit") eq(entry("posted").unit, 900, "in the log")

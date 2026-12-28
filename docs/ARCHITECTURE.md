@@ -217,7 +217,7 @@ The selling price is the lower of today's price and the low days. After `PROVEN`
 replaces the low days. Expected profit is multiplied by `Planner.Share`, the part of our goods that should sell: the region's
 sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The first batch
 is a part of `DAYS` days of the region's sales, or of the listings when those are unknown. Without a sale rate all goods should sell, until some expire.
-`ns.db.deposit` is `{ [itemID] = deposit for one, from the last post }`. Once some goods may expire, the expected profit loses
+`ns.db.deposit` is `{ [itemID] = deposit for one, from the last post, also by hand }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Unanswered or incomplete counts are retried while the house stays open, without extending that wait. Mail of a sale or of expired goods lowers the count too.
