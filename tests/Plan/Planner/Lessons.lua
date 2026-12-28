@@ -28,6 +28,11 @@ do
     lessons[1].learn.cost = gain * times
     eq(#P.Learn(known, { lessons[1] }, select(2, P.Plan(known, env, 1000000)), 1000000), n, "repaid after " .. times .. " plans")
   end
+  -- The trip to learn it takes time that the plan would earn with.
+  local _, terms = P.Plan(known, env, 1000000)
+  local function far(seconds) lessons[1].learn.cost, lessons[1].learn.seconds = 100, seconds return P.Learn(known, { lessons[1] }, terms, 1000000)[1] end
+  local near = far(0).worth
+  eq(math.abs(near - far(10).worth - 10 * terms.wage) < 0.01, true, "the trip costs time") eq(far(near / terms.wage + 1), nil, "too far to be worth it")
 end
 
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.
