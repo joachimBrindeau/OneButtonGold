@@ -170,6 +170,23 @@ do -- goods of the plan bought by hand in Blizzard's window: counted, not bought
   BuyMerchantItem(1, 20) G.add(2, 20) eq(OneButtonGoldCharDB.paid[2], 50, "a material too") eq(line().toPost, 0, "which is not posted")
 end
 
+for _, order in ipairs({ { 5, 2 }, { 2, 5 } }) do -- two quick purchases by hand of different goods. refused: which one the vendor refuses, 0 for none
+  for refused = 0, 2 do
+    S.two() G.slow = true
+    local slots, spent = {}, 0
+    for i, g in ipairs(G.goods) do slots[g.id] = i end
+    for _, id in ipairs(order) do BuyMerchantItem(slots[id], 10) end
+    if refused > 0 then G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) end
+    for n, id in ipairs(order) do
+      if n ~= refused then
+        G.add(id, 10) spent = spent + 500
+        if n == 1 and refused == 0 then has(text(), "Buying 0 of 10 Item" .. order[2], "still waits for the second") end
+      end
+    end
+    eq(G.ns.AtWork(), spent, ("Item%d first, refused %d: all that arrived counts"):format(order[1], refused))
+  end
+end
+
 -- Goods shown in red are tried. Only what the game refuses leaves the plan, or we would be sent back for ever.
 do
   local LEVEL = "You must reach level 40 to purchase that item."

@@ -3,7 +3,15 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
-local buying -- the current stack, until the goods arrive
+local buying -- the newest stack the button waits for, until the goods arrive
+local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
+local function fresh(stack) return stack and time() - stack.at < ns.ANSWER end
+-- One of the stacks still on their way, and how many there are.
+local function onTheWay()
+  local one, n = nil, 0
+  for _, s in pairs(awaited) do if fresh(s) then one, n = s, n + 1 end end
+  return one, n
+end
 local going -- the plan the player clicked to buy for: the next stacks follow by themselves
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
@@ -32,7 +40,7 @@ end
 local function await(id, want, unit, resale, red)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
   local stack = { id = id, qty = want, due = want, at = time(), red = red }
-  buying = stack
+  buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
     -- Too late, and away from him: these came from elsewhere.
@@ -47,8 +55,11 @@ local function await(id, want, unit, resale, red)
     stack.due = stack.due - net
     if resale then ns.Planner.Bought(ns.LineFor(resale, unit), net, unit) end
     net = 0
-    if stack.due > 0 or buying ~= stack then return end
-    buying = nil
+    if stack.due > 0 then return end
+    if awaited[id] == stack then awaited[id] = nil end
+    if buying ~= stack then return end
+    buying = onTheWay()
+    if buying then return end
     -- One click buys every stack needed here. Ask Step again to recheck the price before each one.
     local step = going and going == ns.char.plan and ns.at.merchant and M.Step()
     if step and step.run then step.run() else going = nil end
@@ -73,15 +84,15 @@ local function obstacle(id, limit)
   return ns.Sources.VendorBlocked(id) or seen and seen.price > limit and "Now costs " .. ns.Money(seen.price) or nil
 end
 
-local function arriving() return buying and time() - buying.at < ns.ANSWER end
+local function arriving() return fresh(buying) end
 
 -- Bought by hand: goods of the plan count as when we buy them, or we would buy them again. More than it needs is the player's own.
--- qty: nil for one pack. Several clicks can come before the first goods do. Other goods still on their way are counted first.
+-- qty: nil for one pack. Several clicks can come before the first goods do.
 hooksecurefunc("BuyMerchantItem", function(slot, qty)
   if ours > 0 or not ns.char or not ns.at.merchant then return end
-  local coming = arriving() and buying or nil
   eachItem(function(i, id, unit, _, red)
-    if i ~= slot or coming and coming.id ~= id then return end
+    if i ~= slot then return end
+    local coming = fresh(awaited[id]) and awaited[id] or nil
     local line, needed = ns.Line(id), 0
     local resale = line and ns.Planner.Resells(line) and line or nil
     for _, s in ipairs(ns.Shortages()) do if s.id == id then needed = s.qty end end
@@ -174,10 +185,12 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   local level = tonumber((message or ""):match(LEVEL))
   local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
   if not (level or buying.red or blocked) then return end
-  if not blocked then ns.char.refused[buying.id] = level or 0 end
-  -- Surely refused: the same goods can still come from elsewhere. With several on their way, the others may be paid.
-  if (blocked or level) and not buying.several then ns.Watch(buying.id) end
-  buying, going = nil, nil
+  -- It does not say which goods it is about. With several on their way, the others may be paid.
+  local _, n = onTheWay()
+  if not blocked and n <= 1 then ns.char.refused[buying.id] = level or 0 end
+  -- Surely refused: the same goods can still come from elsewhere.
+  if (blocked or level) and n <= 1 and not buying.several then ns.Watch(buying.id) end
+  buying, going, awaited = nil, nil, {}
   ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
