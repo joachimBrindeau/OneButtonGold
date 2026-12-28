@@ -49,7 +49,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
   forget()
   -- The neutral Auction House takes a bigger cut and has its own prices. Keep ns.at.ah unset there.
   if UnitExists("npc") and UnitFactionGroup("npc") ~= UnitFactionGroup("player") then
-    return ns.Say("I do not buy or post at the neutral Auction House.")
+    return ns.Say("The neutral Auction House has different prices. Use your faction's Auction House for this plan.")
   end
   A.Reset()
   A.Recount(true)
