@@ -32,6 +32,7 @@ src/Data/Lessons.lua
 src/Data/Time.lua
 src/Data/Slices.lua
 src/Data/Questie.lua
+src/Data/ForeverDB.lua
 src/Data/AllTheThings.lua
 src/Data/Places.lua
 src/Stops/Merchant.lua

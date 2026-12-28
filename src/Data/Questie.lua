@@ -42,8 +42,16 @@ local function idsByName(list, name)
   ns.Sources.loading = true
 end
 
+-- "c" and a creature, or "o" and an object, that gives an item: the names ForeverDB uses. Returns the letter and the ID.
+function ns.SourceOf(key)
+  local kind, id = tostring(key):match("^([co])(%d+)$")
+  return kind, tonumber(id)
+end
+
 local function spotsOf(id)
   local ids, isObject = type(id) == "string" and service(id) or nil, id == "Mailbox"
+  local kind, source = ns.SourceOf(id)
+  if source then ids, isObject = { source }, kind == "o" end
   if type(id) == "table" then ids = id -- the NPCs themselves
   elseif type(id) == "number" then ids = quests.Item.vendors(id) or {} end
   if not ids and not isObject then ids, isObject = idsByName("Object", id), true end -- a place to craft at, like an anvil
@@ -54,7 +62,7 @@ local function spotsOf(id)
   for _, who in ipairs(ids) do
     local friend = not isObject and from.friendlyToFaction(who) or ""
     -- An auctioneer who serves both sides has the neutral Auction House, see Auction.lua.
-    if isObject or friend == side or id ~= "Auctioneer" and friend:find(side) then
+    if isObject or source or friend == side or id ~= "Auctioneer" and friend:find(side) then
       folk[(isObject and "GameObject" or "Creature") .. who] = true
       for area, spots in pairs(from.spawns(who) or {}) do
         local map = zones[1][area] or zones[2][area]
@@ -107,6 +115,42 @@ function ns.FindRecipeItems(recipes)
     for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
   end, function(ok) searching, quests = false, ok and quests end)
   return searching
+end
+
+-- Runs a look in the library. Nil without it, or when it has changed.
+local function ask(look, ...)
+  if not library() then return end
+  local ok, found = pcall(look, ...)
+  return ok and found or nil
+end
+local function keyed(out, kind, ids)
+  for _, id in ipairs(ids or {}) do out[#out + 1] = kind .. id end
+  return out
+end
+
+-- The name of a source of an item, also of one inside a dungeon, which has no place on the map.
+function ns.SourceName(key)
+  local kind, id = ns.SourceOf(key)
+  return ask(function() return (kind == "o" and quests.Object or quests.Npc).name(id) end)
+end
+
+-- What drops an item, and the quests that reward it: { drops, quests }. Nil without the library.
+function ns.ItemSources(item)
+  return ask(function()
+    return { drops = keyed(keyed({}, "c", quests.Item.npcDrops(item)), "o", quests.Item.objectDrops(item)), quests = quests.Item.questRewards(item) or {} }
+  end)
+end
+
+local REPEATABLE = 1 -- of specialFlags
+-- A quest: { name, from, level, standing, before, any, again }. from: who starts it. standing: { faction, value }. before: quests to
+-- do first, any: one of them is enough. again: it can be done more than once.
+function ns.Quest(id)
+  return ask(function()
+    local q = quests.Quest
+    local by, any = q.startedBy(id) or {}, q.preQuestSingle(id)
+    return { name = q.name(id), from = keyed(keyed({}, "c", by[1]), "o", by[2]), level = q.requiredLevel(id) or 0, standing = q.requiredMinRep(id),
+      before = any and any[1] and any or q.preQuestGroup(id) or {}, any = any and any[1] ~= nil or nil, again = (q.specialFlags(id) or 0) % 2 == REPEATABLE }
+  end)
 end
 
 -- The item with this name that a friendly vendor sells.

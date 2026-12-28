@@ -1,0 +1,44 @@
+-- Exercises where recipe items come from: creatures, objects, quests and drop chances.
+local G = ...
+local eq = G.eq
+
+local function start()
+  G.start()
+  GetLibQuestieDB = function() return {
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Item = { npcDrops = function(id) return id == 50 and { 7, 8 } or nil end, objectDrops = function(id) return id == 50 and { 9 } or nil end,
+      questRewards = function(id) return id == 50 and { 600 } or nil end },
+    Npc = { name = function(id) return "Creature" .. id end, friendlyToFaction = function() end,
+      spawns = function(id) return { [10] = id == 8 and { { -1, -1 } } or { { 30, 40 } } } end },
+    Object = { name = function(id) return "Object" .. id end, spawns = function() return { [10] = { { 50, 60 } } } end },
+    Quest = { name = function() return "Errand" end, startedBy = function() return { { 7 }, { 9 } } end, requiredLevel = function() return 30 end,
+      requiredMinRep = function() return { 576, 3000 } end, preQuestSingle = function() end, preQuestGroup = function() return { 598, 599 } end,
+      specialFlags = function(id) return id == 600 and 1 or 2 end },
+  } end
+  return G.ns
+end
+
+local ns = start()
+eq(table.concat(ns.ItemSources(50).drops, " "), "c7 c8 o9", "creatures and objects") eq(ns.ItemSources(50).quests[1], 600, "and quests")
+eq(#ns.ItemSources(51).drops, 0, "nothing known")
+eq(ns.Nearest("c7").name, "Creature7", "a hostile creature has a place too") eq(ns.Nearest("o9").x, 0.5, "and so has an object")
+eq(ns.Nearest("c8"), nil, "not inside a dungeon") eq(ns.SourceName("c8"), "Creature8", "but it has a name") eq(ns.SourceName("o9"), "Object9", "an object")
+eq(#ns.Vendors({ 7 }), 0, "a vendor must still be friendly")
+local q = ns.Quest(600) eq(q.name, "Errand", "a quest") eq(table.concat(q.from, " "), "c7 o9", "who starts it") eq(q.level, 30, "its level")
+eq(q.standing[2], 3000, "its standing") eq(#q.before, 2, "what comes first") eq(q.any, nil, "all of it") eq(q.again, true, "repeatable") eq(ns.Quest(601).again, false, "or not")
+GetLibQuestieDB = function() return { Support = {} } end
+G.start() eq(G.ns.ItemSources(50), nil, "without QuestieDB") eq(G.ns.Quest(600), nil, "no quests") eq(G.ns.SourceName("c7"), nil, "no names")
+
+-- ForeverDB
+ns = start()
+eq(ns.Drops(50), nil, "not installed")
+local loads = 0
+C_AddOns.LoadAddOn = function(name)
+  loads = loads + 1 eq(name, "ForeverDB", "asked for")
+  ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c7", chance = 0.5, looted = 2 }, { source = "c8", chance = 0.02, looted = 500 },
+    { source = "o9", chance = 0.1 }, { source = "c6" }, { source = "i5", chance = 1 } } or nil end }
+end
+local d = ns.Drops(50)
+eq(d.c7.sure, false, "two bodies tell nothing") eq(d.c7.chance, 0.5, "though it can be shown") eq(d.c8.sure, true, "500 do") eq(d.o9.sure, true, "a server database does")
+eq(d.c6.sure, false, "unknown") eq(d.i5, nil, "a container is no place") eq(next(ns.Drops(51)), nil, "nothing known") eq(loads, 1, "loaded once")
+ForeverDBAPI = {} eq(ns.Drops(50), nil, "it has changed") ForeverDBAPI = nil

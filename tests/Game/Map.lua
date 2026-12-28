@@ -16,6 +16,7 @@ return function()
   C_Map = { GetBestMapForUnit = function() return G.map end, GetPlayerMapPosition = function() return { x = G.place[1] / 100, y = G.place[2] / 100 } end, GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
     CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
-  QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever = nil, nil, nil, nil, nil
+  QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
+  C_AddOns = { LoadAddOn = function() end } -- nothing is installed
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
 end
