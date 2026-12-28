@@ -143,6 +143,16 @@ has(C.NextStep().about, "Waiting for item data")
 G.unknownPost = nil S.lookUp(5) has(text(), "Post 100 Item5") C.Run()
 eq(G.posted[1].how, "commodity", "posted in the right form once known")
 
+for why, set in pairs({ -- goods the game does not let us post: the log says why, once
+  ["The game has no item data"] = function() G.unknownPost = 5 end, ["The game says none can be posted"] = function() G.available = 0 end,
+}) do
+  bought() set() arrive(5) has(G.ns.Core.NextStep().about, "Waiting for item data")
+  local function said() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "held" and e.why == why then n = n + 1 end end return n end
+  eq(said(), 0, "not while it may still come") G.clock = G.clock + G.ns.ANSWER G.second() text() eq(said(), 1, why)
+  local logged = G.ns.logged G.second() text() eq(G.ns.logged, logged, "once per visit")
+  G.unknownPost, G.available = nil, nil S.lookUp(5) has(text(), "Post 100 Item5", "posted as soon as it can be")
+end
+
 C = two(true) G.fire("MERCHANT_CLOSED") G.scanner(false)
 local first, second = C.Lines()[1], C.Lines()[2]
 first.toPost, G.bag[first.output], second.toPost, G.bag[second.output] = 10, 10, 20, 20

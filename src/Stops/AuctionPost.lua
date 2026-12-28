@@ -4,7 +4,8 @@ local A = ns.Auction
 
 local silent = {} -- goods to post whose price did not come in time
 local posting -- when we last asked to post and its button text, until the goods leave the bags
-local waitingSince -- first unknown item data seen in this wait, independent of price lookups
+local waitingSince -- first goods seen in this wait that the game does not let us post yet, independent of price lookups
+local stuck = {} -- why, by item: "asked" once their data was asked for, true once the log says it
 function A.WaitingForPostData() return waitingSince ~= nil end
 
 local function findInBags(id) return (select(2, ns.Postable(id))) end
@@ -29,7 +30,7 @@ local function forget(test)
 end
 -- The goods of a post made just before the Auction House closed can still leave the bags.
 function A.ForgetPosts()
-  posting, silent, waitingSince = nil, {}, nil
+  posting, silent, waitingSince, stuck = nil, {}, nil, {}
   forget(late)
 end
 
@@ -127,16 +128,21 @@ function A.PostStep()
   if posting and (time() - posting.sent < ns.ANSWER or StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING")) then
     return ns.Step("post", posting.text)
   end
-  local unknown
+  local unknown, reasons = nil, {}
+  local function wait(id, why)
+    unknown, reasons[id], waitingSince = unknown or id, why, waitingSince or time()
+    if not stuck[id] then stuck[id] = "asked" C_Item.RequestLoadItemDataByID(id) end
+  end
   for _, line in ipairs(ns.Lines()) do
-    local loc = ns.ReadyToPost(line) and findInBags(line.output)
+    local n, loc = 0, nil
+    if ns.ReadyToPost(line) then n, loc = ns.Postable(line.output) end
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
-    if qty > 0 then
+    if n > 0 and qty == 0 then wait(line.output, loc and "The game says none can be posted" or "Locked in your bags")
+    elseif qty > 0 then
       local id = line.output
       local status = C_AuctionHouse.GetItemCommodityStatus(loc)
       if status == Enum.ItemCommodityStatus.Unknown then
-        unknown = unknown or id
-        waitingSince = waitingSince or time()
+        wait(id, "The game has no item data")
       else
         local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
         if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
@@ -160,7 +166,12 @@ function A.PostStep()
     end
   end
   if not unknown then waitingSince = nil
-  elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data") end
+  elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
+  else
+    for id, why in pairs(reasons) do
+      if stuck[id] ~= true then stuck[id] = true ns.Log("held", { id = id, why = why }) end
+    end
+  end
 end
 
 -- The game refused a post, but does not say which: with several on their way, the others must still count.
