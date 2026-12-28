@@ -35,6 +35,8 @@ local function await(id, want, unit, resale, red)
   buying = stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
+    -- Too late, and away from him: these came from elsewhere.
+    if not ns.at.merchant and time() - stack.at >= ns.ANSWER then return ns.Watch(id) end
     net = net + change
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs

@@ -75,6 +75,14 @@ do -- two posts by hand, of different goods, before the first ones leave the bag
   eq(line().toPost, 40, "not to post again") eq(G.ns.AtWork(), before, "as much gold at work")
 end
 
+do -- two quick posts by hand of the same goods, and one the game never answers
+  local function byHand(n) G.asks = true C_AuctionHouse.PostCommodity({ id = 5 }, 2, n, 900) G.asks = nil end
+  bought() G.fire("AUCTION_HOUSE_SHOW") byHand(30) byHand(20) G.add(5, -30) G.add(5, -20)
+  eq(OneButtonGoldCharDB.posted.Item5.qty, 50, "both count") eq(line().toPost, 50, "the rest is still to post")
+  bought() G.fire("AUCTION_HOUSE_SHOW") byHand(30) G.fire("AUCTION_HOUSE_CLOSED") G.clock = G.clock + 3600 G.add(5, -10)
+  eq(OneButtonGoldCharDB.listed[5], nil, "used much later: not posted")
+end
+
 do -- bought for less than planned: the profit counts what they really cost
   C = bought() line().unitCost, OneButtonGoldCharDB.paid[5] = 50, 41
   arrive(5) C.Run() eq(OneButtonGoldCharDB.posted.Item5.cost, 4100, "100 at 41")

@@ -12,21 +12,27 @@ local function findInBags(id) return (select(2, ns.Postable(id))) end
 
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
+local awaited = {} -- the newest post of each item whose goods have not all left the bags: { loc, sent, text, left }
+-- Nobody waits for it any more: goods that leave the bags now were used or sold elsewhere.
+local function over(p) return not ns.at.ah and time() - p.sent >= ns.ANSWER end
+
 -- Waits until posted goods leave the bags, and counts them then.
 local function await(line, loc, qty, unit)
   local answer = A.live and A.live.tiers and A.live
   A.live = nil
   local id = line.output
-  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "..." }
-  posting = mine
+  local earlier = awaited[id] -- an earlier post of the same goods can still be on its way
+  local left = qty + (earlier and time() - earlier.sent < ns.ANSWER and earlier.left or 0)
+  local mine = { loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = left }
+  posting, awaited[id] = mine, mine
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
-  local left = qty
   ns.Watch(id, function(change)
+    if over(mine) then awaited[id] = nil return ns.Watch(id) end
     if change >= 0 then return end
-    local done = math.min(-change, left)
-    left = left - done
-    if left == 0 then ns.Watch(id) end
+    local done = math.min(-change, mine.left)
+    mine.left = mine.left - done
+    if mine.left == 0 then awaited[id] = nil ns.Watch(id) end
     if posting == mine then posting = nil end -- other goods may still be on their way
     A.live = A.live or answer -- the next auction of these goods needs no new lookup
     A.Recount()
@@ -132,7 +138,7 @@ end
 -- The game refused the post: no need to wait for an answer.
 ns.On("AUCTION_HOUSE_POST_ERROR", function()
   if not posting then return end
-  posting = nil
+  posting, awaited = nil, {}
   ns.Watch(nil)
   ns.Refresh()
 end)
