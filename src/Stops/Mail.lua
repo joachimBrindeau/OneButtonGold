@@ -76,10 +76,16 @@ local function collect(refused, done, openedRoom)
       if not pending or not ns.at.mail then return collect(refused, done + 1, not failed and GetInboxNumItems() < shown) end
     elseif ns.at.mail and named then
       refused[mail.id] = true
-      ns.Say("Could not collect " .. mail.item .. ".")
+      ns.Say("The game refused " .. mail.item .. ". Skipped for now. Try again after this run.")
       return collect(refused, done)
     end
-    if ns.at.mail then ns.Say("The mailbox stopped responding. Are your bags full?") end
+    if ns.at.mail then
+      if not taken and M.HasGoods(mail) and ns.Room(mail.id, true) < 1 then
+        ns.Say("No bag space for " .. mail.item .. ". Make room and try again.")
+      else
+        ns.Say("Mail collection stopped: no clear result from the game. Try again.")
+      end
+    end
     stop()
   end)
 end
