@@ -12,8 +12,9 @@ local function forget() quotes, payments, succeeded, failures = 0, {}, 0, 0 end
 
 -- Cancel only quotes. When the wait expires, drop the local order, not its awaited mail.
 function A.DropQuote(expired)
+  if not purchase then return end
   A.live = nil
-  if purchase and not purchase.confirmed then
+  if not purchase.confirmed then
     C_AuctionHouse.CancelCommoditiesPurchase()
   elseif not expired then return end
   purchase = nil

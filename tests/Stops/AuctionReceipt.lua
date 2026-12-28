@@ -56,7 +56,9 @@ do
   buying() C.Run() G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") C.Run() eq(G.started, 1, "not asked while one is unanswered")
   G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) has(text(), "Buy 10 Item1") C.Run() eq(G.started, 2, "asked again")
   G.clock = G.clock + 10 lookUp(1) has(text(), "Reopen") visit(1) has(text(), "Buy 10 Item1")
-  buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(G.cancelled, 1, "too expensive") lookUp(1) has(text(), "Buy 10 Item1")
+  buying() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 111, 1101) eq(G.cancelled, 1, "too expensive")
+  has(S.checking(), "Checking Item1") eq(table.concat(G.searches, " "), "1 1", "an over-limit quote forces a fresh lookup")
+  G.results(1) has(text(), "Buy 10 Item1") eq(G.started, 1, "does not ask for a new quote by itself")
   buying() C.Run() C_AuctionHouse.StartCommoditiesPurchase(4, 3) -- by hand, it replaces ours
   G.fire("COMMODITY_PRICE_UPDATED", 60, 180) noConfirm() eq(G.cancelled, 0, "the player's own quote is not cancelled")
 

@@ -9,8 +9,9 @@ local silent = {} -- when we gave up waiting for the prices of a material, by ID
 
 -- The plan changed.
 function A.Reset()
-  checked, silent, A.checkingSince, failed, replan = {}, {}, nil, nil, nil
+  checked, silent, failed, replan = {}, {}, nil, nil
   A.DropQuote()
+  if not (A.live and A.live.phase == "ah" and not A.live.tiers) then A.checkingSince = nil end
 end
 
 -- Without an ID, keep plan order. A requested ID returns only its shortage.

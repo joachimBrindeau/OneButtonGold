@@ -68,7 +68,36 @@ G.ns.Planner.Reprice(line(), 331) C.Run()
 eq(G.confirmed, 0, "the held quote exceeds the current plan limit") eq(G.cancelled, 1, "the old quote is cancelled")
 
 C = quoted() C.MakePlan() eq(G.cancelled, 1, "a new plan drops the quote") has(S.checking(), "Checking Item3") C.Run() eq(G.confirmed, 0, "nothing bought")
-C = materials() C.MakePlan() has(S.checking(), "Checking Item3") eq(#G.searches, 2, "a new plan looks again")
+do -- a new plan checks the sale again but only asks for material listings if they are stale
+  for _, age in ipairs({ 0, 30 }) do
+    C = materials() G.clock = G.clock + age C.MakePlan() has(S.checking(), "Checking Item3") G.results(3)
+    if age == 0 then
+      has(text(), "Buy 200 Item1") eq(table.concat(G.searches, " "), "1 3", "the fresh material listings already answer the new plan")
+    else
+      has(S.checking(), "Checking Item1") eq(G.searches[#G.searches], 1, "expired material listings are asked again")
+    end
+  end
+end
+do -- fresh posting listings are not a buying lookup, even for the same item
+  C = materials()
+  G.ns.Auction.Lookup("post", 1) G.results(1)
+  C.MakePlan() has(S.checking(), "Checking Item3") G.results(3)
+  has(S.checking(), "Checking Item1") eq(table.concat(G.searches, " "), "1 1 3 1", "asks in the buying phase")
+end
+do -- a plan reset does not resend a pending check or restart its wait
+  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
+  G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item3")
+  for _ = 1, 2 do
+    G.clock = G.clock + 2 C.MakePlan() has(S.checking(), "Checking Item3")
+  end
+  eq(G.searches[2] ~= 3, true, "still the first request")
+  G.clock = G.clock + 5 C.MakePlan() has(S.checking(), "Checking Item3", "not before ten seconds")
+  G.clock = G.clock + 1 has(S.checking(), "Checking Item1", "the original ten seconds elapse")
+end
+do -- a new visit forgets even fresh results
+  C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
+  has(S.checking(), "Checking Item1") eq(table.concat(G.searches, " "), "1 1", "once each visit")
+end
 for _, change in ipairs({ function() C.MakePlan() end, function() C.Skip(line()) end }) do
   C = confirmed() change() eq(G.cancelled, 0, "a paid purchase is not cancelled") awaited(200, "still awaited")
   C.Run() eq(G.confirmed, 1, "nor bought twice") G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "its failure still counts")

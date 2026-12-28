@@ -92,6 +92,15 @@ do
     start() second(5) text() G.clock = G.clock + 6 answer(6) text() G.clock = G.clock + 6
     has(S.checking(), "Checking Item3") eq(said("could not check"), false, "still waiting")
   end
+  do -- a new plan puts another product first, while the old request can still answer
+    start() has(S.checking(), "Checking Item3")
+    G.clock = G.clock + 4 second(5) G.ns.Auction.Reset() has(S.checking(), "Checking Item6")
+    G.clock = G.clock + 5 G.results(3) has(S.checking(), "Checking Item6", "the late answer only counts for Item3")
+    G.clock = G.clock + 4 has(S.checking(), "Checking Item6", "its own nine seconds")
+    G.clock = G.clock + 1 has(S.checking(), "Checking Item4", "its own ten seconds, then reuse the other answer")
+    eq(said("could not check the price of Item6"), true, "only the new request timed out")
+    eq(said("could not check the price of Item3"), false, "the old answer still counts")
+  end
   do -- a craft that makes several counts them all
     start() C.Lines()[1].yield = 5 G.market[3] = { { 100, 1 }, { 900, 10 } } -- one cheap unit against 25 of ours
     answer(3) text() eq(left(), 5, "kept")
@@ -108,6 +117,11 @@ do
   end
   do -- it names the one without prices, also when that is the first of the list
     start() answer(3) answer(4) silence(1) has(text(), "No complete prices for Item1")
+  end
+  do -- a new plan checks material prices that the previous plan gave up on
+    start() second(5) answer(6) answer(3) silence(4) answer(1) has(text(), "Buy 10 Item1")
+    G.ns.Auction.Reset()
+    has(S.checking(), "Checking Item4", "the silent material no longer stays out of the plan checks")
   end
   do -- what the checks will need is asked ahead, the products first
     start() second(5) local soon = G.ns.Auction.ChecksSoon()
@@ -177,7 +191,10 @@ do
   end
   do -- a changed plan is checked from the start
     start() local plan = OneButtonGoldCharDB.plan answer(3) answer(4) answer(1)
-    C.MakePlan() OneButtonGoldCharDB.plan = plan has(text(), "Checking prices (3 of 3)...") -- the others were answered just now
+    local asked = #G.searches
+    C.MakePlan() OneButtonGoldCharDB.plan = plan C.Lines()[1].price = 1000
+    has(text(), "Buy 10 Item1") eq(#G.searches, asked, "reuse all fresh answers")
+    eq(C.Lines()[1].price, 900, "run the sale check again against those answers")
     C.MakePlan() OneButtonGoldCharDB.plan = plan G.clock = G.clock + 30 has(S.checking(), "Checking Item3")
   end
   -- listings below our cost: no price to match at all
