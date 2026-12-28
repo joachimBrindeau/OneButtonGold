@@ -1,9 +1,9 @@
 -- Manages the log window beside the main window.
 local _, ns = ...
 
-function ns.UI.DrawLog()
-  local stats = ns.UI.LogPlanStats(ns.char.plan) -- also while closed: the time of the whole plan is known only at its start
+function ns.UI.DrawLog(rate, left)
   if not ns.UI.log:IsShown() then return end
+  local stats = ns.UI.LogPlanStats(ns.char.plan, rate, left)
   local state = ns.Day(time()) .. " " .. ns.logged
   for _, s in ipairs(stats) do state = state .. " " .. s.note end
   if ns.UI.log.drawn == state then return end

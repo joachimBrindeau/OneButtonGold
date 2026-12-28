@@ -16,8 +16,8 @@ local function createGold(frame)
   frame.gold = bar
 end
 
-local function showGold()
-  local bar, rate = ns.UI.frame.gold, ns.UI.PerHour(ns.char.plan)
+local function showGold(rate)
+  local bar = ns.UI.frame.gold
   bar.rate:SetText(rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "")
   local earned = ns.Mail.Earned()
   bar.earned:SetText(earned and "Earned " .. ns.Signed(earned, ns.Rounded) or "Nothing earned yet")
@@ -31,9 +31,10 @@ function ns.UI.Refresh()
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
-  showGold()
+  local rate, left = ns.UI.PerHour(ns.char.plan)
+  showGold(rate)
   ns.UI.frame.amount:SetShown(not locked)
-  ns.UI.DrawLog()
+  ns.UI.DrawLog(rate, left)
 end
 
 -- Once per account: what the addons that are missing would add.

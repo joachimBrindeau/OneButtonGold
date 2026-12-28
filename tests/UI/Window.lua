@@ -36,7 +36,11 @@ do -- the gold bar
   local function tip() GameTooltip.lines = {} bar.scripts.OnEnter(bar) return table.concat(GameTooltip.lines, "\n") end
   eq(bar.moneyType, "STATIC", "not the player's gold") eq(bar.GoldButton.shown, false, "nor its coins")
   eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
+  local estimate, calls = ns.Time.Left, 0
+  ns.Time.Left = function() calls = calls + 1 return estimate() end
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
+  eq(calls, 1, "a refresh estimates time once even with the log closed")
+  ns.Time.Left = estimate
   eq(OneButtonGoldFrame.title, "One Button Gold", "only the name in the header") eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
   G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
   ns.char.limit = 900 G.has(tip(), "300c of 900c")
