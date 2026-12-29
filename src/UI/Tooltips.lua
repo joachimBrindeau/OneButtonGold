@@ -63,7 +63,7 @@ function ns.UI.RowTooltip(row)
   end
   if item.advice then
     addValue("Costs you", ns.Money(ns.char.paid[d.id]))
-    addValue("Left over because", item.why)
+    addValue("Not used because", item.why)
   end
   if item.craft then
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")

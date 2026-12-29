@@ -581,12 +581,14 @@ for _, act in ipairs(ACTS) do for _ = 1, act[1] do deck[#deck + 1] = act end end
 
 ---------------------------------------------------------------- what must always hold
 
--- The window lists what the button leads to: { text of the step, list }.
-local LISTED = { { "^Buy .* from ", "vendor" }, { "^Go to the Auction House to buy$", "ah" }, { "^Go to the Auction House to post$", "post" },
-  { "Cancel %d", "cancel" }, { "^Go to the Auction House to cancel$", "cancel" }, { "from your bank$", "bank" }, { "^Craft ", "craft" }, { "^Collect your purchases", "collect" }, { "^Collect your returned goods", "collect" } }
-local function unlisted(text)
-  for _, l in ipairs(LISTED) do
-    if text:find(l[1]) and not S.phase(l[2]) then return "not in the window: " .. text end
+-- Every step belongs to a section of the window, which lists what it is about. Not planning, nor making room in the bags.
+-- Mail with only money has no goods to list.
+local NO_SECTION = { plan = true, room = true }
+local function unlisted()
+  local step = G.ns.Core.NextStep()
+  local acts = step.run or step.near or step.text:find("^Go to ") or step.text:find("^Get ")
+  if acts and not NO_SECTION[step.phase] and not S.phase(step.phase) and not step.text:find("auction mail") then
+    return "not in the window under " .. step.phase .. ": " .. step.text
   end
   for _, p in ipairs(G.ns.Core.Phases()) do
     for _, i in ipairs(p.items) do if p.key ~= "changes" and i.qty <= 0 then return "nothing of an item listed under " .. p.key end end
@@ -683,7 +685,7 @@ local function broken()
   end
   if text:find("from your bank", 1, true) and #ns.ToWithdraw() == 0 then return "nothing in the bank" end
   if text == "Go to the Auction House to post" and not ready then return "nothing to post" end
-  local missing = unlisted(text)
+  local missing = unlisted()
   if missing then return missing end
   if ns.at.ah or ns.at.mail then return end
   if (char().mail[1] or 0) ~= mailed("buyer", 1) then return "purchases in the mail" end

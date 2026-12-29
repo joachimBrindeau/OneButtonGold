@@ -165,8 +165,8 @@ do
   OneButtonGoldCharDB.scanned = G.clock - 90000 plan = OneButtonGoldCharDB.plan line().left = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldCharDB.plan, plan, "never on old prices")
   -- A craft with paid materials that a new plan drops is told.
   C = G.start() S.planCraft()
-  OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 eq(phase("left"), nil, "the plan uses them") G.scan["3"] = 1 C.MakePlan() -- its price fell
-  eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("left")[1].id, 1, "and what is left of it")
+  OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 eq(phase("keep"), nil, "the plan uses them") G.scan["3"] = 1 C.MakePlan() -- its price fell
+  eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("keep")[1].id, 1, "and what is left of it")
   S.drop() G.scan["3"] = 1000 C.MakePlan() G.bag[2] = 5 G.scan["3"] = 1 C.MakePlan() eq(phase("changes")[1].why, "Waits for a better price", "with the reason")
 end
 

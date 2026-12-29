@@ -104,10 +104,10 @@ local function advice(id, why, known, unbound)
   if not sale then return "Keep it, no price known now" end
   local net = ns.Planner.Net(sale.now)
   local gain = net - ns.char.paid[id]
-  if net > vendor and gain > 0 then return "Auction it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
+  if net > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
   -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
   if why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
-  return "Sell it to a vendor", ours and "vendor"
+  return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor"
 end
 
 -- Paid materials that these lines do not use, by default those of the plan: { id, qty, why, advice, act } each.

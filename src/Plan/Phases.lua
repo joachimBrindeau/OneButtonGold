@@ -76,6 +76,11 @@ function C.Phases()
       table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
+  -- Paid goods the plan does not use: to sell, or to keep. Those to collect are in that section.
+  local sell, keep = {}, {}
+  for _, i in ipairs(ns.LeftOver()) do
+    if i.act ~= "collect" then table.insert(i.act == "vendor" and sell or keep, i) end
+  end
   local phases = {}
   for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor },
@@ -85,7 +90,8 @@ function C.Phases()
     { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
-    { key = "left", label = "Left over", items = ns.LeftOver() },
+    { key = "sell", label = "Sell to vendor", items = sell },
+    { key = "keep", label = "Keep for later", items = keep },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },
