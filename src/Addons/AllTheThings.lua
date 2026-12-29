@@ -31,15 +31,16 @@ function ns.RankBooks(id)
 end
 
 -- What it costs besides gold, as { key, qty } each: "c" and a currency, or "i" and an item. Nil for nothing.
-local function costsOf(o)
-  local out = {}
+local function costsOf(o, out, default)
+  out = out or {}
   for _, c in ipairs(type(o.cost) == "table" and o.cost or {}) do
-    if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or 1 } end
+    if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or default }
+    elseif c[1] == "g" and not default then out[#out + 1] = { key = "g", qty = c[2] } end
   end
   return out[1] and out or nil
 end
 
-local sellers = {} -- by NPC ID: a list of only him. The same one each time, as ns.Vendors remembers places by list
+local recipeSellers = {} -- by NPC ID, as ns.Vendors remembers places by list
 -- Where a recipe comes from: { item, vendor, quest, drops, costs, standing, event } each. vendor: the seller, as ns.Vendors takes it. quest: its ID.
 -- drops: keys as in ns.SourceOf. standing: { faction, value }. event: true while the event it needs is not running.
 function ns.RecipeSources(recipe)
@@ -55,14 +56,14 @@ function ns.RecipeSources(recipe)
     end
     if from and from.questID then way.quest = from.questID
     elseif from and from.npcID and sells then
-      sellers[from.npcID] = sellers[from.npcID] or { from.npcID }
-      way.vendor = sellers[from.npcID]
+      recipeSellers[from.npcID] = recipeSellers[from.npcID] or { from.npcID }
+      way.vendor = recipeSellers[from.npcID]
     else
       way.drops = {}
       if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end
       for _, npc in ipairs(r.crs or { r.cr }) do way.drops[#way.drops + 1] = "c" .. npc end
     end
-    way.costs, way.standing = costsOf(r) or from and costsOf(from), r.minReputation or from and from.minReputation
+    way.costs, way.standing = costsOf(r, nil, 1) or from and costsOf(from, nil, 1), r.minReputation or from and from.minReputation
     if way.quest or way.vendor or way.drops[1] then out[#out + 1] = way end
   end
   return out
@@ -91,4 +92,113 @@ function ns.TaughtBy(recipe)
     end
   end
   return closed
+end
+
+local cached
+if ATTC and ATTC.AddEventHandlerOnce then
+  ATTC.AddEventHandlerOnce("OnDataCached", function()
+    cached = true
+    if ns.ATTExchangesCached then ns.ATTExchangesCached() end
+  end)
+end
+
+function ns.ATTExchangesReady() return cached == true end
+
+local function standingOf(group)
+  local min, max
+  while group and not (min and max) do
+    min, max = min or group.minReputation, max or group.maxReputation
+    group = group.parent
+  end
+  return { min = min, max = max }
+end
+
+local function questExchange(q, id)
+  local costs, delivery = {}, nil
+  costsOf(q, costs)
+  for _, child in ipairs(q.g or {}) do
+    if child.objectiveID then
+      costsOf(child, costs)
+      for _, p in ipairs(child.providers or {}) do if p[1] == "i" then delivery = true end end
+    end
+  end
+  local starters = rawget(q, "qss")
+  local starter = rawget(q, "qs") or starters and #starters == 1 and starters[1] or nil
+  if starter then
+    local key, present = "i" .. starter, false
+    for _, cost in ipairs(costs) do if cost.key == key then present = true break end end
+    if not present then costs[#costs + 1] = { key = key, qty = 1 } end
+  end
+  if costs[1] or delivery then
+    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = costs[1] and { costs } or nil, limits = standingOf(q) }
+  end
+end
+
+local function offerOf(item)
+  local id = item.itemID
+  if not id then return end
+  local costs = costsOf(item)
+  local currency
+  for _, c in ipairs(costs or {}) do if c.key:sub(1, 1) == "c" then currency = true end end
+  if not currency then return end
+  local vendor = item.parent
+  while vendor and not vendor.npcID do
+    if vendor.questID or vendor.itemID then return end
+    vendor = vendor.parent
+  end
+  if not vendor then return end
+  local limits = standingOf(item)
+  local bound = rawget(item, "b") == 1 or nil
+  local terms = {}
+  for i, c in ipairs(costs) do terms[i] = c.key .. "=" .. tostring(c.qty) end
+  table.sort(terms)
+  local key = id .. ":" .. table.concat(terms, ",") .. ":" .. table.concat(limits.min or {}, ",") .. ":" .. table.concat(limits.max or {}, ",")
+  return key, vendor.npcID, { by = { vendor = {}, item = id }, takes = { costs }, gives = { { key = "i" .. id, qty = 1 } }, limits = limits, bound = bound }
+end
+
+local function purchases(visit)
+  local offers = {}
+  for _, groups in pairs(ATTC.GetRawFieldContainer("currencyIDAsCost") or {}) do
+    for _, item in ipairs(groups) do
+      local key, npc, offer = offerOf(item)
+      if key then
+        local r = offers[key] or offer
+        offers[key], r.bound = r, r.bound or offer.bound
+        local sellers, known = r.by.vendor, false
+        for _, seller in ipairs(sellers) do if seller == npc then known = true break end end
+        if not known then sellers[#sellers + 1] = npc end
+      end
+      ns.Pause()
+    end
+  end
+  for _, r in pairs(offers) do
+    local sellers = r.by.vendor
+    table.sort(sellers)
+    r.id, r.place = "v" .. r.by.item .. ":" .. sellers[1], sellers
+    visit(r)
+  end
+end
+
+function ns.EachATTExchange(visit)
+  if not cached then return end
+  for id, groups in pairs(ATTC.GetRawFieldContainer("questID") or {}) do
+    for _, q in ipairs(groups) do
+      if q.key == "questID" and not q.objectiveID and not q.nmr and not q.nmc then
+        local r = questExchange(q, id)
+        if r then visit(r) end
+      end
+    end
+    ns.Pause()
+  end
+  for id, groups in pairs(ATTC.GetRawFieldContainer("itemID") or {}) do
+    for _, item in ipairs(groups) do
+      local children = item.key == "itemID" and item.itemID == id and rawget(item, "spellID") and item.g
+      local result = children and #children == 1 and children[1]
+      if result and result.key == "itemID" and result.itemID ~= id then
+        visit({ id = "u" .. id, by = { use = id }, gives = { { key = "i" .. result.itemID, qty = 1 } } })
+      end
+    end
+    ns.Pause()
+  end
+  purchases(visit)
 end

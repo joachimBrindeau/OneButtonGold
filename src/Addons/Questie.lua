@@ -170,7 +170,8 @@ end
 
 local REPEATABLE = 1 -- of specialFlags
 -- Whether a quest for some races or classes is for the one with this bit. By division, as bit.band stops at 32 bits.
-local function allows(mask, bit) return (mask or 0) == 0 or not bit or math.floor(mask / bit) % 2 == 1 end
+local function hasBit(mask, bit) return math.floor((mask or 0) / bit) % 2 == 1 end
+local function allows(mask, bit) return (mask or 0) == 0 or not bit or hasBit(mask, bit) end
 -- A quest: { name, from, level, standing, before, any, again }. from: who starts it. standing: { faction, value }. before: quests to
 -- do first, any: one of them is enough. again: it can be done more than once.
 function ns.Quest(id)
@@ -180,7 +181,28 @@ function ns.Quest(id)
     if not (allows(q.requiredRaces(id), quests.Enum.raceMaskById[race]) and allows(q.requiredClasses(id), 2 ^ (class - 1))) then return end
     local by, any = q.startedBy(id) or {}, q.preQuestSingle(id)
     return { name = q.name(id), from = keyed(keyed({}, "c", by[1]), "o", by[2]), level = q.requiredLevel(id) or 0, standing = q.requiredMinRep(id),
-      before = any and any[1] and any or q.preQuestGroup(id) or {}, any = any and any[1] ~= nil or nil, again = (q.specialFlags(id) or 0) % 2 == REPEATABLE }
+      before = any and any[1] and any or q.preQuestGroup(id) or {}, any = any and any[1] ~= nil or nil, again = hasBit(q.specialFlags(id), REPEATABLE) }
+  end)
+end
+
+-- The corrected database is ready when the library publishes its getter.
+function ns.QuestieExchangesReady()
+  return library() and quests.Quest and quests.Quest.finishedBy and quests.Quest.reputationReward and true or false
+end
+
+local DAILY, WEEKLY = 4096, 32768 -- questFlags, not specialFlags
+function ns.QuestieExchange(id)
+  local info = ns.Quest(id)
+  if not (info and info.name) then return end
+  return ask(function()
+    local q = quests.Quest
+    local ends, flags, gives = q.finishedBy(id) or {}, q.questFlags(id), {}
+    local place = ends[1] and ends[1][1] and "c" .. ends[1][1] or ends[2] and ends[2][1] and "o" .. ends[2][1] or nil
+    for _, rep in ipairs(q.reputationReward(id) or {}) do gives[#gives + 1] = { key = "f" .. rep[1], qty = rep[2] } end
+    local daily, weekly = hasBit(flags, DAILY), hasBit(flags, WEEKLY)
+    return { id = "q" .. id, by = { quest = id }, place = place, gives = gives[1] and gives or nil,
+      limits = { level = info.level, before = info.before, any = info.any, daily = daily or nil, weekly = weekly or nil,
+        once = not (daily or weekly or info.again) or nil } }
   end)
 end
 

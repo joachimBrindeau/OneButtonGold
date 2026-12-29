@@ -54,6 +54,7 @@ for _, name in ipairs({
   "Base/Events",
   "Data/Recipes/Known",
   "Addons/RecipeSources",
+  "Addons/Exchanges",
   "Data/Recipes/Ways",
   "Data/Market/Prices",
   "Data/Market/History",

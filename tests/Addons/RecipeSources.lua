@@ -14,7 +14,9 @@ local function start()
     Enum = { raceMaskById = {} },
     Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 7 }, { 9 } } end, requiredLevel = function() return 30 end,
       requiredMinRep = function() return { 576, 3000 } end, preQuestSingle = function() end, preQuestGroup = function() return { 598, 599 } end,
-      specialFlags = function(id) return id == 600 and 1 or 2 end },
+      specialFlags = function(id) return id == 600 and 1 or 2 end, questFlags = function(id) return id == 601 and 4096 or 0 end,
+      finishedBy = function() return { nil, { 9 } } end,
+      reputationReward = function(id) return id == 600 and { { 576, 225 } } or nil end },
   } end
   return G.ns
 end
@@ -27,6 +29,15 @@ eq(ns.Nearest("c8"), nil, "not inside a dungeon") eq(ns.SourceName("c8"), "Creat
 eq(#ns.Vendors({ 7 }), 0, "a vendor must still be friendly")
 local q = ns.Quest(600) eq(q.name, "Errand", "a quest") eq(table.concat(q.from, " "), "c7 o9", "who starts it") eq(q.level, 30, "its level")
 eq(q.standing[2], 3000, "its standing") eq(#q.before, 2, "what comes first") eq(q.any, nil, "all of it") eq(q.again, true, "repeatable") eq(ns.Quest(601).again, false, "or not")
+local delivery = ns.QuestieExchange(600)
+eq(delivery.place, "o9", "who finishes it, not who starts it")
+eq(delivery.gives[1].key, "f576", "the corrected standing")
+eq(delivery.gives[1].qty, 225, "the corrected amount")
+eq(delivery.limits.level, 30, "its required level")
+eq(delivery.limits.before[2], 599, "its prerequisite")
+eq(delivery.limits.once, nil, "the repeatable quest is not one-time")
+eq(delivery.limits.min, nil, "standing gates do not come from QuestieDB")
+eq(ns.QuestieExchange(601).limits.daily, true, "the reset flag")
 GetLibQuestieDB = function() return { Support = {} } end
 G.start() eq(G.ns.ItemSources(50), nil, "without QuestieDB") eq(G.ns.Quest(600), nil, "no quests") eq(G.ns.SourceName("c7"), nil, "no names")
 
