@@ -15,6 +15,7 @@ local ours -- true while we post: posts made by hand in Blizzard's window go thr
 
 local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, loss, answer }
 local refused = 0 -- how many of those the game refused. It does not say which
+local multisell -- the tracked post in Blizzard's multisell, if any
 local function late(p) return not ns.Awaiting(p.sent) end
 -- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
 -- bags after that were used or sold elsewhere.
@@ -63,12 +64,12 @@ local function leave(id, n)
 end
 
 -- Waits until posted goods leave the bags, and counts them then.
-local function await(line, loc, qty, unit)
+local function await(line, loc, qty, unit, item)
   local id = line.output
   forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
-  posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty,
+  posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty, qty = qty, item = item,
     unit = unit, cost = cost, gain = gain, loss = line.loss, answer = A.TakePostPrice(id) }
   awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
@@ -80,7 +81,7 @@ local function await(line, loc, qty, unit)
 end
 
 local function post(line, loc, qty, unit, status)
-  await(line, loc, qty, unit)
+  await(line, loc, qty, unit, status ~= Enum.ItemCommodityStatus.Commodity)
   posting.run = true
   ours = true
   if status == Enum.ItemCommodityStatus.Commodity then
@@ -99,10 +100,10 @@ local function lineOf(id)
 end
 -- After every post, ours too: what its deposit is. By hand, goods we paid for count as when we post them, or their cost
 -- would leave the gold at work. Others are the player's own.
-local function posted(id, loc, qty, unit, deposit)
+local function posted(id, loc, qty, unit, deposit, item)
   if deposit then ns.db.deposit[id] = deposit / qty end
   local line = not ours and lineOf(id)
-  if line then await(line, loc, ns.char.paid[id] and qty or math.min(qty, ns.ToPost(id)), unit) end
+  if line then await(line, loc, ns.char.paid[id] and qty or math.min(qty, ns.ToPost(id)), unit, item) end
 end
 hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, unit)
   local id = ns.char and C_Item.GetItemID(loc)
@@ -110,7 +111,7 @@ hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, uni
 end)
 hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, duration, qty, _, unit)
   local id = ns.char and C_Item.GetItemID(loc)
-  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateItemDeposit(loc, duration, qty)) end
+  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateItemDeposit(loc, duration, qty), true) end
 end)
 
 -- Blizzard confirms the cached location before the goods leave the bags.
@@ -270,5 +271,25 @@ ns.On("AUCTION_HOUSE_POST_ERROR", function()
   if #awaited == 0 then return end
   posting, refused = nil, refused + 1
   forget(function() return false end)
+  ns.Refresh()
+end)
+
+ns.On("AUCTION_MULTISELL_START", function()
+  multisell = posting and posting.item and not late(posting) and posting or nil
+  if multisell then multisell.sold = 0 end
+end)
+ns.On("AUCTION_MULTISELL_UPDATE", function(n, total)
+  if n == total then multisell = nil elseif multisell then multisell.sold = n end
+end)
+ns.On("AUCTION_MULTISELL_FAILURE", function()
+  local p = multisell
+  multisell = nil
+  if not p or p.left == 0 then return end
+  p.left = math.min(p.left, math.max(0, p.sold - (p.qty - p.left)))
+  if p.left == 0 then
+    if posting == p then posting = nil end
+    forget(function(other) return other == p end, p)
+    if p.answer then p.answer() end
+  end
   ns.Refresh()
 end)

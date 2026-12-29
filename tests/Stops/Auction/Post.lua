@@ -215,6 +215,18 @@ bought() ask() has(text(), "Posting ") G.fire("AUCTION_HOUSE_POST_ERROR") has(S.
 G.add(5, -1) -- a refused post never removed stock, but the player still can
 eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
 
+for _, earlyBags in ipairs({ true, false }) do -- Blizzard can refuse the rest of an item multisell
+  bought() G.items[5] = true ask()
+  G.fire("AUCTION_MULTISELL_START", 100)
+  if earlyBags then G.add(5, -40) end
+  G.fire("AUCTION_MULTISELL_UPDATE", 40, 100)
+  G.fire("AUCTION_MULTISELL_FAILURE")
+  if not earlyBags then G.add(5, -40) end
+  G.add(5, -10)
+  eq(OneButtonGoldCharDB.listed[5], 40, "an unrelated bag loss is not part of the refused remainder")
+  eq(line().toPost, 60, "the failure keeps already-posted goods accounted for")
+end
+
 bought() ask() G.fire("AUCTION_HOUSE_SHOW_ERROR", 24) -- FavoritesMaxed, not a post refusal
 G.add(5, -100)
 eq(OneButtonGoldCharDB.listed[5], 100, "an unrelated auction error does not lose a successful post")
