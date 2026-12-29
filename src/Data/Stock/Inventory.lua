@@ -6,14 +6,18 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- In the bags and the bank. Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Stored(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
 function ns.Bank(id) return ns.Stored(id) - ns.Bags(id) end
--- Visit the native slot data: only it says whether each stack is bound.
-function ns.EachPostable(visit)
+-- The native slot data of each stack in the bags.
+local function eachStack(visit)
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and not info.isBound then visit(info, bag, slot) end
+      if info then visit(info, bag, slot) end
     end
   end
+end
+-- Only those that are not bound, which nothing else tells.
+function ns.EachPostable(visit)
+  eachStack(function(info, bag, slot) if not info.isBound then visit(info, bag, slot) end end)
 end
 -- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound.
 function ns.Postable(id)
@@ -56,7 +60,11 @@ end
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
 -- How many more fit in the stacks we already have.
 local function inStacks(id, stack)
-  return stack < math.huge and -ns.Bags(id) % stack or stack
+  if stack == math.huge then return stack end
+  local n = 0
+  if ns.Bags(id) == 0 then return n end -- planning asks for many items
+  eachStack(function(info) if info.itemID == id then n = n + -info.stackCount % stack end end)
+  return n
 end
 function ns.InStacks(id) return inStacks(id, stackSize(id)) end
 -- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.
@@ -113,12 +121,16 @@ end
 -- No more than this many are left there.
 function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - (ns.char[where][id] or 0))) end
 
-local watches = {} -- bag counts we expect to change, by item: { count, fn }. Several can be on their way
+local watches = {} -- bag counts we expect to change, by item: { count, post, sell, buy }, a function for each kind that waits
+local KINDS = { "post", "sell", "buy" } -- who is told first: a purchase takes what the others do not know
 
--- One for each item: a new one replaces it. Without an item, all are forgotten. Without fn, only that of this item.
-function ns.Watch(id, fn)
+-- One of each kind for an item: a new one replaces it. Without an item, all are forgotten. Without fn, only that one.
+-- kind: "buy" when not given. fn: returns how much of the change was its own, so that the next kind is told only the rest.
+function ns.Watch(id, fn, kind)
   if not id then watches = {} return end
-  watches[id] = fn and { count = ns.Bags(id), fn = fn } or nil
+  local w = watches[id] or { count = ns.Bags(id) }
+  w[kind or "buy"] = fn
+  watches[id] = (w.post or w.sell or w.buy) and w or nil
 end
 
 -- What really entered or left the bags is what counts, not what we asked for.
@@ -129,7 +141,12 @@ ns.On("BAG_UPDATE_DELAYED", function()
     if count ~= w.count then changed[#changed + 1] = { id = id, watch = w, change = count - w.count } end
     w.count = count
   end
-  for _, c in ipairs(changed) do if watches[c.id] == c.watch then securecallfunction(c.watch.fn, c.change) end end
+  for _, c in ipairs(changed) do
+    for _, kind in ipairs(KINDS) do
+      local fn = watches[c.id] == c.watch and c.change ~= 0 and c.watch[kind]
+      if fn then c.change = c.change - (securecallfunction(fn, c.change) or 0) end
+    end
+  end
   if ns.at.craft or ns.at.mail then ns.Settle() end
   ns.Refresh()
 end)

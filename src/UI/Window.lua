@@ -128,7 +128,8 @@ ns.On("PLAYER_LOGIN", ns.UI.Create)
 local function somethingToDo()
   local step = ns.Core.NextStep()
   -- Offer the next plan at the Auction House if done or empty, or open where there is work, including price checks.
-  return ns.at.ah and ns.char.plan and step.phase == "plan" or #ns.Lines() > 0 and step.here and (step.run or ns.at.ah)
+  -- Something to learn here needs no plan.
+  return ns.at.ah and ns.char.plan and step.phase == "plan" or (#ns.Lines() > 0 or step.phase == "learn") and step.here and (step.run or ns.at.ah)
 end
 
 -- One of Blizzard's windows opened. Ours opens by itself only when a plan has something to do there, and never moves:

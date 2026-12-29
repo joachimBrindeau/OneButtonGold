@@ -120,7 +120,7 @@ end)
 ns.On("MAIL_INBOX_UPDATE", function()
   if not ns.at.mail then return end
   if unsettled then
-    if unsettled.kind ~= "buyer" then M.Track(unsettled) end
+    M.Track(unsettled)
     unsettled = nil
     M.ResetInbox()
   end

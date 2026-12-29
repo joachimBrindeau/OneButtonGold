@@ -2,35 +2,53 @@
 local _, ns = ...
 local M = ns.Merchant
 
-local selling = {} -- stacks on their way out, by item: { due, at }. The next can be clicked before the first has left the bags
--- Waits until sold goods leave the bags, and counts them then.
-local function await(id, qty, unit)
+-- Stacks on their way out in this visit, by item: { at, stacks }. The next can be clicked before the first has left the bags.
+-- stacks: by place, so that one the vendor refused counts once when it is clicked again: { bag, slot, qty, cost } each.
+local selling = {}
+-- Waits until sold goods leave the bags, and counts them then. cost: what one was paid, as a new plan may forget it meanwhile.
+local function await(id, bag, slot, qty, unit)
   local sale = selling[id]
-  if sale and sale.due > 0 and ns.Awaiting(sale.at) then sale.due, sale.at = sale.due + qty, time() return end
-  sale = { due = qty, at = time() }
-  selling[id] = sale
+  local new = not (sale and next(sale.stacks) and ns.Awaiting(sale.at))
+  if new then sale = { stacks = {} } selling[id] = sale end
+  sale.at, sale.stacks[bag .. ":" .. slot] = time(), { bag = bag, slot = slot, qty = qty, cost = ns.char.paid[id] }
+  if not new then return end
   ns.Watch(id, function(change)
-    if not ns.Awaiting(sale.at) then return ns.Watch(id) end -- refused: these went elsewhere
-    local n = math.min(sale.due, -change)
-    if n <= 0 then return end
-    sale.due = sale.due - n
-    if sale.due == 0 then ns.Watch(id) end
-    ns.Ledger.Vendored(id, n, unit)
+    if not ns.Awaiting(sale.at) then return ns.Watch(id, nil, "sell") end -- refused: these went elsewhere
+    local gone = -change
+    for place, s in pairs(sale.stacks) do
+      local info = C_Container.GetContainerItemInfo(s.bag, s.slot)
+      local n = not (info and info.itemID == id) and math.min(s.qty, gone) or 0
+      if n > 0 then
+        sale.stacks[place], gone = nil, gone - n
+        ns.Ledger.Vendored(id, n, unit, s.cost)
+      end
+    end
+    if not next(sale.stacks) then ns.Watch(id, nil, "sell") end
+    return change + gone
+  end, "sell")
+end
+ns.On("MERCHANT_CLOSED", function() selling = {} end) -- what is on its way still counts
+
+-- The first stack of an item that is not in use and has no more than this many: its bag, slot and size.
+local function wholeStack(id, most)
+  local bag, slot, n
+  ns.EachPostable(function(info, b, s)
+    if not n and info.itemID == id and not info.isLocked and info.stackCount <= most then bag, slot, n = b, s, info.stackCount end
   end)
+  return bag, slot, n
 end
 
 -- Left over goods that the Auction House pays less for than a vendor: one stack for each click, at any vendor we visit.
 -- Never by itself on arrival, and never a stack the plan needs a part of.
 function M.SellStep()
   for _, i in ipairs(ns.LeftOver()) do
-    local free, loc = ns.PostingStock(i.id)
-    if i.act == "vendor" and loc and not ns.Core.Passed("sell" .. i.id) then
-      local bag, slot = loc:GetBagAndSlot()
-      local n, unit = C_Container.GetContainerItemInfo(bag, slot).stackCount, select(11, C_Item.GetItemInfo(i.id))
-      if n <= math.min(i.qty, free, ns.Loose(i.id)) then
+    if i.act == "vendor" and not ns.Core.Passed("sell" .. i.id) then
+      local bag, slot, n = wholeStack(i.id, math.min(i.qty, ns.PostingStock(i.id), ns.Loose(i.id)))
+      if n then
+        local unit = select(11, C_Item.GetItemInfo(i.id))
         return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
-          await(i.id, n, unit)
+          await(i.id, bag, slot, n, unit)
           C_Container.UseContainerItem(bag, slot)
         end, ("Not in your plan. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])), { pass = "sell" .. i.id })
       end

@@ -54,6 +54,16 @@ do -- the lowest price of all variants, and all that is listed
   eq(prices()[3].now, 700, "the cheapest") eq(prices()[3].listed, 3, "without those that only take bids") eq(prices()[1], nil, "none on sale")
 end
 
+do -- what a later scan does not find
+  C = G.start() G.learn() open() C.Scan() G.answer({ row(1, 100, 50), row(3, 900, 5) })
+  local function supply() return G.ns.Sources.Price(1).supply end
+  eq(supply(), nil, "on sale: no other limit")
+  G.clock = G.clock + 3600 C.Scan() G.answer({ row(3, 900, 5) })
+  eq((G.realHistory(1)), 100, "nobody sells it now: the price stays, to sell by")
+  eq(supply(), 0, "but there is none to buy") C = G.login() eq(supply(), 0, "after a reload too") open()
+  G.clock = G.clock + 3600 C.Scan() G.answer({ row(1, 100, 50), row(3, 900, 5) }) eq(supply(), nil, "until it is back")
+end
+
 do -- an answer in parts counts once all of it is there
   C = G.start() G.learn() open() C.Scan()
   G.answer({ row(3, 900, 2) }, true) eq(prices()[3], nil, "not yet") eq(G.pages, 1, "asks for the rest")
@@ -157,6 +167,10 @@ do -- prices per day: the lowest of each, for 21 days
   G.clock = G.clock + day eq((G.realHistory(9)), 600, "yesterday's still counts")
   G.clock = G.clock + day eq(G.realHistory(9), nil, "older does not")
   source.Seen(9, 700, 5) listed, lows = select(2, G.realHistory(9)) eq(#lows, 2, "two days") eq(listed, 5, "listed today")
+  G.clock = G.clock + 18 * day source.Seen(9, 800, 5)
+  eq(#select(3, G.realHistory(9)), 3, "the oldest day still counts after 20 days")
+  G.clock = G.clock + day
+  eq(#select(3, G.realHistory(9)), 2, "an old low expires even before the next scan")
   G.clock = G.clock + 21 * day source.Seen(9, 800, 5) eq(#select(3, G.realHistory(9)), 1, "old days go")
   G.clock = G.clock + 21 * day source.Prune() eq(prices()[9], nil, "so do goods nobody sells any more")
 end

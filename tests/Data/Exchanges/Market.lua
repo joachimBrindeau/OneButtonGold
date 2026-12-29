@@ -55,7 +55,7 @@ for id = 101, 105 do eq(found[id], 1, "scan each known exchange item once") end
 eq(found[106], nil, "skip bound goods bought with currency")
 eq(found[901], nil, "a currency is not an auction item")
 
-local function resale(ask, bound, budget, rebate)
+local function resale(ask, bound, budget, rebate, gone)
   local C = G.start()
   X = G.ns.Exchanges
   X.Ready, X.Missing = function() return true end, function() end
@@ -67,6 +67,14 @@ local function resale(ask, bound, budget, rebate)
   X.Add({ id = "v105:2", by = { vendor = { 2 }, item = 105 }, place = { 2 }, bound = bound,
     takes = { { { key = "c901", qty = 5 } } }, gives = { { key = "i105", qty = 1 } } })
   G.scan["101"], G.scan["105"] = 100, ask
+  if gone then
+    local price = G.ns.Sources.Price
+    G.ns.Sources.Price = function(id)
+      local seen = price(id)
+      if id == 101 and seen then seen.supply = 0 end
+      return seen
+    end
+  end
   G.items[105] = true
   if budget then C.Budget = function() return budget end end
   local adopted, atAdoption
@@ -82,6 +90,7 @@ local line = resale(1000)
 eq(line and line.unitCost, 100, "resale covers the gold for its currency")
 eq(resale(90), nil, "what sells for less than earning costs stays out")
 eq(resale(1000, true), nil, "bound goods stay out even when listed as profitable")
+eq(resale(1000, false, nil, nil, true), nil, "an earning chain cannot buy an input the last scan did not find")
 eq(resale(1000, false, 50, 90), nil, "a later rebate cannot pay for the first purchase")
 line = resale(1000, false, 300, 90)
 eq(line and line.unitCost, 10, "with enough cash the resale uses the net cost")

@@ -200,6 +200,18 @@ G.fire("MAIL_SHOW") C.Run() G.closeMail() G.tick()
 eq(G.tick(), 0, "stops checking") eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "a mail not taken is not recorded")
 eq(OneButtonGoldCharDB.mail[1], 200, "still awaited")
 
+for _, reopen in ipairs({ false, true }) do -- The second parcel has not been mailed yet.
+  C = purchase()
+  G.inbox[1].n = 150
+  G.fire("MAIL_SHOW") C.Run() G.closeMail()
+  if reopen then G.fire("MAIL_SHOW") end
+  G.deliver() -- the first parcel arrives in the bags after closing or reopening
+  if reopen then G.fire("MAIL_INBOX_UPDATE") end
+  eq(G.bag[1], 150, "the first parcel reached the bags")
+  awaited(50, "only the second parcel is still awaited")
+  eq(G.ns.Owned(1), 200, "goods that reached the bags no longer count as incoming")
+end
+
 C = purchase() -- opened again before the next look: an inbox that has not loaded does not mean the mail was taken
 G.fire("MAIL_SHOW") C.Run() G.closeMail()
 do

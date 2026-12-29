@@ -8,7 +8,7 @@ local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
   if e.kind == "planned" then return "Expect " .. ns.Signed(e.gain, ns.Rounded) end
-  if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
+  if e.kind == "posted" then return e.unit and ns.Money(e.unit) .. " each" or "No buyout" end
   if e.kind == "delivered" then return e.copper and e.copper > 0 and "Received " .. ns.Rounded(e.copper) or nil end
   if e.profit then return ns.Signed(e.profit, ns.Rounded) end
   return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.Rounded(math.abs(e.copper))
@@ -59,8 +59,9 @@ local function addTotals(rows, tied)
   local stats, earned, items, fromItems = {}, ns.Ledger.Earned(), {}, 0
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
-    local sold = t.sold > 0
-    items[#items + 1] = logItem({ kind = sold and "sold" or "expired", id = id, qty = sold and t.sold or t.unsold, profit = t.profit, total = t })
+    local kind = t.sold > 0 and "sold" or t.unsold > 0 and "expired" or "cancelled"
+    local qty = kind == "sold" and t.sold or kind == "expired" and t.unsold or nil
+    items[#items + 1] = logItem({ kind = kind, id = id, qty = qty, profit = t.profit, total = t })
   end
   table.sort(items, function(a, b)
     local x, y = a.item.logged.profit, b.item.logged.profit

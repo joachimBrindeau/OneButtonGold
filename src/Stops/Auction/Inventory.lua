@@ -60,7 +60,7 @@ function A.CountListed()
     end
     ns.char.listed, ns.char.asked = listed, asked
     owned = active
-    A.UpdateCancels(owned)
+    A.UpdateCancels(owned, sold)
     if not ns.Ledger.CountSold(sold) then recount = "read" end
   end
 end

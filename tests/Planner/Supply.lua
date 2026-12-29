@@ -138,6 +138,14 @@ do -- two ways to make Item3: the cheap one only once
   eq(l.key, "often", "the way that gains more in total") eq(l.left, 100, "as often as the market takes")
 end
 local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the plan") eq(source, "ah", "at its price")
+do -- What a vendor has for resale does not add to what an AH check found for crafting.
+  local material = sale(100, 500)
+  material.supply = 5
+  local resale = { key = "v1", output = 1, yield = 1, stock = 40, inputs = { { 1, 1 } } }
+  p = plan({ recipes = { recipe(3, { 1, 2 }), resale }, prices = { [1] = material, [3] = sale(420, 500) }, vendor = { [1] = 10 }, stock = { [1] = 40 }, budget = 10000 })
+  eq(find(p, 3).left, 2, "only two crafts fit the five AH materials")
+  eq(P.FromVendor(find(p, 1)), true, "resale counts against the vendor stock instead")
+end
 for _, t in ipairs({ { 0, 1, 34 }, { 20, 1, 14 }, { 34, 1 }, { 40, 1 }, { 20, 2, 24 } }) do -- a third of the budget, less what is on sale
   local l = plan({ recipes = { recipe(3, { 1, 1 }, t[2]) }, prices = { [3] = sale(1000, 10000) }, vendor = { [1] = 100 }, have = { [3] = t[1] }, budget = 10000 }).lines[1]
   eq(l and l.left, t[3], t[1] .. " on sale, " .. t[2] .. " per craft")

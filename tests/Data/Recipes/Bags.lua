@@ -52,6 +52,19 @@ G.combat = true C.Run() eq(G.worn[2], 6, "not in combat") G.combat = nil
 C.Run() eq(G.worn[2], 16, "in place of the smallest") eq(G.worn[1], 10, "no other") eq(G.bag[9], 0, "worn")
 G.frameEnds() eq(text():find("Equip"), nil, "done") eq(phase("learn")[1].learn.slots, 6, "the next one would replace the bag of 10")
 
+do -- A bag we bought, skipped before it is worn.
+  _, C = world(function() known() G.bag[9], OneButtonGoldCharDB.paid[9], OneButtonGoldDB.vendor[9] = 1, 100, { price = 100, who = "Trader Bob" } end)
+  G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9") C.SkipItem(C.NextStep().skip) eq(text():find("Equip"), nil, "skipped this time")
+  eq(G.ns.Worthwhile.Teaches(9), true, "but still no goods to sell") C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  eq(G.ns.Line(9), nil, "so the next plan does not post it") eq(text(), "Equip Item9", "and offers it again")
+end
+
+do -- One in the mail, when the player skipped the trip to the mailbox.
+  _, C = world(function() known() OneButtonGoldCharDB.mail[9], OneButtonGoldCharDB.coming = 1, true end) G.fire("MERCHANT_CLOSED")
+  local function away() local step = G.ns.Lesson.Away() return step and step.text or "" end
+  has(away(), "at a mailbox") C.Pass("mail") eq(away():find("mailbox"), nil, "no trip there for the bag either")
+end
+
 do -- One that lies in the bag it replaces is first moved out of it, with the same click.
   _, C = world(function() known() G.bag[9], G.lies[9], G.worn[2], NUM_TOTAL_EQUIPPED_BAG_SLOTS = 1, 2, 9, 4 end)
   G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9", "found in the bag it replaces")

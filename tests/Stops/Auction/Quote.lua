@@ -26,6 +26,10 @@ C.SetLimit(20000) G.fire("COMMODITY_PRICE_UPDATED", 105, 21000)
 C.Run() eq(G.confirmed, 0, "the quote exceeds the current gold-at-work limit") awaited(nil, "nothing paid above the ceiling")
 C.SetLimit(21000) C.Run() eq(G.confirmed, 1, "the exact ceiling allows the second click")
 
+C = materials() C.SetLimit(1) -- no room for even one, at the Auction House too: skipping leaves out that item
+has(text(), "No room under your gold-at-work limit") eq(C.NextStep().skip.goods, 1, "says which item") C.SkipStep(C.NextStep())
+eq(text(), "Nothing to do now", "skipped") awaited(nil, "nothing bought")
+
 C = materials() G.bag[1] = 10 G.ns.Pay(1, 90)
 C.SetLimit(10800) -- 10 existing goods also rise to the new recorded cost of 100c
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 9800) C.Run()
@@ -91,7 +95,7 @@ do -- fresh posting listings are not a buying lookup, even for the same item
   has(S.checking(), "Checking Item1") eq(table.concat(G.searches, " "), "1 1 3 1", "asks in the buying phase")
 end
 do -- a plan reset does not resend a pending check or restart its wait
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
+  C = G.start() S.planCraft() G.bag[2] = 100
   G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item3")
   for _ = 1, 2 do
     G.clock = G.clock + 2 C.MakePlan() has(S.checking(), "Checking Item3")

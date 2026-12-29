@@ -19,7 +19,11 @@ function A.DropQuote(expired)
   elseif not expired then return end
   purchase = nil
 end
-function A.ForgetPurchase() purchase = nil forget() end
+-- closed: the Auction House just closed. A payment can still be refused then, until the next visit could mix up the answers.
+function A.ForgetPurchase(closed)
+  purchase, quotes = nil, 0
+  if not closed then forget() end
+end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(id, qty, goods, total)
@@ -73,13 +77,12 @@ end
 -- These run after every purchase: ours, and those made by hand in another window.
 local asked -- what the newest quote is for: { id, qty }, then its total
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
-  if unanswered() == 0 then forget() end
   quotes, asked = quotes + 1, { id = id, qty = qty }
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
-  if unanswered() == 0 then forget() end
+  if unanswered() == 0 then forget() end -- an unresolved older batch must not hide this payment's reply
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
   local s = A.Shortages(id)
@@ -131,7 +134,7 @@ local function settle()
 end
 local function tookBack()
   purchase = nil
-  ns.Say("That purchase did not go through. Checking the price again.")
+  ns.Say("That purchase did not go through." .. (ns.at.ah and " Checking the price again." or ""))
 end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)

@@ -3,37 +3,69 @@ local _, ns = ...
 local T = ns.Time
 
 -- Seconds until everything of the plan is posted, stop by stop, in the order of the steps. Not the wait for buyers, nor a scan.
+-- Nor what the player passed over: a trip, and the crafts and posts that need it.
 local last = 0 -- the last full answer, shown while the planner is busy
 function T.Left()
   local todo, total, at = {}, 0, ns.at
+  local noAuction, noMail, noBank = ns.Core.Passed("ah"), ns.Core.Passed("mail"), ns.Core.Passed("bank")
   local place, spot = ns.StopHere(), nil
   local function go(name, to)
-    if name == place then return end
+    if name == place then
+      local from = spot or spot == nil and ns.Here()
+      if not (from and to) or ns.Far(from, to) <= ns.SAME then return end
+    end
     if to == nil then to = ns.Nearest(name, spot) or false end
     total, place, spot = total + T.Way(spot, to), name, to
   end
   T.busy = false
   local vendors, buys, posts = {}, false, false
-  for _, s in ipairs(ns.Shortages()) do
-    T.Add(todo, s.source, s.id)
-    if s.source == "ah" then buys = true else vendors[#vendors + 1] = s end
+  local mail, postFirst = ns.ToCollect(), false -- goods in the bags are posted before returned ones are collected
+  local function post(id)
+    if noAuction then return end
+    T.Add(todo, "post", id)
+    posts = true
   end
+  local usable = setmetatable({}, { __index = function(_, id) -- materials for the crafts, by item: those within reach, and those we will get
+    return ns.Free(id) + (noMail and 0 or ns.ArrivingMail(id)) + (noBank and 0 or ns.BankedMaterials(id))
+  end })
+  for _, s in ipairs(ns.Shortages()) do
+    local auction = s.source == "ah"
+    if not (auction and noAuction) then
+      T.Add(todo, s.source, s.id)
+      if auction then buys = true else vendors[#vendors + 1] = s end
+      if auction and noMail then todo["collect" .. s.id] = nil
+      else usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end
+    end
+  end
+  -- How many runs of a line we will have the materials for. A part comes before what needs it.
+  local function craftRuns(l)
+    local n = l.left
+    for _, i in ipairs(ns.Planner.Inputs(l)) do n = math.min(n, math.floor(usable[i.id] / i.qty)) end
+    for _, i in ipairs(ns.Planner.Inputs(l)) do usable[i.id] = usable[i.id] - n * i.qty end
+    if l.part then usable[l.output] = usable[l.output] + n * l.yield end
+    return n
+  end
+  local sites = {} -- such as an anvil, in the order of the crafts
   for _, l in ipairs(ns.Lines()) do
+    local n = craftRuns(l)
     if ns.Planner.Resells(l) then
       T.Add(todo, "vendor", l.output)
       vendors[#vendors + 1] = { id = l.output }
     end
-    if l.recipe then total = total + l.left * ns.Sources.CastTime(l.recipe) end
-    if not l.part and (l.left > 0 or ns.ReadyToPost(l)) then
-      T.Add(todo, "post", l.output)
-      posts = true
+    if l.recipe then
+      total = total + n * ns.Sources.CastTime(l.recipe)
+      if n > 0 then sites[#sites + 1] = ((ns.char.recipes[l.recipe] or {}).places or {})[1] end
     end
+    local ready, inBags = ns.ReadyToPost(l), ns.Postable(l.output) > 0
+    local banked = noBank and not inBags and ns.Bank(l.output) > 0
+    if not l.part and (n > 0 or ready and not banked) then post(l.output) end
+    if ready and inBags and not noAuction and mail[1] and mail[1].back then postFirst = true end
   end
-  local mail = ns.ToCollect()
   for _, m in ipairs(mail) do
     T.Add(todo, "collect", m.id)
-    if m.back then T.Add(todo, "post", m.id) posts = true end -- returned goods are posted again
+    if m.back then post(m.id) end -- returned goods are posted again
   end
+  if postFirst then go("Auctioneer") end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
   for _, s in ipairs(ns.ToWithdraw()) do
     T.Add(todo, "bank", s.id)
@@ -42,12 +74,10 @@ function T.Left()
   for _ = 1, #vendors do go(T.VendorOf(ns.TakeNearest(vendors, spot).id, spot)) end
   if buys then
     if not at.ah then go("Auctioneer") end
-    go("Mailbox")
+    if not noMail then go("Mailbox") end
   end
-  local sites = {} -- such as an anvil. The first way counts only when we are not there
-  for _, l in ipairs(ns.Lines()) do
-    local site = l.recipe and l.left > 0 and ((ns.char.recipes[l.recipe] or {}).places or {})[1]
-    if site and not sites[site] then
+  for _, site in ipairs(sites) do -- the first way counts only when we are not there
+    if not sites[site] then
       sites[site] = true
       local to = ns.Nearest(site, spot)
       if spot ~= nil or T.Away(to) then go(site, to or false) end
@@ -75,7 +105,8 @@ end
 
 -- What all of the plan should earn an hour, and the seconds it still takes. No rate once it is done.
 function T.PerHour(plan)
-  if not plan or plan.spend <= 0 and plan.profit == 0 and not plan.points and not ns.Deliveries.Active() then return nil, 0 end
+  if not plan then return nil, 0 end
   local left = T.Left() -- also sets plan.time
+  if plan.spend <= 0 and plan.profit == 0 and not plan.points and not ns.Deliveries.Active() then return nil, left end
   return left > 0 and (plan.time or 0) > 0 and plan.profit * 3600 / plan.time or nil, left
 end

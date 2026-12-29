@@ -53,7 +53,7 @@ for _, seen in ipairs({ true, false }) do -- goods that come back without a line
   if not seen then G.ns.Sources.Price = function() end end
   G.ns.Ledger.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   local row = G.frame()
-  G.fillRow(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
+  OneButtonGoldFrame.list.view.fill(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
   GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
   local tip = table.concat(GameTooltip.lines, "\n") has(tip, "Costs you") eq(tip:find("days of listings", 1, true) ~= nil, seen, "days only when known")
 end
@@ -327,4 +327,30 @@ do -- closing counts a cancel as done: its late answer, which names nothing, say
   eq(db.returning[5], 60, "taken as a yes") G.fire("AUCTION_CANCELED", 0)
   eq(db.returning[5], 60, "its answer is not about the refused one") eq(db.listed[5], 40, "which did not come back")
   G.fire("AUCTION_CANCELED", 70) eq(db.returning[5], 100, "until the game names it")
+end
+
+for _, result in ipairs({ "second reply", "returned", "sold", "still listed" }) do
+  undercut({ { 800, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  local db = OneButtonGoldCharDB
+  C_AuctionHouse.CancelAuction(70)
+  table.remove(G.owned, 1)
+  G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], 40, "the first was already counted")
+  G.fire("AUCTION_HOUSE_SHOW")
+  C_AuctionHouse.CancelAuction(72)
+  if result == "returned" then table.remove(G.owned, 1) end
+  if result == "sold" then G.owned[1].sold = true end
+  G.fire("AUCTION_CANCELED", 0)
+  eq(db.returning[5], 40, "the reply alone cannot distinguish the two cancels")
+  if result == "second reply" then
+    G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 100, "then the new cancel is counted")
+  else
+    G.clock = G.clock + 11 G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
+    local expected = result == "returned" and 100 or 40
+    eq(db.returning[5], expected, result .. ": a fresh count resolves an ambiguous reply even after the wait")
+    G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], expected, result .. ": returns survive closing")
+    eq(db.listed[5], result == "still listed" and 60 or nil, result .. ": listed stock")
+  end
 end

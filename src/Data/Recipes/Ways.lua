@@ -2,11 +2,11 @@
 local _, ns = ...
 local S = ns.Sources
 
--- What we hold: "c" and a currency, "i" and an item, "f" and a faction, or "g" for copper.
+-- What we hold: "c" and a currency, "i" and an item in the bags, "f" and a faction, or "g" for copper.
 function S.Have(key)
   if key == "g" then return GetMoney() end
   local id = tonumber(key:sub(2))
-  if key:sub(1, 1) == "i" then return ns.Owned(id) end
+  if key:sub(1, 1) == "i" then return ns.Bags(id) end
   if key:sub(1, 1) == "f" then
     local data = C_Reputation.GetFactionDataByID(id)
     return data and data.currentStanding
@@ -99,10 +99,10 @@ local function vendor(out, item, source, needs)
   local special = S.SpecialOffer(item, who)
   if special and special.stock == 0 then return end
   if not special and gold and gold.stock == 0 then return end
-  local price, costs
-  if special then price, costs = special.price, special.costs
-  elseif not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
-  elseif gold then price = gold.price
+  local price, costs, known = nil, nil, special and special.costs
+  if known then price, costs = special.price, known
+  elseif not special and not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
+  elseif not special and gold then price = gold.price
   else
     if source.costs then price = 0 end
     for _, c in ipairs(source.costs or {}) do
@@ -110,7 +110,7 @@ local function vendor(out, item, source, needs)
     end
   end
   add(out, { from = "vendor", item = item, title = who, cost = price or 0, costs = costs,
-    ask = price == nil or nil, about = costs and not special or nil,
+    ask = price == nil or nil, about = costs and not known or nil,
     seconds = ns.Time.Pace("vendor") }, where, more(needs, source), near)
 end
 
@@ -142,7 +142,7 @@ local function ofItem(out, item, r, ranks, sources)
   if ns.Owned(item) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
   local first, chances, seen = #out, ns.Drops(item) or {}, {}
   local ah, known = S.Price(item), ns.ItemSources(item) or { drops = {}, quests = {} }
-  if ah then add(out, { from = "ah", item = item, cost = ah.now, seconds = ns.Time.Pace("ah") }, "Auctioneer", needs) end
+  if ah and ah.supply ~= 0 then add(out, { from = "ah", item = item, cost = ah.now, seconds = ns.Time.Pace("ah") }, "Auctioneer", needs) end
   local function once(key) local new = not seen[key] seen[key] = true return new end
   local sold
   for _, s in ipairs(sources) do
@@ -162,17 +162,24 @@ local function ofItem(out, item, r, ranks, sources)
   end
 end
 
--- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
-function S.Ways(id, r, ranks, told)
-  local out, sources, items = {}, ns.RecipeSources(id), {}
+-- The items that teach a recipe, from both databases, once each. Also returns the AllTheThings sources.
+function S.RecipeItems(id, r)
+  local sources, items = ns.RecipeSources(id), {}
   for _, item in ipairs(r.items or {}) do items[item] = true end
-  for _, s in ipairs(sources) do
-    if s.item then items[s.item] = true
-    elseif s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
-  end
+  for _, s in ipairs(sources) do if s.item then items[s.item] = true end end
   local list = {}
   for item in pairs(items) do list[#list + 1] = item end
   table.sort(list) -- the same facts give the same route
+  return list, sources
+end
+
+-- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
+function S.Ways(id, r, ranks, told)
+  local list, sources = S.RecipeItems(id, r)
+  local out = {}
+  for _, s in ipairs(sources) do
+    if not s.item and s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
+  end
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then

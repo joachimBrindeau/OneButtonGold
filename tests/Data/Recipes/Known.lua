@@ -25,6 +25,13 @@ G.start() G.learn()
 G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, "one more profession") G.list = nil
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
+do -- The day cooldown reports time remaining, not the length of the cooldown.
+  G.start() G.cooldown = 10 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  eq(S.planned(), 0, "not ready until the daily reset")
+  G.clock, G.cooldown = G.clock + 10, nil
+  eq(S.planned(), 1, "ready after the reset")
+  eq(line().left, 1, "only one craft after the daily reset")
+end
 for wait, stock in pairs({ [60000] = false, [60001] = 1 }) do -- a minute is no reason to make only one
   G.start() GetSpellBaseCooldown = function() return wait end G.learn() eq(OneButtonGoldCharDB.recipes[77].stock or false, stock, wait .. " ms")
 end

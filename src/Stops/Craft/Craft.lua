@@ -37,7 +37,8 @@ function M.Step()
     if n > 0 then
       local places, what = ns.Sources.Unmet(line.recipe, false), ns.Goods(n * line.yield, line.output)
       if ns.Sources.Cooldown(line.recipe) > 0 then
-        ns.Drop(line, "On cooldown")
+        ns.CutCraft(line)
+        ns.Changed(line.output, "On cooldown")
       elseif places then -- Blizzard's own button is disabled then too
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, { line = line })
       else

@@ -150,9 +150,10 @@ local function take(units, n, stock, parts)
         stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
         parts[#parts + 1] = { u = u, runs = runs }
       else
-        local supply = stock.supply[u.id] or u.supply
+        local key = u.source == "vendor" and -u.id or u.id -- item IDs are positive; vendor stock is separate from AH supply
+        local supply = stock.supply[key] or u.supply
         if need > supply then return end
-        stock.supply[u.id] = supply - need
+        stock.supply[key] = supply - need
         stock.bought[u.id] = u.source
         stock.carried[u.id] = (stock.carried[u.id] or 0) + need
         cost, safe = cost + need * u.unit, safe + need * u.safe
@@ -583,6 +584,10 @@ function P.Learn(opps, lessons, terms, budget)
   end
   local first = bag and bag.learn
   out[#out + 1] = first
+  table.sort(out, function(a, b)
+    if a.worth ~= b.worth then return a.worth > b.worth end
+    return (a.recipe or 0) < (b.recipe or 0)
+  end)
   -- Each next one takes the place of the next smallest.
   local had, worn, spent = first and first.slots or 0, bag and bag.worn or {}, bag and not bag.copies and first.cost or 0
   for n = 2, #worn do
@@ -595,9 +600,5 @@ function P.Learn(opps, lessons, terms, budget)
     if not weigh(l, bag, withSlots(had + l.slots), withSlots(had), terms, l.cost) then break end -- the first paid the trip
     out[#out + 1], had = l, had + l.slots
   end
-  table.sort(out, function(a, b)
-    if a.worth ~= b.worth then return a.worth > b.worth end
-    return (a.recipe or 0) < (b.recipe or 0)
-  end)
   return out
 end
