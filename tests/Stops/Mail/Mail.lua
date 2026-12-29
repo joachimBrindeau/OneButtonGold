@@ -49,6 +49,21 @@ do -- two ready sales, without waiting the old 300 ms between them
   eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 4, "both identical sales count exactly once")
 end
 
+do -- Equal payouts can include different deposits and need not represent equal earnings.
+  C = bought()
+  G.ns.Ledger.Posted(5, 4, 50)
+  local first = { kind = "seller", id = 5, n = 2, cash = 1000, bid = 1000, deposit = 50 }
+  local second = { kind = "seller", id = 5, n = 2, cash = 1000, bid = 800, deposit = 240 }
+  G.inbox = { first, second }
+  G.fire("MAIL_SHOW") G.pending = true
+  G.fire("MAIL_INBOX_UPDATE")
+  table.remove(G.inbox, 1) G.fire("MAIL_INBOX_UPDATE")
+  eq(OneButtonGoldCharDB.earned, 850, "the first payout was collected by hand")
+  G.pending = nil
+  C.Run() G.deliver()
+  eq(OneButtonGoldCharDB.earned, 1510, "each sale subtracts its own deposit and item cost")
+end
+
 do -- one refused return must not keep the remaining mail from being taken
   C = bought()
   local char = OneButtonGoldCharDB

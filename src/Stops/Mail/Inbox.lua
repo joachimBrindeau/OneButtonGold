@@ -37,6 +37,7 @@ function M.Read(i)
 end
 
 function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
+function M.SaleKey(m) return table.concat({ m.item or "", m.cash, m.count, m.deposit, m.unit or 0 }, ":") end
 -- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
 -- leave one attachment at a time.
@@ -70,7 +71,7 @@ end
 
 local function keyOf(m)
   if not m.item then return end
-  return M.HasGoods(m) and m.kind .. m.id or table.concat({ m.item, m.cash, m.count }, ":")
+  return M.HasGoods(m) and m.kind .. m.id or M.SaleKey(m)
 end
 -- Away from the inbox, reconcile only the proceeds we know we took.
 function M.Track(collected)

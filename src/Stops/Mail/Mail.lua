@@ -31,9 +31,13 @@ end
 -- Mails like the one we are taking: new mail can arrive meanwhile.
 -- Attachments leave one by one, so a mail with goods that is only partly emptied still counts.
 local function like(m)
+  if m.kind == "seller" then
+    local key = M.SaleKey(m)
+    return function(o) return o.kind == "seller" and M.SaleKey(o) == key end
+  end
   return function(o)
     return o.kind == m.kind and o.id == m.id and o.item == m.item and o.cash == m.cash
-      and (o.count == m.count or m.kind ~= "seller" and o.count < m.count)
+      and o.count <= m.count
   end
 end
 
