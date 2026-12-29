@@ -29,12 +29,15 @@ end
 P.Needs = needs
 
 -- How often to make each part follows from what still needs it, so it shrinks with the goods it is for.
-function P.Parts(lines, have)
+function P.Parts(lines, have, extra)
   for _ = 1, #lines do -- a part can need another part, and shared parts can make a chain longer than MAX_DEPTH
     local need, changed = needs(lines), false
     for _, l in ipairs(lines) do
       local n, before = need[l.output], l.left
-      if l.part then P.Need(l, n and n.qty - have(l.output) or 0) end
+      if l.part then
+        local qty = (n and n.qty or 0) + (extra and extra(l.output) or 0)
+        P.Need(l, qty > 0 and qty - have(l.output) or 0)
+      end
       changed = changed or l.left ~= before
     end
     if not changed then return end -- another pass would find the same

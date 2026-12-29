@@ -40,14 +40,6 @@ local function room(key)
   return math.max(0, info.maxQuantity - (info.useTotalEarnedForMaxQty and info.totalEarned or info.quantity))
 end
 
-local function price(id)
-  local S = ns.Sources
-  local vendor, auction = S.VendorPrice(id), S.Price(id)
-  if auction and auction.supply == 0 then auction = nil end
-  if vendor and (not auction or vendor <= auction.now) then return vendor end
-  return auction and auction.now
-end
-
 function X.Seconds(r, place)
   if r.by.use then return ns.Time.Pace("vendor") end
   place = place or r.place and ns.Nearest(r.place)
@@ -55,7 +47,7 @@ function X.Seconds(r, place)
   if place and pace then return pace + ns.Time.Rough(ns.Here(), place) end
 end
 
-function X.Quote(wage, owned)
+function X.Quote(wage, owned, profile)
   local cache, held = {}, {}
   local function have(key)
     if held[key] == nil then
@@ -66,13 +58,20 @@ function X.Quote(wage, owned)
     end
     if held[key] ~= false then return held[key] end
   end
-  local env = { giving = X.Giving, price = price, open = X.Open, left = left, room = room,
-    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause,
+  local pricing
+  local env = { giving = X.Giving, open = X.Open, left = left, room = room,
+    exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause,
     name = function(key) return ns.Sources.BalanceName(key) end }
   return function(targets, available)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end
     if not X.Ready() then return nil, "Exchange facts are loading" end
+    if not pricing then
+      local S = ns.Sources
+      env.vendor, env.price, env.seconds = S.VendorPrice, S.Price, S.CastTime
+      env.recipes, env.skip = S.Recipes(), ns.db.never
+      pricing = true
+    end
     available = available or have
     local keys = {}
     for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. (t.held or 0) end

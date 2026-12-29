@@ -68,7 +68,7 @@ local function build(p)
     return payments[id]
   end
   local wage = C.Wage()
-  local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming)
+  local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming, C.Profile())
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
   local function paymentView(way) return ns.PaymentView(way, incoming, nil, bags) end
   local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = incoming, earn = earn,

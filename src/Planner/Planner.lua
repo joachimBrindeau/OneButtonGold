@@ -15,9 +15,10 @@ local function skillOnly(env) return env.points and profile(env).plain == 0 end
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
-local function cheapest(id, env, busy, depth)
-  local vendor, stock = env.vendor(id)
-  local ah = env.price(id)
+local function cheapest(id, env, busy, depth, makeOnly)
+  local vendor, stock
+  if not makeOnly then vendor, stock = env.vendor(id) end
+  local ah = not makeOnly and env.price(id)
   local best
   -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
   if ah and not ah.single and ah.now > 0 and (not vendor or ah.supply ~= 0 and (ah.now < vendor or stock and not busy[id])) then
@@ -26,7 +27,7 @@ local function cheapest(id, env, busy, depth)
   if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
   for _, r in ipairs(env.recipes[id] or {}) do
-    if not env.skip[r.key] then
+    if not env.skip[r.key] and not (env.noLimitedCrafts and r.stock) then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
       if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
         -- Should making it fail, the Auction House may still sell it at this price.
@@ -45,6 +46,14 @@ local function fixed(o)
   if not way then return 0, 0, 0 end
   return way.cost, way.seconds or 0, P.WayGold(way)
 end
+
+-- The recipe the plan would use to make this good. Compare the whole crafts with buying separately.
+function P.MakeQuote(id, env)
+  if not env.recipes[id] then return end
+  return cheapest(id, env, {}, P.MAX_DEPTH, true)
+end
+
+function P.BuyQuote(id, env) return cheapest(id, env, {}, 0) end
 
 -- What one run costs, now and at usual prices, and the source of each input. Nil when an input has no known price.
 function costOf(o, env, busy, depth)
@@ -164,7 +173,8 @@ local function take(units, n, stock, parts)
 end
 
 -- The time n runs take, and what time costs. Only used to choose: plans show real gold.
-local function crafting(o, n, env) return o.recipe and env.seconds(o.recipe) * n * profile(env).craft or 0 end
+function P.CraftSeconds(seconds, env) return seconds * profile(env).craft end
+local function crafting(o, n, env) return o.recipe and P.CraftSeconds(env.seconds(o.recipe) * n, env) or 0 end
 
 -- The skill points n runs should give, and how many runs that takes when no more can be gained. gained: those of the plan so far.
 local function skill(o, n, gained, env)

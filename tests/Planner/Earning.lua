@@ -12,11 +12,15 @@ local function earn(key, qty, records, prices, change)
       return out
     end,
     have = function() return 0 end,
-    price = function(id) return prices[id] end,
+    price = function(id)
+      local unit = prices[id]
+      if unit then return { now = unit, median = unit, listed = 100000 } end
+    end,
+    recipes = {}, skip = {}, vendor = function() end, seconds = function() end,
     open = function() return true end,
     left = function() return math.huge end,
     room = function() return math.huge end,
-    seconds = function() return 10 end,
+    exchangeTime = function() return 10 end,
     pause = function() end,
     wage = 1,
     depth = 2,
@@ -43,6 +47,61 @@ eq(chain.steps[1].alt, 1, "the only alternative")
 eq(chain.steps[1].runs, 2, "two deliveries")
 eq(chain.buys[1].qty, 6, "six goods to buy")
 eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
+
+do
+  local recipe = { key = "r40", recipe = 40, output = 1, yield = 2, inputs = { { 2, 1 } } }
+  local reads = {}
+  local function quote(product, material, skip, held, terms)
+    reads = {}
+    local prices = { product, material }
+    return earn("c1", 5, { delivery }, {}, {
+      recipes = { [1] = { recipe } }, skip = skip or {}, seconds = function() return 3 end,
+      wage = terms and terms.wage or 1, profile = terms and terms.profile,
+      have = function(key) return key == "i2" and (held or 0) or 0 end,
+      vendor = function() end,
+      price = function(id)
+        reads[id] = (reads[id] or 0) + 1
+        local n = prices[id]
+        if type(n) == "table" then return n end
+        if n then return { now = n, median = n, listed = 100 } end
+      end,
+    })
+  end
+  -- Three goods take two casts. The two reagents cost 8 copper, versus 21 for three finished goods.
+  local made = assert(quote(7, 4))
+  eq(made.gold, 8, "making the delivery input costs less")
+  eq(made.peak, 8, "the reagents must be paid for up front")
+  eq(made.seconds, 16, "two crafts add six seconds to the delivery")
+  eq(made.makes[1].qty, 4, "two whole casts make four goods")
+  eq(made.makes[1].recipe, recipe.recipe, "saves the recipe ID, not the live recipe table")
+  eq(made.makes[1].units[1].recipe, nil, "bought reagents have no saved recipe tree")
+  eq(made.buys[1], nil, "does not also buy the finished goods")
+  eq(made.buys[2].qty, 2, "buys two reagents for the casts")
+  eq(made.buys[2].unit, 4, "keeps the reagent price")
+  eq(made.buys[2].source, "ah", "keeps the reagent source")
+  eq(reads[1], 1, "reads the finished price once")
+  eq(reads[2], 1, "reads the reagent price once")
+  local bought = assert(quote(3, 5))
+  eq(bought.gold, 9, "buying can cost less than two whole casts")
+  eq(bought.makes[1], nil, "does not schedule the dearer craft")
+  eq(quote(nil, nil), nil, "cannot make with an unpriced reagent or buy with no price")
+  eq(quote(nil, 4, { [recipe.key] = true }), nil, "never suggests an excluded recipe")
+  eq(assert(quote(3, 5, nil, 2)).makes[1], nil, "held reagents keep their value when comparing with buying")
+  local held = assert(quote(7, 4, nil, 2))
+  eq(held.gold, 0, "held reagents need no new gold when making is cheaper")
+  eq(held.makes[1].qty, 4, "the craft still uses the cheaper held reagents")
+  local unavailable = { now = 1, median = 1, supply = 0 }
+  eq(quote(unavailable, nil), nil, "an auction with zero supply cannot carry a purchase")
+  eq(assert(quote(unavailable, 4)).makes[1].qty, 4, "a recipe supplies the good when the market has none")
+  eq(quote({ now = 1, median = 1, single = true }, nil), nil, "a single auction cannot carry a purchase")
+  eq(assert(quote(3, 4)).makes[1], nil, "saving one copper does not pay for six seconds of crafting")
+  local weighted = assert(quote(7, 4, nil, 0, { wage = 1, profile = { craft = 2 } }))
+  eq(weighted.seconds, 22, "delivery craft time uses the same profile factor as plan craft time")
+  recipe.stock = 1
+  local single = { id = "q2", takes = { { amount("i1", 1) } }, gives = { amount("c1", 5) } }
+  eq(earn("c1", 5, { single }, { [2] = 4 }, { recipes = { [1] = { recipe } }, seconds = function() return 3 end }),
+    nil, "never plans a cast-limited recipe for a delivery, even for one cast")
+end
 
 local both = { id = "q12", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5), amount("f1", 10) } }
 chain = assert(earn({ amount("c1", 5), amount("f1", 10) }, nil, { both }, { [1] = 7 }, { left = function() return 1 end }))
@@ -97,7 +156,7 @@ end
 
 -- At 2 copper per second, the first route costs 41 (21 + 20) and the other costs 76 (16 + 60).
 chain = assert(earn("c1", 5, { choice, delivery }, { [1] = 7, [2] = 8 }, {
-  wage = 2, seconds = function(r) return r == choice and 30 or 10 end,
+  wage = 2, exchangeTime = function(r) return r == choice and 30 or 10 end,
 }))
 eq(chain.steps[1].id, "q1", "takes the faster exchange")
 eq(chain.gold, 21, "the faster exchange costs more gold")
@@ -230,7 +289,7 @@ eq(chain.seconds, 20, "both runs take time")
 eq(chain.gold, 22, "net copper after the rebates")
 
 -- The 21 copper for three goods is known, but the trip duration is not.
-chain, why = earn("c1", 5, { delivery }, { [1] = 7 }, { seconds = function() end })
+chain, why = earn("c1", 5, { delivery }, { [1] = 7 }, { exchangeTime = function() end })
 eq(chain, nil, "missing time is not zero")
 eq(why, "Unknown exchange time", "identifies the missing duration without exposing the exchange key")
 

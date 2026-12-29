@@ -44,7 +44,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     local initial = allocated
     allocated = nil
     ns.Sliced(function()
-      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
+      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
       local claims = {}
       for _, l in ipairs(plan.lines or {}) do
         for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
