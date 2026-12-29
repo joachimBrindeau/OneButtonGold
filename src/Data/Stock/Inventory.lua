@@ -6,14 +6,18 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 -- In the bags and the bank. Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
 function ns.Stored(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
 function ns.Bank(id) return ns.Stored(id) - ns.Bags(id) end
--- Visit the native slot data: only it says whether each stack is bound.
-function ns.EachPostable(visit)
+-- The native slot data of each stack in the bags.
+local function eachStack(visit)
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and not info.isBound then visit(info, bag, slot) end
+      if info then visit(info, bag, slot) end
     end
   end
+end
+-- Only those that are not bound, which nothing else tells.
+function ns.EachPostable(visit)
+  eachStack(function(info, bag, slot) if not info.isBound then visit(info, bag, slot) end end)
 end
 -- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound.
 function ns.Postable(id)
@@ -56,7 +60,11 @@ end
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
 -- How many more fit in the stacks we already have.
 local function inStacks(id, stack)
-  return stack < math.huge and -ns.Bags(id) % stack or stack
+  if stack == math.huge then return stack end
+  local n = 0
+  if ns.Bags(id) == 0 then return n end -- planning asks for many items
+  eachStack(function(info) if info.itemID == id then n = n + -info.stackCount % stack end end)
+  return n
 end
 function ns.InStacks(id) return inStacks(id, stackSize(id)) end
 -- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.

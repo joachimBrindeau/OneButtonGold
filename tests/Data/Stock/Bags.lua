@@ -41,6 +41,16 @@ do
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end
 
+do -- two started stacks each have room of their own
+  G.start() G.stack, G.slots, G.bag[1] = 20, 0, 15
+  C_Container.GetContainerItemInfo = function(bag, slot)
+    local n = bag == 0 and ({ 6, 9 })[slot]
+    return n and { itemID = 1, stackCount = n, isBound = slot == 2 } or nil
+  end
+  eq(G.ns.Room(1), 25, "14 more in one and 11 in the other") eq(G.ns.FitAll({ { id = 1, qty = 25 } }), true, "without an empty slot")
+  eq(G.ns.Postable(1), 6, "what is bound still cannot be posted")
+end
+
 -- Cancelled goods wait in the mail while the bags are nearly full of goods to post.
 do
   S.bought() G.stack, G.slots, G.bag[5], S.line().toPost = 20, 0, 95, 95 OneButtonGoldCharDB.returning = { [5] = 60 }
