@@ -231,7 +231,7 @@ do
   local function dropped(chance, looted)
     return advise(function()
       G.goods[2], G.requires = nil, "Requires Tailoring (200)" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
-      ATTC = { GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { { itemID = 50, cr = 12, parent = {} } } or nil end }
+      G.allTheThings({ [90] = { { itemID = 50, cr = 12, parent = {} } } })
       ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = chance, looted = looted } } or {} end }
     end)
   end
@@ -246,7 +246,7 @@ do
     advise(function()
       local lib = GetLibQuestieDB() lib.Item.vendors = function() end GetLibQuestieDB = function() return lib end
       G.goods[2], G.requires = nil, "Requires Tailoring (" .. (ready or 200) .. ")" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
-      ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { source } or nil end }
+      G.allTheThings({ [90] = { source } })
       ForeverDBAPI = { GetDrops = function() return {} end }
     end) G.fire("MERCHANT_CLOSED")
     eq(phase("learn"), nil, "nothing to get right away") eq(text():find("Robe"), nil, "no trip")

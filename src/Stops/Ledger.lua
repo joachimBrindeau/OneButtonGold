@@ -94,9 +94,9 @@ local function settle(name, qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss } or nil
   if p.id then
-    local before = ns.char.listed[p.id]
+    local before = ns.Listed(p.id)
     ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
-    if ns.char.listed[p.id] ~= before then ns.Auction.ForgetUndercut(p.id) end
+    if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
   end
   return n, cost, p.id
 end

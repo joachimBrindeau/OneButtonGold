@@ -21,7 +21,7 @@ local function start(change)
       specialFlags = function(id) return quests[id].again and 1 or 0 end },
   } end
   if change then change(vendors) end
-  ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and att or nil end }
+  G.allTheThings({ [90] = att })
 end
 local function ways(told, items)
   local ranks = ns.Sources.ProfessionRanks()
@@ -33,11 +33,7 @@ local function from(list, kind)
   for _, w in ipairs(list) do if w.from == kind then eq(one, nil, "one way: " .. kind) one = w end end
   return one
 end
-local function sold(more)
-  local entry = { itemID = 50, parent = { npcID = 1, parent = { headerID = -58 } } }
-  for k, v in pairs(more or {}) do entry[k] = v end
-  att[#att + 1] = entry
-end
+local function sold(more) att[#att + 1] = G.soldEntry(50, more) end
 
 start()
 local token = { key = "c3402", qty = 10 }

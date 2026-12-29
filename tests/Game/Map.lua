@@ -1,6 +1,18 @@
 -- Simulates map positions, NPCs, waypoints.
 local G = ...
 
+-- AllTheThings with these entries, by recipe.
+function G.allTheThings(recipes)
+  ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end,
+    GetRawField = function(f, id) return f == "recipeID" and recipes[id] or nil end }
+end
+-- Its entry for a recipe item that NPC 1 sells. more: what else it tells.
+function G.soldEntry(item, more)
+  local entry = { itemID = item, parent = { npcID = 1, parent = { headerID = -58 } } }
+  for k, v in pairs(more or {}) do entry[k] = v end
+  return entry
+end
+
 -- What QuestieDB tells of its areas, as text: the map of each. Area 10 is map 11 unless told otherwise.
 function G.zones(maps)
   return { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return " .. (maps or "{ [10] = 11 }") } } end }

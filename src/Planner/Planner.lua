@@ -212,6 +212,13 @@ local function moreLoads(after, stock, env)
   return loads(after.full) - loads(stock.full)
 end
 
+-- The seconds of the errands in todo that the plan does not have yet.
+local function newTrips(todo, stock)
+  local trips = 0
+  for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
+  return trips
+end
+
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
@@ -285,11 +292,9 @@ local function try(c, n, stock, gold, env)
   if skillOnly(env) and not useful then return end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
   env.errand(after.todo, "post", c.o.output)
-  local trips = 0
-  for what, s in pairs(after.todo) do if not stock.todo[what] then trips = trips + s end end -- only what this product adds
   after.goods[c.o.output] = (after.goods[c.o.output] or 0) + n * c.o.yield
   local more = moreLoads(after, stock, env)
-  trips = trips + more * P.TRIPS
+  local trips = newTrips(after.todo, stock) + more * P.TRIPS
   seconds = seconds + trips
   local counted, waits = seconds, waiting(c, n, worth, env)
   if points > 0 and profit >= 0 then
@@ -319,8 +324,7 @@ local function refused(c, stock, gold, env)
   if skillOnly(env) and not skilled then return function() return true end end
   if not buys then return end
   env.errand(todo, "post", c.o.output)
-  local wage, trips = env.wage or 0, 0
-  for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
+  local wage, trips = env.wage or 0, newTrips(todo, stock)
   gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
   if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
   local timed = not (profile(env).skillTime < 1 and skilled) -- else its time may count for nothing

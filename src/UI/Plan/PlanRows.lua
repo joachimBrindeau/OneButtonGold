@@ -3,7 +3,8 @@ local _, ns = ...
 
 local current
 
-function ns.UI.Skill(points) return ("about +%d skill"):format(math.max(1, math.floor(points + 0.5))) end
+-- prof: the profession, when it must be named.
+function ns.UI.Skill(points, prof) return ("about +%d %s"):format(math.max(1, math.floor(points + 0.5)), prof or "skill") end
 
 -- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes/Known.lua.
 local function difficulty(points)

@@ -68,10 +68,12 @@ local function needLevel(needs, level)
   if UnitLevel("player") < (level or 0) then needs[#needs + 1] = "Level " .. level end
 end
 
--- What an item asks before it can be learned. skill: the same as a number, to sort by.
+-- The need for more skill. skill: the same as a number, to sort by.
+local function skillNeed(prof, skill) return { skill = skill, ("%s %d"):format(prof, skill) } end
+-- What an item asks before it can be learned.
 local function skillNeeds(item, prof, ranks)
   local need, enough = S.SkillFor(item, ranks)
-  return need and not enough and { skill = need, ("%s %d"):format(prof, need) } or {}
+  return need and not enough and skillNeed(prof, need) or {}
 end
 local function more(needs, source)
   local lacks = source.standing and lacking(source.standing)
@@ -163,8 +165,7 @@ function S.Ways(id, r, ranks, told)
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then
-    local needs = {}
-    if t.skill > (ranks[r.prof] or 0) then needs[1], needs.skill = ("%s %d"):format(r.prof, t.skill), t.skill end
+    local needs = t.skill > (ranks[r.prof] or 0) and skillNeed(r.prof, t.skill) or {}
     needLevel(needs, t.level)
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
     local way = S.TrainerWay(t)
