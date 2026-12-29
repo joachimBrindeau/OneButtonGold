@@ -94,7 +94,7 @@ To change something, open the file of that job:
 | `ns.Ledger` | `Stops/Ledger.lua` | What sales and returned goods earned, and what is still owed |
 | `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
-| | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
+| | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, their click actions, and what a row tells |
 | | `UI/Window.lua` | The main window and its menus |
 | | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |

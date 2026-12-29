@@ -8,15 +8,21 @@ local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
--- What a left click on an item does, nil for nothing.
+-- What a left click on an item calls, with its argument. Nil for nothing.
 local function actionOf(item)
-  local l = item and item.learn
-  if not item then return
-  elseif item.shop then return ns.Auction.Shop
-  elseif item.craft then return function() ns.Craft.Find(item.craft) end
-  elseif l then return (l.place or not l.stop and (l.from == "vendor" or l.from == "trainer")) and function() ns.Core.PinLesson(l) end or nil
-  elseif item.never then return function() ns.Core.Never(item.never) end
+  if not item then return end
+  local l = item.learn
+  if item.shop then return ns.Auction.Shop
+  elseif item.craft then return ns.Craft.Find, item.craft
+  elseif l then
+    if l.place or not l.stop and (l.from == "vendor" or l.from == "trainer") then return ns.Core.PinLesson, l end
+  elseif item.never then return ns.Core.Never, item.never
   elseif item.setKey then return ns.UI.SetKey end
+end
+
+-- Whether the row has a gear and right-click menu, and which menu is offered.
+local function menuOf(item)
+  return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
 end
 
 local function clicked(row, button)
@@ -28,9 +34,9 @@ local function clicked(row, button)
     ns.UI.log.drawn = nil -- it may be a section of the log
     ns.UI.Refresh()
   elseif item and button == "LeftButton" then
-    local act = actionOf(item)
-    if act then act() end
-  elseif item and button == "RightButton" and (item.line or item.learn) then
+    local act, target = actionOf(item)
+    if act then act(target) end
+  elseif button == "RightButton" and menuOf(item) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
       menu:CreateButton("Skip this time", function()
@@ -111,7 +117,7 @@ local function display(d)
   d.expanded = d.phase and not not ns.UI.open[d.phase]
   local item = d.item
   d.spell = item and item.spell
-  d.menu = item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
+  d.menu = menuOf(item)
   d.clickable = d.phase ~= nil or actionOf(item) ~= nil
 end
 
