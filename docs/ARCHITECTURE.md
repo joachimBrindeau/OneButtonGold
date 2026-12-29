@@ -87,8 +87,8 @@ To change something, open the file of that job:
 | `ns.Craft` | `Stops/Craft/Craft.lua` | Crafts, and counts what was made |
 | | `Stops/Craft/Search.lua` | Finds a recipe in Blizzard's list |
 | `ns.Mail` | `Stops/Mail/Mail.lua` | Collects |
-| | `Stops/Mail/Accounts.lua` | What sales and returned goods earned |
 | | `Stops/Mail/Inbox.lua` | What the inbox has, and what left it |
+| `ns.Ledger` | `Stops/Ledger.lua` | What sales and returned goods earned, and what is still owed |
 | `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
@@ -117,7 +117,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
-  `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Mail/Accounts.lua` adds to it whenever it adds to Earned.
+  `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Ledger.lua` adds to it whenever it adds to Earned.
   `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
@@ -233,7 +233,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Collecting a cancelled mail retires a late answer only if it matches the full amount of the only pending cancel for that item, an owned count no longer shows the auction, and no other return is already counted. An empty inbox or a partial attachment collection does not retire it.
   An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
   Each look at an inbox with all mail in view reconciles both kinds separately, without waiting for the mailbox to close. A mail that still loads only holds back the goods its subject names. An auction that vanishes without an observed expiry is not assumed to be a return.
-  `Mail/Accounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor. `ns.Mail.UnitCost(name)` is the most one of our unsold goods cost: returns and reposts never ask for less.
+  `Ledger.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor. `ns.Ledger.UnitCost(name)` is the most one of our unsold goods cost: returns and reposts never ask for less.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until a scan reads the item again, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - A material whose prices do not come within `ns.ANSWER` seconds is never bought. Only the products that need it wait, and the others go on, with their own share
@@ -252,16 +252,15 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   The wait ends if the player leaves or the game's refresh does not come in time. Collection never asks for another batch itself.
   The subject groups mail of the same kind without assuming a stable inbox index. Already unread mail does not block other mail.
   If more mail of the same group becomes unread, keep the last readable count for this visit rather than guessing what was taken.
-  The mail files are the only place that records sales and expiries.
-  They count when they leave the open mailbox, whoever takes them, in `ns.Mail.Track()`.
-  - `ns.Mail.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
+- `Ledger.lua`: `ns.Mail.Track()` tells the ledger about sales (`Paid`) and returned goods (`Returned`) when they leave the open mailbox, whoever takes them. `BACK` maps their mail kinds to the stock counts. `Vendored(id, qty, unit)` records the proceeds of paid goods sold to a vendor.
+  - `ns.Ledger.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
     `ns.char.sold` remembers them, so their mail adds only what was not counted, and corrects the money when it tells another price. Sales by bid are left to the mail.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
-  - `ns.Mail.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
+  - `ns.Ledger.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
-  - `ns.Mail.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`. Money seen in the mailbox is matched to sales by the same rule as money taken (`salesPaid`), so a payout that comes early counts once.
-  - `ns.Mail.Posted(id, qty, unitCost, gain)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, gain } }`. Posts by hand too, of goods to post or paid for. The cost is what `ns.Pay` recorded, not what the plan expected. Other goods
+  - `ns.Ledger.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`. Money seen in the mailbox is matched to sales by the same rule as money taken (`salesPaid`), so a payout that comes early counts once.
+  - `ns.Ledger.Posted(id, qty, unitCost, gain, loss)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, most, gain, loss } }`. Posts by hand too, of goods to post or paid for. The cost is what `ns.Pay` recorded, not what the plan expected. Other goods
     never count.
 
 ## `ns.Core`: the plan and the next step

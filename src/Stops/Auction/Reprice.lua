@@ -84,7 +84,7 @@ end)
 
 -- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know both.
 local function costOf(id)
-  local unit, deposit = ns.Mail.UnitCost(ns.Name(id)), ns.db.deposit[id]
+  local unit, deposit = ns.Ledger.UnitCost(ns.Name(id)), ns.db.deposit[id]
   return unit and deposit and unit + deposit
 end
 

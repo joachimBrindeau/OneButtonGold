@@ -61,7 +61,7 @@ src/Stops/Auction/Visit.lua
 src/Stops/Craft/Craft.lua
 src/Stops/Craft/Search.lua
 src/Stops/Mail/Mail.lua
-src/Stops/Mail/Accounts.lua
+src/Stops/Ledger.lua
 src/Stops/Mail/Inbox.lua
 src/Plan/Core.lua
 src/Plan/Budget.lua

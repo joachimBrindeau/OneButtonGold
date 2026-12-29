@@ -51,7 +51,7 @@ for _, seen in ipairs({ true, false }) do -- goods that come back without a line
   bought() arrive(5) G.ns.Core.Run() G.fire("AUCTION_HOUSE_CLOSED") C = G.login(true)
   OneButtonGoldCharDB.plan.lines, OneButtonGoldCharDB.returning = {}, { [5] = 100 }
   if not seen then G.ns.Sources.Price = function() end end
-  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  G.ns.Ledger.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   local row = G.frame()
   G.fillRow(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
   GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
@@ -114,13 +114,13 @@ do -- every cancel of our goods counts, whoever asked for it
   G.fire("AUCTION_HOUSE_AUCTIONS_EXPIRED", 70)
   eq(OneButtonGoldCharDB.expired[5], nil, "the cancelled auction cannot expire too")
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
-  G.ns.Mail.Paid({ kind = "seller", item = "Item5", count = 100, unit = 1000, cash = 95000, deposit = 0 })
+  G.ns.Ledger.Paid({ kind = "seller", item = "Item5", count = 100, unit = 1000, cash = 95000, deposit = 0 })
   eq(OneButtonGoldCharDB.listed[5], nil, "the other one sold: none left on sale")
   pair() G.fire("AUCTION_CANCELED", 70) G.fire("AUCTION_HOUSE_CLOSED")
-  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  G.ns.Ledger.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   eq(OneButtonGoldCharDB.listed[5], 100, "collected: the other one is still on sale") eq(returning(5), nil, "none left in the mail")
   undercut({ { 800, 50 } }) C.Run()
-  G.ns.Mail.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
+  G.ns.Ledger.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "an older mail does not answer a cancel of an auction still on show")
   for _, close in ipairs({ true, false }) do
     undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) -- DoubleBid, not an answer to a cancel

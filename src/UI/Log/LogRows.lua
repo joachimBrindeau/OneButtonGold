@@ -60,7 +60,7 @@ end
 -- Status: what was really earned, and the gold at work.
 -- Items: the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
 local function addTotals(rows, tied)
-  local stats, earned, items, fromItems = {}, ns.Mail.Earned(), {}, 0
+  local stats, earned, items, fromItems = {}, ns.Ledger.Earned(), {}, 0
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
     local sold = t.sold > 0

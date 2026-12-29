@@ -51,7 +51,7 @@ do
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
   local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
   eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")
-  local M, name = G.ns.Mail, G.ns.Name(3)
+  local M, name = G.ns.Ledger, G.ns.Name(3)
   M.Posted(3, 5, 250, -20, 100) eq(OneButtonGoldCharDB.posted[name].loss, 100, "kept while on sale")
   OneButtonGoldCharDB.plan = nil M.Returned({ id = 3, item = name, kind = "expired" }, 2) eq(core.Lines()[1].loss, 100, "back at the same limit")
   eq(OneButtonGoldCharDB.posted[name].loss, 100, "and for the others") M.Posted(3, 1, 250, 20) eq(OneButtonGoldCharDB.posted[name].loss, nil, "goods without one end it")

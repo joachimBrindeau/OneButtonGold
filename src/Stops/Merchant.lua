@@ -202,7 +202,7 @@ local function sellStep()
           ns.Watch(i.id, function(change)
             if change >= 0 then return end
             ns.Watch(i.id)
-            ns.Mail.Vendored(i.id, math.min(n, -change), unit)
+            ns.Ledger.Vendored(i.id, math.min(n, -change), unit)
           end)
           C_Container.UseContainerItem(bag, slot)
         end, ("Left over. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])))

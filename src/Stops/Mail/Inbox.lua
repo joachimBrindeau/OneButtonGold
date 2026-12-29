@@ -49,7 +49,7 @@ end
 -- All mail is in view: no more goods come back than it has. A mail that still loads can only be about the goods its
 -- subject names. headers: of those mails.
 local function onlyReturns(headers)
-  for kind, where in pairs(M.BACK) do
+  for kind, where in pairs(ns.Ledger.BACK) do
     for id in pairs(ns.char[where]) do
       local name, seen = ns.Name(id), mails[kind .. id]
       local loading = false
@@ -107,7 +107,7 @@ function M.Track(collected)
     if gone > 0 and (unread[m.header] or 0) > o.unread then now[key] = o -- keep the last readable count while unresolved
     elseif taken and gone > 0 and (not only or key == only) then
       if m.kind == "buyer" then ns.Count("mail", m.id, -gone)
-      elseif M.HasGoods(m) then M.Returned(m, gone) else for _ = 1, gone do M.Paid(m) end end
+      elseif M.HasGoods(m) then ns.Ledger.Returned(m, gone) else for _ = 1, gone do ns.Ledger.Paid(m) end end
     end
   end
   if only then return end

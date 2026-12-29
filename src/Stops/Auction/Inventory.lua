@@ -53,6 +53,6 @@ function A.CountListed()
     end
     ns.char.listed, ns.char.asked = listed, asked
     A.Owned(owned)
-    if not ns.Mail.CountSold(sold) then recount = "read" end
+    if not ns.Ledger.CountSold(sold) then recount = "read" end
   end
 end

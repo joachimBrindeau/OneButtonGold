@@ -92,7 +92,7 @@ do
   -- Money still to come: running auctions, then sales, then the mailbox, each once.
   do
     local function coming(mailbox, listed, what, sold)
-      local m, a, s = G.ns.Mail.Coming()
+      local m, a, s = G.ns.Ledger.Coming()
       eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") eq(math.floor(s.copper + 0.5), sold or 0, what .. ": sold")
       return s
     end

@@ -71,7 +71,7 @@ end
 local function showGold(rate, left)
   local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
   bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
-  local earned = ns.Mail.Earned()
+  local earned = ns.Ledger.Earned()
   bar.earned:SetText(earned and "Earned " .. ns.Signed(earned, ns.Rounded) or "Nothing earned yet")
 end
 

@@ -1,9 +1,10 @@
--- Accounts for the proceeds of posted goods.
+-- Accounts for what we sell, what comes back, and what it cost.
 local _, ns = ...
-local M = ns.Mail
+local L = {}
+ns.Ledger = L
 
 -- Real profit so far, in whole copper. Nil until goods we posted have sold, or expired with a known deposit.
-function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
+function L.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
 local LATE = 300 -- seconds that our estimate of when the money comes can be late, or a sale may show longer than told
 local function sooner(a, b) return a.due < b.due end
@@ -20,7 +21,7 @@ end
 -- Money still to come, in copper: in the mailbox, from auctions if all of them sell, and from those that sold but whose
 -- money is not in the mail yet. As last seen, plus the sales that were paid out since.
 -- The last: { copper, { name, qty, copper }... }, one for each product, the first to come first.
-function M.Coming()
+function L.Coming()
   local seen, now, auctions = ns.char.cash or { copper = 0, at = 0 }, time(), 0
   local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
   for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
@@ -53,15 +54,15 @@ end
 
 -- The most one of our unsold goods cost, by name: old and new ones look the same. Nil for goods we did not post.
 -- Records from before most was saved only know the average.
-function M.UnitCost(name)
+function L.UnitCost(name)
   local p = ns.char.posted[name]
   return p and math.max(p.most or 0, p.cost / p.qty)
 end
 
 -- gain: what the plan expects of each one sold. loss: what each may lose, the least of all that are unsold.
-function M.Posted(id, qty, unitCost, gain, loss)
+function L.Posted(id, qty, unitCost, gain, loss)
   local name = ns.Name(id)
-  local most = math.max(M.UnitCost(name) or 0, unitCost)
+  local most = math.max(L.UnitCost(name) or 0, unitCost)
   local p = ns.char.posted[name] or { qty = 0, cost = 0, loss = loss }
   ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain,
     loss = p.loss and loss and math.min(p.loss, loss) }
@@ -104,7 +105,7 @@ end
 -- unit: the price we counted for one. id: only for goods we posted.
 local KEPT = 30 * 24 * 3600 -- mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
-function M.CountSold(auctions)
+function L.CountSold(auctions)
   local now, known, seen, all = time(), {}, {}, true
   for _, k in ipairs(ns.char.sold) do
     if now < k.due + (k.left > 0 and KEPT or LATE) then known[#known + 1] = k end
@@ -130,7 +131,7 @@ function M.CountSold(auctions)
 end
 
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
-function M.Paid(m)
+function L.Paid(m)
   local rest = m.count
   for _, k in ipairs(m.unit and salesPaid(m.item, time()) or {}) do
     local n = math.min(rest, k.left)
@@ -147,13 +148,13 @@ function M.Paid(m)
 end
 
 -- Where goods that come back are counted, by the kind of their mail.
-M.BACK = { cancelled = "returning", expired = "expired" }
-function M.Returned(m, count)
+L.BACK = { cancelled = "returning", expired = "expired" }
+function L.Returned(m, count)
   local function known() return (ns.char.listed[m.id] or 0) + ns.Returning(m.id) end
   local before = known()
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
-  ns.Count(M.BACK[m.kind], m.id, -count) -- in the bags now
-  local unit, loss = M.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
+  ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
+  local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
   local n = settle(m.item, count)
   local deposit = ns.db.deposit[m.id]
   if n > 0 then
@@ -175,7 +176,7 @@ function M.Returned(m, count)
 end
 
 -- Paid goods went to a vendor, who pays this much for one.
-function M.Vendored(id, qty, unit)
+function L.Vendored(id, qty, unit)
   local profit = (unit - ns.char.paid[id]) * qty
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })

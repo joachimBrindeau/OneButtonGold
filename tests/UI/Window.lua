@@ -23,7 +23,7 @@ local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left
 ns.InReach = function() return false end
 ns.Settling = function() return false end
 local earned, tied = nil, 0
-ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
+ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 ns.Collector = { Totals = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end

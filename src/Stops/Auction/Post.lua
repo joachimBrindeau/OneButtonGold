@@ -44,7 +44,7 @@ local function left(p, n)
   ns.Count("listed", p.id, n)
   -- By item, not by line: a new plan may have replaced the line meanwhile.
   ns.Posted(p.id, n)
-  ns.Mail.Posted(p.id, n, p.cost, p.gain, p.loss)
+  ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss)
   ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
 end
 -- Goods left the bags: those of the post with just as many, else of the oldest first.
