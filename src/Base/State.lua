@@ -39,7 +39,7 @@ ns.On("PLAYER_LOGIN", function()
   -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
   -- char.asked: what one of them brings after the cut, by item.
-  -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units it is for, by name.
+  -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units by name and unit price.
   -- char.sold: sales counted before their mail came, see Stops/Ledger.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
   -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends, sent }.

@@ -87,6 +87,23 @@ do
   G.clock = G.clock + 45 mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
   earned(2200, "payout just before the local countdown estimate is not a new sale")
   eq(OneButtonGoldCharDB.sold[2].left, 0, "the auction due first is reconciled first")
+  posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 3200, 65, 8))
+  G.clock = G.clock + 58 -- the dearer payout arrived slightly ahead of its countdown
+  G.inbox = { { id = 3, kind = "seller", n = 4, bid = 3200, cash = 3040 } }
+  G.pending = true G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  local cash, _, waiting = G.ns.Ledger.Coming()
+  eq(cash, 3040, "the dearer payout is in the mailbox")
+  eq(waiting.copper, 1900, "only the cheaper payout is still outstanding")
+  G.pending = nil G.closeMail()
+  C = G.login()
+  eq(select(3, G.ns.Ledger.Coming()).copper, 1900, "the priced inbox snapshot survives reload")
+  G.clock = G.clock + 7 -- both payouts are available; the player takes the dearer one first
+  mail({ kind = "seller", n = 4, bid = 3200, cash = 3040 })
+  earned(3340, "collecting the dearer payout does not revise the cheaper counted sale")
+  eq(OneButtonGoldCharDB.sold[1].left, 4, "the cheaper payout is still outstanding")
+  eq(OneButtonGoldCharDB.sold[2].left, 0, "the dearer payout matches its own sale")
+  mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
+  earned(3340, "both payouts are reconciled exactly once") eq(units(), 8, "the same eight goods sold")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
   posted(10, 200) auctions(sale(3, 1000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })

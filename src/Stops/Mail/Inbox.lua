@@ -94,7 +94,10 @@ function M.Track(collected)
   local sold = {}
   for _, o in pairs(now) do
     local m = o.mail
-    if m.kind == "seller" and m.unit then sold[m.item] = (sold[m.item] or 0) + o.n * m.count end
+    if m.kind == "seller" and m.unit then
+      local prices = sold[m.item] or {}
+      prices[m.unit], sold[m.item] = (prices[m.unit] or 0) + o.n * m.count, prices
+    end
   end
   ns.char.cash = { copper = cash, at = time(), sold = sold }
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
