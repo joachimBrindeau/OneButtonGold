@@ -128,6 +128,17 @@ function P.BalancesLeft(have, used)
   end
 end
 
+function P.Claims(way, have)
+  local claimed = {}
+  for key, qty in pairs(way.chain and way.chain.claimed or {}) do claimed[key] = qty end
+  for _, cost in ipairs(way.costs or {}) do
+    local key = cost.key
+    local held = have(key)
+    if held ~= nil and cost.qty ~= nil then claimed[key] = (claimed[key] or 0) + math.min(held, cost.qty) end
+  end
+  return claimed
+end
+
 function P.ShareBalances(choices, env, price)
   local paying, used = {}, {}
   for _, c in ipairs(choices) do
@@ -150,9 +161,7 @@ function P.ShareBalances(choices, env, price)
     local have = P.BalancesLeft(env.payment and env.payment(c.way, c) or env.have, used)
     local value = price(c, have)
     if value then
-      for _, cost in ipairs(value.costs or c.way.costs) do
-        used[cost.key] = (used[cost.key] or 0) + math.min(have(cost.key), cost.qty)
-      end
+      for key, qty in pairs(P.Claims(value, have)) do used[key] = (used[key] or 0) + qty end
     end
   end
   return used

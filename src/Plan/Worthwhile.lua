@@ -45,10 +45,12 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
-      local claims = {}
+      local claims, owner = {}, ns.char.deliveryOwner
       for _, l in ipairs(plan.lines or {}) do
+        local held = owner and owner.line == l.key and ns.Deliveries.Active()
         for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
-          claims[key] = (claims[key] or 0) + qty
+          -- Incoming stock and bag payments already leave items aside for this delivery.
+          if not held or key:sub(1, 1) ~= "i" then claims[key] = (claims[key] or 0) + qty end
         end
       end
       local lessons = initial

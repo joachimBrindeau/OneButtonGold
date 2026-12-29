@@ -52,6 +52,9 @@ function M.ScanOffers()
   end)
   -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
   local special, specialChanged = scanSpecial(who)
+  for id in pairs(offered) do
+    if not special[id] and ns.Sources.ForgetSpecial(id, who) then changed = true end
+  end
   if loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
     for id, v in pairs(ns.db.vendor) do if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
