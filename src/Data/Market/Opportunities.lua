@@ -1,6 +1,6 @@
 -- Lists the goods the character could sell.
 local _, ns = ...
-local P, S = ns.Planner, ns.Sources
+local P = ns.Planner
 
 -- Tell planning to retry after requesting missing item data.
 function ns.Sources.RequestItem(id)
@@ -19,10 +19,10 @@ function ns.Sources.Sellable(id)
   return bound == false
 end
 
--- Everything we could make or resell, for Planner.Plan.
+-- Everything we could make or resell, for Planner.Plan, then recipes by output and closed exchange offers.
 function ns.Sources.Opportunities(earn, have)
-  local X = ns.Exchanges
-  local opps, ready = {}, ns.Sources.Recipes()
+  local X, S = ns.Exchanges, ns.Sources
+  local opps, ready, closed = {}, ns.Sources.Recipes(), {}
   for id, recipes in pairs(ready) do
     for _, r in ipairs(ns.Sources.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
   end
@@ -35,24 +35,28 @@ function ns.Sources.Opportunities(earn, have)
     X.Each(function(r)
       ns.Pause()
       local id = r.by.item
-      if not (r.by.vendor and not r.bound and not ns.db.never[ns.VendorKey(id)] and S.Price(id) and S.Sellable(id) and X.Open(r, true)) then return end
+      if not (r.by.vendor and not r.bound and not ns.db.never[ns.VendorKey(id)] and S.Price(id) and S.Sellable(id)) then return end
+      local function reject(why) closed[#closed + 1] = { id = id, exchange = r.id, short = why } end
+      local open, why = X.Open(r, true)
+      if not open then return reject(why) end
       local place = r.place and ns.Nearest(r.place)
-      if not place then return end
+      if not place then return reject("Seller's place is unknown") end
+      if not (r.takes and r.takes[1]) then return reject("Unknown price") end
       local gold, costs = 0, {}
-      for _, cost in ipairs(r.takes and r.takes[1] or {}) do
-        if not cost.qty then return end
+      for _, cost in ipairs(r.takes[1]) do
+        if not cost.qty then return reject("Unknown price for " .. S.BalanceName(cost.key)) end
         if cost.key == "g" then gold = gold + cost.qty else costs[#costs + 1] = cost end
       end
       if not costs[1] then return end
       local standing = r.limits and r.limits.min
       local offer = { cost = gold, costs = costs, seconds = X.Seconds(r, place), exchange = r.id,
         needs = standing and { true, standing = standing }, place = place }
-      local way = P.PriceWay(offer, have, earn)
+      local way, reason = P.PriceWay(offer, have, earn, S.BalanceName)
       if way then
         opps[#opps + 1] = { key = r.id, kind = "exchange", output = id, yield = 1, stock = 1,
           inputs = {}, exchange = way, offer = offer }
-      end
+      elseif reason then reject(reason) end
     end)
   end
-  return opps, ready
+  return opps, ready, closed
 end

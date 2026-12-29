@@ -1,6 +1,6 @@
 -- Prices exchanges using the facts we have today.
 local _, ns = ...
-local X, S, P = ns.Exchanges, ns.Sources, ns.Planner
+local X, P = ns.Exchanges, ns.Planner
 
 function X.Open(r, earnStanding)
   local l = r.limits or {}
@@ -8,10 +8,10 @@ function X.Open(r, earnStanding)
     local limit = l[gate]
     if limit then
       local key = "f" .. limit[1]
-      local held = S.Have(key)
-      if held == nil or limit[2] == nil then return false, "Unknown standing for " .. key end
+      local held = ns.Sources.Have(key)
+      if held == nil or limit[2] == nil then return false, "Unknown standing for " .. ns.Sources.BalanceName(key) end
       if gate == "min" and held < limit[2] and not earnStanding or gate == "max" and held >= limit[2] then
-        return false, "Standing requirement for " .. key
+        return false, "Standing requirement for " .. ns.Sources.BalanceName(key)
       end
     end
   end
@@ -41,6 +41,7 @@ local function room(key)
 end
 
 local function price(id)
+  local S = ns.Sources
   local vendor, auction = S.VendorPrice(id), S.Price(id)
   if vendor and (not auction or vendor <= auction.now) then return vendor end
   return auction and auction.now
@@ -59,13 +60,14 @@ function X.Quote(wage, owned)
     if held[key] == nil then
       local id = tonumber(key:match("^i(%d+)$"))
       local count
-      if id and owned then count = owned(id) else count = S.Have(key) end
+      if id and owned then count = owned(id) else count = ns.Sources.Have(key) end
       held[key] = count or false
     end
     if held[key] ~= false then return held[key] end
   end
   local env = { giving = X.Giving, price = price, open = X.Open, left = left, room = room,
-    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause }
+    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause,
+    name = function(key) return ns.Sources.BalanceName(key) end }
   return function(targets, available)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end

@@ -12,6 +12,8 @@ P.PROVEN = 10 -- own sales with a known price needed before their price replaces
 
 -- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
 function P.Net(price) return price * (1 - AH_CUT) end
+-- The chain can spend more before its rewards come back than the whole way costs.
+function P.WayGold(way) return math.max(0, way.cost, way.chain and way.chain.peak or 0) end
 -- What one must bring at least. loss: what the player accepts to lose on each for the skill it gave.
 function P.Least(line) return line.unitCost - (line.loss or 0) end
 function P.Floor(line) return math.max(1, math.ceil(P.Least(line) / (1 - AH_CUT))) end

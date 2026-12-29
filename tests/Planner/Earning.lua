@@ -76,6 +76,25 @@ eq(chain.steps[1].runs, 3, "take all three affordable runs of the cheaper exchan
 eq(chain.steps[2].id, remainder.id, "the other exchange supplies the rest")
 eq(chain.gold, 10, "only the last point costs gold")
 
+do
+  local runs, depth, pauses = 50, 3, 0
+  local a = { id = "a", takes = { { amount("c2", 1) } }, gives = { amount("c1", 1) } }
+  local b = { id = "b", takes = { { amount("c3", 1) } }, gives = { amount("c2", 1) } }
+  local c = { id = "c", takes = { { amount("i1", 1) } }, gives = { amount("c3", 1) } }
+  local function quote(n, prices, change)
+    pauses = 0
+    change.depth, change.pause = depth, function() pauses = pauses + 1 end
+    eq(earn("c1", n, { a, b, c }, prices, change), nil, "the deep chain cannot pay the requested runs")
+    return pauses
+  end
+  local closed = { open = function(r) return r ~= c end }
+  eq(quote(runs, {}, closed), quote(1, {}, closed), "a closed prerequisite needs no smaller quotes")
+  local unknown = { have = function(key) if key ~= "i1" then return 0 end end }
+  eq(quote(runs, {}, unknown), quote(1, {}, unknown), "an unknown balance needs no smaller quotes")
+  assert(quote(runs, { [1] = 1 }, { room = function(key) return key == "i1" and 1 or math.huge end })
+    < 16 * runs * depth, "nested count-dependent retries stay within the pause bound")
+end
+
 -- At 2 copper per second, the first route costs 41 (21 + 20) and the other costs 76 (16 + 60).
 chain = assert(earn("c1", 5, { choice, delivery }, { [1] = 7, [2] = 8 }, {
   wage = 2, seconds = function(r) return r == choice and 30 or 10 end,
@@ -188,7 +207,7 @@ local unknownCost = { id = "q7", gives = { amount("c1", 5) } }
 -- The five currency are known, but their price in goods is not, so nothing can be planned.
 chain, why = earn("c1", 5, { unknownCost }, {})
 eq(chain, nil, "missing inputs are not free")
-assert(why and why:find("input", 1, true) and why:find("q7", 1, true), "names the exchange with unknown inputs")
+eq(why, "Unknown exchange inputs", "identifies missing inputs without exposing the exchange key")
 
 -- Three goods are needed, none are held, and there is no price or exchange for them.
 chain, why = earn("c1", 5, { delivery }, {})
@@ -213,7 +232,7 @@ eq(chain.gold, 22, "net copper after the rebates")
 -- The 21 copper for three goods is known, but the trip duration is not.
 chain, why = earn("c1", 5, { delivery }, { [1] = 7 }, { seconds = function() end })
 eq(chain, nil, "missing time is not zero")
-assert(why and why:find("time", 1, true) and why:find("q1", 1, true), "names the unknown trip duration")
+eq(why, "Unknown exchange time", "identifies the missing duration without exposing the exchange key")
 
 local many, pauses = {}, 0
 for i = 1, 150 do

@@ -14,15 +14,21 @@ function S.Have(key)
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   if info then return info.quantity end
 end
+
+function S.BalanceName(key)
+  if key == "g" then return "gold" end
+  local id = tonumber(key:sub(2))
+  local kind = key:sub(1, 1)
+  if kind == "i" then return ns.Name(id) end
+  local info = kind == "c" and C_CurrencyInfo.GetCurrencyInfo(id) or kind == "f" and C_Reputation.GetFactionDataByID(id)
+  return info and info.name or (kind == "c" and "currency " or "faction ") .. id
+end
+
 -- What a way costs, gold and all. have: also what we have of it.
 function S.CostText(price, costs, have)
   local out = { (price > 0 or not costs) and ns.Money(price) or nil }
   for _, c in ipairs(costs or {}) do
-    local id = tonumber(c.key:sub(2))
-    local currency = c.key:sub(1, 1) == "c"
-    local standing = c.key:sub(1, 1) == "f"
-    local info = currency and C_CurrencyInfo.GetCurrencyInfo(id) or standing and C_Reputation.GetFactionDataByID(id)
-    local name = info and info.name or currency and "currency " .. id or standing and "standing " .. id or ns.Name(id)
+    local name = S.BalanceName(c.key)
     local held = have and S.Have(c.key)
     out[#out + 1] = (held and ("%d of "):format(held) or "") .. (c.qty or "Unknown") .. " " .. name
   end
@@ -54,8 +60,8 @@ end
 
 -- Adds a way, with what it still needs. from: "bags", "vendor", "trainer", "ah", "quest" or "drop". where: anything ns.Nearest takes.
 local TITLES = { bags = "You have these", ah = "Auction House" }
-local function add(out, way, where, needs)
-  local near = where and ns.Nearest(where)
+local function add(out, way, where, needs, near)
+  near = near or where and ns.Nearest(where)
   way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
   way.stop = way.from .. way.title
   way.needs = needs[1] and { skill = needs.skill, standing = needs.standing, unpack(needs) } or nil
@@ -78,13 +84,34 @@ end
 -- source: what AllTheThings tells of this vendor. What we saw ourselves counts more.
 -- ask: nobody knows the price. about: only AllTheThings does.
 local function vendor(out, item, source, needs)
-  if S.VendorBlocked(item) then return end
-  local seen, special = S.VendorPrice(item), ns.db.special[item]
+  if ns.char.refused[item] then return end
+  local where = source.vendor or item
+  local near = ns.Nearest(where)
+  local gold = ns.db.vendor[item]
+  local who = near and near.name
+  if not who and gold and gold.who then
+    for _, spot in ipairs(ns.char.spots[gold.who] or {}) do
+      if spot == near then who = gold.who break end
+    end
+    if not who and not source.vendor then who = gold.who end
+  end
+  if gold and gold.who ~= who then gold = nil end
+  local special = S.SpecialOffer(item, who)
   if special and special.stock == 0 then return end
-  local costs = not seen and (special and special.costs or source.costs) or nil
-  add(out, { from = "vendor", item = item, cost = seen or special and special.price or 0, costs = costs,
-    ask = not (seen or costs) or nil, about = costs and not special or nil,
-    seconds = ns.Time.Pace("vendor") }, source.vendor or item, more(needs, source))
+  if not special and gold and gold.stock == 0 then return end
+  local price, costs
+  if special then price, costs = special.price, special.costs
+  elseif not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
+  elseif gold then price = gold.price
+  else
+    if source.costs then price = 0 end
+    for _, c in ipairs(source.costs or {}) do
+      if c.key == "g" then price = c.qty else costs = costs or {} costs[#costs + 1] = c end
+    end
+  end
+  add(out, { from = "vendor", item = item, title = who, cost = price or 0, costs = costs,
+    ask = price == nil or nil, about = costs and not special or nil,
+    seconds = ns.Time.Pace("vendor") }, where, more(needs, source), near)
 end
 
 local function quest(out, item, id, source, needs)

@@ -12,13 +12,13 @@ function P.BalanceWay(way)
 end
 
 -- Adds only what we still need to earn. A standing opens a way but is not spent.
-function P.PriceWay(way, have, earn)
-  if P.BalanceWay(way) and (way.cost == nil or way.ask) then return nil, "Unknown price for g" end
+function P.PriceWay(way, have, earn, name)
+  if P.BalanceWay(way) and (way.cost == nil or way.ask) then return nil, "Unknown gold price" end
   local missing, targets = {}, {}
   local function need(key, qty)
     local held = have(key)
-    if qty == nil then return "Unknown price for " .. key end
-    if held == nil then return "Unknown balance for " .. key end
+    if qty == nil then return "Unknown price for " .. (name and name(key) or key) end
+    if held == nil then return "Unknown balance for " .. (name and name(key) or key) end
     local t = { key = key, qty = math.max(0, qty - held), held = math.min(held, qty) }
     targets[#targets + 1] = t
     if t.qty > 0 then missing[#missing + 1] = t end
@@ -159,8 +159,8 @@ function P.ShareBalances(choices, env, price)
 end
 
 local function routePrice(way, have, env)
-  local value, why = P.PriceWay(way, have, env.earn)
-  if value and env.budget and value.cost > env.budget then return nil, "Needs more gold" end
+  local value, why = P.PriceWay(way, have, env.earn, env.name)
+  if value and env.budget and P.WayGold(value) > env.budget then return nil, "Needs more gold" end
   return value, why
 end
 

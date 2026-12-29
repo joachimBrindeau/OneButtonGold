@@ -39,10 +39,6 @@ local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still lo
 local RESTARTS = 2 -- the number of times a plan may start again when stock keeps changing
 local making -- the plan being made, while it is
 
-function C.RefreshLessons()
-  if C.Collects() then ns.Collector.Refresh() else ns.Worthwhile.Refresh() end
-end
-
 -- Materials paid at the Auction House that the plan still has to use.
 function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
@@ -146,6 +142,7 @@ local function adopt(plan)
     local new = ns.Line(b.id)
     if not new or new.left == 0 then ns.Changed(b.id, plan.unused and plan.unused[b.material] or "Not in this plan") end
   end
+  if ns.Deliveries.Adopted then ns.Deliveries.Adopted() end
   ns.Auction.Reset()
 end
 -- Does the round that was set aside as not worth it. Planned again, as gold and stock may have changed since.
@@ -156,21 +153,20 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
-local function allocate(opps, resale, options, terms, budget, earn, have)
-  local choices, selected, quoted, seen = {}, {}, {}, {}
+local function selectedLessons(opps, options, terms, budget)
+  local selected = {}
   for _, o in ipairs(options) do
     if o.offer and o.offer.costs then
       for _, l in ipairs(P.Learn(opps, options, terms, budget)) do selected[l] = true end
       break
     end
   end
-  for _, o in ipairs(opps) do
-    if resale and o.key == resale.key then
-      local offer = o.offer
-      local benefit = P.Net(resale.price) - offer.cost - (o.exchange.seconds or 0) * terms.wage
-      choices[#choices + 1] = { id = o.output, way = offer, benefit = benefit, resale = o }
-    end
-  end
+  return selected
+end
+
+local function allocate(options, selected, earn, have, resale, benefit)
+  local choices, quoted, seen = {}, {}, {}
+  if resale then choices[1] = { id = resale.output, way = resale.offer, benefit = benefit, resale = resale } end
   for _, o in ipairs(options) do
     if selected[o.learn] and o.offer and o.offer.costs then
       choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
@@ -188,7 +184,7 @@ local function allocate(opps, resale, options, terms, budget, earn, have)
     end
   end
   local function quote(c, left)
-    local way = P.PriceWay(c.way, left, earn)
+    local way = P.PriceWay(c.way, left, earn, ns.Sources.BalanceName)
     if way and c.lesson and c.lesson.travel then
       local copy = {}
       for k, v in pairs(way) do copy[k] = v end
@@ -217,11 +213,11 @@ local function allocate(opps, resale, options, terms, budget, earn, have)
       lessons[#lessons + 1] = copy
     end
   end
-  return quoted, seen, lessons, contested
+  return quoted[resale], lessons, contested
 end
 
 function C.ShareLessons(opps, options, terms, budget, earn, have)
-  local _, _, lessons = allocate(opps, nil, options, terms, budget, earn, have)
+  local _, lessons = allocate(options, selectedLessons(opps, options, terms, budget), earn, have)
   return lessons
 end
 
@@ -229,14 +225,7 @@ local function resaleIn(plan)
   for _, line in ipairs(plan.lines) do if line.exchange then return line end end
 end
 
--- Makes the plan over several frames. job: no longer the one being made when another was asked for.
-local function make(job)
-  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming)
-  local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
-  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
-  if C.Collects() then opps = {} end -- only what is already made or left over stays
-  -- First, or what we paid for goods that are long gone would make new ones look dearer.
-  for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
+local function planningEnv(job, recipes)
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(stock)
@@ -258,37 +247,73 @@ local function make(job)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
+  return env, trip, held, materials
+end
+
+local restoring
+function C.RefreshLessons()
+  if C.Collects() then return ns.Collector.Refresh() end
+  if ns.Worthwhile.Refresh() or restoring then return end
+  local plan = ns.char.plan
+  local saved = plan and plan.lessonTerms
+  if not saved or saved.profile ~= C.Profile().key then return end
+  restoring = true
+  ns.Sliced(function()
+    local job = { tries = TRIES }
+    local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming)
+    local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have) end)
+    if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
+    local env, trip = planningEnv(job, recipes)
+    local terms = setmetatable({ wage = saved.wage, point = saved.point, loss = saved.loss,
+      points = saved.point and env.skill.points }, { __index = env })
+    ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, function(look) return loaded({ tries = TRIES }, look) end)
+  end, function(ok, why)
+    restoring = nil
+    if not ok then error(why) end
+  end)
+end
+
+-- Makes the plan over several frames. job: no longer the one being made when another was asked for.
+local function make(job)
+  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming)
+  local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
+  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
+  if C.Collects() then opps = {} end -- only what is already made or left over stays
+  -- First, or what we paid for goods that are long gone would make new ones look dearer.
+  for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
+  local env, trip, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
   local priced
   if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not C.Collects() then
     local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
-    local tried, resale = {}, resaleIn(plan)
-    while resale do
-      local quoted, seen, contested
-      quoted, seen, priced, contested = allocate(opps, resale, options, terms, budget, earn, balance)
-      local market = {}
+    local selected, resale = selectedLessons(opps, options, terms, budget), resaleIn(plan)
+    local market, lessons, rerun = {}, {}, false
+    if resale then
+      -- Alternatives share the same lesson commitments, never one another's resale costs.
       for _, o in ipairs(opps) do
-        if not o.exchange or not (tried[o.key] or seen[o]) then market[#market + 1] = o
-        elseif seen[o] and quoted[o] then
-          market[#market + 1] = setmetatable({ exchange = quoted[o] }, { __index = o })
-        end
+        if o.exchange then
+          local _, _, unit, proven = env.sales(o.output)
+          local sale = env.price(o.output)
+          local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.seconds or 0) * terms.wage or 0
+          local way, list, contested = allocate(options, selected, earn, balance, o, benefit)
+          if not contested and not way then way = o.exchange end
+          if way then
+            market[#market + 1] = setmetatable({ exchange = way }, { __index = o })
+            lessons[o.key] = list
+          end
+          if o.key == resale.key then
+            rerun = contested or not way or way.cost ~= o.exchange.cost or way.seconds ~= o.exchange.seconds
+              or P.WayGold(way) ~= P.WayGold(o.exchange)
+            if not rerun then resale.exchange = way end
+          end
+        else market[#market + 1] = o end
       end
-      if not contested then
-        local same
-        for _, o in ipairs(opps) do
-          if seen[o] and quoted[o] and o.exchange.cost == quoted[o].cost and o.exchange.seconds == quoted[o].seconds then same = quoted[o] end
-        end
-        if same then resale.exchange, opps = same, market break end
-      end
-      -- Alternatives pay against the same lessons, not against one another.
-      plan, terms = P.Plan(market, env, budget)
-      local replacement = resaleIn(plan)
-      if replacement and replacement.key == resale.key then opps = market break end
-      tried[resale.key], resale = true, replacement
-      if not resale then opps = market end
+      if rerun then plan, terms = P.Plan(market, env, budget) resale = resaleIn(plan) end
+      opps = market
     end
-    if not resale then priced = C.ShareLessons(opps, options, terms, budget, earn, balance) end
+    if resale then priced = lessons[resale.key]
+    else priced = select(2, allocate(options, selected, earn, balance)) end
   end
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
   -- A delivery between frames can change what still needs to be bought.
@@ -305,13 +330,16 @@ local function make(job)
     local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
-      or whyEmpty(fitting, price, budget)
+      or whyEmpty(fitting, env.price, budget)
   end
   local current = plan
   if not job.anyway and C.Poor(plan) then
     current = P.NewPlan()
     current.at, current.budget, current.unused, current.rest = plan.at, budget, plan.unused, true
     current.why = { { "Nothing worth doing now" }, { "Come back later" } }
+  end
+  if not C.Collects() then
+    current.lessonTerms = { profile = env.profile.key, wage = terms.wage, point = terms.point, loss = terms.loss }
   end
   adopt(current)
   arrived()
