@@ -1,9 +1,12 @@
 -- Lists the items whose price a plan can need.
 local _, ns = ...
 
-local function isGear(id)
+-- Gear needs its item level. Return 0 for other goods, nil while gear still loads.
+local function keyLevel(id)
   local class = select(6, C_Item.GetItemInfoInstant(id))
-  return class == Enum.ItemClass.Weapon or class == Enum.ItemClass.Armor
+  local gear = class == Enum.ItemClass.Weapon or class == Enum.ItemClass.Armor
+  if gear then return C_Item.GetDetailedItemLevelInfo(id), true end
+  return 0, false
 end
 
 -- Ready items with our own listings come first. Other gear comes last so its item levels have time to load.
@@ -14,10 +17,9 @@ function ns.Sources.Wanted(lines)
     if not id or found[id] then return end
     found[id] = true
     if ns.Sources.Bound(id) then bound[#bound + 1] = id return end
-    local equipment = isGear(id)
-    local loading = equipment and not C_Item.GetDetailedItemLevelInfo(id)
-    if loading then C_Item.RequestLoadItemDataByID(id) end
-    local list = not loading and (ns.char.listed[id] or 0) > 0 and first or equipment and gear or out
+    local level, equipment = keyLevel(id)
+    if not level then C_Item.RequestLoadItemDataByID(id) end
+    local list = level and (ns.char.listed[id] or 0) > 0 and first or equipment and gear or out
     list[#list + 1] = id
   end
   ns.Sources.EachRecipe(function(r)
@@ -36,7 +38,6 @@ end
 
 -- The Auction House lists gear by item level. The second result is true while that still loads.
 function ns.Sources.ItemKey(id)
-  local gear = isGear(id)
-  local level = gear and C_Item.GetDetailedItemLevelInfo(id)
-  return C_AuctionHouse.MakeItemKey(id, level or 0), gear and not level
+  local level = keyLevel(id)
+  return C_AuctionHouse.MakeItemKey(id, level or 0), not level
 end
