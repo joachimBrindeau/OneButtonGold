@@ -62,6 +62,13 @@ do -- Blizzard's Cancel or Escape dismisses the warning without confirming the p
   has(text(), "Post 100 Item5", "the player can retry without waiting for a bag change that won't happen")
   G.add(5, -1)
   eq(OneButtonGoldCharDB.listed[5], nil, "the dismissed post cannot claim later bag changes")
+  eq(AuctionHouseFrame.CommoditiesSellFrame.pendingPost, nil, "nor be confirmed in place of a later one")
+  -- Blizzard also keeps a post of the other kind that was dismissed in its own form.
+  bought() AuctionHouseFrame.ItemSellFrame.pendingPost = { {} } ask() G.warnPost() G.dismissPost()
+  has(text(), "Post 100 Item5", "an older post of the other kind does not hide the dismissed one")
+  bought() ask() local last = AuctionHouseFrame.CommoditiesSellFrame.pendingPost
+  AuctionHouseFrame.CommoditiesSellFrame.pendingPost, AuctionHouseFrame.ItemSellFrame.pendingPost = { {} }, last
+  G.warnPost() G.dismissPost() has(text(), "Post 100 Item5", "whichever kind it is")
 end
 
 do -- goods we paid for that are not to post in the plan, posted by hand: they stay in the gold at work

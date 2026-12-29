@@ -112,13 +112,15 @@ hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", confirmed)
 
 hooksecurefunc("StaticPopup_OnHide", function(dialog)
   if dialog.which ~= "AUCTION_HOUSE_POST_WARNING" or not posting then return end
-  -- Accept confirms before hiding and clears its cache. A dismissed post is still cached by Blizzard.
-  local pending = AuctionHouseFrame.CommoditiesSellFrame.pendingPost or AuctionHouseFrame.ItemSellFrame.pendingPost
-  if not posting.confirmed and pending and pending[1] == posting.loc then
+  -- Accept confirms before hiding and clears its cache. A dismissed post is still cached by Blizzard: cleared here, or
+  -- accepting a later post of the other kind could confirm this one.
+  for _, frame in ipairs({ AuctionHouseFrame.CommoditiesSellFrame, AuctionHouseFrame.ItemSellFrame }) do
     local cancelled = posting
-    posting = nil
-    forget(function(p) return p == cancelled end, cancelled)
-    if cancelled.answer then cancelled.answer() end
+    if cancelled and not cancelled.confirmed and frame.pendingPost and frame.pendingPost[1] == cancelled.loc then
+      posting, frame.pendingPost = nil, nil
+      forget(function(p) return p == cancelled end, cancelled)
+      if cancelled.answer then cancelled.answer() end
+    end
   end
   ns.RefreshStep()
 end)
