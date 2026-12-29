@@ -513,7 +513,7 @@ local function worthOf(o, with, without, terms)
 end
 
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
--- Ways come in this order: what we have the skill for, then a known price, then what costs the least with its trip.
+-- Ways come in this order: what we have the skill for, then what we can pay now, then a known price, then what costs the least with its trip.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one: the next depends on it.
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
@@ -523,13 +523,12 @@ function P.Learn(opps, lessons, terms, budget)
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   local ordered, wage = {}, terms.wage or 0
-  for _, o in ipairs(lessons) do
-    local l = o.learn
-    if l.cost <= budget or l.from == "bags" or l.from == "craft" then ordered[#ordered + 1] = o end
-  end
+  for i, o in ipairs(lessons) do ordered[i] = o end
+  local function payable(l) return l.cost <= budget or l.from == "bags" or l.from == "craft" end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
     if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
+    if payable(x) ~= payable(y) then return payable(x) end
     if (x.ask or false) ~= (y.ask or false) then return not x.ask end
     local p, q = x.cost + (x.seconds or 0) * wage, y.cost + (y.seconds or 0) * wage
     if p ~= q then return p < q end

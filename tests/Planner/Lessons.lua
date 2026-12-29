@@ -52,6 +52,7 @@ do
   local function affordable(budget) return P.Learn(known, { vendor, drop }, terms, budget)[1] end
   eq(affordable(2000).from, "vendor", "keep a worthwhile vendor trip when the price can be paid")
   eq(affordable(1000).from, "drop", "use the affordable worthwhile route instead of hiding it behind a vendor we cannot pay")
+  eq((P.Learn(known, { vendor }, terms, 1000)[1] or {}).from, "vendor", "without another way it stays on the list, to save up for")
 end
 
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.
