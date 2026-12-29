@@ -228,6 +228,11 @@ G.goods = { { id = 50, price = 100, stock = 1, extended = true, costs = { { 9, 1
 eq(ns.Lesson.Here(), nil, "a mixed-cost lesson cannot exceed the current lesson budget")
 ns.Core.Budget = function() return 100 end
 eq(ns.Lesson.Here().buys, nil, "the exact mixed offer needs a click even within budget")
+lesson.baseCost, lesson.cost, lesson.chain = 100, 140, { gold = 40 }
+ns.Deliveries.Earned = function() return true end
+eq(type((ns.Lesson.Here() or {}).run), "function", "the completed earning chain does not count against checkout gold")
+lesson.baseCost, lesson.cost, lesson.chain = nil, 100, nil
+ns.Deliveries.Earned = function() return false end
 G.goods[1].price = 101
 eq(ns.Lesson.Here(), nil, "the live gold part must agree with the quote")
 G.goods[1].price, G.goods[1].costs[1][2] = 100, 2
@@ -248,7 +253,22 @@ end
 eq(offer(lesson.costs), nil, "one readable row is not a two-row price")
 eq(refused, nil, "an incomplete price is not a changed offer")
 G.goods[1].costCount = nil
-eq(type(offer(lesson.costs).run), "function", "the next update can reveal a complete offer")
+local available = offer(lesson.costs)
+eq(type(available.run), "function", "the next update can reveal a complete offer")
+local lessonPurchase = ns.Merchant.Lesson(50, 100)
+
+local have = ns.Sources.Have
+ns.Sources.Have = function(key, ...)
+  if key == "c9" then eq(select("#", ...), 0, "checkout uses the current balance contract") return nil end
+  return have(key, ...)
+end
+eq(offer(lesson.costs).run, nil, "an exchange cannot spend an unknown balance")
+eq(ns.Merchant.Lesson(50, 100), nil, "a lesson cannot spend an unknown balance")
+available.run()
+lessonPurchase.run()
+eq(ns.char.merchantOrder, nil, "a balance lost before the click does not start a checkout")
+eq(ns.Bags(50), 0, "no item was bought with an unknown balance")
+ns.Sources.Have = have
 
 ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i1", qty = 1 } } } })
 G.questLog[10], G.bag[1] = true, 1

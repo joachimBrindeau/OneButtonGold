@@ -197,6 +197,11 @@ ns.Deliveries.Adopted({ way })
 eq(ns.Deliveries.Active(), true, "a new plan still offering the same lesson keeps its chain")
 ns.Deliveries.Adopted({ { recipe = way.recipe, stop = "other" } })
 eq(ns.Deliveries.Active(), false, "a different source for the same lesson does not own the old chain")
+local skips = {}
+ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass end)
+ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass .. " second" end)
+ns.Deliveries.Skip({ pass = "test" })
+eq(table.concat(skips, ","), "test,test second", "skip notifies every listener in registration order")
 
 local function accepted()
   boot()
@@ -261,6 +266,7 @@ boot()
 quest(10, 3)
 G.bag[1], G.questLog[10] = 4, true
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+G.questItems = { { 1, 3 } }
 G.questWindow(10, "progress", 2)
 boot(true)
 quest(10, 3)
@@ -297,12 +303,49 @@ G.onTurn = function()
   G.bag[1] = G.bag[1] - 3
 end
 G.progressError = "Unrelated error"
+local requiredItems = GetNumQuestItems
+GetNumQuestItems = function() return G.questPanel == "reward" and 0 or requiredItems() end
 C.Run()
 eq(G.turns, 1, "an unrelated error does not prevent the successful one-click turn-in")
 eq(ns.Deliveries.List()[1].done, 1, "the game event counts the run")
 eq(ns.KeptAside(1), 0, "turning in releases the reserve")
 C.Run()
 eq(G.turns, 1, "the same reward is not taken again")
+
+local function rewardWithoutProof(progress, reopen)
+  boot()
+  quest(10, 3)
+  G.questLog[10], G.bag[1] = true, 5
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  if progress then
+    G.questItems = { { 1, progress } }
+    G.questWindow(10, "progress", 0)
+    if reopen then
+      G.questChoices = 1
+      C.Run()
+      G.questPanel = nil
+      G.fire("QUEST_FINISHED")
+    else C.Run() end
+  end
+  G.questItems = {}
+  G.questWindow(10, "reward", 0)
+  G.has(C.NextStep().text, "Review the cost")
+  C.Run()
+  eq(G.turns, 0, "without proof from this quest window, required costs must be readable")
+end
+rewardWithoutProof()
+rewardWithoutProof(4)
+rewardWithoutProof(3, true)
+
+boot()
+quest(10, 3)
+G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+G.questWindow(10, "progress", 0)
+G.questItems = {}
+G.questWindow(10, "reward", 0)
+C.Run()
+eq(G.turns, 1, "manually continuing also preserves the validated progress costs")
 
 boot(false, true)
 ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = {

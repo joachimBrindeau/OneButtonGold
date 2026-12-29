@@ -7,8 +7,9 @@ local bid -- a recipe we asked the Auction House for, until it answers: { item, 
 
 local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 -- The most to pay: what it brings, less the trip.
-local function limit(l) return math.min(l.cost + l.worth, ns.Core.Budget()) end
-local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(l.cost + l.worth) end
+local function gold(l) return l.baseCost or l.cost end
+local function limit(l) return math.min(gold(l) + l.worth, ns.Core.Budget()) end
+local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(gold(l) + l.worth) end
 local function inBags(l) return (l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
 
 -- What can be learned at our skill, best first. Those we already have the item of come before the others.
@@ -111,8 +112,8 @@ function L.Here()
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif earned and ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif earned and ns.at.merchant and l.costs then
-      if l.from == "vendor" and l.cost <= limit(l) and not ns.Deliveries.Active() then
-        step = ns.Merchant.Exchange("learn", l.item, l.baseCost or l.cost, l.costs, l.place, { learn = l },
+      if l.from == "vendor" and gold(l) <= limit(l) and not ns.Deliveries.Active() then
+        step = ns.Merchant.Exchange("learn", l.item, gold(l), l.costs, l.place, { learn = l },
           function(why) ns.Worthwhile.Skip(l, why) end, ns.Core.RefreshLessons)
       end
     elseif earned and ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
@@ -135,9 +136,9 @@ local function possible(l)
     local t = ns.char.taught[nameOf(l)]
     if t == false then return false end
     if t and (t.skill > (ns.Sources.ProfessionRanks()[l.prof] or 0) or t.level > UnitLevel("player")) then return false end
-    return (t and t.cost or l.cost) <= limit(l) and limit(l) > 0
+    return (t and t.cost or gold(l)) <= limit(l) and limit(l) > 0
   end
-  return l.cost <= limit(l)
+  return gold(l) <= limit(l)
 end
 
 -- The way to one of them, nil when there is none now.

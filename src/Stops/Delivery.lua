@@ -2,7 +2,7 @@
 local _, ns = ...
 local Stop = {}
 ns.Delivery = Stop
-local pending, questAction
+local pending, questAction, progress
 
 local function step(text, run, about) return ns.Step("delivery", text, run, about, run and ns.Deliveries.SkipItem() or nil) end
 
@@ -37,8 +37,21 @@ local function knownCost(s, r)
   return not next(live)
 end
 
+local function currentProgress(s, id)
+  if progress and (progress.step ~= s or progress.id ~= id or progress.done ~= s.done) then progress = nil end
+  return progress
+end
+
+local function rememberProgress(s, r)
+  if knownCost(s, r) then
+    progress = { step = s, id = r.by.quest, done = s.done }
+  else progress = nil end
+  return progress
+end
+
 local function noRewardDecision(s, r)
-  return visible(QuestFrameRewardPanel) and GetNumQuestChoices() == 0 and knownCost(s, r)
+  return visible(QuestFrameRewardPanel) and GetQuestID() == r.by.quest and GetNumQuestChoices() == 0
+    and (currentProgress(s, r.by.quest) or knownCost(s, r))
 end
 
 local function ask(s, event, action)
@@ -49,7 +62,7 @@ local function ask(s, event, action)
     ns.RefreshStep()
     C_Timer.After(ns.ANSWER, function()
       if questAction ~= request then return end
-      questAction = nil
+      questAction, progress = nil, nil
       ns.Deliveries.Refuse(s, request.reason or "The game did not confirm the quest action")
     end)
   end
@@ -105,9 +118,10 @@ end
 
 function Stop.Step()
   local D = ns.Deliveries
-  if not D.Ready() then return end
+  if not D.Ready() then progress = nil return end
   local s, r = D.Next()
-  if s.refused then return end
+  currentProgress(s, (visible(QuestFrameProgressPanel) or visible(QuestFrameRewardPanel)) and GetQuestID())
+  if s.refused then progress = nil return end
   if r and r.by.vendor then return ns.Merchant.Delivery(s, r) end
   if pending and pending.step == s then return step("Waiting for the game to confirm the item use...") end
   if questAction and questAction.step == s then return step("Waiting for the game's quest window...") end
@@ -157,8 +171,13 @@ function Stop.Step()
     if not noRewardDecision(s, r) then return step("Review the cost of " .. title .. " in the quest window") end
     return step(COMPLETE_QUEST .. " " .. title, ask(s, "QUEST_TURNED_IN", QuestRewardCompleteButton_OnClick))
   end
-  if not IsQuestCompletable() then return step("The game is not ready to complete " .. title) end
-  return step(CONTINUE .. " " .. title, ask(s, "QUEST_COMPLETE", QuestProgressCompleteButton_OnClick))
+  if not IsQuestCompletable() then progress = nil return step("The game is not ready to complete " .. title) end
+  if not rememberProgress(s, r) then return step("Review the cost of " .. title .. " in the quest window") end
+  return step(CONTINUE .. " " .. title, function()
+    if visible(QuestFrameProgressPanel) and GetQuestID() == r.by.quest and rememberProgress(s, r) then
+      ask(s, "QUEST_COMPLETE", QuestProgressCompleteButton_OnClick)()
+    end
+  end)
 end
 
 function Stop.Away()
@@ -208,10 +227,19 @@ ns.On("QUEST_REMOVED", function(id)
   ns.Deliveries.Removed(id)
   if ns.Exchanges.OfQuest(id) then ns.Refresh() end
 end)
-ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
+ns.On("QUEST_DETAIL", function() progress = nil answered("QUEST_DETAIL", GetQuestID()) end)
+ns.On("QUEST_PROGRESS QUEST_ITEM_UPDATE", function()
+  if not visible(QuestFrameProgressPanel) then return end
+  local D = ns.Deliveries
+  local s, r = D.Next()
+  progress = nil
+  if r and r.by.quest == GetQuestID() and D.Ready() and not s.refused and IsQuestCompletable() then rememberProgress(s, r) end
+end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
+ns.On("QUEST_FINISHED QUEST_GREETING", function() progress = nil end)
 ns.On("QUEST_TURNED_IN", function(id, xp, copper)
   local D = ns.Deliveries
+  if progress and progress.id == id then progress = nil end
   if questAction and D.Quest(questAction.step) == id then questAction = nil end
   D.TurnedIn(id, xp, copper)
 end)

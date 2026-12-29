@@ -121,11 +121,11 @@ function D.SkipItem()
   end
 end
 
-local skipped
-function D.OnSkip(fn) skipped = fn end
+local skipped = {}
+function D.OnSkip(fn) skipped[#skipped + 1] = fn end
 
 function D.Skip(item)
-  if skipped then skipped(item) end
+  for _, fn in ipairs(skipped) do fn(item) end
   local owner = ns.char.deliveryOwner
   local l = item.learn
   if owner and (item.line and item.line.key == owner.line or l and l.recipe == owner.recipe and l.stop == owner.stop) then

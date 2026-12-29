@@ -148,13 +148,13 @@ end
 local function balance(key)
   local id = tonumber(key:match("^i(%d+)$"))
   if id then return ns.Bags(id), id end
-  return ns.Sources.Have(key, true)
+  return ns.Sources.Have(key)
 end
 
 local function canPay(costs, paying)
   for _, c in ipairs(costs or {}) do
     local amount, id = balance(c.key)
-    if not amount or amount - (id and ns.KeptAside(id, paying) or 0) < c.qty then return false end
+    if amount == nil or c.qty == nil or amount - (id and ns.KeptAside(id, paying) or 0) < c.qty then return false end
   end
   return true
 end
@@ -164,7 +164,7 @@ local function payment(before)
   local unknown, unpaid
   for key, target in pairs(before) do
     local amount = balance(key)
-    if not amount then unknown = true elseif amount > target then unpaid = true end
+    if amount == nil then unknown = true elseif amount > target then unpaid = true end
   end
   if unknown then return end
   return not unpaid
@@ -195,7 +195,7 @@ local function buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale
   if gold > 0 then before.g = GetMoney() - gold end
   for _, c in ipairs(costs) do
     local amount = balance(c.key)
-    if not amount then return end
+    if amount == nil then return end
     before[c.key] = (before[c.key] or amount) - c.qty
   end
   local c = { id = id, stock = ns.Bags(id), before = before, gold = gold, resale = resale, refuse = refuse, confirmed = confirmed }
