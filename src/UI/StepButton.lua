@@ -38,11 +38,18 @@ function ns.UI.CreateStepButton(frame)
     ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, details)
   end
   -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
-  cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
+  local used
+  cast:SetScript("PreClick", function(_, _, down)
+    if down then return end
+    used = shown and shown.used
+    if not (used or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end
+  end)
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first to clear the offer before announcing that Blizzard's profession window is open.
   cast:SetScript("PostClick", function(_, _, down)
-    if down or not ns.Sources.OpenProfession() then return end
+    if down then return end
+    if used then local after = used used = nil return after() end
+    if not ns.Sources.OpenProfession() then return end
     if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
     ns.Opened("craft", ProfessionsFrame)
   end)

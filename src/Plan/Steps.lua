@@ -17,8 +17,10 @@ end
 local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
-      local here = ns.Postable(line.output) > 0
-      if here and not ns.at.ah or not here and not inBags and ns.Bank(line.output) == 0 then return auction("post", "post") end
+      local here = ns.PostingStock(line.output) > 0
+      if here and not ns.at.ah or not here and not inBags and ns.KeptAside(line.output) == 0 and ns.Bank(line.output) == 0 then
+        return auction("post", "post")
+      end
     end
   end
 end
@@ -119,6 +121,7 @@ function C.NextStep()
   local here = (not auctionCapped and atAuction)
     or (at.mail and ns.Mail.Step())
     or (at.bank and ns.Banker.Step())
+    or ns.Delivery.Step()
     or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()
@@ -127,7 +130,7 @@ function C.NextStep()
   if here then here.here = true return here end
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
-  local away = lesson and (post(true) or lesson) or directions(auctionCapped)
+  local away = lesson and (post(true) or lesson) or directions(auctionCapped) or ns.Delivery.Away()
   local blocked = away and (away.capped or away.poor) and away -- said only when there is nothing else to do
   if blocked then away = nil end
   if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end

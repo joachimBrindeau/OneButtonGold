@@ -165,6 +165,10 @@ function M.Step(unasked)
     if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
     if not resale and not s then return end
+    if s and s.delivery then
+      if unasked then return end -- delivery spending is offered on the button
+      resale = nil
+    end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
     if room then

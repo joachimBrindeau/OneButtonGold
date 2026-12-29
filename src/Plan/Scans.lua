@@ -35,6 +35,7 @@ local function stop()
   scan = nil
   ns.char.scanned = time()
   ns.Sources.Prune()
+  ns.Deliveries.Scanned()
   C.Recheck()
   C.Fresh()
 end
@@ -169,6 +170,7 @@ function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 -- reason to change it. What the Auction House sells needs a new plan at each visit, with its price checks.
 -- So does a vendor on another continent: a new plan tells whether the journey still pays.
 function C.GoesOn()
+  if ns.Deliveries.Active() then return true end
   local plan = ns.char.plan
   if not plan or not plan.counted or time() - (plan.at or 0) > ns.Sources.OLD then return false end
   for _, s in ipairs(ns.Shortages()) do if s.source == "ah" then return false end end
@@ -180,7 +182,7 @@ end
 -- and materials paid in this visit.
 local function busy()
   if C.GoesOn() then return true end
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.Postable(l.output) > 0 then return true end end
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and ns.PostingStock(l.output) > 0 then return true end end
   return not C.arrived and C.InUse()
 end
 
@@ -223,7 +225,7 @@ local followed -- the plan it was tried after, once: one that cannot be made wou
 function C.Continue()
   local plan, done, all = ns.char.plan or "none", C.Progress()
   if followed == plan or ns.char.plan and (all == 0 or done < all) then return end
-  if C.arrived or C.Planning() or C.Scanning() or tooOld() or ns.Sources.UnreadProfession() then return end
+  if C.arrived or C.Planning() or C.Scanning() or ns.Deliveries.Active() or tooOld() or ns.Sources.UnreadProfession() then return end
   followed = plan
   C.MakePlan()
   return true
