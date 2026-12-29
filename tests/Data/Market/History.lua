@@ -167,6 +167,10 @@ do -- prices per day: the lowest of each, for 21 days
   G.clock = G.clock + day eq((G.realHistory(9)), 600, "yesterday's still counts")
   G.clock = G.clock + day eq(G.realHistory(9), nil, "older does not")
   source.Seen(9, 700, 5) listed, lows = select(2, G.realHistory(9)) eq(#lows, 2, "two days") eq(listed, 5, "listed today")
+  G.clock = G.clock + 18 * day source.Seen(9, 800, 5)
+  eq(#select(3, G.realHistory(9)), 3, "the oldest day still counts after 20 days")
+  G.clock = G.clock + day
+  eq(#select(3, G.realHistory(9)), 2, "an old low expires even before the next scan")
   G.clock = G.clock + 21 * day source.Seen(9, 800, 5) eq(#select(3, G.realHistory(9)), 1, "old days go")
   G.clock = G.clock + 21 * day source.Prune() eq(prices()[9], nil, "so do goods nobody sells any more")
 end
