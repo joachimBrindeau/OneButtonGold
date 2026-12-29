@@ -315,12 +315,21 @@ function D.CraftStock(id)
   return math.max(0, supply(id, ns.Bags(id)) - demand(id))
 end
 
--- What is kept of an item, then the part of it that our own deliveries and their crafts keep.
+-- What the plan's resales claim of an item until their delivery holds it. A new plan may use it for something else.
+local function claimed(key)
+  local n, owner = 0, D.Active() and ns.char.deliveryOwner
+  for _, l in ipairs(ns.Core.Planning() and {} or ns.Lines()) do
+    if l.exchange and l.left > 0 and not (owner and owner.line == l.key) then n = n + (l.exchange.claimed and l.exchange.claimed[key] or 0) end
+  end
+  return n
+end
+
+-- What is kept of an item, then the part of it that our own deliveries, their crafts and the plan's resales keep.
 function ns.KeptAside(id, paying)
   local n, other = needed("i" .. id, nil, paying)
   local crafts = craftParts(true)
   local materials = crafts[1] and P.Needs(crafts)
-  local kept = n + (materials and materials[id] and materials[id].qty or 0)
+  local kept = n + (materials and materials[id] and materials[id].qty or 0) + claimed("i" .. id)
   return kept, kept - other
 end
 

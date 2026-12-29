@@ -548,3 +548,32 @@ G.bank[1] = nil
 G.bag[1] = 2
 eq(ns.Worthwhile.Owned(lesson), true, "a spare copy does count as owned")
 eq(ns.Lesson.Here().item, 1, "the secure learn action can use the spare")
+
+-- A craft in the same plan leaves what the resale's payment is earned with, also before its delivery starts.
+do
+  local C = G.start()
+  local ns = G.ns
+  GetSpellBaseCooldown = function() return 345600000 end
+  G.learn()
+  G.meetMerchant()
+  ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
+  C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 0, maxQuantity = 0 } end
+  ns.Nearest = function() return { name = "Seller", continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 } end
+  ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = { { { key = "i1", qty = 2 } } }, gives = { { key = "c901", qty = 5 } } })
+  ns.Exchanges.Add({ id = "v5:2", by = { vendor = { 2 }, item = 5 }, place = { 2 },
+    takes = { { { key = "c901", qty = 5 } } }, gives = { { key = "i5", qty = 1 } } })
+  G.items[5], G.scan["5"], G.bag[1], G.bag[2] = true, 5000, 2, 1
+  C.MakePlan(true)
+  for _ = 1, 8 do G.frameEnds() end
+  local craft = ns.Line(3)
+  eq(ns.Line(5) and ns.Line(5).exchange.claimed.i1, 2, "the resale claims both goods")
+  eq(craft and craft.left, 1, "the craft is planned too")
+  eq(ns.KeptAside(1), 2, "the claimed goods are kept aside before the delivery starts")
+  eq(ns.Craft.Craftable(craft), 0, "the craft cannot take them")
+  eq(ns.Shortages()[1] and ns.Shortages()[1].qty, 2, "it buys its own")
+  C.MakePlan(true)
+  for _ = 1, 8 do G.frameEnds() end
+  eq(ns.Line(5) and ns.Line(5).exchange.claimed.i1, 2, "a new plan may use them again")
+  assert(ns.Deliveries.Choose(ns.Line(5).exchange, ns.Line(5)))
+  eq(ns.KeptAside(1), 2, "the active delivery does not hold them twice")
+end
