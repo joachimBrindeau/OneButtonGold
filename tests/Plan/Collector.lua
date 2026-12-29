@@ -136,6 +136,11 @@ eq(text(), "Learn Recipe90 from Npc1", "a trainer") UnitName = function() return
 G.services = { { name = "Recipe90", cost = 40, skill = 200, recipe = 90 } } G.fire("TRAINER_SHOW") G.frameEnds()
 eq(text(), "Learn Recipe90, 40c", "his price") C.Run() settle() eq(char.lessons[90], nil, "learned by a click")
 
+start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who = "Npc1" } end, true)
+G.services = { { name = "Recipe90", cost = 40, skill = 200, recipe = 90 } }
+eq(OneButtonGoldFrame.shown or false, false, "the window is closed") G.fire("TRAINER_SHOW") G.frameEnds()
+eq(OneButtonGoldFrame.shown, true, "and opens at a trainer with something to learn, without a plan for gold")
+
 -- goods of the old plan come first
 C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().toPost, 100, "nothing is dropped")
 
