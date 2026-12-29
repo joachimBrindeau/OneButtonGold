@@ -566,6 +566,10 @@ function P.Learn(opps, lessons, terms, budget)
   end
   local first = bag and bag.learn
   out[#out + 1] = first
+  table.sort(out, function(a, b)
+    if a.worth ~= b.worth then return a.worth > b.worth end
+    return (a.recipe or 0) < (b.recipe or 0)
+  end)
   -- Each next one takes the place of the next smallest.
   local had, worn, spent = first and first.slots or 0, bag and bag.worn or {}, bag and not bag.copies and first.cost or 0
   for n = 2, #worn do
@@ -579,9 +583,5 @@ function P.Learn(opps, lessons, terms, budget)
     if l.worth <= 0 then break end
     out[#out + 1], had = l, had + l.slots
   end
-  table.sort(out, function(a, b)
-    if a.worth ~= b.worth then return a.worth > b.worth end
-    return (a.recipe or 0) < (b.recipe or 0)
-  end)
   return out
 end
