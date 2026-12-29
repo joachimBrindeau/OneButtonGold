@@ -1,4 +1,4 @@
--- Reads quest rewards before acceptance, without changing the quest log selection.
+-- Reads quest copper and currency before acceptance without selecting a quest. Item rewards are not read.
 local _, ns = ...
 local pending
 

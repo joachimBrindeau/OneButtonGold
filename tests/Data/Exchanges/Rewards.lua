@@ -12,6 +12,7 @@ C_QuestLog = {
 C_TaskQuest = { RequestPreloadRewardData = function(id) preloaded[id] = true end }
 HaveQuestRewardData = function(id) return known[id] end
 GetQuestLogRewardMoney = function(id) assert(known[id], "coin rewards must wait") return 250 end
+GetQuestLogRewardInfo = function() error("item rewards are not read") end
 
 G.ns.ReadQuestRewards({ 91899, 91900 }, function(id, gives) answered[id] = gives end, function() done = true end)
 eq(requested[91899], true, "request the quest by ID")
@@ -25,6 +26,7 @@ eq(answered[91899][1].key, "g", "the coin reward")
 eq(answered[91899][1].qty, 250, "read in copper")
 eq(answered[91899][2].key, "c3402", "the currency reward")
 eq(answered[91899][2].qty, 5, "the total, not the base reward")
+eq(#answered[91899], 2, "native rewards contain only coin and currency")
 G.fire("QUEST_DATA_LOAD_RESULT", 91900, false)
 G.retry()
 eq(answered[91900], nil, "a refusal is not a zero payment")
