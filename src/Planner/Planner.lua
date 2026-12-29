@@ -217,14 +217,15 @@ local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
-    todo = over(stock.todo), made = over(stock.made), gained = over(stock.gained), carried = over(stock.carried), goods = over(stock.goods),
-    full = over(stock.full), bought = {}, used = {} }, {}
+    carried = over(stock.carried), bought = {}, used = {} }, {}
   local resold = c.o.kind == "vendor" and c.o.output -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
   if resold then after.owned[resold] = nil end -- crafts may still use them
   if spend > math.max(0, gold) then return end -- what we own already costs nothing more
+  -- The rest only now: most tries end above.
+  for _, what in ipairs({ "todo", "made", "gained", "goods", "full" }) do after[what] = over(stock[what]) end
   local income, cost = c.income * n, c.cost * n
   local points, enough = skill(c.o, n, after.gained, env)
   local accepted = points * (env.loss or 0) -- what these runs may lose for their skill
