@@ -668,6 +668,25 @@ do
   eq(ns.Auction.PurchaseStep(), nil, "losing the delivery copy stops confirmation of the plan order")
 end
 
+do
+  boot()
+  quest(10, 5)
+  G.questLog[10] = true
+  ns.db.vendor[1] = { price = 100 }
+  local P = ns.Planner
+  ns.char.plan = ns.char.plan or P.NewPlan()
+  for key, source in pairs({ r7 = "ah", r8 = "vendor" }) do
+    local product = P.NewLine({ key = key, kind = "craft", output = 7, recipe = 7, yield = 1 },
+      { { id = 1, qty = 3, unit = 100, source = source } }, 300, { price = 1000, usual = 1000 })
+    P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
+    ns.char.plan.lines = { product }
+    G.scan["1"], G.market[1], G.market[7] = 100, { { 100, 50 } }, { { 1000, 50 } }
+    eq(ns.KeptAside(1), 5, "the quest accepted by the player keeps what it needs aside")
+    local shops, auction = ns.ToBuy()
+    eq(#shops + #auction, 1, "a quest the player accepted himself does not stop the plan's own purchases: " .. source)
+  end
+end
+
 boot()
 quest(10, 3)
 quest(11, 2)

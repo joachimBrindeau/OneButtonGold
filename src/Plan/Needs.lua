@@ -32,8 +32,12 @@ end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
--- A plan order must not supply a delivery through a different purchase.
-function ns.CanBuy(s) return s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id) end
+-- A plan order must not supply one of our deliveries through a different purchase.
+-- A quest the player accepted has no purchase of its own: the plan buys on, and that quest keeps what it needs first.
+function ns.CanBuy(s)
+  local kept, ours = ns.KeptAside(s.id)
+  return s.delivery or ours == 0 or ns.Owned(s.id) >= kept
+end
 
 -- Purchase progress and the quantity left to buy, for both the list and the merchant.
 function ns.Purchases(shortages)

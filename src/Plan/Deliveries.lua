@@ -315,11 +315,13 @@ function D.CraftStock(id)
   return math.max(0, supply(id, ns.Bags(id)) - demand(id))
 end
 
+-- What is kept of an item, then the part of it that our own deliveries and their crafts keep.
 function ns.KeptAside(id, paying)
-  local n = needed("i" .. id, nil, paying)
+  local n, other = needed("i" .. id, nil, paying)
   local crafts = craftParts(true)
   local materials = crafts[1] and P.Needs(crafts)
-  return n + (materials and materials[id] and materials[id].qty or 0)
+  local kept = n + (materials and materials[id] and materials[id].qty or 0)
+  return kept, kept - other
 end
 
 function D.Fetch(have, stock)
