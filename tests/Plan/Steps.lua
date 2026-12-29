@@ -38,6 +38,17 @@ do -- Lack of gold is different from the player's spending ceiling.
   G.gold = 100 has(text(), "Auction House to buy", "one unit is enough to continue")
 end
 
+-- Mail can bring the gold that a purchase waits for, and what to post again: it comes before saying what blocks us, in every profile.
+for _, mode in ipairs({ "earner", "learner" }) do
+  for what, block in pairs({ ["Not enough gold"] = function() G.gold = 0 end, ["No room under"] = function() C.SetLimit(1) end }) do
+    C = materials() G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mode = mode block()
+    has(text(), what, mode)
+    OneButtonGoldCharDB.posted.Item9 = { id = 9, qty = 1, cost = 10 } G.fire("UPDATE_PENDING_MAIL")
+    has(text(), "Collect your auction mail", mode .. ": " .. what)
+    OneButtonGoldCharDB.news = nil has(text(), what, mode .. ": nothing new in the mail")
+  end
+end
+
 do -- The live purchase ceiling stops new spending, not work already paid for.
   C = materials()
   C.SetLimit(1) has(text(), "No room under your gold-at-work limit")

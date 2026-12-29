@@ -87,8 +87,11 @@ local function directions(auctionCapped)
   local posting = post()
   if posting then return posting end
   if not tight then
-    return capped and C.CapStep("plan") or not auctionCapped and poor and ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil,
-      "The plan continues when you have enough gold to buy one.")
+    if capped then return C.CapStep("plan") end
+    if auctionCapped or not poor then return end
+    local step = ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil, "The plan continues when you have enough gold to buy one.")
+    step.poor = true
+    return step
   end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
@@ -121,14 +124,15 @@ function C.NextStep()
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
-  local capped = away and away.capped and away
-  if not collecting and (not away or capped) then away = ns.Lesson.Away() end
+  local blocked = away and (away.capped or away.poor) and away -- said only when there is nothing else to do
+  if blocked then away = nil end
+  if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")
   end
-  if collecting then return ns.Lesson.Away() or ns.Collector.Rest() end
-  if auctionCapped or capped then return auctionCapped and atAuction or capped end
+  if collecting then return blocked or ns.Lesson.Away() or ns.Collector.Rest() end
+  if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
