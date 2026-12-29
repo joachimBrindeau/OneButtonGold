@@ -77,7 +77,7 @@ do
     currency = claims.c1
     return {}
   end
-  ns.Planner.Learn = function() return {} end
+  ns.Planner.Learn = function() return {}, {} end
   ns.Worthwhile.Score(plan, {}, { wage = 0 }, 0)
   for _ = 1, 4 do G.frameEnds() end
   eq(stock, 1, "lesson refresh counts the active resale hold only once")
@@ -105,7 +105,7 @@ do
   local offer = { recipe = 6, cost = 0, costs = { { key = "c901", qty = 1 } } }
   local learn = assert(P.PriceWay(offer, function() return 1 end))
   learn.worth = 100
-  P.Learn = function() return { learn } end
+  P.Learn = function() return { learn }, {} end
   local reads = 0
   local lessons = C.ShareLessons({}, { { offer = offer, learn = learn } }, {}, 0, nil, function(key)
     eq(key, "c901", "read the selected lesson's payment")
@@ -194,7 +194,7 @@ do
     ns.Worthwhile.Options = function() return {} end
     local plan = ns.Planner.Plan
     ns.Planner.Plan = function(...) plans = plans + 1 return plan(...) end
-    ns.Planner.Learn = function() learns = learns + 1 return {} end
+    ns.Planner.Learn = function() learns = learns + 1 return {}, {} end
   end)
   C.MakePlan(true)
   for _ = 1, 4 do G.frameEnds() end
@@ -228,7 +228,7 @@ local function contested(replace)
       learns = learns + 1
       local learn = options[1] and options[1].learn
       if learn then learn.worth = replace and 10000 or 100 end
-      return { learn }
+      return { learn }, {}
     end
     ns.Sources.Opportunities = function(earn, have)
       local function resaleOption(id, offer)

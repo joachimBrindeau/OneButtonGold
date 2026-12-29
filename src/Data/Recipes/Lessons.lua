@@ -126,7 +126,7 @@ local function addRanks(out, ranks, caps)
     local name = ns.RankName(prof, cap)
     local function add(way)
       way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, name
-      out[#out + 1] = { learn = way }
+      out[#out + 1] = { learn = way, after = ns.Sources.Points(prof, cap, cap + RANK) }
     end
     local t = ns.Sources.Teacher(id, ns.char.taught[name])
     if t and not t.lacks and rankReady(rank, t) then add(ns.Sources.TrainerWay(t)) end

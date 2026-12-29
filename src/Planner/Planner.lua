@@ -521,6 +521,8 @@ local function lossNeeded(opps, env, budget)
   return out
 end
 
+local function wholeSilver(copper) return math.ceil(copper / 100) * 100 end
+
 -- The terms for a player who wants skill: a point is worth some seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
@@ -548,7 +550,7 @@ function P.Plan(opps, env, budget)
   for prof, loss in pairs(needs) do
     if loss > terms.loss and not (plan.points and plan.points[prof]) then
       plan.needs = plan.needs or {}
-      plan.needs[prof] = math.ceil(loss / 100) * 100 -- whole silver
+      plan.needs[prof] = wholeSilver(loss)
     end
   end
   if not plan.points and not skillOnly(terms) then return best, terms end
@@ -584,8 +586,9 @@ end
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
+-- Also returns { [profession] = the loss for a point to accept before its next rank is worth it }.
 function P.Learn(opps, lessons, terms, budget)
-  local out, all, found, none, roomy, bag, poor = {}, {}, {}, { value = 0 }, {}, nil, {}
+  local out, all, found, none, roomy, bag, poor, needs = {}, {}, {}, { value = 0 }, {}, nil, {}, {}
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   local ordered = {}
@@ -607,6 +610,24 @@ function P.Learn(opps, lessons, terms, budget)
     roomy[n] = roomy[n] or n == 0 and before or bestPlan(opps, setmetatable({ slots = n }, { __index = terms }), budget)
     return roomy[n]
   end
+  -- What a rank opens: the best recipe from its cap on, known or still to learn, less what learning that one takes.
+  -- When none is worth it and the plan gives no points there, needs tells the loss that would allow one.
+  local function opened(rank, cost)
+    local prof, best, able = rank.learn.prof, 0, {}
+    local after = setmetatable({ points = rank.after, skill = { points = rank.after } }, { __index = terms })
+    for _, list in ipairs({ opps, lessons }) do
+      for _, o in ipairs(list) do
+        local l = o.learn
+        if o.recipe and o.prof == prof and not (l and l.farm) and select(3, rank.after(o)) > 0 then
+          able[#able + 1] = o
+          best = math.max(best, worthOf(o, bestPlan({ o }, after, budget), none, after) - (l and score(l) or 0))
+        end
+      end
+    end
+    local loss = best <= cost and not (before.points and before.points[prof]) and lossNeeded(able, after, budget)[prof]
+    if loss and loss > terms.loss then needs[prof] = wholeSilver(loss) end
+    return best
+  end
   for _, o in ipairs(ordered) do
     local l = o.learn
     local cost = score(l)
@@ -614,7 +635,7 @@ function P.Learn(opps, lessons, terms, budget)
       weigh(l, o, withSlots(l.slots), before, terms, cost)
       if l.worth > (bag and bag.learn.worth or 0) then bag = o end
     elseif l.room then -- a rank: worth the skill points it makes possible, nothing where those do not count
-      l.worth, l.gain, l.points = (terms.points and l.room * terms.point or 0) - cost, 0, l.room
+      l.worth, l.gain, l.points = (terms.points and opened(o, cost) or 0) - cost, 0, l.room
       if l.worth > 0 and not found[l.recipe] then out[#out + 1], found[l.recipe] = l, true end
     -- Alone first: a full plan for each recipe would be slow.
     -- Nor for a way that takes more than one that did not repay, at the same skill.
@@ -645,5 +666,5 @@ function P.Learn(opps, lessons, terms, budget)
     if not weigh(l, bag, withSlots(had + l.slots), withSlots(had), terms, l.cost) then break end -- the first paid the trip
     out[#out + 1], had = l, had + l.slots
   end
-  return out
+  return out, needs
 end

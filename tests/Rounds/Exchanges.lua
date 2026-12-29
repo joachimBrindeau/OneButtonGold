@@ -84,7 +84,7 @@ local function round(cost, action, held, contest)
     ns.Planner.Learn = function(_, options)
       local learn = options[1].learn
       learn.worth, learn.benefit = contest == "lesson wins" and 2000 or 100, 10000
-      return { learn }
+      return { learn }, {}
     end
   end
   local plan, calls = ns.Planner.Plan, 0

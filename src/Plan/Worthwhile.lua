@@ -59,9 +59,13 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
         lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
       end
       if ns.char.plan ~= plan or latest ~= check then return end
-      local learn = ns.Planner.Learn(opps, lessons, terms, budget)
+      local learn, needs = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end
       ns.char.learn = learn
+      for prof, loss in pairs(needs) do
+        plan.needs = plan.needs or {}
+        plan.needs[prof] = loss
+      end
       ns.Deliveries.Adopted(learn)
     end, function(ok, why)
       ns.Refresh()

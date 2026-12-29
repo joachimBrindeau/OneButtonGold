@@ -80,6 +80,29 @@ do
   prices[3] = sale(400) eq(learn(level(), 1), nil, "only at a loss") l = learn(level(), 1, 300) eq(l ~= nil, true, "within what the player accepts") eq(l.gain < 0, true, "the loss is told")
 end
 
+-- A rank is worth the best recipe that gives points above its cap, less what learning that one costs.
+do
+  local prices = { [1] = sale(500), [3] = sale(400) }
+  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 10 end,
+    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end,
+    profile = setmetatable({ point = 60, skillTime = 0, plain = 0, least = 0.5 }, { __index = P.BASE }) }
+  local rank = { learn = { recipe = 99, prof = "X", cap = 75, room = 75, cost = 100 }, after = function() return 1, "X", 75 end }
+  local made = recipe(3, { 1, 1 }) made.prof = "X"
+  local function ranks(opps, loss, ...)
+    env.skill = { loss = loss, points = function() return 0, "X", 0 end } -- at the cap
+    local learn, needs = P.Learn(opps, { rank, ... }, select(2, P.Plan(opps, env, 1000000)), 1000000)
+    for _, l in ipairs(learn) do if l == rank.learn then return l, needs.X end end
+    return nil, needs.X
+  end
+  local l, need = ranks({ made }, 0) eq(l, nil, "nothing it opens is worth its loss") eq(need, 200, "tells the loss it needs")
+  l, need = ranks({ made }, 200) eq(l ~= nil, true, "which is enough") eq(need, nil, "nothing more to accept")
+  l, need = ranks({}, 200) eq(l, nil, "opens nothing") eq(need, nil, "no loss would help")
+  local lesson = recipe(3, { 1, 1 }) lesson.prof, lesson.learn = "X", { recipe = 3, cost = 100, seconds = 5 }
+  eq(ranks({}, 200, lesson) ~= nil, true, "a recipe still to learn counts") lesson.learn.cost = 1e9
+  eq(ranks({}, 200, lesson), nil, "not at any price") lesson.learn.cost, lesson.learn.farm = 0, true
+  eq(ranks({}, 200, lesson), nil, "nor one to farm, as nobody knows what that takes")
+end
+
 -- A bag is worth what the same plan earns with more slots. It competes with recipes, and only the best one counts.
 do
   local w = { sale = sale(1000), cost = sale(100) }
