@@ -156,6 +156,10 @@ eq(over.shown, false, "scrolling the hovered craft row out hides the secure butt
 eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
 G.rows[2].row:Show() G.fillRow(G.rows[2].row, G.rows[2]) -- scroll back to the same item
 hover()
+craft = { id = 2, qty = 8, line = item.line, spell = "Cooking", craft = { recipe = 33 } }
+ns.UI.Refresh() eq(over.shown, false, "a different item with the same profession must get a fresh hover")
+sought = nil over.scripts.PostClick(over, "LeftButton", false) eq(sought, nil, "the old click cannot find the replacement recipe")
+hover()
 craft.spell = "Tailoring" ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
 craft.spell = "Cooking"
 hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") eq(over.over, nil, "lets go of the row")
@@ -168,7 +172,8 @@ do
   hover() local r = G.rows[2].row eq(r.menu.shown, true, "on a product") eq(r.gear.shown, true, "drawn with the highlight")
   G.menu = {} r.menu.scripts.OnClick(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
   craft.spell = "Cooking" hover() eq(over.inset, 20, "the spell button leaves it free") eq(over.gear.shown, true, "and draws it too")
-  craft.line = nil hover() eq(over.inset, 0, "a part has no menu: all of the row casts") eq(over.gear.shown, false, "no gear") eq(G.rows[2].row.menu.shown, false, "nor its button")
+  craft.line = nil ns.UI.Refresh() eq(over.shown, false, "the old gear hitbox cannot survive the redraw")
+  hover() eq(over.inset, 0, "a part has no menu: all of the row casts") eq(over.gear.shown, false, "no gear") eq(G.rows[2].row.menu.shown, false, "nor its button")
   craft.line, craft.spell = item.line, nil hover() eq(G.rows[1].row.menu.shown, false, "nothing to leave out on a step")
 end
 -- A material at the Auction House: a click shows the materials in the Auction House.

@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local hover -- a secure button for the craft under the mouse: lies over its row
-local replacingRows -- after a refresh, keep the offer if its row still casts the same spell
+local replacingRows -- after a refresh, keep the offer if its row still offers the same action
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
@@ -142,11 +142,15 @@ function ns.UI.ShowRows(window, rows, empty)
     return
   end
   window.drawnRows = rows
+  local row = hover.row
+  local before = row and row.data
   replacingRows = true
   window.list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   replacingRows = nil
-  local row = hover.row
-  if row and not (row:IsShown() and row.data.spell == hover:GetAttribute("spell")) then ns.UI.LeaveRow() end
+  if row and hover.row == row then
+    local after = row.data
+    if not row:IsShown() or after.id ~= before.id or after.spell ~= hover:GetAttribute("spell") or after.menu ~= before.menu then ns.UI.LeaveRow() end
+  end
 end
 
 -- Rows are recycled while scrolling: build once, fill every time.
