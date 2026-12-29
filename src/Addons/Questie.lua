@@ -94,7 +94,7 @@ function ns.Vendors(id)
 end
 
 -- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
--- does not know the spell. Some each frame, and saved with the recipe. Returns true while it is busy.
+-- does not know the spell. Some each frame, and saved with the recipe.
 local searching
 -- Visits every item of a class. Runs in ns.Sliced, some each frame.
 local function eachItem(class, visit)
@@ -104,8 +104,13 @@ local function eachItem(class, visit)
     if i % 250 == 0 then coroutine.yield() end
   end
 end
+-- True while the search is busy, so the caller can stop and try again.
+local function searchPending()
+  if searching then ns.Sources.loading = true end
+  return searching
+end
 function ns.FindRecipeItems(recipes)
-  if searching then return true end
+  if searching then return searchPending() end
   local wanted, locale = {}, GetLocale()
   if locale == "zhCN" or locale == "zhTW" then locale = locale .. ":：" end -- retry misses from before full-width colons
   for spell, r in pairs(recipes) do
@@ -123,7 +128,7 @@ function ns.FindRecipeItems(recipes)
     end)
     for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
   end, function(ok) searching, quests = false, ok and quests end)
-  return searching
+  return searchPending()
 end
 
 -- The bags that QuestieDB knows. Looked up once per session, some each frame. Until then, those of the last time.

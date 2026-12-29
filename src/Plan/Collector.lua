@@ -26,7 +26,7 @@ end
 -- The recipes still to learn, by ID, each with its ways. A way that is too dear or did not work is not open.
 local function recipes(p)
   local out, budget = {}, C.Budget()
-  if ns.FindRecipeItems(ns.char.lessons) then S.loading = true return out end
+  if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, told = S.ProfessionRanks(), S.Told()
   for id, r in pairs(missing(p)) do
     if not ns.db.never[ns.RecipeKey(id)] then

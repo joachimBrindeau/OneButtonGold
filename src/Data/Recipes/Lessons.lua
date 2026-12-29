@@ -174,7 +174,7 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 -- lineOf: as in addBags.
 function ns.Sources.Learnable(lineOf)
   local out = {}
-  if ns.FindRecipeItems(ns.char.lessons) then ns.Sources.loading = true return out end
+  if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)

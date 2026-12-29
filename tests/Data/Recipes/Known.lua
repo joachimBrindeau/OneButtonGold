@@ -49,9 +49,10 @@ for _, names in ipairs({ { "frFR", "Brassards barbares", "Patron : Brassards bar
   GetLocale = function() return locale end
   local spellName = C_Spell.GetSpellName
   C_Spell.GetSpellName = function(id) return id == 78 and spell or spellName(id) end
+  local ids = { 12 }
   GetLibQuestieDB = function() return {
     Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
-    Item = { GetAllIds = function() return { 12 } end,
+    Item = { GetAllIds = function() return ids end,
       GetRaw = function(_, key) return key == "name" and "Pattern: Barbaric Bracers" or Enum.ItemClass.Recipe end,
       Get = function(_, key) return key == "name" and pattern or Enum.ItemClass.Recipe end },
   } end
@@ -59,7 +60,20 @@ for _, names in ipairs({ { "frFR", "Brassards barbares", "Patron : Brassards bar
   local recipes = OneButtonGoldCharDB.lessons
   recipes[78].items = {} -- the first scan with the old lookup already cached a miss
   recipes[78].itemsLocale = locale ~= "frFR" and locale or nil -- it knew the locale but not its recipe separator
-  G.ns.FindRecipeItems(recipes)
+  local ns = G.ns
+  if locale == "frFR" then
+    for i = 2, 250 do ids[i] = i + 12 end
+    for _, when in ipairs({ "started", "already searching" }) do
+      ns.Sources.loading = false
+      eq(ns.FindRecipeItems(recipes), true, when)
+      eq(ns.Sources.loading, true, when .. ": the caller should retry")
+    end
+    G.frameEnds()
+  else
+    ns.Sources.loading = false
+    eq(ns.FindRecipeItems(recipes), false, "one item can be matched immediately")
+    eq(ns.Sources.loading, false, "no retry is needed")
+  end
   eq(recipes[78].items[1], 12, "finds a recipe item on " .. locale .. " even after a cached miss")
   local cache = recipes[78].itemsLocale
   G.learn()
