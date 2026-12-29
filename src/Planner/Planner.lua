@@ -385,6 +385,21 @@ local function lineOf(plan, known, key, ...)
   return known[key]
 end
 
+-- Puts each part before all that needs it, and keeps the order otherwise. A part can join later than its users:
+-- what we own of it may last for the first products only.
+local function partsFirst(lines)
+  local out, parts, placed = {}, {}, {}
+  for _, l in ipairs(lines) do if l.part then parts[l.output] = l end end
+  local function place(l)
+    if not l or placed[l] then return end
+    placed[l] = true
+    for _, i in ipairs(l.inputs) do place(parts[i.id]) end
+    out[#out + 1] = l
+  end
+  for _, l in ipairs(lines) do place(l) end
+  return out
+end
+
 -- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
@@ -437,6 +452,7 @@ local function fill(opps, env, budget, swap)
       end
     until not best
   end
+  plan.lines = partsFirst(plan.lines)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   return plan

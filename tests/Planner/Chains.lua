@@ -33,6 +33,14 @@ eq(#chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(1, { 1, 1 }, 2) }, pric
 p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [3] = sale(1000), [6] = sale(50) } })
 eq(find(p, 1, true).left, math.ceil(find(p, 3).left * 2 / 5), "five at a time") eq(find(p, 3).unitCost, 20, "a fifth of the ore each")
 
+-- What we own of a part lasts for the first product, so the part joins the plan after it. It still comes first, or what is
+-- bought for it would get the lowest limit instead of what its products can pay.
+p = chain(nil, { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) }, free = { [1] = 2 },
+  prices = { [3] = sale(1000, 100), [4] = sale(900, 100), [6] = sale(50) } })
+eq(p.lines[1].part, true, "a part that joins later comes first too")
+local bought = P.Shortages(p.lines, function(id) return id == 1 and 2 or 0 end)[1]
+eq(bought.id, 6, "its ore is bought") eq(bought.limit, 50 * P.MAX_SLIPPAGE, "for as much as its products can pay")
+
 p = chain(nil, { recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }, 5) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(200) } })
 eq(find(p, 3).unitCost, 80, "one craft costs more than one item, but makes five")
 for listed, lines in pairs({ [250] = 0, [300] = 2 }) do -- one craft makes ten: five goods do not pay for all of them, six do

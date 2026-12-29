@@ -63,8 +63,12 @@ local function follow(w, p, what)
   for _, l in ipairs(p.lines) do
     if not l.part and not next(free) then assert(P.Net(l.price) + (l.loss or 0) > worst(l) - 0.001, what .. ": a product that loses money at the limits") end
   end
-  local todo, crafted = {}, true
-  for i, l in ipairs(p.lines) do todo[i] = l.left end
+  local todo, crafted, last = {}, true, {}
+  for i, l in ipairs(p.lines) do
+    todo[i] = l.left
+    for _, m in ipairs(l.inputs) do last[m.id] = true end
+    assert(not (l.part and last[l.output]), what .. ": a part comes before all that needs it")
+  end
   while crafted do
     crafted = false
     for i, l in ipairs(p.lines) do
