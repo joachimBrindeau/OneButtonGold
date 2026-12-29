@@ -19,7 +19,7 @@ function ns.Sources.Wanted(lines)
     if ns.Sources.Bound(id) then bound[#bound + 1] = id return end
     local level, equipment = keyLevel(id)
     if not level then C_Item.RequestLoadItemDataByID(id) end
-    local list = level and (ns.char.listed[id] or 0) > 0 and first or equipment and gear or out
+    local list = level and ns.Listed(id) > 0 and first or equipment and gear or out
     list[#list + 1] = id
   end
   ns.Sources.EachRecipe(function(r)

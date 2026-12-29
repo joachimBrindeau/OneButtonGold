@@ -28,3 +28,12 @@ function G.load(ns, wanted)
 end
 function G.window(f) return f:find("^src/UI/") ~= nil end
 function G.planner() return G.load({}, function(f) return f:find("/Planner/") end).Planner end
+-- What the planner is told of a player who has nothing yet, with no trips and no sales. w: what differs, and prices by item.
+function G.env(w)
+  local function none() end
+  local function zero() return 0 end
+  local env = { recipes = {}, skip = {}, price = function(id) return w.prices[id] end, vendor = none, errand = none,
+    seconds = zero, have = zero, free = zero, sales = function() return 0, 0 end }
+  for k, v in pairs(w) do env[k] = v end
+  return env
+end

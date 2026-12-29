@@ -42,11 +42,14 @@ function W.Score(plan, opps, terms, budget, trip, load)
   W.Refresh()
 end
 
+-- What the last plan found worth learning, skipped or not.
+function W.Found() return ns.char.learn or {} end
+
 -- We have its item: it only has to be used. Of several equal bags, the first ones listed are those we have.
 function W.Owned(l)
   if not l.slots then return l.item and ns.Owned(l.item) > 0 end
   local before = 0
-  for _, other in ipairs(ns.char.learn or {}) do
+  for _, other in ipairs(W.Found()) do
     if other == l then break end
     if other.slots and other.item == l.item and not ns.Sources.Learned(other) then before = before + 1 end
   end
@@ -58,7 +61,7 @@ function W.All()
   local out = ns.Collector.List()
   if out then return out end
   out = {}
-  for _, l in ipairs(ns.char.learn or {}) do
+  for _, l in ipairs(W.Found()) do
     local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
     if not (from and (l.total or 0) >= from) then out[#out + 1] = l end
   end
@@ -67,7 +70,7 @@ end
 
 -- Takes the first one that fits off the list of the plan, and returns it.
 function W.Take(fits)
-  for i, l in ipairs(ns.char.learn or {}) do if fits(l) then return table.remove(ns.char.learn, i) end end
+  for i, l in ipairs(W.Found()) do if fits(l) then return table.remove(ns.char.learn, i) end end
 end
 
 -- Not for now: the next plan may find it again. why: when this way does not work, so that another is taken.
@@ -85,12 +88,12 @@ end
 -- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.
 function W.Forget()
   local kept = {}
-  for _, l in ipairs(ns.char.learn or {}) do if W.Owned(l) then kept[#kept + 1] = l end end
+  for _, l in ipairs(W.Found()) do if W.Owned(l) then kept[#kept + 1] = l end end
   ns.char.learn = kept
 end
 
 -- True for the item of a recipe worth learning, skipped or not: neither a material nor left over.
 function W.Teaches(id)
-  for _, l in ipairs(ns.Collector.List() or ns.char.learn or {}) do if l.item == id and not ns.Sources.Learned(l) then return true end end
+  for _, l in ipairs(ns.Collector.List() or W.Found()) do if l.item == id and not ns.Sources.Learned(l) then return true end end
   return false
 end
