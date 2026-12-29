@@ -134,7 +134,7 @@ eq(ns.Deliveries.List()[1].done, 1, "consumption confirms the use")
 boot()
 quest(10, 3)
 G.bag[1], G.questLog[10] = 3, true
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
 C.Run()
@@ -146,6 +146,8 @@ G.refusal = nil
 C.Run()
 eq(G.turns, 0, "reloading does not retry a refused turn-in")
 eq(ns.KeptAside(1), 3, "a refusal does not release the reserved goods")
+G.bag[1] = 2
+eq(#ns.Shortages(), 0, "a refused delivery cannot buy replacements until the next scan")
 
 boot()
 quest(10, 3)

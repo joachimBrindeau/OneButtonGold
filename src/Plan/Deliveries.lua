@@ -115,9 +115,14 @@ end
 
 function ns.KeptAside(id) return needed("i" .. id) end
 
+local function canSupply()
+  local s = D.Next()
+  return s and not s.refused and loaded()
+end
+
 function D.Fetch(have, stock)
   local out, seen = {}, {}
-  if not D.Ready() then return out end
+  if not canSupply() then return out end
   for _, s in ipairs(D.List()) do
     local r = ns.Exchanges.Get(s.id)
     for _, cost in ipairs(r and D.Remaining(s) > 0 and r.takes and r.takes[s.alt] or {}) do
@@ -134,7 +139,7 @@ end
 
 function D.Shortages(have)
   local out = {}
-  if not D.Ready() then return out end
+  if not canSupply() then return out end
   for id, b in pairs(ns.char.deliveryBuys or {}) do
     local n = needed("i" .. id, true)
     local qty = math.min(b.qty, n - have(id))
