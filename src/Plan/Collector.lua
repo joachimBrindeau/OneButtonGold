@@ -59,7 +59,7 @@ local function build(p)
   local wage = C.Wage()
   local earn, have = ns.Exchanges.Quote(wage, ns.Incoming)
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
-  local found = P.Route(list, { wage = wage, start = start, far = ns.Time.Rough, have = have, earn = earn, pause = ns.Pause })
+  local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = have, earn = earn, pause = ns.Pause })
   refine(found, start)
   local now = C.Collecting()
   if now and now.id == p.id then route, prof = found, p end

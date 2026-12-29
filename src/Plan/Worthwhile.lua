@@ -44,7 +44,14 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
-      local lessons = initial or W.Options(plan, trip, load, earn, have)
+      for _, l in ipairs(plan.lines or {}) do
+        if l.left > 0 and l.exchange and l.exchange.claimed then have = ns.Planner.BalancesLeft(have, l.exchange.claimed) end
+      end
+      local lessons = initial
+      if not lessons then
+        lessons = W.Options(plan, trip, load, earn, have)
+        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have)
+      end
       if ns.char.plan ~= plan or latest ~= check then return end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end

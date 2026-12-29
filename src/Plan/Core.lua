@@ -156,15 +156,18 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
-local function allocate(opps, plan, options, terms, budget, earn, have)
-  local choices, selected, resales = {}, {}, {}
-  for _, l in ipairs(P.Learn(opps, options, terms, budget)) do selected[l] = true end
-  for _, l in ipairs(plan.lines) do if l.exchange then resales[l.key] = l end end
+local function allocate(opps, resale, options, terms, budget, earn, have)
+  local choices, selected, quoted, seen = {}, {}, {}, {}
+  for _, o in ipairs(options) do
+    if o.offer and o.offer.costs then
+      for _, l in ipairs(P.Learn(opps, options, terms, budget)) do selected[l] = true end
+      break
+    end
+  end
   for _, o in ipairs(opps) do
-    local l = resales[o.key]
-    if l then
+    if resale and o.key == resale.key then
       local offer = o.offer
-      local benefit = P.Net(l.price) - offer.cost - (o.exchange.seconds or 0) * terms.wage
+      local benefit = P.Net(resale.price) - offer.cost - (o.exchange.seconds or 0) * terms.wage
       choices[#choices + 1] = { id = o.output, way = offer, benefit = benefit, resale = o }
     end
   end
@@ -173,43 +176,57 @@ local function allocate(opps, plan, options, terms, budget, earn, have)
       choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
     end
   end
-  local seen, competing = {}, false
+  local held, contested = {}, false
   for _, c in ipairs(choices) do
     if c.benefit > 0 then
       for _, cost in ipairs(c.way.costs) do
         if (have(cost.key) or 0) > 0 then
-          if seen[cost.key] and seen[cost.key] ~= c then competing = true end
-          seen[cost.key] = c
+          if held[cost.key] and held[cost.key] ~= c then contested = true end
+          held[cost.key] = c
         end
       end
     end
   end
-  if not competing then return end
-  local quoted = {}
-  P.ShareBalances(choices, { have = have }, function(c, left)
+  local function quote(c, left)
     local way = P.PriceWay(c.way, left, earn)
     if way and c.lesson and c.lesson.travel then
       local copy = {}
       for k, v in pairs(way) do copy[k] = v end
       copy.seconds, way = way.seconds + c.lesson.travel, copy
     end
-    quoted[c.resale or c.lesson] = way
+    local option = c.resale or c.lesson
+    quoted[option], seen[option] = way, true
+    if way and c.resale then
+      local claimed = {}
+      for _, cost in ipairs(way.costs) do claimed[cost.key] = math.min(left(cost.key), cost.qty) end
+      local copy = {}
+      for k, v in pairs(way) do copy[k] = v end
+      copy.claimed, quoted[c.resale] = claimed, copy
+    end
     return way
-  end)
-  local market, lessons = {}, {}
-  for _, o in ipairs(opps) do
-    if not o.exchange or quoted[o] then
-      if o.exchange then o.exchange = quoted[o] end
-      market[#market + 1] = o
-    end
   end
+  local left = P.ShareBalances(choices, { have = have }, quote)
+  local lessons = {}
   for _, o in ipairs(options) do
-    if not (o.offer and o.offer.costs) or quoted[o] then
-      o.learn = quoted[o] or o.learn
-      lessons[#lessons + 1] = o
+    if o.offer and o.offer.costs and not seen[o] then quote({ way = o.offer, lesson = o }, left) end
+    if not seen[o] then lessons[#lessons + 1] = o
+    elseif quoted[o] then
+      local copy = setmetatable({}, getmetatable(o))
+      for k, v in pairs(o) do copy[k] = v end
+      copy.learn = quoted[o]
+      lessons[#lessons + 1] = copy
     end
   end
-  return market, lessons
+  return quoted, seen, lessons, contested
+end
+
+function C.ShareLessons(opps, options, terms, budget, earn, have)
+  local _, _, lessons = allocate(opps, nil, options, terms, budget, earn, have)
+  return lessons
+end
+
+local function resaleIn(plan)
+  for _, line in ipairs(plan.lines) do if line.exchange then return line end end
 end
 
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
@@ -246,14 +263,32 @@ local function make(job)
   local priced
   if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not C.Collects() then
     local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
-    local market
-    market, priced = allocate(opps, plan, options, terms, budget, earn, balance)
-    if market then
-      opps = market
-      plan, terms = P.Plan(opps, env, budget)
-    else
-      priced = options
+    local tried, resale = {}, resaleIn(plan)
+    while resale do
+      local quoted, seen, contested
+      quoted, seen, priced, contested = allocate(opps, resale, options, terms, budget, earn, balance)
+      local market = {}
+      for _, o in ipairs(opps) do
+        if not o.exchange or not (tried[o.key] or seen[o]) then market[#market + 1] = o
+        elseif seen[o] and quoted[o] then
+          market[#market + 1] = setmetatable({ exchange = quoted[o] }, { __index = o })
+        end
+      end
+      if not contested then
+        local same
+        for _, o in ipairs(opps) do
+          if seen[o] and quoted[o] and o.exchange.cost == quoted[o].cost and o.exchange.seconds == quoted[o].seconds then same = quoted[o] end
+        end
+        if same then resale.exchange, opps = same, market break end
+      end
+      -- Alternatives pay against the same lessons, not against one another.
+      plan, terms = P.Plan(market, env, budget)
+      local replacement = resaleIn(plan)
+      if replacement and replacement.key == resale.key then opps = market break end
+      tried[resale.key], resale = true, replacement
+      if not resale then opps = market end
     end
+    if not resale then priced = C.ShareLessons(opps, options, terms, budget, earn, balance) end
   end
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
   -- A delivery between frames can change what still needs to be bought.

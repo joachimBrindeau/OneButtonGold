@@ -7,8 +7,13 @@ function P.OnlyBalanceNeeds(way, skill)
   return not needs or #needs == (needs.standing and 1 or 0) + (skill and needs.skill and 1 or 0)
 end
 
+function P.BalanceWay(way)
+  return way.costs or way.needs and way.needs.standing
+end
+
 -- Adds only what we still need to earn. A standing opens a way but is not spent.
 function P.PriceWay(way, have, earn)
+  if P.BalanceWay(way) and (way.cost == nil or way.ask) then return nil, "Unknown price for g" end
   local missing, targets = {}, {}
   local function need(key, qty)
     local held = have(key)
@@ -27,17 +32,21 @@ function P.PriceWay(way, have, earn)
     local why = need("f" .. standing[1], standing[2])
     if why then return nil, why end
   end
-  if not missing[1] then return way end
-  if not earn then return nil, true end
-  table.sort(targets, function(a, b) return a.key < b.key end)
-  local chain, why = earn(targets)
-  if not chain then return nil, why end
+  if not missing[1] and not standing then return way end
   local priced = {}
   for k, v in pairs(way) do priced[k] = v end
   if standing then
-    priced.standing = standing
-    priced.needs = way.needs.skill and { way.needs[1], skill = way.needs.skill } or nil
+    local needs = { skill = way.needs.skill }
+    local at = needs.skill and 2 or 1
+    for i, why in ipairs(way.needs) do if i ~= at then needs[#needs + 1] = why end end
+    priced.needs = needs[1] and needs or nil
+    if missing[1] then priced.standing = standing end
   end
+  if not missing[1] then return priced end
+  if not earn then return nil, true end
+  table.sort(targets, function(a, b) return a.key < b.key end)
+  local chain, why = earn(targets, have)
+  if not chain then return nil, why end
   priced.chain, priced.cost, priced.baseCost = chain, way.cost + chain.gold, way.cost
   priced.earns = missing
   priced.seconds = way.seconds and way.seconds + chain.seconds
@@ -112,8 +121,15 @@ local function choose(recipes, closed, priced, env)
 end
 
 -- Held points go first to what brings the most for each point.
+function P.BalancesLeft(have, used)
+  return function(key)
+    local n = have(key)
+    if n ~= nil then return math.max(0, n - (used[key] or 0)) end
+  end
+end
+
 function P.ShareBalances(choices, env, price)
-  local paying, left = {}, {}
+  local paying, used = {}, {}
   for _, c in ipairs(choices) do
     local costs = c.way.costs
     if costs and (not c.benefit or c.benefit > 0) then
@@ -129,24 +145,38 @@ function P.ShareBalances(choices, env, price)
     if a.id ~= b.id then return a.id < b.id end
     return a.order < b.order
   end)
-  local function have(key)
-    if left[key] == nil then return env.have(key) end
-    return left[key]
-  end
+  local have = P.BalancesLeft(env.have, used)
   for _, entry in ipairs(paying) do
     local c = entry.choice
-    if price(c, have) then
-      for _, cost in ipairs(c.way.costs) do left[cost.key] = math.max(0, have(cost.key) - cost.qty) end
+    local value = price(c, have)
+    if value then
+      for _, cost in ipairs(value.costs or c.way.costs) do
+        used[cost.key] = (used[cost.key] or 0) + math.min(have(cost.key), cost.qty)
+      end
     end
   end
+  return have
 end
 
-local function share(choices, closed, original, env)
+local function routePrice(way, have, env)
+  local value, why = P.PriceWay(way, have, env.earn)
+  if value and env.budget and value.cost > env.budget then return nil, "Needs more gold" end
+  return value, why
+end
+
+local function share(choices, closed, priced, original, env)
   local changed = false
   P.ShareBalances(choices, env, function(c, have)
     local way = original[c.way] or c.way
-    local value, why = P.PriceWay(way, have, env.earn)
-    if value then c.way = value else closed[way], changed = why, true end
+    local value, why = routePrice(way, have, env)
+    if value then
+      if c.other and before(rank(c.way, 0, env.wage), rank(value, 0, env.wage)) then
+        priced[way], original[value], changed = value, way, true
+      end
+      c.way = value
+    else
+      closed[way], changed = why or true, true
+    end
     return value
   end)
   return changed
@@ -210,18 +240,18 @@ end
 -- without any way. Then its seconds, gold and costs, and how many have no estimate (guesses) or no known price (asks).
 function P.Route(recipes, env)
   local closed, priced, original = {}, {}, {}
-  if env.earn then
+  if env.have then
     for _, recipe in ipairs(recipes) do
       for _, way in ipairs(recipe.ways) do
-        if P.OnlyBalanceNeeds(way) and (way.costs or way.needs) then
-          local value, why = P.PriceWay(way, env.have, env.earn)
+        if P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
+          local value, why = routePrice(way, env.have, env)
           if value then priced[way], original[value] = value, way else closed[way] = why end
         end
       end
     end
   end
   local stops, choices = choose(recipes, closed, priced, env)
-  while share(choices, closed, original, env) do stops, choices = choose(recipes, closed, priced, env) end
+  while share(choices, closed, priced, original, env) do stops, choices = choose(recipes, closed, priced, env) end
   local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, costs = {}, guesses = 0, asks = 0 }, {}
   local from = env.start
   for group = SURE, GUESS do

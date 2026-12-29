@@ -3,7 +3,7 @@ local _, ns = ...
 local S = ns.Sources
 
 -- What we hold: "c" and a currency, "i" and an item, "f" and a faction, or "g" for copper.
-function S.Have(key, known)
+function S.Have(key)
   if key == "g" then return GetMoney() end
   local id = tonumber(key:sub(2))
   if key:sub(1, 1) == "i" then return ns.Owned(id) end
@@ -13,7 +13,6 @@ function S.Have(key, known)
   end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   if info then return info.quantity end
-  if not known then return 0 end
 end
 -- What a way costs, gold and all. have: also what we have of it.
 function S.CostText(price, costs, have)
@@ -24,7 +23,7 @@ function S.CostText(price, costs, have)
     local standing = c.key:sub(1, 1) == "f"
     local info = currency and C_CurrencyInfo.GetCurrencyInfo(id) or standing and C_Reputation.GetFactionDataByID(id)
     local name = info and info.name or currency and "currency " .. id or standing and "standing " .. id or ns.Name(id)
-    local held = have and S.Have(c.key, true)
+    local held = have and S.Have(c.key)
     out[#out + 1] = (held and ("%d of "):format(held) or "") .. (c.qty or "Unknown") .. " " .. name
   end
   return table.concat(out, ", ")
