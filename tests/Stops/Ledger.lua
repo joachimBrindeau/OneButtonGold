@@ -71,9 +71,13 @@ do
   posted(10, 200) auctions(sale(4, 2000, 3000), { 3, 6 }) earned(1100, "2000 minus the cut and the cost") eq(units(), 4, "four sold")
   auctions(sale(4, 2000, 2990)) earned(1100, "seen again") C = G.login() auctions(sale(4, 2000, 2990)) earned(1100, "after a reload too")
   auctions(sale(4, 2000, 2980), sale(4, 2000, 3500)) earned(2200, "another one just like it") eq(units(), 8, "eight sold")
-  G.clock = G.clock + 3550 sold(4, 2000) sold(4, 2000) earned(2200, "both mails were counted") eq(units(), 8, "still eight")
+  G.clock = G.clock + 3550
+  for _ = 1, 2 do mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) end
+  earned(2200, "both mails were counted") eq(units(), 8, "still eight")
   sold(2, 1000) earned(2800, "a sale only the mail told about") eq(units(), 10, "all ten")
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 sold(10, 5000) earned(1100 + 1800, "one mail for more: only the rest is new") eq(units(), 10, "each once")
+  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
+  mail({ kind = "seller", n = 10, bid = 5000, cash = 4750 })
+  earned(1100 + 1650, "one mail for more: only the rest is new") eq(units(), 10, "each once")
   posted(10, 200) auctions(sale(4, 2000, 3000))
   mail({ kind = "seller", n = 4, bid = 3200, cash = 3040 })
   earned(3340, "an older sale mailing now does not consume the newer Auction House sale")
@@ -87,6 +91,10 @@ do
   posted(10, 200) auctions(sale(3, 1000, 60)) G.clock = G.clock + 60
   mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
   earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
+  posted(10, 200) auctions(sale(1, 1001, 60)) G.clock = G.clock + 60
+  mail({ kind = "seller", n = 1, bid = 1001, cash = 955, deposit = 4 })
+  earned(751, "Earned uses the actual proceeds after the whole-copper cut and returned deposit")
+  eq(units(), 1, "correcting an estimate does not recount the sale")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 5)) earned(1100, "still on show after its time: the same sale") eq(units(), 4, "not sold twice")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 3000, 8)) earned(2200, "another auction just like it, soon after") eq(units(), 8, "both sold")
   -- Money still to come: running auctions, then sales, then the mailbox, each once.

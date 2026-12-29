@@ -140,11 +140,13 @@ function L.Paid(m)
   for _, k in ipairs(m.unit and salesPaid(m.item, time()) or {}) do
     local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
-    -- The mail of another sale of these goods can come first: its price is the one that was paid.
-    if n > 0 and k.id and k.unit ~= m.unit then
-      local change = ns.Planner.Net(m.unit * n) - ns.Planner.Net(k.unit * n)
-      tally(k.id, 0, 0, change, change)
-      ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- no quantity: nothing more was sold
+    -- The invoice has the actual cut and includes the deposit we already paid when posting.
+    if n > 0 and k.id then
+      local change = (m.cash - m.deposit) * (n / m.count) - ns.Planner.Net(k.unit * n)
+      if change ~= 0 then
+        tally(k.id, 0, 0, change, change)
+        ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- nothing more was sold
+      end
     end
   end
   local part = rest / m.count
