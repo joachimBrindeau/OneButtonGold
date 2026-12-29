@@ -41,7 +41,7 @@ end
 -- Taking fewer runs of one source could make a cheaper mix. A later source may
 -- need an input an earlier source already used, so this order can miss a plan.
 -- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
-function P.Earn(key, wanted, env)
+function P.Earn(wants, env)
   local have, price, room, giving = memo(env.have), memo(env.price), memo(env.room), memo(env.giving)
   local function value(s) return s.gold + env.wage * s.seconds end
   local function held(s, k) return (s.held[k] or 0) + have(k) end
@@ -171,10 +171,17 @@ function P.Earn(key, wanted, env)
   end
 
   local state = { held = {}, reserved = {}, used = {}, buys = {}, gold = 0, seconds = 0 }
-  if wanted > 0 then
-    local why
-    state, why = earn(state, key, wanted, env.depth)
-    if not state then return nil, why end
+  for _, want in ipairs(wants) do
+    state.reserved[want.key] = want.held or 0
+  end
+  for _, want in ipairs(wants) do
+    local key, wanted = want.key, want.qty - (state.held[want.key] or 0)
+    if wanted > 0 then
+      local why
+      state, why = earn(state, key, wanted, env.depth)
+      if not state then return nil, why end
+    end
+    state.reserved[key] = state.reserved[key] + want.qty
   end
   local steps = {}
   local last = state.last

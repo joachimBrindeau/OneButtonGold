@@ -8,6 +8,14 @@ local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, ni
 ns.UI.TooltipValue = addValue
 
 local WHERE = { vendor = "Sold by", trainer = "Taught by", ah = "Sold at the", quest = "Quest", drop = "Drops from", bags = "Recipe" }
+local function earning(way)
+  local targets = way and way.earns
+  if not (targets and targets[1]) then return end
+  local chain, points = way.chain, targets[1].qty
+  local label = "To earn each missing point"
+  if targets[2] then label, points = "To earn these balances together", 1 end
+  addValue(label, ("%s and %.1fs"):format(ns.Money(chain.gold / points), chain.seconds / points))
+end
 -- A recipe on the route of a collector.
 local function collected(item)
   local l = item.learn
@@ -18,6 +26,7 @@ local function collected(item)
   addValue(WHERE[l.from], l.title)
   if l.ask then addValue("Costs", l.from == "trainer" and "Only the trainer tells" or "Unknown until you visit")
   elseif l.cost + #(l.costs or {}) > 0 then addValue("Costs", ns.Sources.CostText(l.cost, l.costs, true)) end
+  earning(l)
   if l.from == "drop" then addValue("Drops", ns.Collector.Chance(l)) end
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then
@@ -54,7 +63,10 @@ function ns.UI.RowTooltip(row)
     if l.loss then addValue("You accept to lose", ns.Money(l.loss)) end
     addValue("Planned at", ns.Money(l.price))
     addValue("Usual price", ns.Money(l.usual))
-    GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
+    if l.unitCost > 0 then
+      GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
+    end
+    earning(l.exchange)
     if l.days then GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days)) end -- nil: never seen in a scan
     if l.held then
       addValue("Brings now, after the cut", ns.Money(l.unitCost - l.held))
@@ -73,6 +85,7 @@ function ns.UI.RowTooltip(row)
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", ns.Money(learn.cost)) end
+    earning(learn)
     if learn.from == "drop" then addValue("Drops", ns.Collector.Chance(learn)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
     if learn.slots then addValue("Bag slots", "+" .. learn.slots) end

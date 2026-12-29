@@ -49,9 +49,9 @@ do
   eq(advise(function() OneButtonGoldDB.never.r90 = true end), nil, "never suggest")
   eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
   eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
-  l = advise(function()
+  local function currencyLesson(held)
     G.goods[2] = nil
-    C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = 0, maxQuantity = 0 } end
+    C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = held or 0, maxQuantity = 0 } end
     ATTC = { HeaderConstants = { VENDORS = -1 }, GetRawFieldContainer = function() return {} end, GetRawField = function(field, id)
       if field == "recipeID" and id == 90 then
         local npc = { npcID = 1, parent = { headerID = -1 } }
@@ -63,8 +63,18 @@ do
     exchanges.Add({ id = "u51", by = { use = 51 }, takes = { { { key = "i51", qty = 1 } } },
       gives = { { key = "c12", qty = 5 } } })
     G.scan["51"] = 30
-  end)
+  end
+  l = advise(currencyLesson)
   eq(l and l.cost, 30, "a currency recipe costs the gold needed to earn its price")
+  l = advise(function()
+    currencyLesson(5)
+    G.items[105], G.scan["105"] = true, 100000
+    G.ns.Exchanges.Add({ id = "v105:1", by = { vendor = { 1 }, item = 105 }, place = { 1 },
+      takes = { { { key = "c12", qty = 5 } } }, gives = { { key = "i105", qty = 1 } } })
+  end)
+  eq(l and l.cost, 0, "the more valuable recipe has first use of the held points")
+  local resale = G.ns.Line(105)
+  eq(resale and resale.unitCost, 30, "the competing resale must now earn its points")
   ATTC = nil
   -- What a trainer teaches is known once the player was there. It competes with the items by the same rule.
   local function train(service, change)

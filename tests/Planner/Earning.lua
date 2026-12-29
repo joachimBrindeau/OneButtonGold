@@ -22,7 +22,7 @@ local function earn(key, qty, records, prices, change)
     depth = 2,
   }
   for k, v in pairs(change or {}) do env[k] = v end
-  return P.Earn(key, qty, env)
+  return P.Earn(type(key) == "table" and key or { amount(key, qty) }, env)
 end
 
 local delivery = { id = "q1", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5) } }
@@ -37,6 +37,15 @@ eq(chain.steps[1].alt, 1, "the only alternative")
 eq(chain.steps[1].runs, 2, "two deliveries")
 eq(chain.buys[1].qty, 6, "six goods to buy")
 eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
+
+local both = { id = "q12", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5), amount("f1", 10) } }
+chain = assert(earn({ amount("c1", 5), amount("f1", 10) }, nil, { both }, { [1] = 7 }, { left = function() return 1 end }))
+eq(chain.gold, 21, "one purchase supplies both goals")
+eq(#chain.steps, 1, "the once-only quest is not charged twice")
+
+local spendsGoal = { id = "q13", takes = { { amount("c1", 5) } }, gives = { amount("f1", 20) } }
+local unavailable = earn({ amount("c1", 5), amount("f1", 20) }, nil, { both, spendsGoal }, { [1] = 7 }, { left = function() return 1 end })
+eq(unavailable, nil, "the second target cannot spend the points promised to the first")
 
 local choice = { id = "q2", takes = { { amount("i1", 3) }, { amount("i2", 2) } }, gives = { amount("c1", 5) } }
 -- Three goods at 7 cost 21, but the second alternative costs only 16 for two goods at 8.

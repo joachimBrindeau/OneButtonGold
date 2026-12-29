@@ -11,7 +11,7 @@ function P.NewLine(o, units, unitCost, sale)
   for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
   sale = sale or {}
   return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
-    left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0,
+    left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, exchange = o.exchange,
     price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end
 
@@ -56,7 +56,7 @@ function P.Paid(l, unit) l.unitCost = math.max(l.unitCost, unit) end
 
 -- Bought to resell. A new plan may craft them instead: then its runs stay.
 function P.Bought(l, qty, unit)
-  if l.kind == "vendor" then l.left = math.max(0, l.left - qty) end
+  if l.kind == "vendor" or l.kind == "exchange" then l.left = math.max(0, l.left - qty) end
   l.toPost, l.spare = l.toPost + qty, nil
   P.Paid(l, unit)
 end

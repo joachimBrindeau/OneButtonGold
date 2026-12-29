@@ -2,7 +2,7 @@
 local _, ns = ...
 local X, S, P = ns.Exchanges, ns.Sources, ns.Planner
 
-local function open(r)
+function X.Open(r, earnStanding)
   local l = r.limits or {}
   for _, gate in ipairs({ "min", "max" }) do
     local limit = l[gate]
@@ -10,7 +10,7 @@ local function open(r)
       local key = "f" .. limit[1]
       local held = S.Have(key)
       if held == nil or limit[2] == nil then return false, "Unknown standing for " .. key end
-      if gate == "min" and held < limit[2] or gate == "max" and held >= limit[2] then
+      if gate == "min" and held < limit[2] and not earnStanding or gate == "max" and held >= limit[2] then
         return false, "Standing requirement for " .. key
       end
     end
@@ -46,9 +46,9 @@ local function price(id)
   return auction and auction.now
 end
 
-local function seconds(r)
+function X.Seconds(r, place)
   if r.by.use then return ns.Time.Pace("vendor") end
-  local place = r.place and ns.Nearest(r.place)
+  place = place or r.place and ns.Nearest(r.place)
   local pace = ns.Time.Pace(r.by.vendor and "vendor" or "delivery")
   if place and pace then return pace + ns.Time.Rough(ns.Here(), place) end
 end
@@ -63,16 +63,16 @@ function X.Quote(wage, owned)
     end
     if held[key] ~= false then return held[key] end
   end
-  local env = { giving = X.Giving, have = function(key) return have(key) or 0 end, price = price, open = open, left = left, room = room,
-    seconds = seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause }
-  return function(key, qty, targets)
+  local env = { giving = X.Giving, have = function(key) return have(key) or 0 end, price = price, open = X.Open, left = left, room = room,
+    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause }
+  return function(targets)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end
     if not X.Ready() then return nil, "Exchange facts are loading" end
-    if targets and targets[2] then return nil, "Cannot price several balances together" end
-    local byQty = cache[key] or {}
-    cache[key] = byQty
-    if not byQty[qty] then byQty[qty] = { P.Earn(key, qty, env) } end
-    return unpack(byQty[qty], 1, 2)
+    local keys = {}
+    for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. t.held end
+    local key = table.concat(keys, ",")
+    if not cache[key] then cache[key] = { P.Earn(targets, env) } end
+    return unpack(cache[key], 1, 2)
   end, have
 end

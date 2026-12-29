@@ -9,12 +9,14 @@ end
 
 -- Adds only what we still need to earn. A standing opens a way but is not spent.
 function P.PriceWay(way, have, earn)
-  local missing = {}
+  local missing, targets = {}, {}
   local function need(key, qty)
     local held = have(key)
     if qty == nil then return "Unknown price for " .. key end
     if held == nil then return "Unknown balance for " .. key end
-    if held < qty then missing[#missing + 1] = { key = key, qty = qty - held } end
+    local t = { key = key, qty = math.max(0, qty - held), held = math.min(held, qty) }
+    targets[#targets + 1] = t
+    if t.qty > 0 then missing[#missing + 1] = t end
   end
   for _, cost in ipairs(way.costs or {}) do
     local why = need(cost.key, cost.qty)
@@ -27,7 +29,8 @@ function P.PriceWay(way, have, earn)
   end
   if not missing[1] then return way end
   if not earn then return nil, true end
-  local chain, why = earn(missing[1].key, missing[1].qty, missing)
+  table.sort(targets, function(a, b) return a.key < b.key end)
+  local chain, why = earn(targets)
   if not chain then return nil, why end
   local priced = {}
   for k, v in pairs(way) do priced[k] = v end
@@ -36,6 +39,7 @@ function P.PriceWay(way, have, earn)
     priced.needs = way.needs.skill and { way.needs[1], skill = way.needs.skill } or nil
   end
   priced.chain, priced.cost = chain, way.cost + chain.gold
+  priced.earns = missing
   priced.seconds = way.seconds and way.seconds + chain.seconds
   return priced
 end
@@ -107,29 +111,44 @@ local function choose(recipes, closed, priced, env)
   return stops, choices
 end
 
--- Gives each currency to those that need the least of it, which is the most recipes. True when a way had to be closed.
-local function share(choices, closed, original, env)
-  local paying, left, changed = {}, {}, false
-  for _, c in ipairs(choices) do if c.way.costs then paying[#paying + 1] = c end end
-  table.sort(paying, function(a, b)
-    local x, y = a.way.costs[1].qty or math.huge, b.way.costs[1].qty or math.huge
-    if x ~= y then return x < y end
-    return a.recipe.id < b.recipe.id
-  end)
-  for _, c in ipairs(paying) do
-    local way = original[c.way] or c.way
-    local function have(key)
-      if left[key] == nil then return env.have(key) end
-      return left[key]
-    end
-    local value, why = P.PriceWay(way, have, env.earn)
-    if value then
-      c.way = value
-      for _, cost in ipairs(way.costs) do left[cost.key] = math.max(0, have(cost.key) - cost.qty) end
-    else
-      closed[way], changed = why, true
+-- Held points go first to what brings the most for each point.
+function P.ShareBalances(choices, env, price)
+  local paying, left = {}, {}
+  for _, c in ipairs(choices) do
+    local costs = c.way.costs
+    if costs then
+      local points = 0
+      for _, cost in ipairs(costs) do points = points + (cost.qty or math.huge) end
+      paying[#paying + 1] = { choice = c, value = (c.benefit or c.way.benefit or 1) / points, points = points,
+        id = c.id or c.recipe.id, order = #paying + 1 }
     end
   end
+  table.sort(paying, function(a, b)
+    if a.value ~= b.value then return a.value > b.value end
+    if a.points ~= b.points then return a.points < b.points end
+    if a.id ~= b.id then return a.id < b.id end
+    return a.order < b.order
+  end)
+  local function have(key)
+    if left[key] == nil then return env.have(key) end
+    return left[key]
+  end
+  for _, entry in ipairs(paying) do
+    local c = entry.choice
+    if price(c, have) then
+      for _, cost in ipairs(c.way.costs) do left[cost.key] = math.max(0, have(cost.key) - cost.qty) end
+    end
+  end
+end
+
+local function share(choices, closed, original, env)
+  local changed = false
+  P.ShareBalances(choices, env, function(c, have)
+    local way = original[c.way] or c.way
+    local value, why = P.PriceWay(way, have, env.earn)
+    if value then c.way = value else closed[way], changed = why, true end
+    return value
+  end)
   return changed
 end
 

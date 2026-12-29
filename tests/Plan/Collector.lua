@@ -88,6 +88,18 @@ held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about,
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } }) text() settle()
 eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, true, "waits for its currency, not for a scan") eq(section("Not yet")[1].learn.costs[1].qty, 10, "with its real cost")
 
+tokens(function()
+  C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 0, maxQuantity = 0 } end
+  local X = G.ns.Exchanges
+  X.Ready, X.Missing = function() return true end, function() end
+  X.Add({ id = "u51", by = { use = 51 }, takes = { { { key = "i51", qty = 1 } } },
+    gives = { { key = "c3402", qty = 10 } } })
+  G.scan["51"] = 100
+end)
+OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
+for _, row in ipairs(G.rows) do if row.text == "Recipe90" then row.row.scripts.OnEnter(row.row) end end
+has(table.concat(GameTooltip.lines, " "), "10c and 0.5s")
+
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
 start(function()

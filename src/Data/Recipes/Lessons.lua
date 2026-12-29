@@ -56,7 +56,7 @@ local function ways(id, r, ranks, told, earn, have)
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
       local priced = ns.Planner.PriceWay(way, have, earn)
-      if priced then out[#out + 1] = priced end
+      if priced then out[#out + 1] = { priced, way } end
     end
   end
   return out
@@ -187,7 +187,9 @@ function ns.Sources.Learnable(lineOf, earn, have)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
-      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, have)) do out[#out + 1] = setmetatable({ learn = way }, { __index = r }) end
+      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, have)) do
+        out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
+      end
     end
   end
   return out
