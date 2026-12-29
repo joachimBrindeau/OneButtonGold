@@ -64,18 +64,25 @@ function T.Offer(l)
   end
 end
 
-local bought = {} -- what we asked for, by recipe: its price
+local bought = {} -- what we asked for, by recipe: { cost, at }
+function T.Waiting(recipe)
+  local order = bought[recipe]
+  return order and ns.Awaiting(order.at)
+end
 function T.Buy(l)
+  if T.Waiting(l.recipe) then return end
   local i, cost = T.Offer(l)
   if not i then return end
-  bought[l.recipe] = cost
+  bought[l.recipe] = { cost = cost, at = time() }
   BuyTrainerService(i)
+  C_Timer.After(ns.ANSWER, ns.Refresh)
 end
 -- What a recipe just learned cost here, negative as in the log. Nil when it was not from him.
 function T.Paid(recipe)
-  local cost = bought[recipe]
+  local order = bought[recipe]
+  local waiting = T.Waiting(recipe)
   bought[recipe] = nil
-  return cost and -cost
+  return waiting and -order.cost or nil
 end
 
 local reading
@@ -87,4 +94,4 @@ ns.On("TRAINER_SHOW", function()
   for _, kind in ipairs({ "available", "unavailable" }) do SetTrainerServiceTypeFilter(kind, true) end -- the filter would hide them from us too
   ns.Opened("trainer", true)
 end)
-ns.On("TRAINER_CLOSED", function() bought = {} ns.Closed("trainer") end)
+ns.On("TRAINER_CLOSED", function() ns.Closed("trainer") end)

@@ -71,6 +71,7 @@ local function use(l)
 end
 
 local function train(l)
+  if ns.Trainer.Waiting(l.recipe) then return ns.Step("learn", "Learning " .. nameOf(l) .. "...") end
   local i, cost = ns.Trainer.Offer(l)
   if i and cost <= limit(l) then
     return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l) end,

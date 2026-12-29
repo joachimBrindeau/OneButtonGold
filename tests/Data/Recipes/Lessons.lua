@@ -112,6 +112,16 @@ do
     G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Robe, 40c", "his price") eq(G.gold, gold, "never by itself")
     C.Run() eq(G.gold, gold - 40, "one click") eq(S.entry("learned").copper, -40, "in the log") eq(replanned(), true, mode .. ": planned with it")
   end
+  train({ cost = 40, skill = 200, recipe = 90 })
+  G.fire("MERCHANT_CLOSED")
+  local complete, requests = BuyTrainerService, 0
+  BuyTrainerService = function() requests = requests + 1 end -- click sent, reply still pending
+  C.Run() C.Run() eq(requests, 1, "a double click cannot send a second request for the same lesson")
+  eq(text(), "Learning Robe...", "waiting for the game's reply")
+  G.clock = G.clock + G.ns.ANSWER eq(text(), "Learn Robe, 40c", "a request that got no reply can be tried again")
+  C.Run() eq(requests, 2, "manual retry")
+  G.fire("TRAINER_CLOSED") complete(1)
+  eq(S.entry("learned").copper, -40, "the game's reply still carries its cost after closing the trainer")
   train({ cost = 40, skill = 200, recipe = 90 }) G.services[1].cost = 1e8 G.fire("TRAINER_UPDATE") G.frameEnds()
   eq(text():find("Robe"), nil, "not for more than it is worth") G.fire("TRAINER_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
   known() G.fire("MERCHANT_CLOSED") G.has(text(), "Learn Robe from Ann") G.has(C.NextStep().about, "Only the trainer tells")
