@@ -50,7 +50,8 @@ function D.Set(chain)
     for _, cost in ipairs(r and r.takes and r.takes[s.alt] or {}) do
       kept[cost.key] = cost.qty
     end
-    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept }
+    local quest = r and r.by.quest
+    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, accepted = quest and C_QuestLog.IsOnQuest(quest) or nil }
   end
   local buys = {}
   for id, b in pairs(chain.buys) do
@@ -58,12 +59,18 @@ function D.Set(chain)
     buys[id] = { qty = b.qty, unit = b.unit, source = vendor and vendor <= b.unit and "vendor" or "ah" }
   end
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
+  ns.char.deliveryAt = #out > 0 and time() or nil
   -- The existing Auction House purchase bookkeeping needs a plan even when we buy only for deliveries.
   if #out > 0 and not ns.char.plan then ns.char.plan = ns.Planner.NewPlan() end
 end
 
 function D.Active()
   return D.Next() ~= nil
+end
+
+function D.HoldsPlan()
+  local s, at = D.Next(), ns.char.deliveryAt
+  return s and not s.refused and at and time() - at <= ns.Sources.OLD or false
 end
 
 function D.Ready()
@@ -154,11 +161,41 @@ end
 
 function D.Finish(s)
   if s.closed or s.done >= s.runs then return end
-  s.done = s.done + 1
+  s.done, s.accepted = s.done + 1, nil
   ns.Settle()
 end
 
+local recovered = {} -- a completion flag already counted this turn-in; a new acceptance starts the next run
+function D.Accepted(id)
+  recovered[id] = nil
+  for _, s in ipairs(D.List()) do
+    if not s.closed and s.done < s.runs and D.Quest(s) == id then s.accepted = true return end
+  end
+end
+
+function D.Removed(id)
+  local list = D.List()
+  for _, s in ipairs(list) do
+    if s.accepted and not s.closed and s.done < s.runs and D.Quest(s) == id then
+      local done = s.done
+      C_Timer.After(ns.ANSWER, function()
+        if D.List() ~= list or s.closed or s.done ~= done then return end
+        if C_QuestLog.IsQuestFlaggedCompleted(id) then
+          recovered[id] = true
+          return D.Finish(s)
+        end
+        if C_QuestLog.IsOnQuest(id) then return end
+        s.accepted, s.closed = nil, "Delivery " .. s.id .. " was abandoned"
+        ns.Say(s.closed)
+        ns.Refresh()
+      end)
+      return
+    end
+  end
+end
+
 function D.TurnedIn(id)
+  if recovered[id] then return end
   for _, s in ipairs(D.List()) do
     if not s.closed and s.done < s.runs and D.Quest(s) == id then return D.Finish(s) end
     if D.Remaining(s) > 0 then return end

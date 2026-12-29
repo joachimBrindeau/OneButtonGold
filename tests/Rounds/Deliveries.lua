@@ -58,10 +58,29 @@ quest(11, 5)
 ready = true
 eq(ns.Deliveries.List()[1].done, 0, "delivery progress is saved per character")
 eq(ns.KeptAside(1), 10, "the reloaded plan reserves the same goods")
+local heldPlan = ns.char.plan
+G.clock = G.clock + ns.Sources.OLD + 1
+G.lastScan()
+C.Replan()
+eq(ns.char.plan == heldPlan, false, "an old delivery no longer prevents a fresh plan")
+eq(ns.KeptAside(1), 10, "the new plan still carries the old delivery's reservations")
 
 ns.Deliveries.Set({ steps = { { id = "q11", alt = 1, runs = 1 } }, buys = {} })
 G.bag[1], G.bank[1], ns.char.mail[1] = 5, nil, nil
 eq(ns.Time.Left(), 50, "a turn-in takes ten seconds plus a forty-second trip")
+
+boot()
+quest(10, 3)
+ns.db.vendor[1] = { price = 100 }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 3, unit = 100 } } })
+G.clock = G.clock + ns.Sources.OLD + 1
+G.lastScan()
+local regularPlan = ns.char.plan
+regularPlan.at, regularPlan.counted = G.clock, true
+eq(#ns.ToBuy(), 1, "the expired delivery still has its approved vendor purchase")
+C.Replan()
+eq(ns.char.plan == regularPlan, false, "an expired vendor errand cannot hold a newer plan")
+eq(ns.KeptAside(1), 3, "replanning still leaves the vendor delivery reserved")
 
 boot()
 quest(10, 3)
@@ -91,6 +110,10 @@ ns.Exchanges.Clear()
 changed()
 eq(ns.Deliveries.Active(), false, "a missing record closes the delivery")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 is no longer known", "the reason for closing a missing delivery is saved")
+eq(C.GoesOn(), false, "a closed delivery does not hold the current plan")
+local closedPlan = ns.char.plan
+C.Replan()
+eq(ns.char.plan == closedPlan, false, "a closed delivery permits a fresh plan")
 
 quest(10, 4)
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
@@ -99,6 +122,50 @@ sameQuest.gives = { { key = "g", qty = 100 } }
 changed()
 eq(ns.KeptAside(1), 4, "a different reward answer does not close an unchanged delivery")
 eq(ns.Deliveries.List()[1].record, nil, "only the selected costs are saved, not the exchange record")
+
+local function accepted()
+  boot()
+  quest(10, 3)
+  G.questLog[10] = true
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 2 } }, buys = {} })
+  G.questLog[10] = nil
+end
+
+accepted()
+G.fire("QUEST_REMOVED", 10, false)
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+G.second()
+eq(ns.Deliveries.List()[1].done, 1, "removal before turn-in counts exactly one run")
+eq(ns.KeptAside(1), 3, "the remaining run stays reserved")
+
+accepted()
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+G.fire("QUEST_REMOVED", 10, false)
+G.second()
+eq(ns.Deliveries.List()[1].done, 1, "removal after turn-in counts exactly one run")
+eq(ns.KeptAside(1), 3, "removal after turn-in does not release the next run")
+
+accepted()
+G.fire("QUEST_REMOVED", 10, false)
+eq(ns.KeptAside(1), 6, "removal alone does not immediately release goods")
+G.second()
+eq(ns.KeptAside(1), 0, "an abandoned delivery releases its goods after waiting for the game")
+eq(ns.Deliveries.List()[1].closed, "Delivery q10 was abandoned", "the abandonment reason is saved")
+eq(C.GoesOn(), false, "abandonment no longer keeps the plan")
+
+accepted()
+G.fire("QUEST_REMOVED", 10, false)
+G.questDone[10] = true
+G.second()
+eq(ns.Deliveries.List()[1].done, 1, "the game completion flag can confirm a missing turn-in event")
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+eq(ns.Deliveries.List()[1].done, 1, "a late turn-in event does not recount a recovered run")
+eq(ns.KeptAside(1), 3, "the next run stays reserved after a late turn-in event")
+G.questLog[10] = true
+G.fire("QUEST_ACCEPTED", 10)
+G.questLog[10] = nil
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+eq(ns.Deliveries.List()[1].done, 2, "the next accepted run is counted normally")
 
 boot()
 quest(10, 3)
@@ -188,6 +255,17 @@ eq(G.turns, 0, "reloading does not retry a refused turn-in")
 eq(ns.KeptAside(1), 3, "a refusal does not release the reserved goods")
 G.bag[1] = 2
 eq(#ns.Shortages(), 0, "a refused delivery cannot buy replacements until the next scan")
+eq(C.GoesOn(), false, "a refused delivery no longer holds the plan")
+local refusedPlan = ns.char.plan
+C.Replan()
+eq(ns.char.plan == refusedPlan, false, "a fresh plan can be made while delivery retries wait")
+G.bag[5], G.sells, G.goods = 3, 25, {}
+ns.char.paid[5], G.scan["5"], G.market[5] = 100, 20, { { 20, 50 } }
+ns.db.vendor[5] = { price = 100, stock = 0, who = "Vendor" }
+G.fire("MERCHANT_SHOW")
+eq(C.NextStep().phase, "sell", "a refused delivery does not hide other work on the button")
+C.Run()
+eq(#G.vendored, 1, "unrelated work still proceeds while the delivery waits")
 
 boot()
 quest(10, 3)

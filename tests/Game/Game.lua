@@ -38,7 +38,6 @@ function G.login(window, setup)
   G.ns = ns
   G.knownPrices(ns.Sources)
   G.quietVisits(ns)
-  if ns.Exchanges and not ns.Exchanges.OnChange then ns.Exchanges.OnChange = none end
   if setup then setup(ns) end
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
