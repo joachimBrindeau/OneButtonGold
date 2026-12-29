@@ -15,8 +15,9 @@ end
 function D.Remaining(s)
   if s.closed or ns.char.deliveryEnd then return 0 end
   local r = ns.Exchanges.Get(s.id)
-  if r and r.by.quest and r.limits and r.limits.once and loaded() then
-    return s.done == 0 and not C_QuestLog.IsQuestFlaggedCompleted(r.by.quest) and 1 or 0
+  if r and r.by.quest and loaded() then
+    if r.limits and r.limits.once and s.done > 0 then return 0 end
+    return math.min(s.runs - s.done, ns.Exchanges.Left(r))
   end
   return s.runs - s.done
 end
@@ -61,8 +62,9 @@ function D.Set(chain, owner)
     end
     if s.resale then kept = s.resale end
     local quest = r and r.by.quest
+    local onQuest = quest and C_QuestLog.IsOnQuest(quest)
     out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, resale = s.resale,
-      accepted = quest and C_QuestLog.IsOnQuest(quest) or nil }
+      accepted = onQuest or nil, incompleteAtAccept = onQuest and not C_QuestLog.IsQuestFlaggedCompleted(quest) or nil }
   end
   local buys = {}
   for id, b in pairs(chain.buys) do
@@ -377,7 +379,7 @@ function D.Finish(s, copper)
   local current
   for _, step in ipairs(D.List()) do if step == s then current = true break end end
   if not current then return end
-  s.done, s.accepted = s.done + 1, nil
+  s.done, s.accepted, s.incompleteAtAccept = s.done + 1, nil, nil
   local r = ns.Exchanges.Get(s.id)
   if r and not r.by.vendor then
     ns.Log("delivered", { name = text(r), qty = 1, copper = copper and copper > 0 and copper or nil })
@@ -395,7 +397,11 @@ function D.Accepted(id)
   recovered[id] = nil
   if ns.char.deliveryEnd then return end
   for _, s in ipairs(D.List()) do
-    if not s.closed and s.done < s.runs and D.Quest(s) == id then s.accepted = true return end
+    if not s.closed and s.done < s.runs and D.Quest(s) == id then
+      if not s.accepted then s.incompleteAtAccept = not C_QuestLog.IsQuestFlaggedCompleted(id) or nil end
+      s.accepted = true
+      return
+    end
   end
 end
 
@@ -407,7 +413,7 @@ function D.Removed(id)
       local done = s.done
       C_Timer.After(ns.ANSWER, function()
         if D.List() ~= list or ns.char.deliveryEnd or s.closed or s.done ~= done then return end
-        if C_QuestLog.IsQuestFlaggedCompleted(id) then
+        if s.incompleteAtAccept and C_QuestLog.IsQuestFlaggedCompleted(id) then
           recovered[id] = true
           return D.Finish(s)
         end

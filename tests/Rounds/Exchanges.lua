@@ -95,7 +95,7 @@ local function round(cost, action, held, contest)
   if action == "poor" then ns.char.rounds = { n = 5, wage = 100000, at = G.clock } end
   C.MakePlan(action ~= "poor" or nil)
   for _ = 1, 4 do G.frameEnds() end
-  eq(calls, contest and held and held > 0 and 2 or 1, "only a contested held balance triggers a second plan")
+  eq(calls, contest and 2 or 1, "only a contested held balance triggers a second plan")
   if action == "count" then
     if contest and held > 0 then
       local lessonWins = contest == "lesson wins"

@@ -85,6 +85,28 @@ ns.Sources.AbsentSpecial("Npc2", {})
 eq(ns.Sources.SpecialOffer(50, "Npc2").stock, 0, "only that seller is sold out")
 w = from(ways(), "vendor") eq(w.cost, 5, "the visited seller's copper is exact") eq(w.costs[1].qty, 10, "the seller's own currency amount")
 
+do
+  UnitName = function() return "Npc1" end
+  G.goods = { { id = 2, price = 50, stock = -1 } }
+  ns.Merchant.ScanOffers()
+  eq(from(ways(), "vendor").cost, 5, "a filtered list does not erase the extended offer")
+  SetMerchantFilter(LE_LOOT_FILTER_ALL)
+  ns.Merchant.ScanOffers()
+  eq(from(ways(), "vendor"), nil, "absence from a complete list still means sold out")
+  G.goods[2] = { id = 50, price = 100, stock = -1 }
+  local _, changed = ns.Merchant.ScanOffers()
+  eq(changed, true, "the new gold listing triggers repricing")
+  w = from(ways(), "vendor")
+  eq(w and w.cost, 100, "the same seller's new gold offer replaces its special offer")
+  eq(w.costs, nil, "the new gold listing does not ask for a currency")
+  eq(ns.Sources.SpecialOffer(50, "Npc2").price, 17, "the other seller keeps its own terms")
+  G.goods[2] = { id = 50, price = 10, stock = -1, extended = true }
+  ns.Merchant.ScanOffers()
+  w = from(ways(), "vendor")
+  eq(w.cost, 10, "a later extended offer replaces the gold offer")
+  eq(w.costs[1].qty, 1, "the later extended currency cost is read live")
+end
+
 -- skill, for every way to get the item
 start() sold() G.requires = "Requires Tailoring (301)" eq(from(ways(), "vendor").needs[1], "Tailoring 301", "needs more skill")
 

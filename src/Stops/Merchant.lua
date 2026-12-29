@@ -154,7 +154,8 @@ end
 local function canPay(costs, paying)
   for _, c in ipairs(costs or {}) do
     local amount, id = balance(c.key)
-    if amount == nil or c.qty == nil or amount - (id and ns.KeptAside(id, paying) or 0) < c.qty then return false end
+    if id then amount = ns.PaymentStock(id, paying) end
+    if amount == nil or c.qty == nil or amount < c.qty then return false end
   end
   return true
 end

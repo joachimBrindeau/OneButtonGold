@@ -19,7 +19,7 @@ end
 
 local function fork(s)
   return { held = copy(s.held), reserved = copy(s.reserved), used = copy(s.used), buys = copy(s.buys),
-    makes = copy(s.makes), gold = s.gold, seconds = s.seconds, last = s.last }
+    makes = copy(s.makes), claimed = copy(s.claimed), gold = s.gold, seconds = s.seconds, last = s.last }
 end
 
 local function amounts(list, label, name)
@@ -47,7 +47,7 @@ function P.Earn(wants, env)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
   end)
-  local materialEnv = setmetatable({ price = price, noLimitedCrafts = true, vendor = function(id)
+  local materialEnv = setmetatable({ price = price, deliveryCraftsOnly = true, vendor = function(id)
     local v = vendor(id)
     if v then return v[1], v[2] end
   end }, { __index = env })
@@ -67,6 +67,11 @@ function P.Earn(wants, env)
   local function held(s, k) return (s.held[k] or 0) + have(k) end
   local function free(s, k) return held(s, k) - (s.reserved[k] or 0) end
   local function change(s, k, n) s.held[k] = (s.held[k] or 0) + n end
+  -- A later reward does not return what this chain needed from starting stock. Gold has its own budget.
+  local function take(s, k, n)
+    change(s, k, -n)
+    if k ~= "g" and -s.held[k] > (s.claimed[k] or 0) then s.claimed[k] = -s.held[k] end
+  end
   local function fit(s, k) return room(k) - (s.held[k] or 0) end
   local pending = {}
   local retries
@@ -115,7 +120,7 @@ function P.Earn(wants, env)
         if not supplied then return end
         cost = cost + (subtotal or missing * u.unit)
       end
-      change(s, input, -need)
+      take(s, input, need)
     end
     s.makes[id] = { qty = total, recipe = r.recipe, units = prior and prior.units or flat(offer), unit = offer.unit }
     s.seconds = s.seconds + P.CraftSeconds(runs * seconds, env)
@@ -160,7 +165,7 @@ function P.Earn(wants, env)
     end
     for input, n in pairs(takes) do
       local used = n * runs
-      change(next, input, -used)
+      take(next, input, used)
       next.reserved[input] = next.reserved[input] - used
     end
     for output, n in pairs(terms.gives) do
@@ -275,7 +280,7 @@ function P.Earn(wants, env)
     return bought, why or ("Not enough known rewards for " .. name(k)), smaller or next ~= s or offer
   end
 
-  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, gold = 0, seconds = 0 }
+  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, claimed = {}, gold = 0, seconds = 0 }
   for _, want in ipairs(wants) do
     if not have(want.key) then return nil, unknown(want.key) end
     state.reserved[want.key] = want.held or 0
@@ -303,5 +308,6 @@ function P.Earn(wants, env)
     spent = spent + net * entry.step.runs
     steps[#steps + 1] = entry.step
   end
-  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes }
+  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes,
+    claimed = state.claimed }
 end

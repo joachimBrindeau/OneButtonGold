@@ -40,10 +40,21 @@ function M.Prepare()
   if batch or casting then return end
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
-  for _, line in ipairs(ns.Lines()) do
-    if line.recipe and line.prof == prof and M.Craftable(line) > 0 and ns.Sources.Cooldown(line.recipe) > 0 then
-      ns.CutCraft(line)
-      ns.Changed(line.output, "On cooldown")
+  local D = ns.Deliveries
+  for _, line in ipairs(D.CraftParts()) do
+    if line.prof == prof and line.left > 0 and ns.Sources.Cooldown(line.recipe) > 0 then
+      D.Refuse(D.Next(), "On cooldown")
+      break
+    end
+  end
+  for _, line in ipairs(M.Lines()) do
+    if line.prof == prof and M.Craftable(line) > 0 then
+      if not D.IsCraft(line) and ns.Sources.Cooldown(line.recipe) > 0 then
+        ns.CutCraft(line)
+        ns.Changed(line.output, "On cooldown")
+      elseif not ns.Sources.Unmet(line.recipe, false) then
+        return
+      end
     end
   end
 end
@@ -156,7 +167,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if order and order.delivery then return made(ns.Deliveries.IsCraft(order.line) and order.line or nil, order) end
   if not order then
     for _, l in ipairs(ns.Deliveries.CraftParts()) do
-      if l.recipe == spell and l.runs > 0 then return made(l) end
+      if l.recipe == spell and l.left > 0 then return made(l) end
     end
   end
   for _, l in ipairs(ns.Lines()) do

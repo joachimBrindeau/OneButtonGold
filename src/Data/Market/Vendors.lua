@@ -31,6 +31,24 @@ function ns.Sources.SeenSpecial(item, who, price, costs, stock)
   return changed
 end
 
+-- This seller now asks only gold. Keep the special offers of other sellers.
+function ns.Sources.ForgetSpecial(item, who)
+  local db = ns.db.special
+  local seen = db[item]
+  if not (seen and who) then return end
+  local others = seen.others
+  if seen.who == who then
+    local seller, offer
+    if others then seller, offer = next(others) end
+    if offer then others[seller], offer.others = nil, others end
+    db[item] = offer
+    return true
+  elseif others and others[who] then
+    others[who] = nil
+    return true
+  end
+end
+
 function ns.Sources.AbsentSpecial(who, offered)
   local changed
   for item in pairs(ns.db.special) do

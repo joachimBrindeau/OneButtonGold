@@ -25,19 +25,22 @@ function X.Open(r, earnStanding)
   return true
 end
 
-local function left(r)
+function X.Left(r)
   local l = r.limits or {}
   if l.once or l.daily or l.weekly then return C_QuestLog.IsQuestFlaggedCompleted(r.by.quest) and 0 or 1 end
   return math.huge
 end
 
-local function room(key)
+function X.Room(key)
   local id = tonumber(key:match("^c(%d+)$"))
   if not id then return math.huge end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
-  if not info or not info.maxQuantity then return 0 end
+  if not info or not info.maxQuantity then return 0, "Unknown cap for " .. ns.Sources.BalanceName(key) end
   if info.maxQuantity == 0 then return math.huge end
-  return math.max(0, info.maxQuantity - (info.useTotalEarnedForMaxQty and info.totalEarned or info.quantity))
+  local used = info.quantity
+  if info.useTotalEarnedForMaxQty then used = info.totalEarned end
+  if used == nil then return 0, "Unknown cap for " .. ns.Sources.BalanceName(key) end
+  return math.max(0, info.maxQuantity - used)
 end
 
 function X.Seconds(r, place)
@@ -59,7 +62,7 @@ function X.Quote(wage, owned, profile)
     if held[key] ~= false then return held[key] end
   end
   local pricing
-  local env = { giving = X.Giving, open = X.Open, left = left, room = room,
+  local env = { giving = X.Giving, open = X.Open, left = X.Left, room = X.Room,
     exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause,
     name = function(key) return ns.Sources.BalanceName(key) end }
   return function(targets, available)
@@ -70,6 +73,7 @@ function X.Quote(wage, owned, profile)
       local S = ns.Sources
       env.vendor, env.price, env.seconds = S.VendorPrice, S.Price, S.CastTime
       env.recipes, env.skip = S.Recipes(), ns.db.never
+      env.missingTools = S.MissingTools
       pricing = true
     end
     available = available or have
