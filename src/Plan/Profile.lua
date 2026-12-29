@@ -22,8 +22,7 @@ function C.SetCollecting(id)
   ns.char.collect = id
   ns.Collector.Refresh()
 end
--- Plans with it, unless there is work in progress: then the next plan has it. What a round usually earns was counted in
--- the old profile, so that starts again.
+-- Plans with it at once. What a round usually earns was counted in the old profile, so that starts again.
 function C.SetProfile(key)
   if key == C.Profile().key then return end
   ns.char.mode = key
@@ -31,13 +30,13 @@ function C.SetProfile(key)
   ns.Worthwhile.Forget()
   if C.PaysForSkill() then ns.char.read = {} end -- each profession is opened again, for the colors its recipes have now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
-  C.Replan()
+  C.RefreshPlan()
 end
 -- A profession was read. After the last one, the plan with the new profile follows.
 local function read()
   if not ns.char.reading or ns.Sources.UnreadProfession() then return end
   ns.char.reading = nil
-  C.Replan()
+  C.RefreshPlan()
 end
 ns.Sources.WhenRead(read)
 

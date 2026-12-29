@@ -40,6 +40,7 @@ local function createCollecting(frame)
 end
 
 function ns.UI.Refresh()
+  if ns.UI.minimap then ns.UI.minimap:SetShown(not ns.db.hideMinimap) end
   if not ns.UI.frame or not ns.UI.frame:IsShown() then -- the arrow still leads from place to place
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
@@ -84,6 +85,8 @@ local function createMinimapButton()
   button:GetHighlightTexture():AddMaskTexture(round)
   ns.UI.Explain(button, NAME, "Click to open or close\nDrag to move this button")
   button:SetScript("OnClick", OneButtonGold_Toggle)
+  button:SetShown(not ns.db.hideMinimap)
+  ns.UI.minimap = button
   if button:GetNumPoints() == 0 then button:SetPoint("CENTER", -99, 36) end -- at the left, clear of Blizzard's own buttons
 end
 
@@ -97,6 +100,7 @@ function ns.UI.Create()
     if button == "RightButton" then ns.UI.SetKey() else ns.Core.AskSettings() end
   end, "Settings", function()
     return (ns.Core.PaysForSkill() and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work")
+      .. ", to refresh the plan, or to show or hide the minimap button"
       .. "\nRight-click to set a key for the next step"
   end, function()
     local plan = ns.char.plan or {}

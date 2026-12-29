@@ -37,8 +37,8 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Click the coin at the minimap, or type `/gold`, to open the window. Drag the coin to move it.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
-4. Choose a profile at the top left of the window. A new plan follows, unless you are still busy with the current one:
+3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work. It also has a button to refresh the plan, and a switch for the minimap button.
+4. Choose a profile at the top left of the window. A new plan follows at once:
    - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It loses no gold for a point until you allow it in the gear. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.

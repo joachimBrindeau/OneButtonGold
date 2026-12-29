@@ -332,6 +332,10 @@ do
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
+  gear.scripts.OnClick(gear, "LeftButton") local check = G.popup.insertedFrame.minimap eq(check.checked, true, "the minimap button is on")
+  check.checked = false G.invest() eq(OneButtonGoldMinimapButton.shown, false, "off") eq(OneButtonGoldDB.hideMinimap, true, "and kept")
+  gear.scripts.OnClick(gear, "LeftButton") eq(G.popup.insertedFrame.minimap.checked, false, "says so") G.popup.insertedFrame.minimap.checked = true
+  G.invest() eq(OneButtonGoldMinimapButton.shown, true, "on again")
   gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")
 end
 

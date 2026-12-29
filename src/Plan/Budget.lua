@@ -2,8 +2,6 @@
 local _, ns = ...
 local C = ns.Core
 
-local LIMIT = "Most gold at work, empty for no limit"
-
 -- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
 function C.Budget()
   local money, room = C.Spendable()
@@ -22,35 +20,47 @@ end
 -- The most gold at work, nil for no limit.
 function C.SetLimit(copper) ns.char.limit = copper end
 
--- What the popup shows between its text and its own input, for a profile that may lose gold for skill.
+-- What the popup shows between its title and its own input, which is for the limit.
 local options
-local function lossInput()
-  if not options then
-    options = CreateFrame("Frame", nil, UIParent)
-    options:SetSize(290, 48)
-    options.loss = CreateFrame("Frame", "OneButtonGoldLoss", options, "MoneyInputFrameTemplate") -- its boxes need a name
-    options.loss:SetPoint("TOP")
-    options.limit = options:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    options.limit:SetPoint("TOP", 0, -30)
-    options.limit:SetText(LIMIT)
+local function createOptions()
+  options = CreateFrame("Frame", nil, UIParent)
+  local function label(text, ...)
+    local s = options:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    s:SetPoint(...)
+    s:SetText(text)
+    return s
   end
-  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or 0)
-  return options
+  options.minimap = CreateFrame("CheckButton", nil, options, "CheckboxWithLabelTemplate")
+  options.minimap:SetPoint("TOP", -75, 0)
+  options.minimap:SetHitRectInsets(0, -150, 0, 0) -- its text can be clicked too
+  options.minimap.Text:SetText("Show the minimap button")
+  options.ask = label("Most to lose for a skill point", "TOP", 0, -36)
+  options.loss = CreateFrame("Frame", "OneButtonGoldLoss", options, "MoneyInputFrameTemplate") -- its boxes need a name
+  options.loss:SetPoint("TOP", 0, -54)
+  label("Most gold at work, empty for no limit", "BOTTOM", 0, 4)
 end
 
--- Asks for the settings that the profile uses, in the game's own money popup. The plan follows them.
-local function accept(dialog)
+-- Asks for the settings, in the game's own money popup. What a skill point may cost only for a profile that pays for skill.
+local function save(dialog)
   local copper = MoneyInputFrame_GetCopper(dialog.MoneyInputFrame)
   C.SetLimit(copper > 0 and copper or nil)
-  if dialog.insertedFrame then ns.char.loss = MoneyInputFrame_GetCopper(options.loss) end
+  if options.loss:IsShown() then ns.char.loss = MoneyInputFrame_GetCopper(options.loss) end
+  ns.db.hideMinimap = not options.minimap:GetChecked() or nil
+end
+local function accept(dialog)
+  save(dialog)
   C.Replan()
 end
 StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
-  text = "%s", button1 = SAVE, button2 = CANCEL,
+  text = "One Button Gold", button1 = SAVE, button2 = CANCEL, button3 = "Refresh plan",
   hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
   OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, ns.char.limit or 0) end,
   OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
   OnAccept = accept,
+  OnAlt = function(dialog) -- the third button. The new plan follows what was just filled in
+    save(dialog)
+    C.RefreshPlan()
+  end,
   EditBoxOnEnterPressed = function(box)
     local dialog = box:GetParent():GetParent()
     accept(dialog)
@@ -58,6 +68,12 @@ StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
   end,
 }
 function C.AskSettings()
+  if not options then createOptions() end
   local loses = C.PaysForSkill()
-  StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", loses and "Most to lose for a skill point" or LIMIT, nil, nil, loses and lossInput() or nil)
+  options:SetSize(290, loses and 100 or 54)
+  options.ask:SetShown(loses)
+  options.loss:SetShown(loses)
+  MoneyInputFrame_SetCopper(options.loss, ns.char.loss or 0)
+  options.minimap:SetChecked(not ns.db.hideMinimap)
+  StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", nil, nil, nil, options)
 end

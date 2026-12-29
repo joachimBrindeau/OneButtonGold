@@ -202,12 +202,19 @@ local function reprice()
     end
   end
 end
--- A recipe was learned, or the profile or a setting changed: plan with it, unless there is work in progress. Then the next plan has it.
+-- A recipe was learned, or a setting changed: plan with it, unless there is work in progress. Then the next plan has it.
 -- With old prices, the next visit to the Auction House makes it.
 function C.Replan()
   -- A route needs no prices.
   if C.Planning() or not busy() and (C.Collects() or not C.Outdated()) then return C.NewPlan() end
   if C.Collects() then ns.Collector.Refresh() end
+  ns.Refresh()
+end
+-- The player asks for a new plan: also in place of one that was begun. Goods and paid materials come along.
+-- Old prices would only empty it, so then it stays until the next visit to the Auction House.
+function C.RefreshPlan()
+  if C.Collects() or not C.Outdated() then return C.NewPlan() end
+  ns.Say("Prices are too old for a new plan. It follows at your next visit to the Auction House.")
   ns.Refresh()
 end
 -- For the open window: there is no plan yet, or every product is done. The next one follows by itself. True when it does.

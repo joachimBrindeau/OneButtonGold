@@ -28,14 +28,21 @@ bought() eq(OneButtonGoldCharDB.rounds.n, 1, "many purchases, one round") eq(One
 G.ns.Core.Began({ wage = OneButtonGoldCharDB.plan.wage * 3 })
 eq(OneButtonGoldCharDB.rounds.n, 2, "another round") eq(math.abs(OneButtonGoldCharDB.rounds.wage / OneButtonGoldCharDB.plan.wage - 2) < 0.001, true, "the average of both")
 
-do -- choosing a profile plans with it, but never replaces work in progress
+do -- choosing a profile plans with it, also in place of work in progress
   local core = flip() local char = OneButtonGoldCharDB local plan = char.plan
   eq(core.Profile().key, "earner", "the default") core.SetProfile("earner") eq(char.plan, plan, "the same one changes nothing")
   char.rounds = { n = 9, wage = 1e9, at = G.clock } core.SetProfile("crafter")
   eq(char.mode, "crafter", "saved") eq(char.plan ~= plan, true, "planned with it") eq(char.rounds, nil, "the usual gold per hour starts again")
   char.mode = "balanced" eq(core.Profile().key, "earner", "a key from before is the default")
   core = bought() char = OneButtonGoldCharDB plan = char.plan core.SetProfile("crafter")
-  eq(char.mode, "crafter", "saved for the next plan") eq(char.plan, plan, "paid materials keep their plan")
+  eq(char.plan ~= plan, true, "also with paid materials")
+  core = bought() char = OneButtonGoldCharDB plan = char.plan local had = G.ns.Incoming(2)
+  core.AskSettings() G.invest() eq(char.plan, plan, "saving settings keeps a plan with paid materials")
+  core.AskSettings() G.popup.MoneyInputFrame.copper = 300000 G.refreshPlan()
+  eq(char.plan ~= plan, true, "the button replaces it") eq(char.limit, 300000, "with what was filled in") eq(G.popup, nil, "and closes")
+  eq(G.ns.Incoming(2), had, "what was paid for still counts")
+  core = flip() char = OneButtonGoldCharDB plan = char.plan G.clock = G.clock + 3 * 24 * 3600
+  core.RefreshPlan() eq(char.plan, plan, "old prices cannot make a plan, so it stays")
 end
 do -- what the profile sets outside the planner
   local core, char = flip(), OneButtonGoldCharDB local base = G.ns.Planner.BASE
@@ -43,7 +50,7 @@ do -- what the profile sets outside the planner
   eq(core.Budget(), G.gold * gold, "half of the gold") base.gold = 0.25 eq(core.Budget(), G.gold * 0.25, "gold") base.gold = gold
   char.rounds = { n = 9, wage = char.plan.wage * 3, at = G.clock } eq(core.Poor(char.plan), true, "too poor")
   base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
-  core.AskSettings() eq(G.popup.insertedFrame, nil, "no question about skill") has(G.popup.text, "gold at work") G.invest(300000, true)
+  core.AskSettings() eq(OneButtonGoldLoss.shown, false, "no question about skill") G.invest(300000, true)
   eq(G.popup, nil, "Enter closes it") eq(char.limit, 300000, "saved") eq(char.loss, nil, "nothing else")
   core.AskSettings() eq(G.popup.MoneyInputFrame.copper, 300000, "shows the limit") G.popup:Hide() eq(char.limit, 300000, "cancel changes nothing")
   core.AskSettings() G.invest(0) eq(char.limit, nil, "empty is no limit")

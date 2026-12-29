@@ -53,6 +53,8 @@ function M:GetScript(name) return self.scripts[name] end
 function M:SetHitRectInsets(left) self.inset = left end
 function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
+function M:SetChecked(c) self.checked = c end
+function M:GetChecked() return self.checked end
 function M:SetAlpha(a) self.alpha = a end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture, M.CreateMaskTexture, M.GetNormalTexture = M.CreateFontString, M.CreateFontString, M.CreateFontString
@@ -84,10 +86,11 @@ function G.invest(copper, enter, loss)
   local d = assert(G.popup, "no popup")
   if copper then d.MoneyInputFrame.copper = copper end
   if loss then OneButtonGoldLoss.copper = loss end
-  if loss then assert(d.insertedFrame, "does not ask for a loss") end
+  if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
   if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
   elseif not d.info.OnAccept(d) then d:Hide() end
 end
+function G.refreshPlan() local d = assert(G.popup, "no popup") d.info.OnAlt(d) d:Hide() end -- the third button of the popup
 
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
@@ -103,7 +106,7 @@ return function()
   CreateFrame = function(_, name, parent, template)
     local f = G.frame()
     if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
-    f.Inset, f.TopTileStreaks = G.frame(), G.frame()
+    f.Inset, f.TopTileStreaks, f.Text = G.frame(), G.frame(), G.frame()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name], named[name] = f, true end
