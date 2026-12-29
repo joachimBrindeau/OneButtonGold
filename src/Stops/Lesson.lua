@@ -108,12 +108,13 @@ function L.Here()
       if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
-    elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
+    elseif ns.at.merchant and l.from == "vendor" then
+      local listed
+      step, listed = ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
-      if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
-        local special = l.ask and ns.db.special[l.item]
-        if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
-        elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
+      if not (step or listed or ns.db.vendor[l.item]) and l.stop and l.title == UnitName("npc") and GetMerchantNumItems() > 0
+        and ns.Room(l.item) >= 1 then
+        ns.Worthwhile.Skip(l, "Not for sale there")
       end
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return skippable(step, l) end

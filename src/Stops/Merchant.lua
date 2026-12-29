@@ -123,13 +123,15 @@ function M.DropBlocked()
 end
 
 -- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
--- What costs more than gold always takes a click.
+-- What costs more than gold always takes a click. Also tells if there is such an offer, even while its cost loads.
 function M.Lesson(item, limit)
   if arriving() then return M.Step() end
-  local step
+  local step, listed
   for _, special in ipairs({ false, true }) do
     M.EachOffer(function(slot, id, unit, stock, red)
-      if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+      if id ~= item then return end
+      if special then listed = true end
+      if unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
       local costs = special and M.OfferCosts(slot)
       if special and not costs then return end
       for _, c in ipairs(costs or {}) do if ns.Sources.Have(c.key) < c.qty then return end end
@@ -141,7 +143,7 @@ function M.Lesson(item, limit)
       step.buys = not special and id or nil
     end, special)
   end
-  return step
+  return step, listed
 end
 
 -- unasked: without a click.

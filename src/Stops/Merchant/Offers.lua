@@ -33,13 +33,22 @@ end
 
 -- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
 local function scanSpecial(who)
-  local offered = {}
+  local offered, changed = {}, false
   M.EachOffer(function(slot, id, unit, stock)
     local costs = M.OfferCosts(slot)
     offered[id] = true
-    if costs then ns.db.special[id] = { price = unit, costs = costs, stock = stock, who = who } end
+    if not costs then return end
+    local old = ns.db.special[id]
+    if not old or old.price ~= unit or old.stock ~= stock or old.who ~= who or #old.costs ~= #costs then
+      changed = true
+    else
+      for i, c in ipairs(costs) do
+        if c.key ~= old.costs[i].key or c.qty ~= old.costs[i].qty then changed = true break end
+      end
+    end
+    ns.db.special[id] = { price = unit, costs = costs, stock = stock, who = who }
   end, true)
-  return offered
+  return offered, changed
 end
 
 function M.ScanOffers()
@@ -52,14 +61,15 @@ function M.ScanOffers()
     if stock ~= 0 then available[id] = unit end
   end)
   -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
-  local all, special = loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL, scanSpecial(who)
+  local all = loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL
+  local special, specialChanged = scanSpecial(who)
   for seen, listed in pairs(all and { [ns.db.vendor] = offered, [ns.db.special] = special } or {}) do
     for id, v in pairs(seen) do if v.who == who and not listed[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
   end
   for id, unit in pairs(ns.Sources.offers) do if available[id] ~= unit then changed = true break end end
   for id, unit in pairs(available) do if ns.Sources.offers[id] ~= unit then changed = true break end end
   ns.Sources.offers = available
-  return loaded, changed
+  return loaded, changed or specialChanged
 end
 
 function M.ClearOffers()

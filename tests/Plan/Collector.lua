@@ -103,6 +103,14 @@ held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about,
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } }) text() settle()
 eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, true, "waits for its currency, not for a scan") eq(section("Not yet")[1].learn.costs[1].qty, 10, "with its real cost")
 
+held = 10 tokens() eq(#section("Npc1"), 1, "enough at the price AllTheThings knew")
+counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 20, "Token" } }, unloaded = true } })
+text() settle() eq(#section("Npc1"), 1, "the listed recipe is not rejected while the cost loads")
+G.goods[1].unloaded = nil G.fire("MERCHANT_UPDATE") settle()
+eq(section("Not yet")[1].short, true, "the merchant's dearer price is a currency shortage, not an unavailable recipe")
+eq(section("Not yet")[1].learn.costs[1].qty, 20, "the new amount is shown")
+held = 20 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(text(), "Buy Item50, 20 Token", "the route opens again at the actual price")
+
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
 start(function()
