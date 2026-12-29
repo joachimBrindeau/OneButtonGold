@@ -16,6 +16,15 @@ G.fire("BANKFRAME_CLOSED") shown.run() eq(G.bank[1], 30, "nothing is used once t
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2], G.bank[1], G.bank[2] = 0, 30, 40 -- by itself, all that is needed
 G.fire("BANKFRAME_OPENED") eq(G.bag[1], 30, "without a click") eq(G.bag[2], 40, "and the next") G.fire("BANKFRAME_CLOSED")
 G.bag[1], G.bag[2], G.bank[1], G.bank[2] = 0, 0, 30, nil G.stack, G.slots = 30, 1 G.fire("BANKFRAME_OPENED") eq(G.bank[1], 30, "not without room") G.fire("BANKFRAME_CLOSED")
+do -- The native right-click takes the whole stack, not the lesser number the plan needs.
+  C = materials() G.fire("AUCTION_HOUSE_CLOSED")
+  G.stack, G.slots, G.bank[1], G.bag[1] = 30, 1, 30, 29
+  G.fire("BANKFRAME_OPENED")
+  eq(G.bank[1], 30, "a stack that eats the last slot is not withdrawn to fill a partial stack")
+  G.slots = 2 C.Run()
+  eq(G.bag[1], 59, "once the whole stack fits, it can be withdrawn")
+  G.fire("BANKFRAME_CLOSED")
+end
 materials() G.fire("AUCTION_HOUSE_CLOSED")
 G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
 G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank

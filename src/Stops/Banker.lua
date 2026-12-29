@@ -6,27 +6,35 @@ ns.Banker = B
 local going -- while it goes on by itself: { id, left }, how many the bank has once the last ones have left it
 
 -- Whole stacks, as a right-click in Blizzard's bank does. Those already on their way are locked, and count.
-local function take(id, qty)
-  if not ns.at.bank then return end -- elsewhere the same call would use the item
-  local stacks, asked = {}, 0
+local function fitting(id, qty)
+  local stacks, asked, total, room = {}, 0, 0, ns.Room(id)
   for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local info = qty > 0 and C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == id then
-        qty = qty - info.stackCount
+      local info = total < qty and C_Container.GetContainerItemInfo(bag, slot)
+      if info and info.itemID == id and info.stackCount <= room - total then
+        total = total + info.stackCount
         if not info.isLocked then stacks[#stacks + 1], asked = { bag, slot }, asked + info.stackCount end
       end
     end
   end
+  return total, stacks, asked
+end
+
+local function take(id, qty)
+  if not ns.at.bank then return end -- elsewhere the same call would use the item
+  local _, stacks, asked = fitting(id, qty)
   if asked > 0 then going = { id = id, left = ns.Bank(id) - asked } end
-  for _, s in ipairs(stacks) do C_Container.UseContainerItem(s[1], s[2]) end
+  for _, s in ipairs(stacks) do
+    if not ns.at.bank then return end
+    C_Container.UseContainerItem(s[1], s[2])
+  end
 end
 
 -- Nil when none of it fits.
 function B.Take(phase, id, qty)
-  local n = math.min(qty, ns.Room(id))
+  local n = fitting(id, qty)
   if n <= 0 then return end
-  local step = ns.Step(phase, ("Take %s from your bank"):format(ns.Goods(n, id)), function() take(id, n) end)
+  local step = ns.Step(phase, ("Take %s from your bank"):format(ns.Goods(n, id)), function() take(id, qty) end)
   step.takes = true
   return step
 end
