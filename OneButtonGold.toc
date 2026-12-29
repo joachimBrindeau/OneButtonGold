@@ -38,12 +38,15 @@ src/Data/Market/Opportunities.lua
 src/Data/Recipes/Lessons.lua
 src/Data/Recipes/Ways.lua
 src/Data/Exchanges/Store.lua
+src/Data/Exchanges/Known.lua
 src/Data/Travel/Time.lua
 src/Plan/TimeLeft.lua
 src/Base/Slices.lua
+src/Data/Exchanges/Rewards.lua
 src/Addons/Questie.lua
 src/Addons/ForeverDB.lua
 src/Addons/AllTheThings.lua
+src/Data/Exchanges/Facts.lua
 src/Addons/TradeSkillMaster.lua
 src/Addons/TomTom.lua
 src/Addons/RoutePlanner.lua

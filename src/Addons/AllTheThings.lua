@@ -114,23 +114,20 @@ local function standingOf(group)
 end
 
 local function questExchange(q, id)
-  local costs, delivery = {}, nil
-  costsOf(q, costs)
-  for _, child in ipairs(q.g or {}) do
-    if child.objectiveID then
-      costsOf(child, costs)
-      for _, p in ipairs(child.providers or {}) do if p[1] == "i" then delivery = true end end
-    end
-  end
   local starters = rawget(q, "qss")
-  local starter = rawget(q, "qs") or starters and #starters == 1 and starters[1] or nil
+  if starters and #starters > 1 then return end -- an exchange can name only one starter
+  local starter = rawget(q, "qs") or starters and starters[1]
+  local costs = {}
+  for _, child in ipairs(q.g or {}) do
+    if child.objectiveID then costsOf(child, costs) end
+  end
   if starter then
     local key, present = "i" .. starter, false
     for _, cost in ipairs(costs) do if cost.key == key then present = true break end end
     if not present then costs[#costs + 1] = { key = key, qty = 1 } end
   end
-  if costs[1] or delivery then
-    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = costs[1] and { costs } or nil, limits = standingOf(q) }
+  if costs[1] then
+    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { costs }, limits = standingOf(q) }
   end
 end
 

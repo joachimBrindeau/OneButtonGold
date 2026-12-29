@@ -1,0 +1,42 @@
+-- Reads quest rewards before acceptance, without changing the quest log selection.
+local _, ns = ...
+local pending
+
+ns.On("QUEST_DATA_LOAD_RESULT", function(id, ok)
+  if pending and pending[id] and not ok then pending[id] = false end
+end)
+
+local function rewards(id)
+  local gives, money = {}, GetQuestLogRewardMoney(id)
+  if money and money > 0 then gives[1] = { key = "g", qty = money } end
+  for _, currency in ipairs(C_QuestLog.GetQuestRewardCurrencies(id)) do
+    gives[#gives + 1] = { key = "c" .. currency.currencyID, qty = currency.totalRewardAmount }
+  end
+  return gives
+end
+
+function ns.ReadQuestRewards(ids, answer, done)
+  local index = 1
+  pending = {}
+  local function read()
+    for i = index, math.min(index + 7, #ids) do
+      local id = ids[i]
+      pending[id] = time()
+      if not HaveQuestRewardData(id) then
+        C_QuestLog.RequestLoadQuestByID(id)
+        pcall(C_TaskQuest.RequestPreloadRewardData, id) -- some quests are not tasks
+      end
+      index = i + 1
+    end
+    for id, at in pairs(pending) do
+      if HaveQuestRewardData(id) then
+        pending[id] = nil
+        answer(id, rewards(id))
+      elseif not at or not ns.Awaiting(at) then pending[id] = nil end
+    end
+    if index <= #ids then C_Timer.After(0, read)
+    elseif next(pending) then C_Timer.After(0.25, read)
+    else pending = nil done() end
+  end
+  read()
+end

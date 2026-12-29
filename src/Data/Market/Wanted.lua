@@ -27,6 +27,18 @@ function ns.Sources.Wanted(lines)
     for _, input in ipairs(r.inputs or {}) do want(input[1]) end
     for _, item in ipairs(r.items or {}) do want(item) end
   end)
+  local function wantBalance(balance)
+    local key = balance.key
+    if key:sub(1, 1) == "i" then want(tonumber(key:sub(2))) end
+  end
+  ns.Exchanges.Each(function(r)
+    for _, alt in ipairs(r.takes or {}) do
+      for _, balance in ipairs(alt) do wantBalance(balance) end
+    end
+    if not r.bound then
+      for _, balance in ipairs(r.gives or {}) do wantBalance(balance) end
+    end
+  end)
   for id in pairs(ns.db.vendor) do want(id) end
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end

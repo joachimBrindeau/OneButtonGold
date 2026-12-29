@@ -1,0 +1,60 @@
+-- Builds the exchange store from the sources that own each fact.
+local _, ns = ...
+local X = ns.Exchanges
+local started, ready, listener
+
+function X.Missing()
+  if not ns.HasAllTheThings() then return "AllTheThings" end
+  if not ns.HasQuestie() then return "QuestieDB" end
+end
+
+function X.Ready() return ready == true end
+function X.OnChange(fn) listener = fn end
+local function changed()
+  if listener then listener() end
+  ns.Refresh()
+end
+
+local function join(r)
+  local q = ns.QuestieExchange(r.by.quest)
+  if not q then return end
+  for field, value in pairs(q.limits) do r.limits[field] = value end
+  r.place, r.gives = q.place, q.gives
+end
+
+local function built()
+  local ids = {}
+  X.Each(function(r) if r.by.quest then ids[#ids + 1] = r.by.quest end end)
+  table.sort(ids)
+  changed()
+  ns.ReadQuestRewards(ids, function(id, rewards)
+    local r = X.OfQuest(id)
+    if not r or not rewards[1] then return end
+    local gives = {}
+    for _, old in ipairs(r.gives or {}) do gives[#gives + 1] = old end
+    for _, reward in ipairs(rewards) do gives[#gives + 1] = reward end
+    -- Add removes the old record's reward index before adding the new one.
+    X.Add({ id = r.id, by = r.by, takes = r.takes, gives = gives, place = r.place, limits = r.limits })
+    changed()
+  end, function() ready = true changed() end)
+end
+
+local function start()
+  if started or not ns.db or not ns.ATTExchangesReady() or not ns.QuestieExchangesReady() then return end
+  started = true
+  ns.Sliced(function()
+    local known = {}
+    for _, r in ipairs(ns.KnownExchanges) do known[r.id] = r end
+    ns.EachATTExchange(function(r)
+      if r.by.quest then join(r) end
+      if known[r.id] then r.takes = known[r.id].takes known[r.id] = nil end
+      X.Add(r)
+    end)
+    for _, r in pairs(known) do X.Add(r) end
+  end, function(ok, why)
+    if ok then built() else X.Clear() error(why) end
+  end)
+end
+
+ns.ATTExchangesCached = start
+ns.On("PLAYER_LOGIN", start)

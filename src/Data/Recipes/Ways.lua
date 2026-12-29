@@ -2,10 +2,15 @@
 local _, ns = ...
 local S = ns.Sources
 
--- How many we have of a special cost: "c" and a currency, or "i" and an item.
+-- What we hold: "c" and a currency, "i" and an item, "f" and a faction, or "g" for copper.
 function S.Have(key)
+  if key == "g" then return GetMoney() end
   local id = tonumber(key:sub(2))
   if key:sub(1, 1) == "i" then return ns.Owned(id) end
+  if key:sub(1, 1) == "f" then
+    local data = C_Reputation.GetFactionDataByID(id)
+    return data and data.currentStanding
+  end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   return info and info.quantity or 0
 end

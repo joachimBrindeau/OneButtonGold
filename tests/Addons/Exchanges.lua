@@ -5,6 +5,7 @@ G.new()
 local cached
 local quest = { questID = 600, key = "questID", g = { { objectiveID = 2, cost = { { "i", 50, 4 } } } } }
 local starter = { questID = 601, key = "questID", qs = 78, minReputation = { 7, 300 }, maxReputation = { 7, 2000 } }
+local starters = { questID = 602, key = "questID", qss = { 74, 75 }, g = quest.g }
 local filled = { key = "itemID", itemID = 78, b = 1 }
 local used = { key = "itemID", itemID = 80, spellID = 900, g = { filled } }
 local random = { key = "itemID", itemID = 81, spellID = 901, g = { filled, { key = "itemID", itemID = 79, b = 1 } } }
@@ -15,7 +16,7 @@ local offers = { offer(12, 4), offer(10, 4), offer(11, 6), { itemID = 88, provid
 ATTC = {
   AddEventHandlerOnce = function(event, fn) eq(event, "OnDataCached", "wait for the database") cached = fn end,
   GetRawFieldContainer = function(field)
-    if field == "questID" then return { [600] = { quest }, [601] = { starter } } end
+    if field == "questID" then return { [600] = { quest }, [601] = { starter }, [602] = { starters } } end
     if field == "itemID" then return { [80] = { used }, [81] = { random } } end
     if field == "currencyIDAsCost" then return { [20] = offers } end
   end,
@@ -37,6 +38,7 @@ eq(records.q601.takes[1][1].qty, 1, "one copy")
 eq(records.q601.limits.min[1], 7, "which standing")
 eq(records.q601.limits.min[2], 300, "its minimum")
 eq(records.q601.limits.max[2], 2000, "and ceiling")
+eq(records.q602, nil, "the exchange needs one unambiguous starter")
 eq(records.u80.gives[1].key, "i78", "the item the use provides")
 eq(records.u80.gives[1].qty, 1, "one item")
 eq(records.u80.takes, nil, "the database does not know what using it takes")
