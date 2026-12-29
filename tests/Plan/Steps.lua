@@ -21,6 +21,8 @@ do -- The native right-click takes the whole stack, not the lesser number the pl
   G.stack, G.slots, G.bank[1], G.bag[1] = 30, 1, 30, 29
   G.fire("BANKFRAME_OPENED")
   eq(G.bank[1], 30, "a stack that eats the last slot is not withdrawn to fill a partial stack")
+  has(text(), "Craft 14 Item3", "it goes on with what the bags have")
+  G.fire("BANKFRAME_CLOSED") has(text(), "Craft 14 Item3", "and does not lead back to the bank") G.fire("BANKFRAME_OPENED")
   G.slots = 2 C.Run()
   eq(G.bag[1], 59, "once the whole stack fits, it can be withdrawn")
   G.fire("BANKFRAME_CLOSED")

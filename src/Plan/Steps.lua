@@ -37,16 +37,16 @@ local function directions(auctionCapped)
   local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
-  local function fits(id, qty) -- how many of them, or nil
+  local function fits(id, qty, least) -- how many of them, or nil. least: fewer cannot be taken
     local fit = math.min(qty, ns.Room(id))
-    if fit > 0 then return fit end
+    if fit > 0 and ns.Room(id) >= (least or 1) then return fit end
     noRoom(id, qty)
   end
   -- The first of these that fits. What does not all fit waits until the goods in the bags are posted. So do returned
   -- goods, which nothing else needs: one trip for all of them. Not at the Auction House, where all that can be is posted.
-  local function fetch(list, go)
+  local function fetch(list, go, least)
     for _, g in ipairs(list) do
-      local n = fits(g.id, g.qty)
+      local n = fits(g.id, g.qty, least and least(g.id))
       if n then return (g.back and not ns.at.ah or not ns.FitAll(list)) and post(true) or go(g, n) end
     end
   end
@@ -54,7 +54,7 @@ local function directions(auctionCapped)
     return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"))
   end) or fetch(ns.ToWithdraw(), function(g, n)
     return C.Go(g.source, ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
-  end)
+  end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" then
