@@ -123,4 +123,10 @@ do
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post")
   G.slots = 2 has(text(), "Auction House to post") l.held = 4 has(text(), "Auction House to buy") l.held = nil
   G.slots = 1000 has(text(), "Auction House to buy")
+  C.SkipStep(C.NextStep()) -- pass the trip while there is room, then fill the bags
+  eq(C.Passed("ah"), true, "the trip was passed")
+  G.slots = 0
+  eq(text(), "Nothing to do now", "no room needed for a purchase on a trip we passed")
+  G.gold = 0
+  eq(text(), "Nothing to do now", "no gold needed for a purchase on a trip we passed")
 end
