@@ -1,4 +1,4 @@
--- Buys from the merchant in front of us what the plan needs.
+-- Opens the merchant stop and buys what the plan or a lesson needs.
 local _, ns = ...
 local M = {}
 ns.Merchant = M
@@ -33,66 +33,6 @@ local function onTheWay()
 end
 local going -- the plan we are buying for: the next stacks follow by themselves
 local automatic -- the next purchase that needs no click
-
--- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
--- special: only what costs more than gold, instead of only what does not.
-local function eachItem(fn, special)
-  local loaded = GetMerchantNumItems() > 0
-  for i = 1, GetMerchantNumItems() do
-    local id, info = GetMerchantItemID(i), C_MerchantFrame.GetItemInfo(i)
-    if not id or not info then
-      loaded = false
-    elseif special and info.hasExtendedCost or not (special or info.hasExtendedCost) and info.price > 0 then
-      fn(i, id, info.price / info.stackCount, (info.numAvailable or -1) >= 0 and info.numAvailable or nil, info.isPurchasable == false)
-    end
-  end
-  return loaded
-end
-
--- What a stack costs besides gold: { key, qty } each, "c" and a currency or "i" and an item. Nil while the game still loads it.
-local function costsOf(slot)
-  local out = {}
-  for i = 1, MAX_ITEM_COST do
-    local _, qty, link, currency = GetMerchantItemCostItem(slot, i)
-    if (qty or 0) > 0 then
-      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or tonumber(link:match("item:(%d+)"))) or 0
-      if id == 0 then return end
-      out[#out + 1] = { key = (currency and "c" or "i") .. id, qty = qty }
-    end
-  end
-  return out[1] and out
-end
-
--- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
-local function scanSpecial(who)
-  local offered = {}
-  eachItem(function(slot, id, unit, stock)
-    local costs = costsOf(slot)
-    offered[id] = true
-    if costs then ns.db.special[id] = { price = unit, costs = costs, stock = stock, who = who } end
-  end, true)
-  return offered
-end
-
-local function scan()
-  local who, offered, available = UnitName("npc"), {}, {}
-  local changed = false
-  local loaded = eachItem(function(_, id, unit, stock)
-    local seen = ns.db.vendor[id]
-    if stock == 0 and seen and seen.stock ~= 0 then changed = true end
-    offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who }
-    if stock ~= 0 then available[id] = unit end
-  end)
-  -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
-  local all, special = loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL, scanSpecial(who)
-  for seen, listed in pairs(all and { [ns.db.vendor] = offered, [ns.db.special] = special } or {}) do
-    for id, v in pairs(seen) do if v.who == who and not listed[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
-  end
-  for id, unit in pairs(ns.Sources.offers) do if available[id] ~= unit then changed = true break end end
-  for id, unit in pairs(available) do if ns.Sources.offers[id] ~= unit then changed = true break end end
-  ns.Sources.offers = available
-  return loaded, changed
-end
 
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
 local function await(id, want, unit, resale, red)
@@ -154,7 +94,7 @@ local function arriving() return fresh(buying) end
 -- qty: nil for one pack. Several clicks can come before the first goods do.
 hooksecurefunc("BuyMerchantItem", function(slot, qty)
   if ours > 0 or not ns.char or not ns.at.merchant then return end
-  eachItem(function(i, id, unit, _, red)
+  M.EachOffer(function(i, id, unit, _, red)
     if i ~= slot then return end
     local coming = fresh(awaited[id]) and awaited[id] or nil
     local resale, needed = resaleOf(id), 0
@@ -188,38 +128,15 @@ function M.DropBlocked()
   end
 end
 
--- Left over goods that the Auction House pays less for than a vendor: one stack for each click, at any vendor we visit.
--- Never by itself on arrival, and never a stack the plan needs a part of.
-local function sellStep()
-  for _, i in ipairs(ns.LeftOver()) do
-    local _, loc = ns.Postable(i.id)
-    if i.act == "vendor" and loc then
-      local bag, slot = loc:GetBagAndSlot()
-      local n, unit = C_Container.GetContainerItemInfo(bag, slot).stackCount, select(11, C_Item.GetItemInfo(i.id))
-      if n <= math.min(i.qty, ns.Loose(i.id)) then
-        return ns.Step("left", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
-          if not ns.at.merchant then return end -- elsewhere the same call would use the item
-          ns.Watch(i.id, function(change)
-            if change >= 0 then return end
-            ns.Watch(i.id)
-            ns.Ledger.Vendored(i.id, math.min(n, -change), unit)
-          end)
-          C_Container.UseContainerItem(bag, slot)
-        end, ("Left over. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])))
-      end
-    end
-  end
-end
-
 -- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
 -- What costs more than gold always takes a click.
 function M.Lesson(item, limit)
   if arriving() then return M.Step() end
   local step
   for _, special in ipairs({ false, true }) do
-    eachItem(function(slot, id, unit, stock, red)
+    M.EachOffer(function(slot, id, unit, stock, red)
       if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
-      local costs = special and costsOf(slot)
+      local costs = special and M.OfferCosts(slot)
       if special and not costs then return end
       for _, c in ipairs(costs or {}) do if ns.Sources.Have(c.key) < c.qty then return end end
       if step then return end
@@ -243,7 +160,7 @@ function M.Step(unasked)
   for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
   local money, room = ns.Core.Spendable()
   local best, first -- the bags may not hold everything
-  eachItem(function(slot, id, unit, stock, red)
+  M.EachOffer(function(slot, id, unit, stock, red)
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
@@ -267,7 +184,7 @@ function M.Step(unasked)
       best.buys = id
     end
   end)
-  return best or (not unasked and sellStep() or nil)
+  return best or (not unasked and M.SellStep() or nil)
 end
 
 function automatic()
@@ -293,7 +210,7 @@ end
 
 ns.On("MERCHANT_SHOW", function()
   SetMerchantFilter(LE_LOOT_FILTER_ALL) -- Blizzard's filter would hide goods from us too
-  local loaded, changed = scan()
+  local loaded, changed = M.ScanOffers()
   arrived = ns.char.plan
   ns.Opened("merchant", MerchantFrame)
   buyOnArrival(loaded)
@@ -301,7 +218,7 @@ ns.On("MERCHANT_SHOW", function()
 end)
 ns.On("MERCHANT_UPDATE", function()
   if not ns.at.merchant then return end
-  local loaded, changed = scan()
+  local loaded, changed = M.ScanOffers()
   buyOnArrival(loaded)
   if changed then ns.Core.RefreshLessons() end
   ns.Refresh()
@@ -326,8 +243,8 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
 ns.On("MERCHANT_CLOSED", function()
-  local changed = next(ns.Sources.offers)
-  going, arrived, ns.Sources.offers = nil, nil, {}
+  going, arrived = nil, nil
+  local changed = M.ClearOffers()
   ns.Closed("merchant")
   if changed then ns.Core.RefreshLessons() end
 end)

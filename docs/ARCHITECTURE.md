@@ -12,7 +12,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `src/Data/` | Facts about the world: `Market/`, `Recipes/`, `Stock/` and `Travel/` |
 | `src/Planner/` | Calculates a plan from what it is given. Never asks the game |
 | `src/Plan/` | The current plan: what to do, the way there, the next step |
-| `src/Stops/` | What happens in the window of each stop: vendor, trainer, bank, `Auction/`, `Craft/`, `Mail/` |
+| `src/Stops/` | What happens in the window of each stop, and the ledger of sales and returns |
 | `src/UI/` | What the player sees: the main window, its rows in `Plan/`, the log in `Log/`, what both use in `Shared/` |
 | `tests/` | The same folders as `src/`, with the tests of each |
 | `tests/Game/` | The simulated game, and setups for the tests. No tests |
@@ -71,7 +71,9 @@ To change something, open the file of that job:
 | | `Plan/Steps.lua` | The next step |
 | | `Plan/Phases.lua` | The lists of the window |
 | `ns.Collector` | `Plan/Collector.lua` | The route to every recipe of one profession: makes it, leads along it and lists it |
-| `ns.Merchant` | `Stops/Merchant.lua` | Buys from a vendor |
+| `ns.Merchant` | `Stops/Merchant.lua` | Opens the vendor stop and buys what the plan or a lesson needs |
+| | `Stops/Merchant/Offers.lua` | Reads and remembers vendor offers |
+| | `Stops/Merchant/Sell.lua` | Sells leftover goods to a vendor |
 | `ns.Banker` | `Stops/Banker.lua` | Takes from the open bank what the plan needs, whole stacks as a right-click does. By itself when the bank opens, one item after the other |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
@@ -175,7 +177,7 @@ A module may read another module's table only inside functions, never while load
 - Bags are lessons too (`learn.slots`, how many more slots than the smallest one worn). `BagItems()` finds them among our recipes, seen vendor goods and QuestieDB (`ns.FindBags`, kept in `ns.db.bags`), and scans ask for their prices. Only the tooltip tells the size, as the game writes it with `CONTAINER_SLOTS`. `Planner.Learn` makes the same plan with that many more slots (`env.slots`), and lists only the best bag. One we have, or that the plan makes (`from = "craft"`), costs what selling it would bring. `Lesson.lua` equips it by a click in place of the smallest, and a new plan follows. Bags for one kind of goods and bank bags are left out.
 - `Points()`: a function for the planner (`env.skill`) that tells what skill a recipe should give. The game tells only its color, so `Recipes/Known.lua` estimates yellow and green, and keeps `points` and `grey`, the skill where they end, with each recipe.
 - `Knows(id)`: true once a recipe is learned.
-- Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
+- Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant/Offers.lua` learns vendor goods.
 
 ## `ns.Time`, how long things take
 - `Left()` in `TimeLeft.lua`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
@@ -215,6 +217,9 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Merchant.lua`: `ns.Merchant.Step()`. Opening a vendor buys once per visit, when all goods are loaded and only for the plan the player came with: every step with `buys`, for materials, goods to resell and lessons. What costs more than gold has none. What is left takes a click.
   `Merchant.Go` marks a buying destination, including for recipes. On `GOSSIP_SHOW`, NextGold opens that NPC's only option if it is an available shop and no quests are shown. Shift keeps the next dialogue manual. The shortcut does not confirm purchases.
   Goods of the plan that the player buys in Blizzard's own window count like ours, once they reach the bags.
+  `Merchant.Lesson(item, limit)` offers a lesson purchase through the same bag confirmation as plan purchases. What costs more than gold always takes a click.
+  `Merchant/Offers.lua` supplies `EachOffer(fn, special)` and `OfferCosts(slot)`. `ScanOffers()` records what the vendor lists and returns whether the list loaded and whether the offers changed. `ClearOffers()` forgets the live offers on close.
+  `Merchant.SellStep()` offers one leftover stack at a time, never automatically. Only a decrease in the bags is counted as a sale.
   `DropBlocked()` takes goods off the plan that their vendor is known not to sell to us, or only for too much. It runs before every step, so the player is not sent there for nothing.
   What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever.
 - `Auction/Visit.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then a scan, then undercut auctions, then buying), `ns.Auction.First()` (only the first two, which also come before opening a profession), `ns.Auction.Reset()` (forget the
@@ -274,7 +279,7 @@ A search without an answer within `ns.ANSWER` seconds is asked again, three time
 `ns.char.scan` is the last scan, also one that was cut off: how long it took, how it ended, and what it has read. Within 15 minutes of its start, the next scan asks only for what it has not read: the rest, or goods that are new.
 A visit scans when that scan began 15 minutes ago, or when there are items it has not read. Meanwhile `Auction/Visit.lua` shows `ScanStep()` instead of buying, because the game answers one search at a time. Goods to post still go first, and a purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
-Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses, with `why`, `advice` and `act`, the step that deals with it. It reads the bags once for the whole list and keeps nothing for the next call. `post`: a new plan gives it a line marked `spare`, posted like all goods and never below cost. The next plan may use it as a material again (`ns.Spare(id)`). `vendor`: `Merchant.lua` sells it, a click for each stack, when a vendor pays more than both the price of today and the usual one. `collect`: from the mailbox. Without `act` it stays: tools, what waits for a better price, what is soulbound or refused, and what we neither craft with nor saw at a vendor, as the player may have bought it for himself.
+Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses, with `why`, `advice` and `act`, the step that deals with it. It reads the bags once for the whole list and keeps nothing for the next call. `post`: a new plan gives it a line marked `spare`, posted like all goods and never below cost. The next plan may use it as a material again (`ns.Spare(id)`). `vendor`: `Merchant/Sell.lua` sells it, a click for each stack, when a vendor pays more than both the price of today and the usual one. `collect`: from the mailbox. Without `act` it stays: tools, what waits for a better price, what is soulbound or refused, and what we neither craft with nor saw at a vendor, as the player may have bought it for himself.
 `plan.rest` is true when a round was set aside because it earns less than half of the usual (`ns.char.rounds`, once five rounds are counted). `Anyway()` plans it again and does it after all. A round counts once something is bought or crafted for it (`Began()`).
 `plan.skipped` has the lines skipped this time that still had goods to post. The next plan brings back those goods that are still there.
 `Phases()` lists only the steps that have something in them. Their items are `{ id, qty, line }`. Buying has two phases, `vendor` and `ah`, named like the source of a material. Their items also have `bags` and `mail`, what is already there.
