@@ -24,7 +24,7 @@ end
 function M.SellStep()
   for _, i in ipairs(ns.LeftOver()) do
     local _, loc = ns.Postable(i.id)
-    if i.act == "vendor" and loc then
+    if i.act == "vendor" and loc and not ns.Core.Passed("sell" .. i.id) then
       local bag, slot = loc:GetBagAndSlot()
       local n, unit = C_Container.GetContainerItemInfo(bag, slot).stackCount, select(11, C_Item.GetItemInfo(i.id))
       if n <= math.min(i.qty, ns.Loose(i.id)) then
@@ -32,7 +32,7 @@ function M.SellStep()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
           await(i.id, n, unit)
           C_Container.UseContainerItem(bag, slot)
-        end, ("Not in your plan. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])))
+        end, ("Not in your plan. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])), { pass = "sell" .. i.id })
       end
     end
   end

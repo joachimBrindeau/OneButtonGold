@@ -32,7 +32,12 @@ function W.Score(plan, opps, terms, budget, trip, load)
         if l.who and not l.stop then l.seconds = trip(l.who).seconds end
       end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
-      if ns.char.plan == plan and latest == check then ns.char.learn = learn end
+      if ns.char.plan ~= plan or latest ~= check then return end
+      ns.char.learn = {}
+      for _, l in ipairs(learn) do
+        local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
+        if not (from and (l.total or 0) >= from) then table.insert(ns.char.learn, l) end
+      end
     end, function(ok, why)
       ns.Refresh()
       if not ok then error(why) end
@@ -65,6 +70,7 @@ function W.Skip(learn, why)
   local closed = why and learn.stop
   if closed then ns.Sources.Close(learn, why) end
   if ns.Core.Collects() then return ns.Collector.Skip(learn, why) end
+  if not why then ns.Core.Pass(ns.LessonKey(learn), learn.total or 0) end
   -- With a bag go the next ones like it, as each counts on the one before.
   local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end
   while W.Take(goes) do end

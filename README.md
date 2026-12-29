@@ -82,6 +82,7 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 
 ## Your plan, your choice
 
+- The arrow beside the main button skips the step it shows and goes on with the next one. What you skip can come back with the next plan.
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.

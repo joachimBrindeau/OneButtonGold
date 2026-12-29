@@ -12,8 +12,9 @@ function C.Spendable()
   local limit = ns.char.limit
   return GetMoney(), limit and math.max(0, limit - ns.AtWork())
 end
-function C.CapStep(phase)
-  local step = ns.Step(phase, "No room under your gold-at-work limit", nil, "Come back when goods have sold, or change the limit in the gear above")
+-- id: the goods there is no room for.
+function C.CapStep(phase, id)
+  local step = ns.Step(phase, "No room under your gold-at-work limit", nil, "Come back when goods have sold, or change the limit in the gear above", { goods = id })
   step.capped = true
   return step
 end

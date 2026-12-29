@@ -97,8 +97,8 @@ function M.Collect() return collect({}, 0) end
 function M.Step()
   if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
   if refill then return ns.Step("collect", "Waiting for more mail...") end
-  local n = scanMail(fits)
-  if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect) end
+  local n = ns.Core.Passed("mail") and 0 or scanMail(fits)
+  if n > 0 then return ns.Step("collect", n == 1 and "Collect 1 auction mail" or ("Collect %d auction mails"):format(n), M.Collect, nil, { pass = "mail" }) end
 end
 
 -- The goods of a mail that do not fit in the bags, and how many. Saved in char.big, or away from the mailbox, or after

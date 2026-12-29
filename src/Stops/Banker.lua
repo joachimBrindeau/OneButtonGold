@@ -42,7 +42,7 @@ end
 function B.Step()
   for _, g in ipairs(ns.ToWithdraw()) do
     local step = B.Take("bank", g.id, g.qty)
-    if step then return step end
+    if step then step.skip = { pass = "bank" } return step end
   end
 end
 

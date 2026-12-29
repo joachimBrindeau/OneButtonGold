@@ -26,9 +26,9 @@ local function tooDear(id, qty, goods, total)
   local money, room = ns.Core.Spendable()
   if total > money then
     return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total), nil,
-      ("You have %s. You need %s more."):format(ns.Money(money), ns.Money(total - money)))
+      ("You have %s. You need %s more."):format(ns.Money(money), ns.Money(total - money)), { goods = id })
   end
-  if room and ns.PurchaseCost(id, qty, total) > room then return ns.Core.CapStep("ah") end
+  if room and ns.PurchaseCost(id, qty, total) > room then return ns.Core.CapStep("ah", id) end
 end
 
 -- The purchase in progress, if any.
@@ -50,7 +50,8 @@ function A.PurchaseStep()
   local poor = tooDear(purchase.id, purchase.qty, goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
-    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit * purchase.qty))
+    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit * purchase.qty),
+    { goods = purchase.id })
 end
 
 local function bought(id, qty, total, commodity)
@@ -99,7 +100,7 @@ function A.OrderStep(id, qty, total, limit)
     local sent = time()
     A.DropLookup()
     purchase = { id = id, qty = qty, limit = limit, sent = sent }
-  end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
+  end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)), { goods = id })
 end
 
 ---------------------------------------------------------------- events

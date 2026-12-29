@@ -6,6 +6,7 @@ local replacingRows -- after a refresh, keep the offer if its row still offers t
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
+ns.UI.SKIP = "Skip this time"
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
 -- What a left click on an item calls, with its argument. Nil for nothing.
@@ -39,10 +40,7 @@ local function clicked(row, button)
   elseif button == "RightButton" and menuOf(item) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
-      menu:CreateButton("Skip this time", function()
-        local live = d.item
-        if live.line then ns.Core.Skip(live.line) else ns.Worthwhile.Skip(live.learn) ns.Refresh() end
-      end)
+      menu:CreateButton(ns.UI.SKIP, function() ns.Core.SkipItem(d.item) end)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
         local live = d.item

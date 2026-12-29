@@ -23,6 +23,7 @@ end
 function ns.Opened(where, host)
   if not ns.at[where] and where ~= "craft" then ns.Learn(STOPS[where] or UnitName("npc")) end
   ns.at[where] = true
+  ns.Core.Unpass(where) -- he is there anyway
   if ns.UI then ns.UI.Dock(host) end
 end
 function ns.Closed(where)
