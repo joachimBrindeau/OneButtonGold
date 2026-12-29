@@ -142,4 +142,10 @@ do -- two payments, and one fails: the game names the one that went through, bef
   G.fire("COMMODITY_PRICE_UPDATED", 60, 120)
   awaited(4, "starting another quote does not lose the delayed answer")
   eq(OneButtonGoldCharDB.paid[1], 100, "only the successful payment sets the cost")
+
+  S.materials() pay(1, 4, 100) pay(1, 3, 150)
+  G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  pay(4, 2, 60) G.fire("COMMODITY_PURCHASE_FAILED")
+  eq(OneButtonGoldCharDB.mail[4], nil, "older mixed answers do not hide the new refusal")
+  eq(OneButtonGoldCharDB.paid[4], nil, "the refused purchase did not set a cost")
 end

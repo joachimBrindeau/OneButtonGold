@@ -82,6 +82,7 @@ hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
+  if unanswered() == 0 then forget() end -- an unresolved older batch must not hide this payment's reply
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
   payments[#payments + 1] = purchase
