@@ -95,7 +95,7 @@ do -- fresh posting listings are not a buying lookup, even for the same item
   has(S.checking(), "Checking Item1") eq(table.concat(G.searches, " "), "1 1 3 1", "asks in the buying phase")
 end
 do -- a plan reset does not resend a pending check or restart its wait
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
+  C = G.start() S.planCraft() G.bag[2] = 100
   G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item3")
   for _ = 1, 2 do
     G.clock = G.clock + 2 C.MakePlan() has(S.checking(), "Checking Item3")

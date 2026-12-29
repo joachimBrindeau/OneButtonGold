@@ -136,7 +136,7 @@ end
 
 -- The neutral Auction House has a bigger cut and other prices: nothing is scanned, looked up, bought or posted there.
 for _, side in ipairs({ "Alliance", false }) do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() C.Lines()[1].toPost, G.bag[3] = 5, 5
+  C = G.start() S.planCraft() C.Lines()[1].toPost, G.bag[3] = 5, 5
   G.scanner(true) local before = OneButtonGoldCharDB.scanned G.side = side or nil G.fire("AUCTION_HOUSE_SHOW") G.second()
   eq(said("The neutral Auction House has different prices. Use your faction's Auction House for this plan."), true, "where to go instead")
   C.Scan() eq(G.scans, 0, "not scanned")

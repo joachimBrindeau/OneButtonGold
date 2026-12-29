@@ -78,7 +78,7 @@ do -- The live purchase ceiling stops new spending, not work already paid for.
 end
 
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1
+  C = G.start() S.planCraft() G.stack, G.slots = 20, 1
   local l = C.Lines()[1] OneButtonGoldCharDB.mail[1] = 200
   G.bag[2] = 100 eq(text(), "Free 10 bag slots", "nothing else to do") eq(C.NextStep().about, "No room for 200 Item1", "says for what") eq(C.NextStep().run, nil, "nothing to click")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post") G.slots = 11 has(text(), "Collect your purchases")
@@ -102,7 +102,7 @@ end
 
 -- Full bags: no trip to buy what does not fit, and posting first when that makes room.
 do -- all a vendor has to add fits: bought before the trip to post. What does not fit is named in order
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.stack, G.slots = 20, 1000
+  C = G.start() S.planCraft() G.stack, G.slots = 20, 1000
   local l = C.Lines()[1] l.left, l.toPost, G.bag[1], G.bag[2], G.bag[3] = 5, 5, 10, 0, 5
   has(text(), "Buy 5 Item2 from Trader Bob", "less than a stack, but all we need")
   l.left, l.toPost, G.bag[1], G.bag[3], G.slots, OneButtonGoldCharDB.mail[1] = 100, 0, 0, 0, 0, 200
@@ -115,7 +115,7 @@ do
   G.bank[5] = 0 eq(text(), "Go to the Auction House to post", "found nowhere: the Auction House tells")
 end
 do
-  C = G.start() G.stack = 20 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  C = G.start() G.stack = 20 S.planCraft()
   local l, from = C.Lines()[1], nil
   G.bag[2] = 1000 has(text(), "Auction House to buy")
   for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")
