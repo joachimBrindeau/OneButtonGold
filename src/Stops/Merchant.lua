@@ -315,13 +315,11 @@ function M.Step(unasked)
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
     local s = orders[id]
-    if not s then return end
+    if not s or not ns.CanBuy(s) then return end
     if s.delivery then
       if s.source ~= "vendor" then return end
       prices[id] = math.min(prices[id] or unit, unit)
       if unasked then return end
-    elseif ns.KeptAside(id) > ns.Owned(id) then
-      return -- the delivery would take the next copy even with no approved purchase here
     end
     local needed = math.min(s.qty, stock or math.huge, math.floor(money / unit))
     if room then

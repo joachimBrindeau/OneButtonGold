@@ -40,7 +40,7 @@ function X.Room(key)
   local used = info.quantity
   if info.useTotalEarnedForMaxQty then used = info.totalEarned end
   if used == nil then return 0, "Unknown cap for " .. ns.Sources.BalanceName(key) end
-  return math.max(0, info.maxQuantity - used)
+  return math.max(0, info.maxQuantity - used), nil, info.useTotalEarnedForMaxQty
 end
 
 function X.Seconds(r, place)

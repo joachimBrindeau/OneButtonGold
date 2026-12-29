@@ -290,14 +290,17 @@ local function supply(id, qty)
   return math.max(0, qty - other)
 end
 
-function D.CraftParts()
+-- The saved crafts still wanted. held: also while the delivery cannot go on, because its materials stay aside until it ends.
+local function craftParts(held)
   local lines = {}
-  if not (ns.char.deliveryCrafts and ns.char.deliveryCrafts[1] and canSupply()) then return lines end
+  if not (held and D.Next() or canSupply()) then return lines end
   for _, line in ipairs(ns.char.deliveryCrafts or {}) do
     if ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] then lines[#lines + 1] = line end
   end
   return lines
 end
+
+function D.CraftParts() return craftParts() end
 
 function D.SizeCrafts()
   local lines = D.CraftParts()
@@ -314,7 +317,7 @@ end
 
 function ns.KeptAside(id, paying)
   local n = needed("i" .. id, nil, paying)
-  local crafts = D.CraftParts()
+  local crafts = craftParts(true)
   local materials = crafts[1] and P.Needs(crafts)
   return n + (materials and materials[id] and materials[id].qty or 0)
 end

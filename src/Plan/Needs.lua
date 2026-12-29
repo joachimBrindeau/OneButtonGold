@@ -32,6 +32,9 @@ end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
+-- A plan order must not supply a delivery through a different purchase.
+function ns.CanBuy(s) return s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id) end
+
 -- Purchase progress and the quantity left to buy, for both the list and the merchant.
 function ns.Purchases(shortages)
   local items, byID = {}, {}
@@ -59,7 +62,7 @@ function ns.ToBuy(shortages)
   local passed = ns.Core.Passed("ah")
   for _, s in ipairs(ns.Purchases(shortages)) do
     local vendor = s.source == "vendor"
-    if s.qty > 0 and (vendor and (s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id)) or not vendor and not passed) then
+    if s.qty > 0 and (vendor or not passed) and ns.CanBuy(s) then
       local unit = s.unit
       if vendor then unit = ns.Sources.VendorPrice(s.id) end
       if not unit then unpriced = unpriced or s.id

@@ -34,11 +34,11 @@ end
 -- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
 local function scanSpecial(who)
   local offered, changed = {}, false
-  M.EachOffer(function(slot, id, unit, stock)
+  local loaded = M.EachOffer(function(slot, id, unit, stock)
     offered[id] = true
     if ns.Sources.SeenSpecial(id, who, unit, M.OfferCosts(slot), stock) then changed = true end
   end, true)
-  return offered, changed
+  return offered, changed, loaded
 end
 
 -- True when a has a price that b does not.
@@ -53,12 +53,13 @@ function M.ScanOffers()
     offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who }
     if stock ~= 0 then available[id] = unit end
   end)
-  -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
-  local special, specialChanged = scanSpecial(who)
-  for id in pairs(offered) do
-    if not special[id] and ns.Sources.ForgetSpecial(id, who) then changed = true end
-  end
+  local special, specialChanged, specialLoaded = scanSpecial(who)
+  loaded = loaded and specialLoaded
+  -- Only a complete, unfiltered list tells what the seller no longer offers.
   if loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+    for id in pairs(offered) do
+      if not special[id] and ns.Sources.ForgetSpecial(id, who) then changed = true end
+    end
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
     for id, v in pairs(ns.db.vendor) do if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
   end
