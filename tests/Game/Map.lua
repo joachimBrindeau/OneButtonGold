@@ -21,6 +21,7 @@ return function()
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
   G.questLog, G.questDone, G.turns = {}, {}, 0
   G.questMoney = 0
+  G.progressError, G.refusal, G.onTurn = nil, nil, nil
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
     IsOnQuest = function(id) return G.questLog[id] == true end }
   G.questWindow = function(id, kind, choices)
@@ -39,7 +40,10 @@ return function()
     G.questLog[id], G.questPanel = true, nil
     G.fire("QUEST_ACCEPTED", id)
   end
-  QuestProgressCompleteButton_OnClick = function() G.questWindow(G.questID, "reward", G.questChoices) end
+  QuestProgressCompleteButton_OnClick = function()
+    if G.progressError then G.fire("UI_ERROR_MESSAGE", 1, G.progressError) end
+    G.questWindow(G.questID, "reward", G.questChoices)
+  end
   QuestRewardCompleteButton_OnClick = function()
     assert(G.questChoices == 0, "only the player can choose a quest reward")
     if G.refusal then G.fire("UI_ERROR_MESSAGE", 1, G.refusal) return end

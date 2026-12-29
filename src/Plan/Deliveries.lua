@@ -5,31 +5,28 @@ ns.Deliveries = D
 
 function D.List() return ns.char.deliveries end
 
+function D.Quest(s) return tonumber(s.id:match("^q(%d+)$")) end
+
+local function loaded()
+  return not ns.Exchanges.Missing() and ns.Exchanges.Ready()
+end
+
 function D.Remaining(s)
   if s.closed then return 0 end
-  local r = s.record
-  if r and r.by.quest and r.limits and r.limits.once then
+  local r = ns.Exchanges.Get(s.id)
+  if r and r.by.quest and r.limits and r.limits.once and loaded() then
     return s.done == 0 and not C_QuestLog.IsQuestFlaggedCompleted(r.by.quest) and 1 or 0
   end
   return s.runs - s.done
 end
 
-local function copy(t)
-  if type(t) ~= "table" then return t end
-  local out = {}
-  for k, v in pairs(t) do out[k] = copy(v) end
-  return out
-end
-
-local function same(a, b)
-  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
-  for k, v in pairs(a) do if not same(v, b[k]) then return false end end
-  for k in pairs(b) do if a[k] == nil then return false end end
+local function matches(kept, costs)
+  if not costs then return false end
+  local count = 0
+  for _ in pairs(kept) do count = count + 1 end
+  if count ~= #costs then return false end
+  for _, cost in ipairs(costs) do if kept[cost.key] ~= cost.qty then return false end end
   return true
-end
-
-local function loaded()
-  return not ns.Exchanges.Missing() and ns.Exchanges.Ready()
 end
 
 local function validate()
@@ -39,11 +36,12 @@ local function validate()
     if D.Remaining(s) > 0 then
       local r = ns.Exchanges.Get(s.id)
       if not r then s.closed = "Delivery " .. s.id .. " is no longer known"
-      elseif not same(s.record, r) then s.closed = "Delivery " .. s.id .. " changed" end
+      elseif not matches(s.kept, r.takes and r.takes[s.alt]) then s.closed = "Delivery " .. s.id .. " changed" end
       if s.closed then ns.Say(s.closed) end
     end
   end
 end
+ns.On("PLAYER_LOGIN", function() ns.Exchanges.OnChange(validate) end)
 
 function D.Set(chain)
   local out = {}
@@ -52,7 +50,7 @@ function D.Set(chain)
     for _, cost in ipairs(r and r.takes and r.takes[s.alt] or {}) do
       kept[cost.key] = cost.qty
     end
-    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, record = copy(r) }
+    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept }
   end
   local buys = {}
   for id, b in pairs(chain.buys) do
@@ -60,6 +58,7 @@ function D.Set(chain)
     buys[id] = { qty = b.qty, unit = b.unit, source = vendor and vendor <= b.unit and "vendor" or "ah" }
   end
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
+  -- The existing Auction House purchase bookkeeping needs a plan even when we buy only for deliveries.
   if #out > 0 and not ns.char.plan then ns.char.plan = ns.Planner.NewPlan() end
 end
 
@@ -72,7 +71,6 @@ function D.Ready()
 end
 
 function D.Next()
-  validate()
   for _, s in ipairs(D.List()) do
     if D.Remaining(s) > 0 then return s, ns.Exchanges.Get(s.id) end
   end
@@ -88,10 +86,9 @@ end
 
 -- Future exchanges may supply a later step, but cannot supply an earlier one.
 local function needed(key, buying)
-  validate()
   local n, net, planned = 0, 0, {}
   for _, step in ipairs(D.List()) do
-    local r = step.record
+    local r = buying and ns.Exchanges.Get(step.id)
     local runs = D.Remaining(step)
     if runs > 0 then
       planned[step.id] = true
@@ -162,12 +159,9 @@ function D.Finish(s)
 end
 
 function D.TurnedIn(id)
-  validate()
   for _, s in ipairs(D.List()) do
-    local r = s.record
-    if not s.closed and s.done < s.runs and r and r.by.quest == id then
-      return D.Finish(s)
-    end
+    if not s.closed and s.done < s.runs and D.Quest(s) == id then return D.Finish(s) end
+    if D.Remaining(s) > 0 then return end
   end
 end
 

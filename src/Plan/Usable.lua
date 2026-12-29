@@ -1,13 +1,18 @@
 -- Which of our goods the plan may use, after deliveries and posting.
 local _, ns = ...
 
+-- The part of a stock count not held for a delivery.
 function ns.AfterDeliveries(id, count) return math.max(0, count - ns.KeptAside(id)) end
+-- Loose to sell or use, including goods not yet in the bags.
 function ns.Loose(id) return math.max(0, ns.AfterDeliveries(id, ns.AtHand(id)) - ns.ToPost(id)) end
+-- In the bags and free for the plan's other work.
 function ns.Free(id) return math.max(0, ns.AfterDeliveries(id, ns.Bags(id)) - ns.ToPost(id)) end
 
--- Reserve the bags first, then mail, then the bank.
+-- Mail not needed for deliveries after those in the bags, before bank stock.
 function ns.ArrivingMail(id) return math.min(ns.Mailed(id), ns.AfterDeliveries(id, ns.Bags(id) + ns.Mailed(id))) end
+-- Materials we can use now or after taking the mail.
 function ns.Arriving(id) return ns.Free(id) + ns.ArrivingMail(id) end
+-- Tradable bag stock not held back for deliveries, with its first stack location.
 function ns.PostingStock(id)
   local n, loc = ns.Postable(id)
   return ns.AfterDeliveries(id, n), loc
@@ -23,7 +28,9 @@ function ns.BankedGoods(id, toPost)
   if bank <= 0 then return 0 end
   return math.max(0, math.min(toPost - ns.PostingStock(id), bank))
 end
+-- Banked materials after backing both deliveries and goods to post.
 function ns.BankedMaterials(id) return bankAfterDeliveries(id) - ns.BankedGoods(id, ns.ToPost(id)) end
+-- Materials we own, optionally including up to spare copies set aside for posting.
 function ns.Incoming(id, spare)
   local n = ns.Arriving(id) + ns.BankedMaterials(id)
   return spare and math.min(n + spare, ns.AfterDeliveries(id, ns.Owned(id))) or n

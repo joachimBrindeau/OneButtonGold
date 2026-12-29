@@ -1,15 +1,23 @@
 local G = ...
 local eq = G.eq
 
-local C, ns, ready, missing
+local C, ns, ready, missing, changed
 local function boot(reload, window)
-  if reload then C = G.login(window) else C = G.start(window) end
-  ns = G.ns
-  ready, missing = not reload, nil
-  ns.Exchanges.Ready = function() return ready end
-  ns.Exchanges.Missing = function() return missing end
+  local function setup(addon)
+    ns = addon
+    ready, missing, changed = not reload, nil, nil
+    ns.Exchanges.Ready = function() return ready end
+    ns.Exchanges.Missing = function() return missing end
+    ns.Exchanges.OnChange = function(fn) changed = fn end
+  end
+  if reload then C = G.login(window, setup) else C = G.start(window, setup) end
 end
 boot()
+local windowRefreshes, stepRefreshes = 0, 0
+ns.Refresh = function() windowRefreshes = windowRefreshes + 1 end
+ns.RefreshStep = function() stepRefreshes = stepRefreshes + 1 end
+G.fire("QUEST_LOG_UPDATE")
+eq(windowRefreshes + stepRefreshes, 0, "quest log updates do not redraw without plans")
 local function quest(id, qty)
   ns.Exchanges.Add({ id = "q" .. id, by = { quest = id }, takes = { { { key = "i1", qty = qty } } } })
 end
@@ -23,6 +31,9 @@ G.questLog[10] = nil
 G.fire("QUEST_LOG_UPDATE")
 eq(ns.KeptAside(1), 5, "abandoning a quest releases only its own copies")
 ns.Deliveries.Set({ steps = { { id = "q11", alt = 1, runs = 2 } }, buys = {} })
+G.fire("QUEST_LOG_UPDATE")
+eq(windowRefreshes, 0, "quest log updates do not redraw the whole plan")
+eq(stepRefreshes, 1, "quest log updates redraw the active delivery button")
 eq(ns.KeptAside(1), 10, "the accepted run is not counted twice")
 
 G.bag[1], G.bank[1], ns.char.mail[1] = 2, 4, 3
@@ -71,13 +82,38 @@ ready = false
 quest(10, 4)
 eq(ns.KeptAside(1), 3, "partly loaded data cannot rewrite saved delivery costs")
 ready = true
+changed()
 eq(#ns.Shortages(), 0, "a changed record cannot authorize a purchase")
 eq(ns.KeptAside(1), 0, "closing a changed delivery frees its saved costs")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 changed", "the reason for closing is saved")
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
 ns.Exchanges.Clear()
+changed()
 eq(ns.Deliveries.Active(), false, "a missing record closes the delivery")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 is no longer known", "the reason for closing a missing delivery is saved")
+
+quest(10, 4)
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+local sameQuest = ns.Exchanges.Get("q10")
+sameQuest.gives = { { key = "g", qty = 100 } }
+changed()
+eq(ns.KeptAside(1), 4, "a different reward answer does not close an unchanged delivery")
+eq(ns.Deliveries.List()[1].record, nil, "only the selected costs are saved, not the exchange record")
+
+boot()
+quest(10, 3)
+quest(11, 5)
+ns.Exchanges.Add({ id = "v5:1", by = { vendor = { 1 }, item = 5 }, takes = { { { key = "c1", qty = 2 } } },
+  gives = { { key = "i5", qty = 1 } } })
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 }, { id = "v5:1", alt = 1, runs = 1 },
+  { id = "q11", alt = 1, runs = 1 } }, buys = {} })
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+G.questWindow(11, "progress", 0)
+eq(C.NextStep().phase == "delivery", false, "the next quest waits behind the currency purchase")
+G.fire("QUEST_TURNED_IN", 11, 0, 0)
+eq(ns.Deliveries.List()[3].done, 0, "an unrelated turn-in cannot advance behind the vendor step")
+ns.Deliveries.Finish(ns.Deliveries.Next())
+eq(C.NextStep().phase, "delivery", "a confirmed vendor step hands control back to the next quest")
 
 boot()
 quest(10, 3)
@@ -102,8 +138,9 @@ G.onTurn = function()
   eq(ns.Deliveries.List()[1].done, 0, "only the turn-in event counts the run")
   G.bag[1] = G.bag[1] - 3
 end
+G.progressError = "Unrelated error"
 C.Run()
-eq(G.turns, 1, "one turn-in click takes a reward with no choice")
+eq(G.turns, 1, "an unrelated error does not prevent the successful one-click turn-in")
 eq(ns.Deliveries.List()[1].done, 1, "the game event counts the run")
 eq(ns.KeptAside(1), 0, "turning in releases the reserve")
 C.Run()
@@ -119,6 +156,7 @@ ns.Deliveries.Set({ steps = { { id = "u1", alt = 1, runs = 1 } }, buys = {} })
 OneButtonGoldFrame:Show()
 local cast = OneButtonGoldCastButton
 eq(cast:IsShown(), false, "the secure click cannot choose between two usable alternatives")
+G.has(C.NextStep().text, "Item4")
 G.add(4, -1)
 G.tick()
 eq(cast:GetAttribute("item"), "item:1", "the main button offers secure item use by ID")
@@ -126,10 +164,10 @@ cast:GetScript("PreClick")(cast, "LeftButton", false)
 cast:GetScript("PostClick")(cast, "LeftButton", false)
 eq(cast:IsShown(), false, "the same use cannot be clicked while waiting")
 eq(ns.Deliveries.List()[1].done, 0, "a click by itself does not prove a use succeeded")
-G.bag[1], G.bag[2], G.bag[3] = 1, 3, 1
+G.bag[3] = 1
 G.fire("BAG_UPDATE_DELAYED")
 G.tick()
-eq(ns.Deliveries.List()[1].done, 1, "consumption confirms the use")
+eq(ns.Deliveries.List()[1].done, 1, "the result confirms the use even before input counts change")
 
 boot()
 quest(10, 3)
@@ -138,6 +176,8 @@ ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] 
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
 C.Run()
+eq(ns.Deliveries.List()[1].refused, nil, "an error alone does not close the request")
+G.second()
 eq(C.NextStep().text, G.refusal, "the game's refusal is shown verbatim")
 boot(true)
 quest(10, 3)

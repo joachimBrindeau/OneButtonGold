@@ -21,7 +21,7 @@ local function ask(s, event, action)
     C_Timer.After(ns.ANSWER, function()
       if questAction ~= request then return end
       questAction = nil
-      D.Refuse(s, "The game did not confirm the quest action")
+      D.Refuse(s, request.reason or "The game did not confirm the quest action")
     end)
   end
 end
@@ -42,23 +42,22 @@ local function held(costs)
   return true
 end
 
-local function itemStep(s, r, costs)
+local function itemStep(s, r)
   local gains = counts(r.gives)
   if not gains or not next(gains) then return step("The result of this item use is not known") end
-  local targets = {}
-  for id, n in pairs(costs) do targets[id] = ns.Bags(id) - n end
-  for id, n in pairs(gains) do targets[id] = (targets[id] or ns.Bags(id)) + n end
   local offer = step("Use " .. ns.Name(r.by.use))
   offer.item = r.by.use
   offer.used = function()
-    local use = { step = s, targets = targets, gains = gains }
+    local targets = {}
+    for id, n in pairs(gains) do targets[id] = ns.Bags(id) + n end
+    local use = { step = s, targets = targets }
     pending = use
     ns.RefreshStep()
     Stop.CheckUse()
     C_Timer.After(ns.ANSWER, function()
       if pending ~= use then return end
       pending = nil
-      D.Refuse(s, "The game did not confirm the item use")
+      D.Refuse(s, use.reason or "The game did not confirm the item use")
     end)
   end
   return offer
@@ -68,8 +67,7 @@ function Stop.CheckUse()
   local use = pending
   if not use then return end
   for id, n in pairs(use.targets) do
-    local have = ns.Bags(id)
-    if use.gains[id] and have < n or not use.gains[id] and have > n then return end
+    if ns.Bags(id) < n then return end
   end
   pending = nil
   D.Finish(use.step)
@@ -88,10 +86,19 @@ function Stop.Step()
     for i, alt in ipairs(r.takes) do
       if i ~= s.alt then
         local other = counts(alt)
-        if not other or held(other) then return step("The game could use a different set of goods") end
+        if not other then return step("The cost of another item use is not known") end
+        if held(other) then
+          local names = {}
+          for id, n in pairs(other) do if n > (costs[id] or 0) then names[#names + 1] = ns.Name(id) end end
+          table.sort(names)
+          if #names > 0 then return step("Put away excess " .. table.concat(names, ", ")) end
+          for id in pairs(other) do names[#names + 1] = ns.Name(id) end
+          table.sort(names)
+          return step("The game could use a different quantity of " .. table.concat(names, ", "))
+        end
       end
     end
-    return itemStep(s, r, costs)
+    return itemStep(s, r)
   end
   if not (r and r.by.quest) then return end
   if not (visible(QuestFrameProgressPanel) or visible(QuestFrameRewardPanel) or visible(QuestFrameDetailPanel))
@@ -138,22 +145,20 @@ local function answered(event, id)
       QuestRewardCompleteButton_OnClick()
     else questAction = nil end
   end
-  ns.Refresh()
+  ns.RefreshStep()
 end
 ns.On("QUEST_ACCEPTED", function(id) answered("QUEST_ACCEPTED", id) end)
 ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
 ns.On("QUEST_TURNED_IN", function(id)
-  local r = questAction and questAction.step.record
-  if r and r.by.quest == id then questAction = nil end
+  if questAction and D.Quest(questAction.step) == id then questAction = nil end
   D.TurnedIn(id)
-  ns.Refresh()
 end)
 ns.On("UI_ERROR_MESSAGE", function(_, reason)
   local request = questAction or pending
-  if not request then return end
-  questAction, pending = nil, nil
-  D.Refuse(request.step, reason)
+  if request then request.reason = reason end
 end)
-ns.On("QUEST_LOG_UPDATE QUEST_PROGRESS QUEST_FINISHED QUEST_ITEM_UPDATE", ns.Refresh)
+ns.On("QUEST_LOG_UPDATE QUEST_PROGRESS QUEST_FINISHED QUEST_ITEM_UPDATE", function()
+  if D.Active() then ns.RefreshStep() end
+end)
 ns.On("BAG_UPDATE_DELAYED", Stop.CheckUse)

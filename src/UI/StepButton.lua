@@ -37,7 +37,7 @@ function ns.UI.CreateStepButton(frame)
     label:SetPoint("RIGHT", -12, 0)
     ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, details)
   end
-  -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
+  -- Say goodbye before crafting, but not at the Auction House or when an item may open a quest window.
   local used
   cast:SetScript("PreClick", function(_, _, down)
     if down then return end
