@@ -8,14 +8,14 @@ local C
 do
   local function start(vendor, needs)
     C = G.start(true) G.needs = needs or { { "Item9", 1 } }
-    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    GetLibQuestieDB = function() return { Support = G.zones(),
       Item = { vendors = function(id) return id == 9 and vendor and { 1 } or nil end, IdsByName = function(n) return n == "Item9" and { 9 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end },
       Object = { IdsByName = function(n) return n == "Anvil" and { 5 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end, name = function() return "The Anvil" end, spawns = function() return { [10] = { { 60, 60 } } } end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.goods = { { id = 9, price = 18, stock = -1 }, { id = 2, price = 50, stock = -1 } }
     S.planCraft() for _ = 1, 3 do G.second() G.retry() end
   end
-  local function crafting() G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() return text() end
+  local function crafting() S.open("Leatherworking") G.frameEnds() return text() end
   start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100
   has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")

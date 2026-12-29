@@ -129,7 +129,7 @@ do -- a small stack behind one that is too large to sell
 end
 
 -- A recipe that starts to pay uses what was going to be posted.
-G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C = G.ns.Core
+G.start() G.learn() G.meetMerchant() C = G.ns.Core
 G.bag[1], G.bag[2], OneButtonGoldCharDB.paid[1], G.scan["1"], G.scan["3"] = 20, 10, 10, 100, 1
 C.MakePlan() eq(G.ns.Line(1) and G.ns.Line(1).toPost, 20, "its craft does not pay: posted")
 G.scan["3"] = 1000 C.MakePlan() eq(G.ns.Line(1), nil, "used again") eq(G.ns.Line(3).left >= 10, true, "for the craft") eq(G.ns.Free(1), 20, "as materials")

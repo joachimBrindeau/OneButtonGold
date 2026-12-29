@@ -37,7 +37,7 @@ do
   G.start() local sides = { [3] = "AH", [5] = "H" }
   local npc = { name = function(id) return "Npc " .. id end, friendlyToFaction = function(id) return sides[id] end, spawns = function(id) return { [10] = { { id * 10, 10 } } } end }
   GetLibQuestieDB = function() return { Item = { vendors = function() return { 3, 5 } end }, Npc = npc,
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end } } end
+    Support = G.zones() } end
   QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 3, 5 } } } end }
   eq(G.ns.Nearest("Auctioneer").name, "Npc 5", "of our side, though farther") eq(G.ns.Nearest(2).name, "Npc 3", "the nearest vendor")
 end
@@ -49,7 +49,7 @@ do
   QuestieLoader = { ImportModule = function() return town end }
   GetLibQuestieDB = function() return {
     Object = { name = function() return "Mailbox" end, spawns = function() return { [10] = { { 30, 40 } } } end },
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
   } end
   eq(G.ns.Nearest("Mailbox"), nil, "no Questie mailbox during boot")
   town.factionSpecificTownsfolk = { Horde = { Mailbox = { 5 } } }
@@ -64,7 +64,7 @@ do
     Object = { IdsByName = function() end, BuildNameIndexAsync = function() end },
     Npc = { IdsByName = function(name) return name == "Trader Bob" and { 7 } or nil end, BuildNameIndexAsync = function() end,
       name = function() return "Trader Bob" end, friendlyToFaction = function() return "H" end, spawns = function() return spawns end },
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11, [20] = 120 }" } } end } } end
+    Support = G.zones("{ [10] = 11, [20] = 120 }") } end
   S.line().left = 1 text() G.frameEnds()
   eq((G.ns.Nearest(5) or {}).map, 120, "found by name") eq(G.ns.Overseas(5), true, "on another continent")
   eq(text(), "Go to the Auction House to post", "what is in the bags goes first") eq(C.GoesOn(), false, "and a new plan may drop the journey")

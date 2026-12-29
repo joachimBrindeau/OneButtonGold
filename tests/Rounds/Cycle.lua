@@ -6,7 +6,7 @@ local C = G.start()
 local function text() return C.NextStep().text end
 eq(text(), "Nothing to do now", "starts with a plan")
 G.learn()
-G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+G.meetMerchant()
 C.Fresh() eq(#C.Lines(), 1, "only the learned recipe is planned, without a click")
 eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")

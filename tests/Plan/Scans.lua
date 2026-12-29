@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- a scan still reads the prices
 do
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
+  C = G.start() G.learn() G.meetMerchant() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan()
   C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Reading prices for your next plan (0%)...", "says so") eq(C.NextStep().run, nil, "waits")
   G.finish() eq(#C.Lines(), 1, "planned by itself")
@@ -65,7 +65,7 @@ end
 -- Opening the Auction House scans old prices, plans and opens the window. Work in progress is left alone.
 do
   local function ready(old)
-    C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+    C = G.start(true) G.learn() G.meetMerchant()
     G.scanner(old)
   end
   local function newer() OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 end
@@ -92,7 +92,7 @@ do
   C = S.purchase() local old, char = OneButtonGoldCharDB.plan, OneButtonGoldCharDB
   char.mail, G.bag[1], G.bag[2] = {}, 100, 50 C.Lines()[1].left = 50
   G.scan["5"], G.market[5], G.goods[2] = 1000, { { 1000, 50 } }, { id = 5, price = 50, stock = -1 }
-  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second()
+  G.meetMerchant() G.scanner(false) G.fire("AUCTION_HOUSE_SHOW") G.second()
   eq(char.plan ~= old, true, "planned again") eq(char.plan.bought, nil, "nothing bought for it yet")
   eq(S.find(5) ~= nil, true, "the new product") local craft = S.find(3) eq(craft ~= nil and craft.left >= 50, true, "the crafts go on")
   for _, s in ipairs(G.ns.Shortages()) do
@@ -141,7 +141,7 @@ for _, banked in ipairs({ false, true }) do
 end
 -- A new plan reads old prices first, then follows by itself.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() G.scanner(false)
+  C = G.start(true) G.learn() G.meetMerchant() OneButtonGoldFrame:Show() G.scanner(false)
   local function ask() C.NewPlan() end
   G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 0, "new prices: no scan") G.lastScan(true)
   S.drop() eq(text(), "Nothing to do now", "says so") C.Run() eq(G.scans, 1, "old prices: scans first") eq(#C.Lines(), 0, "no plan on old prices")

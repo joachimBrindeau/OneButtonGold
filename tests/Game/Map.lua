@@ -1,6 +1,11 @@
 -- Simulates map positions, NPCs, waypoints.
 local G = ...
 
+-- What QuestieDB tells of its areas, as text: the map of each. Area 10 is map 11 unless told otherwise.
+function G.zones(maps)
+  return { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return " .. (maps or "{ [10] = 11 }") } } end }
+end
+
 return function()
   -- The map: one world unit per map point.
   loadstring, setfenv = loadstring or load, setfenv or function() end

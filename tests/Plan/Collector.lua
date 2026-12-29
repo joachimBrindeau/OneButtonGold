@@ -20,7 +20,7 @@ local function start(change, window)
   C_Spell.GetSpellName = function(id) return id >= 90 and id <= 92 and "Recipe" .. id or name(id) end
   local items = { [50] = "Pattern: Recipe90", [51] = "Pattern: Recipe91", [52] = "Pattern: Recipe92" }
   GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
     Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
       vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },

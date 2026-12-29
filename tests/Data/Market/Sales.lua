@@ -29,7 +29,7 @@ do
   C = flip() C.SetLimit(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
 
   for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do
-    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+    C = G.start() G.learn() G.meetMerchant()
     if where == "bank" then G.bank[1] = 200 elseif where == "mail" then OneButtonGoldCharDB.mail[1] = 200 end
     C.MakePlan() eq(OneButtonGoldCharDB.plan.spend, spend, "materials: " .. where) eq(line().unitCost, 250, "they still have their value: " .. where)
   end
@@ -67,7 +67,7 @@ do
   eq(sell(20, 20 * 700).unit, 800, "the average") eq(sell(10).unit, 800, "a mail without a price changes nothing")
   eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(OneButtonGoldCharDB.paid), nil, "a sale is not a purchase")
   local function price() C.MakePlan() return line().price end
-  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") eq(price(), 800, "the plan uses it")
+  G.scan["3"] = 850 G.meetMerchant() eq(price(), 800, "the plan uses it")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
@@ -91,7 +91,7 @@ do
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
 
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  C = G.start() G.learn() G.meetMerchant()
   -- Like the real one: whole numbers, and nothing for zero.
   local rate, asked, daily, lookups = nil, nil, 500, {}
   local function api(source, item)

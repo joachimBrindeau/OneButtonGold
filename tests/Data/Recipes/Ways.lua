@@ -11,7 +11,7 @@ local function start(change)
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return done[id] or false end }
   C_Reputation = { GetFactionDataByID = function(id) return { name = "Faction" .. id, currentStanding = standing } end }
   GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
     Item = { vendors = function() return vendors end, npcDrops = function() return drops end, objectDrops = function() end, questRewards = function() return {} end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function() return { [10] = { { 30, 40 } } } end },
     Enum = { raceMaskById = { [2] = 2 } },
