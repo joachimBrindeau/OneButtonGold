@@ -26,6 +26,10 @@ local function menuOf(item)
   return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
 end
 
+local function menuKey(item)
+  return item.line and item.line.key or item.learn and ns.LessonKey(item.learn)
+end
+
 local function clicked(row, button)
   local d = row.data
   local item = d.item
@@ -38,12 +42,18 @@ local function clicked(row, button)
     local act, target = actionOf(item)
     if act then act(target) end
   elseif button == "RightButton" and menuOf(item) then
+    local kind, key = menuOf(item), menuKey(item)
+    local function target()
+      local now = row.data
+      if row:IsShown() and now.id == d.id and menuOf(now.item) == kind and menuKey(now.item) == key then return now.item end
+    end
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
-      if not item.waits then menu:CreateButton(ns.UI.SKIP, function() ns.Core.SkipItem(d.item) end) end
-      if item.learn and item.learn.cap then return end -- a rank is no product to refuse
+      if not item.waits then menu:CreateButton(ns.UI.SKIP, function() local live = target() if live then ns.Core.SkipItem(live) end end) end
+      if kind == "rank" then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
-        local live = d.item
+        local live = target()
+        if not live then return end
         if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.LessonKey(live.learn), true) end
       end)
     end)

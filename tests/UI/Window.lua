@@ -150,8 +150,8 @@ craft = { id = 1, qty = 8, line = item.line, spell = "Cooking", craft = { recipe
 ns.UI.Refresh() eq(G.rows ~= drawn, true, "changed quantity redraws")
 eq(over.shown, true, "a compatible redraw keeps the pressed offer")
 over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "release finds what the same spell now offers")
-G.menu["Skip this time"]() eq(skipped, "once", "an open choice still works after a redraw") eq(skippedLine, newLine, "it acts on the menu's product")
-G.menu["Never suggest"]() eq(skipped, "never", "the other open choice still works") eq(skippedLine, newLine, "it also acts on the menu's product")
+G.menu["Skip this time"]() eq(skipped, "once", "an open choice still works after a redraw") eq(skippedLine, craft.line, "it acts on the current line for the same product")
+G.menu["Never suggest"]() eq(skipped, "never", "the other open choice still works") eq(skippedLine, craft.line, "it also acts on the current line")
 G.releaseRow(OneButtonGoldFrame.list, G.rows[1].row) eq(over.shown, true, "nor does another row that scrolls out")
 G.releaseRow(OneButtonGoldFrame.list, over.row)
 eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
@@ -160,6 +160,8 @@ G.rows[2].row:Show() G.fillRow(G.rows[2].row, G.rows[2]) -- scroll back to the s
 hover()
 craft = { id = 2, qty = 8, line = item.line, spell = "Cooking", craft = { recipe = 33 } }
 ns.UI.Refresh() eq(over.shown, false, "a different item with the same profession must get a fresh hover")
+skippedLine = nil
+G.menu["Skip this time"]() G.menu["Never suggest"]() eq(skippedLine, nil, "a menu from a recycled row must not act on either product")
 sought = nil over.scripts.PostClick(over, "LeftButton", false) eq(sought, nil, "the old click cannot find the replacement recipe")
 hover()
 craft.spell = "Tailoring" ns.UI.Refresh() eq(over.shown, false, "gone when the row shows another craft")
