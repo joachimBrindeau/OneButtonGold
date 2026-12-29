@@ -90,8 +90,7 @@ end
 
 local cooling -- the recipe made last: the game tells its cooldown a little later
 ns.On("SPELL_UPDATE_COOLDOWN", function()
-  local r = cooling and ns.char.recipes[cooling]
-  if r then r.ready = ns.Sources.ReadyAt(cooling) or r.ready end -- other spells bring this event too
+  ns.Sources.RefreshCooldown(cooling)
 end)
 
 -- Counts one craft of a line, at what its materials really cost.

@@ -153,10 +153,8 @@ ns.On("SKILL_LINES_CHANGED", function()
 end)
 -- The game lists it as learned only once its profession is opened. What we know of it is enough to plan with.
 ns.On("NEW_RECIPE_LEARNED", function(id)
-  local r = ns.char.lessons[id]
+  local r = ns.Sources.RecordLearned(id)
   if not r then return end
-  ns.char.known[r.prof] = (ns.char.known[r.prof] or 0) + 1
-  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.inputs and r or nil, nil, nil, nil
   ns.Log("learned", { id = r.output, name = not r.output and ns.Sources.RecipeName(id) or nil, copper = ns.Trainer.Paid(id) })
   ns.Core.Replan()
   ns.Refresh()

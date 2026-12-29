@@ -177,7 +177,7 @@ A module may read another module's table only inside functions, never while load
 - Bags are lessons too (`learn.slots`, how many more slots than the smallest one worn). `BagItems()` finds them among our recipes, seen vendor goods and QuestieDB (`ns.FindBags`, kept in `ns.db.bags`), and scans ask for their prices. Only the tooltip tells the size, as the game writes it with `CONTAINER_SLOTS`. `Planner.Learn` makes the same plan with that many more slots (`env.slots`), and lists only the best bag. One we have, or that the plan makes (`from = "craft"`), costs what selling it would bring. `Lesson.lua` equips it by a click in place of the smallest, and a new plan follows. Bags for one kind of goods and bank bags are left out.
 - `Points()`: a function for the planner (`env.skill`) that tells what skill a recipe should give. The game tells only its color, so `Recipes/Known.lua` estimates yellow and green, and keeps `points` and `grey`, the skill where they end, with each recipe.
 - `Knows(id)`: true once a recipe is learned.
-- Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant/Offers.lua` learns vendor goods.
+- `Known.lua` owns saved recipes. It reads them on `TRADE_SKILL_LIST_UPDATE`. `RecordLearned(id)` removes a newly learned lesson, keeps it as a recipe when usable, and returns it for the log. `RefreshCooldown(id)` updates the saved cooldown after a craft, keeping the last known end when the game gives none. `Merchant/Offers.lua` learns vendor goods.
 
 ## `ns.Time`, how long things take
 - `Left()` in `TimeLeft.lua`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.

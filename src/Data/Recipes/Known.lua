@@ -14,9 +14,15 @@ function ns.Sources.Cooldown(id)
 end
 
 -- When its cooldown ends, nil when it is ready.
-function ns.Sources.ReadyAt(id)
+local function readyAt(id)
   local left, running = ns.Sources.Cooldown(id)
   return left > 0 and time() + left or nil, running
+end
+
+-- Other spells bring the cooldown event too: keep the last known end if the game gives none now.
+function ns.Sources.RefreshCooldown(id)
+  local r = id and ns.char.recipes[id]
+  if r then r.ready = readyAt(id) or r.ready end
 end
 
 -- Names of what the game says is not met now. When saving requirements, also keep met places and tools we can track by name.
@@ -65,7 +71,7 @@ local function readRecipe(id, prof, info)
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
-  local ready, running = ns.Sources.ReadyAt(id)
+  local ready, running = readyAt(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   local points, grey = pointsOf(info)
   return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
@@ -100,6 +106,15 @@ local function scanRecipes()
   end
   whenRead()
   ns.Refresh()
+end
+
+-- Keep what we already know of a newly learned recipe until its profession is opened again.
+function ns.Sources.RecordLearned(id)
+  local r = ns.char.lessons[id]
+  if not r then return end
+  ns.char.known[r.prof] = (ns.char.known[r.prof] or 0) + 1
+  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.inputs and r or nil, nil, nil, nil
+  return r
 end
 
 -- Without a tool that no vendor sells, materials would wait in the bags for ever.
