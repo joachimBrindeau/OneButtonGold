@@ -11,27 +11,36 @@ local _, ns = ...
 local X = {}
 ns.Exchanges = X
 
-local all, giving = {}, {} -- by ID, and by the key of what they give: a list each
+local all, giving, taking = {}, {}, {} -- by ID, and by the key of what they give or take: a list each
 
-function X.Clear() all, giving = {}, {} end
+function X.Clear() all, giving, taking = {}, {}, {} end
+
+-- Lists an exchange under each balance it gives or takes, once. put: false to take it off those lists.
+local function file(r, put)
+  local function under(by, key)
+    local list = by[key] or {}
+    by[key] = list
+    for i = #list, 1, -1 do if list[i] == r then table.remove(list, i) end end
+    if put then list[#list + 1] = r end
+  end
+  for _, g in ipairs(r.gives or {}) do under(giving, g.key) end
+  for _, alt in ipairs(r.takes or {}) do
+    for _, t in ipairs(alt) do under(taking, t.key) end
+  end
+end
 
 -- Adds an exchange. One with the same ID replaces the old one.
 function X.Add(r)
-  local old = all[r.id]
-  for _, g in ipairs(old and old.gives or {}) do
-    local list = giving[g.key]
-    for i = #list, 1, -1 do if list[i] == old then table.remove(list, i) end end
-  end
+  if all[r.id] then file(all[r.id], false) end
   all[r.id] = r
-  for _, g in ipairs(r.gives or {}) do
-    giving[g.key] = giving[g.key] or {}
-    table.insert(giving[g.key], r)
-  end
+  file(r, true)
 end
 
 function X.Get(id) return all[id] end
 -- The exchanges that give a balance, in the order they were added.
 function X.Giving(key) return giving[key] or {} end
+-- Those that take it, in any of their alternatives.
+function X.Taking(key) return taking[key] or {} end
 function X.OfQuest(quest) return all["q" .. quest] end
 function X.OfUse(item) return all["u" .. item] end
 function X.Each(fn) for _, r in pairs(all) do fn(r) end end
