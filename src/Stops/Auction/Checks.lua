@@ -222,7 +222,7 @@ function A.BuyStep()
   if qty ~= 0 then
     local money, room = ns.Core.Spendable()
     local part, cost = offer(s, tiers, commodity, money, room)
-    if part == 0 and room and offer(s, tiers, commodity, money) > 0 then return ns.Core.CapStep("ah") end
+    if part == 0 and room and offer(s, tiers, commodity, money) > 0 then return ns.Core.CapStep("ah", s.id) end
     if part > 0 then qty, total = part, cost end
     return A.OrderStep(s.id, qty, total, limit)
   end
