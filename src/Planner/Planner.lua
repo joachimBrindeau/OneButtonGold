@@ -238,17 +238,26 @@ local function newTrips(todo, stock)
   return trips
 end
 
--- Takes the items that a resale's price was quoted with out of what we own. False when the plan already uses them.
-local function claim(o, owned, env)
-  local way = o.exchange
+-- Takes the items that a resale's price was quoted with out of what we own. What the plan already uses must be bought again:
+-- returns the gold for that, now and at usual prices, or nil when it cannot be bought.
+local function claim(o, stock, env)
+  local way, cost, safe = o.exchange, 0, 0
   for key, qty in pairs(way and P.Claims(way, function(key) return P.ItemOf(key) and env.free(P.ItemOf(key)) end) or {}) do
     local id = P.ItemOf(key)
     if id and qty > 0 then
-      if owned[id] < qty then return false end
-      owned[id] = owned[id] - qty
+      local short = qty - stock.owned[id]
+      stock.owned[id] = math.max(0, -short)
+      if short > 0 then
+        local u = P.BuyQuote(id, env)
+        if not u then return end
+        u.id, u.qty = id, short
+        local c, s = take({ u }, 1, stock, {})
+        if not c then return end
+        cost, safe = cost + c, safe + s
+      end
     end
   end
-  return true
+  return cost, safe
 end
 
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
@@ -263,12 +272,13 @@ local function try(c, n, stock, gold, env)
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
-  if not claim(c.o, after.owned, env) then return end
+  local again, againSafe = claim(c.o, after, env)
+  if not again then return end
   local gold1, seconds1, most = fixed(c.o)
-  local worth = spend + gold1 * n
+  local worth = spend + again + gold1 * n
   spend = math.max(0, worth)
   if resold then after.owned[resold] = nil end -- crafts may still use them
-  local cash = math.max(spend, most)
+  local cash = math.max(spend, most + again)
   if cash > math.max(0, gold) then return end -- what we own already costs nothing more
   -- The rest only now: most tries end above.
   for _, what in ipairs({ "todo", "made", "gained", "goods", "full" }) do after[what] = over(stock[what]) end
@@ -277,7 +287,7 @@ local function try(c, n, stock, gold, env)
   local accepted = points * (env.loss or 0) -- what these runs may lose for their skill
   local brings = income + accepted
   if spend ~= 0 then
-    if brings <= c.safe * n * P.SLIPPAGE then return end
+    if brings <= (c.safe * n + againSafe) * P.SLIPPAGE then return end
     if #parts > 0 then -- a craft can make more than we need: these goods pay for all of it
       local safe
       cost, safe = take(c.units, n, unlimited(), {})
