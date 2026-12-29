@@ -78,12 +78,16 @@ local function canTurnIn(s, r)
     end
     if not why then
       for key, qty in pairs(gains) do
-        local gain = qty - (s.kept[key] or 0)
+        local paid = s.kept[key] or 0
         if key == standing then
-          if ns.Sources.Have(key) + gain > cap[2] then why = "Standing ceiling reached for " .. ns.Sources.BalanceName(key) end
+          if ns.Sources.Have(key) + qty - paid > cap[2] then
+            why = "Standing ceiling reached for " .. ns.Sources.BalanceName(key)
+          end
         else
-          local room, unknown = X.Room(key)
-          if unknown or gain > room then why = unknown or "Not enough room for " .. ns.Sources.BalanceName(key) end
+          local room, unknown, total = X.Room(key)
+          if unknown or ns.Planner.RoomUsed(total, qty, paid) > room then
+            why = unknown or "Not enough room for " .. ns.Sources.BalanceName(key)
+          end
         end
         if why then break end
       end

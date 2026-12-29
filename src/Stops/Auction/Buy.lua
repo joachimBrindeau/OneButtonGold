@@ -48,7 +48,7 @@ function A.PurchaseStep()
   if purchase.confirmed then return ns.Step("ah", "Buying " .. goods .. "...") end
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
-  if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
+  if not shortage or shortage.qty < purchase.qty or not ns.CanBuy(shortage) then return A.DropQuote() end
   local limit = math.min(purchase.limit, ns.BuyLimit(shortage))
   if purchase.unit > limit or purchase.total > limit * purchase.qty then return A.DropQuote() end
   local poor = tooDear(purchase.id, purchase.qty, goods, purchase.total)
@@ -189,16 +189,19 @@ ns.On("COMMODITY_PURCHASED", function(id, qty)
 end)
 
 -- Items sold one by one, only ever bought by hand. A bid is not a purchase, so wait until it completes.
-local buyouts = {} -- auction -> { id, copper }
+local buyouts = {} -- auction -> { id, copper, chain }, chain: the deliveries that asked for the item then
 hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction, copper)
   local info = C_AuctionHouse.GetAuctionInfoByID(auction) -- nil when already sold
-  buyouts[auction] = info and { id = info.itemKey.itemID, copper = copper }
+  if not info then buyouts[auction] = nil return end
+  local id = info.itemKey.itemID
+  local shortage = ns.char and A.Shortages(id)
+  buyouts[auction] = { id = id, copper = copper, chain = shortage and shortage.delivery and ns.Deliveries.List() }
 end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local order = buyouts[auction]
   if not order then return end
   buyouts[auction] = nil
   local shortage = A.Shortages(order.id)
-  if shortage and shortage.delivery then ns.Deliveries.Bought(order.id, math.min(1, shortage.delivery), "ah") end
+  if order.chain and ns.Deliveries.List() == order.chain then ns.Deliveries.Bought(order.id, 1, "ah") end
   bought(order.id, 1, order.copper, nil, shortage)
 end)

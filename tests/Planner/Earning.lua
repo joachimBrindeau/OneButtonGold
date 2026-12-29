@@ -256,6 +256,27 @@ chain, why = earn("c1", 5, { joint, side }, {}, {
 eq(chain, nil, "a later step cannot make room for an earlier reward")
 assert(why and why:find("room", 1, true), "explains the earlier reward would overflow")
 
+do
+  local swap = { id = "q16", takes = { { amount("c1", 2) } }, gives = { amount("c1", 2), amount("c2", 1) } }
+  local spend = { id = "q17", takes = { { amount("c1", 1) } }, gives = { amount("c3", 1) } }
+  local env = { have = function(key) return key == "c1" and 4 or 0 end }
+  local function atCap(space, total)
+    env.room = function(key)
+      if key == "c1" then return space, nil, total end
+      return math.huge
+    end
+  end
+  atCap(0, true)
+  eq(earn("c2", 1, { swap }, {}, env), nil, "a same-currency payment gives no room under a cap on total earned")
+  atCap(0, false)
+  eq(assert(earn("c2", 1, { swap }, {}, env)).steps[1].id, swap.id, "a same-currency payment makes room under a balance cap")
+  atCap(2, true)
+  eq(assert(earn("c2", 1, { swap }, {}, env)).steps[1].id, swap.id, "the whole reward fits once")
+  eq(earn("c2", 2, { swap }, {}, env), nil, "two runs need room for both full rewards")
+  local wants = { amount("c2", 1), amount("c3", 1), amount("c2", 2) }
+  eq(earn(wants, nil, { swap, spend }, {}, env), nil, "a later payment cannot restore room used by a previous reward")
+end
+
 local unknownReward = { id = "q6", takes = { {} }, gives = { amount("c1", 5), amount("f1") } }
 -- Five currency are certain, but the standing payment is unknown, so there is no usable chain.
 chain, why = earn("c1", 5, { unknownReward }, {})

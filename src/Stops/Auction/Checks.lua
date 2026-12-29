@@ -14,14 +14,16 @@ function A.Reset()
   A.ResetPriceWait(true)
 end
 
--- Without an ID, keep plan order. A requested ID returns only its shortage.
+-- List buyable shortages in plan order. A lookup by ID also sees held shortages for receipt accounting.
 function A.Shortages(id)
   local out = {}
   for _, s in ipairs(ns.Shortages()) do
-    if s.source == "ah" and (not id or s.id == id) then out[#out + 1] = s end
+    if s.source == "ah" then
+      if id == s.id then return s end
+      if not id and ns.CanBuy(s) then out[#out + 1] = s end
+    end
   end
-  if id then return out[1] end
-  return out
+  if not id then return out end
 end
 
 local function uses(l, id, parts)

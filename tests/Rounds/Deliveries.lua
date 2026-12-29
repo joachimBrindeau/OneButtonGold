@@ -389,6 +389,27 @@ end, "progress")
 eq(turns, 0, "the automatic claim rechecks a cap changed since progress")
 G.has(reason, "Not enough room")
 
+local function currencyPayment(currency)
+  boot()
+  ns.Exchanges.Add({ id = "q10", by = { quest = 10 },
+    takes = { { { key = "c9", qty = 2 } } }, gives = { { key = "c9", qty = 2 } } })
+  G.questLog[10], G.questCurrencies = true, { { currencyID = 9, requiredAmount = 2 } }
+  C_CurrencyInfo.GetCurrencyInfo = function() return currency end
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  G.questWindow(10, "reward", 0)
+  C.Run()
+  return G.turns, ns.Deliveries.List()[1].refused
+end
+
+turns, reason = currencyPayment({ quantity = 4, totalEarned = 10, maxQuantity = 10, useTotalEarnedForMaxQty = true })
+eq(turns, 0, "a currency payment does not free room under a cap on total earned")
+G.has(reason, "Not enough room")
+eq(currencyPayment({ quantity = 4, totalEarned = 10, maxQuantity = 10 }), 1, "the same reward fits a cap on balance")
+eq(currencyPayment({ quantity = 4, totalEarned = 10, maxQuantity = 4 }), 1, "the payment frees room at a full balance cap")
+turns, reason = currencyPayment({ quantity = 4, maxQuantity = 10, useTotalEarnedForMaxQty = true })
+eq(turns, 0, "an unreadable earned total cannot make room for a reward")
+G.has(reason, "Unknown cap")
+
 boot()
 quest(10, 3)
 G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
@@ -524,6 +545,35 @@ eq(ns.char.deliveryBuys[8].qty, 0, "the single-item receipt spends the saved del
 ns.char.mail[8] = nil
 eq(#ns.Shortages(), 0, "losing that incoming item does not restore the purchase allowance")
 
+for _, hadDelivery in ipairs({ true, false }) do
+  boot()
+  ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 1 } } } })
+  G.scan["8"] = 100
+  local order = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [8] = { qty = 1, unit = 100 } } }
+  if hadDelivery then ns.Deliveries.Set(order) end
+  C_AuctionHouse.PlaceBid(9, 100)
+  if hadDelivery then ns.Deliveries.TurnedIn(10) end
+  ns.Deliveries.Set(order)
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
+  eq(ns.char.mail[8], 1, "an earlier bid still counts as incoming")
+  eq(ns.char.deliveryBuys[8].qty, 1, hadDelivery and "a repeat delivery does not pay for the earlier run's bid"
+    or "a new delivery does not pay for a bid placed without one")
+end
+
+do
+  boot()
+  for _, id in ipairs({ 10, 11 }) do
+    ns.Exchanges.Add({ id = "q" .. id, by = { quest = id }, takes = { { { key = "i8", qty = 1 } } } })
+  end
+  G.scan["8"] = 100
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 }, { id = "q11", alt = 1, runs = 1 } },
+    buys = { [8] = { qty = 2, unit = 100 } } })
+  C_AuctionHouse.PlaceBid(9, 100)
+  ns.Deliveries.TurnedIn(10)
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
+  eq(ns.char.deliveryBuys[8].qty, 1, "a bid still pays from its own deliveries after their first one is done")
+end
+
 boot()
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, limits = { once = true },
   takes = { { { key = "i1", qty = 1 } } } })
@@ -583,6 +633,60 @@ eq(G.bag[1], 1, "one click covers only the delivery quantity at its own limit")
 G.bag[1] = nil
 eq(ns.Deliveries.Shortages(ns.Owned)[1], nil, "vendor receipts also use the delivery purchase allowance")
 
+do
+  boot()
+  quest(10, 1)
+  ns.db.vendor[1] = { price = 100 }
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+  local P = ns.Planner
+  local product = P.NewLine({ key = "r7", output = 7, recipe = 7, yield = 1 },
+    { { id = 1, qty = 3, unit = 100, source = "ah" } }, 300, { price = 1000, usual = 1000 })
+  P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
+  table.insert(ns.Lines(), product)
+  G.scan["1"], G.market[1], G.market[7] = 100, { { 100, 50 } }, { { 1000, 50 } }
+  G.fire("AUCTION_HOUSE_SHOW")
+  local shops, auction = ns.ToBuy()
+  eq(shops[1].delivery, 1, "the delivery still has its own vendor order")
+  eq(#auction, 0, "the plan does not offer a competing auction order")
+  eq(#ns.Auction.ChecksSoon(), 1, "only the product is on the price-check list")
+  eq(ns.Auction.BuyStep(), nil, "there is no auction purchase while the delivery lacks the item")
+  G.add(1, 1)
+  shops, auction = ns.ToBuy()
+  eq(#shops, 0, "the held copy covers the delivery")
+  eq(auction[1].qty, 3, "the plan can buy once the delivery has its copy")
+  eq(ns.Auction.ChecksSoon()[2], 1, "price checks can now prepare the plan order")
+  ns.Auction.BuyStep()
+  G.results(7)
+  ns.Auction.BuyStep()
+  G.results(1)
+  local step = ns.Auction.BuyStep()
+  G.has(step.text, "Buy 3 Item1")
+  step.run()
+  G.fire("COMMODITY_PRICE_UPDATED", 100, 300)
+  G.has(ns.Auction.PurchaseStep().text, "Confirm 3 Item1")
+  G.add(1, -1)
+  eq(ns.Auction.PurchaseStep(), nil, "losing the delivery copy stops confirmation of the plan order")
+end
+
+do
+  boot()
+  quest(10, 5)
+  G.questLog[10] = true
+  ns.db.vendor[1] = { price = 100 }
+  local P = ns.Planner
+  ns.char.plan = ns.char.plan or P.NewPlan()
+  for key, source in pairs({ r7 = "ah", r8 = "vendor" }) do
+    local product = P.NewLine({ key = key, output = 7, recipe = 7, yield = 1 },
+      { { id = 1, qty = 3, unit = 100, source = source } }, 300, { price = 1000, usual = 1000 })
+    P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
+    ns.char.plan.lines = { product }
+    G.scan["1"], G.market[1], G.market[7] = 100, { { 100, 50 } }, { { 1000, 50 } }
+    eq(ns.KeptAside(1), 5, "the quest accepted by the player keeps what it needs aside")
+    local shops, auction = ns.ToBuy()
+    eq(#shops + #auction, 1, "a quest the player accepted himself does not stop the plan's own purchases: " .. source)
+  end
+end
+
 boot()
 quest(10, 3)
 quest(11, 2)
@@ -596,7 +700,7 @@ ns.Sources.Price = function() end
 eq(#ns.Shortages(), 0, "no purchase when the current price is unknown")
 G.has(ns.Delivery.Refused().text, "No price for Item1")
 
-local function craftDelivery()
+local function craftDelivery(owner)
   boot()
   G.learn()
   quest(10, 1)
@@ -604,7 +708,7 @@ local function craftDelivery()
   local recipe = assert(ns.char.recipes[77])
   recipe.takes, recipe.gives = { ns.Planner.Balances(2, 1) }, ns.Planner.Balances(1, 1)
   assert(ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {},
-    makes = { [1] = { recipe = 77, qty = 1, unit = 10, units = { { id = 2, qty = 1, unit = 10, source = "vendor" } } } } }))
+    makes = { [1] = { recipe = 77, qty = 1, unit = 10, units = { { id = 2, qty = 1, unit = 10, source = "vendor" } } } } }, owner))
   return assert(ns.Deliveries.CraftParts()[1])
 end
 
@@ -619,6 +723,35 @@ G.cooldown = nil
 eq(#ns.Deliveries.CraftParts(), 0, "cooldown disappearing does not reopen the delivery before a scan")
 ns.Deliveries.Scanned()
 G.has(C.NextStep().text, "Craft 1 Item1")
+
+craftDelivery({ line = "delivery" })
+G.profession = "Leatherworking"
+G.sells, G.goods = 25, {}
+ns.char.paid[2], G.scan["2"], G.market[2] = 100, 20, { { 20, 50 } }
+ns.db.vendor[2] = { price = 100, stock = 0, who = "Vendor" }
+eq(ns.PostingStock(2), 0, "a saved craft keeps its bought reagent aside")
+do
+  local missing = ns.Exchanges.Missing
+  ns.Exchanges.Missing = function() return true end
+  eq(#ns.Deliveries.CraftParts(), 0, "no craft is offered while the exchange facts are missing")
+  eq(ns.PostingStock(2), 0, "the reagent stays aside while the exchange facts are missing")
+  ns.Exchanges.Missing = missing
+end
+G.cooldown = 120
+C.NextStep()
+eq(ns.Deliveries.Next().refused, "On cooldown")
+eq(ns.PostingStock(2), 0, "a refused craft still keeps its bought reagent aside")
+G.fire("MERCHANT_SHOW")
+eq(ns.Merchant.SellStep(), nil, "the merchant cannot offer the refused craft's reagent")
+G.fire("MERCHANT_CLOSED")
+G.profession, G.cooldown = "Leatherworking", nil
+ns.Deliveries.Scanned()
+G.has(C.NextStep().text, "Craft 1 Item1")
+eq(ns.Deliveries.CraftStock(2), 1, "the reopened craft can use the same reagent")
+ns.Deliveries.Skip({ line = { key = "delivery" } })
+eq(ns.PostingStock(2), 1, "skipping releases the reagent")
+G.fire("MERCHANT_SHOW")
+G.has(ns.Merchant.SellStep().text, "Sell 1 Item2")
 
 local part = craftDelivery()
 local P = ns.Planner
