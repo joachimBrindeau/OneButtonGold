@@ -174,6 +174,7 @@ do
     text() G.results(50)
   end
   auction(300) eq(text(), "Buy Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying Item50")
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5002) G.has(text(), "Buying Item50", "a different auction does not answer this purchase")
   G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5001) eq(OneButtonGoldCharDB.mail[50], 1, "comes by mail") G.fire("AUCTION_HOUSE_CLOSED") G.has(text(), "Get Item50 at a mailbox")
   auction(300) C.Run() G.has(text(), "Buying Item50")
   G.clock = G.clock + 31 -- the cached recipe price expired before the close

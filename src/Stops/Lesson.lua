@@ -3,7 +3,7 @@ local _, ns = ...
 local L = {}
 ns.Lesson = L
 
-local bid -- a recipe we asked the Auction House for, until it answers: { item, at }
+local bid -- a recipe we asked the Auction House for, until it answers: { item, auction, at }
 
 local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 -- The most to pay: what it brings, less the trip.
@@ -58,7 +58,7 @@ local function buyout(l)
   for _, t in ipairs(best and tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
   if not best or best.qty ~= 1 or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
   return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(l.item), ns.Money(best.price)), function()
-    bid = { item = l.item, at = time() }
+    bid = { item = l.item, auction = best.auction, at = time() }
     C_AuctionHouse.PlaceBid(best.auction, best.price)
   end, most(l))
 end
@@ -131,7 +131,10 @@ function L.Away(first)
   end
 end
 
-ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR", function()
+ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
+  if bid and bid.auction == auction then bid = nil ns.Refresh() end
+end)
+ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
   if bid then bid = nil ns.Refresh() end
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction/Visit.lua refreshes after clearing ns.at.ah
