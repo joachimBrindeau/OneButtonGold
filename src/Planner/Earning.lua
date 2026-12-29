@@ -38,6 +38,9 @@ local function cheaper(a, b)
 end
 
 -- Cheapest first, not the cheapest mix.
+-- Taking fewer runs of one source could make a cheaper mix. A later source may
+-- need an input an earlier source already used, so this order can miss a plan.
+-- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
 function P.Earn(key, wanted, env)
   local have, price, room, giving = memo(env.have), memo(env.price), memo(env.room), memo(env.giving)
   local function value(s) return s.gold + env.wage * s.seconds end
@@ -64,7 +67,9 @@ function P.Earn(key, wanted, env)
     if not unit then return nil, "No known price or exchange for " .. k end
     if qty > fit(s, k) then return nil, "Not enough room for " .. k end
     local next = fork(s)
-    next.gold, next.buys[id] = next.gold + qty * unit, (next.buys[id] or 0) + qty
+    local prior = next.buys[id]
+    next.buys[id] = { qty = (prior and prior.qty or 0) + qty, unit = unit }
+    next.gold = next.gold + qty * unit
     change(next, k, qty)
     return next
   end

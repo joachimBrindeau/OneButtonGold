@@ -35,7 +35,8 @@ eq(#chain.steps, 1, "one kind of delivery")
 eq(chain.steps[1].id, "q1", "delivery that pays the currency")
 eq(chain.steps[1].alt, 1, "the only alternative")
 eq(chain.steps[1].runs, 2, "two deliveries")
-eq(chain.buys[1], 6, "six goods to buy")
+eq(chain.buys[1].qty, 6, "six goods to buy")
+eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
 
 local choice = { id = "q2", takes = { { amount("i1", 3) }, { amount("i2", 2) } }, gives = { amount("c1", 5) } }
 -- Three goods at 7 cost 21, but the second alternative costs only 16 for two goods at 8.
@@ -52,7 +53,7 @@ eq(chain.gold, 21, "the faster exchange costs more gold")
 
 -- Three goods are needed, two already held, so only one at 7 copper is bought.
 chain = assert(earn("c1", 5, { delivery }, { [1] = 7 }, { have = function(key) return key == "i1" and 2 or 0 end }))
-eq(chain.buys[1], 1, "uses the goods already held")
+eq(chain.buys[1].qty, 1, "uses the goods already held")
 eq(chain.gold, 7, "held goods cost nothing")
 
 local fill = { id = "u3", takes = { { amount("i3", 1), amount("i2", 2) } }, gives = { amount("i1", 3) } }
@@ -63,7 +64,8 @@ eq(chain.seconds, 20, "time to fill and deliver")
 eq(#chain.steps, 2, "both exchanges")
 eq(chain.steps[1].id, "u3", "fill first")
 eq(chain.steps[2].id, "q1", "deliver second")
-eq(chain.buys[2], 2, "two goods for the first step")
+eq(chain.buys[2].qty, 2, "two goods for the first step")
+eq(chain.buys[2].unit, 8, "preserves the first step's quoted unit price")
 eq(chain.buys[1], nil, "the first step gives the item to deliver")
 
 -- The same fill and delivery take two links, so one is not enough.
@@ -91,6 +93,13 @@ eq(chain.steps[1].id, "q2", "the once-only delivery")
 eq(chain.steps[1].runs, 1, "one permitted run")
 eq(chain.steps[2].id, "q1", "the repeatable delivery makes up the rest")
 eq(chain.steps[2].runs, 2, "two remaining runs")
+
+-- With only the first alternative priced, all three runs buy the same good: nine at 7 copper cost 63.
+chain = assert(earn("c1", 15, { choice, delivery }, { [1] = 7 }, {
+  depth = 1, left = function() return 2 end,
+}))
+eq(chain.buys[1].qty, 9, "combines purchases of the same good across sources")
+eq(chain.buys[1].unit, 7, "keeps the price per good, not the total")
 
 -- With a limit of two, the same 15 points take two at 16 copper and one at 21, or 53 copper.
 chain = assert(earn("c1", 15, { choice, delivery }, { [1] = 7, [2] = 8 }, {
@@ -154,7 +163,8 @@ local rebate = { id = "q8", takes = delivery.takes, gives = { amount("c1", 5), a
 -- Six points require two whole runs for ten points. Six goods cost 42 and two 10-copper rewards leave 22.
 chain = assert(earn("c1", 6, { rebate }, { [1] = 7 }))
 eq(chain.steps[1].runs, 2, "rounds up to whole runs")
-eq(chain.buys[1], 6, "the reward does not reduce required goods")
+eq(chain.buys[1].qty, 6, "the reward does not reduce required goods")
+eq(chain.buys[1].unit, 7, "the reward does not reduce the unit price")
 eq(chain.seconds, 20, "both runs take time")
 eq(chain.gold, 22, "net copper after the rebates")
 
