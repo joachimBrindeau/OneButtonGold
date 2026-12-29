@@ -523,6 +523,14 @@ local function worthOf(o, with, without, terms)
   return gain * plans + math.max(0, gold) * (payback - plans), gold, points
 end
 
+-- What a lesson is worth, whatever it gives: what the plan gains with it, less the plan without it, its cost and its trip.
+-- l: gets worth, gain and points. True when it repays.
+local function weigh(l, o, with, without, terms, cost)
+  local worth, gain, points = worthOf(o, with, without, terms)
+  l.worth, l.gain, l.points = worth - cost, gain, points
+  return l.worth > 0
+end
+
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
 -- Ways come in this order: what we have the skill for, then what we can pay now, then a known price, then what costs the least with its trip.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
@@ -545,19 +553,16 @@ function P.Learn(opps, lessons, terms, budget)
     if p ~= q then return p < q end
     return (x.recipe or x.item or 0) < (y.recipe or y.item or 0)
   end)
-  -- What a bag adds, after bags that gave this many slots. free: its trip is already paid.
-  local function weigh(o, l, had, free)
-    for _, n in ipairs({ had, had + l.slots }) do
-      roomy[n] = roomy[n] or n == 0 and before or bestPlan(opps, setmetatable({ slots = n }, { __index = terms }), budget)
-    end
-    local worth, gain = worthOf(o, roomy[had + l.slots], roomy[had], terms)
-    l.worth, l.gain = worth - l.cost - (free and 0 or (l.seconds or 0) * terms.wage), gain
+  -- The plan with this many more slots.
+  local function withSlots(n)
+    roomy[n] = roomy[n] or n == 0 and before or bestPlan(opps, setmetatable({ slots = n }, { __index = terms }), budget)
+    return roomy[n]
   end
   for _, o in ipairs(ordered) do
     local l = o.learn
     local cost = l.cost + (l.seconds or 0) * terms.wage
     if l.slots then
-      weigh(o, l, 0)
+      weigh(l, o, withSlots(l.slots), before, terms, cost)
       if l.worth > (bag and bag.learn.worth or 0) then bag = o end
     elseif l.room then -- a rank: worth the skill points it makes possible, nothing where those do not count
       l.worth, l.gain, l.points = (terms.points and l.room * terms.point or 0) - cost, 0, l.room
@@ -568,9 +573,7 @@ function P.Learn(opps, lessons, terms, budget)
       local repays = false -- never what an earlier look left in l.worth
       if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
         all[#opps + 1] = o
-        local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
-        l.worth, l.gain, l.points, l.output = worth - cost, gain, points, o.output
-        repays = l.worth > 0
+        repays, l.output = weigh(l, o, bestPlan(all, terms, budget), before, terms, cost), o.output
       end
       if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end
     end
@@ -586,8 +589,7 @@ function P.Learn(opps, lessons, terms, budget)
     if n > (bag.copies or math.huge) then l.from, l.cost, l.who = "ah", bag.ask, nil end
     if l.from ~= "bags" and l.from ~= "craft" then spent = spent + (l.cost or math.huge) end
     if l.slots <= 0 or spent > budget then break end
-    weigh(bag, l, had, true)
-    if l.worth <= 0 then break end
+    if not weigh(l, bag, withSlots(had + l.slots), withSlots(had), terms, l.cost) then break end -- the first paid the trip
     out[#out + 1], had = l, had + l.slots
   end
   table.sort(out, function(a, b)
