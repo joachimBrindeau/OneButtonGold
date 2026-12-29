@@ -65,10 +65,10 @@ function C.Phases()
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
-  local lessons = { [false] = {}, [true] = {} }
+  local lessons, farm = { [false] = {}, [true] = {} }, {}
   for _, l in ipairs(not C.Collects() and ns.Worthwhile.All() or {}) do
     if ns.Sources.Open(l) then
-      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
+      table.insert(l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
   -- Paid goods the plan does not use: to sell, or to keep. Those to collect are in that section.
@@ -90,6 +90,7 @@ function C.Phases()
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },
+    { key = "farm", label = "Worth farming", items = farm },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
     if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end

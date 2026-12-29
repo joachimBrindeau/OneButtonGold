@@ -240,6 +240,25 @@ do
   G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil
   eq(dropped(0.5, 2), nil, "two bodies tell nothing: left to a collector") eq(dropped(1e-9, 500), nil, "too many kills to be worth it")
   l = advise(function() G.goods[2], G.scan["50"] = nil, 300 end) eq(l.from, "ah", "the Auction House when it is on sale there: no hunt")
+  eq(phase("farm"), nil, "nor one to farm")
+  -- What the player has to farm himself is shown with what it takes, but the button never leads there.
+  local function farmed(source, ready)
+    advise(function()
+      local lib = GetLibQuestieDB() lib.Item.vendors = function() end GetLibQuestieDB = function() return lib end
+      G.goods[2], G.requires = nil, "Requires Tailoring (" .. (ready or 200) .. ")" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
+      ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { source } or nil end }
+      ForeverDBAPI = { GetDrops = function() return {} end }
+    end) G.fire("MERCHANT_CLOSED")
+    eq(phase("learn"), nil, "nothing to get right away") eq(text():find("Robe"), nil, "no trip")
+    local found = phase("farm") return found and found[1].learn
+  end
+  local seller = { npcID = 1, parent = { headerID = -58 } }
+  l = farmed({ itemID = 50, parent = seller }) eq(l.from, "vendor", "a vendor nobody visited") eq(l.ask, true, "his price is unknown") eq(l.points > 0, true, "for its skill")
+  l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }) G.has(l.needs[1], "9000 standing")
+  G.bag[50] = 1 eq(C.NextStep().item, 50, "once we have it, use it") eq(phase("farm"), nil, "nothing left to farm") G.bag[50] = nil
+  l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }, 210) eq(l.skill, 210, "needs skill too") eq(#l.needs, 2, "both are told")
+  G.rank = 210 G.fire("SKILL_LINES_CHANGED") l = phase("farm")[1].learn eq(#l.needs, 1, "the skill is reached") G.has(l.needs[1], "standing", "the standing is not")
+  l = farmed({ itemID = 50, cr = 12, parent = {} }) eq(l.from, "drop", "a drop without a known chance")
   ATTC, ForeverDBAPI = nil, nil
   -- A profession at its cap: the next rank comes from the trainer by the same rule, but only where skill counts.
   local function ranked(mode, cost, change)

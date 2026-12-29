@@ -543,6 +543,7 @@ end
 
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
 -- Ways come in this order: what we have the skill for, then what we can pay now, then a known price, then what costs the least with its trip.
+-- Those the player has to farm (learn.farm) come after all others.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
@@ -556,6 +557,7 @@ function P.Learn(opps, lessons, terms, budget)
   local function payable(l) return l.cost <= budget or l.from == "bags" or l.from == "craft" end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
+    if (x.farm or false) ~= (y.farm or false) then return not x.farm end
     if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
     if payable(x) ~= payable(y) then return payable(x) end
     if (x.ask or false) ~= (y.ask or false) then return not x.ask end
