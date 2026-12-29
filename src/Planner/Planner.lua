@@ -222,7 +222,7 @@ local function try(c, n, stock, gold, env)
   if exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
     carried = over(stock.carried), bought = {}, used = {} }, {}
-  local resold = c.o.kind == "vendor" and c.o.output -- always bought: those we own are no materials for it
+  local resold = P.FromVendor(c.o) and c.o.output -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
@@ -249,7 +249,7 @@ local function try(c, n, stock, gold, env)
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
   local recordedCost, worst = 0, 0
-  if c.o.kind == "craft" then
+  if c.o.recipe then
     -- take() adds the parts of each part before that part, so their recorded costs are ready here.
     for _, p in ipairs(parts) do
       local costNow, costWorst = recorded(p.u.units, env, after.made, after.bought)
@@ -312,7 +312,7 @@ end
 -- and what we own may need a reason why it stays unused, which try() gives.
 local function refused(c, stock, gold, env)
   if c.o.exchange then return end
-  local resold, todo, gain, buys = c.o.kind == "vendor" and c.o.output, {}, c.income, false
+  local resold, todo, gain, buys = P.FromVendor(c.o) and c.o.output, {}, c.income, false
   for _, u in ipairs(c.units) do
     if u.recipe then return end
     if u.id == resold or stock.owned[u.id] <= 0 then
@@ -407,7 +407,7 @@ local function partsFirst(lines)
   return out
 end
 
--- opps: { key, kind = "craft"|"vendor", output, yield, inputs = { { id, qty } }, stock }
+-- opps: { key, output, yield, inputs = { { id, qty } }, stock }, with recipe for a craft and exchange for what balances pay
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,

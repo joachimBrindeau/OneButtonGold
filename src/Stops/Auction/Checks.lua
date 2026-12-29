@@ -121,7 +121,7 @@ local function uncheckedProducts()
   local bought, out = ns.char.plan.bought, {}
   local lines = bought and select(2, buyable()) or ns.Lines()
   for _, l in ipairs(lines) do
-    if (not bought or l.late) and l.kind == "craft" and not l.part and l.left > 0 and not checked[l] then out[#out + 1] = l end
+    if (not bought or l.late) and l.recipe and not l.part and l.left > 0 and not checked[l] then out[#out + 1] = l end
   end
   return out
 end

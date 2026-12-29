@@ -6,7 +6,7 @@ local eq = G.eq
 local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 10000 } end
 -- recipe(output, { item, count, ... }, yield, casts allowed)
 local function recipe(output, inputs, yield, stock)
-  local r = { key = "r" .. output, kind = "craft", output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
+  local r = { key = "r" .. output, output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
   for i = 1, #inputs, 2 do r.inputs[#r.inputs + 1] = { inputs[i], inputs[i + 1] } end
   return r
 end

@@ -34,7 +34,7 @@ local function needless(id, n, unit)
   for _, l in ipairs(char().plan and char().plan.lines or {}) do
     if l.output == id and not l.part then toPost = toPost + l.toPost end
     for _, i in ipairs(l.left > 0 and l.inputs or {}) do
-      if i.id == id and l.kind == "vendor" then
+      if i.id == id and G.ns.Planner.FromVendor(l) then
         if char().mode == "leveler" then return ("bought %d Item%d to resell while only leveling"):format(n, id) end
         if n > l.left then return ("bought %d Item%d to resell, planned %d"):format(n, id, l.left) end
         return unit > i.unit * 1.1 + 0.001 and ("bought Item%d at %s, planned at %s"):format(id, unit, i.unit) or nil
@@ -396,7 +396,7 @@ end
 local handCrafts = 0
 local function craftByHand()
   local lines = {}
-  for _, l in ipairs(G.ns.Lines()) do if l.kind == "craft" and G.ns.Craft.Craftable(l) > 0 then lines[#lines + 1] = l end end
+  for _, l in ipairs(G.ns.Lines()) do if l.recipe and G.ns.Craft.Craftable(l) > 0 then lines[#lines + 1] = l end end
   if #lines == 0 then return end
   local l = lines[random(#lines)]
   leave() S.open(l.prof)
@@ -722,7 +722,7 @@ for run = 1, RUNS do
   random, lastAuction, unanswered, paid, sales, late, G.withdrawn = G.random(run), 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
   price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
-  if run % 6 == 0 then char().recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end
+  if run % 6 == 0 then char().recipes[80] = { key = "r80", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
   -- Some goods are on sale already, so that they can come back while others wait in the bags.

@@ -461,7 +461,7 @@ G.fire("MAIL_SHOW") C.Run() G.deliver() awaited(100, "only the goods of the same
 -- Looting order: money, started stacks, the best craft's materials in balance, goods to sell.
 do
   C = G.start() G.stack, G.slots = 20, 6 G.bag[7] = 5
-  local function craft(out, a, b) return { key = "r" .. out, kind = "craft", output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, spend = 1, share = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
+  local function craft(out, a, b) return { key = "r" .. out, output = out, yield = 1, recipe = out, prof = "X", left = 40, runs = 40, toPost = 0, unitCost = 1, profit = 1, spend = 1, share = 1, inputs = { { id = a, qty = 1, unit = 1, source = "ah" }, { id = b, qty = 1, unit = 1, source = "ah" } } } end
   OneButtonGoldCharDB.plan = { lines = { craft(3, 1, 2), craft(8, 4, 6) }, spend = 1, profit = 1, at = 0 }
   local function m(id, n, kind) return { kind = kind or "buyer", id = id, n = n } end
   G.inbox = { m(6, 20), m(3, 20, "expired"), m(4, 20), m(1, 20), m(1, 20), m(2, 20), m(2, 20), m(7, 10, "expired"), m(9, 1, "seller") }

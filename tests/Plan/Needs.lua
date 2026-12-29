@@ -5,7 +5,7 @@ local eq = G.eq
 do -- Mail and vendor selection can ask for the rank of each item many times per visit.
   G.start()
   local ns = G.ns
-  local recipe = { key = "r77", kind = "craft", output = 3, recipe = 77, yield = 1 }
+  local recipe = { key = "r77", output = 3, recipe = 77, yield = 1 }
   local inputs = { { id = 2, qty = 1 }, { id = 4, qty = 1 }, { id = 1, qty = 2 } }
   local line = ns.Planner.NewLine(recipe, inputs, 100, { price = 1000 })
   ns.Planner.Grow(line, 10)
@@ -21,7 +21,7 @@ end
 do
   local C = G.start()
   local ns = G.ns
-  local line = ns.Planner.NewLine({ key = "v5", kind = "vendor", output = 5, yield = 1 }, { { id = 5, qty = 1, unit = 100 } }, 100, { price = 500 })
+  local line = ns.Planner.NewLine({ key = "v5", output = 5, yield = 1 }, { { id = 5, qty = 1, unit = 100 } }, 100, { price = 500 })
   ns.Planner.Grow(line, 1)
   ns.char.plan = ns.Planner.NewPlan({ line })
   G.has(C.NextStep().text, "No current vendor price for Item5")

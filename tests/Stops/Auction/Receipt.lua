@@ -35,7 +35,7 @@ do
   local function buying(two)
     C = G.start()
     local inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, two and { id = 4, qty = 2, unit = 60, source = "ah" } or nil }
-    OneButtonGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
+    OneButtonGoldCharDB.plan = { lines = { { key = "c", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = inputs, left = 5, runs = 5, toPost = 0, unitCost = 200, price = 900, usual = 1000, profit = 0, spend = 0, share = 0 } } }
     OneButtonGoldCharDB.plan.bought = true
     G.market[1], G.market[4] = { { 100, 5000 } }, { { 60, 5000 } }

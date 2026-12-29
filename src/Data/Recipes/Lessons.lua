@@ -151,7 +151,7 @@ local function addBags(out, lineOf)
     local l = { item = id, slots = 0, total = total }
     local cost, from, who = lesson(id, ns.Unworn(id))
     local line = lineOf(id)
-    if from ~= "bags" and line and line.kind == "craft" and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
+    if from ~= "bags" and line and line.recipe and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
     local copies = from == "bags" and ns.Unworn(id) or from == "craft" and line.left * line.yield or nil
     local ask, where = lesson(id, 0)
     if cost and not ns.db.never[ns.LessonKey(l)] then l.slots = (bagSize(id) or 0) - size end

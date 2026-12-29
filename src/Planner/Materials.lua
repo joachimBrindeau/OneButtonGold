@@ -3,9 +3,11 @@ local _, ns = ...
 local P = ns.Planner
 
 -- What a line still uses up: the materials of a craft that is not finished, for one craft each.
-function P.Inputs(l) return l.kind == "craft" and l.left > 0 and l.inputs or {} end
--- True while goods must still be bought from a vendor to sell as they are.
-function P.Resells(l) return l.kind == "vendor" and l.left > 0 end
+function P.Inputs(l) return l.recipe and l.left > 0 and l.inputs or {} end
+-- True for goods that a vendor sells for gold, to sell as they are: nothing makes them, and no balance pays for them.
+function P.FromVendor(o) return not o.recipe and not o.exchange end
+-- True while such goods must still be bought.
+function P.Resells(l) return P.FromVendor(l) and l.left > 0 end
 
 -- What the lines still need of each material, in the order they need it.
 local function needs(lines)

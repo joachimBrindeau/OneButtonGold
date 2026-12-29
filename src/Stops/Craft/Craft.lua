@@ -33,7 +33,7 @@ function M.Step()
   if not prof then return end
   if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(ns.Lines()) do
-    local n = line.kind == "craft" and line.prof == prof and M.Craftable(line) or 0
+    local n = line.recipe and line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
       local places, what = ns.Sources.Unmet(line.recipe, false), ns.Goods(n * line.yield, line.output)
       if ns.Sources.Cooldown(line.recipe) > 0 then

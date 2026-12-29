@@ -28,7 +28,7 @@ function ns.Sources.Opportunities(earn, have)
   end
   for id, v in pairs(ns.db.vendor) do
     if not ns.Sources.VendorBlocked(id) and ns.Sources.Sellable(id) then
-      opps[#opps + 1] = { key = ns.VendorKey(id), kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
+      opps[#opps + 1] = { key = ns.VendorKey(id), output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
     end
   end
   if earn and X.Ready() and not X.Missing() then
@@ -49,7 +49,7 @@ function ns.Sources.Opportunities(earn, have)
         needs = standing and { true, standing = standing }, place = place }
       local way = P.PriceWay(offer, have, earn)
       if way then
-        opps[#opps + 1] = { key = r.id, kind = "exchange", output = id, yield = 1, stock = 1,
+        opps[#opps + 1] = { key = r.id, output = id, yield = 1, stock = 1,
           inputs = {}, exchange = way, offer = offer }
       end
     end)

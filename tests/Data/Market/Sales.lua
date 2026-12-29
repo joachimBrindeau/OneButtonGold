@@ -38,7 +38,7 @@ do
   eq(line().left, 100, "planned at the Auction House") eq(line().inputs[1].source, "ah", "from there") eq(line().inputs[1].unit, 100, "at its price")
   has(text(), "Buy 3 Item1, 270c")
   C = G.start() G.learn() G.goods = { { id = 3, price = 50, stock = 3 }, { id = 2, price = 50, stock = -1 } } plan()
-  eq(line().kind, "craft", "making many gains more than reselling three") eq(line().left, 100, "all of them")
+  eq(line().key, "r77", "making many gains more than reselling three") eq(line().left, 100, "all of them")
 end
 
 ---------------------------------------------------------------- our own sales
@@ -46,7 +46,7 @@ do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
   local P = G.planner()
   local function own(sold, expired, unit, now)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, errand = function() end, seconds = function() return 0 end, skip = {},
+    return P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
       price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
   end
@@ -77,7 +77,7 @@ do
   eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "since the first we know of") eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "which stays")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", kind = "craft", output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } }, errand = function() end, seconds = function() return 0 end, skip = {},
+    local l = P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", recipe = 1, output = 1, yield = 1, inputs = { { 6, 1 } } } } }, errand = function() end, seconds = function() return 0 end, skip = {},
       sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
       price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)

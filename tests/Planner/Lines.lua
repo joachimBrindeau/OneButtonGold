@@ -2,8 +2,8 @@
 local G, P = ...
 local eq = G.eq
 
-local goods = { key = "v4", kind = "vendor", output = 4, yield = 1 }
-local craft = { key = "r3", kind = "craft", output = 3, yield = 2 }
+local goods = { key = "v4", output = 4, yield = 1 }
+local craft = { key = "r3", recipe = 1, output = 3, yield = 2 }
 local sale = { price = 100, usual = 120, days = 9, share = 0.5 }
 
 local l = P.NewLine(goods, {}, 0, sale) P.Grow(l, 10, { cost = 500, spend = 500, profit = 200 })

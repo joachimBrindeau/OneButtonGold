@@ -62,7 +62,7 @@ local function directions(auctionCapped)
   end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
-    if line.kind == "craft" then
+    if line.recipe then
       local n, cramped = ns.Craft.Craftable(line)
       if n > 0 then -- the same click starts the craft
         local places = (ns.char.recipes[line.recipe] or {}).places

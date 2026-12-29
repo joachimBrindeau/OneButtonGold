@@ -49,7 +49,7 @@ local function recipes()
     elseif f[1] == "D" and f[4] ~= "0" then
       local inputs = {} for id, q in f[7]:gmatch("(%d+):(%d+)") do inputs[#inputs + 1] = { tonumber(id), tonumber(q) } end
       if #inputs > 0 then
-        byID[f[2]] = { key = "r" .. f[2], kind = "craft", output = tonumber(f[4]), inputs = inputs,
+        byID[f[2]] = { key = "r" .. f[2], kind = "craft", recipe = tonumber(f[2]), output = tonumber(f[4]), inputs = inputs,
           yield = math.max(1, math.floor(tonumber(f[5]))), stock = tonumber(f[6]) > 60 and 1 or nil }
       end
     elseif f[1] == "R" then known[f[4]] = true end
@@ -189,7 +189,7 @@ replay("Rolling, no sales, 50g limit", P, opps, vendor, all, days, math.max(1, #
 -- A small market that can use the whole limit, then has no headroom on later visits.
 local market, small = {}, { [1] = price(5000, 10000, { 5000 }) }
 for id = 2, 6 do
-  market[#market + 1] = { key = tostring(id), kind = "craft", output = id, yield = 1, inputs = { { 1, 1 } } }
+  market[#market + 1] = { key = tostring(id), kind = "craft", recipe = id, output = id, yield = 1, inputs = { { 1, 1 } } }
   small[id] = price(10000, 10000, { 10000, 10000, 10000, 10000, 10000 })
 end
 local peak, spent = replay("Limit check, no sales", P, market, {}, { small, small, small }, { 1, 2, 3 }, 1, 3, true, 0, limit)

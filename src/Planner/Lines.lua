@@ -10,7 +10,7 @@ function P.NewLine(o, units, unitCost, sale)
   local inputs = {}
   for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
   sale = sale or {}
-  return { key = o.key, kind = o.kind, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
+  return { key = o.key, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
     left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, exchange = o.exchange,
     price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end
@@ -56,7 +56,7 @@ function P.Paid(l, unit) l.unitCost = math.max(l.unitCost, unit) end
 
 -- Bought to resell. A new plan may craft them instead: then its runs stay.
 function P.Bought(l, qty, unit)
-  if l.kind == "vendor" or l.kind == "exchange" then l.left = math.max(0, l.left - qty) end
+  if not l.recipe then l.left = math.max(0, l.left - qty) end
   l.toPost, l.spare = l.toPost + qty, nil
   P.Paid(l, unit)
 end
@@ -76,7 +76,7 @@ function P.Posted(l, qty) l.toPost = math.max(0, l.toPost - qty) end
 -- their materials may be paid.
 function P.Returned(l, qty, unknown)
   l.toPost, l.held, l.spare = l.toPost + qty, nil, nil
-  if l.kind == "vendor" and unknown > 0 then P.Cut(l, math.max(0, l.left - unknown)) end
+  if P.FromVendor(l) and unknown > 0 then P.Cut(l, math.max(0, l.left - unknown)) end
 end
 function P.Hold(l, loss) l.held = loss end
 -- A new visit: look at the price again. owned: the player may have sold some by hand.

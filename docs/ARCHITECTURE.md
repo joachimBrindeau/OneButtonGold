@@ -129,7 +129,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
 - `ns.Skipped()`: lines with goods to post that the player skipped this time. `ns.LinesToPost(id)`: the lines whose goods of an item wait to be posted, of the plan first and then the skipped ones.
-- `ns.Planner.Inputs(line)`: what a craft that is not finished still uses. `ns.Planner.Resells(line)`: goods to resell must still be bought.
+- `ns.Planner.Inputs(line)`: what a craft that is not finished still uses. `ns.Planner.Resells(line)`: goods to resell must still be bought. What a record or a line holds tells what it is, and no field names its kind: `recipe` for a craft, `exchange` for goods that balances pay for, neither for goods a vendor sells for gold (`ns.Planner.FromVendor`).
 - `ns.LineFor(old, unit)`: the line for goods bought or made for `old`. Adds a new one when the plan no longer has any.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold. `ns.Core.Recheck()` looks at those on hold again, at each visit and after each scan.
 - `ns.RecipeKey(id)`: how a recipe is named in plans and in `ns.db.never`. `ns.LessonKey(learn)`: the same for a recipe or a bag.

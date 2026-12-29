@@ -74,7 +74,7 @@ local function readRecipe(id, prof, info)
   local ready, running = readyAt(id)
   local once = (cooldown > 60000 or running > 60) and 1 or nil
   local points, grey = pointsOf(info)
-  return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
+  return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, recipe = id, prof = prof, output = s.outputItemID,
     ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end

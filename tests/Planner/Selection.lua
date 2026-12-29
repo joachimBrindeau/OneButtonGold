@@ -21,7 +21,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
     local prices = { [1] = sale(1000), [2] = sale(100), [3] = sale(900), [4] = sale(100) }
     prices[2].supply = supply
     local out = {}
-    for _, l in ipairs(P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", kind = "craft", output = 3, yield = 1, inputs = { { 4, 1 } } } },
+    for _, l in ipairs(P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", recipe = 1, output = 3, yield = 1, inputs = { { 4, 1 } } } },
       { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() end,
         have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 10000).lines) do out[l.key] = l.runs end
     return out
@@ -30,7 +30,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
 end
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", kind = "craft", output = 1, yield = 1, inputs = { { 2, 1 } } } }, { errand = function() end, seconds = function() return 0 end, skip = {},
+  return #P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } } }, { errand = function() end, seconds = function() return 0 end, skip = {},
     price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
     have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
 end
@@ -44,7 +44,7 @@ local function sale(now, listed) return { now = now, low = now, median = now + 1
 local function make(count, o)
   local opps, prices = {}, { [2] = o.material }
   for i = 1, count do
-    opps[i] = { key = string.char(96 + i), kind = "craft", output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
+    opps[i] = { key = string.char(96 + i), recipe = 1, output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
   return P.Plan(opps, { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,

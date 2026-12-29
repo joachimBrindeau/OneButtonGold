@@ -46,7 +46,7 @@ function S.flip(stock)
   G.market[5] = { { 1000, 50 } }
   G.goods = { { id = 5, price = 50, stock = stock or -1 } }
   S.plan()
-  eq(#G.ns.Core.Lines(), 1, "one flip planned") eq(S.line().kind, "vendor", "a vendor flip")
+  eq(#G.ns.Core.Lines(), 1, "one flip planned") eq(G.ns.Planner.FromVendor(S.line()), true, "a vendor flip")
   return G.ns.Core
 end
 function S.bought()

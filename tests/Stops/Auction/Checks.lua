@@ -9,7 +9,7 @@ do
   -- 5 crafts of Item3 from 2 Item1 (100c) and 2 Item4 (60c) each. They cost 320c and sell for about 900c.
   local function start()
     C = G.start()
-    OneButtonGoldCharDB.plan = { lines = { { key = "c", kind = "craft", output = 3, yield = 1, prof = "X", recipe = 77,
+    OneButtonGoldCharDB.plan = { lines = { { key = "c", output = 3, yield = 1, prof = "X", recipe = 77,
       inputs = { { id = 1, qty = 2, unit = 100, source = "ah" }, { id = 4, qty = 2, unit = 60, source = "ah" } },
       left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = 0, spend = 1600, share = 0 } } }
     G.market[1], G.market[3], G.market[4] = { { 100, 5000 } }, { { 900, 500 } }, { { 60, 5000 } }
@@ -49,7 +49,7 @@ do
   end
   for profit, again in pairs({ [100] = true, [1000] = false }) do -- a small loss is no reason to plan again. Profit of the product that stays
     start() C.Lines()[1].profit = 100
-    table.insert(C.Lines(), { key = "y", kind = "craft", output = 6, yield = 1, prof = "X", recipe = 78, inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } },
+    table.insert(C.Lines(), { key = "y", output = 6, yield = 1, prof = "X", recipe = 78, inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } },
       left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = profit, spend = 0, share = 0 })
     G.market[6], G.market[3] = { { 900, 500 } }, { { 340, 500 } } answer(3) answer(6) answer(1)
     has(text(), again and "Making a new plan" or "Buy 10 Item1")
@@ -208,5 +208,5 @@ do
   start() G.items[3], G.market[3], C.Lines()[1].toPost = true, { { 900, 500 } }, 1 G.add(3, 1) answer(3) has(text(), "Post 1 Item3")
   G.bound[3] = true local asked = #G.searches has(S.checking(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")
   -- goods to resell are not checked: a vendor sells them, not the Auction House
-  start() second(5) C.Lines()[1].kind = "vendor" has(S.checking(), "Checking Item3")
+  start() second(5) C.Lines()[1].recipe = nil has(S.checking(), "Checking Item3")
 end

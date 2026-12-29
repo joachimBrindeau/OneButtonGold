@@ -114,7 +114,7 @@ C = flip() G.slow = true C.Run() G.add(5, 20) C.MakePlan() eq(#C.Lines(), 1, "on
 G.scan = {} C.MakePlan() eq(line().left, 0, "no longer worth buying") eq(line().profit, 0, "no profit promised") eq(line().toPost, 20, "but still to post")
 
 C = materials() -- goods waiting to be posted are not materials
-local mine = { kind = "vendor", output = 1, left = 0, toPost = 200, inputs = {}, unitCost = 1, usual = 100 }
+local mine = { output = 1, left = 0, toPost = 200, inputs = {}, unitCost = 1, usual = 100 }
 table.insert(C.Lines(), mine) G.bag[1] = 200 C.MakePlan() eq(OneButtonGoldCharDB.plan.spend, 20000, "buys its own")
 G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") eq(C.NextStep().run, nil, "not crafted away")
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
