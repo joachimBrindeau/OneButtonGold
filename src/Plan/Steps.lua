@@ -77,7 +77,7 @@ local function directions(auctionCapped)
     end
     return out
   end
-  local shops, ah, poor, capped = ns.ToBuy()
+  local shops, ah, poor, capped, unpriced = ns.ToBuy()
   shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
@@ -93,10 +93,18 @@ local function directions(auctionCapped)
   if not ns.at.ah and ns.ToCancel()[1] then return auction("cancel", "cancel") end
   if not tight then
     if capped then return C.CapStep("plan") end
-    if auctionCapped or not poor then return end
-    local step = ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil, "The plan continues when you have enough gold to buy one.")
-    step.poor = true
-    return step
+    if auctionCapped then return end
+    if poor then
+      local step = ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil, "The plan continues when you have enough gold to buy one.")
+      step.poor = true
+      return step
+    end
+    if unpriced then
+      local step = ns.Step("vendor", "No current vendor price for " .. ns.Name(unpriced), nil, "The plan cannot buy it without a current price.")
+      step.unpriced = true
+      return step
+    end
+    return
   end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
@@ -130,9 +138,10 @@ function C.NextStep()
   if here then here.here = true return here end
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
-  local away = lesson and (post(true) or lesson) or directions(auctionCapped) or ns.Delivery.Away()
-  local blocked = away and (away.capped or away.poor) and away -- said only when there is nothing else to do
+  local away = lesson and (post(true) or lesson) or directions(auctionCapped)
+  local blocked = away and (away.capped or away.poor or away.unpriced) and away -- said only when there is nothing else to do
   if blocked then away = nil end
+  away = away or ns.Delivery.Away()
   if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() then
@@ -143,6 +152,8 @@ function C.NextStep()
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
+  local refused = ns.Delivery.Refused()
+  if refused then return refused end
   if ns.char.plan and ns.char.plan.rest then
     return ns.Step("plan", "Nothing worth doing now. Click to do it anyway", C.Anyway, "Earns less than half of your usual gold per hour. Better come back later")
   end

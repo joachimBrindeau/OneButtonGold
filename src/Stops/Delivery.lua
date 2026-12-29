@@ -76,7 +76,7 @@ end
 function Stop.Step()
   if not D.Ready() then return end
   local s, r = D.Next()
-  if s and s.refused then return step(s.refused, nil, "Try again after the next scan") end
+  if s.refused then return end
   if pending and pending.step == s then return step("Waiting for the game to confirm the item use...") end
   if questAction and questAction.step == s then return step("Waiting for the game's quest window...") end
   if r and r.by.use then
@@ -130,10 +130,16 @@ end
 
 function Stop.Away()
   if not D.Ready() then return end
-  local _, r = D.Next()
-  if not (r and r.by.quest and r.place) then return end
+  local s, r = D.Next()
+  if s.refused or not (r and r.by.quest and r.place) then return end
   local near = ns.Nearest(r.place)
   if near then return ns.Core.Go("delivery", "Deliver your goods to " .. near.name, near) end
+end
+
+function Stop.Refused()
+  if not D.Ready() then return end
+  local s = D.Next()
+  if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now") end
 end
 
 local function answered(event, id)
@@ -147,7 +153,8 @@ local function answered(event, id)
   end
   ns.RefreshStep()
 end
-ns.On("QUEST_ACCEPTED", function(id) answered("QUEST_ACCEPTED", id) end)
+ns.On("QUEST_ACCEPTED", function(id) D.Accepted(id) answered("QUEST_ACCEPTED", id) end)
+ns.On("QUEST_REMOVED", D.Removed)
 ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
 ns.On("QUEST_TURNED_IN", function(id)

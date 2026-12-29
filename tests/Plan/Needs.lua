@@ -18,6 +18,15 @@ do -- Mail and vendor selection can ask for the rank of each item many times per
   eq(ns.Rank(1, 10), 1, "the next call sees the change without a bag event")
 end
 
+do
+  local C = G.start()
+  local ns = G.ns
+  local line = ns.Planner.NewLine({ key = "v5", kind = "vendor", output = 5, yield = 1 }, { { id = 5, qty = 1, unit = 100 } }, 100, { price = 500 })
+  ns.Planner.Grow(line, 1)
+  ns.char.plan = ns.Planner.NewPlan({ line })
+  G.has(C.NextStep().text, "No current vendor price for Item5")
+end
+
 -- Item1, paid 100 each. w: price in the scan, usual (when it differs), sells (what a vendor pays), and where it is.
 local function advice(w)
   G.start() G.learn()

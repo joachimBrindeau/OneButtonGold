@@ -33,23 +33,28 @@ end
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
 -- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
--- Then the first item we cannot pay even one of, and whether the ceiling is what prevents it.
-function ns.ToBuy()
-  local shops, ah, poor, capped = {}, {}
+-- Then the first item we cannot afford, whether the ceiling prevents it, and an item without a current vendor price.
+function ns.ToBuy(shortages)
+  local shops, ah, poor, capped, unpriced = {}, {}
   local money, room = ns.Core.Spendable()
-  local function want(from, id, qty, unit)
+  local function want(from, id, qty, unit, limit)
     if qty <= 0 then return end
-    unit = from == shops and ns.Sources.VendorPrice(id) or unit
-    if not unit then return end
+    if from == shops then
+      unit = ns.Sources.VendorPrice(id)
+      if not unit then unpriced = unpriced or id return end
+    end
+    if unit > limit then return end
     if unit > money then poor = poor or id return end
     if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
     from[#from + 1] = { id = id, qty = qty }
   end
-  for _, s in ipairs(ns.Shortages()) do
-    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
+  for _, s in ipairs(shortages or ns.Shortages()) do
+    want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit, s.limit)
   end
-  for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
-  return shops, ah, poor or capped, not poor and capped ~= nil
+  for _, l in ipairs(ns.Lines()) do
+    if ns.Planner.Resells(l) then want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE) end
+  end
+  return shops, ah, poor or capped, not poor and capped ~= nil, unpriced
 end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
 local function toFetch(have, stock)
