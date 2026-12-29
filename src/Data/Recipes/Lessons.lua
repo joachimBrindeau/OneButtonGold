@@ -34,31 +34,27 @@ local function lesson(item, owned)
   return ah and ah.now, "ah"
 end
 
--- First what we have the skill for, then what has a known price, then the cheapest.
-local function before(a, b)
-  if (a.skill or 0) ~= (b.skill or 0) then return (a.skill or 0) < (b.skill or 0) end
-  if a.ask ~= b.ask then return b.ask end
-  return a.cost < b.cost
-end
-
--- Every way we know to learn a recipe, best first: { item, cost, from, skill, who, ask }. A new source only adds its own here.
--- ask: the cost is not known, only the trainer tells. skill: what the profession must reach first,
--- nil when it already has. who: a merchant or trainer by name, or trainer NPC IDs. told: what a trainer said, false when he refused.
+-- The ways of Sources.Ways that a plan can count on: open now, or once the profession has the skill (way.skill), for gold
+-- only and with a time we know. So a quest, a drop without a chance, a special cost, or what waits for a standing is left
+-- to a collector. So is a vendor that only an addon lists: a trip is worth it to the merchant we saw selling it, who is then
+-- its place. The one we stand at needs no trip. An item must name our profession. One we have costs what selling it would bring.
 local function ways(id, r, ranks, told)
   local out = {}
-  for _, item in ipairs(r.items or {}) do
-    local cost, from, who = lesson(item)
-    local skill, enough
-    if cost then skill, enough = ns.Sources.SkillFor(item, ranks) end
-    if skill then out[#out + 1] = { item = item, cost = cost, from = from, who = who, skill = not enough and skill or nil } end
+  for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
+    local needs = way.needs
+    local sure = way.seconds and not way.costs and (way.place or way.from ~= "drop") and (not needs or needs.skill and #needs == 1)
+    if sure and way.from == "vendor" then
+      local here = ns.Sources.LessonPrice(way.item)
+      local near = not here and ns.Sources.LessonVendor(way.item)
+      sure, way.place = not way.ask and (here or near), near or nil
+      if near then way.title, way.stop = near.name, "vendor" .. near.name end
+    end
+    if sure and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
+      way.skill = needs and needs.skill
+      if way.from == "bags" then way.cost = lesson(way.item) end
+      out[#out + 1] = way
+    end
   end
-  local rank, t = ranks[r.prof], ns.Sources.Teacher(id, told)
-  if t and not t.lacks and rank and UnitLevel("player") >= (t.level or 0) then
-    local way = ns.Sources.TrainerWay(t)
-    way.skill = t.skill > rank and t.skill or nil
-    out[#out + 1] = way
-  end
-  table.sort(out, before)
   return out
 end
 
@@ -170,7 +166,7 @@ end
 function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] end
 
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
--- one of ways(), with its recipe and prof. Another way to learn the same one follows only when it costs less.
+-- one of ways(), the same that lead a collector. Planner.Learn takes the least costly of them.
 -- lineOf: as in addBags.
 function ns.Sources.Learnable(lineOf)
   local out = {}
@@ -182,13 +178,7 @@ function ns.Sources.Learnable(lineOf)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
-      local least = math.huge
-      for _, way in ipairs(ways(id, r, ranks, trainers[id])) do
-        if way.cost < least then
-          least, way.recipe, way.prof = way.cost, id, r.prof
-          out[#out + 1] = setmetatable({ learn = way }, { __index = r })
-        end
-      end
+      for _, way in ipairs(ways(id, r, ranks, trainers[id])) do out[#out + 1] = setmetatable({ learn = way }, { __index = r }) end
     end
   end
   return out

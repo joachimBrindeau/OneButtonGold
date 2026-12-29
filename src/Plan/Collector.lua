@@ -12,9 +12,7 @@ local SHOWN = 3 -- the stops with a section of their own
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
-local later, failed = {}, {} -- by recipe: skipped by the player. By way: { why, scanned }, why it did not work since that scan
-
-local function keyOf(way) return way.recipe .. way.stop end
+local later = {} -- by recipe: skipped by the player
 
 -- The recipes of a profession that we do not know, by ID.
 local function missing(p)
@@ -33,9 +31,7 @@ local function recipes(p)
       ns.Pause()
       local ways = S.Ways(id, r, ranks, told[id])
       for _, way in ipairs(ways) do
-        local f = failed[keyOf(way)]
-        local why = f and f.scanned == ns.char.scanned and f.why or way.cost > budget and "More gold: " .. ns.Rounded(way.cost)
-        if why then way.needs = way.needs or {} table.insert(way.needs, why) end
+        if way.cost > budget then way.needs = way.needs or {} table.insert(way.needs, "More gold: " .. ns.Rounded(way.cost)) end
         way.worth = (way.ask or way.about) and budget or way.cost * (P.SLIPPAGE - 1) -- the most to pay above its cost
       end
       out[#out + 1] = { id = id, ways = ways }
@@ -112,9 +108,9 @@ function K.List()
   return skippedLast(out, function(way) return later[way.recipe] end)
 end
 
--- why: this way does not work until the next scan. Without it, the player wants to do it later.
+-- why: this way does not work, which Sources.Close keeps. Without it, the player wants to do it later.
 function K.Skip(way, why)
-  if why then failed[keyOf(way)] = { why = why, scanned = ns.char.scanned } else later[way.recipe] = true end
+  if not why then later[way.recipe] = true end
   K.Refresh()
 end
 
@@ -128,13 +124,13 @@ end
 
 local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s from %s", ah = "Buy the recipe for %s at the %s",
   quest = "Get %s from the quest %s", drop = "Get %s from %s" }
--- The step that leads to a way.
-function K.Go(way, name)
+-- The step that leads to a way. go: who makes the step, when a stop has its own.
+function K.Go(way, name, go)
   local about = way.from == "drop" and K.Chance(way)
     or way.ask and (way.from == "trainer" and "Only the trainer tells his price" or "The price is unknown until you visit")
     or way.about and "Price from AllTheThings, not seen yet" or nil
   if not way.place then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
-  return C.Go("learn", TEXTS[way.from]:format(name, way.title), way.place, about)
+  return (go or C.Go)("learn", TEXTS[way.from]:format(name, way.title), way.place, about)
 end
 
 -- What the button says when nothing on the route can be done.

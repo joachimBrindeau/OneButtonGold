@@ -513,15 +513,26 @@ local function worthOf(o, with, without, terms)
 end
 
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
+-- Ways come in this order: what we have the skill for, then a known price, then what costs the least with its trip.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one: the next depends on it.
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
 function P.Learn(opps, lessons, terms, budget)
-  local out, all, found, none, roomy, bag = {}, {}, {}, { value = 0 }, {}, nil
+  local out, all, found, none, roomy, bag, poor = {}, {}, {}, { value = 0 }, {}, nil, {}
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
-  for _, o in ipairs(lessons) do
+  local ordered, wage = {}, terms.wage or 0
+  for i, o in ipairs(lessons) do ordered[i] = o end
+  table.sort(ordered, function(a, b)
+    local x, y = a.learn, b.learn
+    if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
+    if (x.ask or false) ~= (y.ask or false) then return not x.ask end
+    local p, q = x.cost + (x.seconds or 0) * wage, y.cost + (y.seconds or 0) * wage
+    if p ~= q then return p < q end
+    return (x.recipe or x.item or 0) < (y.recipe or y.item or 0)
+  end)
+  for _, o in ipairs(ordered) do
     local l = o.learn
     local cost = l.cost + (l.seconds or 0) * terms.wage
     if l.slots then
@@ -533,11 +544,16 @@ function P.Learn(opps, lessons, terms, budget)
       l.worth, l.gain, l.points = (terms.points and l.room * terms.point or 0) - cost, 0, l.room
       if l.worth > 0 and not found[l.recipe] then out[#out + 1], found[l.recipe] = l, true end
     -- Alone first: a full plan for each recipe would be slow.
-    elseif not found[l.recipe] and worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
-      all[#opps + 1] = o
-      local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
-      l.worth, l.gain, l.points, l.output = worth - cost, gain, points, o.output
-      if l.worth > 0 then out[#out + 1], found[l.recipe] = l, true end
+    -- Nor for a way that takes more than one that did not repay, at the same skill.
+    elseif not found[l.recipe] and cost < (poor[l.recipe .. ":" .. (l.skill or 0)] or math.huge) then
+      local repays = false -- never what an earlier look left in l.worth
+      if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
+        all[#opps + 1] = o
+        local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
+        l.worth, l.gain, l.points, l.output = worth - cost, gain, points, o.output
+        repays = l.worth > 0
+      end
+      if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end
     end
   end
   out[#out + 1] = bag

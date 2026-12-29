@@ -85,7 +85,7 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth getting" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
+- "Worth getting" lists recipes from vendors, the Auction House, trainers and creatures with a known drop chance that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
 
 ## Works with Questie, AllTheThings, ForeverDB, TomTom and TradeSkillMaster
 
@@ -95,7 +95,7 @@ All of these are optional:
 |---|---|
 | [Questie](https://github.com/Questie/Questie) | The way to vendors, mailboxes and auctioneers, and recipes worth learning |
 | [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) | Which trainers teach a recipe, before you visit them. For Learner also vendors, quests, creatures and special costs |
-| [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances for Learner, which loads it only when chosen. It takes about 100 MB of memory |
+| [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances, so that a recipe from a creature counts with the time its kills take. It loads when a plan looks for recipes, and takes about 100 MB of memory |
 | TomTom | An arrow to the next stop |
 | [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |
 | Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay |

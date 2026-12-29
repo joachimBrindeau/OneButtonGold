@@ -79,7 +79,7 @@ function L.Here()
       if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
         local special = l.ask and ns.db.special[l.item]
         if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
-        else ns.Worthwhile.Skip(l, "Not for sale there, or dearer") end
+        elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
       end
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return step end
@@ -107,11 +107,13 @@ function L.Away(first)
     if ns.Worthwhile.Owned(l) then
       local bank = ns.Bank(l.item) > 0
       return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
-    elseif l.stop then
-      if possible(l) then return ns.Collector.Go(l, name) end
-    elseif l.from == "ah" then
+    elseif l.from == "ah" and not ns.Core.Collects() then
       if not (first or ns.at.ah) and possible(l) then
         return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
+      end
+    elseif l.stop then
+      if (l.place or ns.Core.Collects()) and possible(l) then -- without a known place it would only be in the way
+        return ns.Collector.Go(l, name, l.from == "vendor" and ns.Merchant.Go or nil)
       end
     elseif l.from == "vendor" and l.who then
       local near, cost = ns.Sources.LessonVendor(l.item, l.who)

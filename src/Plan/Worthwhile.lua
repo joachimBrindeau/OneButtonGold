@@ -14,11 +14,22 @@ function W.Score(plan, opps, terms, budget, trip, load)
     local check = {}
     latest = check
     ns.Sliced(function()
-      local lessons = load(function() return ns.Sources.Learnable(ns.Line) end)
+      local lessons = load(function()
+        local found, town, here = ns.Sources.Learnable(ns.Line), ns.Nearest("Auctioneer") or false, ns.Here()
+        -- The way there from the Auction House and back, on top of its own work. Not to the house itself, nor to where we stand.
+        for _, o in ipairs(found) do
+          ns.Pause() -- an answer of the route planner can take long
+          local l = o.learn
+          if l.place and l.from ~= "ah" and not (here and ns.Far(here, l.place) <= ns.SAME) then
+            l.seconds = l.seconds + ns.Time.Way(town, l.place) + ns.Time.Way(l.place, town)
+          end
+        end
+        return found
+      end)
       if ns.char.plan ~= plan or latest ~= check then return end
-      for _, o in ipairs(lessons) do -- the Auction House is already on the way
+      for _, o in ipairs(lessons) do -- a rank or a bag: the Auction House is already on the way
         local l = o.learn
-        if l.who then l.seconds = trip(l.who).seconds end
+        if l.who and not l.stop then l.seconds = trip(l.who).seconds end
       end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan == plan and latest == check then ns.char.learn = learn end
@@ -41,10 +52,13 @@ function W.Take(fits)
   for i, l in ipairs(ns.char.learn or {}) do if fits(l) then return table.remove(ns.char.learn, i) end end
 end
 
--- Not for now: the next plan may find it again. why: when this way does not work, so that a collector takes another.
+-- Not for now: the next plan may find it again. why: when this way does not work, so that another is taken.
 function W.Skip(learn, why)
-  if learn.stop then return ns.Collector.Skip(learn, why) end
+  local closed = why and learn.stop
+  if closed then ns.Sources.Close(learn, why) end
+  if ns.Core.Collects() then return ns.Collector.Skip(learn, why) end
   W.Take(function(l) return l == learn end)
+  if closed then C_Timer.After(0, W.Refresh) end -- another way to the same recipe may be worth it
 end
 
 -- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.

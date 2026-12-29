@@ -51,6 +51,7 @@ function C.Go(phase, text, near, about)
 end
 
 function C.PinLesson(learn)
+  if learn.from == "vendor" and ns.Sources.VendorBlocked(learn.item) then return end -- he sold out since
   local near = learn.place or learn.from == "trainer" and ns.NearestVendor(learn.who)
   if learn.from == "vendor" and learn.who then near = ns.Sources.LessonVendor(learn.item, learn.who) end
   if canMark(near) then markByClick(near) end -- chosen by the player, so it stays

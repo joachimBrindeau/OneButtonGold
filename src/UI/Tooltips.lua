@@ -68,21 +68,22 @@ function ns.UI.RowTooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
   local learn = item.learn
-  if learn and learn.stop then collected(item) GameTooltip:Show() return end
+  if learn and learn.stop and not learn.gain then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", ns.Money(learn.cost)) end
+    if learn.from == "drop" then addValue("Drops", ns.Collector.Chance(learn)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
     if learn.slots then addValue("Bag slots", "+" .. learn.slots) end
     if not learn.cap then addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded)) end
     if learn.cap then addValue("Makes possible", ("+%d %s"):format(learn.room, learn.prof))
     elseif learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
     elseif not learn.ask then
-      local plans = math.ceil(learn.cost / learn.gain)
+      local plans = math.max(1, math.ceil(learn.cost / learn.gain))
       addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
     end
     local from = learn.slots and learn.from == "bags" and "your bags" or LESSONS[learn.from]
-    addValue(learn.slots and "Get it from" or "Learn from", type(learn.who) == "string" and learn.who or from)
+    addValue(learn.slots and "Get it from" or "Learn from", learn.place and learn.title or type(learn.who) == "string" and learn.who or from)
     GameTooltip_AddDisabledLine(GameTooltip, "Estimated from today's listings, less what your time and the trip are worth. "
       .. (learn.slots and "More room saves trips." or "Joins your plans once learned."))
     if learn.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end

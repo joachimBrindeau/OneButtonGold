@@ -36,7 +36,8 @@ do
   l = advise(function() offer(70) end) eq(l.cost, 70, "the price we see")
   local function soldOut() offer(70, 0) end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
-  l = advise(function() offer(400) G.scan["50"] = 300 end) eq(l.from, "ah", "the Auction House is cheaper") eq(l.cost, 300, "its price there")
+  l = advise(function() offer(90000) G.scan["50"] = 300 end) eq(l.from, "ah", "the Auction House is cheaper") eq(l.cost, 300, "its price there")
+  eq(advise(function() offer(400) G.scan["50"] = 300 end).from, "vendor", "but not for less than the time of a purchase there is worth")
   l = advise(function() G.goods[2], G.sells, G.scan["50"] = nil, 0, 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
   eq(advise(function() G.goods[2] = nil end), nil, "a database listing alone is not a lesson")
   eq(advise(function() G.goods[2] = nil OneButtonGoldDB.vendor[50] = { price = 70, who = "Ann" } end), nil, "old inventory is not a live offer")
@@ -145,7 +146,7 @@ do
   G.pin = nil C.PinLesson(l) eq(G.pin, nil, "does not mark a stale recipe route")
   eq(phase("learn")[1].learn.from, "ah", "uses the Auction House instead")
   offer() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
-  eq(phase("learn")[1].learn.who, "Trader Bob", "restocking restores the merchant route")
+  eq(phase("learn")[1].learn.title, "Trader Bob", "restocking restores the merchant route")
   offer(100, 0) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
   eq(phase("learn")[1].learn.from, "ah", "also reconsiders the source when stock reaches zero")
   -- The limits hold by themselves too, not only because a dearer offer changes the advice.
@@ -202,6 +203,20 @@ do
   l = leveler(200, 100000) eq(l.points > 0, true, "for its skill")
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
+  -- It finds a recipe by the same ways as a collector: here one that only drops, as AllTheThings and ForeverDB tell.
+  local function dropped(chance, looted)
+    return advise(function()
+      G.goods[2], G.requires = nil, "Requires Tailoring (200)" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
+      ATTC = { GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { { itemID = 50, cr = 12, parent = {} } } or nil end }
+      ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = chance, looted = looted } } or {} end }
+    end)
+  end
+  l = dropped(0.5, 500) eq(l and l.from, "drop", "from a creature") eq(l.points > 0, true, "for its skill") eq(l.seconds > 2 * G.ns.Time.KILL, true, "its kills and the trip are paid")
+  G.fire("MERCHANT_CLOSED") G.has(text(), "Get Robe from Ann") G.has(C.NextStep().about, "50% chance")
+  G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil
+  eq(dropped(0.5, 2), nil, "two bodies tell nothing: left to a collector") eq(dropped(1e-9, 500), nil, "too many kills to be worth it")
+  l = advise(function() G.goods[2], G.scan["50"] = nil, 300 end) eq(l.from, "ah", "the Auction House when it is on sale there: no hunt")
+  ATTC, ForeverDBAPI = nil, nil
   -- A profession at its cap: the next rank comes from the trainer by the same rule, but only where skill counts.
   local function ranked(mode, cost, change)
     known(function(_, list, fields)

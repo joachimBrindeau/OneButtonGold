@@ -34,6 +34,19 @@ do
   local function far(seconds) lessons[1].learn.cost, lessons[1].learn.seconds = 100, seconds return P.Learn(known, { lessons[1] }, terms, 1000000)[1] end
   local near = far(0).worth
   eq(math.abs(near - far(10).worth - 10 * terms.wage) < 0.01, true, "the trip costs time") eq(far(near / terms.wage + 1), nil, "too far to be worth it")
+  -- Several ways to one recipe: the one that takes the least, gold and time together, whatever their order.
+  local function way(cost, seconds, more)
+    local o = setmetatable({ learn = { recipe = 5, cost = cost, seconds = seconds } }, { __index = lessons[1] })
+    for k, v in pairs(more or {}) do o.learn[k] = v end
+    return o
+  end
+  local function chosen(...) local found = P.Learn(known, { ... }, terms, 1000000) eq(#found <= 1, true, "one way for a recipe") return found[1] end
+  local slow = 200 / terms.wage -- seconds worth 200c
+  eq(chosen(way(100, slow), way(150, 0)).cost, 150, "dearer, but quicker by more than that") eq(chosen(way(150, 0), way(100, slow)).cost, 150, "in any order")
+  eq(chosen(way(100, 0), way(150, 0)).cost, 100, "the cheaper of two that take as long")
+  eq(chosen(way(1, 0, { skill = 999 }), way(150, 0)).cost, 150, "what we have the skill for comes first")
+  eq(chosen(way(0, 0, { ask = true }), way(150, 0)).cost, 150, "then a price we know")
+  eq(chosen(way(1e9, 0), way(2e9, 0)), nil, "none when the least costly does not repay")
 end
 
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.

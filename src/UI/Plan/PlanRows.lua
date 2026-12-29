@@ -24,7 +24,7 @@ end
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
 local function noteOf(i)
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
-  if i.learn and i.learn.stop then return routeNote(i.learn, i.short) end
+  if i.learn and i.learn.stop and not i.learn.gain then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
   if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end

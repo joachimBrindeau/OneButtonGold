@@ -28,6 +28,10 @@ end
 -- The way to learn from him. ask: the cost is not known, only he tells.
 function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
 
+local closed = {} -- by recipe and stop: { why, scanned }, a way that did not work since that scan
+-- This way did not work: it needs why, until the next scan.
+function S.Close(way, why) closed[way.recipe .. way.stop] = { why = why, scanned = ns.char.scanned } end
+
 -- What is missing of a standing, { faction, value }. Nil when it is enough.
 local function lacking(standing)
   local data = C_Reputation.GetFactionDataByID(standing[1])
@@ -140,6 +144,10 @@ function S.Ways(id, r, ranks, told)
     way.seconds = ns.Time.Pace("vendor")
     add(out, way, t.who, needs)
   end
-  for _, way in ipairs(out) do way.recipe, way.prof = id, r.prof end
+  for _, way in ipairs(out) do
+    way.recipe, way.prof = id, r.prof
+    local c = closed[id .. way.stop]
+    if c and c.scanned == ns.char.scanned then way.needs = way.needs or {} table.insert(way.needs, c.why) end
+  end
   return out
 end
