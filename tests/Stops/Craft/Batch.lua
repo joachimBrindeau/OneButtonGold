@@ -32,8 +32,18 @@ for _, first in ipairs({ "cast", "bags" }) do
     G.fire(event, "player", "g", 8690) has(text(), "Crafting 1 of 49") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
   end
   C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 1 of 49", "an error during a craft is about something else")
-  G.casting, G.spell = nil, nil G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") has(text(), "Craft 49 Item3")
+  G.casting, G.spell = nil, nil G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") G.tick() has(text(), "Craft 49 Item3")
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
+end
+
+do -- an error about something else, between two crafts
+  C = bench() G.bag[1], G.bag[2] = 20, 10 open("Leatherworking")
+  C_TradeSkillUI.CraftRecipe = function() end
+  C.Run() G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
+  G.bag[1], G.bag[2] = 18, 9 G.add(3, 1) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+  G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 2 of 10", "nothing is offered yet")
+  G.casting, G.spell = "Recipe77", 77 G.tick() has(text(), "Crafting 2 of 10", "the next craft began: the batch goes on")
+  G.casting, G.spell = nil, nil
 end
 
 -- The game can end a batch early without an interruption. While its next cast runs, the batch goes on.

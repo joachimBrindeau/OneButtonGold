@@ -61,12 +61,15 @@ ns.On("UNIT_SPELLCAST_START", function(unit, _, spell) -- before the button look
   if unit ~= "player" or not batch or batch.line.recipe ~= spell then return end
   if dropped() then batch = nil else alive() end
 end)
--- The game ended a batch, maybe early and without an interruption. Looked at a moment later: the last craft may still
--- have to be counted, and while a cast runs it goes on.
-ns.On("UPDATE_TRADESKILL_CAST_STOPPED", function(isScrapping)
+-- The batch may have ended. Looked at a moment later: the last craft may still have to be counted, and while a cast runs
+-- it goes on.
+local function mayHaveEnded()
   local order = batch
-  if isScrapping or not (order and order.started) then return end
-  C_Timer.After(0.5, function() if batch == order and not UnitCastingInfo("player") then stopBatch() end end)
+  if order then C_Timer.After(0.5, function() if batch == order and not UnitCastingInfo("player") then stopBatch() end end) end
+end
+-- The game can end a batch early without an interruption.
+ns.On("UPDATE_TRADESKILL_CAST_STOPPED", function(isScrapping)
+  if not isScrapping and batch and batch.started then mayHaveEnded() end
 end)
 ns.On("UNIT_SPELLCAST_START UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then ns.Refresh() end end)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
@@ -75,7 +78,7 @@ ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stop
 ns.On("UNIT_SPELLCAST_FAILED UNIT_SPELLCAST_FAILED_QUIET", function(unit, _, spell)
   if unit == "player" and batch and batch.line.recipe == spell then stopBatch() end
 end)
-ns.On("UI_ERROR_MESSAGE", function() if batch and not UnitCastingInfo("player") then stopBatch() end end)
+ns.On("UI_ERROR_MESSAGE", mayHaveEnded) -- or it is about something else, between two crafts
 
 local function countBatch()
   batch.done = batch.done + 1
