@@ -214,6 +214,7 @@ end
 -- Old prices would only empty it, so then it stays until the next visit to the Auction House.
 function C.RefreshPlan()
   if C.Collects() or not C.Outdated() then return C.NewPlan() end
+  if ns.char.plan then ns.char.plan.refresh = true end
   ns.Say("Prices are too old for a new plan. It follows at your next visit to the Auction House.")
   ns.Refresh()
 end
@@ -244,7 +245,8 @@ end
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.
 function C.Arrive()
   if not arriving() or C.Scanning() or ns.Auction.BeforeScan() or not ns.Auction.Counted() then return end
-  local stays = C.GoesOn()
+  local plan = ns.char.plan
+  local stays = not (plan and plan.refresh) and C.GoesOn()
   C.arrived = not stays and "planning" or nil
   start(true)
   if not stays then C.MakePlan() else C.Fresh() end

@@ -78,6 +78,17 @@ do
   G.gold, OneButtonGoldDB.vendor[5].price = 52, 54 has(text(), "Not enough gold for 1 Item5")
   eq(visit(), false, "the vendor asks more than we have: a new plan")
 end
+do -- a profile change deferred for old prices still replaces a begun vendor plan on arrival
+  C = S.bought()
+  local char, old = OneButtonGoldCharDB, OneButtonGoldCharDB.plan
+  G.bag[5], S.line().toPost, S.line().left = 0, 0, 50
+  G.scanner(true)
+  char.scanned = G.clock - G.ns.Sources.OLD - 1
+  C.SetProfile("crafter")
+  eq(char.plan, old, "old prices: keep the begun plan for now")
+  G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish()
+  eq(char.plan ~= old, true, "the requested refresh takes precedence over continuing the vendor round")
+end
 -- The previous visit's checked plan may not buy before this visit has planned again.
 for _, banked in ipairs({ false, true }) do
   C = S.purchase()
