@@ -7,6 +7,7 @@ local live -- current lookup: { id, key, phase, sent, since }, then its answer: 
 local checkingSince -- when we started to wait for the current price
 local looking -- what we wait for: each lookup has a wait of its own
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
+local repeated = {} -- the items we asked for twice, as their first answer was empty
 local others = {} -- lookups of other items, by ID: asked ahead, or answered and still good
 local early, more = {}, false -- items asked ahead in this visit, and whether the button waits for the game to be ready
 local queued -- more to ask ahead, once the game is ready
@@ -100,7 +101,7 @@ function A.ForgetPrices(id)
     if live and live.id == id then live, checkingSince = nil, nil end
   else
     live = nil
-    others, early, more, blocked, queued = {}, {}, false, nil, nil
+    others, early, repeated, more, blocked, queued = {}, {}, {}, false, nil, nil
   end
 end
 
@@ -126,7 +127,6 @@ ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
 end)
 
 -- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
-local repeated = {} -- the items we asked for twice
 local function results(l, has, full, quantity)
   if has and (full or quantity > 0) or repeated[l.id] then
     repeated[l.id], l.tiers = nil, nil

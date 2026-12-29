@@ -22,8 +22,8 @@ end
 
 -- All made: show the other recipes again, unless the player searched for something else.
 function ns.Craft.Unfind(line)
-  local box = searchBox()
-  if box and box:GetText() == C_TradeSkillUI.GetRecipeInfo(line.recipe).name then box:SetText("") end
+  local box, info = searchBox(), C_TradeSkillUI.GetRecipeInfo(line.recipe) -- nil when the game no longer has it at hand
+  if box and info and box:GetText() == info.name then box:SetText("") end
 end
 
 -- After Blizzard has set up its own window.

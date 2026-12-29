@@ -105,3 +105,9 @@ do
   local l = C.Lines()[1] local each = G.ns.Planner.Net(999) - l.unitCost has(text(), "Post 2 Item3 at 999c")
   has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))
 end
+
+do -- an empty answer is asked again on each visit, also when the last one ended before the second answer
+  materials() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") text()
+  G.empty = true G.results(1) text() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") text()
+  local asked = #G.searches G.results(1) text() eq(#G.searches, asked + 1, "asked again on the new visit") G.empty = nil
+end

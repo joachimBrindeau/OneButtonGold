@@ -132,3 +132,9 @@ do
   line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "posted: the next plan") eq(OneButtonGoldCharDB.plan ~= plan, true, "by itself")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(progress(), "0 of 0", "what a check took off does not count") G.cast = 0
 end
+
+do -- where the clock goes back that night, this day has 25 hours
+  G.start(true) G.clock = os.time({ year = 2026, month = 10, day = 24, hour = 12 }) G.ns.Log("crafted", { id = 5, qty = 1 })
+  G.clock = os.time({ year = 2026, month = 10, day = 25, hour = 23, min = 30 })
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show() eq(OneButtonGoldLogFrame.list.rows[1].text, "Yesterday", "after a day of 25 hours")
+end

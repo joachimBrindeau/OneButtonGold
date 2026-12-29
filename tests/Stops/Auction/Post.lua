@@ -152,6 +152,7 @@ for why, set in pairs({ -- goods the game does not let us post: the log says why
   bought() set() arrive(5) has(G.ns.Core.NextStep().about, "Waiting for item data")
   local function said() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "held" and e.why == why then n = n + 1 end end return n end
   eq(said(), 0, "not while it may still come") G.clock = G.clock + G.ns.ANSWER G.second() text() eq(said(), 1, why)
+  eq(text():find("Go to the Auction House"), nil, "we are there")
   local logged = G.ns.logged G.second() text() eq(G.ns.logged, logged, "once per visit")
   G.unknownPost, G.available = nil, nil S.lookUp(5) has(text(), "Post 100 Item5", "posted as soon as it can be")
 end

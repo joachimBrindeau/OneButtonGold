@@ -13,10 +13,12 @@ end
 
 -- Goods in the bank are fetched first. Those found nowhere were sold by hand: the Auction House tells.
 -- inBags: only when some of it is in the bags, so that posting makes room.
+-- Goods in the bags do not lead to the Auction House while we are there: it offered what the game lets us post.
 local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
-    if ns.ReadyToPost(line) and (ns.Postable(line.output) > 0 or not inBags and ns.Bank(line.output) == 0) then
-      return auction("post", "post")
+    if ns.ReadyToPost(line) then
+      local here = ns.Postable(line.output) > 0
+      if here and not ns.at.ah or not here and not inBags and ns.Bank(line.output) == 0 then return auction("post", "post") end
     end
   end
 end

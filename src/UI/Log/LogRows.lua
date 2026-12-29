@@ -22,7 +22,8 @@ end
 local function dayName(at)
   local day, now = ns.Day(at), time()
   if day == ns.Day(now) then return HONOR_TODAY end
-  if day == ns.Day(now - 24 * 3600) then return HONOR_YESTERDAY end
+  -- Around noon of the day before: a day can have 23 or 25 hours.
+  if day == ns.Day(now - (date("*t", now).hour + 12) * 3600) then return HONOR_YESTERDAY end
   local d = date("*t", at)
   return FormatShortDate(d.day, d.month)
 end

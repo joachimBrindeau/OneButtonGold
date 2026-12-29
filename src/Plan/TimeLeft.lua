@@ -44,6 +44,15 @@ function T.Left()
     if not at.ah then go("Auctioneer") end
     go("Mailbox")
   end
+  local sites = {} -- such as an anvil. The first way counts only when we are not there
+  for _, l in ipairs(ns.Lines()) do
+    local site = l.recipe and l.left > 0 and ((ns.char.recipes[l.recipe] or {}).places or {})[1]
+    if site and not sites[site] then
+      sites[site] = true
+      local to = ns.Nearest(site, spot)
+      if spot ~= nil or T.Away(to) then go(site, to or false) end
+    end
+  end
   if posts then go("Auctioneer") end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer

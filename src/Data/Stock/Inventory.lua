@@ -67,10 +67,19 @@ end
 function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
 -- True when all of these fit in the bags together. list: { id, qty } each.
 function ns.FitAll(list)
-  local used = 1 -- the slot that stays empty
+  local general, special = 0, {} -- free slots for everything, and of the bags that take only some goods
+  for bag = 0, NUM_BAG_SLOTS do
+    local free, family = C_Container.GetContainerNumFreeSlots(bag)
+    if family == 0 then general = general + free else special[#special + 1] = { free = free, family = family or 0 } end
+  end
   for _, g in ipairs(list) do
-    used = used + math.max(0, math.ceil((g.qty - ns.InStacks(g.id)) / stackSize(g.id)))
-    if used > math.max(1, slots(g.id)) then return false end
+    local need, kind = math.max(0, math.ceil((g.qty - ns.InStacks(g.id)) / stackSize(g.id))), C_Item.GetItemFamily(g.id) or 0
+    for _, bag in ipairs(special) do
+      local n = bit.band(bag.family, kind) > 0 and math.min(need, bag.free) or 0
+      need, bag.free = need - n, bag.free - n
+    end
+    general = general - need
+    if need > 0 and general < 1 then return false end -- one slot stays empty
   end
   return true
 end

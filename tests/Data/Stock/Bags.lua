@@ -72,3 +72,10 @@ do -- vendor goods that do not all fit: fill the bags, then go to the Auction Ho
   G.slots = 20 has(text(), "from Trader Bob", "room for both")
   G.slots, S.find(5).toPost = 2, 0 has(text(), "from Trader Bob", "nothing to post: buys what fits")
 end
+
+do -- herb bags have 36 free slots here, the backpack 2
+  G.start() G.stack, G.slots, G.family[1] = 20, 2, 32
+  local herb, other = { id = 1, qty = 40 }, { id = 2, qty = 20 }
+  eq(G.ns.FitAll({ herb, other }), true, "herbs leave the backpack alone") eq(G.ns.FitAll({ other, herb }), true, "in any order")
+  eq(G.ns.FitAll({ other, { id = 3, qty = 20 } }), false, "one slot stays empty")
+end

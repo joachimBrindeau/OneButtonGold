@@ -68,6 +68,12 @@ do
   G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
   G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")
 end
+do -- the way to an anvil, unless we stand beside it
+  materials() G.fire("AUCTION_HOUSE_CLOSED") G.cast, G.bag[1], G.bag[2], G.place = 0, 200, 100, { 0, 0, 0, 1 }
+  G.ns.Nearest = function(id) return id == "Anvil" and { name = id, continent = 1, at = { x = 560, y = 0 } } or nil end
+  local without = G.ns.Time.Left() OneButtonGoldCharDB.recipes[77].places = { "Anvil" }
+  eq(G.ns.Time.Left() - without, 100, "560 yards") G.place = { 560, 0, 0, 1 } eq(G.ns.Time.Left(), without, "there") G.place = { 0, 0, 0, 1 }
+end
 do -- every vendor on the way counts
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0 local T = G.ns.Time
   G.ns.Nearest = function(id) return (id == 2 or id == 5) and { name = "N" .. id, continent = 1, at = { x = id, y = 0 } } or nil end
