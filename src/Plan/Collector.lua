@@ -55,16 +55,32 @@ local function refine(found, start)
   end
 end
 
+local function paymentChanged(payments)
+  for key, count in pairs(payments) do if S.Have(key) ~= count then return true end end
+end
+
 local function build(p)
   local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
-  local start = ns.Here()
-  local found = P.Route(list, { wage = C.Wage(), start = start, far = ns.Time.Rough, have = S.Have, pause = ns.Pause })
+  local start, payments = ns.Here(), {}
+  for _, recipe in ipairs(list) do
+    for _, way in ipairs(recipe.ways) do
+      for _, cost in ipairs(way.costs or {}) do
+        local key = cost.key
+        if key:sub(1, 1) == "i" and not payments[key] then payments[key] = S.Have(key) end
+      end
+    end
+  end
+  local function have(key) return payments[key] or S.Have(key) end
+  local found = P.Route(list, { wage = C.Wage(), start = start, far = ns.Time.Rough, have = have, pause = ns.Pause })
   refine(found, start)
-  found.loading = loading
+  found.loading, found.payments = loading, payments
   if loading then C_Timer.After(patience, K.Refresh) end
   patience = loading and patience * 2 or ns.ANSWER
   local now = C.Collecting()
-  if now and now.id == p.id then route, prof = found, p end
+  if now and now.id == p.id then
+    route, prof = found, p
+    if paymentChanged(payments) then K.Refresh() end
+  end
 end
 
 local function run()
@@ -209,4 +225,8 @@ function K.Phases()
   return out
 end
 
-ns.On("PLAYER_LEVEL_UP SKILL_LINES_CHANGED UPDATE_FACTION CURRENCY_DISPLAY_UPDATE QUEST_TURNED_IN BAG_UPDATE_DELAYED", K.Refresh)
+ns.On("PLAYER_LEVEL_UP SKILL_LINES_CHANGED UPDATE_FACTION CURRENCY_DISPLAY_UPDATE QUEST_TURNED_IN", K.Refresh)
+ns.On("BAG_UPDATE_DELAYED", function()
+  local p = C.Collecting()
+  if p and route and prof.id == p.id and paymentChanged(route.payments) then K.Refresh() end
+end)

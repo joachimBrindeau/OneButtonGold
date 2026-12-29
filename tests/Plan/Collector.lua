@@ -122,10 +122,20 @@ for _, unloaded in ipairs({ false, true }) do
   eq(text(), "Buy Item50, 10 Token", "the vendor is available when it restocks")
 end
 
+local function noRerouteForLoot()
+  local route = G.ns.Collector.Totals().route
+  G.add(8, 1) settle()
+  eq(G.ns.Collector.Totals().route, route, "unrelated loot does not rebuild the route")
+end
+start(function() att[90] = { vendor(50) } end)
+noRerouteForLoot()
 start(function() att[90] = { vendor(50, { cost = { { "i", 9, 2 } } }) } G.bank[9] = 2 end)
 eq(section("Not yet")[1].short, true, "the item payment is still in the bank")
+noRerouteForLoot()
 G.bank[9] = nil G.add(9, 2) settle()
 eq(#section("Npc1"), 1, "withdrawing the payment opens the route")
+G.add(9, -1) settle()
+eq(section("Not yet")[1].short, true, "spending part of the payment locks the route again")
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
