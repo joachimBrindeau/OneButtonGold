@@ -150,7 +150,7 @@ return function()
   G.shift, G.linked = nil, nil
   SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
-  GRAY_FONT_COLOR, GREEN_FONT_COLOR = NORMAL_FONT_COLOR, NORMAL_FONT_COLOR
+  GREEN_FONT_COLOR = NORMAL_FONT_COLOR
   local function colour(name) return { WrapTextInColorCode = function(_, t) return "<" .. name .. ">" .. t end } end
   DIFFICULT_DIFFICULTY_COLOR, FAIR_DIFFICULTY_COLOR, EASY_DIFFICULTY_COLOR = colour("orange"), colour("yellow"), colour("green")
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }
