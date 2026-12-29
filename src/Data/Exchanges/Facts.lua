@@ -20,6 +20,7 @@ local function join(r)
   if not q then return end
   for field, value in pairs(q.limits) do r.limits[field] = value end
   r.place, r.gives = q.place, q.gives
+  return true
 end
 
 local function built()
@@ -46,11 +47,10 @@ local function start()
     local known = {}
     for _, r in ipairs(ns.KnownExchanges) do known[r.id] = r end
     ns.EachATTExchange(function(r)
-      if r.by.quest then join(r) end
-      if known[r.id] then r.takes = known[r.id].takes known[r.id] = nil end
+      if r.by.quest and not join(r) then return end
+      if known[r.id] then r.takes = known[r.id].takes end
       X.Add(r)
     end)
-    for _, r in pairs(known) do X.Add(r) end
   end, function(ok, why)
     if ok then built() else X.Clear() error(why) end
   end)

@@ -13,10 +13,11 @@ local cached, paid = nil, false
 local quest = { questID = 91899, key = "questID", qs = 248765, maxReputation = { 7, 3000 }, g = { { currencyID = 3402 } } }
 local unknown = { questID = 93862, key = "questID", g = { { objectiveID = 1, providers = { { "i", 262917 } } } } }
 local refused = { questID = 3, key = "questID", g = { { objectiveID = 1, cost = { { "i", 10, 4 } } } } }
+local noQuestie = { questID = 4, key = "questID", g = refused.g }
 ATTC = {
   AddEventHandlerOnce = function(_, fn) cached = fn end,
   GetRawFieldContainer = function(field)
-    if field == "questID" then return { [91899] = { quest }, [93862] = { unknown }, [3] = { refused } } end
+    if field == "questID" then return { [91899] = { quest }, [93862] = { unknown }, [3] = { refused }, [4] = { noQuestie } } end
     if field == "itemID" then
       return { [248682] = { { key = "itemID", itemID = 248682, spellID = 1, g = { { key = "itemID", itemID = 248765 } } } } }
     end
@@ -26,7 +27,7 @@ GetLibQuestieDB = function() return {
   Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
   Enum = { raceMaskById = {} },
   Quest = {
-    requiredRaces = function() end, requiredClasses = function() end, name = function() return "Lieferung" end,
+    requiredRaces = function() end, requiredClasses = function() end, name = function(id) if id ~= 4 then return "Lieferung" end end,
     startedBy = function() end, requiredLevel = function() return 10 end, requiredMinRep = function() return { 8, 999 } end,
     preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 1 end, questFlags = function() end,
     finishedBy = function() return { { 27 } } end, reputationReward = function(id) return id == 91899 and { { 7, 225 } } or nil end,
@@ -59,6 +60,8 @@ eq(r.place, "c27", "QuestieDB finisher")
 eq(r.gives[1].qty, 225, "QuestieDB corrected reward")
 eq(#X.Giving("c3402"), 0, "do not guess a currency reward from ATT")
 eq(X.OfQuest(93862), nil, "a provider alone does not establish a consumed input")
+eq(X.OfQuest(4), nil, "QuestieDB must know the quest")
+eq(X.OfUse(248683), nil, "local fill inputs cannot prove the result without ATT")
 local fill = X.OfUse(248682)
 eq(fill.takes[1][2].qty, 20, "local data supplies input counts")
 eq(fill.gives[1].key, "i248765", "ATT supplies the result")
