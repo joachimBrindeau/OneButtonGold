@@ -213,7 +213,8 @@ local function toBank(id) -- some or all of them. What is soulbound stays in the
   local n = G.unbound(id)
   if n == 0 then return end
   if random(2) == 1 then n = random(n) end
-  G.bag[id], G.bank[id] = G.bag[id] - n, (G.bank[id] or 0) + n
+  G.bank[id] = (G.bank[id] or 0) + n
+  G.add(id, -n)
 end
 local wears = 0 -- goods the player put on, which nobody can post any more
 local function wear(id)
@@ -233,14 +234,18 @@ local function use(id)
   swapped[id] = (swapped[id] or 0) + math.min(n, coming)
   G.add(id, -n)
 end
-local function fromBank() for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end end
+local function fromBank()
+  for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end
+  G.fire("BAG_UPDATE_DELAYED")
+end
 local function click() G.ns.Core.Run() end
 local function someFromBank()
   local id = random(5)
   local n = G.bank[id] or 0
   if n == 0 then return end
   n = random(n)
-  G.bag[id], G.bank[id] = (G.bag[id] or 0) + n, G.bank[id] - n
+  G.bank[id] = G.bank[id] - n
+  G.add(id, n)
 end
 
 -- What the player spends by hand is at work from then on. It can be more: the highest price counts for all we have.
