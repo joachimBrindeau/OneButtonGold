@@ -583,7 +583,7 @@ for _, act in ipairs(ACTS) do for _ = 1, act[1] do deck[#deck + 1] = act end end
 
 -- The window lists what the button leads to: { text of the step, list }.
 local LISTED = { { "^Buy .* from ", "vendor" }, { "^Go to the Auction House to buy$", "ah" }, { "^Go to the Auction House to post$", "post" },
-  { "^Cancel %d", "cancel" }, { "^Craft ", "craft" }, { "^Collect your purchases", "collect" }, { "^Collect your returned goods", "collect" } }
+  { "Cancel %d", "cancel" }, { "^Craft ", "craft" }, { "^Collect your purchases", "collect" }, { "^Collect your returned goods", "collect" } }
 local function unlisted(text)
   for _, l in ipairs(LISTED) do
     if text:find(l[1]) and not S.phase(l[2]) then return "not in the window: " .. text end

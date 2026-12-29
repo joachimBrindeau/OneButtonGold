@@ -38,9 +38,10 @@ function A.Counted() return not A.Cancelling() and (not recount or not ns.Awaiti
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
+  if recount and A.InRun() then since = time() end -- asked after its last click, and the plan still waits for it
   local complete = recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults()
   if (recount == "ask" or dirty and complete or recount and not complete and sent and not ns.Awaiting(sent))
-    and not ns.Core.Scanning() and C_AuctionHouse.IsThrottledMessageSystemReady() then
+    and not (ns.Core.Scanning() or A.InRun()) and C_AuctionHouse.IsThrottledMessageSystemReady() then
     recount, sent, dirty = "asked", time(), nil
     C_AuctionHouse.QueryOwnedAuctions({})
   end

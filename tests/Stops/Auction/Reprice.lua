@@ -238,16 +238,20 @@ do -- the second of two quick cancels is refused, as it sold meanwhile
   eq(OneButtonGoldCharDB.returning[5], 40, "only the first comes back") eq(OneButtonGoldCharDB.listed[5], 60, "the other is not on its way")
   G.second() eq(G.asked, asked + 1, "our auctions are read again after a refusal")
 end
-do -- an answer that is there goes before one we still wait for
+do -- a run: first the prices of all, then one click each with nothing asked in between
   undercut({ { 800, 50 } }, function()
     OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
   end)
-  has(text(), "Cancel 100 Item5") C.Run() has(text(), "Cancelling", "then waits for its answer")
-  local searches = #G.searches
-  G.results(3) has(text(), "Cancelling", "a prefetched quote does not send an overlapping cancel")
-  G.fire("AUCTION_CANCELED", 70) has(text(), "Cancel 1 Item3") eq(#G.searches, searches, "the next price was asked ahead")
+  has(text(), "Checking prices (2 of 2)") G.results(3) has(text(), "1 of 2: Cancel 1 Item3")
+  local searches, asked = #G.searches, G.asked
+  C.Run() has(text(), "Cancelling", "then waits for its answer") G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second()
+  G.fire("AUCTION_CANCELED", 71) has(text(), "2 of 2: Cancel 100 Item5", "the next at once")
+  eq(#G.searches, searches, "no lookup in between") eq(G.asked, asked, "nor a count")
+  G.clock = G.clock + 30 has(text(), "Checking prices") eq(#G.searches, searches + 1, "an old price is asked again")
+  G.results(5) has(text(), "2 of 2: Cancel 100 Item5", "the run goes on") C.Run() eq(G.withdrawn, 70, "one click each")
+  G.fire("AUCTION_CANCELED", 70) G.second() eq(G.asked, asked + 1, "counted after the last")
 end
 undercut({ { 800, 50 } }) C.Run() G.fire("PLAYER_LOGOUT") C = G.login() -- a /reload before the game answers
 eq(OneButtonGoldCharDB.returning[5], 100, "the cancel survives a reload") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")

@@ -53,7 +53,7 @@ do
   end
   local first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 1, "our auctions are counted before any price we need later") G.second() text()
   eq(#G.searches, 2, "both at once") eq(G.searches[1], first, "what we need now goes first") for _ = 1, 3 do text() end eq(#G.searches, 2, "once each")
-  G.results(second) has(text(), "Post 5 Item" .. second, "a ready price goes before a slow one")
+  G.results(second) has(S.checking(), "Checking Item" .. first, "all prices before the first click")
   G.results(first) has(text(), "Post 5 Item" .. first, "each answer belongs to its own item")
   G.throttled = true eq(G.ns.Core.NextStep().run, nil, "no click while the game is busy") G.throttled = false eq(G.ns.Core.NextStep().run ~= nil, true, "then it can be clicked")
   G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "no wait for the second") eq(#G.searches, 2, "nor another lookup")
@@ -61,13 +61,13 @@ do
   first = two() G.throttled = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "the game is busy")
   G.throttled = false G.second() text() eq(#G.searches, 2, "then both") G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") text() eq(G.searches[3], first, "a dropped one is asked again")
   eq(G.searches[4], second, "retry the discarded background request while the first price is still pending")
-  G.results(second) has(text(), "Post 5 Item" .. second, "the recovered background price is available first")
+  G.results(second) eq(G.ns.Auction.Known("post", second) ~= nil, true, "the recovered background price is kept")
   G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.second() text() eq(#G.searches, 6, "a new visit starts over")
   first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text()
   eq(G.searches[1], first, "the focused request was sent first")
   G.throttled = true G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") G.results(second)
-  has(text(), "Post 5 Item" .. second, "a reply to an undropped request still counts")
-  eq(G.ns.Core.NextStep().run, nil, "the known post still waits until the game is ready")
+  eq(G.ns.Auction.Known("post", second) ~= nil, true, "a reply to an undropped request still counts")
+  G.results(first) has(text(), "Post 5 Item" .. first) eq(G.ns.Core.NextStep().run, nil, "the post still waits until the game is ready")
   two() G.fire("AUCTION_HOUSE_SHOW") G.ns.Core.Lines()[2].held = 5 text() G.second() text() eq(#G.searches, 1, "goods on hold are not looked up ahead")
   -- no answers at all: both waits run at the same time
   first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text() eq(#G.searches, 2, "both asked")
@@ -87,7 +87,7 @@ do
   G.fire("AUCTION_HOUSE_SHOW") text() G.second() text()
   eq(#G.searches, 1, "a missing search key does not prevent asking for a different item")
   eq(G.searches[1], second, "asked for the item whose data loaded")
-  G.results(second) has(text(), "Post 5 Item" .. second) G.ns.Core.Run()
+  G.results(second)
   has(S.checking(), "Checking Item" .. first, "the first still waits, with no price borrowed from the second")
   C_AuctionHouse.GetItemKeyInfo = info
 end

@@ -7,6 +7,9 @@ local posting -- when we last asked to post and its button text, until the goods
 local waitingSince -- first goods seen in this wait that the game does not let us post yet, independent of price lookups
 local stuck = {} -- why, by item: "asked" once their data was asked for, true once the log says it
 function A.WaitingForPostData() return waitingSince ~= nil end
+local priced = {} -- by item: goods whose price came for this run. It may be too old by their turn
+local running, done = false, 0 -- whether all prices came, and how many posts were made since
+local function newRun() priced, running, done = {}, false, 0 end
 
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
@@ -29,6 +32,7 @@ end
 -- The goods of a post made just before the Auction House closed can still leave the bags.
 function A.ForgetPosts()
   posting, silent, waitingSince, stuck = nil, {}, nil, {}
+  newRun()
   forget(late)
 end
 
@@ -36,6 +40,7 @@ end
 local function left(p, n)
   p.left = p.left - n
   if posting == p then posting = nil end -- other goods may still be on their way
+  if p.run and p.left == 0 then done = done + 1 end
   if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
   A.Recount()
   -- Now, because the Auction House can close before our auctions are counted again.
@@ -72,6 +77,7 @@ end
 
 local function post(line, loc, qty, unit, status)
   await(line, loc, qty, unit)
+  posting.run = true
   ours = true
   if status == Enum.ItemCommodityStatus.Commodity then
     if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
@@ -151,48 +157,91 @@ function A.MatchPrice(line, qty, tiers)
   return nil, unit
 end
 
-local function postStep(known)
-  local unknown, reasons = nil, {}
+-- The goods the game lets us post now: { line, id, loc, qty, status } each. Also the first that must wait, and why, by item.
+local function postable()
+  local out, unknown, reasons = {}, nil, {}
   local function wait(id, why)
     unknown, reasons[id], waitingSince = unknown or id, why, waitingSince or time()
     if not stuck[id] then stuck[id] = "asked" C_Item.RequestLoadItemDataByID(id) end
   end
   for _, line in ipairs(ns.Lines()) do
-    local n, loc = 0, nil
-    if ns.ReadyToPost(line) then n, loc = ns.Postable(line.output) end
+    local id, n, loc = line.output, 0, nil
+    if ns.ReadyToPost(line) then n, loc = ns.Postable(id) end
     local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
-    if n > 0 and qty == 0 then wait(line.output, loc and "The game says none can be posted" or "Locked in your bags")
+    if n > 0 and qty == 0 then wait(id, loc and "The game says none can be posted" or "Locked in your bags")
     elseif qty > 0 then
-      local id = line.output
       local status = C_AuctionHouse.GetItemCommodityStatus(loc)
-      local tiers = A.Known("post", id)
-      if status == Enum.ItemCommodityStatus.Unknown then
-        wait(id, "The game has no item data")
-      elseif not known or tiers then
-        if not tiers then
-          tiers = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
-          if not silent[id] and not A.Settled(tiers) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
-          silent[id] = not tiers or nil
-        end
-        local ready = not not tiers
-        -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
-        local seen = not ready and ns.Sources.Price(id)
-        local unit, low = A.MatchPrice(line, line.toPost, tiers or seen and { { price = seen.now, qty = math.huge } } or {})
-        local margin = ns.Planner.Net(unit or low) - line.unitCost
-        if unit then
-          local from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
-          if not ready then from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
-          local count = qty < line.toPost and ("%d of %d"):format(qty, line.toPost) or qty
-          return ns.Step("post", ("Post %s at %s"):format(ns.Goods(count, id), ns.Money(unit)),
-            function() post(line, loc, qty, unit, status) end,
-            ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(margin * qty, ns.Rounded), ns.Signed(margin, ns.Rounded), from))
-        end
-        ns.Planner.Hold(line, -margin)
-        ns.Log("held", { id = id, why = ns.LOSS:format(ns.Money(-margin)) })
-      end
+      if status == Enum.ItemCommodityStatus.Unknown then wait(id, "The game has no item data")
+      else out[#out + 1] = { line = line, id = id, loc = loc, qty = qty, status = status } end
     end
   end
-  if known then return end
+  return out, unknown, reasons
+end
+
+-- Waits for the prices of all goods. Nil once they came, or took too long.
+local function priceStep(goods)
+  for i, g in ipairs(goods) do
+    if A.Known("post", g.id) then priced[g.id], silent[g.id] = true, nil
+    elseif not (priced[g.id] or silent[g.id]) then
+      local tiers = A.Lookup("post", g.id)
+      if not A.Settled(tiers) then
+        return A.CheckingStep("post", g.id, "Looking up what others ask for it now", #goods > 1 and (" (%d of %d)"):format(i, #goods) or nil)
+      end
+      priced[g.id], silent[g.id] = tiers and true, not tiers or nil
+    end
+  end
+  running = true
+end
+
+-- What to ask for these goods. Nil when it would lose money: then they are put on hold.
+local function priceOf(g, tiers)
+  -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
+  local seen = not tiers and ns.Sources.Price(g.id)
+  local unit, low = A.MatchPrice(g.line, g.line.toPost, tiers or seen and { { price = seen.now, qty = math.huge } } or {})
+  g.unit, g.margin = unit, ns.Planner.Net(unit or low) - g.line.unitCost
+  g.from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
+  if not tiers then g.from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
+  if unit then return true end
+  ns.Planner.Hold(g.line, -g.margin)
+  ns.Log("held", { id = g.id, why = ns.LOSS:format(ns.Money(-g.margin)) })
+end
+
+local function offer(g, remaining)
+  local line = g.line
+  local count = g.qty < line.toPost and ("%d of %d"):format(g.qty, line.toPost) or g.qty
+  return ns.Step("post", A.InTurn(done, remaining, ("Post %s at %s"):format(ns.Goods(count, g.id), ns.Money(g.unit))),
+    function()
+      A.Clicked(remaining)
+      post(line, g.loc, g.qty, g.unit, g.status)
+    end,
+    ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(g.margin * g.qty, ns.Rounded), ns.Signed(g.margin, ns.Rounded), g.from))
+end
+
+local function postStep()
+  local goods, unknown, reasons = postable()
+  local checking = not running and priceStep(goods)
+  if checking then return checking end
+  local remaining, known, guess, old = 0, nil, nil, {}
+  for _, g in ipairs(goods) do
+    local tiers = A.Known("post", g.id)
+    if tiers then silent[g.id] = nil end -- a late answer: once it is too old, it is asked again
+    if not tiers and not silent[g.id] then old[#old + 1], remaining = g.id, remaining + 1
+    elseif priceOf(g, tiers) then
+      remaining = remaining + 1
+      if tiers then known = known or g else guess = guess or g end
+    end
+  end
+  if known then return offer(known, remaining) end
+  if guess then
+    A.Lookup("post", guess.id) -- keeps asking: an answer that comes late still counts
+    return offer(guess, remaining)
+  end
+  if old[1] then -- the prices of the rest are too old: ask for all of them again, together
+    priced, running = {}, false
+    A.AskAgain(old)
+    return postStep()
+  end
+  newRun()
   if not unknown then waitingSince = nil
   elseif ns.Awaiting(waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
   else
@@ -209,7 +258,7 @@ function A.PostStep()
     end
     if ns.Awaiting(posting.sent) then return ns.Step("post", posting.text) end
   end
-  return postStep(true) or postStep()
+  return postStep()
 end
 
 -- The game refused a post, but does not say which: with several on their way, the others must still count.

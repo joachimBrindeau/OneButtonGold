@@ -208,6 +208,8 @@ G.gold = 1000000 G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.go.text, "Buy 100 
 G.throttled = true G.fire("AUCTION_HOUSE_SHOW") eq(#G.searches, 0, "throttled") G.throttled = false G.second() eq(table.concat(G.searches, " "), "3 1", "tried again, with the material it needs next")
 G.results(3) G.results(1) G.throttled = true G.fire("PLAYER_MONEY") eq(OneButtonGoldFrame.go.enabled, false, "no click while the game is busy")
 G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") eq(OneButtonGoldFrame.go.enabled, true, "at once when it is ready")
+G.throttled = true G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT") G.frameEnds() eq(OneButtonGoldFrame.go.enabled, false, "a request in the background greys it out before a click is lost")
+G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") eq(OneButtonGoldFrame.go.enabled, true, "and it comes back")
 OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting final price for 200 Item1...", "shows the next step at once")
 
 -- Between the click and the plan, the window says what it waits for.

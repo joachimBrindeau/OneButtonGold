@@ -26,7 +26,7 @@ function A.Step()
   -- The game can answer a cancel without naming the auction.
   step = step or A.CancelStep() or not arrival and A.RepriceStep() or arrival
     or ns.Core.Unbegun() and ns.Lesson.Here() or A.BuyStep() or ns.Lesson.Here()
-  if not A.MustCount() and not (step and step.run) then -- only while the player waits anyway
+  if not (A.MustCount() or A.InRun()) and not (step and step.run) then -- only while the player waits anyway
     A.Ahead("post", A.PostsSoon())
     if not (ns.Core.arrived or scanning) then -- a new visit may still change the plan
       A.Ahead("post", A.RepricesSoon())

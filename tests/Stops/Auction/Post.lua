@@ -246,8 +246,8 @@ eq(OneButtonGoldCharDB.listed[5], 100, "a combined bag update never credits more
 
 C = two() G.fire("MERCHANT_CLOSED") -- one product at a time
 find(3).toPost, G.bag[3], find(5).toPost, G.bag[5] = 10, 10, 20, 20 G.market[5] = { { 10, 500 } }
-arrive(5) has(S.checking(), "Checking Item3") eq(find(5).held ~= nil, true, "Item5 is held")
-G.results(3) has(text(), "Post 10 Item3") C.Run() eq(find(3).toPost, 0, "posted") eq(find(5).toPost, 20, "the other is untouched")
+arrive(5) has(S.checking(), "Checking Item3")
+G.results(3) has(text(), "Post 10 Item3") eq(find(5).held ~= nil, true, "Item5 is held") C.Run() eq(find(3).toPost, 0, "posted") eq(find(5).toPost, 20, "the other is untouched")
 materials() line().toPost, G.bag[3] = 10, 10 has(S.checking(), "Checking Item3") -- posting comes before buying
 C = materials() C.Run() line().toPost, G.bag[3] = 10, 10 has(text(), "Getting final price") -- but not before a pending purchase
 

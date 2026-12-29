@@ -7,6 +7,9 @@ local checked = {} -- when we looked at each auction during this visit
 -- sent: nil once refused, or when the Auction House closed long after. order: several can be sent in one second.
 local cancelling = {}
 local cancels = 0
+local priced = {} -- auctions whose price came for this run. It may be too old by their turn
+local running, done = false, 0 -- whether all prices came, and how many cancels were sent since
+local function newRun() priced, running, done = {}, false, 0 end
 local assumed = {} -- when we sent those that counted as done because the Auction House closed: their answer can still come
 local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
@@ -52,6 +55,7 @@ function A.FinishCancels()
   end
   A.ForgetOwned()
   checked = {}
+  newRun()
 end
 ns.On("PLAYER_LOGOUT", A.FinishCancels) -- a /reload closes the Auction House without telling. This comes just before saving
 
@@ -158,26 +162,52 @@ function A.ForgetUndercut(id)
   for auctionID, u in pairs(ns.char.undercut) do if u.id == id then ns.char.undercut[auctionID] = nil end end
 end
 
--- known: only with the prices that are there already.
-local function reprice(known)
+local function offer(a, unit, cost, remaining)
+  local id = a.itemKey.itemID
+  return ns.Step("cancel", A.InTurn(done, remaining, ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit))), function()
+    done = done + 1
+    A.Clicked(remaining)
+    C_AuctionHouse.CancelAuction(a.auctionID)
+  end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
+    ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
+end
+
+function A.RepriceStep()
+  local remaining, first, old, open = 0, nil, {}, {}
   for _, a in ipairs(A.OwnedAuctions()) do
     local id, cost = a.itemKey.itemID, suspect(a)
-    if cost and (not known or A.Known("post", id)) then
-      local tiers = A.Lookup("post", id)
-      if not A.Settled(tiers) then return A.CheckingStep("cancel", id, "Did someone undercut your auction?") end
+    local tiers = cost and A.Known("post", id)
+    if tiers then
+      priced[a.auctionID] = true
       local unit = check(a, cost, tiers)
       if unit then
-        return ns.Step("cancel", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
-          C_AuctionHouse.CancelAuction(a.auctionID)
-        end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
-          ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
-      end
-      checked[a.auctionID] = time()
-    end
+        remaining, first = remaining + 1, first or { a, unit, cost }
+      else checked[a.auctionID] = time() end
+    elseif cost and priced[a.auctionID] then old[#old + 1], remaining = id, remaining + 1
+    elseif cost then open[#open + 1] = a end
   end
+  if open[1] and not (running and first) then -- first the prices of all
+    running = false
+    local a, looked = open[1], 0
+    local id = a.itemKey.itemID
+    local tiers = A.Lookup("post", id)
+    if not A.Settled(tiers) then
+      for _ in pairs(priced) do looked = looked + 1 end
+      return A.CheckingStep("cancel", id, "Did someone undercut your auction?",
+        looked + #open > 1 and (" (%d of %d)"):format(looked + 1, looked + #open) or nil)
+    end
+    if not tiers then check(a) checked[a.auctionID] = time() end -- no answer: leave it on sale
+    return A.RepriceStep()
+  end
+  running = first ~= nil
+  if first then return offer(first[1], first[2], first[3], remaining) end
+  if old[1] then -- the prices of the rest are too old: ask for all of them again, together
+    priced = {}
+    A.AskAgain(old)
+    return A.RepriceStep()
+  end
+  newRun()
 end
--- A price we still wait for does not hold up a cancel we can do now.
-function A.RepriceStep() return reprice(true) or reprice() end
 
 -- One that was assumed and can still be answered, if any.
 local function unanswered()

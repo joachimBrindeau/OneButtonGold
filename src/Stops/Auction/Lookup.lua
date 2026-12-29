@@ -87,6 +87,16 @@ function A.Ahead(phase, ids)
     end
   end
 end
+-- Posts and cancels go in runs: first the prices of all, then one click each. Between those clicks the game must stay
+-- free for the next one, so nothing is asked that can wait. Not for long, as the player may stop halfway.
+local clicked -- when the last click of a run was, while more follow
+function A.Clicked(remaining) clicked = remaining > 1 and time() or nil end
+function A.InRun() return clicked ~= nil and ns.Awaiting(clicked) end
+-- The prices of the rest got too old: they may be asked ahead once more, together.
+function A.AskAgain(ids)
+  clicked = nil
+  for _, id in ipairs(ids) do early[id] = nil end
+end
 -- A click while the game is still busy with a lookup could get lost: the button waits for it.
 function A.WhenReady(step)
   more = step and step.run and not C_AuctionHouse.IsThrottledMessageSystemReady() or false
@@ -94,13 +104,17 @@ function A.WhenReady(step)
   return step
 end
 function A.Waits() return more end
+-- Several of the same: which one this is, first, as a long text is cut at its end.
+function A.InTurn(done, remaining, text)
+  return done + remaining > 1 and ("%d of %d: %s"):format(done + 1, done + remaining, text) or text
+end
 -- id: only the prices of this item, as we just bought some.
 function A.ForgetPrices(id)
   if id then
     others[id] = nil
     if live and live.id == id then live, checkingSince = nil, nil end
   else
-    live = nil
+    live, clicked = nil, nil
     others, early, repeated, more, blocked, queued = {}, {}, {}, false, nil, nil
   end
 end
@@ -152,6 +166,14 @@ ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
   unblocked()
 end)
 ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
+-- Any request can make the game busy after the button was drawn, and a click would be lost. On the next frame, as our own
+-- lookups are sent while the button is being drawn.
+local redraw
+ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
+  if redraw or not ns.at.ah or ns.Core.Scanning() then return end
+  redraw = true
+  C_Timer.After(0, function() redraw = nil ns.RefreshStep() end)
+end)
 
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
   local l = lookupOf(id)
