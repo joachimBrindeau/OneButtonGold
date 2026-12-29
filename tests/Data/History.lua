@@ -21,6 +21,33 @@ do -- only what we can use, at most 100 items in one search, each once
   eq(OneButtonGoldCharDB.scanned, G.clock, "noted")
 end
 
+do -- prices of our wanted listings are kept even when only the first batch finishes
+  C = G.start() G.learn() vendor(250)
+  local char = OneButtonGoldCharDB
+  char.listed[3], char.listed[1249], char.listed[999], char.listed[1248] = 1, 1, 1, 1
+  G.items[3], G.levels[3], G.items[1248], G.levels[1248] = true, 42, true, false
+  for id = 1000, 1249 do G.scan[tostring(id)] = 1 end
+  open() C.Scan()
+  local asked = {}
+  local function batch(size)
+    eq(#G.wanted, size, "bounded batch")
+    for _, key in ipairs(G.wanted) do eq(asked[key.itemID], nil, "asked once across visits") asked[key.itemID] = true end
+  end
+  batch(100)
+  for i = 1, 2 do eq(char.listed[G.wanted[i].itemID], 1, "ready listings first") end
+  eq(asked[3], true, "ready listed gear is first") eq(asked[1249], true, "wanted listed vendor item is first")
+  eq(asked[1248], nil, "listed gear still loading stays at the end")
+  G.throttled = true G.answer()
+  eq(prices()[3].now, G.scan["3"], "listed gear price kept") eq(prices()[1249].now, 1, "listed item price kept")
+  G.fire("AUCTION_HOUSE_CLOSED")
+  G.levels[1248], G.throttled = 42, false
+  open() C.Scan() batch(100) G.answer() batch(53) G.answer()
+  eq(C.Scanning(), false, "only the missing batches after a break") eq(G.scans, 3, "no extra search")
+  eq(asked[999], nil, "an unwanted listing adds no search key")
+  for id = 1, 3 do eq(asked[id], true, "still asks for recipe goods") end
+  for id = 1000, 1249 do eq(asked[id], true, "still asks for vendor goods") end
+end
+
 do -- the lowest price of all variants, and all that is listed
   C = G.start() G.learn() open() C.Scan()
   G.answer({ row(3, 900, 2), row(3, 700, 1), row(3, 0, 5), row(1, 100, 0) })
