@@ -19,7 +19,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `tests/Rounds/` | Tests of the whole game: full rounds, recorded prices, a clean start |
 
 A new file goes in the first folder of `src/` whose description fits. `tests/Base/Structure.lua` checks that only `Addons/` reads
-another addon, that `Addons/` and `Data/` use nothing of `Plan/`, `Stops/` or `UI/`, that `Planner/` never asks the game, and that every file is in the load order.
+another addon, that `Addons/` and `Data/` use nothing of `Plan/`, `Stops/` or `UI/`, that `Planner/` never asks the game, that outside `UI/` only `Base/Visits.lua` uses the window, and that every file is in the load order.
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
@@ -109,7 +109,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order, each through the game's `securecallfunction`: an error is shown, and the others still run. So do bag watches and the looks of each second at the Auction House. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
-- `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists.
+- `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists. `ns.RefreshStep()`: only its button, when the list stays the same.
 - `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
   bag count of `id` since the last call. One watch for each item. `ns.Watch(id)` ends it, `ns.Watch(nil)` ends all. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.

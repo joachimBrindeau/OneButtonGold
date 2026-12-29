@@ -156,7 +156,7 @@ end
 ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
   if more and not blocked and ns.at.ah and not ns.Core.Scanning() then
     more = false
-    if ns.UI then ns.UI.ShowStep() end
+    ns.RefreshStep()
   end
   unblocked()
 end)

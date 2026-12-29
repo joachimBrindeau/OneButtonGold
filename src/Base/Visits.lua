@@ -6,6 +6,8 @@ ns.at = {} -- which windows are open: ah, mail, merchant, trainer, craft, bank
 local settling -- goods and counts change in separate events: between those, the lists would be wrong
 function ns.Settling() return settling end
 function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
+-- Only the button: the list stays the same.
+function ns.RefreshStep() if ns.UI then ns.UI.ShowStep() end end
 function ns.Settle()
   if settling then return end
   settling = true

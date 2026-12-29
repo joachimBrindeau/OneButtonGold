@@ -26,6 +26,8 @@ for _, file in ipairs(G.files()) do
     for name in code:gmatch("%f[%w_]ns%.(%w+)") do
       assert(not (facts and above[name]), file .. " only knows facts, but uses " .. tostring(above[name]) .. ": " .. line)
     end
+    assert(file:find("^src/UI/") or file == "src/Base/Visits.lua" or not code:find("%f[%w_]ns%.UI%f[^%w_]"),
+      file .. " uses the window, which is the job of ns.Refresh and ns.RefreshStep: " .. line)
     assert(not (planner and code:find("%f[%w_]C_%u")), file .. " asks the game, but the planner only calculates: " .. line)
   end
 end

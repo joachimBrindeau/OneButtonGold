@@ -117,7 +117,7 @@ local function answered(added)
       if scan.from > #scan.ids then return stop() end
     end
   end
-  if ns.UI then ns.UI.ShowStep() end -- the list stays the same
+  ns.RefreshStep()
   C.ScanOn()
 end
 
