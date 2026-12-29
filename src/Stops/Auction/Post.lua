@@ -8,8 +8,6 @@ local waitingSince -- first goods seen in this wait that the game does not let u
 local stuck = {} -- why, by item: "asked" once their data was asked for, true once the log says it
 function A.WaitingForPostData() return waitingSince ~= nil end
 
-local function findInBags(id) return (select(2, ns.Postable(id))) end
-
 local ours -- true while we post: posts made by hand in Blizzard's window go through the same functions
 
 local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, loss, answer }
@@ -115,8 +113,27 @@ hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", confirmed)
 -- The goods we can post here, for A.Ahead.
 function A.PostsSoon()
   local ids = {}
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and findInBags(l.output) then ids[#ids + 1] = l.output end end
+  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and select(2, ns.Postable(l.output)) then ids[#ids + 1] = l.output end end
   return ids
+end
+
+-- The part of the listings that is too small to matter: so few sell out soon.
+A.FEW = 0.05
+
+-- The lowest listing worth matching. A few units below our cost do not count.
+-- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
+function A.MatchPrice(line, qty, tiers)
+  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
+  for _, t in ipairs(tiers) do
+    listed = listed + t.qty
+    if t.qty > 0 then cheapest = cheapest or t.price end
+    if t.price < floor then below = below + t.qty else lowest = math.min(lowest or math.huge, math.max(floor, t.price - (t.under or 0))) end
+  end
+  if below >= A.FEW * math.max(qty, listed) then return nil, cheapest end
+  -- Do not follow a lone absurd listing.
+  local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
+  if unit >= floor then return unit, cheapest end
+  return nil, unit
 end
 
 local function postStep(known)
@@ -162,7 +179,7 @@ local function postStep(known)
   end
   if known then return end
   if not unknown then waitingSince = nil
-  elseif not A.Settled(false, waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
+  elseif ns.Awaiting(waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
   else
     for id, why in pairs(reasons) do
       if stuck[id] ~= true then stuck[id] = true ns.Log("held", { id = id, why = why }) end

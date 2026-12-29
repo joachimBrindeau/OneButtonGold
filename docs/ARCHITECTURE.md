@@ -78,8 +78,8 @@ To change something, open the file of that job:
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
-| `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for listings, and works out the price to match |
-| | `Stops/Auction/Post.lua` | Posts |
+| `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for current listings and keeps the answers |
+| | `Stops/Auction/Post.lua` | Posts and works out the price to match, also for checks and repricing |
 | | `Stops/Auction/Inventory.lua` | Counts our auctions and owns the last complete snapshot |
 | | `Stops/Auction/Reprice.lua` | Takes back undercut auctions, to post them for less |
 | | `Stops/Auction/Buy.lua` | Buys, and follows a purchase until it is answered. A failure does not say what it is about: once all quotes and payments are answered, their number and `COMMODITY_PURCHASED` tell |

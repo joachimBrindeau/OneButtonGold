@@ -105,35 +105,16 @@ function A.ForgetPrices(id)
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
-function A.Settled(ready, started)
-  if not started then checkingSince = checkingSince or time() end
-  if not ready and ns.Awaiting(started or checkingSince) then return false end
-  if not started then checkingSince = nil end
+function A.Settled(tiers)
+  checkingSince = checkingSince or time()
+  if not tiers and ns.Awaiting(checkingSince) then return false end
+  checkingSince = nil
   return true
 end
 
 -- The button stays calm: which item it is goes in the tooltip.
 function A.CheckingStep(phase, id, about, progress)
   return ns.Step(phase, "Checking prices" .. (progress or "") .. "...", nil, ns.Name(id) .. ": " .. about)
-end
-
--- The part of the listings that is too small to matter: so few sell out soon.
-A.FEW = 0.05
-
--- The lowest listing worth matching. A few units below our cost do not count.
--- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
-function A.MatchPrice(line, qty, tiers)
-  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
-  for _, t in ipairs(tiers) do
-    listed = listed + t.qty
-    if t.qty > 0 then cheapest = cheapest or t.price end
-    if t.price < floor then below = below + t.qty else lowest = math.min(lowest or math.huge, math.max(floor, t.price - (t.under or 0))) end
-  end
-  if below >= A.FEW * math.max(qty, listed) then return nil, cheapest end
-  -- Do not follow a lone absurd listing.
-  local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
-  if unit >= floor then return unit, cheapest end
-  return nil, unit
 end
 
 ---------------------------------------------------------------- events
