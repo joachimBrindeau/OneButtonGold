@@ -24,7 +24,7 @@ end)
 
 local buying -- the newest stack the button waits for, until the goods arrive
 local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
-local function fresh(stack) return stack and ns.Awaiting(stack.at) end
+local function fresh(stack) return stack and not stack.uncertain and ns.Awaiting(stack.at) end
 -- One of the stacks still on their way, and how many there are.
 local function onTheWay()
   local one, n = nil, 0
@@ -236,9 +236,14 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   going = nil
   if n > 1 or buying.several then return ns.Refresh() end
   if not blocked then ns.char.refused[buying.id] = level or 0 end
-  -- Surely refused: the same goods can still come from elsewhere.
-  if blocked or level then ns.Watch(buying.id) end
-  buying, awaited[buying.id] = nil, nil
+  if blocked or level then
+    ns.Watch(buying.id)
+    awaited[buying.id] = nil
+  else
+    -- Release the button but do not assume the order failed: the error may be about something else.
+    buying.uncertain = true
+  end
+  buying = nil
   ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try

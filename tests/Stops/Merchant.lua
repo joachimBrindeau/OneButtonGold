@@ -301,6 +301,11 @@ do
   G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") -- not necessarily about buying
   G.add(5, 20) eq(line().toPost, 20, "paid red goods can arrive after an unrelated error")
   eq(OneButtonGoldCharDB.paid[5], 50, "their cost still counts") eq(G.gold, 999000, "no automatic retry after an error")
+  C = flip() G.goods[1].forbidden, G.slow = true, true C.Run()
+  G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.")
+  G.fire("PLAYER_LEVEL_UP") G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW")
+  eq(G.gold, 999000, "a level clears the refusal, not the unanswered payment")
+  G.add(5, 20) eq(line().toPost, 20, "the first order still counts when it arrives")
   C = flip() G.goods[1].forbidden, G.slow = true, true C.Run() G.fire("MERCHANT_CLOSED") G.clock = G.clock + 3600
   G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") text()
   eq(next(OneButtonGoldCharDB.refused), nil, "an error long after is about something else") eq(line().left, 100, "still planned")
