@@ -80,6 +80,24 @@ end
 local step = C.NextStep() C.Run() eq(#G.vendored, 1, "one click") eq(G.gold - gold, 250, "paid") eq(char.earned - before, -750, "an honest loss") eq(left(), nil, "gone")
 G.fire("MERCHANT_CLOSED") G.bag[5] = 10 step.run() eq(#G.vendored, 1, "never used away from a vendor")
 
+-- The sale counts once the goods leave the bags, however fast the player clicks.
+do
+  local function counted() local t = char.totals[5] return t and t.sold or 0 end
+  C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW")
+  local use, info, locked = C_Container.UseContainerItem, C_Container.GetContainerItemInfo, {}
+  C_Container.UseContainerItem = function(_, s) locked[s] = true end -- the answer comes later
+  C_Container.GetContainerItemInfo = function(b, s) if b == 0 and (s == 5 or s == 6) then return { itemID = 5, stackCount = 5, isLocked = locked[s] } end end
+  for _ = 1, 2 do G.has(C.NextStep().text, "Sell 5 Item5 to this vendor") C.Run() end
+  C_Container.UseContainerItem, C_Container.GetContainerItemInfo = use, info
+  G.add(5, -5) eq(counted(), 5, "the first stack") G.add(5, -5) eq(counted(), 10, "and the second") eq(char.earned, -750, "what both lost")
+  G.add(5, 10) G.add(5, -10) eq(counted(), 10, "nothing more was sold")
+
+  C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW")
+  C_Container.UseContainerItem = function() end C.Run() -- refused
+  G.fire("MERCHANT_CLOSED") G.clock = G.clock + 60 G.bank[5] = 10 G.add(5, -10)
+  eq(counted(), 0, "put in the bank long after a refused sale") eq(char.earned, nil, "no loss")
+end
+
 -- Two of three are soulbound: those are left over, and the one that can be sold waits to be posted.
 C, char = setup(20, 25) G.bag[5], G.bound[5], G.goods = 3, 2, {}
 char.plan = G.ns.Planner.NewPlan({ G.ns.GoodsLine(5, 1, 100) })
