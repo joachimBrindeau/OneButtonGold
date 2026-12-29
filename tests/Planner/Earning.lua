@@ -162,3 +162,23 @@ eq(chain.gold, 22, "net copper after the rebates")
 chain, why = earn("c1", 5, { delivery }, { [1] = 7 }, { seconds = function() end })
 eq(chain, nil, "missing time is not zero")
 assert(why and why:find("time", 1, true) and why:find("q1", 1, true), "names the unknown trip duration")
+
+local many, pauses = {}, 0
+for i = 1, 150 do
+  many[i] = { id = "q" .. (100 + i), takes = { { amount("i" .. (100 + i), 1) } }, gives = { amount("f1", 175) } }
+end
+-- Three 175-point rewards reach 525. The last three goods each cost 1 instead of 10, and the trips take 30 seconds.
+chain = assert(earn("f1", 525, many, setmetatable({}, { __index = function(_, id) return id >= 248 and 1 or 10 end }), {
+  depth = 1, left = function() return 1 end, pause = function()
+    pauses = pauses + 1
+    assert(pauses < 1000, "independent rewards do not need to be tried in every order")
+  end,
+}))
+eq(chain.gold, 3, "takes the three cheapest rewards")
+eq(chain.seconds, 30, "three trips")
+eq(#chain.steps, 3, "three once-only exchanges")
+
+-- One permitted delivery pays five points, which cannot fill a six-point request.
+chain, why = earn("c1", 6, { delivery }, { [1] = 7 }, { left = function() return 1 end })
+eq(chain, nil, "does not return a partial plan")
+assert(why and why:find("c1", 1, true), "names the balance that cannot be earned")
