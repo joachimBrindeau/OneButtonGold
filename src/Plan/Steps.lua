@@ -194,7 +194,7 @@ end
 -- Leaves out what the button shows, as long as that is still the next step.
 function C.SkipStep(shown)
   local step = C.NextStep()
-  if step.skip and shown and shown.skip and matches(step, shown) then return C.SkipItem(step.skip) end
+  if step.skip and shown and shown.skip and matches(step, shown) and step.skip.goods == shown.skip.goods then return C.SkipItem(step.skip) end
   ns.Refresh()
 end
 

@@ -43,6 +43,7 @@ end
 local function price(id)
   local S = ns.Sources
   local vendor, auction = S.VendorPrice(id), S.Price(id)
+  if auction and auction.supply == 0 then auction = nil end
   if vendor and (not auction or vendor <= auction.now) then return vendor end
   return auction and auction.now
 end

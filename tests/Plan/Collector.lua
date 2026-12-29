@@ -70,6 +70,21 @@ eq(section("Not yet")[1].learn.recipe, 91, "by its standing") has(section("Not y
 eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Collector.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
 C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Never("r90") settle() eq(#section("Npc1"), 1, "back again")
 
+do -- another addon can load for longer than one look at it waits: the route is made again by itself
+  local ready
+  local function looks() for _ = 1, 40 do G.retry() G.frameEnds() end end
+  local function later() for _ = 1, 60 do G.clock = G.clock + 1 G.second() G.retry() G.frameEnds() end end
+  ready = false start(function() att[90] = { vendor(50) } ATTC.GetRawFieldContainer = function() return ready and {} or nil end end)
+  looks() eq(section("Npc1"), nil, "AllTheThings still loads") ready = true later() eq(#section("Npc1"), 1, "its vendor, once it is ready")
+  ready = false start(function()
+    att[90] = { vendor(50) }
+    local find = G.ns.FindRecipeItems
+    G.ns.FindRecipeItems = function(...) if ready then return find(...) end G.ns.Sources.loading = true return true end
+  end)
+  looks() eq(text(), "Planning your route...", "not that we know every recipe") ready = true later() eq(#section("Npc1"), 1, "found after the search")
+end
+start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
+
 -- a vendor: led there, bought by a click at his real price, used, and gone
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
 local function counter(goods)
@@ -125,6 +140,39 @@ end)
 OneButtonGold_Toggle() settle() G.ns.UI.open.learn = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe90" then row.row.scripts.OnEnter(row.row) end end
 has(table.concat(GameTooltip.lines, " "), "10c and 1s")
+held = 10 tokens() eq(#section("Npc1"), 1, "enough at the price AllTheThings knew")
+counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 20, "Token" } }, unloaded = true } })
+text() settle() eq(#section("Npc1"), 1, "the listed recipe is not rejected while the cost loads")
+eq(section("Npc1")[1].learn.about, true, "the guessed cost is not treated as an observed price")
+G.goods[1].unloaded = nil G.fire("MERCHANT_UPDATE") settle()
+eq(section("Not yet")[1].short, true, "the merchant's dearer price is a currency shortage, not an unavailable recipe")
+eq(section("Not yet")[1].learn.costs[1].qty, 20, "the new amount is shown")
+held = 20 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(text(), "Buy Item50, 20 Token", "the route opens again at the actual price")
+
+for _, unloaded in ipairs({ false, true }) do
+  held = 10 tokens(function() table.insert(att[90], { itemID = 50, cr = 12, parent = {} }) end)
+  has(text(), "from Npc1")
+  counter({ { id = 50, price = 0, stock = 0, extended = true, costs = { { 3402, 10, "Token" } }, unloaded = unloaded } })
+  settle() eq(section("Npc1"), nil, "sold out even if the price is still loading")
+  eq(text(), "Get Recipe90 from Npc12", "does not lead back to the sold-out vendor")
+  G.goods[1].stock, G.goods[1].unloaded = -1, nil G.fire("MERCHANT_UPDATE") settle()
+  eq(text(), "Buy Item50, 10 Token", "the vendor is available when it restocks")
+end
+
+local function noRerouteForLoot()
+  local route = G.ns.Collector.Totals().route
+  G.add(8, 1) settle()
+  eq(G.ns.Collector.Totals().route, route, "unrelated loot does not rebuild the route")
+end
+start(function() att[90] = { vendor(50) } end)
+noRerouteForLoot()
+start(function() att[90] = { vendor(50, { cost = { { "i", 9, 2 } } }) } G.bank[9] = 2 end)
+eq(section("Not yet")[1].short, true, "the item payment is still in the bank")
+noRerouteForLoot()
+G.bank[9] = nil G.add(9, 2) settle()
+eq(#section("Npc1"), 1, "withdrawing the payment opens the route")
+G.add(9, -1) settle()
+eq(section("Not yet")[1].short, true, "spending part of the payment locks the route again")
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
@@ -149,6 +197,25 @@ for _, row in ipairs(G.rows) do if row.text == "Recipe90" then eq(row.note, "Que
 start(function() G.requires = "Requires Tailoring (301)" att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
 local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more = row.note end end eq(more, "Tailoring 301 +1 more", "all that it needs")
 
+-- skipping: kept over a reload, and only offered where it changes something
+do
+  local function change() att[90], att[91] = { vendor(50) }, { { itemID = 51, parent = { npcID = 2, parent = { headerID = -58 } } } } end
+  start(change) local first = C.Phases()[1].label
+  C.SkipItem(C.Phases()[1].items[1]) eq(C.Phases()[1].label ~= first, true, "the other stop comes first")
+  local passed = OneButtonGoldCharDB.passed or {} eq(passed.r90 or passed.r91, 1, "kept with all else that was skipped")
+  start(function() att[90] = { vendor(50) } end)
+  eq(section("Npc1")[1].waits, nil, "a stop can be skipped") eq(section("Not yet")[1].waits, true, "what has to wait anyway cannot")
+  start(function() att[90] = { vendor(50) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
+  for _, row in ipairs(G.rows) do
+    if row.text == "Recipe90" or row.text == "Recipe91" then
+      G.menu = {} row.row.scripts.OnClick(row.row, "RightButton")
+      eq(G.menu["Skip this time"] ~= nil, row.text == "Recipe90", "in the menu of " .. row.text) eq(G.menu["Never suggest"] ~= nil, true, "both can be refused")
+    end
+  end
+end
+start() for _, id in ipairs({ 90, 91, 92 }) do C.Never("r" .. id, true) end settle()
+eq(text(), "You refused every recipe that is left", "not that we know them all")
+
 -- set up without a scan, and a mark that stays says so
 start(function() char.scanned = nil end) eq(C.Setup(), nil, "no scan needed") char.read = {} for _, p in ipairs(C.Setup()) do eq(p.name:find("Scan"), nil, "nor asked for") end
 start(function() att[90] = { vendor(50) } end) C.PinLesson(section("Npc1")[1].learn) eq(S.said("It stays until"), true, "says how to go on")
@@ -158,6 +225,11 @@ start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who
 eq(text(), "Learn Recipe90 from Npc1", "a trainer") UnitName = function() return "Npc1" end
 G.services = { { name = "Recipe90", cost = 40, skill = 200, recipe = 90 } } G.fire("TRAINER_SHOW") G.frameEnds()
 eq(text(), "Learn Recipe90, 40c", "his price") C.Run() settle() eq(char.lessons[90], nil, "learned by a click")
+
+start(function() char.taught.Recipe90 = { cost = 40, skill = 200, level = 1, who = "Npc1" } end, true)
+G.services = { { name = "Recipe90", cost = 40, skill = 200, recipe = 90 } }
+eq(OneButtonGoldFrame.shown or false, false, "the window is closed") G.fire("TRAINER_SHOW") G.frameEnds()
+eq(OneButtonGoldFrame.shown, true, "and opens at a trainer with something to learn, without a plan for gold")
 
 -- goods of the old plan come first
 C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().toPost, 100, "nothing is dropped")

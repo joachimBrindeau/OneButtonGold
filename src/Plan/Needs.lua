@@ -37,6 +37,7 @@ function ns.BuyLimit(s) return math.floor(s.limit) end
 function ns.ToBuy(shortages)
   local shops, ah, poor, capped, unpriced = {}, {}
   local money, room = ns.Core.Spendable()
+  local passed = ns.Core.Passed("ah")
   local function want(from, id, qty, unit, limit)
     if qty <= 0 then return end
     if from == shops then
@@ -49,7 +50,7 @@ function ns.ToBuy(shortages)
     from[#from + 1] = { id = id, qty = qty }
   end
   for _, s in ipairs(shortages or ns.Shortages()) do
-    want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit, s.limit)
+    if s.source == "vendor" or not passed then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit, s.limit) end
   end
   for _, l in ipairs(ns.Lines()) do
     if ns.Planner.Resells(l) then want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE) end

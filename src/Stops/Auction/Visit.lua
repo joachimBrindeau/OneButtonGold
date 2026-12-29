@@ -36,12 +36,12 @@ function A.Step()
   return A.WhenReady(step)
 end
 
--- The Auction House opened or closed: nothing asked before still counts.
-local function forget()
+-- The Auction House opened or closed: nothing asked before still counts, but a payment can be refused after closing.
+local function forget(closed)
   A.ForgetPrices()
   A.ForgetPosts()
   A.FinishCancels()
-  A.ForgetPurchase()
+  A.ForgetPurchase(closed)
 end
 
 ns.On("AUCTION_HOUSE_SHOW", function()
@@ -58,7 +58,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
-  forget()
+  forget(true)
   ns.Closed("ah")
 end)
 

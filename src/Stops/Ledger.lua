@@ -8,13 +8,17 @@ function L.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
 local LATE = 300 -- seconds that our estimate of when the money comes can be late, or a sale may show longer than told
 local function sooner(a, b) return a.due < b.due end
--- The sales that money in the mail at this time can be for. The oldest payout comes first.
-local function salesPaid(name, at)
+-- The sales that money in the mail at this time can be for. Match the invoice price before comparing payout times.
+local function salesPaid(name, at, unit)
   local out = {}
   for _, k in ipairs(ns.char.sold) do
     if k.name == name and k.left > 0 and k.due <= at + LATE then out[#out + 1] = k end
   end
-  table.sort(out, sooner)
+  table.sort(out, function(a, b)
+    local am, bm = a.unit == unit, b.unit == unit
+    if am ~= bm then return am end
+    return sooner(a, b)
+  end)
   return out
 end
 
@@ -26,11 +30,23 @@ function L.Coming()
   local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
   for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
   local mailed = {} -- units of each sale whose money we saw in the mailbox
-  for name, n in pairs(seen.sold or {}) do
-    for _, k in ipairs(salesPaid(name, seen.at)) do
-      mailed[k] = math.min(n, k.left)
-      n = n - mailed[k]
+  for name, prices in pairs(seen.sold or {}) do
+    local candidates = salesPaid(name, seen.at)
+    local function match(n, unit)
+      for _, k in ipairs(candidates) do
+        if not unit or k.unit == unit then
+          local counted = mailed[k] or 0
+          local qty = math.min(n, k.left - counted)
+          mailed[k], n = counted + qty, n - qty
+        end
+      end
+      return n
     end
+    local rest = 0
+    if type(prices) == "table" then
+      for unit, qty in pairs(prices) do rest = rest + match(qty, unit) end
+    else rest = prices end -- older snapshots only kept the quantity
+    match(rest)
   end
   local sold = { unpack(ns.char.sold) }
   table.sort(sold, sooner)
@@ -137,14 +153,18 @@ end
 -- A mail with the money of a sale: only what was not counted at the Auction House is new.
 function L.Paid(m)
   local rest = m.count
-  for _, k in ipairs(m.unit and salesPaid(m.item, time()) or {}) do
+  for _, k in ipairs(m.unit and salesPaid(m.item, time(), m.unit) or {}) do
     local n = math.min(rest, k.left)
     k.left, rest = k.left - n, rest - n
-    -- The mail of another sale of these goods can come first: its price is the one that was paid.
-    if n > 0 and k.id and k.unit ~= m.unit then
-      local change = ns.Planner.Net(m.unit * n) - ns.Planner.Net(k.unit * n)
-      tally(k.id, 0, 0, change, change)
-      ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- no quantity: nothing more was sold
+    -- The invoice has the actual cut and includes the deposit we already paid when posting.
+    if n > 0 and k.id then
+      local change = (m.cash - m.deposit) * (n / m.count) - ns.Planner.Net(k.unit * n)
+      if change ~= 0 then
+        tally(k.id, 0, 0, change, change)
+        if math.abs(change) >= 1 then -- do not log a second sale for copper rounding
+          ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- nothing more was sold
+        end
+      end
     end
   end
   local part = rest / m.count
@@ -179,9 +199,9 @@ function L.Returned(m, count)
   table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit, loss))
 end
 
--- Paid goods went to a vendor, who pays this much for one.
-function L.Vendored(id, qty, unit)
-  local profit = (unit - ns.char.paid[id]) * qty
+-- Paid goods went to a vendor. unit: what he pays for one. cost: what we paid.
+function L.Vendored(id, qty, unit, cost)
+  local profit = (unit - cost) * qty
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
 end

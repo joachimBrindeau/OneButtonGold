@@ -1,0 +1,33 @@
+---
+status: proposed
+---
+
+# Every profile plans with the same exchanges
+
+Planning has one idea in four forms: what can be made or resold (`Opportunities`), what can be learned (`Lessons`, `Ways`), what a route visits (`Route`), and what a delivery takes and gives (`Exchanges`, #20). Each has its own fields, its own way to find the cheapest source, and its own path to the button. So each new feature is built several times, and a profile can miss what another one knows. We decided that everything a character can do is an **exchange**, in the record form of #20, and that a profile only says what has **worth** and what is a **goal**. The words are in `GLOSSARY.md`.
+
+## What follows
+
+- **One record.** Crafting, resale, learning, ranks, bags, hunts and deliveries have the same fields: takes, gives, place, time, gates, limits. A new kind of activity adds records, not a branch.
+- **One cost to earn.** The cheapest way to a material, to a currency and to a recipe is the same question, with one answer inside a plan.
+- **One rule for lessons.** A lasting balance is worth what the plan gains with it, less the plan without it. Recipes, ranks and bags stop being three cases.
+- **One set of commitments.** A balance used by a craft, a delivery or a lesson is taken once, from the same place.
+- **No question about the profile** outside its settings. Learner stops being a separate path: it has goals where the others have worth.
+- **What protects gold is in no profile and in no record**: price limits, the budget, the cost floor and the clicks stay where they are.
+
+## Considered options
+
+- **One solver for everything.** Refused. Making the most of gold and reaching a goal at the least cost are different questions: a recipe that never repays must still be on Learner's route. Both read the same exchanges and the same costs, and only the choice differs.
+- **A finite worth for each recipe in Learner**, so that it needs no goals. Refused: any number would drop the dearest recipes.
+- **Keep the forms and share helpers.** Refused: that is today's state, and each feature still has to be joined to each form.
+
+## Order
+
+Each step can be released alone. Steps 1, 2 and 4 must give the same plans as before on recorded scans. Steps 3 and 5 change decisions on purpose, so they are replayed and compared first. `tests/Rounds/Decisions.lua` prints what to compare.
+
+0. #20 is merged. It owns the record form, and changes the same planner files.
+1. Crafts and resales become exchange records. `kind` is no longer asked. #20 adds a third one, `exchange`, with its own cost, time and limit of one inside the planner: these go into the record too.
+2. Recipes and bags go through the one rule for lessons.
+3. Ranks do too, but not by today's plan alone. A trial on a recorded scan, at and just below each cap, did that: 16 ranks were offered instead of 144, and none at a cap without an accepted loss, so Leveler would stop there. A rank also opens recipes that are not known yet. So it keeps counting for the points it makes possible until a lesson can count what it opens.
+4. Learner becomes a goal, and the questions about its profile go away.
+5. Materials, currencies and recipes share one cost to earn, and one set of commitments.

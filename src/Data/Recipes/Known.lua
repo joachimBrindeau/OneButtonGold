@@ -6,17 +6,17 @@ function ns.Sources.EachRecipe(visit)
   for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do visit(r) end end
 end
 
--- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.
+-- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the running time and day flag.
 function ns.Sources.Cooldown(id)
-  local left, _, charges = C_TradeSkillUI.GetRecipeCooldown(id)
+  local left, daily, charges = C_TradeSkillUI.GetRecipeCooldown(id)
   left = left or 0
-  return (charges or 0) > 0 and 0 or left, left
+  return (charges or 0) > 0 and 0 or left, left, daily
 end
 
 -- When its cooldown ends, nil when it is ready.
 local function readyAt(id)
-  local left, running = ns.Sources.Cooldown(id)
-  return left > 0 and time() + left or nil, running
+  local left, running, daily = ns.Sources.Cooldown(id)
+  return left > 0 and time() + left or nil, running, daily
 end
 
 -- Other spells bring the cooldown event too: keep the last known end if the game gives none now.
@@ -71,8 +71,8 @@ local function readRecipe(id, prof, info)
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
   local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
-  local ready, running = readyAt(id)
-  local once = (cooldown > 60000 or running > 60) and 1 or nil
+  local ready, running, daily = readyAt(id)
+  local once = (cooldown > 60000 or running > 60 or daily and running > 0) and 1 or nil
   local points, grey = pointsOf(info)
   return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, kind = "craft", recipe = id, prof = prof, output = s.outputItemID,
     ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
