@@ -103,6 +103,30 @@ do
   eq(w.costs[1].qty, 1, "the later extended currency cost is read live")
 end
 
+do
+  start()
+  UnitName = function() return "Npc1" end
+  local gold = { id = 50, price = 100, stock = -1 }
+  local tokenOffer = { id = 50, price = 10, stock = -1, extended = true }
+  G.goods = { gold, tokenOffer }
+  SetMerchantFilter(LE_LOOT_FILTER_ALL)
+  ns.Merchant.ScanOffers()
+  eq(ns.Sources.SpecialOffer(50, "Npc1").price, 10, "both listings can be seen at the same seller")
+
+  tokenOffer.id = nil
+  local loaded = ns.Merchant.ScanOffers()
+  local seen = ns.Sources.SpecialOffer(50, "Npc1")
+  eq(seen and seen.price, 10, "an unloaded token slot keeps the special listing")
+  eq(loaded, false, "a token slot without an item ID leaves the list incomplete")
+  tokenOffer.id = 50
+
+  G.goods = { gold }
+  SetMerchantFilter(1)
+  ns.Merchant.ScanOffers()
+  seen = ns.Sources.SpecialOffer(50, "Npc1")
+  eq(seen and seen.price, 10, "a filter hiding only the token slot keeps the special listing")
+end
+
 -- skill, for every way to get the item
 start() sold() G.requires = "Requires Tailoring (301)" eq(from(ways(), "vendor").needs[1], "Tailoring 301", "needs more skill")
 

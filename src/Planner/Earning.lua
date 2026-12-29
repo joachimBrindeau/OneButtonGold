@@ -19,7 +19,8 @@ end
 
 local function fork(s)
   return { held = copy(s.held), reserved = copy(s.reserved), used = copy(s.used), buys = copy(s.buys),
-    makes = copy(s.makes), claimed = copy(s.claimed), gold = s.gold, seconds = s.seconds, last = s.last }
+    makes = copy(s.makes), claimed = copy(s.claimed), earned = copy(s.earned),
+    gold = s.gold, seconds = s.seconds, last = s.last }
 end
 
 local function amounts(list, label, name)
@@ -37,12 +38,21 @@ local function cheaper(a, b)
   return a.id < b.id
 end
 
+-- The room a reward takes. total: the cap counts all that was ever earned, so what the run pays frees nothing.
+function P.RoomUsed(total, reward, payment)
+  return reward - (total and 0 or payment)
+end
+
 -- Cheapest first, not the cheapest mix.
 -- Taking fewer runs of one source could make a cheaper mix. A later source may
 -- need an input an earlier source already used, so this order can miss a plan.
 -- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
 function P.Earn(wants, env)
-  local have, price, room, giving = memo(env.have), memo(env.price), memo(env.room), memo(env.giving)
+  local have, price, giving = memo(env.have), memo(env.price), memo(env.giving)
+  local room = memo(function(k)
+    local space, why, total = env.room(k)
+    return { space = space, why = why, total = total }
+  end)
   local vendor = memo(function(id)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
@@ -72,7 +82,11 @@ function P.Earn(wants, env)
     change(s, k, -n)
     if k ~= "g" and -s.held[k] > (s.claimed[k] or 0) then s.claimed[k] = -s.held[k] end
   end
-  local function fit(s, k) return room(k) - (s.held[k] or 0) end
+  local function fit(s, k)
+    local cap = room(k)
+    local used = cap.total and s.earned or s.held
+    return cap.space - (used[k] or 0)
+  end
   local pending = {}
   local retries
   local exchangeTerms = memo(function(r)
@@ -169,7 +183,9 @@ function P.Earn(wants, env)
       next.reserved[input] = next.reserved[input] - used
     end
     for output, n in pairs(terms.gives) do
-      change(next, output, n * runs)
+      local reward = n * runs
+      change(next, output, reward)
+      if room(output).total then next.earned[output] = (next.earned[output] or 0) + reward end
       if fit(next, output) < 0 then return nil, "Not enough room for " .. name(output), true end
     end
     next.gold = next.gold + ((takes.g or 0) - (terms.gives.g or 0)) * runs
@@ -205,7 +221,9 @@ function P.Earn(wants, env)
     end
     for output, n in pairs(f.gives) do
       if not have(output) then return nil, unknown(output) end
-      local increase = n - (takes[output] or 0)
+      local limit = room(output)
+      if limit.why then return nil, limit.why end
+      local increase = P.RoomUsed(limit.total, n, takes[output] or 0)
       if increase > 0 then runs = math.min(runs, math.floor(fit(s, output) / increase)) end
     end
     if runs < 1 then return nil, "Not enough room for exchange rewards" end
@@ -280,7 +298,7 @@ function P.Earn(wants, env)
     return bought, why or ("Not enough known rewards for " .. name(k)), smaller or next ~= s or offer
   end
 
-  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, claimed = {}, gold = 0, seconds = 0 }
+  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, claimed = {}, earned = {}, gold = 0, seconds = 0 }
   for _, want in ipairs(wants) do
     if not have(want.key) then return nil, unknown(want.key) end
     state.reserved[want.key] = want.held or 0
