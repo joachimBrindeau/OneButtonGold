@@ -31,38 +31,39 @@ local batch -- crafts the player asked for, until they are made or the game says
 -- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
 local function dropped() return time() - batch.at >= (batch.started and ns.ANSWER / 2 or START) end
 local function alive() batch.at, batch.started = time(), true end
-local function refuse(line, why)
-  if ns.Deliveries.IsCraft(line) then ns.Deliveries.Refuse(ns.Deliveries.Next(), why) end
+function M.Prepare()
+  local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
+  if batch then
+    if spell == batch.line.recipe then alive() end
+    if casting and spell ~= batch.line.recipe or dropped() then batch = nil end
+  end
+  if batch or casting then return end
+  local prof = ns.Sources.OpenProfession()
+  if not prof then return end
+  for _, line in ipairs(ns.Lines()) do
+    if line.kind == "craft" and line.prof == prof and M.Craftable(line) > 0 and ns.Sources.Cooldown(line.recipe) > 0 then
+      ns.Drop(line, "On cooldown")
+    end
+  end
 end
 
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
   if not (prof or batch) then return end
-  local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
-  local ours = batch and spell == batch.line.recipe
-  if ours then alive() end
-  if batch and (not casting or ours) and not dropped() then
+  if batch then
     local l = batch.line
     return ns.Step("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
   end
-  local expired = batch and batch.delivery and dropped() and batch.line
-  batch = nil
-  if expired then refuse(expired, "The game did not confirm the craft") end
   if not prof then return end
+  local casting = UnitCastingInfo("player")
   if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(M.Lines()) do
     local n = line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
       local places, what = ns.Sources.Unmet(line.recipe, false), ns.Goods(n * line.yield, line.output)
       local delivery, skip = ns.Deliveries.IsCraft(line), M.Skip(line)
-      if ns.Sources.Cooldown(line.recipe) > 0 then
-        if delivery then
-          refuse(line, "On cooldown")
-          return
-        end
-        ns.Drop(line, "On cooldown")
-      elseif places then -- Blizzard's own button is disabled then too
+      if places then -- Blizzard's own button is disabled then too
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, skip)
       else
         return ns.Step("craft", "Craft " .. what, function()
@@ -101,10 +102,7 @@ ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stop
 -- Refused: the materials, a tool or the place are missing, or the bags are full.
 ns.On("UNIT_SPELLCAST_FAILED UNIT_SPELLCAST_FAILED_QUIET", function(unit, _, spell)
   if unit ~= "player" or not batch or batch.line.recipe ~= spell then return end
-  local order = batch
-  batch = nil
-  if order.delivery then refuse(order.line, "The game refused the craft") end
-  ns.Refresh()
+  stopBatch()
 end)
 ns.On("UI_ERROR_MESSAGE", mayHaveEnded) -- or it is about something else, between two crafts
 
@@ -137,6 +135,7 @@ local function made(l, order)
   local unit = math.max(recipe.unitCost, cost / recipe.yield)
   if l then
     if ns.Planner.Made(l, unit) then M.Unfind(l) end
+    if ns.Deliveries.IsCraft(l) then ns.Deliveries.SizeCrafts() end
   elseif not recipe.part then
     l = ns.LineFor(recipe, unit)
     ns.Planner.Returned(l, recipe.yield, recipe.yield)

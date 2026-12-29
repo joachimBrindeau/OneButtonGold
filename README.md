@@ -84,6 +84,8 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 
 With AllTheThings and QuestieDB available, the addon can find known deliveries that earn the currency or standing a recipe needs. It can also plan a tradable vendor good when selling it pays after the cost and time of earning its currency. Held currency goes first to what brings the most per point. Purchases for currency always take their own click, and the merchant's current offer must match the planned price.
 
+When a known recipe is cheaper than buying a delivery item, the main button guides you to get the reagents and craft it, one cast per click. The addon keeps the required goods aside for the delivery and remembers what you already crafted if you reload.
+
 ## Your plan, your choice
 
 - The arrow beside the main button skips the step it shows and goes on with the next one. What you skip can come back with the next plan.

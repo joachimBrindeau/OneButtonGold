@@ -51,15 +51,18 @@ eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
 do
   local recipe = { key = "r40", recipe = 40, output = 1, yield = 2, inputs = { { 2, 1 } } }
   local reads = {}
-  local function quote(product, material, skip)
+  local function quote(product, material, skip, held, terms)
     reads = {}
     local prices = { product, material }
     return earn("c1", 5, { delivery }, {}, {
       recipes = { [1] = { recipe } }, skip = skip or {}, seconds = function() return 3 end,
+      wage = terms and terms.wage or 1, profile = terms and terms.profile,
+      have = function(key) return key == "i2" and (held or 0) or 0 end,
       vendor = function() end,
       price = function(id)
         reads[id] = (reads[id] or 0) + 1
         local n = prices[id]
+        if type(n) == "table" then return n end
         if n then return { now = n, median = n, listed = 100 } end
       end,
     })
@@ -70,7 +73,8 @@ do
   eq(made.peak, 8, "the reagents must be paid for up front")
   eq(made.seconds, 16, "two crafts add six seconds to the delivery")
   eq(made.makes[1].qty, 4, "two whole casts make four goods")
-  eq(made.makes[1].recipe, recipe, "keeps the known recipe")
+  eq(made.makes[1].recipe, recipe.recipe, "saves the recipe ID, not the live recipe table")
+  eq(made.makes[1].units[1].recipe, nil, "bought reagents have no saved recipe tree")
   eq(made.buys[1], nil, "does not also buy the finished goods")
   eq(made.buys[2].qty, 2, "buys two reagents for the casts")
   eq(made.buys[2].unit, 4, "keeps the reagent price")
@@ -82,6 +86,21 @@ do
   eq(bought.makes[1], nil, "does not schedule the dearer craft")
   eq(quote(nil, nil), nil, "cannot make with an unpriced reagent or buy with no price")
   eq(quote(nil, 4, { [recipe.key] = true }), nil, "never suggests an excluded recipe")
+  eq(assert(quote(3, 5, nil, 2)).makes[1], nil, "held reagents keep their value when comparing with buying")
+  local held = assert(quote(7, 4, nil, 2))
+  eq(held.gold, 0, "held reagents need no new gold when making is cheaper")
+  eq(held.makes[1].qty, 4, "the craft still uses the cheaper held reagents")
+  local unavailable = { now = 1, median = 1, supply = 0 }
+  eq(quote(unavailable, nil), nil, "an auction with zero supply cannot carry a purchase")
+  eq(assert(quote(unavailable, 4)).makes[1].qty, 4, "a recipe supplies the good when the market has none")
+  eq(quote({ now = 1, median = 1, single = true }, nil), nil, "a single auction cannot carry a purchase")
+  eq(assert(quote(3, 4)).makes[1], nil, "saving one copper does not pay for six seconds of crafting")
+  local weighted = assert(quote(7, 4, nil, 0, { wage = 1, profile = { craft = 2 } }))
+  eq(weighted.seconds, 22, "delivery craft time uses the same profile factor as plan craft time")
+  recipe.stock = 1
+  local single = { id = "q2", takes = { { amount("i1", 1) } }, gives = { amount("c1", 5) } }
+  eq(earn("c1", 5, { single }, { [2] = 4 }, { recipes = { [1] = { recipe } }, seconds = function() return 3 end }),
+    nil, "never plans a cast-limited recipe for a delivery, even for one cast")
 end
 
 local both = { id = "q12", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5), amount("f1", 10) } }

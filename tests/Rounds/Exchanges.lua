@@ -111,6 +111,18 @@ local function round(cost, action, held, contest)
     return
   end
   eq(ns.Line(5) and ns.Line(5).left, 1, "the reward makes a resale worthwhile")
+  if action == "craft forgotten" then
+    G.login()
+    ns = G.ns
+    ready()
+    local chain = assert(ns.Line(5).exchange.chain)
+    local recipe = assert(chain.makes[3]).recipe
+    ns.char.recipes[recipe] = nil
+    local before = ns.Deliveries.List()
+    eq(ns.Deliveries.Choose({ chain = chain }), nil, "a saved quote cannot start without its recipe after reload")
+    eq(ns.Deliveries.List(), before, "a rejected quote leaves delivery state unchanged")
+    return
+  end
   if crafting then
     G.goods[1].price = 20
     G.fire("MERCHANT_SHOW")
@@ -127,6 +139,39 @@ local function round(cost, action, held, contest)
     G.profession = "Leatherworking"
     G.fire("TRADE_SKILL_LIST_UPDATE")
     G.has(C.NextStep().text, "Craft 1 Item3")
+    local row = ns.Deliveries.Rows()[1]
+    eq(row.name, "Craft Item3", "the delivery lists the planned craft")
+    eq(row.qty, 1, "the delivery row shows the number of items to craft")
+    if action == "craft shared" then
+      local P = ns.Planner
+      local line = P.NewLine({ key = "r7", kind = "craft", output = 7, recipe = 7, yield = 1 },
+        { { id = 2, qty = 2, unit = 30, source = "ah" } }, 60, { price = 100 })
+      P.Grow(line, 1, { loss = 0, cost = 60, spend = 60, profit = 40 })
+      table.insert(ns.Lines(), line)
+      ns.char.deliveryBuys[2] = { qty = 1, unit = 10, source = "ah" }
+      G.bag[2], G.scan["2"] = 0, 10
+      local price = ns.Sources.Price
+      ns.Sources.Price = function(id) if id == 2 then return { now = 10 } end return price(id) end
+      local shortages = {}
+      for _, s in ipairs(ns.Shortages()) do if s.id == 2 then shortages[#shortages + 1] = s end end
+      eq(#shortages, 1, "one shared reagent has one auction shortage")
+      eq(shortages[1].qty, 3, "the shortage sums the delivery and sale shares")
+      eq(shortages[1].delivery, 1, "only one reagent is charged to the delivery allowance")
+      eq(shortages[1].limit, 10 * P.SLIPPAGE, "the shared order uses the lower limit")
+      G.bag[2] = 1
+      eq(ns.Auction.Shortages(2).qty, 2, "a held reagent covers the delivery only once")
+      eq(ns.Auction.Shortages(2).delivery, nil, "no more of the order is charged to the delivery")
+      G.bag[2] = 0
+      ns.Deliveries.Bought(2, 1, "ah")
+      eq(ns.Auction.Shortages(2).delivery, nil, "a shared shortage cannot exceed the saved allowance")
+      return
+    end
+    local parts = ns.Planner.Parts
+    local sized = 0
+    ns.Planner.Parts = function(...) sized = sized + 1 return parts(...) end
+    ns.KeptAside(2)
+    eq(sized, 0, "reading reservations does not resize the craft")
+    ns.Planner.Parts = parts
     if action == "craft skip" or action == "craft retired" or action == "craft done" then
       G.questLog[10] = action ~= "craft done" or nil
       local offer = C.NextStep()
@@ -151,15 +196,21 @@ local function round(cost, action, held, contest)
         G.fire("UNIT_SPELLCAST_FAILED", "player", "g", id)
       end
       C.Run()
+      eq(requests, 1, "a failed cast does not retry by itself")
       C.Run()
-      eq(requests, 1, "the button does not repeat a refused craft")
+      eq(requests, 2, "a new click retries a transient cast failure")
       eq(ns.KeptAside(3), 1, "a refusal still reserves the accepted quest's good")
       return
     end
     C.Run()
     eq(ns.Bags(3), 1, "the button crafts one copy")
     eq(ns.KeptAside(3), 1, "the result is kept aside for the delivery")
-    eq(ns.PostingStock(3), 0, "the result is not available for posting")
+    local P = ns.Planner
+    local saleLine = P.NewLine({ key = "i3", kind = "vendor", output = 3, yield = 1 }, {}, 100, { price = 200 })
+    P.Retire(saleLine, 1)
+    table.insert(ns.Lines(), saleLine)
+    eq(ns.PostingStock(3), 0, "the result is not posted even if the sale plan asks to post it")
+    eq(ns.Deliveries.Rows()[1].name == "Craft Item3", false, "the craft row leaves when the goods are made")
     G.second()
     C.Run()
     eq(ns.Bags(3), 1, "the craft is not offered again")
@@ -304,6 +355,8 @@ round(2, "craft skip")
 round(2, "craft retired")
 round(2, "craft done")
 round(2, "craft refused")
+round(2, "craft shared")
+round(2, "craft forgotten")
 
 G.start()
 local ns = G.ns

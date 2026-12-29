@@ -260,7 +260,7 @@ function C.RefreshLessons()
   restoring = true
   ns.Sliced(function()
     local job = { tries = TRIES }
-    local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming)
+    local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming, C.Profile())
     local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have) end)
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
     local env, trip = planningEnv(job, recipes)
@@ -275,7 +275,7 @@ end
 
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
-  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming)
+  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming, C.Profile())
   local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
   if C.Collects() then opps = {} end -- only what is already made or left over stays

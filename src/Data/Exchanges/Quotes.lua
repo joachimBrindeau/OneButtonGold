@@ -47,7 +47,7 @@ function X.Seconds(r, place)
   if place and pace then return pace + ns.Time.Rough(ns.Here(), place) end
 end
 
-function X.Quote(wage, owned)
+function X.Quote(wage, owned, profile)
   local cache, held = {}, {}
   local function have(key)
     if held[key] == nil then
@@ -60,7 +60,7 @@ function X.Quote(wage, owned)
   end
   local pricing
   local env = { giving = X.Giving, open = X.Open, left = left, room = room,
-    exchangeTime = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause,
+    exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause,
     name = function(key) return ns.Sources.BalanceName(key) end }
   return function(targets, available)
     local missing = X.Missing()

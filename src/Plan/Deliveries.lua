@@ -69,7 +69,13 @@ function D.Set(chain, owner)
     local vendor = not b.source and ns.Sources.VendorPrice(id)
     buys[id] = { qty = b.qty, unit = b.unit, source = b.source or (vendor and vendor <= b.unit and "vendor" or "ah") }
   end
-  local crafts, placed = {}, {}
+  local crafts, placed, ids = {}, {}, {}
+  for id, m in pairs(chain.makes or {}) do
+    local recipe = ns.char.recipes[m.recipe]
+    if not recipe or recipe.output ~= id or m.qty % recipe.yield ~= 0 then return end
+    ids[#ids + 1] = id
+  end
+  table.sort(ids)
   local function add(id, m)
     if placed[id] then return end
     placed[id] = true
@@ -77,17 +83,20 @@ function D.Set(chain, owner)
       local input = chain.makes[u.id]
       if input then add(u.id, input) end
     end
-    local line = P.NewLine(m.recipe, m.units, m.unit)
+    local recipe = ns.char.recipes[m.recipe]
+    local line = P.NewLine(recipe, m.units, m.unit)
     P.Grow(line, m.qty / line.yield)
     crafts[#crafts + 1] = line
   end
-  for id, m in pairs(chain.makes or {}) do add(id, m) end
+  for _, id in ipairs(ids) do add(id, chain.makes[id]) end
   ns.char.deliveryCrafts = crafts
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
   ns.char.deliveryOwner, ns.char.deliveryEnd = owner, nil
   ns.char.deliveryAt = #out > 0 and time() or nil
+  D.SizeCrafts()
   -- The existing Auction House purchase bookkeeping needs a plan even when we buy only for deliveries.
   if #out > 0 and not ns.char.plan then ns.char.plan = ns.Planner.NewPlan() end
+  return true
 end
 
 function D.Choose(way, line)
@@ -100,12 +109,11 @@ function D.Choose(way, line)
     if gold > 0 then costs.g = gold end
     for _, c in ipairs(way.costs) do costs[c.key] = c.qty end
     steps[#steps + 1] = { id = way.exchange, alt = 1, runs = 1, resale = costs }
-    D.Set({ steps = steps, buys = chain and chain.buys or {}, makes = chain and chain.makes }, { line = line.key })
+    return D.Set({ steps = steps, buys = chain and chain.buys or {}, makes = chain and chain.makes }, { line = line.key })
   elseif way.chain then
     if D.Earned(way) then return end
-    D.Set(way.chain, { recipe = way.recipe, stop = way.stop })
-  else return end
-  return true
+    return D.Set(way.chain, { recipe = way.recipe, stop = way.stop })
+  end
 end
 
 -- The new plan is installed. Lessons can be checked once their fresh list is available.
@@ -205,6 +213,11 @@ end
 
 function D.Rows()
   local out, planned, kept = {}, {}, {}
+  for _, line in ipairs(D.CraftParts()) do
+    if line.left > 0 then
+      out[#out + 1] = { name = "Craft " .. ns.Name(line.output), qty = line.left * line.yield }
+    end
+  end
   for _, s in ipairs(D.List()) do
     local r, n = ns.Exchanges.Get(s.id), D.Remaining(s)
     if r and n > 0 then
@@ -272,7 +285,7 @@ local function demand(id) return needed("i" .. id, true) end
 
 local function supply(id, qty)
   local _, other = needed("i" .. id)
-  return math.max(0, qty - other - ns.ToPost(id))
+  return math.max(0, qty - other)
 end
 
 function D.CraftParts()
@@ -281,8 +294,12 @@ function D.CraftParts()
   for _, line in ipairs(ns.char.deliveryCrafts or {}) do
     if ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] then lines[#lines + 1] = line end
   end
-  P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand)
   return lines
+end
+
+function D.SizeCrafts()
+  local lines = D.CraftParts()
+  if lines[1] then P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand) end
 end
 
 function D.IsCraft(line)
@@ -369,6 +386,7 @@ function D.Finish(s, copper)
     ended("done")
     if ns.char.deliveryOwner then C_Timer.After(0.5, ns.Core.RefreshLessons) end
   end
+  D.SizeCrafts()
   ns.Settle()
 end
 

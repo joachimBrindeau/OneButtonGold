@@ -47,17 +47,20 @@ function P.Earn(wants, env)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
   end)
-  local materialEnv = setmetatable({ price = price, vendor = function(id)
+  local materialEnv = setmetatable({ price = price, noLimitedCrafts = true, vendor = function(id)
     local v = vendor(id)
     if v then return v[1], v[2] end
   end }, { __index = env })
   local recipe = memo(function(id) return P.MakeQuote(id, materialEnv) end)
+  local function flat(offer)
+    local units = {}
+    for i, u in ipairs(offer.units) do
+      units[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, recipe = u.recipe and u.recipe.recipe }
+    end
+    return units
+  end
   local castTime = memo(env.seconds)
-  local goods = memo(function(id)
-    local v, ah = vendor(id), price(id)
-    if v and (not ah or v[1] <= ah.now) then return { unit = v[1], source = "vendor", supply = v[2] } end
-    if ah then return { unit = ah.now, source = "ah" } end
-  end)
+  local buyQuote = memo(function(id) return P.BuyQuote(id, materialEnv) end)
   local name = env.name or function(k) return k end
   local function unknown(k) return "Unknown balance for " .. name(k) end
   local function value(s) return s.gold + env.wage * s.seconds end
@@ -99,29 +102,36 @@ function P.Earn(wants, env)
     local r, prior = offer.recipe, s.makes[id]
     local runs = math.ceil(qty / r.yield)
     local total, seconds = (prior and prior.qty or 0) + runs * r.yield, castTime(r.recipe)
-    if not seconds or prior and prior.recipe ~= r or total / r.yield > (r.stock or math.huge) or runs * r.yield > fit(s, k) then return end
+    if not seconds or prior and prior.recipe ~= r.recipe or runs * r.yield > fit(s, k) then return end
+    local cost = 0
     for _, u in ipairs(offer.units) do
       local input, need = "i" .. u.id, runs * u.qty
       if not have(input) then return end
-      local missing = need - free(s, input)
+      local missing = math.max(0, need - free(s, input))
+      cost = cost + (need - missing) * u.unit
       if missing > 0 then
         local supply = u.recipe and make or buy
-        if not supply(s, input, missing, u.id, u) then return end
+        local supplied, subtotal = supply(s, input, missing, u.id, u)
+        if not supplied then return end
+        cost = cost + (subtotal or missing * u.unit)
       end
       change(s, input, -need)
     end
-    s.makes[id] = { qty = total, recipe = r, units = offer.units, unit = offer.unit }
-    s.seconds = s.seconds + runs * seconds
+    s.makes[id] = { qty = total, recipe = r.recipe, units = prior and prior.units or flat(offer), unit = offer.unit }
+    s.seconds = s.seconds + P.CraftSeconds(runs * seconds, env)
     change(s, k, runs * r.yield)
-    return s
+    return s, cost
   end
 
   local function supplied(s, k, qty, id)
-    local bought, why = buy(fork(s), k, qty, id, goods(id))
+    local offerToBuy = buyQuote(id)
+    local bought, why = buy(fork(s), k, qty, id, offerToBuy)
     local offer = recipe(id)
-    local made = offer and make(fork(s), k, qty, id, offer)
-    if made and (not bought or made.gold < bought.gold) then return made end
-    return bought, why, offer or goods(id)
+    if offer then
+      local made, cost = make(fork(s), k, qty, id, offer)
+      if made and (not bought or cost + env.wage * (made.seconds - s.seconds) < bought.gold - s.gold) then return made end
+    end
+    return bought, why, offer or offerToBuy and offerToBuy.supply > 0 and offerToBuy
   end
 
   local earn

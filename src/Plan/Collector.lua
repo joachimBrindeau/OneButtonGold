@@ -57,7 +57,7 @@ local function build(p)
   local list = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
   local start = ns.Here()
   local wage = C.Wage()
-  local earn, have = ns.Exchanges.Quote(wage, ns.Incoming)
+  local earn, have = ns.Exchanges.Quote(wage, ns.Incoming, C.Profile())
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
   local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = have, earn = earn,
     name = S.BalanceName, pause = ns.Pause })

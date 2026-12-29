@@ -122,6 +122,7 @@ local function nextStep()
     return first or openProfession(unread)
   end
   ns.Mail.Forget()
+  ns.Deliveries.SizeCrafts()
   ns.Merchant.DropBlocked()
   P.Parts(ns.Lines(), ns.Incoming)
   local atAuction = at.ah and ns.Auction.Step() -- first, in case the game did not tell that another window closed
@@ -134,7 +135,10 @@ local function nextStep()
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()
     or ns.Merchant.Unconfirmed()
-    or ns.Craft.Step()
+  if not here then
+    ns.Craft.Prepare()
+    here = ns.Craft.Step()
+  end
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   local collecting = C.Collects()

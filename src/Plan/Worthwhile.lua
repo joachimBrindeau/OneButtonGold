@@ -43,7 +43,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     local initial = allocated
     allocated = nil
     ns.Sliced(function()
-      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
+      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
       for _, l in ipairs(plan.lines or {}) do
         if l.left > 0 and l.exchange and l.exchange.claimed then have = ns.Planner.BalancesLeft(have, l.exchange.claimed) end
       end
