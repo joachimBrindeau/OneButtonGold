@@ -43,7 +43,7 @@ local function toFetch(have, stock)
   local out = {}
   for _, s in ipairs(ns.Shortages(have)) do
     local qty = math.min(s.qty, stock(s.id))
-    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty, source = s.source } end
+    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty } end
   end
   return out
 end
@@ -53,7 +53,7 @@ function ns.ToWithdraw()
   local out = toFetch(ns.Arriving, ns.BankedMaterials)
   for _, l in ipairs(ns.Lines()) do
     local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
-    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, source = "post" } end
+    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty } end
   end
   return out
 end
@@ -154,5 +154,19 @@ function ns.ToCollect()
   for id, qty in pairs(ns.char.expired) do
     if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
   end
+  return out
+end
+
+-- Our auctions to take back, one item for each: only what current listings confirmed, never what a scan makes likely.
+-- None once prices are too old to plan with: then we no longer know.
+function ns.ToCancel()
+  local out = {}
+  for auctionID, u in pairs(ns.Core.Outdated() and {} or ns.char.undercut) do
+    if not u.ends or time() < u.ends then
+      out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
+        why = u.sent and ns.Awaiting(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }
+    end
+  end
+  table.sort(out, function(a, b) return a.auction < b.auction end)
   return out
 end

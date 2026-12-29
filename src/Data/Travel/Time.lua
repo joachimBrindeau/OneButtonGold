@@ -5,7 +5,7 @@ local T = {}
 ns.Time = T
 
 -- Seconds for one of each. ah: one purchase. trip: the least from one stop to the next. sea: to another continent, when no planner tells.
-local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, trip = 40, sea = 600 }
+local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, cancel = 5, trip = 40, sea = 600 }
 local RUN = 7 / 1.25 -- yards a second on foot, as roads are longer than the straight line
 
 T.KILL = 30 -- for one creature, with the way to the next

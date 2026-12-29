@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- materials in the bank
 C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
-has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click")
+has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click") eq(C.NextStep().phase, "bank") eq(phase("bank")[1].qty, 30, "in a section of its own")
 G.locked[1] = true G.fire("BANKFRAME_OPENED") eq(text(), "Take 30 Item1 from your bank", "the bank is open")
 C.Run() eq(G.bank[1], 30, "on its way already") G.locked[1] = nil
 local shown = C.NextStep() C.Run(shown) eq(G.bag[1], 30, "a click takes it") eq(G.bank[1], nil, "out of the bank")

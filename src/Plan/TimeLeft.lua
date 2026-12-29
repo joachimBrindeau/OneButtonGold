@@ -53,6 +53,10 @@ function T.Left()
       if spot ~= nil or T.Away(to) then go(site, to or false) end
     end
   end
+  for _, c in ipairs(ns.ToCancel()) do
+    T.Add(todo, "cancel", c.auction)
+    posts = true
+  end
   if posts then go("Auctioneer") end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer

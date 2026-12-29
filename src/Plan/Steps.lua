@@ -53,7 +53,7 @@ local function directions(auctionCapped)
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
     return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"))
   end) or fetch(ns.ToWithdraw(), function(g, n)
-    return C.Go(g.source, ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
+    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
   end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
@@ -88,6 +88,7 @@ local function directions(auctionCapped)
   if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
   local posting = post()
   if posting then return posting end
+  if not ns.at.ah and ns.ToCancel()[1] then return auction("cancel", "cancel") end
   if not tight then
     if capped then return C.CapStep("plan") end
     if auctionCapped or not poor then return end
@@ -147,9 +148,6 @@ function C.NextStep()
   end
   return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
-
--- For the window. Nothing once prices are too old to plan with: then we no longer know.
-function C.ToCancel() return C.Outdated() and {} or ns.Auction.ToCancel() end
 
 -- Steps and their closures are rebuilt at each look. Compare what the player was offered, not the closure.
 local function matches(a, b)

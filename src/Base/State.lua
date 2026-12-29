@@ -42,7 +42,7 @@ ns.On("PLAYER_LOGIN", function()
   -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units it is for, by name.
   -- char.sold: sales counted before their mail came, see Stops/Ledger.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
-  -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends }.
+  -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends, sent }.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.

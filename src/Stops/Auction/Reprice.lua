@@ -86,6 +86,7 @@ hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
     if a.auctionID == auctionID then
       cancels = cancels + 1
       cancelling[auctionID] = { id = id, qty = a.quantity, ours = ns.char.posted[ns.Name(id)] ~= nil, sent = time(), order = cancels }
+      if ns.char.undercut[auctionID] then ns.char.undercut[auctionID].sent = time() end
       C_Timer.After(ns.ANSWER, ns.Refresh) -- move on even when the game never answers
     end
   end
@@ -132,7 +133,7 @@ function A.RepricesSoon()
   return ids
 end
 
--- The better price by the listings of now, kept in char.undercut so that the window can list it anywhere.
+-- The better price by the listings of now, kept in char.undercut for ns.ToCancel.
 local function check(a, cost, tiers)
   local unit = tiers and betterPrice(a, cost, tiers)
   ns.char.undercut[a.auctionID] = unit and { id = a.itemKey.itemID, qty = a.quantity, asked = a.buyoutAmount, unit = unit,
@@ -140,23 +141,6 @@ local function check(a, cost, tiers)
   return unit
 end
 
--- The auctions to take back, for the window: only what current listings confirmed, never what a scan makes likely.
-function A.ToCancel()
-  local out = {}
-  for _, a in ipairs(A.OwnedAuctions()) do
-    local id, c, cost = a.itemKey.itemID, cancelling[a.auctionID], suspect(a)
-    local tiers = cost and A.Known("post", id)
-    if tiers or not cost then check(a, cost, tiers) end -- else the last answer stays until the next one
-    if c and waiting(c) then out[#out + 1] = { id = id, qty = a.quantity, why = "Cancelling...", asked = a.buyoutAmount, auction = a.auctionID } end
-  end
-  for auctionID, u in pairs(ns.char.undercut) do
-    if not u.ends or time() < u.ends then
-      out[#out + 1] = { id = u.id, qty = u.qty, why = "Repost at " .. ns.Money(u.unit), asked = u.asked, auction = auctionID }
-    end
-  end
-  table.sort(out, function(a, b) return a.auction < b.auction end)
-  return out
-end
 -- Some of these goods sold or expired, and the mail does not tell which auction: we no longer know.
 function A.ForgetUndercut(id)
   for auctionID, u in pairs(ns.char.undercut) do if u.id == id then ns.char.undercut[auctionID] = nil end end
@@ -184,7 +168,8 @@ function A.RepriceStep()
         remaining, first = remaining + 1, first or { a, unit, cost }
       else checked[a.auctionID] = time() end
     elseif cost and priced[a.auctionID] then old[#old + 1], remaining = id, remaining + 1
-    elseif cost then open[#open + 1] = a end
+    elseif cost then open[#open + 1] = a
+    else check(a) end -- no longer undercut, as far as we know
   end
   if open[1] and not (running and first) then -- first the prices of all
     running = false
@@ -255,6 +240,7 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function(why)
   local E = Enum.AuctionHouseError
   local auctionID = (why == E.ItemNotFound or why == E.NotEnoughMoney or why == E.DatabaseError) and oldest()
   if not auctionID then return end
+  if ns.char.undercut[auctionID] then ns.char.undercut[auctionID].sent = nil end
   cancelling[auctionID].sent = nil -- not forgotten: the error may still be about something else
   A.Recount() -- it may have sold
   ns.Refresh()

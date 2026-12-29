@@ -80,8 +80,9 @@ function C.Phases()
   for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor },
     { key = "ah", label = "Buy from Auction House", items = buy.ah },
-    { key = "cancel", label = "Cancel", items = C.ToCancel() },
+    { key = "cancel", label = "Cancel", items = ns.ToCancel() },
     { key = "collect", label = "Collect", items = ns.ToCollect() },
+    { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "left", label = "Left over", items = ns.LeftOver() },

@@ -215,7 +215,7 @@ do -- the window lists them in a section of their own, which the button opens
   C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling..., 60 Repost at 800c", "the first is on its way")
   G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
   G.clock = G.clock + 31 eq(listed(), "60 Repost at 800c", "stays while the price is asked again")
-  G.fire("AUCTION_HOUSE_CLOSED") eq(listed(), "60 Repost at 800c", "listed anywhere") eq(C.NextStep().run, nil, "nothing to cancel here")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(listed(), "60 Repost at 800c", "listed anywhere") has(text(), "Collect your returned goods", "the first comes back before the next trip")
   C = G.login() eq(listed(), "60 Repost at 800c", "after a reload too")
   local known = OneButtonGoldCharDB.undercut[72]
   G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 0, "", 72) eq(listed(), "", "sold: the game told")
@@ -225,8 +225,11 @@ do -- the window lists them in a section of their own, which the button opens
   known.ends = nil eq(listed(), "60 Repost at 800c") G.clock = G.clock + 3 * 86400 eq(listed(), "", "prices too old to know")
   local results
   undercut({ { 800, 50 } }, function() results, G.results = G.results, function() end end) G.results = results
-  has(text(), "Checking prices") eq(listed(), "", "a scan alone is not enough") G.results(5) eq(listed(), "100 Repost at 800c", "the listings confirm it")
+  has(text(), "Checking prices") eq(listed(), "", "a scan alone is not enough") G.results(5) has(text(), "Cancel 100 Item5") eq(listed(), "100 Repost at 800c", "the listings confirm it")
   undercut({ { 40, 50 } }) eq(S.phase("cancel"), nil, "not below our cost")
+  undercut({ { 800, 50 } }) local none = OneButtonGoldCharDB.undercut G.fire("AUCTION_HOUSE_CLOSED")
+  eq(text(), "Go to the Auction House to cancel", "leads there, as every section does") eq(C.NextStep().phase, "cancel")
+  local time = G.ns.Time.Left() OneButtonGoldCharDB.undercut = {} eq(time > G.ns.Time.Left(), true, "and counts in the time left") OneButtonGoldCharDB.undercut = none
 end
 do -- the chat line of the game answers a cancel too, before or after the event, or without it
   local notice = Enum.AuctionHouseNotification.AuctionRemoved
