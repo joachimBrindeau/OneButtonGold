@@ -47,7 +47,7 @@ end
 local function addSection(rows, key, text, earned, lines)
   if not (earned or lines[1]) then return end
   if ns.UI.open[key] == nil then ns.UI.open[key] = true end
-  ns.UI.Section(rows, key, text, earned and "Earned " .. ns.Signed(earned, ns.Rounded), lines, true)
+  ns.UI.Section(rows, key, text, ns.UI.EarnedText(earned), lines, true)
 end
 
 -- Status: what was really earned, and the gold at work.

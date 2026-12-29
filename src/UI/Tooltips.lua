@@ -5,33 +5,7 @@ local LESSONS = { vendor = "a vendor", ah = "the Auction House", trainer = "a tr
 local LEAVE_OUT = "Click the gear or right-click to leave it out"
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, 1, 1, 1) end
-
--- The gold bar: where the gold is and its sum, then what was earned, which is profit.
-function ns.UI.GoldTooltip(bar)
-  local mailbox, auctions, sales = ns.Ledger.Coming()
-  local tied, limit = ns.AtWork(), ns.char.limit
-  GameTooltip:SetOwner(bar, "ANCHOR_TOP")
-  GameTooltip:SetText("Your gold")
-  addValue("In your bags", ns.Money(GetMoney()))
-  addValue("In your mailbox", ns.Money(mailbox))
-  addValue("Sold, not delivered yet", ns.Money(sales.copper))
-  for _, s in ipairs(sales) do GameTooltip:AddDoubleLine("   " .. s.name .. " x" .. s.qty, ns.Money(s.copper), 1, 1, 1, 1, 1, 1) end
-  addValue("Still on sale, if all sell", ns.Money(auctions))
-  addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
-  GameTooltip_AddBlankLineToTooltip(GameTooltip)
-  addValue("Profit so far", ns.Signed(ns.Ledger.Earned() or 0, ns.Money))
-  if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
-  local totals = ns.Collector.Totals()
-  local route = totals and totals.route
-  if route and #route.stops > 0 then
-    GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    addValue("Your route costs", ns.Sources.CostText(route.gold, route.costs[1] and route.costs, true))
-    if route.guesses > 0 then addValue("Recipes without an estimate", route.guesses) end
-    if route.asks > 0 then addValue("Prices not known yet", route.asks) end
-  end
-  GameTooltip_AddDisabledLine(GameTooltip, "Mailbox and auctions are as you last saw them.")
-  GameTooltip:Show()
-end
+ns.UI.TooltipValue = addValue
 
 local WHERE = { vendor = "Sold by", trainer = "Taught by", ah = "Sold at the", quest = "Quest", drop = "Drops from", bags = "Recipe" }
 -- A recipe on the route of a collector.

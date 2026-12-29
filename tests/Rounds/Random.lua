@@ -599,7 +599,7 @@ local function mailed(kind, id)
 end
 
 -- The rows of both windows and their tooltips, with all sections open. Beside the game, which runs without a window here.
-local ROWS = { Frames = true, Buttons = true, Tooltips = true, Rows = true, PlanRows = true, LogRows = true }
+local ROWS = { Frames = true, Buttons = true, Tooltips = true, GoldBar = true, Rows = true, PlanRows = true, LogRows = true }
 local view, viewed, row -- viewed: the addon that view belongs to
 local hovered = 0 -- tooltips shown
 local function hoverAll(step)

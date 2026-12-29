@@ -95,7 +95,8 @@ To change something, open the file of that job:
 | `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
-| | `UI/Window.lua` | The main window, its profile menu, and the gold bar at its bottom |
+| | `UI/Window.lua` | The main window and its menus |
+| | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
 | | `UI/StepButton.lua` | Its main button, and the key for it |
 | | `UI/Log/LogWindow.lua`, `UI/Log/LogRows.lua` | The log, and its rows |

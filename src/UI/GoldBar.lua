@@ -1,0 +1,70 @@
+-- Presents the main window gold bar and its tooltip.
+local _, ns = ...
+
+-- The gold bar at the bottom: the box of the bags, with our own amounts in it.
+function ns.UI.CreateGoldBar(frame)
+  local bar = CreateFrame("Frame", nil, frame, "ContainerMoneyFrameTemplate")
+  MoneyFrame_SetType(bar, "STATIC") -- or it would show the player's gold
+  for _, coin in ipairs({ bar.GoldButton, bar.SilverButton, bar.CopperButton }) do coin:Hide() end
+  bar:SetPoint("BOTTOMLEFT", 20, 8)
+  bar:SetPoint("BOTTOMRIGHT", -22, 8) -- leaves room for the grip
+  bar.rate = ns.UI.Text(bar.Border, "NumberFontNormal", "LEFT", 8, 0) -- on the border, or it would cover them
+  bar.earned = ns.UI.Text(bar.Border, "NumberFontNormal", "RIGHT", -8, 0)
+  bar:EnableMouse(true)
+  bar:SetScript("OnEnter", ns.UI.GoldTooltip)
+  bar:SetScript("OnLeave", GameTooltip_Hide)
+  frame.gold = bar
+end
+
+-- What the route takes. The tooltip counts the recipes nobody can estimate.
+local function routeText(found)
+  if not found or #found.stops == 0 then return "" end
+  local about = found.guesses + found.asks > 0 and "At least" or "About"
+  return ("%s %s, %s"):format(about, ns.Duration(found.seconds), ns.Rounded(found.gold))
+end
+-- What the plan is for: skill when it gives any, else gold.
+local function planText(plan, rate, left)
+  if not (plan and plan.points and left > 0) then return rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "" end
+  local points = 0
+  for _, n in pairs(plan.points) do points = points + n end
+  return "Expect " .. ns.UI.Skill(points)
+end
+
+function ns.UI.EarnedText(earned)
+  return earned and "Earned " .. ns.Signed(earned, ns.Rounded)
+end
+
+function ns.UI.ShowGoldBar(rate, left)
+  local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
+  bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
+  local earned = ns.Ledger.Earned()
+  bar.earned:SetText(ns.UI.EarnedText(earned) or "Nothing earned yet")
+end
+
+-- The gold bar: where the gold is and its sum, then what was earned, which is profit.
+function ns.UI.GoldTooltip(bar)
+  local addValue = ns.UI.TooltipValue
+  local mailbox, auctions, sales = ns.Ledger.Coming()
+  local tied, limit = ns.AtWork(), ns.char.limit
+  GameTooltip:SetOwner(bar, "ANCHOR_TOP")
+  GameTooltip:SetText("Your gold")
+  addValue("In your bags", ns.Money(GetMoney()))
+  addValue("In your mailbox", ns.Money(mailbox))
+  addValue("Sold, not delivered yet", ns.Money(sales.copper))
+  for _, s in ipairs(sales) do GameTooltip:AddDoubleLine("   " .. s.name .. " x" .. s.qty, ns.Money(s.copper), 1, 1, 1, 1, 1, 1) end
+  addValue("Still on sale, if all sell", ns.Money(auctions))
+  addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
+  GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  addValue("Profit so far", ns.Signed(ns.Ledger.Earned() or 0, ns.Money))
+  if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
+  local totals = ns.Collector.Totals()
+  local route = totals and totals.route
+  if route and #route.stops > 0 then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    addValue("Your route costs", ns.Sources.CostText(route.gold, route.costs[1] and route.costs, true))
+    if route.guesses > 0 then addValue("Recipes without an estimate", route.guesses) end
+    if route.asks > 0 then addValue("Prices not known yet", route.asks) end
+  end
+  GameTooltip_AddDisabledLine(GameTooltip, "Mailbox and auctions are as you last saw them.")
+  GameTooltip:Show()
+end
