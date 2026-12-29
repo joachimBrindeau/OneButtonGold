@@ -68,7 +68,7 @@ function L.Here()
   if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
   for _, l in ipairs(open()) do
     local step
-    if ns.Worthwhile.Owned(l) then step = inBags(l) and (l.slots and wear or use)(l)
+    if ns.Worthwhile.Owned(l) then step = inBags(l) and (l.slots and wear or use)(l) or ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.

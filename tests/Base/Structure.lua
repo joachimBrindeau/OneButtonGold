@@ -12,7 +12,7 @@ for _, file in ipairs(G.files()) do
   end
 end
 for _, name in ipairs({ "Core", "Lines", "Merchant", "UI" }) do assert(above[name], "ns." .. name .. " was not found") end
-local STOPS = { "Auction", "Craft", "Lesson", "Mail", "Merchant", "Trainer" }
+local STOPS = { "Auction", "Banker", "Craft", "Lesson", "Mail", "Merchant", "Trainer" }
 local LEADS = { ["src/Plan/Core.lua"] = true, ["src/Plan/Scans.lua"] = true, ["src/Plan/Steps.lua"] = true } -- these lead the stops
 local listed = {}
 for _, file in ipairs(G.files()) do

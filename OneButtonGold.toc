@@ -48,6 +48,7 @@ src/Addons/RoutePlanner.lua
 src/Data/Travel/Places.lua
 src/Stops/Merchant.lua
 src/Stops/Trainer.lua
+src/Stops/Banker.lua
 src/Stops/Lesson.lua
 src/Stops/Auction/Lookup.lua
 src/Stops/Auction/Post.lua

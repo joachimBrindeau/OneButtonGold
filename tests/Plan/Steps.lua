@@ -7,6 +7,13 @@ local C
 ---------------------------------------------------------------- materials in the bank
 C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
 has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click")
+G.fire("BANKFRAME_OPENED") eq(text(), "Take 30 Item1 from your bank", "the bank is open")
+G.locked[1] = true C.Run() eq(G.bank[1], 30, "on its way already") G.locked[1] = nil
+local shown = C.NextStep() C.Run(shown) eq(G.bag[1], 30, "a click takes it") eq(G.bank[1], nil, "out of the bank")
+eq(text():find("your bank"), nil, "and goes on")
+G.bank[1] = 30 shown = C.NextStep() G.slots = 0 G.stack = 30 eq(text():find("Take"), nil, "no room for it") G.slots, G.stack = 1000, 200
+G.fire("BANKFRAME_CLOSED") shown.run() eq(G.bank[1], 30, "nothing is used once the bank is closed") G.bag[1] = 0
+materials() G.fire("AUCTION_HOUSE_CLOSED")
 G.bank[1] = 900 has(text(), "Get 200 Item1 from your bank") -- no more than needed
 G.bank[1], G.bag[1] = 30, 1 has(text(), "Get 30 Item1 from your bank") -- the bags are not the bank
 G.bag[1] = 20 has(text(), "Get 30 Item1 from your bank") -- one bank visit, before crafting what the bags allow

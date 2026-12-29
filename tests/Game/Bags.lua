@@ -32,10 +32,17 @@ return function()
   -- At a vendor this sells the stack, elsewhere it uses it.
   G.vendored = {}
   local function sell(_, s) G.vendored[#G.vendored + 1] = { s, G.bag[s] } G.gold = G.gold + G.bag[s] * G.sells G.add(s, -G.bag[s]) end
-  C_Container = { UseContainerItem = sell, ContainerIDToInventoryID = function(b) return 30 + b end,
+  -- The bank has one tab, 6: item N lies in slot N, all of it in one stack. Taken goods leave it when the game answers.
+  C_Bank = { FetchPurchasedBankTabIDs = function() return { 6 } end }
+  local function use(b, s)
+    if b ~= 6 then return sell(b, s) end
+    local n = G.bank[s] G.bank[s] = nil G.add(s, n)
+  end
+  C_Container = { UseContainerItem = use, ContainerIDToInventoryID = function(b) return 30 + b end,
     GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return G.worn[b] or 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
-    GetContainerItemInfo = function(_, s)
+    GetContainerItemInfo = function(b, s)
+      if b == 6 then return (G.bank[s] or 0) > 0 and { itemID = s, stackCount = G.bank[s], isLocked = G.locked[s] } or nil end
       local id = s > 10 and s - 10 or s
       local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
       if n > 0 then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end

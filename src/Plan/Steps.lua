@@ -115,6 +115,7 @@ function C.NextStep()
   local auctionCapped = atAuction and atAuction.capped
   local here = (not auctionCapped and atAuction)
     or (at.mail and ns.Mail.Step())
+    or (at.bank and ns.Banker.Step())
     or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()

@@ -12,7 +12,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `src/Data/` | Facts about the world: `Market/`, `Recipes/`, `Stock/` and `Travel/` |
 | `src/Planner/` | Calculates a plan from what it is given. Never asks the game |
 | `src/Plan/` | The current plan: what to do, the way there, the next step |
-| `src/Stops/` | What happens in the window of each stop: vendor, trainer, `Auction/`, `Craft/`, `Mail/` |
+| `src/Stops/` | What happens in the window of each stop: vendor, trainer, bank, `Auction/`, `Craft/`, `Mail/` |
 | `src/UI/` | What the player sees: the main window, its rows in `Plan/`, the log in `Log/`, what both use in `Shared/` |
 | `tests/` | The same folders as `src/`, with the tests of each |
 | `tests/Game/` | The simulated game, and setups for the tests. No tests |
@@ -72,6 +72,7 @@ To change something, open the file of that job:
 | | `Plan/Phases.lua` | The lists of the window |
 | `ns.Collector` | `Plan/Collector.lua` | The route to every recipe of one profession: makes it, leads along it and lists it |
 | `ns.Merchant` | `Stops/Merchant.lua` | Buys from a vendor |
+| `ns.Banker` | `Stops/Banker.lua` | Takes from the open bank what the plan needs, whole stacks as a right-click does |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
