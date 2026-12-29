@@ -102,3 +102,9 @@ local function asked(change)
 end
 eq(asked(function() end), true, "planned")
 eq(asked(function() OneButtonGoldCharDB.scanned = G.clock - G.ns.Sources.OLD - 1 end), false, "prices too old")
+
+do -- during a logout the game tells of no profession any more: the plan is saved as it is
+  leveler() C.MakePlan() local left = C.Lines()[1].left eq(left > 0, true, "planned for its skill")
+  local profs = G.professions G.professions = {} S.text() eq(C.Lines()[1].left, left, "kept") G.professions = profs
+  G.rank = 75 S.text() eq(C.Lines()[1].left, 0, "at the cap it gives none")
+end

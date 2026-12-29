@@ -45,6 +45,7 @@ ns.Sources.WhenRead(read)
 function C.Useless(line)
   if C.Profile().plain > 0 or line.part or line.left <= 0 then return false end
   if line.kind == "vendor" then return true end
+  if not next((ns.Sources.ProfessionRanks())) then return false end -- as during a logout: the game tells of no profession
   local points = ns.Sources.Points()
   local function useful(l)
     for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end
