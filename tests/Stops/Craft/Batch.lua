@@ -24,7 +24,8 @@ for _, first in ipairs({ "cast", "bags" }) do
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
   G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again
-  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 4 has(text(), "Crafting 1 of 49", "the server may be slow")
+  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 2 has(text(), "Crafting 1 of 49", "the server may be slow")
+  G.clock = G.clock + 1 has(text(), "Craft 49 Item3", "but an order that never begins is offered again soon") C.Run()
   G.casting, G.spell = "Recipe77", 77 G.clock = G.clock + 60 has(text(), "Crafting 1 of 49", "however long a craft takes") G.casting, G.spell = nil, nil has(text(), "Crafting 1 of 49", "between two crafts")
   G.clock = G.clock + 5 has(text(), "Craft 49 Item3", "the game dropped it without a word: offered again") C.Run() has(text(), "Crafting 1 of 49", "and asked again")
   for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
@@ -33,6 +34,20 @@ for _, first in ipairs({ "cast", "bags" }) do
   C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 1 of 49", "an error during a craft is about something else")
   G.casting, G.spell = nil, nil G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") has(text(), "Craft 49 Item3")
   C.Run() G.casting, G.spell = "Hearthstone", 8690 eq(text(), "Casting Hearthstone...", "not a craft") G.casting, G.spell = nil, nil
+end
+
+-- The game can end a batch early without an interruption. While its next cast runs, the batch goes on.
+for _, goesOn in ipairs({ false, true }) do
+  C = bench() G.bag[1], G.bag[2] = 20, 10 open("Leatherworking")
+  C_TradeSkillUI.CraftRecipe = function() end
+  C.Run() G.fire("UPDATE_TRADESKILL_CAST_STOPPED", false) G.tick() has(text(), "Crafting 1 of 10", "an earlier batch ended, not this one")
+  G.fire("UNIT_SPELLCAST_START", "player", "g", 77)
+  G.bag[1], G.bag[2] = 18, 9 G.add(3, 1) G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+  G.fire("UPDATE_TRADESKILL_CAST_STOPPED", true) G.tick() has(text(), "Crafting 2 of 10", "scrapping is something else")
+  G.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+  if goesOn then G.casting, G.spell = "Recipe77", 77 end
+  G.tick() has(text(), goesOn and "Crafting 2 of 10" or "Craft 9 Item3", "the rest is offered at once, unless it goes on")
+  G.casting, G.spell = nil, nil
 end
 
 do -- the casts of others change nothing here

@@ -12,9 +12,11 @@ function M.Craftable(line)
   return math.min(n, room), room < n
 end
 
-local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at }
+local START = 3 -- seconds the first cast of an order gets to begin
+local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at, started }
 -- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
-local function dropped() return time() - batch.at >= ns.ANSWER / 2 end
+local function dropped() return time() - batch.at >= (batch.started and ns.ANSWER / 2 or START) end
+local function alive() batch.at, batch.started = time(), true end
 
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
@@ -22,7 +24,7 @@ function M.Step()
   if not (prof or batch) then return end
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
   local ours = batch and spell == batch.line.recipe
-  if ours then batch.at = time() end
+  if ours then alive() end
   if batch and (not casting or ours) and not dropped() then
     local l = batch.line
     return ns.Step("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
@@ -56,7 +58,15 @@ local function stopBatch() batch = nil ns.Refresh() end
 ns.On("TRADE_SKILL_LIST_UPDATE", function() ns.Opened("craft", ProfessionsFrame) end)
 ns.On("TRADE_SKILL_CLOSE", function() ns.Closed("craft") end)
 ns.On("UNIT_SPELLCAST_START", function(unit, _, spell) -- before the button looks: a cast that starts too late is the player's own
-  if unit == "player" and batch and batch.line.recipe == spell and dropped() then batch = nil end
+  if unit ~= "player" or not batch or batch.line.recipe ~= spell then return end
+  if dropped() then batch = nil else alive() end
+end)
+-- The game ended a batch, maybe early and without an interruption. Looked at a moment later: the last craft may still
+-- have to be counted, and while a cast runs it goes on.
+ns.On("UPDATE_TRADESKILL_CAST_STOPPED", function(isScrapping)
+  local order = batch
+  if isScrapping or not (order and order.started) then return end
+  C_Timer.After(0.5, function() if batch == order and not UnitCastingInfo("player") then stopBatch() end end)
 end)
 ns.On("UNIT_SPELLCAST_START UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then ns.Refresh() end end)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
@@ -68,7 +78,8 @@ end)
 ns.On("UI_ERROR_MESSAGE", function() if batch and not UnitCastingInfo("player") then stopBatch() end end)
 
 local function countBatch()
-  batch.done, batch.at = batch.done + 1, time()
+  batch.done = batch.done + 1
+  alive()
   if batch.done < batch.total then return end
   if batch.total > 1 then -- the player may have looked away. The icon only flashes when the game is in the background
     PlaySound(SOUNDKIT.READY_CHECK)
