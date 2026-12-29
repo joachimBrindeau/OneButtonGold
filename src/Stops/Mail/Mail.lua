@@ -41,12 +41,14 @@ local function like(m)
   end
 end
 
+-- What to pass over when the game does not hand over this mail: all with the same goods, as Open All Mail does.
+local function skipKey(m) return M.HasGoods(m) and m.id or M.SaleKey(m) end
 local function stop() collecting = nil ns.Refresh() end
 
 local function collect(refused, done, openedRoom)
   if ns.at.mail and C_Mail.IsCommandPending() then return end
   M.Track()
-  local n, i, mail = scanMail(function(m) return not (M.HasGoods(m) and refused[m.id]) and fits(m) end, true)
+  local n, i, mail = scanMail(function(m) return not refused[skipKey(m)] and fits(m) end, true)
   local shown, total = GetInboxNumItems()
   if ns.at.mail and not i and openedRoom and total and total > shown then
     local _, delay = C_Mail.CanCheckInbox()
@@ -70,30 +72,23 @@ local function collect(refused, done, openedRoom)
     if collecting ~= mine then return t:Cancel() end -- the mailbox was opened again: its inbox may not have loaded yet
     local pending = C_Mail.IsCommandPending()
     local failed = mine.failed
-    local named = failed and M.HasGoods(mail) and failed == mail.id
-    if ns.at.mail and pending and (not failed or named) then return end
+    if ns.at.mail and pending then return end
     if not pending then tries = tries + 1 end
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
     if ns.at.mail and not collecting.failed and not taken and tries < WAIT / PACE then return end
     t:Cancel()
-    if failed and not taken then arrived = nil end
     if taken then
       if not ns.at.mail then M.Track(mail) end
-      if not pending or not ns.at.mail then return collect(refused, done + 1, not failed and GetInboxNumItems() < shown) end
-    elseif ns.at.mail and named then
-      refused[mail.id] = true
-      ns.Say("The game refused " .. mail.item .. ". Skipped for now. Try again after this run.")
-      return collect(refused, done)
+      return collect(refused, done + 1, not failed and GetInboxNumItems() < shown)
     end
-    if ns.at.mail then
-      if not taken and M.HasGoods(mail) and ns.Room(mail.id, true) < 1 then
-        ns.Say("No bag space for " .. mail.item .. ". Make room and try again.")
-      else
-        ns.Say("Mail collection stopped: no clear result from the game. Try again.")
-      end
-    end
-    stop()
+    if not ns.at.mail then return stop() end
+    -- Whatever the reason, the other mails can still be taken.
+    refused[skipKey(mail)] = true
+    if failed then arrived = nil end -- without an answer it may only be loading: then once more by itself
+    ns.Say(M.HasGoods(mail) and ns.Room(mail.id, true) < 1 and "No bag space for " .. mail.item .. ". Make room and try again."
+      or "The game did not hand over " .. mail.item .. ". Skipped for now. Try again after this run.")
+    collect(refused, done)
   end)
 end
 
