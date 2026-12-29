@@ -213,9 +213,14 @@ function M.Checkout(phase, id, skip)
   return ns.Step(phase, "Purchase of " .. ns.Name(id) .. " not confirmed", nil, nil, skip)
 end
 
+function M.Unconfirmed()
+  local pending = ns.char.merchantOrder
+  if pending then return M.Checkout("vendor", pending.id, { pass = "merchantOrder" }) end
+end
+
 local function skipCheckout(item)
   local pending = ns.char.merchantOrder
-  if pending and (item.line and item.line.key == pending.line or item.learn and item.learn.item == pending.item) then
+  if pending and (item.pass == "merchantOrder" or item.line and item.line.key == pending.line or item.learn and item.learn.item == pending.item) then
     checkout, ns.char.merchantOrder = nil, nil
   end
 end

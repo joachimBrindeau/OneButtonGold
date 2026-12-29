@@ -12,12 +12,16 @@ local function loaded()
 end
 
 function D.Remaining(s)
-  if s.closed then return 0 end
+  if s.closed or ns.char.deliveryEnd then return 0 end
   local r = ns.Exchanges.Get(s.id)
   if r and r.by.quest and r.limits and r.limits.once and loaded() then
     return s.done == 0 and not C_QuestLog.IsQuestFlaggedCompleted(r.by.quest) and 1 or 0
   end
   return s.runs - s.done
+end
+
+local function ended(outcome)
+  ns.char.deliveryEnd, ns.char.deliveryBuys, ns.char.deliveryAt = outcome, nil, nil
 end
 
 local function matches(kept, costs)
@@ -37,7 +41,11 @@ local function validate()
       local r = ns.Exchanges.Get(s.id)
       if not r then s.closed = "Delivery " .. s.id .. " is no longer known"
       elseif not matches(s.kept, r.takes and r.takes[s.alt]) then s.closed = "Delivery " .. s.id .. " changed" end
-      if s.closed then ns.Say(s.closed) end
+      if s.closed then
+        ended("closed")
+        ns.Say(s.closed)
+        return
+      end
     end
   end
 end
@@ -61,7 +69,7 @@ function D.Set(chain, owner)
     buys[id] = { qty = b.qty, unit = b.unit, source = vendor and vendor <= b.unit and "vendor" or "ah" }
   end
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
-  ns.char.deliveryOwner = owner
+  ns.char.deliveryOwner, ns.char.deliveryEnd = owner, nil
   ns.char.deliveryAt = #out > 0 and time() or nil
   -- The existing Auction House purchase bookkeeping needs a plan even when we buy only for deliveries.
   if #out > 0 and not ns.char.plan then ns.char.plan = ns.Planner.NewPlan() end
@@ -79,16 +87,30 @@ function D.Choose(way, line)
     steps[#steps + 1] = { id = way.exchange, alt = 1, runs = 1, resale = costs }
     D.Set({ steps = steps, buys = chain and chain.buys or {} }, { line = line.key })
   elseif way.chain then
-    local owner = ns.char.deliveryOwner
-    if owner and owner.recipe == way.recipe and owner.stop == way.stop then return end
+    if D.Earned(way) then return end
     D.Set(way.chain, { recipe = way.recipe, stop = way.stop })
   else return end
   return true
 end
 
-function D.SkipItem()
+-- The new plan is installed. Lessons can be checked once their fresh list is available.
+function D.Adopted(ways)
   local owner = ns.char.deliveryOwner
   if not owner then return end
+  if owner.line then
+    for _, line in ipairs(ns.Lines()) do
+      if line.key == owner.line and line.exchange and line.left > 0 then return end
+    end
+  elseif ways then
+    for _, way in ipairs(ways) do if way.recipe == owner.recipe and way.stop == owner.stop then return end end
+  else return end
+  if not ns.char.deliveryEnd then ended("skipped") end
+  ns.char.deliveryOwner = nil
+end
+
+function D.SkipItem()
+  local owner = ns.char.deliveryOwner
+  if not owner or ns.char.deliveryEnd then return end
   if owner.line then
     for _, line in ipairs(ns.Lines()) do if line.key == owner.line then return { line = line } end end
   else
@@ -107,14 +129,14 @@ function D.Skip(item)
   local owner = ns.char.deliveryOwner
   local l = item.learn
   if owner and (item.line and item.line.key == owner.line or l and l.recipe == owner.recipe and l.stop == owner.stop) then
-    D.Set({ steps = {}, buys = {} })
+    ended("skipped")
     if l then ns.Sources.Close(l, "Skipped") end
   end
 end
 
 function D.Earned(way)
   local owner = ns.char.deliveryOwner
-  return owner and owner.recipe == way.recipe and owner.stop == way.stop and not D.Active()
+  return owner and owner.recipe == way.recipe and owner.stop == way.stop and ns.char.deliveryEnd == "done"
 end
 
 function D.Active()
@@ -249,38 +271,47 @@ function D.Bought(id, qty, source)
 end
 
 function D.Finish(s, copper)
-  if s.closed or s.done >= s.runs then return end
+  if ns.char.deliveryEnd or s.closed or s.done >= s.runs then return end
+  local current
+  for _, step in ipairs(D.List()) do if step == s then current = true break end end
+  if not current then return end
   s.done, s.accepted = s.done + 1, nil
   local r = ns.Exchanges.Get(s.id)
   if r and not r.by.vendor then
     local name, reward = text(r, r.gives)
     ns.Log("delivered", { name = name, qty = 1, why = reward, copper = copper })
   end
-  if not D.Active() and ns.char.deliveryOwner then C_Timer.After(0.5, ns.Core.RefreshLessons) end
+  if not D.Active() then
+    ended("done")
+    if ns.char.deliveryOwner then C_Timer.After(0.5, ns.Core.RefreshLessons) end
+  end
   ns.Settle()
 end
 
 local recovered = {} -- a completion flag already counted this turn-in; a new acceptance starts the next run
 function D.Accepted(id)
   recovered[id] = nil
+  if ns.char.deliveryEnd then return end
   for _, s in ipairs(D.List()) do
     if not s.closed and s.done < s.runs and D.Quest(s) == id then s.accepted = true return end
   end
 end
 
 function D.Removed(id)
+  if ns.char.deliveryEnd then return end
   local list = D.List()
   for _, s in ipairs(list) do
     if s.accepted and not s.closed and s.done < s.runs and D.Quest(s) == id then
       local done = s.done
       C_Timer.After(ns.ANSWER, function()
-        if D.List() ~= list or s.closed or s.done ~= done then return end
+        if D.List() ~= list or ns.char.deliveryEnd or s.closed or s.done ~= done then return end
         if C_QuestLog.IsQuestFlaggedCompleted(id) then
           recovered[id] = true
           return D.Finish(s)
         end
         if C_QuestLog.IsOnQuest(id) then return end
         s.accepted, s.closed = nil, "Delivery " .. s.id .. " was abandoned"
+        ended("closed")
         ns.Say(s.closed)
         ns.Refresh()
       end)
@@ -304,9 +335,10 @@ function D.Refuse(s, reason)
 end
 
 function D.Scanned()
+  if ns.char.deliveryEnd then return end
   for _, s in ipairs(D.List()) do
     if s.resale and s.refused then
-      D.Set({ steps = {}, buys = {} })
+      ended("closed")
       return
     end
     s.refused = nil

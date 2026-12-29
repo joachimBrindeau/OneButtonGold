@@ -62,7 +62,8 @@ local function round(cost, action, held, contest)
     calls = calls + 1
     return plan(...)
   end
-  C.MakePlan(true)
+  if action == "poor" then ns.char.rounds = { n = 5, wage = 100000, at = G.clock } end
+  C.MakePlan(action ~= "poor" or nil)
   for _ = 1, 4 do G.frameEnds() end
   eq(calls, contest and held and held > 0 and 2 or 1, "only a contested held balance triggers a second plan")
   if action == "count" then
@@ -84,6 +85,17 @@ local function round(cost, action, held, contest)
   eq(ns.Deliveries.Rows()[1].name, "Delivery at Trader Bob", "the row names the source")
   eq(ns.Deliveries.Rows()[1].note, "1 Item1", "the row shows the known cost")
   eq(ns.KeptAside(1), 1, "the turn-in is kept out of the posting stock")
+  if action == "replace" then
+    G.questLog[10] = true
+    ns.Sources.Opportunities = function() return {}, {} end
+    C.MakePlan()
+    for _ = 1, 4 do G.frameEnds() end
+    eq(ns.Line(5), nil, "the replacement plan no longer has the resale")
+    ns.Deliveries.Adopted()
+    eq(ns.Deliveries.Active(), false, "adopting the plan retires the orphaned resale")
+    eq(ns.KeptAside(1), 1, "the accepted quest still keeps its goods")
+    return
+  end
   if action == "skip" then
     OneButtonGoldFrame:Show()
     local skip = OneButtonGoldFrame.skip
@@ -136,8 +148,14 @@ local function round(cost, action, held, contest)
       ns.Deliveries.Scanned()
       C.Run()
       eq(orders, 1, "a scan cannot release an unconfirmed paid order")
+      ns.Sources.Opportunities = function() return {}, {} end
+      C.MakePlan()
+      for _ = 1, 4 do G.frameEnds() end
+      ns.Deliveries.Adopted()
+      G.has(C.NextStep().text, "not confirmed")
       C.SkipStep(C.NextStep())
       eq(ns.Deliveries.Active(), false, "skip releases the unconfirmed order")
+      eq(ns.char.merchantOrder, nil, "the retired owner's receipt lock still requires a skip")
     end
     return
   end
@@ -150,6 +168,8 @@ end
 round(2)
 round(3)
 round(2, "skip")
+round(2, "poor")
+round(2, "replace")
 round(2, "no payment")
 round(2, "no answer")
 round(2, "count", 2)

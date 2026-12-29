@@ -135,6 +135,7 @@ local function nextStep()
     or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()
+    or ns.Merchant.Unconfirmed()
     or ns.Craft.Step()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
