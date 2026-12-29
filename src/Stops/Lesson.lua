@@ -88,7 +88,7 @@ end
 
 -- What can be learned or bought right here.
 function L.Here()
-  if ns.at.ah and bid and time() - bid.at < ns.ANSWER then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
+  if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
   for _, l in ipairs(open()) do
     local step
     if owned(l) then step = inBags(l) and (l.slots and wear or use)(l)
@@ -132,7 +132,7 @@ function L.Away(first)
         return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
       end
     elseif l.from == "vendor" and l.who then
-      local near, cost = ns.Merchant.LessonVendor(l.item, l.who)
+      local near, cost = ns.Sources.LessonVendor(l.item, l.who)
       if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
         local text = l.slots and "Buy %s from %s" or "Buy the recipe for %s from %s"
         return ns.Merchant.Go("learn", text:format(name, near.name), near, "It should repay its cost and the trip")

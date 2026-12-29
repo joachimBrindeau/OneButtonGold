@@ -14,7 +14,7 @@ local ours -- true while we post: posts made by hand in Blizzard's window go thr
 
 local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, loss, answer }
 local refused = 0 -- how many of those the game refused. It does not say which
-local function late(p) return time() - p.sent >= ns.ANSWER end
+local function late(p) return not ns.Awaiting(p.sent) end
 -- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
 -- bags after that were used or sold elsewhere.
 local function forget(test)
@@ -179,7 +179,7 @@ function A.PostStep()
     if StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING") then
       return ns.Step("post", "Review the Auction House warning", nil, "Accept or cancel the post in the popup.")
     end
-    if time() - posting.sent < ns.ANSWER then return ns.Step("post", posting.text) end
+    if ns.Awaiting(posting.sent) then return ns.Step("post", posting.text) end
   end
   return postStep(true) or postStep()
 end

@@ -3,8 +3,7 @@
 local G, S = ...
 local RUNS, STEPS = tonumber(os.getenv("ONEBUTTONGOLD_RUNS")) or 150, 100 -- more runs find what is rare
 
-local state -- our own random numbers, so that a run is the same on every machine
-local function random(n) state = (state * 16807) % 2147483647 return state % n + 1 end
+local random -- new for each run
 local function char() return OneButtonGoldCharDB end
 
 ---------------------------------------------------------------- the market
@@ -715,7 +714,7 @@ end
 local LIMIT = 6000 -- on the gold at work, in half of the runs
 local posts, purchases, cancels, early, tight = 0, 0, 0, 0, 0
 for run = 1, RUNS do
-  state, lastAuction, unanswered, paid, sales, late, G.withdrawn = run, 100, {}, 0, 0, {}, nil
+  random, lastAuction, unanswered, paid, sales, late, G.withdrawn = G.random(run), 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
   price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
   if run % 6 == 0 then char().recipes[80] = { key = "r80", kind = "craft", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end

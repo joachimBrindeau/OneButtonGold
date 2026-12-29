@@ -24,7 +24,7 @@ end)
 
 local buying -- the newest stack the button waits for, until the goods arrive
 local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
-local function fresh(stack) return stack and time() - stack.at < ns.ANSWER end
+local function fresh(stack) return stack and ns.Awaiting(stack.at) end
 -- One of the stacks still on their way, and how many there are.
 local function onTheWay()
   local one, n = nil, 0
@@ -73,7 +73,6 @@ local function scanSpecial(who)
   return offered
 end
 
-local offers = {} -- gold prices of the in-stock items in this window only
 local function scan()
   local who, offered, available = UnitName("npc"), {}, {}
   local changed = false
@@ -88,25 +87,10 @@ local function scan()
   for seen, listed in pairs(all and { [ns.db.vendor] = offered, [ns.db.special] = special } or {}) do
     for id, v in pairs(seen) do if v.who == who and not listed[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
   end
-  for id, unit in pairs(offers) do if available[id] ~= unit then changed = true break end end
-  for id, unit in pairs(available) do if offers[id] ~= unit then changed = true break end end
-  offers = available
+  for id, unit in pairs(ns.Sources.offers) do if available[id] ~= unit then changed = true break end end
+  for id, unit in pairs(available) do if ns.Sources.offers[id] ~= unit then changed = true break end end
+  ns.Sources.offers = available
   return loaded, changed
-end
-
-function M.LessonPrice(id)
-  if ns.at.merchant and not ns.char.refused[id] then return offers[id] end
-end
-
--- Away from the counter, only an offer we saw ourselves is worth an errand.
-function M.LessonVendor(id, seller)
-  local seen = ns.db.vendor[id]
-  local who = seen and seen.who
-  if who and (not seller or who == seller) and not (ns.at.merchant and who == UnitName("npc")) then
-    local cost = ns.Sources.VendorPrice(id)
-    local near = cost and ns.Nearest(who)
-    if near then return near, cost end
-  end
 end
 
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
@@ -117,7 +101,7 @@ local function await(id, want, unit, resale, red)
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
     -- Too late, and away from him: these came from elsewhere.
-    if not ns.at.merchant and time() - stack.at >= ns.ANSWER then return ns.Watch(id) end
+    if not ns.at.merchant and not ns.Awaiting(stack.at) then return ns.Watch(id) end
     net = net + change
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
@@ -148,6 +132,11 @@ local function buy(slot, id, want, unit, resale, red)
   ours = ours - 1
 end
 
+-- The line that resells an item and still needs some. Nil for materials.
+local function resaleOf(id)
+  local line = ns.Line(id)
+  return line and ns.Planner.Resells(line) and line or nil
+end
 -- The most to pay for one of the goods a line resells.
 local function resaleLimit(line) return line.inputs[1].unit * ns.Planner.SLIPPAGE end
 
@@ -167,8 +156,7 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
   eachItem(function(i, id, unit, _, red)
     if i ~= slot then return end
     local coming = fresh(awaited[id]) and awaited[id] or nil
-    local line, needed = ns.Line(id), 0
-    local resale = line and ns.Planner.Resells(line) and line or nil
+    local resale, needed = resaleOf(id), 0
     for _, s in ipairs(ns.Shortages()) do if s.id == id then needed = s.qty end end
     local want = (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0)
     want = math.min(want, resale and resale.left or needed)
@@ -250,8 +238,7 @@ function M.Step(automatic)
   eachItem(function(slot, id, unit, stock, red)
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if automatic and awaited[id] then return end
-    local s, line = short[id], ns.Line(id)
-    local resale = line and ns.Planner.Resells(line) and line or nil
+    local s, resale = short[id], resaleOf(id)
     if not resale and not s then return end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
@@ -323,8 +310,8 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
 ns.On("MERCHANT_CLOSED", function()
-  local changed = next(offers)
-  going, arrived, offers = nil, nil, {}
+  local changed = next(ns.Sources.offers)
+  going, arrived, ns.Sources.offers = nil, nil, {}
   ns.Closed("merchant")
   if changed then ns.Core.RefreshLessons() end
 end)

@@ -26,9 +26,9 @@ local function lesson(item, owned)
     local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
     return sale and ns.Planner.Net(sale.now) or 0, "bags"
   end
-  local cost = ns.Merchant.LessonPrice(item)
+  local cost = ns.Sources.LessonPrice(item)
   local near
-  if not cost then near, cost = ns.Merchant.LessonVendor(item) end
+  if not cost then near, cost = ns.Sources.LessonVendor(item) end
   local ah = ns.Sources.Price(item)
   if cost and (not ah or cost <= ah.now) then return cost, "vendor", near and near.name end
   return ah and ah.now, "ah"

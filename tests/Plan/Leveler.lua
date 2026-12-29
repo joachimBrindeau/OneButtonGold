@@ -20,6 +20,11 @@ eq(points({ color = color.orange }, 50, 75, "Mining"), 1, "Smelting levels Minin
 G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75
 G.professions = { "Leatherworking" } G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
 local C, char = G.ns.Core, OneButtonGoldCharDB
+-- A leveler with one orange recipe, who has seen the vendor.
+local function leveler()
+  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
+  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+end
 C.MakePlan() local old = char.plan eq(old.points, nil, "Earner counts no points")
 for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
 eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan, old, "the old plan stays until then")
@@ -60,8 +65,7 @@ do
   local P = G.ns.Planner
   local a, b = { toPost = 1, unitCost = 64 }, { toPost = 1, unitCost = 200, loss = 150 }
   P.Inherit(a, b) eq(a.unitCost - a.loss, 64, "together: the stricter of both")
-  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
-  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+  leveler()
 end
 
 -- A plan from before the profile was chosen: nothing is bought for a craft without skill, unless its materials are paid.
@@ -76,8 +80,7 @@ do
   has(old(function(c) c.recipes[77].points = 1 end), "Buy 200 Item1") has(old(function(c) c.paid[2] = 50 end), "Buy 200 Item1")
   eq(select(2, old(function(c) c.recipes[77].points = 1 G.rank = 75 end)), 0, "nor at the cap")
   C, char = G.ns.Core, OneButtonGoldCharDB
-  G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
-  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+  leveler()
 end
 
 -- Recipes saved by an older version have no color.

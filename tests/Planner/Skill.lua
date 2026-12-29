@@ -116,8 +116,7 @@ eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the
 eq(viaPart({}, 1, 1) ~= nil, true, "a quick product with a quick part") eq(viaPart({}, 1, 5), nil, "the time of a part counts")
 
 -- Random worlds: every plan can be followed within its limits, and each product pays without its points.
-local seed = 11
-local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+local random = G.random(11)
 local leveled = 0
 for k = 1, 2000 do
   local each, time, room = {}, {}, random(80)

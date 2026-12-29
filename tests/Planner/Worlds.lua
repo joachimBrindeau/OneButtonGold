@@ -1,10 +1,9 @@
 -- Exercises planner invariants across deterministic random worlds.
-local _, _, F = ...
+local G, _, F = ...
 local sale, recipe, plan, follow = F.sale, F.recipe, F.plan, F.follow
 
 -- Random worlds without circles: a recipe only needs items with a higher number, and only 1 to 4 are goods.
-local seed = 7
-local function random(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+local random = G.random(7)
 local planned, parts = 0, 0
 for k = 1, 10000 do
   local w = { recipes = {}, prices = {}, vendor = {}, free = {}, budget = 1000 * 10 ^ random(3) }

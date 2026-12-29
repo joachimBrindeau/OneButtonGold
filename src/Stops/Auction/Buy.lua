@@ -36,7 +36,7 @@ function A.PurchaseStep()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
   -- The server only holds a quoted price for a short time: look at the listings again once it expires.
   if purchase and (purchase.total and C_AuctionHouse.GetQuoteDurationRemaining() <= 0
-    or not purchase.total and time() - purchase.sent >= ns.ANSWER) then
+    or not purchase.total and not ns.Awaiting(purchase.sent)) then
     A.DropQuote(true)
   end
   if not purchase then return end

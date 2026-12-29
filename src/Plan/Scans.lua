@@ -50,7 +50,7 @@ end
 function C.ScanOn()
   if not C.Scanning() then return end
   if waiting() or ns.Auction.BeforeScan() then scan.since, scan.began = time(), time() return end
-  if scan.sent and time() - scan.sent < ns.ANSWER then return end
+  if scan.sent and ns.Awaiting(scan.sent) then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
     if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end
     return

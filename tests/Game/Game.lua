@@ -5,6 +5,11 @@ local function none() end
 function G.eq(a, b, what) if a ~= b then error(("%s: expected %s, got %s"):format(what, tostring(b), tostring(a)), 2) end end
 function G.has(s, part) if not s:find(part, 1, true) then error(("expected %q in %q"):format(part, s), 2) end end
 
+-- Random numbers that are the same on every machine: 1 to n each.
+function G.random(seed)
+  return function(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+end
+
 local function model(name, ...)
   local chunk, err = loadfile("tests/Game/" .. name .. ".lua")
   if not chunk then error(err, 2) end

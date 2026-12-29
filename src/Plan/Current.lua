@@ -1,8 +1,6 @@
 -- Exposes the current plan to its consumers.
 local _, ns = ...
 
-ns.ANSWER = 10 -- seconds a purchase or a post gets to be answered
-
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
 -- about: one short line on what happens and why, shown in the tooltip of the button.
 function ns.Step(phase, text, run, about) return { phase = phase, text = text, run = run, about = about } end
@@ -62,12 +60,6 @@ function ns.Posted(id, n)
 end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
--- How goods to resell and recipes are named in plans, and in what the player never wants.
-function ns.VendorKey(id) return "v" .. id end
-function ns.RecipeKey(id) return "r" .. id end
--- The same for anything worth getting: a recipe, or a bag.
-function ns.LessonKey(l) return l.slots and "b" .. l.item or ns.RecipeKey(l.recipe) end
-
 -- Something a check changed in the plan: in the list of the window, and in the log.
 function ns.Changed(id, why)
   local plan = ns.char.plan

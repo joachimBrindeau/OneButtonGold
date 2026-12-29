@@ -17,13 +17,15 @@ src/Planner/Materials.lua
 src/Planner/Route.lua
 src/Base/State.lua
 src/Base/Log.lua
-src/Stops/Visits.lua
+src/Base/Visits.lua
 src/Base/Text.lua
+src/Base/Keys.lua
 src/Plan/Current.lua
 src/Data/Stock/Inventory.lua
 src/Data/Stock/Costs.lua
 src/Plan/Needs.lua
 src/Data/Market/Prices.lua
+src/Data/Market/Vendors.lua
 src/Data/Market/History.lua
 src/Data/Market/Wanted.lua
 src/Data/Market/Sales.lua
@@ -33,6 +35,7 @@ src/Data/Market/Opportunities.lua
 src/Data/Recipes/Lessons.lua
 src/Data/Recipes/Ways.lua
 src/Data/Travel/Time.lua
+src/Plan/TimeLeft.lua
 src/Base/Slices.lua
 src/Addons/Questie.lua
 src/Addons/ForeverDB.lua

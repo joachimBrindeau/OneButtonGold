@@ -25,7 +25,7 @@ end
 -- True while that count still has to be asked for: it goes before prices we only need later.
 function A.MustCount() return recount == "ask" or dirty == true end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
-function A.Counted() return not A.Cancelling() and (not recount or time() - since >= ns.ANSWER) end
+function A.Counted() return not A.Cancelling() and (not recount or not ns.Awaiting(since)) end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
 -- A notification: such as a sale. AuctionReprice does it for a cancel, when needed.
@@ -33,7 +33,7 @@ ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION",
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   local complete = recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults()
-  if (recount == "ask" or dirty and complete or recount and not complete and sent and time() - sent >= ns.ANSWER)
+  if (recount == "ask" or dirty and complete or recount and not complete and sent and not ns.Awaiting(sent))
     and not ns.Core.Scanning() and C_AuctionHouse.IsThrottledMessageSystemReady() then
     recount, sent, dirty = "asked", time(), nil
     C_AuctionHouse.QueryOwnedAuctions({})

@@ -7,7 +7,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 
 | Folder | What is in it |
 |---|---|
-| `src/Base/` | What every other folder uses, and no decisions: saved variables, events, long work, text, the log |
+| `src/Base/` | What every other folder uses, and no decisions: saved variables, events, open windows, long work, text, the log |
 | `src/Addons/` | What another addon knows, one file for each |
 | `src/Data/` | Facts about the world: `Market/`, `Recipes/`, `Stock/` and `Travel/` |
 | `src/Planner/` | Calculates a plan from what it is given. Never asks the game |
@@ -19,7 +19,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `tests/Rounds/` | Tests of the whole game: full rounds, recorded prices, a clean start |
 
 A new file goes in the first folder of `src/` whose description fits. `tests/Base/Structure.lua` checks that only `Addons/` reads
-another addon, that `Planner/` never asks the game, and that every file is in the load order.
+another addon, that `Addons/` and `Data/` use no window of `Stops/` or `UI/`, that `Planner/` never asks the game, and that every file is in the load order.
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
@@ -28,8 +28,9 @@ To change something, open the file of that job:
 |---|---|---|
 | `ns` | `Base/State.lua` | Saved variables and events |
 | | `Base/Log.lua` | What happened, and the results per product |
-| | `Stops/Visits.lua` | Which windows are open, and when to draw again |
+| | `Base/Visits.lua` | Which windows are open, and when to draw again |
 | | `Base/Text.lua` | Names, money and chat |
+| | `Base/Keys.lua` | How recipes, bags and goods are named in plans |
 | | `Plan/Current.lua` | The current plan and its lines, for every other file |
 | | `Data/Stock/Inventory.lua` | Bags, bank and awaited mail: how many we have, and how many more fit |
 | | `Data/Stock/Costs.lua` | What we paid for goods, and the gold at work |
@@ -43,6 +44,7 @@ To change something, open the file of that job:
 | | `Addons/RoutePlanner.lua` | The route planner the player has: Polestar or Shortest Path Forever |
 | | `Data/Travel/Places.lua` | Where things are, and which is nearest |
 | `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
+| | `Data/Market/Vendors.lua` | What vendors sell and ask, as last seen |
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |
 | | `Data/Market/Wanted.lua` | Which items a scan asks for |
 | | `Data/Market/Sales.lua` | Demand: our own sales and the region's |
@@ -52,6 +54,7 @@ To change something, open the file of that job:
 | | `Data/Recipes/Lessons.lua` | Recipes worth learning for gold or skill, and the ways that count for that |
 | | `Data/Recipes/Ways.lua` | Every way to get a recipe, with its costs and what it still needs |
 | `ns.Time` | `Data/Travel/Time.lua` | How long things take |
+| | `Plan/TimeLeft.lua` | How long the rest of the plan takes |
 | `ns.Planner` | `Planner/Prices.lua` | Prices to sell at, and how much to have on sale |
 | | `Planner/Profiles.lua` | The profiles: all tuning, as plain numbers |
 | | `Planner/Lines.lua` | What happens to a line of the plan. The only file that changes one |
@@ -144,6 +147,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
 - `ns.Stored(id)`: bags and bank. `ns.Mailed(id)`: awaited purchases. `ns.Arriving(id)`: `Free` and those. `ns.PaidFor(id)`: a paid material that we have or wait for.
+- `ns.Awaiting(at)`: whether an answer to what we asked then may still come, for `ns.ANSWER` seconds.
 - `ns.Duration(seconds, rough)`: a time in the words of the game. `ns.VendorKey(id)`: how goods to resell are named, as `ns.RecipeKey` for recipes.
 - `ns.HasQuestie()`, `ns.HasAllTheThings()`, `ns.HasDrops()`, `ns.HasTomTom()`, `ns.HasTradeSkillMaster()`: whether that addon is there. `ns.PointArrow(near)` and `ns.ArrowAt()`: the arrow of TomTom.
 
@@ -161,7 +165,7 @@ A module may read another module's table only inside functions, never while load
 - `Wanted()`: every item this character can make, buy, resell or learn from, with items we have on sale first if their key is ready. `ItemKey(id)`: how the Auction House lists it, gear by item level.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods, then the same ready recipes grouped by output for planning intermediate crafts.
-- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name in the client's language (`ns.FindRecipeItems`) and caches matches for that language. It accepts both ordinary and full-width colons between the item prefix and the spell name. The item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. `ways()` in `Lessons.lua` lists every way to learn a recipe, from a vendor, the Auction House or a trainer, all in the same form: a new source only adds its own there. What we have the skill for comes first, then what has a known price, then the cheapest. Another way follows only when it costs less. Vendor lessons use the open merchant's in-stock gold price (`Merchant.LessonPrice`) or the last in-stock price from a merchant NextGold has seen and can locate (`Merchant.LessonVendor`). Addon vendor lists alone never create a recipe errand. Sold-out or missing offers in a loaded, unfiltered list suspend the route until observed in stock again. The merchant refreshes lesson scoring without replacing the current plan, and a purchase always checks the live offer.
+- `Learnable()`: the same for recipes not known yet, each with `learn`, kept in `ns.char.lessons` while a profession is open. `Questie.lua` finds their recipe items in QuestieDB by name in the client's language (`ns.FindRecipeItems`) and caches matches for that language. It accepts both ordinary and full-width colons between the item prefix and the spell name. The item's tooltip gives the skill it needs: `learn.skill` when we do not have it yet. `ways()` in `Lessons.lua` lists every way to learn a recipe, from a vendor, the Auction House or a trainer, all in the same form: a new source only adds its own there. What we have the skill for comes first, then what has a known price, then the cheapest. Another way follows only when it costs less. Vendor lessons use the open merchant's in-stock gold price (`LessonPrice`) or the last in-stock price from a merchant NextGold has seen and can locate (`LessonVendor`). Addon vendor lists alone never create a recipe errand. Sold-out or missing offers in a loaded, unfiltered list suspend the route until observed in stock again. The merchant refreshes lesson scoring without replacing the current plan, and a purchase always checks the live offer.
 - Trainers: `Trainer.lua` keeps in `ns.char.taught` what each one the player visits teaches, by name, with his price, skill and level, or false when he refuses. Before a visit, `ns.TaughtBy(recipe)` tells from AllTheThings who teaches it and the skill, and QuestieDB where they stand. No addon we support knows the price, so `learn.ask` is true and the tooltip tells what it is worth instead.
 - `Planner.Learn` is the one rule for what is worth learning, the same in every profile. It never asks which profile it is: it takes the terms that `Planner.Plan` returns with the plan, so what a second, a skill point and an accepted loss are worth is the same as in the plan. To make a profile learn differently, change its settings. It keeps recipes that bring more than their cost within `payback` plans, in `ns.char.learn`. `learn.seconds` is the trip to a trainer or merchant, paid once at what a second of the plan earns. `learn.worth` is what is left after the cost and the trip, `learn.gain` the gold and `learn.points` the skill each plan adds. Points end where the recipe turns grey or at the cap, so they count once, not in every plan. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned. A change of profile drops them, except those whose item we have. The next rank of a profession is a lesson too (`learn.cap`, `learn.room`): it is worth the skill points it makes possible, so nothing in a profile where those do not count.
 - Bags are lessons too (`learn.slots`, how many more slots than the smallest one worn). `BagItems()` finds them among our recipes, seen vendor goods and QuestieDB (`ns.FindBags`, kept in `ns.db.bags`), and scans ask for their prices. Only the tooltip tells the size, as the game writes it with `CONTAINER_SLOTS`. `Planner.Learn` makes the same plan with that many more slots (`env.slots`), and lists only the best bag. One we have, or that the plan makes (`from = "craft"`), costs what selling it would bring. `Lesson.lua` equips it by a click in place of the smallest, and a new plan follows. Bags for one kind of goods and bank bags are left out.
@@ -169,8 +173,8 @@ A module may read another module's table only inside functions, never while load
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
-## Time.lua: `ns.Time`, how long things take
-- `Left()`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
+## `ns.Time`, how long things take
+- `Left()` in `TimeLeft.lua`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
 - Cast times come from the game, `PACE` has the usual seconds for the rest. Nothing is timed or saved, so what the player does in between changes nothing.
 - Ways come from the public `Estimate` of the route planner the player has, Polestar or Shortest Path Forever: walking, known flights, boats and the Hearthstone. `ns.RoutePlanner()` is the one place that knows them. Without one: on foot. `Left()` follows the stops in the order of the steps, each way from the stop before it. Answers are kept for five minutes. When the planner has no time left in a frame, `busy` is true and we ask again.
 - `ns.Learn(name)` keeps where each stop is, in `ns.char.spots`, whenever its window opens. So places are known without Questie.

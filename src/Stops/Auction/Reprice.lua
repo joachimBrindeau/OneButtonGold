@@ -7,7 +7,7 @@ local checked = {} -- when we looked at each auction during this visit
 -- sent: nil once refused, or when the Auction House closed long after. order: several can be sent in one second.
 local cancelling = {}
 local cancels = 0
-local function waiting(c) return c.sent and time() - c.sent < ns.ANSWER end
+local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
 -- that waits. all: else one that got no answer in time, else one refused, as that error was about something else.
 local function oldest(all)
