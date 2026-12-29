@@ -1,6 +1,7 @@
 -- Goods committed to deliveries, separate from goods waiting to be sold.
 local _, ns = ...
 local D = {}
+local P = ns.Planner
 ns.Deliveries = D
 
 function D.List() return ns.char.deliveries end
@@ -21,7 +22,7 @@ function D.Remaining(s)
 end
 
 local function ended(outcome)
-  ns.char.deliveryEnd, ns.char.deliveryBuys, ns.char.deliveryAt = outcome, nil, nil
+  ns.char.deliveryEnd, ns.char.deliveryBuys, ns.char.deliveryAt, ns.char.deliveryCrafts = outcome, nil, nil, nil
 end
 
 local function matches(kept, costs)
@@ -65,9 +66,23 @@ function D.Set(chain, owner)
   end
   local buys = {}
   for id, b in pairs(chain.buys) do
-    local vendor = ns.Sources.VendorPrice(id)
-    buys[id] = { qty = b.qty, unit = b.unit, source = vendor and vendor <= b.unit and "vendor" or "ah" }
+    local vendor = not b.source and ns.Sources.VendorPrice(id)
+    buys[id] = { qty = b.qty, unit = b.unit, source = b.source or (vendor and vendor <= b.unit and "vendor" or "ah") }
   end
+  local crafts, placed = {}, {}
+  local function add(id, m)
+    if placed[id] then return end
+    placed[id] = true
+    for _, u in ipairs(m.units) do
+      local input = chain.makes[u.id]
+      if input then add(u.id, input) end
+    end
+    local line = P.NewLine(m.recipe, m.units, m.unit)
+    P.Grow(line, m.qty / line.yield)
+    crafts[#crafts + 1] = line
+  end
+  for id, m in pairs(chain.makes or {}) do add(id, m) end
+  ns.char.deliveryCrafts = crafts
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
   ns.char.deliveryOwner, ns.char.deliveryEnd = owner, nil
   ns.char.deliveryAt = #out > 0 and time() or nil
@@ -85,7 +100,7 @@ function D.Choose(way, line)
     if gold > 0 then costs.g = gold end
     for _, c in ipairs(way.costs) do costs[c.key] = c.qty end
     steps[#steps + 1] = { id = way.exchange, alt = 1, runs = 1, resale = costs }
-    D.Set({ steps = steps, buys = chain and chain.buys or {} }, { line = line.key })
+    D.Set({ steps = steps, buys = chain and chain.buys or {}, makes = chain and chain.makes }, { line = line.key })
   elseif way.chain then
     if D.Earned(way) then return end
     D.Set(way.chain, { recipe = way.recipe, stop = way.stop })
@@ -238,50 +253,90 @@ local function needed(key, buying, paying)
     end
   end
   if buying then return n end
+  local other = 0
   for _, r in ipairs(ns.Exchanges.Taking(key)) do
     if accepted(r, planned) then
       -- Until the game identifies a chosen alternative, none of its goods are safe to sell.
-      n = n + questReserve(r, key)
+      other = other + questReserve(r, key)
     end
   end
-  return n
+  return n + other, other
 end
-
-function ns.KeptAside(id, paying) return needed("i" .. id, nil, paying) end
 
 local function canSupply()
   local s = D.Next()
   return s and not s.refused and loaded()
 end
 
+local function demand(id) return needed("i" .. id, true) end
+
+local function supply(id, qty)
+  local _, other = needed("i" .. id)
+  return math.max(0, qty - other - ns.ToPost(id))
+end
+
+function D.CraftParts()
+  local lines = {}
+  if not (ns.char.deliveryCrafts and ns.char.deliveryCrafts[1] and canSupply()) then return lines end
+  for _, line in ipairs(ns.char.deliveryCrafts or {}) do
+    if ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] then lines[#lines + 1] = line end
+  end
+  P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand)
+  return lines
+end
+
+function D.IsCraft(line)
+  for _, part in ipairs(ns.char.deliveryCrafts or {}) do if part == line then return true end end
+end
+
+function D.CraftStock(id)
+  return math.max(0, supply(id, ns.Bags(id)) - demand(id))
+end
+
+function ns.KeptAside(id, paying)
+  local n = needed("i" .. id, nil, paying)
+  local crafts = D.CraftParts()
+  local materials = crafts[1] and P.Needs(crafts)
+  return n + (materials and materials[id] and materials[id].qty or 0)
+end
+
 function D.Fetch(have, stock)
   local out, seen = {}, {}
   if not canSupply() then return out end
+  local materials, order = P.Needs(D.CraftParts())
+  local function fetch(id)
+    if seen[id] then return end
+    local material = materials[id]
+    local qty = math.min(demand(id) + (material and material.qty or 0) - supply(id, have(id)), stock(id))
+    if qty > 0 then out[#out + 1] = { id = id, qty = qty } end
+    seen[id] = true
+  end
   for _, s in ipairs(D.List()) do
     local r = ns.Exchanges.Get(s.id)
     for _, cost in ipairs(r and D.Remaining(s) > 0 and r.takes and r.takes[s.alt] or {}) do
       local id = tonumber(cost.key:match("^i(%d+)$"))
-      if id and not seen[id] then
-        local qty = math.min(needed(cost.key, true) - have(id), stock(id))
-        if qty > 0 then out[#out + 1] = { id = id, qty = qty } end
-        seen[id] = true
-      end
+      if id then fetch(id) end
     end
   end
+  for _, n in ipairs(order) do fetch(n.id) end
   return out
 end
 
 function D.Shortages(have)
   local out = {}
   if not canSupply() then return out end
+  local crafts = D.CraftParts()
+  local materials = {}
+  for _, s in ipairs(P.Shortages(crafts, function(id) return supply(id, have(id)) - demand(id) end)) do materials[s.id] = s end
   for id, b in pairs(ns.char.deliveryBuys or {}) do
-    local n = needed("i" .. id, true)
-    local qty = math.min(b.qty, n - have(id))
+    local s = materials[id]
+    local qty = math.min(b.qty, s and s.qty or demand(id) - have(id))
     if qty > 0 then
       local seen = b.source == "ah" and ns.Sources.Price(id)
       local unit = b.source == "vendor" and ns.Sources.VendorPrice(id) or seen and seen.now
       if unit then
-        out[#out + 1] = { id = id, qty = qty, unit = unit, limit = b.unit * ns.Planner.SLIPPAGE, source = b.source, delivery = qty }
+        local limit = math.min(b.unit * P.SLIPPAGE, s and s.limit or math.huge)
+        out[#out + 1] = { id = id, qty = qty, unit = unit, limit = limit, source = b.source, delivery = qty }
       else
         return {}, "No price for " .. ns.Name(id)
       end

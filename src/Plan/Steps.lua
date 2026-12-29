@@ -61,16 +61,14 @@ local function directions(auctionCapped)
     return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"), nil, { pass = "bank" })
   end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
   if fetching then return fetching end
-  for _, line in ipairs(ns.Lines()) do
-    if line.kind == "craft" then
-      local n, cramped = ns.Craft.Craftable(line)
-      if n > 0 then -- the same click starts the craft
-        local places = (ns.char.recipes[line.recipe] or {}).places
-        return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
-          "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]), { line = line })
-      end
-      if cramped then noRoom(line.output, line.yield) end
+  for _, line in ipairs(ns.Craft.Lines()) do
+    local n, cramped = ns.Craft.Craftable(line)
+    if n > 0 then -- the same click starts the craft
+      local places = (ns.char.recipes[line.recipe] or {}).places
+      return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
+        "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]), ns.Craft.Skip(line))
     end
+    if cramped then noRoom(line.output, line.yield) end
   end
   local function fitting(list) -- { id, qty, fit } each
     local out = {}

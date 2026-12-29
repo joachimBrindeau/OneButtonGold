@@ -5,6 +5,8 @@ local function round(cost, action, held, contest)
   G.new()
   local cache, points, orders = nil, held or 0, 0
   local localized = action == "localized"
+  local crafting = action and action:sub(1, 5) == "craft"
+  local inputID = crafting and 3 or 1
   local title, input, token, faction = "Delivery", "Item1", "Token", "Faction"
   if localized then
     title, input, token, faction = "Fracht für die Küste", "Ballentuch", "Hafenmarke", "Küstenwache"
@@ -17,7 +19,7 @@ local function round(cost, action, held, contest)
     ACCEPT, CONTINUE, COMPLETE_QUEST = "Annehmen", "Weiter", "Quest abschließen"
     UnitName = function() return "Händlerin" end
   end
-  local quest = { questID = 10, key = "questID", g = { { objectiveID = 1, cost = { { "i", 1, 1 } } } } }
+  local quest = { questID = 10, key = "questID", g = { { objectiveID = 1, cost = { { "i", inputID, 1 } } } } }
   if localized then quest.minReputation = { 7, 300 } end
   local sale = { itemID = 5, cost = { { "c", 9, 2 } }, parent = { npcID = 27 } }
   ATTC = {
@@ -38,7 +40,7 @@ local function round(cost, action, held, contest)
   } end
   C_QuestLog.GetQuestRewardCurrencies = function() return { { currencyID = 9, totalRewardAmount = 2 } } end
   HaveQuestRewardData = function() return true end
-  GetQuestLogRewardMoney = function() return 20 end
+  GetQuestLogRewardMoney = function() return crafting and 0 or 20 end
   C_CurrencyInfo.GetCurrencyInfo = function() return { name = token, quantity = points, maxQuantity = 0 } end
   local buy = BuyMerchantItem
   BuyMerchantItem = function(slot, n)
@@ -53,13 +55,27 @@ local function round(cost, action, held, contest)
   local C = G.login(action == "skip")
   local ns = G.ns
   local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
-  ns.Nearest = function() return vendor end
-  ns.AtStopNPC = function(near) return near == vendor end
-  cache()
-  G.retry()
+  local function ready()
+    ns.Nearest = function() return vendor end
+    ns.AtStopNPC = function(near) return near == vendor end
+    cache()
+    G.retry()
+  end
+  ready()
   eq(ns.Exchanges.Missing(), nil, "both exchange addons are present")
   eq(ns.Exchanges.Ready(), true, "the exchange facts are ready")
   G.bag[1], G.scan["5"], G.items[5] = 1, 1000, true
+  if crafting then
+    G.bag[1], G.bag[2], G.yield = 2, 0, 1
+    G.professions = { "Leatherworking" }
+    G.learn()
+    G.scan["1"], G.scan["3"] = 4, nil
+    ns.db.vendor[2] = { price = 10, who = vendor.name }
+    G.goods = { { id = 2, price = 10, stock = 30 } }
+    local earn = ns.Exchanges.Quote(0, ns.Incoming)
+    local chain, why = earn({ { key = "c9", qty = 2 } })
+    assert(chain, why)
+  end
   if contest then
     local offer = { recipe = 6, costs = { { key = "c9", qty = 2 } }, cost = 0, seconds = 0 }
     ns.Worthwhile.Options = function(_, _, _, earn, have)
@@ -95,6 +111,78 @@ local function round(cost, action, held, contest)
     return
   end
   eq(ns.Line(5) and ns.Line(5).left, 1, "the reward makes a resale worthwhile")
+  if crafting then
+    G.goods[1].price = 20
+    G.fire("MERCHANT_SHOW")
+    C.Run() -- another step can be offered, but not a purchase above the saved limit
+    eq(ns.Bags(2), 0, "nothing was bought above the limit")
+    G.goods[1].price = 10
+    G.fire("MERCHANT_UPDATE")
+    G.has(C.NextStep().text, "Buy")
+    C.Run()
+    eq(ns.Bags(2), 1, "buys only the reagent needed for one craft")
+    G.fire("MERCHANT_CLOSED")
+    G.second()
+    eq(C.NextStep().spell, "Leatherworking", "the button opens the known profession")
+    G.profession = "Leatherworking"
+    G.fire("TRADE_SKILL_LIST_UPDATE")
+    G.has(C.NextStep().text, "Craft 1 Item3")
+    if action == "craft skip" or action == "craft retired" or action == "craft done" then
+      G.questLog[10] = action ~= "craft done" or nil
+      local offer = C.NextStep()
+      if action == "craft skip" then C.SkipStep(offer)
+      elseif action == "craft retired" then
+        ns.Sources.Opportunities = function() return {}, {} end
+        C.MakePlan(true)
+        for _ = 1, 4 do G.frameEnds() end
+      else
+        G.fire("QUEST_TURNED_IN", 10, 0, 0)
+      end
+      C.Run(offer)
+      eq(ns.Bags(3), 0, "an obsolete craft offer cannot run")
+      eq(ns.KeptAside(2), 0, "ending the craft releases its reagent")
+      eq(ns.KeptAside(3), action ~= "craft done" and 1 or 0, "only the accepted quest still reserves the result")
+      return
+    elseif action == "craft refused" then
+      G.questLog[10] = true
+      local requests = 0
+      C_TradeSkillUI.CraftRecipe = function(id)
+        requests = requests + 1
+        G.fire("UNIT_SPELLCAST_FAILED", "player", "g", id)
+      end
+      C.Run()
+      C.Run()
+      eq(requests, 1, "the button does not repeat a refused craft")
+      eq(ns.KeptAside(3), 1, "a refusal still reserves the accepted quest's good")
+      return
+    end
+    C.Run()
+    eq(ns.Bags(3), 1, "the button crafts one copy")
+    eq(ns.KeptAside(3), 1, "the result is kept aside for the delivery")
+    eq(ns.PostingStock(3), 0, "the result is not available for posting")
+    G.second()
+    C.Run()
+    eq(ns.Bags(3), 1, "the craft is not offered again")
+    G.profession = nil
+    G.fire("TRADE_SKILL_CLOSE")
+    C = G.login()
+    ns = G.ns
+    ready()
+    eq(ns.KeptAside(3), 1, "the delivery keeps its item after reload")
+    eq(ns.Shortages()[1], nil, "reload asks for no more reagents")
+    G.bag[1], G.bag[2], G.bag[3], G.profession = 2, 1, 0, "Leatherworking"
+    G.fire("TRADE_SKILL_LIST_UPDATE")
+    eq(C.NextStep().phase == "craft", false, "reload does not restore a spent cast allowance")
+    G.bag[3], G.profession = 1, nil
+    G.fire("TRADE_SKILL_CLOSE")
+    G.questLog[10], G.questItems = true, { { 3, 1 } }
+    G.questWindow(10, "progress", 0)
+    G.onTurn = function() G.bag[3], points = nil, points + 2 end
+    C.Run()
+    eq(G.turns, 1, "the button turns in the crafted good after reload")
+    eq(ns.KeptAside(3), 0, "the completed step releases its good")
+    return
+  end
   eq(C.NextStep().phase, "delivery", "the chosen resale leads to its quest first")
   eq(ns.Deliveries.Rows()[1].name, title .. " at " .. vendor.name, "the row names the source")
   eq(ns.Deliveries.Rows()[1].note, "1 " .. input, "the row shows the known cost")
@@ -211,6 +299,11 @@ round(2, "count", 2)
 round(2, "count", 0, true)
 round(2, "count", 2, true)
 round(2, "count", 2, "lesson wins")
+round(2, "craft")
+round(2, "craft skip")
+round(2, "craft retired")
+round(2, "craft done")
+round(2, "craft refused")
 
 G.start()
 local ns = G.ns
