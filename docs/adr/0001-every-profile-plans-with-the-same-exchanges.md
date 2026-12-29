@@ -29,5 +29,5 @@ Each step can be released alone. Steps 1, 2 and 4 must give the same plans as be
 1. Crafts and resales become exchange records. `kind` is no longer asked. #20 adds a third one, `exchange`, with its own cost, time and limit of one inside the planner: these go into the record too.
 2. Recipes and bags go through the one rule for lessons.
 3. Ranks do too, but not by today's plan alone. A trial on a recorded scan, at and just below each cap, did that: 16 ranks were offered instead of 144, and none at a cap without an accepted loss, so Leveler would stop there. A rank also opens recipes that are not known yet. So it keeps counting for the points it makes possible until a lesson can count what it opens.
-4. Learner becomes a goal, and the questions about its profile go away.
+4. Learner becomes a goal: each way on its route says so, and what handles a lesson asks the lesson, not the profile. The questions that stay are the choice itself: a plan for gold or a route, whether it needs prices, and the order of the steps. Learner looks at new mail before its lessons and the others after, so one order for all would change decisions.
 5. Materials, currencies and recipes share one cost to earn, and one set of commitments.
