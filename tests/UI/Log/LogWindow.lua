@@ -112,6 +112,25 @@ do
   G.add(5, -1) eq(atWork(), nil, "the row disappears when no gold is at work")
 end
 
+-- A plan using only materials we already own still earns gold and takes time.
+do
+  local core = G.start(true)
+  G.bag[1], G.bag[2] = 1000, 1000
+  S.planCraft()
+  local plan = OneButtonGoldCharDB.plan
+  eq(plan.spend, 0, "all materials are in the bags")
+  eq(plan.profit > 0, true, "there is profit to estimate")
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  has(OneButtonGoldFrame.gold.rate.text, "per hour")
+  local shown = {}
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do shown[r.text] = r.note end
+  eq(shown.Spend, "0c", "the log shows no new spending")
+  assert(shown.Time and shown["Expect per hour"], "the log shows both estimates")
+  for _, line in ipairs(plan.lines) do G.ns.Planner.Retire(line, 0) end
+  eq(G.ns.Time.PerHour(plan), nil, "no rate after the plan is done")
+  eq(core.Lines()[1].left, 0, "nothing left to craft")
+end
+
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")

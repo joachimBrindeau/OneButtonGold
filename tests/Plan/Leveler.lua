@@ -36,6 +36,16 @@ local plan = char.plan G.learn() eq(char.plan, plan, "only once")
 local told for _, l in ipairs(G.ns.UI.LogPlanStats(plan)) do if l.text == "Expect Leatherworking" then told = l.note end end
 has(told or "", "about +25 skill")
 
+do
+  leveler() G.bag[1], G.bag[2] = 1000, 1000 C.MakePlan()
+  eq(char.plan.spend, 0, "the Leveler owns all materials")
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  has(OneButtonGoldFrame.gold.rate.text, "about +25 skill")
+  local skill
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == "Expect Leatherworking" then skill = r.note end end
+  has(skill or "", "about +25 skill")
+end
+
 -- A round for skill is offered when it earns little, one without is not.
 local function bar() char.rounds = { n = 9, wage = 1e9, at = G.clock } C.MakePlan() return #C.Lines() end
 eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it is a round as any other")

@@ -30,8 +30,9 @@ end
 
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 function ns.UI.LogPlanStats(plan, rate, left)
-  if not plan or plan.spend <= 0 then return {} end
+  if not plan then return {} end
   if left == nil then rate, left = ns.Time.PerHour(plan) end
+  if plan.spend <= 0 and left <= 0 then return {} end
   local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
     left > 0 and ns.UI.Line("Time", ns.Duration(left)) or nil,
     rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
