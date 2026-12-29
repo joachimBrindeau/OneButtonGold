@@ -477,3 +477,16 @@ for _, seller in ipairs({ "Trader Bob", "Another seller" }) do
     eq(ns.Sources.Closed(lesson), "Not for sale there", "another seller's record does not keep this way open")
   end
 end
+
+do -- the mailbox was opened before the goods reached the bags
+  C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED") G.fire("MAIL_SHOW") G.add(5, 20)
+  eq(line().toPost, 20, "late vendor goods count at the mailbox") eq(OneButtonGoldCharDB.paid[5], 50, "with what they cost")
+  for _, take in ipairs({ "AutoLootMailItem", "TakeInboxItem" }) do
+    C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED")
+    G.inbox, G.slots = { { kind = "letter", id = 5, n = 20 } }, 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    _G[take](1, 1) G.deliver()
+    eq(OneButtonGoldCharDB.paid[5], nil, take .. ": goods from a letter are no purchase") eq(line().left, 100, take .. ": still to buy")
+  end
+  S.bought() S.ask() G.fire("AUCTION_HOUSE_CLOSED") G.fire("MAIL_SHOW") G.add(5, -100)
+  eq(OneButtonGoldCharDB.listed[5], 100, "a late post counts at the mailbox") eq(line().toPost, 0, "nothing left to post")
+end

@@ -43,4 +43,5 @@ return function()
     if m.other and slot == (m.stacks or 1) + 1 then return "Item" .. m.other[1], m.other[1], nil, m.other[2] end
   end
   AutoLootMailItem = function(i) G.looted = i end
+  TakeInboxItem = function(i) G.looted = i end
 end

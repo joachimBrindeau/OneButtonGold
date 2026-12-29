@@ -109,12 +109,20 @@ function M.TooBig()
   if big and tooBig(big) then return big.id, big.count end
 end
 
--- Goods that come by mail are counted here, not by the watch of an earlier purchase.
+-- Goods that come by mail are counted here, not by the watch of an earlier purchase. Until they are taken, late vendor
+-- goods still count there.
+local function taking(i)
+  for slot = 1, ATTACHMENTS_MAX_RECEIVE do
+    local _, id = GetInboxItem(i, slot)
+    if id then ns.Watch(id) end
+  end
+end
+hooksecurefunc("AutoLootMailItem", taking)
+hooksecurefunc("TakeInboxItem", taking)
 ns.On("MAIL_SHOW", function()
   unsettled = collecting and collecting.mail or unsettled
   arrived, collecting, refill = true, nil, nil
   M.ResetInbox(unsettled)
-  ns.Watch(nil)
   ns.Opened("mail", MailFrame)
 end)
 ns.On("MAIL_INBOX_UPDATE", function()
