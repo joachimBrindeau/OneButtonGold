@@ -489,4 +489,6 @@ do -- the mailbox was opened before the goods reached the bags
   end
   S.bought() S.ask() G.fire("AUCTION_HOUSE_CLOSED") G.fire("MAIL_SHOW") G.add(5, -100)
   eq(OneButtonGoldCharDB.listed[5], 100, "a late post counts at the mailbox") eq(line().toPost, 0, "nothing left to post")
+  S.bought() G.bag[5], G.bank[5] = 40, 60 S.ask() G.add(5, -10)
+  eq(OneButtonGoldCharDB.listed[5], 10, "a finished purchase leaves no old count to a later post")
 end

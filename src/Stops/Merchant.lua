@@ -60,6 +60,7 @@ local function await(id, want, unit, resale, red, delivery, forDelivery)
     stack.due = stack.due - net
     net = 0
     if stack.due > 0 then return end
+    ns.Watch(id) -- all came: an old count must not reach a later post
     if awaited[id] == stack then awaited[id] = nil end
     if buying ~= stack then return end
     buying = onTheWay()

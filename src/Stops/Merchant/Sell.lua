@@ -40,15 +40,16 @@ hooksecurefunc("BuybackItem", function(index)
   if not sale then return end
   sale.asked = time()
   ns.Watch(id, function(change)
-    local back = 0
+    local back, waiting = 0, false
     for i = #sales, 1, -1 do
       local s = sales[i]
       if s.id == id and asked(s) and s.qty <= change - back then
         back = back + s.qty
         table.remove(sales, i)
         ns.Ledger.BoughtBack(id, s.qty, s.unit, s.cost)
-      end
+      elseif s.id == id and asked(s) then waiting = true end
     end
+    if not waiting then ns.Watch(id, nil, "back") end
     return back
   end, "back")
 end)
