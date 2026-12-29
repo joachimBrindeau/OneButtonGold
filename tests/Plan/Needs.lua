@@ -96,6 +96,20 @@ do
   C_Container.UseContainerItem = function() end C.Run() -- refused
   G.fire("MERCHANT_CLOSED") G.clock = G.clock + 60 G.bank[5] = 10 G.add(5, -10)
   eq(counted(), 0, "put in the bank long after a refused sale") eq(char.earned, nil, "no loss")
+
+  local function refusedOnce()
+    C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW")
+    local sell = C_Container.UseContainerItem
+    C_Container.UseContainerItem = function() end C.Run() C_Container.UseContainerItem = sell
+  end
+  refusedOnce() G.fire("MERCHANT_CLOSED") G.fire("MAIL_SHOW") G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.MailInfo)
+  G.fire("MERCHANT_SHOW") C.Run() eq(counted(), 10, "a mailbox in between forgets the refused one, not the next")
+  refusedOnce() C.Run() G.add(5, 10) G.add(5, -10) eq(counted(), 10, "the same stack again is one sale")
+
+  C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW")
+  C_Container.UseContainerItem = function() G.bag[5] = 0 end C.Run() -- the game tells of the bags a little later
+  C.MakePlan() eq(char.paid[5], nil, "a new plan forgets the cost of goods that are gone")
+  G.fire("BAG_UPDATE_DELAYED") eq(counted(), 10, "still counted") eq(char.earned, -750, "at what they cost")
 end
 
 -- Two of three are soulbound: those are left over, and the one that can be sold waits to be posted.

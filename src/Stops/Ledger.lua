@@ -179,9 +179,9 @@ function L.Returned(m, count)
   table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit, loss))
 end
 
--- Paid goods went to a vendor, who pays this much for one.
-function L.Vendored(id, qty, unit)
-  local profit = (unit - ns.char.paid[id]) * qty
+-- Paid goods went to a vendor. unit: what he pays for one. cost: what we paid.
+function L.Vendored(id, qty, unit, cost)
+  local profit = (unit - cost) * qty
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
 end
