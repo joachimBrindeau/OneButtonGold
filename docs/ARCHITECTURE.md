@@ -80,7 +80,7 @@ To change something, open the file of that job:
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
 | `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for listings, and works out the price to match |
 | | `Stops/Auction/Post.lua` | Posts |
-| | `Stops/Auction/Inventory.lua` | Counts our auctions |
+| | `Stops/Auction/Inventory.lua` | Counts our auctions and owns the last complete snapshot |
 | | `Stops/Auction/Reprice.lua` | Takes back undercut auctions, to post them for less |
 | | `Stops/Auction/Buy.lua` | Buys, and follows a purchase until it is answered. A failure does not say what it is about: once all quotes and payments are answered, their number and `COMMODITY_PURCHASED` tell |
 | | `Stops/Auction/Checks.lua` | Checks the plan against live prices |
@@ -297,6 +297,7 @@ Without a sale rate all goods should sell, until some expire.
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
 The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Changes during an outstanding count call for one fresh count after its answer or timeout, without extending the wait for the plan. Unanswered or incomplete counts are retried while the house stays open. Mail of a sale or of expired goods lowers the count too.
+`Auction/Inventory.lua` gives repricing a read-only list (`A.OwnedAuctions()`). `A.RemoveOwned(auctionID)` removes a cancelled or expired auction and keeps a stale count from putting it back during the visit. Each complete count tells `Reprice.lua` which pending cancels it still sees.
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.
 A click on the main button then also runs the craft step: the profession is open as soon as the spell is cast, and the game accepts a craft only during a click.
 A click or the key runs only the step that the button shows (`UI.RunStep()`): when the step has changed since, `Run(shown)` only draws the new one. The craft after a secure click is not compared, as its spell has just changed the step.

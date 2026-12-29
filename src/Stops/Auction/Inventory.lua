@@ -2,11 +2,16 @@
 local _, ns = ...
 local A = ns.Auction
 
-A.removed = {} -- auctions moved to mail that a stale snapshot may still show
+local owned = {}
+local removed = {} -- auctions moved to mail that a stale snapshot may still show
+function A.OwnedAuctions() return owned end -- read only
+function A.WasRemoved(auctionID) return removed[auctionID] end
+function A.ForgetOwned() owned, removed = {}, {} end
+
 function A.RemoveOwned(auctionID)
-  A.removed[auctionID] = true
-  for i, a in ipairs(A.owned or {}) do
-    if a.auctionID == auctionID then return table.remove(A.owned, i) end
+  removed[auctionID] = true
+  for i, a in ipairs(owned) do
+    if a.auctionID == auctionID then return table.remove(owned, i) end
   end
 end
 
@@ -40,19 +45,20 @@ function A.CountListed()
   end
   if not dirty and recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
     recount = nil
-    local listed, sold, owned, asked = {}, {}, {}, {}
+    local listed, sold, active, asked = {}, {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
       local id = a.itemKey.itemID
-      if not A.removed[a.auctionID] then
+      if not removed[a.auctionID] then
         if a.status == Enum.AuctionStatus.Active then
           local n, net = listed[id] or 0, ns.Planner.Net(a.buyoutAmount or a.bidAmount or 0) -- for one
           asked[id] = ((asked[id] or 0) * n + net * a.quantity) / (n + a.quantity)
-          listed[id], owned[#owned + 1] = n + a.quantity, a
+          listed[id], active[#active + 1] = n + a.quantity, a
         else sold[#sold + 1] = a end
       end
     end
     ns.char.listed, ns.char.asked = listed, asked
-    A.Owned(owned)
+    owned = active
+    A.UpdateCancels(owned)
     if not ns.Ledger.CountSold(sold) then recount = "read" end
   end
 end

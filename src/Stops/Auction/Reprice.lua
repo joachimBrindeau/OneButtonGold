@@ -36,21 +36,21 @@ local function cancelled(auctionID)
 end
 
 -- Our auctions were counted again. gone: the count no longer has this one, so the answer must not lower it again.
-function A.Owned(owned)
-  A.owned = owned
+function A.UpdateCancels(owned)
   for _, c in pairs(cancelling) do c.gone = true end
   for _, a in ipairs(owned) do if cancelling[a.auctionID] then cancelling[a.auctionID].gone = nil end end
 end
 
 -- The answer can be lost when the Auction House closes: take a recent, unchallenged request as a yes.
 -- Otherwise stop waiting, but the game can still confirm it later by ID.
-function A.ForgetOwned()
+function A.FinishCancels()
   for auctionID, c in pairs(cancelling) do
     if waiting(c) then assumed[auctionID] = c.sent cancelled(auctionID) else c.sent = nil end
   end
-  A.owned, A.removed, checked = nil, {}, {}
+  A.ForgetOwned()
+  checked = {}
 end
-ns.On("PLAYER_LOGOUT", A.ForgetOwned) -- a /reload closes the Auction House without telling. This comes just before saving
+ns.On("PLAYER_LOGOUT", A.FinishCancels) -- a /reload closes the Auction House without telling. This comes just before saving
 
 local function expired(auctionID)
   if not (ns.at.ah and auctionID) then return end
@@ -70,7 +70,7 @@ end)
 -- Every cancel: ours, and those made by hand in Blizzard's list. Of the player's own goods too, or their answer would
 -- count for one of ours.
 hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
-  if A.removed[auctionID] then return end
+  if A.WasRemoved(auctionID) then return end
   checked[auctionID] = time()
   for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do
     local id = a.itemKey.itemID
@@ -118,13 +118,13 @@ end
 -- The goods whose auctions we look at next, for A.Ahead.
 function A.RepricesSoon()
   local ids = {}
-  for _, a in ipairs(A.owned or {}) do if suspect(a) then ids[#ids + 1] = a.itemKey.itemID end end
+  for _, a in ipairs(A.OwnedAuctions()) do if suspect(a) then ids[#ids + 1] = a.itemKey.itemID end end
   return ids
 end
 
 -- known: only with the prices that are there already.
 local function reprice(known)
-  for _, a in ipairs(A.owned or {}) do
+  for _, a in ipairs(A.OwnedAuctions()) do
     local id, cost = a.itemKey.itemID, suspect(a)
     if cost and (not known or A.Known("post", id)) then
       local tiers = A.Lookup("post", id)

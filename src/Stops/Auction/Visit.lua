@@ -40,7 +40,7 @@ end
 local function forget()
   A.ForgetPrices()
   A.ForgetPosts()
-  A.ForgetOwned()
+  A.FinishCancels()
   A.ForgetPurchase()
 end
 
