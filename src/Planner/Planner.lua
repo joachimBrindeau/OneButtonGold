@@ -15,9 +15,10 @@ local function skillOnly(env) return env.points and profile(env).plain == 0 end
 
 -- Cheapest way to get a material: vendor, Auction House, or making it. Nil when there is none.
 -- safe: its cost at the usual price, when today's is lower. busy: what is being made already, against cycles.
-local function cheapest(id, env, busy, depth)
-  local vendor, stock = env.vendor(id)
-  local ah = env.price(id)
+local function cheapest(id, env, busy, depth, makeOnly)
+  local vendor, stock
+  if not makeOnly then vendor, stock = env.vendor(id) end
+  local ah = not makeOnly and env.price(id)
   local best
   -- A vendor with few left cannot carry a plan, except to resell those few. Merchant.lua still buys there when cheaper.
   if ah and not ah.single and ah.now > 0 and (not vendor or ah.supply ~= 0 and (ah.now < vendor or stock and not busy[id])) then
@@ -36,6 +37,12 @@ local function cheapest(id, env, busy, depth)
   end
   busy[id] = nil
   return best
+end
+
+-- The recipe the plan would use to make this good. Compare the whole crafts with buying separately.
+function P.MakeQuote(id, env)
+  if not env.recipes[id] then return end
+  return cheapest(id, env, {}, P.MAX_DEPTH, true)
 end
 
 -- What one run costs, now and at usual prices, and the source of each input. Nil when an input has no known price.

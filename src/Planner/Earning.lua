@@ -19,7 +19,7 @@ end
 
 local function fork(s)
   return { held = copy(s.held), reserved = copy(s.reserved), used = copy(s.used), buys = copy(s.buys),
-    gold = s.gold, seconds = s.seconds, last = s.last }
+    makes = copy(s.makes), gold = s.gold, seconds = s.seconds, last = s.last }
 end
 
 local function amounts(list, label, name)
@@ -43,6 +43,21 @@ end
 -- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
 function P.Earn(wants, env)
   local have, price, room, giving = memo(env.have), memo(env.price), memo(env.room), memo(env.giving)
+  local vendor = memo(function(id)
+    local unit, stock = env.vendor(id)
+    if unit then return { unit, stock } end
+  end)
+  local materialEnv = setmetatable({ price = price, vendor = function(id)
+    local v = vendor(id)
+    if v then return v[1], v[2] end
+  end }, { __index = env })
+  local recipe = memo(function(id) return P.MakeQuote(id, materialEnv) end)
+  local castTime = memo(env.seconds)
+  local goods = memo(function(id)
+    local v, ah = vendor(id), price(id)
+    if v and (not ah or v[1] <= ah.now) then return { unit = v[1], source = "vendor", supply = v[2] } end
+    if ah then return { unit = ah.now, source = "ah" } end
+  end)
   local name = env.name or function(k) return k end
   local function unknown(k) return "Unknown balance for " .. name(k) end
   local function value(s) return s.gold + env.wage * s.seconds end
@@ -61,20 +76,52 @@ function P.Earn(wants, env)
     if not r.takes then return { why = "Unknown exchange inputs" } end
     local gives, missing = amounts(r.gives, "reward", name)
     if not gives then return { why = missing } end
-    local time = env.seconds(r)
+    local time = env.exchangeTime(r)
     if not time then return { why = "Unknown exchange time" } end
     return { gives = gives, time = time, left = left }
   end)
 
-  local function buy(s, k, qty, id, unit)
-    if not unit then return nil, "No known price or exchange for " .. name(k) end
+  local function buy(s, k, qty, id, offer)
+    if not offer then return nil, "No known price or exchange for " .. name(k) end
     if qty > fit(s, k) then return nil, "Not enough room for " .. name(k) end
-    local next = fork(s)
-    local prior = next.buys[id]
-    next.buys[id] = { qty = (prior and prior.qty or 0) + qty, unit = unit }
-    next.gold = next.gold + qty * unit
-    change(next, k, qty)
-    return next
+    local prior = s.buys[id]
+    if prior and (prior.source ~= offer.source or prior.unit ~= offer.unit) then return end
+    local total = (prior and prior.qty or 0) + qty
+    if offer.supply and total > offer.supply then return end
+    s.buys[id] = { qty = total, unit = offer.unit, source = offer.source }
+    s.gold = s.gold + qty * offer.unit
+    change(s, k, qty)
+    return s
+  end
+
+  -- The quote supplies the price tree, including prices of held reagents. Only missing goods need cash.
+  local function make(s, k, qty, id, offer)
+    local r, prior = offer.recipe, s.makes[id]
+    local runs = math.ceil(qty / r.yield)
+    local total, seconds = (prior and prior.qty or 0) + runs * r.yield, castTime(r.recipe)
+    if not seconds or prior and prior.recipe ~= r or total / r.yield > (r.stock or math.huge) or runs * r.yield > fit(s, k) then return end
+    for _, u in ipairs(offer.units) do
+      local input, need = "i" .. u.id, runs * u.qty
+      if not have(input) then return end
+      local missing = need - free(s, input)
+      if missing > 0 then
+        local supply = u.recipe and make or buy
+        if not supply(s, input, missing, u.id, u) then return end
+      end
+      change(s, input, -need)
+    end
+    s.makes[id] = { qty = total, recipe = r, units = offer.units, unit = offer.unit }
+    s.seconds = s.seconds + runs * seconds
+    change(s, k, runs * r.yield)
+    return s
+  end
+
+  local function supplied(s, k, qty, id)
+    local bought, why = buy(fork(s), k, qty, id, goods(id))
+    local offer = recipe(id)
+    local made = offer and make(fork(s), k, qty, id, offer)
+    if made and (not bought or made.gold < bought.gold) then return made end
+    return bought, why, offer or goods(id)
   end
 
   local earn
@@ -177,12 +224,11 @@ function P.Earn(wants, env)
   earn = function(s, k, qty, depth, input)
     env.pause()
     local id = input and tonumber(k:match("^i(%d+)$"))
-    local unit = id and price(id) or nil
-    local bought, why, smaller
-    if id then bought, why = buy(s, k, qty, id, unit) end
+    local bought, why, smaller, offer
+    if id then bought, why, offer = supplied(s, k, qty, id) end
     local records = giving(k)
-    if not records[1] then return bought, why or ("No known exchange for " .. name(k)), unit ~= nil end
-    if depth <= 0 then return bought, "Exchange depth reached for " .. name(k), unit ~= nil end
+    if not records[1] then return bought, why or ("No known exchange for " .. name(k)), offer end
+    if depth <= 0 then return bought, "Exchange depth reached for " .. name(k), offer end
 
     local ranked, seen = {}, {}
     for _, r in ipairs(records) do
@@ -212,14 +258,14 @@ function P.Earn(wants, env)
         return next
       end
     end
-    if next ~= s and id and unit then
-      local rest = buy(next, k, target - free(next, k), id, unit)
+    if next ~= s and id and offer then
+      local rest = supplied(next, k, target - free(next, k), id)
       if rest and (not bought or value(rest) < value(bought)) then return rest end
     end
-    return bought, why or ("Not enough known rewards for " .. name(k)), smaller or next ~= s or unit ~= nil
+    return bought, why or ("Not enough known rewards for " .. name(k)), smaller or next ~= s or offer
   end
 
-  local state = { held = {}, reserved = {}, used = {}, buys = {}, gold = 0, seconds = 0 }
+  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, gold = 0, seconds = 0 }
   for _, want in ipairs(wants) do
     if not have(want.key) then return nil, unknown(want.key) end
     state.reserved[want.key] = want.held or 0
@@ -247,5 +293,5 @@ function P.Earn(wants, env)
     spent = spent + net * entry.step.runs
     steps[#steps + 1] = entry.step
   end
-  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys }
+  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes }
 end
