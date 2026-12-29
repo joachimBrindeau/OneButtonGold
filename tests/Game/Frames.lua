@@ -55,6 +55,8 @@ function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetChecked(c) self.checked = c end
 function M:GetChecked() return self.checked end
+function M:SetFocus() G.focus = self end
+function M:ClearFocus() G.focus = nil end
 function M:SetAlpha(a) self.alpha = a end
 function M:CreateFontString() return G.frame() end
 M.CreateTexture, M.CreateMaskTexture, M.GetNormalTexture = M.CreateFontString, M.CreateFontString, M.CreateFontString
@@ -84,8 +86,8 @@ end
 -- loss: the same for what a skill point may lose.
 function G.invest(copper, enter, loss)
   local d = assert(G.popup, "no popup")
-  if copper then d.MoneyInputFrame.copper = copper end
-  if loss then OneButtonGoldLoss.copper = loss end
+  if copper then MoneyInputFrame_SetCopper(d.MoneyInputFrame, copper) end
+  if loss then MoneyInputFrame_SetCopper(OneButtonGoldLoss, loss) end
   if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
   if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
   elseif not d.info.OnAccept(d) then d:Hide() end
@@ -97,6 +99,20 @@ function G.fire(e, ...)
 end
 
 local named = {}
+local function moneyFrame(f)
+  f.gold, f.silver = G.frame(), G.frame()
+  f.copper = G.frame()
+  -- The native money inputs send Tab from copper and Shift-Tab from gold to their configured neighbours.
+  f.copper:SetScript("OnTabPressed", function(box)
+    if G.shift then f.silver:SetFocus()
+    elseif f.nextFocus then f.nextFocus:SetFocus()
+    else box:ClearFocus() end
+  end)
+  f.gold:SetScript("OnTabPressed", function()
+    if G.shift and f.previousFocus then f.previousFocus:SetFocus() else f.silver:SetFocus() end
+  end)
+  return f
+end
 return function()
   for name in pairs(named) do _G[name] = nil end
   named = {}
@@ -108,6 +124,7 @@ return function()
     if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
     f.Inset, f.TopTileStreaks, f.Text = G.frame(), G.frame(), G.frame()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
+    if template == "MoneyInputFrameTemplate" then moneyFrame(f) end
     G.made[#G.made + 1] = f
     if name then _G[name], named[name] = f, true end
     f.restored = (name == "OneButtonGoldFrame" or name == "OneButtonGoldMinimapButton") and G.restored -- put back by the game after a /reload
@@ -161,11 +178,13 @@ return function()
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
   MoneyFrame_SetType = function(f, kind) f.moneyType = kind end
   CANCEL, SAVE, StaticPopupDialogs, G.popup = "Cancel", "Save", {}, nil
-  MoneyInputFrame_GetCopper = function(f) return f.copper end
-  MoneyInputFrame_SetCopper = function(f, c) f.copper = c end
-  MoneyInputFrame_ResetMoney = function(f) f.copper = 0 end
+  MoneyInputFrame_GetCopper = function(f) return f.amount or 0 end
+  MoneyInputFrame_SetCopper = function(f, c) f.amount = c end
+  MoneyInputFrame_ResetMoney = function(f) f.amount = 0 end
+  MoneyInputFrame_SetPreviousFocus = function(f, target) f.previousFocus = target end
+  MoneyInputFrame_SetNextFocus = function(f, target) f.nextFocus = target end
   StaticPopup_Show = function(which, text, _, _, inserted)
-    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = { copper = 0 }, text = text, insertedFrame = inserted }
+    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = moneyFrame({}), text = text, insertedFrame = inserted }
     function d:Hide() info.OnHide(d) G.popup = nil end
     d.info, G.popup = info, d
     info.OnShow(d)

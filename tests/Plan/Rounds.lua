@@ -38,7 +38,7 @@ do -- choosing a profile plans with it, also in place of work in progress
   eq(char.plan ~= plan, true, "also with paid materials")
   core = bought() char = OneButtonGoldCharDB plan = char.plan local had = G.ns.Incoming(2)
   core.AskSettings() G.invest() eq(char.plan, plan, "saving settings keeps a plan with paid materials")
-  core.AskSettings() G.popup.MoneyInputFrame.copper = 300000 G.refreshPlan()
+  core.AskSettings() MoneyInputFrame_SetCopper(G.popup.MoneyInputFrame, 300000) G.refreshPlan()
   eq(char.plan ~= plan, true, "the button replaces it") eq(char.limit, 300000, "with what was filled in") eq(G.popup, nil, "and closes")
   eq(G.ns.Incoming(2), had, "what was paid for still counts")
   core = flip() char = OneButtonGoldCharDB plan = char.plan G.clock = G.clock + 3 * 24 * 3600
@@ -52,7 +52,7 @@ do -- what the profile sets outside the planner
   base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
   core.AskSettings() eq(OneButtonGoldLoss.shown, false, "no question about skill") G.invest(300000, true)
   eq(G.popup, nil, "Enter closes it") eq(char.limit, 300000, "saved") eq(char.loss, nil, "nothing else")
-  core.AskSettings() eq(G.popup.MoneyInputFrame.copper, 300000, "shows the limit") G.popup:Hide() eq(char.limit, 300000, "cancel changes nothing")
+  core.AskSettings() eq(MoneyInputFrame_GetCopper(G.popup.MoneyInputFrame), 300000, "shows the limit") G.popup:Hide() eq(char.limit, 300000, "cancel changes nothing")
   core.AskSettings() G.invest(0) eq(char.limit, nil, "empty is no limit")
 end
 do -- crafting time counts, but not for a crafter

@@ -28,7 +28,7 @@ read_globals = {
   "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GetTrainerServiceStepIndex", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
   "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick", "IsShiftKeyDown",
   "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "Minimap", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
-  "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
+  "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "MoneyInputFrame_SetNextFocus", "MoneyInputFrame_SetPreviousFocus", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings", "SetTrainerServiceTypeFilter",
   "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Show", "strsplit", "time",

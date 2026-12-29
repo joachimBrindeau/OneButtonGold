@@ -333,7 +333,12 @@ do
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
   gear.scripts.OnClick(gear, "LeftButton") local check = G.popup.insertedFrame.minimap eq(check.checked, true, "the minimap button is on")
+  local limit, loss = G.popup.MoneyInputFrame, G.popup.insertedFrame.loss
+  loss.copper.scripts.OnTabPressed(loss.copper) eq(G.focus, limit.gold, "Tab from the skill loss reaches the gold limit")
+  G.shift = true limit.gold.scripts.OnTabPressed() G.shift = nil
+  eq(G.focus, loss.copper, "Shift-Tab goes back to the skill loss")
   check.checked = false G.invest() eq(OneButtonGoldMinimapButton.shown, false, "off") eq(OneButtonGoldDB.hideMinimap, true, "and kept")
+  eq(limit.previousFocus, nil, "the shared popup releases the link when it closes")
   gear.scripts.OnClick(gear, "LeftButton") eq(G.popup.insertedFrame.minimap.checked, false, "says so") G.popup.insertedFrame.minimap.checked = true
   G.invest() eq(OneButtonGoldMinimapButton.shown, true, "on again")
   gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")

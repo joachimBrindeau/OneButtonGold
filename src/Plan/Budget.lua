@@ -54,8 +54,19 @@ end
 StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
   text = "One Button Gold", button1 = SAVE, button2 = CANCEL, button3 = "Refresh plan",
   hasMoneyInputFrame = 1, timeout = 0, hideOnEscape = 1,
-  OnShow = function(dialog) MoneyInputFrame_SetCopper(dialog.MoneyInputFrame, ns.char.limit or 0) end,
-  OnHide = function(dialog) MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame) end,
+  OnShow = function(dialog)
+    local limit = dialog.MoneyInputFrame
+    MoneyInputFrame_SetCopper(limit, ns.char.limit or 0)
+    if options.loss:IsShown() then
+      MoneyInputFrame_SetNextFocus(options.loss, limit.gold)
+      MoneyInputFrame_SetPreviousFocus(limit, options.loss.copper)
+    end
+  end,
+  OnHide = function(dialog)
+    MoneyInputFrame_SetNextFocus(options.loss, nil)
+    MoneyInputFrame_SetPreviousFocus(dialog.MoneyInputFrame, nil)
+    MoneyInputFrame_ResetMoney(dialog.MoneyInputFrame)
+  end,
   OnAccept = accept,
   OnAlt = function(dialog) -- the third button. The new plan follows what was just filled in
     save(dialog)
