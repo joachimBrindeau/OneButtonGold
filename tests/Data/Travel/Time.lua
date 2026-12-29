@@ -18,6 +18,18 @@ do -- the way to a stop does not count while we are there. Each way is 40
   both("mail, nothing to buy", "ah", 93, 93, function() OneButtonGoldCharDB.mail[1] = 200 end)
   both("mail, and more to buy", "ah", 188, 108, function() OneButtonGoldCharDB.mail[1] = 100 end)
 end
+do -- a skipped trip takes no time, nor do the crafts and posts that need it. A craft is 2 seconds
+  local function skipped(what, key, before, after, change)
+    C = materials() G.cast = 2000 G.fire("AUCTION_HOUSE_CLOSED") change()
+    eq(G.ns.Time.Left(), before, what) C.Pass(key) eq(G.ns.Time.Left(), after, what .. ": skipped")
+  end
+  skipped("all to buy", "ah", 348, 0, function() end)
+  skipped("half to buy", "ah", 348, 100, function() G.bag[1] = 100 end)
+  skipped("goods to post", "ah", 50, 0, function() G.bag[3] = 100 line().left, line().toPost = 0, 100 end)
+  skipped("purchases in the mail", "mail", 293, 0, function() OneButtonGoldCharDB.mail[1] = 200 end)
+  skipped("purchases that will come by mail", "mail", 348, 55, function() end)
+  skipped("materials in the bank", "bank", 300, 0, function() G.bank[1] = 200 end)
+end
 do
   materials() local T = G.ns.Time
   G.cast = 2000
