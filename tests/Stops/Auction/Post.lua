@@ -56,6 +56,14 @@ bought() ask() G.warnPost()
 G.clock = G.clock + G.ns.ANSWER + 1 G.postWarning = nil
 S.lookUp(5) has(text(), "Post 100 Item5")
 
+do -- Blizzard's Cancel or Escape dismisses the warning without confirming the post.
+  bought() ask() G.warnPost() has(text(), "Review the Auction House warning")
+  G.dismissPost()
+  has(text(), "Post 100 Item5", "the player can retry without waiting for a bag change that won't happen")
+  G.add(5, -1)
+  eq(OneButtonGoldCharDB.listed[5], nil, "the dismissed post cannot claim later bag changes")
+end
+
 do -- goods we paid for that are not to post in the plan, posted by hand: they stay in the gold at work
   local function byHand(id, n)
     G.fire("AUCTION_HOUSE_SHOW")

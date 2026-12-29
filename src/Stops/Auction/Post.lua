@@ -15,11 +15,11 @@ local refused = 0 -- how many of those the game refused. It does not say which
 local function late(p) return not ns.Awaiting(p.sent) end
 -- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
 -- bags after that were used or sold elsewhere.
-local function forget(test)
+local function forget(test, cancelled)
   local kept, ids = {}, {}
   for _, p in ipairs(awaited) do
     if not test(p) then kept[#kept + 1] = p
-    elseif p.left > 0 then refused = math.max(0, refused - 1) end -- its goods never left: it was a refused one, not a newer post
+    elseif p ~= cancelled and p.left > 0 then refused = math.max(0, refused - 1) end -- an unresolved post may be the refused one
   end
   if #kept <= refused then kept, refused = {}, 0 end
   for _, p in ipairs(kept) do ids[p.id] = true end
@@ -105,10 +105,23 @@ end)
 
 -- Blizzard confirms the cached location before the goods leave the bags.
 local function confirmed(loc)
-  if posting and posting.loc == loc then posting.sent = time() end
+  if posting and posting.loc == loc then posting.sent, posting.confirmed = time(), true end
 end
 hooksecurefunc(C_AuctionHouse, "ConfirmPostCommodity", confirmed)
 hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", confirmed)
+
+hooksecurefunc("StaticPopup_OnHide", function(dialog)
+  if dialog.which ~= "AUCTION_HOUSE_POST_WARNING" or not posting then return end
+  -- Accept confirms before hiding and clears its cache. A dismissed post is still cached by Blizzard.
+  local pending = AuctionHouseFrame.CommoditiesSellFrame.pendingPost or AuctionHouseFrame.ItemSellFrame.pendingPost
+  if not posting.confirmed and pending and pending[1] == posting.loc then
+    local cancelled = posting
+    posting = nil
+    forget(function(p) return p == cancelled end, cancelled)
+    if cancelled.answer then cancelled.answer() end
+  end
+  ns.RefreshStep()
+end)
 
 -- The goods we can post here, for A.Ahead.
 function A.PostsSoon()

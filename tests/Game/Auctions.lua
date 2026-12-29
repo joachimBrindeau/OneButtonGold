@@ -10,17 +10,27 @@ return function()
   Enum.AuctionHouseNotification = { AuctionExpired = 5 }
   Enum.AuctionHouseError = { NotEnoughMoney = 0, ItemNotFound = 4, DatabaseError = 10 }
   G.postWarning = nil
-  local pending, accepted = {}, nil
+  local accepted
+  local function sellFrame(how)
+    return how == "commodity" and AuctionHouseFrame.CommoditiesSellFrame or AuctionHouseFrame.ItemSellFrame
+  end
   StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end
+  _G.StaticPopup_OnHide = none
   function G.warnPost()
-    G.postWarning = {} -- the native popup has timeout = 0
+    G.postWarning = { which = "AUCTION_HOUSE_POST_WARNING" } -- the native popup has timeout = 0
     G.fire("AUCTION_HOUSE_POST_WARNING")
+  end
+  function G.dismissPost()
+    local popup = assert(G.postWarning, "only a visible warning can be dismissed")
+    G.postWarning = nil
+    _G.StaticPopup_OnHide(popup)
   end
   function G.acceptPost()
     assert(G.postWarning, "only a visible warning can be accepted")
-    if pending.commodity then C_AuctionHouse.ConfirmPostCommodity(unpack(pending.commodity, 1, 4))
-    else C_AuctionHouse.ConfirmPostItem(unpack(pending.item, 1, 5)) end
-    G.postWarning = nil
+    local commodity = sellFrame("commodity").pendingPost
+    if commodity then C_AuctionHouse.ConfirmPostCommodity(unpack(commodity, 1, 4))
+    else C_AuctionHouse.ConfirmPostItem(unpack(sellFrame("item").pendingPost, 1, 5)) end
+    G.dismissPost()
   end
   function G.finishPost()
     assert(accepted, "the pending auction must be confirmed first")
@@ -36,11 +46,11 @@ return function()
   AuctionHouseFrame = G.frame()
   AuctionHouseFrame.SetDisplayMode = function(_, mode) G.shown = assert(mode, "no such view") end
   local function cache(how) -- must be given exactly what was posted
-    return { CachePendingPost = function(_, l, duration, n, a, b)
+    return { CachePendingPost = function(frame, l, duration, n, a, b)
       local p, unit = G.posted[#G.posted], a
       if how == "item" then assert(a == nil, "no bid") unit = b end
       assert(p.how == how and p[1] == l.id and p[2] == n and p[3] == unit and duration == 2, "not the post that was asked")
-      pending[how] = { l, duration, n, a, b }
+      frame.pendingPost = { l, duration, n, a, b }
       G.cached[how] = G.cached[how] + 1
     end }
   end
@@ -53,8 +63,9 @@ return function()
     G.add(l.id, -n)
   end
   local function confirm(how, ...)
-    assert(pending[how] and pending[how][1] == (...), "only the cached post can be confirmed")
-    accepted, pending[how] = { ... }, nil
+    local frame = sellFrame(how)
+    assert(frame.pendingPost and frame.pendingPost[1] == (...), "only the cached post can be confirmed")
+    accepted, frame.pendingPost = { ... }, nil
   end
   AuctionHouseUtil = { ConvertItemSellItemKey = function(key) key.itemLevel, key.itemSuffix = 0, 0 return key end, CompareItemKeys = function(a, b)
     return a.itemID == b.itemID and a.itemLevel == b.itemLevel and a.itemSuffix == b.itemSuffix and a.battlePetSpeciesID == b.battlePetSpeciesID
