@@ -13,7 +13,8 @@ local route, prof -- the last route, and the profession it is for. The old one s
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
 local patience = ns.ANSWER -- seconds until we look again at what still loads. Doubles, as some of it may never come
-local later, turn = {}, 0 -- by recipe: when the player skipped it, counted
+-- When the player skipped a recipe, counted: that puts it last. Nil for not.
+local function later(recipe) return C.Passed(ns.RecipeKey(recipe)) end
 
 -- The recipes of a profession that we do not know, by ID.
 local function missing(p)
@@ -113,12 +114,16 @@ function K.List()
   for _, stop in ipairs(found and found.stops or {}) do
     for _, item in ipairs(stop.items) do out[#out + 1] = item.way end
   end
-  return skippedLast(out, function(way) return later[way.recipe] end)
+  return skippedLast(out, function(way) return later(way.recipe) end)
 end
 
 -- why: this way does not work, which Sources.Close keeps. Without it, the player wants to do it later.
 function K.Skip(way, why)
-  if not why then turn = turn + 1 later[way.recipe] = turn end
+  if not why then
+    local turn = 0
+    for _, at in pairs(ns.char.passed or {}) do if type(at) == "number" then turn = math.max(turn, at) end end
+    C.Pass(ns.RecipeKey(way.recipe), turn + 1)
+  end
   K.Refresh()
 end
 
@@ -150,7 +155,8 @@ function K.Rest()
   end
   if #route.locked + #route.stops == 0 then
     if route.loading then return ns.Step("plan", "Planning your route...") end
-    return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
+    return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source"
+      or next(missing(prof)) and "You refused every recipe that is left" or "You know every recipe")
   end
   return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe needs. Leveler raises your skill")
 end
@@ -168,20 +174,24 @@ end
 -- When the player had skipped all of a stop, nil before that.
 local function passed(stop)
   local at = 0
-  for _, i in ipairs(stop.items) do at = later[i.recipe.id] and math.max(at, later[i.recipe.id]) if not at then return end end
+  for _, i in ipairs(stop.items) do
+    local skipped = later(i.recipe.id)
+    if not skipped then return end
+    at = math.max(at, skipped)
+  end
   return at
 end
 
 -- The sections of the window: the next stops, the later ones in one, then what has to wait and why.
 function K.Phases()
   local out, found = {}, current() or {}
-  local function section(key, label, list, note)
+  local function section(key, label, list, note, waits) -- waits: nothing to skip, as it cannot be done now
     local items = {}
     for _, x in ipairs(list or {}) do
       local id, way = x.recipe.id, x.way
       if not S.Knows(id) and not ns.db.never[ns.RecipeKey(id)] then
         items[#items + 1] = { id = way and way.item, name = S.RecipeName(id), qty = 1,
-          learn = way or { recipe = id, stop = "" }, other = x.other, gap = x.gap, short = x.short }
+          learn = way or { recipe = id, stop = "" }, other = x.other, gap = x.gap, short = x.short, waits = waits }
       end
     end
     if items[1] then out[#out + 1] = { key = key, label = label, items = items, note = note } end
@@ -194,8 +204,8 @@ function K.Phases()
     else for _, item in ipairs(stop.items) do rest[#rest + 1] = item end end
   end
   section("later", "Later stops", rest, #stops == SHOWN + 1 and "1 stop" or #stops - SHOWN .. " stops")
-  section("level", "Not yet", found.locked)
-  section("unknown", "No known source", found.unknown)
+  section("level", "Not yet", found.locked, nil, true)
+  section("unknown", "No known source", found.unknown, nil, true)
   return out
 end
 

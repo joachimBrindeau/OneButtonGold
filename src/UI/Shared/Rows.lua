@@ -40,7 +40,7 @@ local function clicked(row, button)
   elseif button == "RightButton" and menuOf(item) then
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
-      menu:CreateButton(ns.UI.SKIP, function() ns.Core.SkipItem(d.item) end)
+      if not item.waits then menu:CreateButton(ns.UI.SKIP, function() ns.Core.SkipItem(d.item) end) end
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
         local live = d.item

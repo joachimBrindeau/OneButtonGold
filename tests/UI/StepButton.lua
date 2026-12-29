@@ -274,6 +274,12 @@ do
   skip() eq(go.text, "Buy something else", "a stale click only redraws") C.NextStep = real
   G.ns.UI.ShowStep() eq(go.text, before, "and skips nothing")
 
+  planned() real = C.NextStep -- the same words can be about another item
+  C.NextStep = function() return C.CapStep("plan", 1) end G.ns.UI.ShowStep()
+  local item, skipped = C.SkipItem, nil C.SkipItem = function(i) skipped = i.goods end
+  C.NextStep = function() return C.CapStep("plan", 2) end skip() eq(skipped, nil, "not an item the button did not name")
+  skip() eq(skipped, 2, "once it is shown") C.SkipItem, C.NextStep = item, real
+
   go = planned() -- a trip to the mailbox
   OneButtonGoldCharDB.mail[2], OneButtonGoldCharDB.coming = 100, true G.ns.Refresh() G.frameEnds() G.ns.UI.ShowStep()
   eq(go.text, "Collect your purchases at a mailbox", "first the mail")

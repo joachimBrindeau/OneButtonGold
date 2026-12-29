@@ -138,6 +138,7 @@ local function wayTo(l, first)
   local name = nameOf(l)
   if ns.Worthwhile.Owned(l) then
     local bank = ns.Bank(l.item) > 0
+    if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
   elseif l.from == "ah" and not ns.Core.Collects() then
     if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then

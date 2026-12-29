@@ -126,6 +126,25 @@ for _, row in ipairs(G.rows) do if row.text == "Recipe90" then eq(row.note, "Que
 start(function() G.requires = "Requires Tailoring (301)" att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
 local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more = row.note end end eq(more, "Tailoring 301 +1 more", "all that it needs")
 
+-- skipping: kept over a reload, and only offered where it changes something
+do
+  local function change() att[90], att[91] = { vendor(50) }, { { itemID = 51, parent = { npcID = 2, parent = { headerID = -58 } } } } end
+  start(change) local first = C.Phases()[1].label
+  C.SkipItem(C.Phases()[1].items[1]) eq(C.Phases()[1].label ~= first, true, "the other stop comes first")
+  local passed = OneButtonGoldCharDB.passed or {} eq(passed.r90 or passed.r91, 1, "kept with all else that was skipped")
+  start(function() att[90] = { vendor(50) } end)
+  eq(section("Npc1")[1].waits, nil, "a stop can be skipped") eq(section("Not yet")[1].waits, true, "what has to wait anyway cannot")
+  start(function() att[90] = { vendor(50) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
+  for _, row in ipairs(G.rows) do
+    if row.text == "Recipe90" or row.text == "Recipe91" then
+      G.menu = {} row.row.scripts.OnClick(row.row, "RightButton")
+      eq(G.menu["Skip this time"] ~= nil, row.text == "Recipe90", "in the menu of " .. row.text) eq(G.menu["Never suggest"] ~= nil, true, "both can be refused")
+    end
+  end
+end
+start() for _, id in ipairs({ 90, 91, 92 }) do C.Never("r" .. id, true) end settle()
+eq(text(), "You refused every recipe that is left", "not that we know them all")
+
 -- set up without a scan, and a mark that stays says so
 start(function() char.scanned = nil end) eq(C.Setup(), nil, "no scan needed") char.read = {} for _, p in ipairs(C.Setup()) do eq(p.name:find("Scan"), nil, "nor asked for") end
 start(function() att[90] = { vendor(50) } end) C.PinLesson(section("Npc1")[1].learn) eq(S.said("It stays until"), true, "says how to go on")
