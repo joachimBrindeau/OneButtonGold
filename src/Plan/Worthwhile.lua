@@ -72,13 +72,13 @@ end
 
 -- We have its item: it only has to be used. Of several equal bags, the first ones listed are those we have.
 function W.Owned(l)
-  if not l.slots then return l.item and ns.Owned(l.item) > 0 end
+  if not l.slots then return l.item and ns.AfterDeliveries(l.item, ns.Owned(l.item)) > 0 end
   local before = 0
   for _, other in ipairs(ns.char.learn or {}) do
     if other == l then break end
     if other.slots and other.item == l.item and not ns.Sources.Learned(other) then before = before + 1 end
   end
-  return ns.Unworn(l.item) > before
+  return ns.AfterDeliveries(l.item, ns.Unworn(l.item)) > before
 end
 
 -- What the player can learn: the route of a collector, or what is worth it besides a plan and not skipped this time.

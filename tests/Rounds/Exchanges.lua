@@ -124,12 +124,21 @@ local function round(cost, action, held, contest)
     return
   end
   if crafting then
-    G.goods[1].price = 20
+    if action == "craft dearer" then G.goods[1].price = 20 end
+    local gold = G.gold
     G.fire("MERCHANT_SHOW")
-    C.Run() -- another step can be offered, but not a purchase above the saved limit
-    eq(ns.Bags(2), 0, "nothing was bought above the limit")
-    G.goods[1].price = 10
-    G.fire("MERCHANT_UPDATE")
+    if action == "craft dearer" then
+      eq(C.NextStep().text, "20c each; limit 11c", "the craft resale's delivery explains its refusal")
+      eq(ns.Bags(2), 0, "nothing was bought above the limit")
+      eq(G.gold, gold, "no gold spent on the dearer reagent")
+      G.goods[1].price = 10
+      G.fire("MERCHANT_UPDATE")
+      eq(C.NextStep().text, "20c each; limit 11c", "better vendor terms do not reopen the delivery before the scan")
+      ns.Deliveries.Scanned()
+      eq(ns.Deliveries.Next().refused, nil, "the scan clears the craft resale's supply refusal")
+      G.has(C.NextStep().text, "Buy 1 Item2, 10c")
+      return
+    end
     G.has(C.NextStep().text, "Buy")
     C.Run()
     eq(ns.Bags(2), 1, "buys only the reagent needed for one craft")
@@ -351,6 +360,7 @@ round(2, "count", 0, true)
 round(2, "count", 2, true)
 round(2, "count", 2, "lesson wins")
 round(2, "craft")
+round(2, "craft dearer")
 round(2, "craft skip")
 round(2, "craft retired")
 round(2, "craft done")
@@ -384,6 +394,57 @@ do
   local step = C.NextStep()
   eq(step.text, "Buy Item5, 2 Item9", "the merchant opens checkout at the planned price")
   eq(type(step.run), "function", "the purchase needs an explicit click")
+end
+
+do
+  G.start()
+  local ns = G.ns
+  local near, tokens = {}, 3
+  local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", place = near }
+  ns.Worthwhile.All = function() return { lesson } end
+  ns.AtStopNPC = function(place) return place == near end
+  C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = tokens } end
+  G.goods = { { id = 50, price = 0, stock = 1, extended = true, costs = { { 9, 3, "Token" } } } }
+  ns.at.merchant = true
+  eq(ns.Lesson.Here(), nil, "a gold lesson cannot buy the live token offer before repricing")
+  local step, listed = ns.Merchant.Lesson(50, 200)
+  eq(step, nil, "no token offer through gold checkout")
+  eq(listed, true, "the seller still lists the recipe")
+
+  for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_UPDATE" }) do
+    local refreshed = false
+    ns.Core.NextStep = function()
+      local offered = ns.Lesson.Here() or {}
+      if not refreshed then eq(offered.run, nil, event .. " cannot build a stale purchase before refresh") end
+      return offered
+    end
+    local function draw() ns.Core.NextStep() end
+    ns.UI = { Dock = draw, Refresh = draw }
+    ns.Core.RefreshLessons = function()
+      refreshed = true
+      local seen = ns.Sources.SpecialOffer(50, UnitName("npc"))
+      lesson.cost, lesson.costs = seen.price, seen.costs
+    end
+    if event == "MERCHANT_UPDATE" then
+      G.goods = {}
+      G.fire("MERCHANT_SHOW") -- unloaded on arrival; the first loaded offer comes on update
+      refreshed = false
+      G.goods = { { id = 50, price = 0, stock = 2, extended = true, costs = { { 9, 3, "Token" } } } }
+    end
+    G.fire(event)
+    eq(lesson.costs[1].qty, 3, event .. " refreshes to the seller's recorded price")
+    step = ns.Lesson.Here()
+    eq(step.text, "Buy Item50, 3 Token", "the refreshed lesson offers exact checkout")
+    eq(type(step.run), "function", "the token purchase takes a click")
+    eq(step.buys, nil, "the refreshed lesson is not automatic")
+    eq(ns.Bags(50), 0, "opening the offer did not buy it")
+    G.goods[1].forbidden = true
+    eq(ns.Lesson.Here().run, nil, "an extended offer in red cannot be bought")
+    G.goods[1].forbidden = nil
+    tokens = 2
+    eq(ns.Lesson.Here().run, nil, "the refreshed lesson cannot spend tokens it does not have")
+    tokens, lesson.cost, lesson.costs = 3, 100, nil
+  end
 end
 
 G.start()
@@ -455,7 +516,7 @@ eq(refused, nil, "an incomplete price is not a changed offer")
 G.goods[1].costCount = nil
 local available = offer(lesson.costs)
 eq(type(available.run), "function", "the next update can reveal a complete offer")
-local lessonPurchase = ns.Merchant.Lesson(50, 100)
+eq(ns.Merchant.Lesson(50, 100), nil, "gold checkout never offers a mixed price even with sufficient balance")
 
 local have = ns.Sources.Have
 ns.Sources.Have = function(key, ...)
@@ -465,7 +526,6 @@ end
 eq(offer(lesson.costs).run, nil, "an exchange cannot spend an unknown balance")
 eq(ns.Merchant.Lesson(50, 100), nil, "a lesson cannot spend an unknown balance")
 available.run()
-lessonPurchase.run()
 eq(ns.char.merchantOrder, nil, "a balance lost before the click does not start a checkout")
 eq(ns.Bags(50), 0, "no item was bought with an unknown balance")
 ns.Sources.Have = have
@@ -475,3 +535,16 @@ G.questLog[10], G.bag[1] = true, 1
 G.goods[1].costs = { { 1, 1 } }
 eq(offer({ { key = "i1", qty = 1 } }).run, nil, "checkout cannot spend an accepted quest's only copy")
 eq(ns.Merchant.Lesson(50, 100), nil, "a live lesson price also excludes the accepted quest's copy")
+
+G.fire("MERCHANT_CLOSED")
+lesson.item, lesson.from, lesson.costs = 1, "bags", nil
+eq(ns.KeptAside(1), 1, "the accepted quest holds the only recipe copy")
+eq((ns.Lesson.Here() or {}).item, nil, "the secure learn action cannot use the quest's copy")
+eq(ns.Worthwhile.Owned(lesson), false, "the reserved recipe does not count as owned for learning")
+G.bank[1] = 1
+eq(ns.Worthwhile.Owned(lesson), true, "a spare in the bank counts as owned")
+eq((ns.Lesson.Here() or {}).item, nil, "a banked spare does not free the recipe in the bags")
+G.bank[1] = nil
+G.bag[1] = 2
+eq(ns.Worthwhile.Owned(lesson), true, "a spare copy does count as owned")
+eq(ns.Lesson.Here().item, 1, "the secure learn action can use the spare")

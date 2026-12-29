@@ -50,10 +50,14 @@ function ns.ToBuy(shortages)
     from[#from + 1] = { id = id, qty = qty }
   end
   for _, s in ipairs(shortages or ns.Shortages()) do
-    if s.source == "vendor" or not passed then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit, s.limit) end
+    if s.source == "vendor" then
+      if s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id) then want(shops, s.id, s.qty, s.unit, s.limit) end
+    elseif not passed then want(ah, s.id, s.qty, s.unit, s.limit) end
   end
   for _, l in ipairs(ns.Lines()) do
-    if ns.Planner.Resells(l) then want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE) end
+    if ns.Planner.Resells(l) and ns.Owned(l.output) >= ns.KeptAside(l.output) then
+      want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE)
+    end
   end
   return shops, ah, poor or capped, not poor and capped ~= nil, unpriced
 end

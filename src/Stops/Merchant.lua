@@ -45,7 +45,7 @@ end
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
 local function await(id, want, unit, resale, red, delivery)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, qty = want, due = want, at = time(), red = red }
+  local stack = { id = id, qty = want, due = want, at = time(), red = red, delivery = delivery }
   buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
@@ -55,7 +55,7 @@ local function await(id, want, unit, resale, red, delivery)
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
     received(id, net, unit, resale)
-    if delivery then ns.Deliveries.Bought(id, net, "vendor") end
+    if delivery and ns.Deliveries.Next() == delivery then ns.Deliveries.Bought(id, net, "vendor") end
     stack.due = stack.due - net
     net = 0
     if stack.due > 0 then return end
@@ -281,29 +281,24 @@ function M.Delivery(s, r)
   end, function() if D.Next() == s then D.Finish(s) end end, resale, s)
 end
 
--- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
--- What costs more than gold always takes a click. Also tells whether the item is listed and the list has loaded.
+-- Buys a gold-only lesson for at most its limit. A special offer still counts as listed.
 function M.Lesson(item, limit)
   local pending = M.Checkout("learn", item)
   if pending then return pending end
   if arriving() then return M.Step() end
-  local step, listed, loaded
-  for _, special in ipairs({ false, true }) do
-    loaded = M.EachOffer(function(slot, id, unit, stock, red)
-      if id ~= item then return end
-      listed = true
-      if unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
-      local costs = special and M.OfferCosts(slot)
-      if special and (not costs or ns.char.merchantOrder or C_MerchantFrame.GetItemInfo(slot).stackCount ~= 1) then return end
-      if not canPay(costs) then return end
-      if step then return end
-      step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(unit, costs)), function()
-        if special then return buySpecial(slot, id, unit, costs, { learn = { item = id } }) end
-        going = ns.char.plan
-        buy(slot, id, 1, unit, nil, red)
-      end)
-      step.buys = not special and id or nil
-    end, special)
+  local step, listed
+  local loaded = M.EachOffer(function(slot, id, unit, stock, red)
+    if id ~= item then return end
+    listed = true
+    if step or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+    step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Money(unit)), function()
+      going = ns.char.plan
+      buy(slot, id, 1, unit, nil, red)
+    end)
+    step.buys = id
+  end)
+  if not listed then
+    M.EachOffer(function(_, id) if id == item then listed = true end end, true)
   end
   return step, listed, loaded
 end
@@ -315,19 +310,28 @@ function M.Step(unasked)
   end
   M.DropBlocked()
   local short, delivery = {}, {}
-  for _, s in ipairs(ns.Shortages()) do
+  local shortages = ns.Shortages()
+  for _, s in ipairs(shortages) do
     if not s.delivery then short[s.id] = s
-    elseif s.source == "vendor" then delivery[s.id] = s end
+    else delivery[s.id] = s end
   end
   local money, room = ns.Core.Spendable()
+  local current = ns.Deliveries.Next()
+  local prices = {}
   local best, first -- the bags may not hold everything
-  M.EachOffer(function(slot, id, unit, stock, red)
+  local loaded = M.EachOffer(function(slot, id, unit, stock, red)
     if ns.char.merchantOrder and ns.char.merchantOrder.id == id then return end
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
-    if s and (unit > s.limit or s.source == "ah" and delivery[id]) then s = nil end
-    if not (unasked or resale or s) then s = delivery[id] end
+    if delivery[id] then
+      if delivery[id].source ~= "vendor" then return end
+      s, resale = delivery[id], nil
+      prices[id] = math.min(prices[id] or unit, unit)
+      if unasked then return end
+    elseif (s or resale) and ns.KeptAside(id) > ns.Owned(id) then
+      return -- the delivery would take the next copy even with no approved purchase here
+    end
     if not resale and not s then return end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
@@ -343,12 +347,21 @@ function M.Step(unasked)
       best = ns.Step("vendor", ("Buy %s, %s"):format(ns.Goods(want, id), ns.Money(want * unit)),
         function()
           going = not (s and s.delivery) and ns.char.plan or nil
-          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red, s and s.delivery)
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red, s and s.delivery and current)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil,
         s and s.delivery and ns.Deliveries.SkipItem() or { goods = id })
       best.buys = not (s and s.delivery) and id or nil
     end
   end)
+  if current and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+    for _, s in ipairs(shortages) do
+      local unit = s.delivery and prices[s.id]
+      if unit and unit > s.limit then
+        ns.Deliveries.Refuse(current, ("%s each; limit %s"):format(ns.Money(unit), ns.Money(ns.BuyLimit(s))))
+        return M.Step(unasked)
+      end
+    end
+  end
   return best or (not unasked and M.SellStep() or nil)
 end
 
@@ -410,8 +423,10 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
     -- Release the button but do not assume the order failed: the error may be about something else.
     buying.uncertain = true
   end
+  local delivery = buying.delivery
   buying = nil
-  ns.Refresh()
+  if delivery and (blocked or level) and ns.Deliveries.Next() == delivery then ns.Deliveries.Refuse(delivery, message)
+  else ns.Refresh() end
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
 ns.On("MERCHANT_CLOSED", function()

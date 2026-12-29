@@ -10,7 +10,7 @@ local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 local function gold(l) return l.baseCost or l.cost end
 local function limit(l) return math.min(gold(l) + l.worth, ns.Core.Budget()) end
 local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(gold(l) + l.worth) end
-local function inBags(l) return (l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
+local function inBags(l) return ns.AfterDeliveries(l.item, l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
 
 -- What can be learned at our skill, best first. Those we already have the item of come before the others.
 local function open()
