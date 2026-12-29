@@ -134,4 +134,12 @@ do -- two payments, and one fails: the game names the one that went through, bef
   end
   S.materials() pay(1, 4, 100) pay(1, 3, 150) G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED")
   awaited(nil, "both refused") eq(OneButtonGoldCharDB.paid[1], nil, "nothing paid")
+
+  S.materials() pay(1, 4, 100) pay(1, 3, 150)
+  G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  C_AuctionHouse.StartCommoditiesPurchase(4, 2)
+  G.fire("COMMODITY_PURCHASED", 1, 4)
+  G.fire("COMMODITY_PRICE_UPDATED", 60, 120)
+  awaited(4, "starting another quote does not lose the delayed answer")
+  eq(OneButtonGoldCharDB.paid[1], 100, "only the successful payment sets the cost")
 end

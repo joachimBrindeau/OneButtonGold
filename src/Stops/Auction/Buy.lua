@@ -77,13 +77,11 @@ end
 -- These run after every purchase: ours, and those made by hand in another window.
 local asked -- what the newest quote is for: { id, qty }, then its total
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, qty)
-  if unanswered() == 0 then forget() end
   quotes, asked = quotes + 1, { id = id, qty = qty }
   if purchase and not purchase.confirmed then purchase = nil end -- the server keeps only the newest quote
 end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if not ns.char then return end
-  if unanswered() == 0 then forget() end
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
   payments[#payments + 1] = purchase
