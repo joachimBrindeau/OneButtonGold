@@ -107,7 +107,7 @@ function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   ns.UI.frame:SetFrameStrata("HIGH")
   ns.UI.frame:SetClampedToScreen(true)
-  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 80)
+  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function(_, button)
     if button == "RightButton" then ns.UI.SetKey() else ns.Core.AskSettings() end

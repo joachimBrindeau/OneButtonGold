@@ -12,6 +12,14 @@ local function keyHint()
   return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "right-click the gear above" or "see the list")
 end
 
+-- For the tooltip: what happens and why, how far to go, and what waits for the end of a fight.
+local function details()
+  local out = { shown and shown.about }
+  out[#out + 1] = shown and shown.near and ns.Time.Away(shown.near) or nil
+  if shown and InCombatLockdown() and (shown.spell or shown.item) then out[#out + 1] = "Waits until the fight is over" end
+  return out[1] and table.concat(out, "\n")
+end
+
 function ns.UI.RunStep()
   if shown then ns.Core.Run(shown) else ns.UI.ShowStep() end
 end
@@ -22,9 +30,6 @@ function ns.UI.SetKey()
 end
 
 function ns.UI.CreateStepButton(frame)
-  frame.about = ns.UI.Text(frame, "GameFontNormalSmall", "BOTTOMLEFT", 20, 66) -- one line, always there, so that the list never jumps
-  frame.about:SetPoint("BOTTOMRIGHT", -20, 66)
-  frame.about:SetWordWrap(false)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
   frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
@@ -35,7 +40,7 @@ function ns.UI.CreateStepButton(frame)
     local label = ns.UI.OneLine(button, "CENTER")
     label:SetPoint("LEFT", 12, 0)
     label:SetPoint("RIGHT", -12, 0)
-    ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, function() return frame.why end)
+    ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, details)
   end
   -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
   cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
@@ -73,20 +78,12 @@ function ns.UI.OfferSpell(step)
   end
 end
 
--- The line above the button: why there is nothing to click, or how far to go.
-local function lineOf(step)
-  if InCombatLockdown() and (step.spell or step.item) then return "Waits until the fight is over" end
-  return step.near and ns.Time.Away(step.near) or not (step.run or step.spell or step.item) and step.about or ""
-end
-
 local function show(step, waiting)
   shown = step
   ns.UI.OfferSpell(step)
   if not waiting then ns.Core.Guide(step) end
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
-  ns.UI.frame.why = step.about
-  ns.UI.frame.about:SetText(lineOf(step))
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   -- The mouse stays there from step to step, including over the secure overlay.
   local go = ns.UI.frame.go

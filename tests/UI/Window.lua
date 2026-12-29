@@ -190,12 +190,12 @@ eq(OneButtonGoldFrame.rescan, nil, "nothing about scans to look after")
 -- Why the step is what it is: only in the tooltip of the button, and no empty line without a reason.
 do
   local function tip() ns.UI.Refresh() GameTooltip.lines = {} OneButtonGoldFrame.go.scripts.OnEnter(OneButtonGoldFrame.go) return GameTooltip.lines end
-  local above = OneButtonGoldFrame.about
   step = { phase = "plan", text = "Make a plan", run = C.Run }
-  eq(#tip(), 2, "the step and the key") eq(tip()[1], step.text, "all of its text, as the button may cut it") eq(above.text, "", "nothing to add")
-  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 2, "no key") eq(above.text, "No room for 5 Item1", "also above a button without a click")
-  step.run = function() end tip() eq(above.text, "", "not when there is something to click") step.near = { away = "3 min away" } tip() eq(above.text, "3 min away", "how far to go") step.run, step.near = nil, nil
-  step.spell = "Cooking" G.combat = true ns.UI.ShowStep() eq(above.text, "Waits until the fight is over", "a spell in a fight") G.combat, step.spell = false, nil
+  eq(#tip(), 2, "the step and the key") eq(tip()[1], step.text, "all of its text, as the button may cut it")
+  step = { phase = "plan", text = "Free 1 bag slot", about = "No room for 5 Item1" } eq(tip()[2], "No room for 5 Item1", "the reason") eq(#tip(), 2, "no key")
+  step.near = { away = "3 min away" } eq(tip()[2], "No room for 5 Item1\n3 min away", "and how far to go") step.near = nil
+  step.spell = "Cooking" G.combat = true eq(tip()[2], "No room for 5 Item1\nWaits until the fight is over", "a spell in a fight") G.combat, step.spell = false, nil
+  eq(OneButtonGoldFrame.about, nil, "no row above the button repeats it")
   step.about = "No room for 2 Item1" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "follows the step under the mouse")
   GameTooltip.owner = nil step.about = "Other" ns.UI.ShowStep() eq(GameTooltip.lines[2], "No room for 2 Item1", "never takes the tooltip of something else")
   step = normal ns.UI.Refresh()
