@@ -253,3 +253,41 @@ do
   G.said = {} G.login(true) OneButtonGoldFrame:Show() eq(#G.said, 0, "once, ever")
   G.start(true) TomTom = {} OneButtonGoldFrame:Show() eq(said("TomTom"), false, "not what is there") eq(said("Questie: "), true, "only the rest") TomTom = nil
 end
+
+-- The skip button beside the main one: leaves out what that one shows, the same way as the menu of a row.
+do
+  local function skip() local b = OneButtonGoldFrame.skip b.scripts.OnClick(b, "LeftButton") end
+  local function planned()
+    C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show()
+    return OneButtonGoldFrame.go, OneButtonGoldFrame.skip
+  end
+  local go, button = planned()
+  eq(button.icon, "RIGHT", "an icon without a label") eq(button.text, nil, "no text")
+  has(go.text, "Buy 100 Item2 from") eq(button.enabled, true, "a purchase can be skipped")
+  button.scripts.OnEnter() eq(GameTooltip.lines[1], "Skip this time", "named like the menu") has(GameTooltip.lines[2], "Item2")
+  skip() eq(go.text:find("Item2", 1, true), nil, "goes on without it") eq(S.phase("craft"), nil, "nor what needs it")
+  eq(C.Planning(), false, "no new plan offers it again at once")
+
+  go = planned() -- the offer changed since it was drawn
+  local before, real = go.text, C.NextStep
+  C.NextStep = function() return G.ns.Step("vendor", "Buy something else", nil, nil, { goods = 1 }) end
+  skip() eq(go.text, "Buy something else", "a stale click only redraws") C.NextStep = real
+  G.ns.UI.ShowStep() eq(go.text, before, "and skips nothing")
+
+  go = planned() -- a trip to the mailbox
+  OneButtonGoldCharDB.mail[2], OneButtonGoldCharDB.coming = 100, true G.ns.Refresh() G.frameEnds() G.ns.UI.ShowStep()
+  eq(go.text, "Collect your purchases at a mailbox", "first the mail")
+  skip() eq(go.text:find("mailbox", 1, true), nil, "then the rest") eq(C.Passed("mail"), true, "passed over")
+  G.fire("MAIL_SHOW") eq(C.Passed("mail"), nil, "until he is there anyway")
+
+  go = planned() G.fire("AUCTION_HOUSE_SHOW") G.bag[2] = 100 G.fire("BAG_UPDATE_DELAYED") G.results(3) G.results(1) G.ns.UI.ShowStep()
+  has(go.text, "Buy 200 Item1") skip() eq(go.text:find("Item1", 1, true), nil, "a material of the Auction House too") eq(G.started, 0, "and spends nothing")
+
+  C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
+  G.fire("MERCHANT_SHOW") C.MakePlan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  OneButtonGoldFrame:Show() S.arrive(5) G.ns.UI.ShowStep() go = OneButtonGoldFrame.go
+  has(go.text, "Post 100 Item5") skip() eq(go.text:find("Post", 1, true), nil, "goods to post wait") eq(G.ns.ToPost(5), 100, "and are not forgotten")
+
+  _, button = planned() C.NextStep = function() return G.ns.Step("ah", "Buying Item1...") end G.ns.UI.ShowStep()
+  eq(button.enabled, false, "not while waiting") button.scripts.OnEnter() eq(GameTooltip.lines[2], "Nothing to skip now", "and says so")
+end

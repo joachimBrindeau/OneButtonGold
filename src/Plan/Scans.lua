@@ -224,7 +224,7 @@ end
 local followed -- the plan it was tried after, once: one that cannot be made would be tried for ever
 function C.Continue()
   local plan, done, all = ns.char.plan or "none", C.Progress()
-  if followed == plan or ns.char.plan and (all == 0 or done < all) then return end
+  if followed == plan or ns.char.plan and (all == 0 or done < all or plan.skipped) then return end
   if C.arrived or C.Planning() or C.Scanning() or ns.Deliveries.Active() or tooOld() or ns.Sources.UnreadProfession() then return end
   followed = plan
   C.MakePlan()

@@ -138,6 +138,7 @@ return function()
     f.restored = (name == "OneButtonGoldFrame" or name == "OneButtonGoldMinimapButton") and G.restored -- put back by the game after a /reload
     return f
   end
+  SquareButton_SetIcon = function(b, name) b.icon = name end
   HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end

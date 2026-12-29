@@ -536,6 +536,7 @@ local ACTS = {
   { 2, "no quote", function() if S.text():find("^Getting final price") then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
+  { 4, "skip the step", function() G.ns.Core.SkipStep(G.ns.Core.NextStep()) end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 3, "refresh", function() G.ns.Core.RefreshPlan() end }, -- the button in the settings
@@ -676,7 +677,7 @@ local function broken()
     if l.left < 0 or l.toPost < 0 or l.runs < l.left then return "the counts of a line" end
     if not l.part and seen[l.output] then return "two lines for one product" end
     seen[l.output] = seen[l.output] or not l.part
-    if ns.ReadyToPost(l) then ready, inBags = true, inBags or G.unbound(l.output) > 0 end
+    if ns.ReadyToPost(l) then ready, inBags = true, inBags or G.unbound(l.output) > 0 and not ns.Core.Passed("ah") end -- unless the player skipped that trip
   end
   if text:find("at a mailbox", 1, true) then
     if #ns.ToCollect() == 0 and not ns.Mail.News() or #G.inbox == 0 then return "nothing to collect" end
@@ -699,6 +700,7 @@ local function settles()
   stopsAfter = nil
   vendorChanges(function(g) g.stock, g.refused = -1, nil end)
   serverReady()
+  for _, trip in ipairs({ "mail", "bank", "ah" }) do G.ns.Core.Unpass(trip) end -- he goes there again, also where he skipped the trip
   for _ = 1, 600 do
     G.slots = 60
     follow()

@@ -3,7 +3,8 @@ local _, ns = ...
 
 -- What the button does next. Without run there is nothing to click: wait, or go somewhere.
 -- about: one short line on what happens and why, shown in the tooltip of the button.
-function ns.Step(phase, text, run, about) return { phase = phase, text = text, run = run, about = about } end
+-- skip: what the skip button leaves out, for Core.SkipItem. Nil while waiting, or when nothing else could be done instead.
+function ns.Step(phase, text, run, about, skip) return { phase = phase, text = text, run = run, about = about, skip = skip } end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
@@ -71,3 +72,19 @@ function ns.Changed(id, why)
 end
 -- Takes what is left of a line off the plan, and says why.
 function ns.Drop(line, why) ns.Planner.Cut(line, 0) ns.Changed(line.output, why) end
+-- The same for a craft that may be a part: then also for what cannot be made without it.
+function ns.CutCraft(line)
+  ns.Planner.Cut(line, 0)
+  if line.part then ns.Planner.Shrink(ns.Lines(), line.output, ns.Incoming(line.output), ns.Incoming) end
+end
+-- Goes on without getting more of an item: to resell, as a material or as a tool. What we own of it is still used.
+function ns.Without(id, why)
+  for _, l in ipairs(ns.Lines()) do
+    if l.output == id and ns.Planner.Resells(l) then ns.Planner.Cut(l, 0) end
+    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+      if t.id == id then ns.CutCraft(l) break end
+    end
+  end
+  ns.Planner.Shrink(ns.Lines(), id, ns.Incoming(id), ns.Incoming)
+  ns.Changed(id, why)
+end

@@ -39,12 +39,12 @@ function M.Step()
       if ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Drop(line, "On cooldown")
       elseif places then -- Blizzard's own button is disabled then too
-        missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what)
+        missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, { line = line })
       else
         return ns.Step("craft", "Craft " .. what, function()
           batch = { line = line, plan = ns.char.plan, done = 0, total = n, at = time() }
           C_TradeSkillUI.CraftRecipe(line.recipe, n)
-        end)
+        end, nil, { line = line })
       end
     end
   end

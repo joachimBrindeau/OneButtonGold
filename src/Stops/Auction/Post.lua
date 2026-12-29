@@ -219,7 +219,7 @@ local function offer(g, remaining)
       A.Clicked(remaining)
       post(line, g.loc, g.qty, g.unit, g.status)
     end,
-    ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(g.margin * g.qty, ns.Rounded), ns.Signed(g.margin, ns.Rounded), g.from))
+    ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(g.margin * g.qty, ns.Rounded), ns.Signed(g.margin, ns.Rounded), g.from), { line = line })
 end
 
 local function postStep()

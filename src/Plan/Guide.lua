@@ -41,8 +41,8 @@ function C.Guide(step)
 end
 
 -- A step elsewhere, with the place to go to when it is known. A click marks it again.
-function C.Go(phase, text, near, about)
-  local step = ns.Step(phase, text, nil, about)
+function C.Go(phase, text, near, about, skip)
+  local step = ns.Step(phase, text, nil, about, skip)
   if canMark(near) then
     step.near = near
     step.run = function() markByClick(near, true) end

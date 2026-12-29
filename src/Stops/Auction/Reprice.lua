@@ -120,7 +120,7 @@ end
 -- What an auction must bring back when it is worth a lookup: the last scan saw a lower price, and we did not look since.
 local function suspect(a)
   local at, id, c = checked[a.auctionID], a.itemKey.itemID, cancelling[a.auctionID]
-  if c and waiting(c) then return end
+  if c and waiting(c) or ns.Core.Passed(a.auctionID) then return end
   if at and at >= (ns.char.scanned or 0) or not a.buyoutAmount or a.bidder then return end
   local seen = ns.Sources.Price(id)
   return seen and seen.now < a.buyoutAmount and costOf(id) or nil
@@ -153,7 +153,7 @@ local function offer(a, unit, cost, remaining)
     A.Clicked(remaining)
     C_AuctionHouse.CancelAuction(a.auctionID)
   end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
-    ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))
+    ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)), { pass = a.auctionID })
 end
 
 function A.RepriceStep()

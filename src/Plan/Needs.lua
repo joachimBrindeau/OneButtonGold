@@ -73,6 +73,7 @@ end
 
 -- Materials in the bank, and goods to post that the player put there.
 function ns.ToWithdraw()
+  if ns.Core.Passed("bank") then return {} end
   local out = toFetch(ns.Arriving, ns.BankedMaterials)
   fetchDeliveries(out, function(id) return ns.Bags(id) + ns.Mailed(id) end, ns.Bank)
   for _, l in ipairs(ns.Lines()) do
@@ -166,6 +167,7 @@ function ns.LeftOver(lines) return leftOver(lines) end
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
 -- Then returned auctions (back). At the mailbox, only the visible inbox is used.
 function ns.ToCollect()
+  if ns.Core.Passed("mail") then return {} end
   local out = toFetch(ns.Free, ns.ArrivingMail)
   fetchDeliveries(out, ns.Bags, ns.Mailed)
   if ns.at.mail then return out end
@@ -186,7 +188,7 @@ end
 -- None once prices are too old to plan with: then we no longer know.
 function ns.ToCancel()
   local out = {}
-  for auctionID, u in pairs(ns.Core.Outdated() and {} or ns.char.undercut) do
+  for auctionID, u in pairs((ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
     if not u.ends or time() < u.ends then
       out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
         why = u.sent and ns.Awaiting(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }

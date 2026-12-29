@@ -129,7 +129,7 @@ end
 local function adopt(plan)
   local paid, kept = begun(), unposted()
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
-  ns.char.plan = plan
+  ns.char.plan, ns.char.passed = plan, nil
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
@@ -228,16 +228,46 @@ function C.MakePlan(anyway)
   ns.Refresh()
 end
 
+local function keepSkipped() -- also without goods: a plan with nothing else must not offer it again at once
+  local plan = ns.char.plan
+  if plan then plan.skipped = plan.skipped or {} end
+end
+
+-- What the player passed over: a trip to "mail", "bank" or "ah" until he is there anyway, and all of it until the next plan.
+function C.Passed(key) return ns.char.passed and ns.char.passed[key] end
+function C.Pass(key, value)
+  ns.char.passed = ns.char.passed or {}
+  ns.char.passed[key] = value or true
+  keepSkipped()
+end
+function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
+
 function C.Skip(line, forever)
   local plan = ns.char.plan
   if forever then ns.db.never[line.key] = true
   else
-    plan.skipped = plan.skipped or {} -- also without goods: a plan with nothing else must not offer it again at once
+    keepSkipped()
     if line.toPost > 0 then table.insert(plan.skipped, line) end
   end
   for i, l in ipairs(ns.Lines()) do if l == line then table.remove(plan.lines, i) break end end
   ns.Auction.Reset()
   C.Fresh()
+end
+
+-- The one way to skip something this time, for the button and the list. item has one of these:
+-- line: a product, or a part with all that needs it. goods: an item we should not get more of. learn: a recipe, rank or bag.
+-- pass: a key for C.Pass.
+function C.SkipItem(item)
+  if item.line and not item.line.part then return C.Skip(item.line) end
+  if item.learn then ns.Worthwhile.Skip(item.learn)
+  elseif item.pass then C.Pass(item.pass)
+  else
+    keepSkipped()
+    if item.line then ns.CutCraft(item.line) else ns.Without(item.goods, "Skipped") end
+    ns.Auction.Reset()
+    return C.Fresh()
+  end
+  ns.Refresh()
 end
 
 -- never: true to leave this out of all plans, nil to allow it again.

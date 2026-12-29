@@ -15,7 +15,8 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
-  Run = function() ran = ran + 1 end, Skip = function(target, forever) skipped, skippedLine = forever and "never" or "once", target end }
+  Run = function() ran = ran + 1 end, Skip = function(target, forever) skipped, skippedLine = forever and "never" or "once", target end,
+  SkipItem = function(item) skipped, skippedLine = "once", item.line end }
 local on = {}
 local left = 0
 local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
