@@ -114,7 +114,7 @@ function ns.UI.Create()
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function(_, button)
     if button == "RightButton" then ns.UI.SetKey() else ns.Core.AskSettings() end
   end, "Settings", function()
-    return (ns.Core.Profile().point > 0 and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work")
+    return (ns.Core.PaysForSkill() and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work")
       .. "\nRight-click to set a key for the next step"
   end, function()
     local plan = ns.char.plan or {}

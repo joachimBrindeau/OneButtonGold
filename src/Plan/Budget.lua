@@ -58,6 +58,6 @@ StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
   end,
 }
 function C.AskSettings()
-  local loses = C.Profile().point > 0
+  local loses = C.PaysForSkill()
   StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", loses and "Most to lose for a skill point" or LIMIT, nil, nil, loses and lossInput() or nil)
 end

@@ -50,7 +50,7 @@ function C.Phases()
     table.insert(buy[from], item)
     cost[from] = cost[from] + item.qty * unit
   end
-  local shown, leveling = ns.Sources.OpenProfession(), C.Profile().point > 0
+  local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
   for _, s in ipairs(ns.Shortages()) do
     add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.Mailed(s.id), tool = s.tool,
       limit = not s.tool and ns.BuyLimit(s) or nil,
