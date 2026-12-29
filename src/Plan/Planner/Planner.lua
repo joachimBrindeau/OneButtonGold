@@ -301,28 +301,37 @@ local function try(c, n, stock, gold, env)
     loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
 
--- The most runs that surely do not pay for their time: each run gains the same at best, and the trips cost the same for one
--- or for many. Zero when we cannot tell: a part can be made for several runs at once, and what we own may need a reason why
--- it stays unused, which try() gives.
-local function tooFew(c, stock, env)
+-- Tells which numbers of runs try() surely refuses, without the work of trying them: they cost more than the gold, or at best
+-- do not pay for the trips and the loads of their goods. Nil when we cannot tell: a part can be made for several runs at once,
+-- and what we own may need a reason why it stays unused, which try() gives.
+local function refused(c, stock, gold, env)
   local resold, todo, gain, buys = c.o.kind == "vendor" and c.o.output, {}, c.income, false
   for _, u in ipairs(c.units) do
-    if u.recipe then return 0 end
+    if u.recipe then return end
     if u.id == resold or stock.owned[u.id] <= 0 then
       gain, buys = gain - u.qty * u.unit, true
       env.errand(todo, u.source, u.id)
     else gain = gain - u.qty * resale(u, env) end
   end
   local skilled = skill(c.o, 1, over(stock.gained), env) > 0
-  if skillOnly(env) and not skilled then return math.huge end
-  if not buys or profile(env).skillTime < 1 and skilled then return 0 end
+  if skillOnly(env) and not skilled then return function() return true end end
+  if not buys then return end
   env.errand(todo, "post", c.o.output)
   local wage, trips = env.wage or 0, 0
   for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
   gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
   if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
-  if gain <= 0 then return gain < -0.001 and math.huge or 0 end
-  return math.ceil(trips * wage / gain - 0.001) - 1 -- a hair less, as sums are rounded
+  local timed = not (profile(env).skillTime < 1 and skilled) -- else its time may count for nothing
+  local id, had = c.o.output, stock.goods[c.o.output] or 0
+  local before = env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
+  return function(n)
+    local spend = 0
+    for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
+    if spend > math.max(0, gold) + 0.001 then return true end -- a hair more, as sums are rounded
+    if not timed then return false end
+    local more = before and math.max(0, env.fills(id, had + n * c.o.yield, env.slots) - before) or 0
+    return gain * n - (trips + more * P.TRIPS) * wage < -0.001
+  end
 end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
@@ -335,9 +344,11 @@ local function fitBest(o, env, stock, left, share, swap)
     local c = candidate(o, known, changed)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
     local gold, short = c and math.min(left, share - env.have(o.output) * c.cost / o.yield), nil
-    for n = c and c.runs or 0, c and math.max(1, tooFew(c, stock, env) + 1) or 1, -1 do
+    local no = c and refused(c, stock, gold, env)
+    for n = c and c.runs or 0, 1, -1 do
       if env.pause then env.pause() end
-      local fit, by = try(c, n, stock, gold, env)
+      local fit, by
+      if not (no and no(n)) then fit, by = try(c, n, stock, gold, env) end
       if fit then
         -- Runs that give no more points, or need another load, may not pay for their time: also try without them.
         for _, fewer in pairs({ fit.enough or 0, fit.oneLoad or 0 }) do
@@ -349,7 +360,9 @@ local function fitBest(o, env, stock, left, share, swap)
       end
       short = by -- even when a smaller batch fits, a larger one may fit without this recipe
     end
-    if not swap or known.recipes == false then return best
+    local makes = not c -- without a part to make, planning without recipes gives the same
+    for _, u in ipairs(c and c.units or {}) do makes = makes or u.recipe end
+    if not swap or known.recipes == false or not makes then return best
     elseif short then known.skip[short] = true
     else known.recipes = false end
     changed = true

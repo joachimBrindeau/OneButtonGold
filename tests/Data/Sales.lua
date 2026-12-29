@@ -93,11 +93,11 @@ do
 
   C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
   -- Like the real one: whole numbers, and nothing for zero.
-  local rate, asked, daily = nil, nil, 500
+  local rate, asked, daily, lookups = nil, nil, 500, {}
   local function api(source, item)
     asked = item
     if source == "DBRegionMarketAvg" then return rate and 900 end
-    if source == "DBRegionSoldPerDay * 1000" then return daily > 0 and daily * 1000 or nil end
+    if source == "DBRegionSoldPerDay * 1000" then lookups[item] = (lookups[item] or 0) + 1 return daily > 0 and daily * 1000 or nil end
     eq(source, "DBRegionSaleRate * 1000", "in thousandths")
     return rate and rate > 0 and math.floor(rate * 1000 + 0.5) or nil
   end
@@ -108,7 +108,8 @@ do
   local all, each = planned()
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
-  n, gain = planned(0.5) eq(n, 20, "a part of what sells in two days") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
+  lookups = {} n, gain = planned(0.5) eq(lookups[asked], 1, "asked once per plan, however many batches are tried")
+  eq(n, 20, "a part of what sells in two days") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
   daily = 200 eq(planned(0.5), 8, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), nil, "none when hardly any sell: the gold would wait too long")
   eq(planned(0.5, { sold = 60, expired = 0, at = G.clock }), 60, "unless we sell them here: as many as in a day")
   eq(planned(0.5, { sold = 60, expired = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 5, "fewer when those took two weeks") daily = 500
