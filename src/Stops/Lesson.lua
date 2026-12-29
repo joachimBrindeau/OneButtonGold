@@ -91,6 +91,12 @@ local function buyout(l)
   end, most(l))
 end
 
+-- The skip button leaves this lesson out. Not while we wait for an answer about it.
+local function skippable(step, l)
+  if step.run or step.item or step.near then step.skip = { learn = l } end
+  return step
+end
+
 -- What can be learned or bought right here.
 function L.Here()
   if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
@@ -99,7 +105,7 @@ function L.Here()
     local step
     if ns.Worthwhile.Owned(l) then
       step = inBags(l) and (l.slots and wear or use)(l)
-      if step and (ns.at.merchant or ns.at.bank) then later, step = later or step, nil end
+      if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
@@ -110,7 +116,7 @@ function L.Here()
         elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
       end
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
-    if step then return step end
+    if step then return skippable(step, l) end
   end
   return later
 end
@@ -127,34 +133,43 @@ local function possible(l)
   return l.cost <= limit(l)
 end
 
+-- The way to one of them, nil when there is none now.
+local function wayTo(l, first)
+  local name = nameOf(l)
+  if ns.Worthwhile.Owned(l) then
+    local bank = ns.Bank(l.item) > 0
+    return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+  elseif l.from == "ah" and not ns.Core.Collects() then
+    if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then
+      return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
+    end
+  elseif l.stop then
+    if (l.place or ns.Core.Collects()) and possible(l) then -- without a known place it would only be in the way
+      return ns.Collector.Go(l, name, l.from == "vendor" and ns.Merchant.Go or nil)
+    end
+  elseif l.from == "vendor" and l.who then
+    local near, cost = ns.Sources.LessonVendor(l.item, l.who)
+    if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
+      local text = l.slots and "Buy %s from %s" or "Buy the recipe for %s from %s"
+      return ns.Merchant.Go("learn", text:format(name, near.name), near, "It should repay its cost and the trip")
+    end
+  elseif l.from == "trainer" then
+    local near = ns.NearestVendor(l.who or l.item)
+    if near and possible(l) then -- without a known place it would only be in the way
+      return ns.Core.Go("learn", ("Learn %s from %s"):format(name, near.name), near,
+        l.ask and "Only the trainer tells his price. It is worth up to " .. ns.Rounded(l.worth) or "It should repay its cost and the trip")
+    end
+  end
+end
+
 -- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
 function L.Away(first)
   if not ns.Core.Collects() and ns.Core.Outdated() then return end -- what it is worth may have changed: the next plan tells
   for _, l in ipairs(open()) do
-    local name = nameOf(l)
-    if ns.Worthwhile.Owned(l) then
-      local bank = ns.Bank(l.item) > 0
-      return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
-    elseif l.from == "ah" and not ns.Core.Collects() then
-      if not (first or ns.at.ah) and possible(l) then
-        return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
-      end
-    elseif l.stop then
-      if (l.place or ns.Core.Collects()) and possible(l) then -- without a known place it would only be in the way
-        return ns.Collector.Go(l, name, l.from == "vendor" and ns.Merchant.Go or nil)
-      end
-    elseif l.from == "vendor" and l.who then
-      local near, cost = ns.Sources.LessonVendor(l.item, l.who)
-      if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
-        local text = l.slots and "Buy %s from %s" or "Buy the recipe for %s from %s"
-        return ns.Merchant.Go("learn", text:format(name, near.name), near, "It should repay its cost and the trip")
-      end
-    elseif l.from == "trainer" then
-      local near = ns.NearestVendor(l.who or l.item)
-      if near and possible(l) then -- without a known place it would only be in the way
-        return ns.Core.Go("learn", ("Learn %s from %s"):format(name, near.name), near,
-          l.ask and "Only the trainer tells his price. It is worth up to " .. ns.Rounded(l.worth) or "It should repay its cost and the trip")
-      end
+    local step = wayTo(l, first)
+    if step then
+      step.skip = { learn = l }
+      return step
     end
   end
 end

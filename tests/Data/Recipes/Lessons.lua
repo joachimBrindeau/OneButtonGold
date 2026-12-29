@@ -192,7 +192,7 @@ do
   vendor(100) C.Run() OneButtonGoldCharDB.plan.counted = true for prof in pairs(OneButtonGoldCharDB.read) do OneButtonGoldCharDB.read[prof] = "1/75" end -- the next plan waits for its colors
   C.SetProfile("leveler") eq(G.ns.Worthwhile.Teaches(50), true, "but not that for a recipe already bought")
   advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
-  local lesson = phase("learn")[1].learn G.ns.Worthwhile.Skip(lesson) eq(phase("learn"), nil, "skipped this time")
+  local lesson = phase("learn")[1].learn G.ns.Worthwhile.Skip(lesson) eq(phase("learn"), nil, "skipped this time") G.ns.Worthwhile.Refresh() G.frameEnds() eq(phase("learn"), nil, "also when the list is made again for this plan")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
   -- The Auction House sells the item one by one.
   local function auction(price)

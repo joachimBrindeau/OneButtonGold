@@ -2,11 +2,23 @@
 local _, ns = ...
 
 -- Materials still to get. have: what counts as ours, ns.Incoming unless told otherwise.
-function ns.Shortages(have)
-  ns.Planner.Parts(ns.Lines(), ns.Incoming)
+function ns.Shortages(have, lines)
+  local all = not lines
+  lines = lines or ns.Lines()
+  ns.Planner.Parts(lines, ns.Incoming)
   have = have or ns.Incoming
-  local out, seen = ns.Planner.Shortages(ns.Lines(), have), {}
-  for _, l in ipairs(ns.Lines()) do -- tools too: one of each, from a vendor, for less than the plan earns
+  local out, seen = ns.Planner.Shortages(lines, have), {}
+  for _, s in ipairs(out) do seen[s.id] = s end
+  for _, s in ipairs(all and ns.Deliveries.Shortages(ns.Owned) or {}) do
+    local other = seen[s.id]
+    if other and other.source == s.source then
+      other.qty, other.limit, other.delivery = other.qty + s.qty, math.min(other.limit, s.limit), s.qty
+    else
+      table.insert(out, 1, s)
+    end
+    seen[s.id] = s
+  end
+  for _, l in ipairs(lines) do -- tools too: one of each, from a vendor, for less than the plan earns
     for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
       if t.id and not seen[t.id] and have(t.id) <= 0 then
         seen[t.id] = true
@@ -21,36 +33,54 @@ end
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
 -- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
--- Then the first item we cannot pay even one of, and whether the ceiling is what prevents it.
-function ns.ToBuy()
-  local shops, ah, poor, capped = {}, {}
+-- Then the first item we cannot afford, whether the ceiling prevents it, and an item without a current vendor price.
+function ns.ToBuy(shortages)
+  local shops, ah, poor, capped, unpriced = {}, {}
   local money, room = ns.Core.Spendable()
-  local function want(from, id, qty, unit)
+  local function want(from, id, qty, unit, limit)
     if qty <= 0 then return end
-    unit = from == shops and ns.Sources.VendorPrice(id) or unit
+    if from == shops then
+      unit = ns.Sources.VendorPrice(id)
+      if not unit then unpriced = unpriced or id return end
+    end
+    if unit > limit then return end
     if unit > money then poor = poor or id return end
     if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
     from[#from + 1] = { id = id, qty = qty }
   end
-  for _, s in ipairs(ns.Shortages()) do
-    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
+  for _, s in ipairs(shortages or ns.Shortages()) do
+    want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit, s.limit)
   end
-  for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
-  return shops, ah, poor or capped, not poor and capped ~= nil
+  for _, l in ipairs(ns.Lines()) do
+    if ns.Planner.Resells(l) then want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE) end
+  end
+  return shops, ah, poor or capped, not poor and capped ~= nil, unpriced
 end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
 local function toFetch(have, stock)
   local out = {}
-  for _, s in ipairs(ns.Shortages(have)) do
+  for _, s in ipairs(ns.Shortages(have, ns.Lines())) do
     local qty = math.min(s.qty, stock(s.id))
     if qty > 0 then out[#out + 1] = { id = s.id, qty = qty } end
   end
   return out
 end
 
+local function fetchDeliveries(out, have, stock)
+  for _, s in ipairs(ns.Deliveries.Fetch(have, stock)) do
+    local found
+    for _, g in ipairs(out) do
+      if g.id == s.id then g.qty, found = g.qty + s.qty, true break end
+    end
+    if not found then out[#out + 1] = s end
+  end
+end
+
 -- Materials in the bank, and goods to post that the player put there.
 function ns.ToWithdraw()
+  if ns.Core.Passed("bank") then return {} end
   local out = toFetch(ns.Arriving, ns.BankedMaterials)
+  fetchDeliveries(out, function(id) return ns.Bags(id) + ns.Mailed(id) end, ns.Bank)
   for _, l in ipairs(ns.Lines()) do
     local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
     if qty > 0 then out[#out + 1] = { id = l.output, qty = qty } end
@@ -118,7 +148,7 @@ local function leftOver(lines, inMail)
   for id in pairs(inMail and ns.char.mail or ns.char.paid) do
     local owned = ns.char.paid[id] and ns.Stored(id)
     if owned and (not inMail or owned == 0) then
-      local qty = owned + ns.Mailed(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
+      local qty = ns.AfterDeliveries(id, owned + ns.Mailed(id)) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
       if qty > 0 and not ns.Worthwhile.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
     end
   end
@@ -142,7 +172,9 @@ function ns.LeftOver(lines) return leftOver(lines) end
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
 -- Then returned auctions (back). At the mailbox, only the visible inbox is used.
 function ns.ToCollect()
-  local out = toFetch(ns.Free, ns.Mailed)
+  if ns.Core.Passed("mail") then return {} end
+  local out = toFetch(ns.Free, ns.ArrivingMail)
+  fetchDeliveries(out, ns.Bags, ns.Mailed)
   if ns.at.mail then return out end
   -- Only goods that are entirely in the mail can get the collect advice.
   if next(ns.char.mail) then
@@ -161,7 +193,7 @@ end
 -- None once prices are too old to plan with: then we no longer know.
 function ns.ToCancel()
   local out = {}
-  for auctionID, u in pairs(ns.Core.Outdated() and {} or ns.char.undercut) do
+  for auctionID, u in pairs((ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
     if not u.ends or time() < u.ends then
       out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
         why = u.sent and ns.Awaiting(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }

@@ -19,7 +19,41 @@ return function()
     CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
-  C_QuestLog = { IsQuestFlaggedCompleted = function() return false end }
+  G.questLog, G.questDone, G.turns = {}, {}, 0
+  G.questMoney = 0
+  G.progressError, G.refusal, G.onTurn = nil, nil, nil
+  C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
+    IsOnQuest = function(id) return G.questLog[id] == true end }
+  G.questWindow = function(id, kind, choices)
+    G.questID, G.questPanel, G.questChoices = id, kind, choices or 0
+    G.fire(kind == "reward" and "QUEST_COMPLETE" or kind == "detail" and "QUEST_DETAIL" or "QUEST_PROGRESS")
+  end
+  local function panel(kind) return { IsVisible = function() return G.questPanel == kind end } end
+  QuestFrameProgressPanel, QuestFrameRewardPanel, QuestFrameDetailPanel = panel("progress"), panel("reward"), panel("detail")
+  GetQuestID = function() return G.questID end
+  GetTitleText = function() return "Entrega" end
+  GetNumQuestChoices = function() return G.questChoices end
+  IsQuestCompletable = function() return G.canTurn ~= false end
+  GetQuestMoneyToGet = function() return G.questMoney end
+  QuestDetailAcceptButton_OnClick = function()
+    local id = G.questID
+    G.questLog[id], G.questPanel = true, nil
+    G.fire("QUEST_ACCEPTED", id)
+  end
+  QuestProgressCompleteButton_OnClick = function()
+    if G.progressError then G.fire("UI_ERROR_MESSAGE", 1, G.progressError) end
+    G.questWindow(G.questID, "reward", G.questChoices)
+  end
+  QuestRewardCompleteButton_OnClick = function()
+    assert(G.questChoices == 0, "only the player can choose a quest reward")
+    if G.refusal then G.fire("UI_ERROR_MESSAGE", 1, G.refusal) return end
+    G.turns = G.turns + 1
+    local id = G.questID
+    G.questLog[id], G.questDone[id], G.questPanel = nil, true, nil
+    if G.onTurn then G.onTurn() end
+    G.fire("QUEST_TURNED_IN", id, 0, 0)
+    G.fire("QUEST_FINISHED")
+  end
   C_Reputation = { GetFactionDataByID = function() end }
   C_AddOns = { LoadAddOn = function() end } -- nothing is installed
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }

@@ -12,7 +12,7 @@ local SHOWN = 3 -- the stops with a section of their own
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
-local later = {} -- by recipe: skipped by the player
+local later, turn = {}, 0 -- by recipe: when the player skipped it, counted
 
 -- The recipes of a profession that we do not know, by ID.
 local function missing(p)
@@ -93,11 +93,15 @@ local function current()
   if not (building or broken) then K.Refresh() end
 end
 
--- The same list, with those the player skipped last.
+-- The same list, with those the player skipped at the end, the newest last. skipped: tells when, nil for not.
 local function skippedLast(list, skipped)
   local out, last = {}, {}
-  for _, x in ipairs(list) do table.insert(skipped(x) and last or out, x) end
-  for _, x in ipairs(last) do out[#out + 1] = x end
+  for i, x in ipairs(list) do
+    local at = skipped(x)
+    if at then last[#last + 1] = { x, at, i } else out[#out + 1] = x end
+  end
+  table.sort(last, function(a, b) if a[2] ~= b[2] then return a[2] < b[2] end return a[3] < b[3] end)
+  for _, x in ipairs(last) do out[#out + 1] = x[1] end
   return out
 end
 
@@ -113,7 +117,7 @@ end
 
 -- why: this way does not work, which Sources.Close keeps. Without it, the player wants to do it later.
 function K.Skip(way, why)
-  if not why then later[way.recipe] = true end
+  if not why then turn = turn + 1 later[way.recipe] = turn end
   K.Refresh()
 end
 
@@ -159,10 +163,11 @@ function K.Totals()
   return { name = p.name, known = known, all = all, route = current() }
 end
 
--- Whether the player skipped all of a stop.
+-- When the player had skipped all of a stop, nil before that.
 local function passed(stop)
-  for _, i in ipairs(stop.items) do if not later[i.recipe.id] then return false end end
-  return true
+  local at = 0
+  for _, i in ipairs(stop.items) do at = later[i.recipe.id] and math.max(at, later[i.recipe.id]) if not at then return end end
+  return at
 end
 
 -- The sections of the window: the next stops, the later ones in one, then what has to wait and why.

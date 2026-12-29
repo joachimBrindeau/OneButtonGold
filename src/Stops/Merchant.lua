@@ -3,8 +3,8 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
-function M.Go(phase, text, near, about)
-  local step = ns.Core.Go(phase, text, near, about)
+function M.Go(phase, text, near, about, skip)
+  local step = ns.Core.Go(phase, text, near, about, skip)
   step.shop = near -- the destination even if its map does not allow waypoints
   return step
 end
@@ -118,13 +118,7 @@ function M.DropBlocked()
   end
   for _, s in ipairs(ns.Shortages()) do
     local why = s.source == "vendor" and obstacle(s.id, s.limit)
-    if why then
-      for _, l in ipairs(s.tool and ns.Lines() or {}) do -- no craft without its tool
-        for _, t in ipairs(l.recipe and ns.Sources.MissingTools(l.recipe) or {}) do if t.id == s.id then ns.Planner.Cut(l, 0) end end
-      end
-      ns.Planner.Shrink(ns.Lines(), s.id, ns.Incoming(s.id), ns.Incoming)
-      ns.Changed(s.id, why)
-    end
+    if why then ns.Without(s.id, why) end
   end
 end
 
@@ -165,6 +159,10 @@ function M.Step(unasked)
     if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
     if not resale and not s then return end
+    if s and s.delivery then
+      if unasked then return end -- delivery spending is offered on the button
+      resale = nil
+    end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
     if room then
@@ -180,7 +178,7 @@ function M.Step(unasked)
         function()
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)
-        end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
+        end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil, { goods = id })
       best.buys = id
     end
   end)

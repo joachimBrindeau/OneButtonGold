@@ -2,11 +2,13 @@
 local _, ns = ...
 local P, C = ns.Planner, ns.Core
 
-local function auction(phase, action) return C.Go(phase, "Go to the Auction House to " .. action, ns.Nearest("Auctioneer")) end
+local function auction(phase, action, skip) return C.Go(phase, "Go to the Auction House to " .. action, ns.Nearest("Auctioneer"), nil, skip) end
+-- For work of the plan. Nil when the player passed over that trip.
+local function auctionTrip(phase, action) return not C.Passed("ah") and auction(phase, action, { pass = "ah" }) or nil end
 
 -- The window lets the player cast the spell: addon code may not open a profession.
-local function openProfession(prof, text, about, near)
-  local step = C.Go("craft", text or "Open " .. prof, near, about)
+local function openProfession(prof, text, about, near, skip)
+  local step = C.Go("craft", text or "Open " .. prof, near, about, skip)
   step.spell = ns.Sources.OpeningSpell(prof)
   return step
 end
@@ -17,8 +19,10 @@ end
 local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
-      local here = ns.Postable(line.output) > 0
-      if here and not ns.at.ah or not here and not inBags and ns.Bank(line.output) == 0 then return auction("post", "post") end
+      local here = ns.PostingStock(line.output) > 0
+      if here and not ns.at.ah or not here and not inBags and ns.KeptAside(line.output) == 0 and ns.Bank(line.output) == 0 then
+        return auctionTrip("post", "post")
+      end
     end
   end
 end
@@ -27,14 +31,15 @@ local function buy(id, qty)
   local seen = ns.db.vendor[id]
   local near = ns.NearestVendor(id)
   return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
-    seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil)
+    seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
 end
 
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
 -- posting make room. So goods to post go before fetching what fits only in part. Only when nothing else is left, the
 -- player must make room.
 local function directions(auctionCapped)
-  local tight, count = ns.Mail.TooBig() -- the first item that does not fit, and how many of it
+  local tight, count -- the first item that does not fit, and how many of it
+  if not C.Passed("mail") then tight, count = ns.Mail.TooBig() end
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
   local function fits(id, qty, least) -- how many of them, or nil. least: fewer cannot be taken
@@ -51,9 +56,9 @@ local function directions(auctionCapped)
     end
   end
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
-    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"))
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"), nil, { pass = "mail" })
   end) or fetch(ns.ToWithdraw(), function(g, n)
-    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"))
+    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"), nil, { pass = "bank" })
   end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Lines()) do
@@ -62,7 +67,7 @@ local function directions(auctionCapped)
       if n > 0 then -- the same click starts the craft
         local places = (ns.char.recipes[line.recipe] or {}).places
         return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
-          "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]))
+          "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]), { line = line })
       end
       if cramped then noRoom(line.output, line.yield) end
     end
@@ -75,7 +80,7 @@ local function directions(auctionCapped)
     end
     return out
   end
-  local shops, ah, poor, capped = ns.ToBuy()
+  local shops, ah, poor, capped, unpriced = ns.ToBuy()
   shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
@@ -85,20 +90,27 @@ local function directions(auctionCapped)
     if not makeRoom or full and not ns.Overseas(shop.id) then return buy(shop.id, shop.fit) end -- post before a long journey
   end
   if makeRoom then return makeRoom end
-  if ah[1] then return ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auction("ah", "buy") end
-  local posting = post()
-  if posting then return posting end
-  if not ns.at.ah and ns.ToCancel()[1] then return auction("cancel", "cancel") end
+  local buying = ah[1] and (ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auctionTrip("ah", "buy"))
+  local trip = buying or post() or not ns.at.ah and ns.ToCancel()[1] and auctionTrip("cancel", "cancel")
+  if trip then return trip end
   if not tight then
-    if capped then return C.CapStep("plan") end
-    if auctionCapped or not poor then return end
-    local step = ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil, "The plan continues when you have enough gold to buy one.")
-    step.poor = true
-    return step
+    if capped then return C.CapStep("plan", poor) end
+    if auctionCapped then return end
+    if poor then
+      local step = ns.Step("vendor", "Not enough gold for " .. ns.Goods(1, poor), nil, "The plan continues when you have enough gold to buy one.", { goods = poor })
+      step.poor = true
+      return step
+    end
+    if unpriced then
+      local step = ns.Step("vendor", "No current vendor price for " .. ns.Name(unpriced), nil, "The plan cannot buy it without a current price.", { goods = unpriced })
+      step.unpriced = true
+      return step
+    end
+    return
   end
   local slots = ns.SlotsShort(tight, count)
   return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
-    "No room for " .. ns.Goods(count, tight))
+    "No room for " .. ns.Goods(count, tight), atMailbox and { pass = "mail" } or nil)
 end
 
 function C.NextStep()
@@ -119,6 +131,7 @@ function C.NextStep()
   local here = (not auctionCapped and atAuction)
     or (at.mail and ns.Mail.Step())
     or (at.bank and ns.Banker.Step())
+    or ns.Delivery.Step()
     or (C.Unbegun() and ns.Lesson.Here()) -- a recipe comes before the materials of a plan that it will change
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()
@@ -128,18 +141,21 @@ function C.NextStep()
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
-  local blocked = away and (away.capped or away.poor) and away -- said only when there is nothing else to do
+  local blocked = away and (away.capped or away.poor or away.unpriced) and away -- said only when there is nothing else to do
   if blocked then away = nil end
+  away = away or ns.Delivery.Away()
   if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end
   if away then return away end
-  if ns.Mail.News() then
-    return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired")
+  if ns.Mail.News() and not C.Passed("mail") then
+    return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired", { pass = "mail" })
   end
   if collecting then return blocked or ns.Lesson.Away() or ns.Collector.Rest() end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
+  local refused = ns.Delivery.Refused()
+  if refused then return refused end
   if ns.char.plan and ns.char.plan.rest then
     return ns.Step("plan", "Nothing worth doing now. Click to do it anyway", C.Anyway, "Earns less than half of your usual gold per hour. Better come back later")
   end
@@ -160,6 +176,13 @@ function C.Run(shown)
   local step = C.NextStep()
   if step.phase == "craft" and ns.Settling() then return end
   if step.run and (not shown or shown.run and matches(step, shown)) then step.run() end
+  ns.Refresh()
+end
+
+-- Leaves out what the button shows, as long as that is still the next step.
+function C.SkipStep(shown)
+  local step = C.NextStep()
+  if step.skip and shown and shown.skip and matches(step, shown) then return C.SkipItem(step.skip) end
   ns.Refresh()
 end
 

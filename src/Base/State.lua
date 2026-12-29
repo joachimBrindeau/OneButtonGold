@@ -43,11 +43,13 @@ ns.On("PLAYER_LOGIN", function()
   -- char.sold: sales counted before their mail came, see Stops/Ledger.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
   -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends, sent }.
+  -- char.passed: what the player passed over until the next plan, see Core.Pass.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
+  -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut" }) do char[k] = char[k] or {} end
+    "returning", "expired", "undercut", "deliveries" }) do char[k] = char[k] or {} end
 end)

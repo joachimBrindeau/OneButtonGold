@@ -24,10 +24,30 @@ function ns.UI.RunStep()
   if shown then ns.Core.Run(shown) else ns.UI.ShowStep() end
 end
 
+-- For the tooltip of the skip button: what a click leaves out.
+local function skipped()
+  local skip = shown and shown.skip
+  if not skip then return "Nothing to skip now" end
+  if skip.goods then return "Goes on without getting more " .. ns.Name(skip.goods) end
+  if skip.line then return "Leaves " .. ns.Name(skip.line.output) .. " out of this plan" end
+  return skip.learn and "Leaves this one for later" or "Goes on with the rest first"
+end
+
+local SKIP_SIZE = 32 -- as high as the main button
+local function createSkipButton(frame)
+  frame.skip = CreateFrame("Button", nil, frame, "UIPanelSquareButton")
+  frame.skip:SetSize(SKIP_SIZE, SKIP_SIZE)
+  frame.skip:SetPoint("BOTTOMRIGHT", -20, 30)
+  SquareButton_SetIcon(frame.skip, "RIGHT")
+  frame.skip:SetScript("OnClick", function() ns.Core.SkipStep(shown) end)
+  ns.UI.Explain(frame.skip, ns.UI.SKIP, function() return shown and shown.skip and "Click to see the next step" or nil end, skipped)
+end
+
 function ns.UI.CreateStepButton(frame)
+  createSkipButton(frame)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
-  frame.go:SetPoint("BOTTOMRIGHT", -20, 30) -- above the gold bar
+  frame.go:SetPoint("BOTTOMRIGHT", -24 - SKIP_SIZE, 30) -- above the gold bar, beside the skip button
   frame.go:SetScript("OnClick", ns.UI.RunStep)
   cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   for _, button in ipairs({ frame.go, cast }) do
@@ -37,12 +57,19 @@ function ns.UI.CreateStepButton(frame)
     label:SetPoint("RIGHT", -12, 0)
     ns.UI.Explain(button, function() return frame.go:GetText() end, keyHint, details)
   end
-  -- Talking to someone, such as a barkeep, seems to make the game drop the craft: say goodbye first. Not at the Auction House, where we post next.
-  cast:SetScript("PreClick", function(_, _, down) if not (down or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end end)
+  -- Say goodbye before crafting, but not at the Auction House or when an item may open a quest window.
+  local used
+  cast:SetScript("PreClick", function(_, _, down)
+    if down then return end
+    used = shown and shown.used
+    if not (used or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end
+  end)
   -- The profession is open as soon as the spell is cast, so the same click can start the craft. The game refuses it later.
   -- Craft first to clear the offer before announcing that Blizzard's profession window is open.
   cast:SetScript("PostClick", function(_, _, down)
-    if down or not ns.Sources.OpenProfession() then return end
+    if down then return end
+    if used then local after = used used = nil return after() end
+    if not ns.Sources.OpenProfession() then return end
     if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
     ns.Opened("craft", ProfessionsFrame)
   end)
@@ -80,9 +107,11 @@ local function show(step, waiting)
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
+  ns.UI.frame.skip:SetEnabled(step.skip ~= nil)
   -- The mouse stays there from step to step, including over the secure overlay.
-  local go = ns.UI.frame.go
+  local go, skip = ns.UI.frame.go, ns.UI.frame.skip
   if GameTooltip:IsOwned(go) then go:GetScript("OnEnter")()
+  elseif GameTooltip:IsOwned(skip) then skip:GetScript("OnEnter")()
   elseif not InCombatLockdown() and cast:IsShown() and GameTooltip:IsOwned(cast) then cast:GetScript("OnEnter")() end
   return step
 end

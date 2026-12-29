@@ -48,7 +48,7 @@ function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
 -- Nothing was bought or made for this plan yet, so a new one may replace it.
-function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse()) or false end
+function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse() or ns.Deliveries.Active()) or false end
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do
@@ -91,9 +91,12 @@ local function cached(read)
   end, known
 end
 
-local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Returning(id) end
+local function onSale(id) return (ns.char.listed[id] or 0) + ns.Returning(id) end
+local function owned(id) return ns.Owned(id) + onSale(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
-local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
+local function stock(id)
+  return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + onSale(id)
+end
 
 -- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
 local function least(id)
@@ -103,7 +106,7 @@ local function least(id)
 end
 
 -- What a new plan may use as materials.
-local function material(id) return ns.Incoming(id) + ns.Spare(id) end
+local function material(id) return ns.Incoming(id, ns.Spare(id)) end
 
 local function moved(known, read)
   for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
@@ -126,7 +129,7 @@ end
 local function adopt(plan)
   local paid, kept = begun(), unposted()
   if #plan.lines > 0 then ns.Log("planned", { copper = -plan.spend, gain = plan.profit }) end
-  ns.char.plan = plan
+  ns.char.plan, ns.char.passed = plan, nil
   for _, old in ipairs(kept) do
     local new = ns.Line(old.output)
     if new then P.Inherit(new, old) else table.insert(plan.lines, old) end
@@ -134,7 +137,7 @@ local function adopt(plan)
   -- What it leaves over and sells for more than it cost is posted too.
   for _, i in ipairs(ns.LeftOver()) do
     if i.act == "post" and not ns.Line(i.id) then
-      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.AtHand(i.id)), ns.char.paid[i.id])
+      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.Loose(i.id)), ns.char.paid[i.id])
       P.Spare(l)
       table.insert(plan.lines, l)
     end
@@ -279,16 +282,46 @@ function C.MakePlan(anyway)
   ns.Refresh()
 end
 
+local function keepSkipped() -- also without goods: a plan with nothing else must not offer it again at once
+  local plan = ns.char.plan
+  if plan then plan.skipped = plan.skipped or {} end
+end
+
+-- What the player passed over: a trip to "mail", "bank" or "ah" until he is there anyway, and all of it until the next plan.
+function C.Passed(key) return ns.char.passed and ns.char.passed[key] end
+function C.Pass(key, value)
+  ns.char.passed = ns.char.passed or {}
+  ns.char.passed[key] = value or true
+  keepSkipped()
+end
+function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
+
 function C.Skip(line, forever)
   local plan = ns.char.plan
   if forever then ns.db.never[line.key] = true
   else
-    plan.skipped = plan.skipped or {} -- also without goods: a plan with nothing else must not offer it again at once
+    keepSkipped()
     if line.toPost > 0 then table.insert(plan.skipped, line) end
   end
   for i, l in ipairs(ns.Lines()) do if l == line then table.remove(plan.lines, i) break end end
   ns.Auction.Reset()
   C.Fresh()
+end
+
+-- The one way to skip something this time, for the button and the list. item has one of these:
+-- line: a product, or a part with all that needs it. goods: an item we should not get more of. learn: a recipe, rank or bag.
+-- pass: a key for C.Pass.
+function C.SkipItem(item)
+  if item.line and not item.line.part then return C.Skip(item.line) end
+  if item.learn then ns.Worthwhile.Skip(item.learn)
+  elseif item.pass then C.Pass(item.pass)
+  else
+    keepSkipped()
+    if item.line then ns.CutCraft(item.line) else ns.Without(item.goods, "Skipped") end
+    ns.Auction.Reset()
+    return C.Fresh()
+  end
+  ns.Refresh()
 end
 
 -- never: true to leave this out of all plans, nil to allow it again.

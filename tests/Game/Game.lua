@@ -29,15 +29,16 @@ local bags = model("Bags", none)
 local world = model("World", map, clock, bags)
 
 -- Without the window, unless asked: a refresh would then ask for the next step by itself.
-function G.start(window) G.new() return G.login(window) end
+function G.start(window, setup) G.new() return G.login(window, setup) end
 
 -- A /reload replaces the addon's runtime, not the simulated game world or saved variables.
-function G.login(window)
+function G.login(window, setup)
   frames() auctionHouse() G.tickers = {}
   local ns = G.load({}, function(f) return window or not G.window(f) end)
   G.ns = ns
   G.knownPrices(ns.Sources)
   G.quietVisits(ns)
+  if setup then setup(ns) end
   G.fire("MERCHANT_SHOW") -- must be harmless before login
   G.fire("PLAYER_LOGIN")
   ns.Core.Lines = ns.Lines -- for the tests

@@ -33,9 +33,12 @@ read_globals = {
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "MoneyInputFrame_SetNextFocus", "MoneyInputFrame_SetPreviousFocus", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "SetTrainerServiceTypeFilter",
-  "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
+  "ShortestPathForever", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
   "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
+  "GetNumQuestChoices", "GetQuestID", "GetQuestMoneyToGet", "GetTitleText", "IsQuestCompletable", "QuestFrameDetailPanel",
+  "QuestFrameProgressPanel", "QuestFrameRewardPanel", "QuestProgressCompleteButton_OnClick", "QuestRewardCompleteButton_OnClick",
+  "QuestDetailAcceptButton_OnClick",
 }
 
 -- The tests replace the game's globals and reuse short names.
