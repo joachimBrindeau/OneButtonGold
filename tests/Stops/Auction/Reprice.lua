@@ -201,6 +201,23 @@ do -- unnamed success and refusal cannot race each other through our button
     eq(db.listed[5], firstSucceeds and 60 or 40, "only the refused auction is still listed")
   end
 end
+do -- the window lists them in a section of their own, which the button opens
+  local function listed()
+    local out = {}
+    for i, item in ipairs(S.phase("cancel") or {}) do out[i] = item.qty .. " " .. item.why end
+    return table.concat(out, ", ")
+  end
+  undercut({ { 800, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, { 3, 1, total = 100, auction = 71 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  eq(C.NextStep().phase, "cancel", "the section of the button") eq(listed(), "40 Repost at 800c, 60 Repost at 800c", "each auction, not the player's own goods")
+  C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling..., 60 Repost at 800c", "the first is on its way")
+  G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
+  G.clock = G.clock + 31 eq(listed(), "60 Price to check", "that price is too old")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(S.phase("cancel"), nil, "only where it can be done")
+  undercut({ { 40, 50 } }) eq(S.phase("cancel"), nil, "not below our cost")
+end
 do -- the second of two quick cancels is refused, as it sold meanwhile
   undercut({ { 800, 50 } }, function()
     G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }

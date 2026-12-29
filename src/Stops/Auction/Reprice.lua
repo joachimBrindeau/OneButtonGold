@@ -88,9 +88,10 @@ local function costOf(id)
   return unit and deposit and unit + deposit
 end
 
--- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay.
+-- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay, or not be free to cancel.
 -- The game gives the price of a running auction for one, that of a sold one for all.
 local function betterPrice(auction, cost, tiers)
+  if not C_AuctionHouse.CanCancelAuction(auction.auctionID) or C_AuctionHouse.GetCancelCost(auction.auctionID) ~= 0 then return end
   local ahead, listed = 0, auction.quantity
   for _, t in ipairs(tiers) do
     listed = listed + t.qty
@@ -103,7 +104,7 @@ end
 
 function A.CancelStep()
   local c = A.Cancelling()
-  return c and ns.Step("post", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
+  return c and ns.Step("cancel", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
 end
 
 -- What an auction must bring back when it is worth a lookup: the last scan saw a lower price, and we did not look since.
@@ -122,16 +123,29 @@ function A.RepricesSoon()
   return ids
 end
 
+-- The auctions to take back, for the window: those being cancelled, and those undercut unless the price of now says otherwise.
+function A.ToCancel()
+  local out = {}
+  for _, a in ipairs(A.OwnedAuctions()) do
+    local id, c, cost = a.itemKey.itemID, cancelling[a.auctionID], suspect(a)
+    local tiers = cost and A.Known("post", id)
+    local unit = tiers and betterPrice(a, cost, tiers)
+    local why = c and waiting(c) and "Cancelling..." or unit and "Repost at " .. ns.Money(unit) or cost and not tiers and "Price to check"
+    if why then out[#out + 1] = { id = id, qty = a.quantity, why = why, asked = a.buyoutAmount } end
+  end
+  return out
+end
+
 -- known: only with the prices that are there already.
 local function reprice(known)
   for _, a in ipairs(A.OwnedAuctions()) do
     local id, cost = a.itemKey.itemID, suspect(a)
     if cost and (not known or A.Known("post", id)) then
       local tiers = A.Lookup("post", id)
-      if not A.Settled(tiers) then return A.CheckingStep("post", id, "Did someone undercut your auction?") end
+      if not A.Settled(tiers) then return A.CheckingStep("cancel", id, "Did someone undercut your auction?") end
       local unit = tiers and betterPrice(a, cost, tiers)
-      if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) and C_AuctionHouse.GetCancelCost(a.auctionID) == 0 then
-        return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
+      if unit then
+        return ns.Step("cancel", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
           C_AuctionHouse.CancelAuction(a.auctionID)
         end, ("Undercut: you ask %s. Still earns %s each after the lost deposit"):format(
           ns.Money(a.buyoutAmount), ns.Money(ns.Planner.Net(unit) - cost)))

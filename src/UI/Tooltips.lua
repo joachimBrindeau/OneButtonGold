@@ -46,6 +46,7 @@ function ns.UI.RowTooltip(row)
     addValue("To buy", item.qty)
     if item.limit then addValue("Pay at most", ns.Money(item.limit)) end
   end
+  if item.asked then addValue("You ask", ns.Money(item.asked)) end
   if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
   local l = item.line
   if l then
