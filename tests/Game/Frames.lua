@@ -4,7 +4,7 @@ local G, none = ...
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
-  "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture",
+  "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
@@ -55,7 +55,7 @@ function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetAlpha(a) self.alpha = a end
 function M:CreateFontString() return G.frame() end
-M.CreateTexture = M.CreateFontString
+M.CreateTexture, M.CreateMaskTexture, M.GetNormalTexture = M.CreateFontString, M.CreateFontString, M.CreateFontString
 function M:SetAtlas(name) self.atlas = name end
 function M:GetFontString() -- a button has no label before its first text. The game centers it
   if self.text and not self.label then self.label = G.frame() self.label:SetText(self.text) self.label:SetPoint("CENTER") end
@@ -107,7 +107,7 @@ return function()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     G.made[#G.made + 1] = f
     if name then _G[name], named[name] = f, true end
-    f.restored = name == "OneButtonGoldFrame" and G.restored -- put back by the game after a /reload
+    f.restored = (name == "OneButtonGoldFrame" or name == "OneButtonGoldMinimapButton") and G.restored -- put back by the game after a /reload
     return f
   end
   HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
@@ -129,7 +129,7 @@ return function()
   issecretvalue = function(v) return v == "secret" end
   strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
-  UIParent, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame()
+  UIParent, Minimap, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame(), G.frame()
   UIParent.right = 2000
   G.search, G.list, G.held, G.charges = nil, nil, nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end, GetText = function() return G.search end } } }

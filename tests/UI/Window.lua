@@ -37,6 +37,13 @@ OneButtonGoldFrame:SetSize(350, 600) OneButtonGoldFrame.grip.resized(OneButtonGo
 
 ns.UI.Dock(G.frame()) eq(#G.rows, 0, "stays closed without a plan")
 SlashCmdList.ONEBUTTONGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no plan")
+do -- the minimap button
+  local button = OneButtonGoldMinimapButton
+  eq(button.point, "CENTER", "has a first place")
+  button.scripts.OnClick(button, "LeftButton") eq(OneButtonGoldFrame.shown, false, "the minimap button closes the window")
+  button.scripts.OnClick(button, "LeftButton") eq(OneButtonGoldFrame.shown, true, "and opens it")
+  GameTooltip.lines = {} button.scripts.OnEnter(button) G.has(table.concat(GameTooltip.lines, "\n"), "Drag to move") GameTooltip.lines = {}
+end
 do -- the gold bar
   local bar = OneButtonGoldFrame.gold
   local function tip() GameTooltip.lines = {} bar.scripts.OnEnter(bar) return table.concat(GameTooltip.lines, "\n") end

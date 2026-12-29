@@ -1,7 +1,7 @@
 -- Manages the main window.
 local _, ns = ...
 
-local NAME = "One Button Gold"
+local NAME, ICON = "One Button Gold", "Interface\\AddOns\\OneButtonGold\\Icon"
 
 -- The profile, at the top left. Each one tells what it does in its tooltip, and the closed menu tells it of the current one.
 local function createProfiles(frame)
@@ -69,6 +69,24 @@ local function tellAddons()
   if #missing > 0 then ns.Say("Optional addons do more here. " .. table.concat(missing, ". ") .. ".") end
 end
 
+-- The addon's coin on the edge of the minimap. The game moves it and remembers where, as it does for the window.
+local function createMinimapButton()
+  local button = CreateFrame("Button", "OneButtonGoldMinimapButton", Minimap, "ClickToDragTemplate")
+  button:SetSize(24, 24)
+  button:SetFrameStrata("MEDIUM") -- above the frame of the minimap
+  button:SetClampedToScreen(true)
+  button:SetNormalTexture(ICON)
+  button:SetHighlightTexture(ICON, "ADD")
+  local round = button:CreateMaskTexture() -- as Blizzard's own round buttons
+  round:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  round:SetAllPoints(button)
+  button:GetNormalTexture():AddMaskTexture(round)
+  button:GetHighlightTexture():AddMaskTexture(round)
+  ns.UI.Explain(button, NAME, "Click to open or close\nDrag to move this button")
+  button:SetScript("OnClick", OneButtonGold_Toggle)
+  if button:GetNumPoints() == 0 then button:SetPoint("CENTER", -99, 36) end -- at the left, clear of Blizzard's own buttons
+end
+
 function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
   ns.UI.frame:SetFrameStrata("HIGH")
@@ -99,6 +117,7 @@ function ns.UI.Create()
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if ns.UI.frame:GetNumPoints() == 0 then ns.UI.frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
+  createMinimapButton()
 end
 
 ns.On("PLAYER_LOGIN", ns.UI.Create)

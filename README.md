@@ -35,7 +35,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 ## Your first plan
 
-1. Type `/gold` to open the window.
+1. Click the coin at the minimap, or type `/gold`, to open the window. Drag the coin to move it.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
 3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
 4. Choose a profile at the top left of the window. A new plan follows, unless you are still busy with the current one:
