@@ -11,7 +11,7 @@ globals = {
 
 -- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
 read_globals = {
-  "PutItemInBag", "ADDONS", "ATTC", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
+  "PutItemInBag", "ATTC", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
   "AuctionHouseFrame", "AuctionHouseFrameDisplayMode", "AuctionHouseUtil", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
   "BuyMerchantItem", "BuyTrainerService", "C_AddOns", "C_AuctionHouse", "C_Bank", "C_Container", "C_CurrencyInfo", "C_GameRules", "C_GossipInfo", "C_Item", "C_Mail",
   "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_QuestLog", "C_Reputation", "C_Spell",
@@ -21,7 +21,8 @@ read_globals = {
   "FlashClientIcon", "FormatShortDate", "GameFontDisable", "GameFontHighlight",
   "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
-  "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingKey", "GetBindingText",
+  "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingAction", "GetBindingKey", "GetBindingName", "GetBindingText",
+  "CreateKeyChordStringUsingMetaKeyState", "GetConvertedKeyOrButton", "GetCurrentBindingSet", "GetCurrentKeyBoardFocus", "IsKeyPressIgnoredForBinding", "NOT_BOUND", "SaveBindings", "SetBinding",
   "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetLibQuestieDB", "GetLocale",
   "ForeverDBAPI", "GetMerchantFilter", "GetMerchantItemCostItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "MAX_ITEM_COST",
   "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
@@ -30,8 +31,8 @@ read_globals = {
   "issecretvalue", "ItemLocation", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "Minimap", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "MoneyInputFrame_SetNextFocus", "MoneyInputFrame_SetPreviousFocus", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
-  "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "Settings", "SetTrainerServiceTypeFilter",
-  "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Show", "strsplit", "time",
+  "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "SetTrainerServiceTypeFilter",
+  "ShortestPathForever", "SOUNDKIT", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
   "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
 }

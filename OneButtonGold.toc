@@ -83,6 +83,7 @@ src/UI/GoldBar.lua
 src/UI/Shared/Rows.lua
 src/UI/Plan/PlanRows.lua
 src/UI/Plan/SetupRows.lua
+src/UI/Settings.lua
 src/UI/Window.lua
 src/UI/StepButton.lua
 src/UI/Log/LogRows.lua

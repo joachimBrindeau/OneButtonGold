@@ -17,7 +17,7 @@ local function actionOf(item)
   elseif l then
     if l.place or not l.stop and (l.from == "vendor" or l.from == "trainer") then return ns.Core.PinLesson, l end
   elseif item.never then return ns.Core.Never, item.never
-  elseif item.setKey then return ns.UI.SetKey end
+  elseif item.setKey then return ns.UI.AskSettings end
 end
 
 -- Whether the row has a gear and right-click menu, and which menu is offered.

@@ -9,7 +9,7 @@ local shown -- the step on the button
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
   if not shown or not (shown.run or not InCombatLockdown() and (shown.spell or shown.item or key and offered == INTERACT)) then return end
-  return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "right-click the gear above" or "see the list")
+  return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "click the gear above" or "see the list")
 end
 
 -- For the tooltip: what happens and why, how far to go, and what waits for the end of a fight.
@@ -22,11 +22,6 @@ end
 
 function ns.UI.RunStep()
   if shown then ns.Core.Run(shown) else ns.UI.ShowStep() end
-end
-
--- The game's own page for it.
-function ns.UI.SetKey()
-  if not InCombatLockdown() then Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID, ADDONS) end
 end
 
 function ns.UI.CreateStepButton(frame)

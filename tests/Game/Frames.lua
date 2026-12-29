@@ -5,7 +5,7 @@ local G, none = ...
 local M = {}
 for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
   "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
-  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled" }) do M[m] = none end
+  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
 GameFontNormal, GameFontHighlight, GameFontDisable = "normal", "highlight", "disable"
@@ -86,11 +86,19 @@ end
 -- loss: the same for what a skill point may lose.
 function G.invest(copper, enter, loss)
   local d = assert(G.popup, "no popup")
-  if copper then MoneyInputFrame_SetCopper(d.MoneyInputFrame, copper) end
+  if copper then MoneyInputFrame_SetCopper(OneButtonGoldLimit, copper) end
   if loss then MoneyInputFrame_SetCopper(OneButtonGoldLoss, loss) end
   if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
-  if enter then d.info.EditBoxOnEnterPressed({ GetParent = function() return { GetParent = function() return d end } end })
+  if enter then OneButtonGoldLimit.gold.scripts.OnEnterPressed()
   elseif not d.info.OnAccept(d) then d:Hide() end
+end
+-- Opens the settings, also in a game without the window.
+function G.askSettings()
+  local ns = G.ns
+  if not ns.UI then
+    ns = G.load(setmetatable({}, { __index = G.ns }), function(f) return f:find("^src/UI/Shared/[FB]") or f == "src/UI/Settings.lua" end)
+  end
+  ns.UI.AskSettings()
 end
 function G.refreshPlan() local d = assert(G.popup, "no popup") d.info.OnAlt(d) d:Hide() end -- the third button of the popup
 
@@ -136,8 +144,21 @@ return function()
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
   GetBindingKey = function() return G.key, G.secondKey end
-  ADDONS, G.options = "AddOns", nil
-  Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id, part) G.options = { id, part } end }
+  NOT_BOUND, G.chord, G.taken, G.badKey, G.savedKeys = "Not bound", "", {}, nil, 0 -- chord: like "SHIFT-". taken: actions of other keys
+  GetConvertedKeyOrButton = function(k) return k == "MiddleButton" and "BUTTON3" or k end
+  IsKeyPressIgnoredForBinding = function(k) return k == "LSHIFT" end
+  CreateKeyChordStringUsingMetaKeyState = function(k) return G.chord .. k end
+  GetCurrentKeyBoardFocus = function() return G.focus end
+  GetBindingAction, GetBindingName = function(k) return G.taken[k] or "" end, function(action) return action end
+  GetCurrentBindingSet, SaveBindings = function() return 2 end, function(set) assert(set == 2) G.savedKeys = G.savedKeys + 1 end
+  SetBinding = function(k, action)
+    assert(not G.combat, "protected in combat")
+    if k == G.badKey then return false end
+    if k == G.key then G.key, G.secondKey = G.secondKey, nil elseif k == G.secondKey then G.secondKey = nil end
+    if action then if G.key then G.secondKey = k else G.key = k end end
+    G.fire("UPDATE_BINDINGS")
+    return true
+  end
   GetBindingText = function(k) return "<" .. k .. ">" end
   G.key, G.secondKey, G.sounds, G.flashes, SOUNDKIT = "F", nil, 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
   PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
@@ -184,10 +205,11 @@ return function()
   MoneyInputFrame_SetPreviousFocus = function(f, target) f.previousFocus = target end
   MoneyInputFrame_SetNextFocus = function(f, target) f.nextFocus = target end
   StaticPopup_Show = function(which, text, _, _, inserted)
-    local info, d = StaticPopupDialogs[which], { MoneyInputFrame = moneyFrame({}), text = text, insertedFrame = inserted }
-    function d:Hide() info.OnHide(d) G.popup = nil end
-    d.info, G.popup = info, d
-    info.OnShow(d)
+    local d = { info = StaticPopupDialogs[which], text = text, insertedFrame = inserted }
+    function d:Hide() inserted:Hide() G.popup = nil end
+    G.popup = d
+    inserted:Show()
   end
+  StaticPopup_Hide = function() G.popup:Hide() end
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end

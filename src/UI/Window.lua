@@ -98,12 +98,9 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function(_, button)
-    if button == "RightButton" then ns.UI.SetKey() else ns.Core.AskSettings() end
-  end, "Settings", function()
-    return (ns.Core.PaysForSkill() and "Click to limit the gold at work, and what a skill point may cost" or "Click to limit the gold at work")
-      .. ", to refresh the plan, or to show or hide the minimap button"
-      .. "\nRight-click to set a key for the next step"
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings", function()
+    return "Click to limit the gold at work" .. (ns.Core.PaysForSkill() and " and what a skill point may cost" or "")
+      .. ", to set a key for the next step, to show or hide the minimap button, or to refresh the plan"
   end, function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."

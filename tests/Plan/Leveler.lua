@@ -55,12 +55,12 @@ do
   local function lossy(loss)
     G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.scan["3"], G.market[3] = 250, { { 250, 5000 } }
     G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.mode = "leveler"
-    local core = G.ns.Core core.AskSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 0, "nothing until the player sets it") G.invest(nil, nil, loss)
+    local core = G.ns.Core G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 0, "nothing until the player sets it") G.invest(nil, nil, loss)
     return core, core.Lines()[1]
   end
   local _, l = lossy(0) eq(l, nil, "nothing at a loss") eq(OneButtonGoldCharDB.loss, 0, "none is an answer too")
   local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
-  core.AskSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 100, "shown again") G.popup:Hide()
+  G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 100, "shown again") G.popup:Hide()
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
   local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
   eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")

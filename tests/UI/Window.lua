@@ -11,7 +11,7 @@ local stale, allowed = false, nil
 local guided, fresh = {}, 0
 local asked = 0
 local setup
-local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, Continue = function() end, AskSettings = function() asked = asked + 1 end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
+local C = { Setup = function() return setup end, Progress = function() return 0, 0 end, Planning = function() return false end, Continue = function() end, Guide = function(s) guided = { s } end, Fresh = function() fresh = fresh + 1 G.ns.UI.Refresh() end, Stale = function() return stale end, Never = function(key, never) allowed = { key, never } end, Scanning = function() return scanningNow end, NextStep = function() return step end,
   Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line } } }, { key = "post", label = "Post", items = { { id = 2, qty = 1 } } } } end,
   Budget = function() return budget end,
   SetLimit = function(c) budget = c end, MakePlan = function() planned = planned + 1 end,
@@ -86,6 +86,7 @@ for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows
 end
 
 -- The gear beside the other icons makes another plan.
+ns.UI.AskSettings = function() asked = asked + 1 end
 local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
@@ -338,15 +339,30 @@ do
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
   gear.scripts.OnClick(gear, "LeftButton") local check = G.popup.insertedFrame.minimap eq(check.checked, true, "the minimap button is on")
-  local limit, loss = G.popup.MoneyInputFrame, G.popup.insertedFrame.loss
-  loss.copper.scripts.OnTabPressed(loss.copper) eq(G.focus, limit.gold, "Tab from the skill loss reaches the gold limit")
-  G.shift = true limit.gold.scripts.OnTabPressed() G.shift = nil
-  eq(G.focus, loss.copper, "Shift-Tab goes back to the skill loss")
+  local limit, loss = OneButtonGoldLimit, G.popup.insertedFrame.loss
+  limit.copper.scripts.OnTabPressed(limit.copper) eq(G.focus, loss.gold, "Tab from the gold limit reaches the skill loss")
+  G.shift = true loss.gold.scripts.OnTabPressed() G.shift = nil
+  eq(G.focus, limit.copper, "Shift-Tab goes back to the gold limit")
   check.checked = false G.invest() eq(OneButtonGoldMinimapButton.shown, false, "off") eq(OneButtonGoldDB.hideMinimap, true, "and kept")
-  eq(limit.previousFocus, nil, "the shared popup releases the link when it closes")
   gear.scripts.OnClick(gear, "LeftButton") eq(G.popup.insertedFrame.minimap.checked, false, "says so") G.popup.insertedFrame.minimap.checked = true
   G.invest() eq(OneButtonGoldMinimapButton.shown, true, "on again")
-  gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")
+  -- The key for the next step, on a button like those of the game's own options.
+  local key
+  local function open() gear.scripts.OnClick(gear, "LeftButton") key = G.popup.insertedFrame.key end
+  local function click(button) key.scripts.OnClick(key, button or "LeftButton") end
+  local function press(k) key.scripts.OnKeyDown(key, k) end
+  open() eq(key.text, "<F>", "the key of now") limit.gold:SetFocus() click() eq(key.text, "Press a key", "waits") eq(G.focus, nil, "no amount gets the key")
+  press("LSHIFT") eq(key.text, "Press a key", "Shift alone is no key") G.chord = "SHIFT-" press("G") G.chord = ""
+  eq(key.text, "<SHIFT-G>", "shown") eq(key.scripts.OnKeyDown, nil, "listens no longer") eq(G.key, "F", "not before it is saved")
+  G.popup:Hide() eq(G.key, "F", "cancel changes nothing") open() eq(key.text, "<F>", "nor is it remembered")
+  click() press("ESCAPE") eq(key.text, "<F>", "Escape keeps the key") click() click() eq(key.text, "<F>", "so does a second click")
+  G.invest() eq(G.savedKeys, 0, "nothing to save")
+  G.secondKey, G.taken = "H", { BUTTON3 = "JUMP" } open() click() click("MiddleButton") G.invest()
+  eq(G.key, "BUTTON3", "a mouse button too") eq(G.secondKey, "H", "the second key stays") eq(G.savedKeys, 1, "saved") G.has(G.said[#G.said], "JUMP")
+  open() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
+  open() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
+  open() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
+  open() click() G.popup:Hide() eq(key.scripts.OnKeyDown, nil, "a closed popup does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
   G.professions = { "Tailoring" }
   for _, choice in ipairs(all) do
     choice.pick()

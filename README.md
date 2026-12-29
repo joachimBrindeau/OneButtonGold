@@ -43,7 +43,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It loses no gold for a point until you allow it in the gear. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
    - Learner: leads to every recipe of one profession, which you choose beside the profile. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
-5. Keep clicking the button. You can also set a key for it: right-click the gear, or use the game's options, under Keybindings, AddOns.
+5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 

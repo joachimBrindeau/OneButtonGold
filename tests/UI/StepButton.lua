@@ -243,8 +243,7 @@ do
   local function row() return G.rows[4] end
   local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
   eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
-  G.combat = true click() eq(G.options, nil, "not in a fight") G.combat = false
-  click() eq(G.options[1], 7, "the game's own page") eq(G.options[2], "AddOns", "at our keys")
+  click() eq(G.popup.insertedFrame.key.text, "Not bound", "the settings have it") G.popup:Hide()
   G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3, "set: the row is gone") eq(G.keys.G, "OneButtonGoldCastButton", "and it works for the spell already offered")
 end
 
