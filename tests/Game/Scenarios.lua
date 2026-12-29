@@ -60,9 +60,7 @@ end
 -- A plan that needs Item1 from the Auction House. Item2 is already in the bags.
 function S.materials()
   G.start()
-  G.learn()
-  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
-  G.ns.Core.MakePlan()
+  S.planCraft()
   G.bag[2] = 100
   OneButtonGoldCharDB.plan.bought = true -- prices were checked, see the checks before the first purchase
   S.arrive(1)
@@ -91,8 +89,13 @@ function S.two(window)
   return G.ns.Core
 end
 
+-- Learn a recipe and its vendor material price before planning away from the vendor.
+function S.planCraft(prof)
+  G.learn(prof) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
+end
+
 function S.bench(yield)
-  G.start() G.yield = yield or 1 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
+  G.start() G.yield = yield or 1 S.planCraft()
   G.bag[1], G.bag[2] = 1000, 1000
   return G.ns.Core
 end

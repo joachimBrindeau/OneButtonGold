@@ -9,7 +9,7 @@ do
   C = G.start() eq(text(), "Nothing to do now", "no professions")
   G.professions = { "Herbalism", false, "Mining", "Tailoring", false, "Fishing" }
   local step = C.NextStep()
-  eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.run, nil, "the player casts it") eq(step.run, nil, "not us")
+  eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.run, nil, "the player casts it")
   G.learned = {} G.learn("Tailoring") step = C.NextStep()
   eq(step.text, "Open Mining", "nothing usable in Tailoring, not asked again") eq(step.spell, "Smelting", "Mining opens with Smelting")
   for _, view in ipairs({ "linked", "guild", "npc" }) do G.viewing = view G.learn("Mining") G.viewing = nil eq(text(), "Open Mining", view .. " window is not ours") end
@@ -17,19 +17,10 @@ do
   G.fire("PLAYER_LOGIN") eq(text(), "Nothing to do now", "nor asked again after the next login")
   G.start() G.professions = { false, "Mining", false } eq(text(), "Open Mining", "between empty slots")
 
-  C = G.start() G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  C = G.start() S.planCraft("Mining")
   G.bag = { [1] = 200, [2] = 100 } G.professions = { "Mining", "Tailoring" }
   eq(#phase("craft"), 1, "a craft is planned")
   eq(phase("craft")[1].spell, "Smelting", "its row opens the profession") G.profession = "Mining" eq(phase("craft")[1].spell, nil, "not when it is open") G.profession = nil
-  -- A click on a craft finds its recipe in Blizzard's list, now or when its profession opens.
-  local craft = phase("craft")[1].craft
-  local function opens(prof) G.profession = prof G.fire("TRADE_SKILL_LIST_UPDATE") G.second() end
-  local function closes() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
-  G.ns.Craft.Find(craft) eq(G.search, nil, "still closed") opens("Mining") eq(G.search, "Recipe" .. craft.recipe, "found once open")
-  G.search = nil opens("Mining") eq(G.search, nil, "only once: the player may search for something else")
-  G.ns.Craft.Find(craft) eq(G.search, "Recipe" .. craft.recipe, "at once when open") closes()
-  G.search = nil G.ns.Craft.Find(craft) opens("Tailoring") eq(G.search, nil, "not in another profession") closes()
-  G.clock = G.clock + 10 opens("Mining") eq(G.search, nil, "forgotten after ten seconds") closes()
   OneButtonGoldCharDB.read.Tailoring = nil -- unread again, for the checks below
   eq(text(), "Open Tailoring", "before the plan we have") OneButtonGoldCharDB.read.Tailoring = true
   step = C.NextStep() has(step.text, "Craft ") eq(step.about, "Opens Mining", "then the plan") eq(step.spell, "Smelting", "same spell for a craft") OneButtonGoldCharDB.read.Tailoring = nil

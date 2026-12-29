@@ -6,7 +6,7 @@ local C
 
 -- A batch of crafts: which one is being made, and a list that does not flicker between the events of one craft.
 for _, first in ipairs({ "cast", "bags" }) do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  C = G.start(true) S.planCraft()
   G.bag[1], G.bag[2] = 100, 50 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") OneButtonGoldFrame:Show()
   for _, r in ipairs(G.rows) do if r.phase == "ah" then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local function buy() for _, r in ipairs(G.rows) do if r.id == 1 then return r.note end end end

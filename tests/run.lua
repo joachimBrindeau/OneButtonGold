@@ -12,7 +12,7 @@ G.new()
 local P = G.planner()
 local most = P.BASE.maxListed
 local fixtures = suite("Planner/Fixtures", G, P)
-for _, name in ipairs({ "Lines", "Selection", "Profiles", "Shortages", "Chains", "Wage", "Skill", "Capacity", "Lessons", "Route", "Parts", "Supply", "Worlds" }) do
+for _, name in ipairs({ "Lines", "Selection", "Profiles", "Materials", "Chains", "Wage", "Skill", "Capacity", "Lessons", "Route", "Parts", "Supply", "Worlds" }) do
   suite("Planner/" .. name, G, P, fixtures)
 end
 P.BASE.maxListed = most
@@ -36,6 +36,7 @@ for _, name in ipairs({
   "Stops/Mail/Mail",
   "Stops/Ledger",
   "Stops/Craft/Craft",
+  "Stops/Craft/Search",
   "Stops/Craft/Chains",
   "Stops/Craft/Batch",
   "Stops/Craft/Requirements",

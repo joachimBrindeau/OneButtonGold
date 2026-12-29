@@ -146,7 +146,7 @@ do
   C.MakePlan() C.Skip(line(), true) eq(#C.Lines(), 0, "never") C.Never("r77") eq(#C.Lines(), 1, "allowed again: planned at once")
   OneButtonGoldCharDB.scanned = G.clock - 90000 plan = OneButtonGoldCharDB.plan line().left = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldCharDB.plan, plan, "never on old prices")
   -- A craft with paid materials that a new plan drops is told.
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  C = G.start() S.planCraft()
   OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10 eq(phase("left"), nil, "the plan uses them") G.scan["3"] = 1 C.MakePlan() -- its price fell
   eq(phase("changes")[1].id, 3, "a craft with paid materials is told") eq(phase("left")[1].id, 1, "and what is left of it")
   S.drop() G.scan["3"] = 1000 C.MakePlan() G.bag[2] = 5 G.scan["3"] = 1 C.MakePlan() eq(phase("changes")[1].why, "Waits for a better price", "with the reason")
@@ -197,16 +197,6 @@ do -- gold at work, before the game has loaded a name
   local name = C_Item.GetItemNameByID
   S.bought() OneButtonGoldCharDB.listed[5] = 10 C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
   eq(G.ns.AtWork(), 5500, "auctions count at what we paid while their name still loads") C_Item.GetItemNameByID = name
-end
-
-do -- a finished product says nothing about what its materials may cost for another
-  local function product(left, price)
-    return { kind = "craft", output = price, left = left, yield = 1, unitCost = 100, price = price, inputs = { { id = 1, qty = 1, unit = 100, source = "ah" } } }
-  end
-  local function limit(...) return G.ns.Planner.Shortages({ ... }, function() return 0 end)[1].limit end
-  local most = G.ns.Planner.MAX_SLIPPAGE G.ns.Planner.MAX_SLIPPAGE = 2 -- the real one
-  eq(limit(product(0, 120), product(1, 1000)), 200, "the limit of the one still to make")
-  G.ns.Planner.MAX_SLIPPAGE = most
 end
 
 do -- goods we have are no free stock for buying more of the same
