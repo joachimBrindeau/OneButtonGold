@@ -278,14 +278,15 @@ local function make(job)
   local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming)
   local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
-  if C.Collects() then opps = {} end -- only what is already made or left over stays
+  local goals = C.Collects() -- once: the profile can change between frames
+  if goals then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   local env, trip, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
   local priced
-  if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not C.Collects() then
+  if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not goals then
     local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     local selected, resale = selectedLessons(opps, options, terms, budget), resaleIn(plan)
     local market, lessons, rerun = {}, {}, false
@@ -326,7 +327,7 @@ local function make(job)
   making = nil
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
-  if #plan.lines == 0 and not C.Collects() then
+  if #plan.lines == 0 and not goals then
     local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
@@ -338,13 +339,13 @@ local function make(job)
     current.at, current.budget, current.unused, current.rest = plan.at, budget, plan.unused, true
     current.why = { { "Nothing worth doing now" }, { "Come back later" } }
   end
-  if not C.Collects() then
+  if not goals then
     current.lessonTerms = { profile = env.profile.key, wage = terms.wage, point = terms.point, loss = terms.loss }
   end
   adopt(current)
   arrived()
   ns.Refresh()
-  if C.Collects() then return ns.Collector.Refresh() end
+  if goals then return ns.Collector.Refresh() end
   ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end, priced)
 end
 -- anyway: also when it earns less than usual.

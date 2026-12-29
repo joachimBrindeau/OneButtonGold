@@ -160,6 +160,8 @@ end
 local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
 -- True when a new plan needs prices that only the Auction House has.
 function C.Outdated() return not ns.at.ah and tooOld() end
+-- True when a new plan has to wait for them. A route needs no prices.
+local function needsPrices() return not C.Collects() and C.Outdated() end
 
 -- True when there are newer prices than those of this time.
 local function newer(at)
@@ -211,15 +213,14 @@ end
 -- A recipe was learned, or a setting changed: plan with it, unless there is work in progress. Then the next plan has it.
 -- With old prices, the next visit to the Auction House makes it.
 function C.Replan()
-  -- A route needs no prices.
-  if C.Planning() or not busy() and (C.Collects() or not C.Outdated()) then return C.NewPlan() end
+  if C.Planning() or not busy() and not needsPrices() then return C.NewPlan() end
   ns.Collector.Refresh()
   ns.Refresh()
 end
 -- The player asks for a new plan: also in place of one that was begun. Goods and paid materials come along.
 -- Old prices would only empty it, so then it stays until the next visit to the Auction House.
 function C.RefreshPlan()
-  if C.Collects() or not C.Outdated() then return C.NewPlan() end
+  if not needsPrices() then return C.NewPlan() end
   if ns.char.plan then ns.char.plan.refresh = true end
   ns.Say("Prices are too old for a new plan. It follows at your next visit to the Auction House.")
   ns.Refresh()

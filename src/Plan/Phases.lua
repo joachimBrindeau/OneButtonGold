@@ -71,8 +71,8 @@ function C.Phases()
   end
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
   local lessons = { [false] = {}, [true] = {} }
-  for _, l in ipairs(not C.Collects() and ns.Worthwhile.All() or {}) do
-    if ns.Sources.Open(l) then
+  for _, l in ipairs(ns.Worthwhile.All()) do
+    if not l.goal and ns.Sources.Open(l) then -- goals have the sections of their route
       table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
