@@ -59,7 +59,8 @@ local function build(p)
   local wage = C.Wage()
   local earn, have = ns.Exchanges.Quote(wage, ns.Incoming)
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
-  local found = P.Route(list, { wage = wage, start = start, far = ns.Time.Rough, have = have, earn = earn, pause = ns.Pause })
+  local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = have, earn = earn,
+    name = S.BalanceName, pause = ns.Pause })
   refine(found, start)
   local now = C.Collecting()
   if now and now.id == p.id then route, prof = found, p end
@@ -80,8 +81,13 @@ local function run()
 end
 
 -- Something changed that the route depends on.
+local watching
 function K.Refresh()
   if pending or not C.Collecting() then return end
+  if not watching then
+    ns.Exchanges.OnChange(K.Refresh)
+    watching = true
+  end
   pending = true
   C_Timer.After(route and WAIT or 0, run)
 end
@@ -198,4 +204,3 @@ function K.Phases()
 end
 
 ns.On("PLAYER_LEVEL_UP SKILL_LINES_CHANGED UPDATE_FACTION CURRENCY_DISPLAY_UPDATE QUEST_TURNED_IN", function() K.Refresh() end)
-ns.Exchanges.OnChange(function() K.Refresh() end)

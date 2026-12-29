@@ -1,6 +1,6 @@
 -- Lists the goods the character could sell.
 local _, ns = ...
-local P, S = ns.Planner, ns.Sources
+local P = ns.Planner
 
 -- Tell planning to retry after requesting missing item data.
 function ns.Sources.RequestItem(id)
@@ -19,9 +19,9 @@ function ns.Sources.Sellable(id)
   return bound == false
 end
 
--- Everything we could make or resell, for Planner.Plan.
+-- Everything we could make or resell, for Planner.Plan, then the ready recipes by output.
 function ns.Sources.Opportunities(earn, have)
-  local X = ns.Exchanges
+  local X, S = ns.Exchanges, ns.Sources
   local opps, ready = {}, ns.Sources.Recipes()
   for id, recipes in pairs(ready) do
     for _, r in ipairs(ns.Sources.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end

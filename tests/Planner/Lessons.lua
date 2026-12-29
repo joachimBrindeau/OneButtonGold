@@ -53,6 +53,9 @@ do
   eq(affordable(2000).from, "vendor", "keep a worthwhile vendor trip when the price can be paid")
   eq(affordable(1000).from, "drop", "use the affordable worthwhile route instead of hiding it behind a vendor we cannot pay")
   eq((P.Learn(known, { vendor }, terms, 1000)[1] or {}).from, "vendor", "without another way it stays on the list, to save up for")
+  local chain = way(100, 0, { from = "vendor", chain = { peak = 1500 } })
+  eq((P.Learn(known, { chain, drop }, terms, 1000)[1] or {}).from, "drop", "an affordable route beats a chain needing more cash")
+  eq((P.Learn(known, { chain }, terms, 1000)[1] or {}).from, "vendor", "a worthwhile chain stays listed to save up for")
 end
 
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.

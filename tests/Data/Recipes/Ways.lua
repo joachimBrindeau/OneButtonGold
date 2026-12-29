@@ -49,13 +49,41 @@ eq(ns.Sources.CostText(5, { token, { key = "i50", qty = 1 } }, true), "5c, 4 of 
 start(function(vendors) vendors[1] = 1 end)
 local w = from(ways(), "vendor") eq(w.ask, true, "a price nobody knows is unknown") eq(w.cost, 0, "and never guessed") eq(w.title, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
 OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.ask, nil, "is known")
+do
+  local nearest, place = ns.Nearest, { x = 0.3 }
+  sold()
+  local seller = ns.RecipeSources(90)[1].vendor
+  assert(seller, "AllTheThings supplied a seller list")
+  ns.char.spots.Npc1 = { place }
+  ns.Nearest = function(where) if where == seller then return place end return nearest(where) end
+  eq(from(ways(), "vendor").cost, 70, "an unnamed observed place keeps the seller's gold price")
+  OneButtonGoldDB.vendor[50].stock = 0
+  eq(from(ways(), "vendor"), nil, "the nearest ATT seller sold out of its gold offer")
+  ns.Nearest = function(where) if where == seller then return { name = "Npc2" } end return nearest(where) end
+  eq(from(ways(), "vendor").ask, true, "another seller's gold price is not used")
+  ns.char.refused[50] = 15
+  eq(from(ways(), "vendor"), nil, "a level refusal closes the vendor way")
+  ns.char.refused[50], ns.Nearest = nil, nearest
+end
 OneButtonGoldDB.vendor[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out")
-start() sold({ cost = { { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
-w = from(ways(), "vendor") eq(w.cost, 0, "never an estimated gold price for a special cost") eq(w.costs[1].qty, 240, "but what it takes") eq(w.ask, nil, "which is known") eq(w.needs[1], "9000 standing with Faction576", "standing")
+start() sold({ cost = { { "g", 60 }, { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
+w = from(ways(), "vendor") eq(w.cost, 60, "the listed copper part") eq(w.costs[1].qty, 240, "and what else it takes") eq(w.ask, nil, "which is known") eq(w.needs[1], "9000 standing with Faction576", "standing")
 standing = 9000 eq(from(ways(), "vendor").needs, nil, "enough standing")
 OneButtonGoldDB.special[50] = { price = 5, costs = { { key = "c3402", qty = 100 } }, who = "Npc1" }
 w = from(ways(), "vendor") eq(w.costs[1].qty, 100, "what we saw there counts more") eq(w.cost, 5, "with its gold")
 OneButtonGoldDB.special[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out too")
+OneButtonGoldDB.special[50].who = "Npc2"
+w = from(ways(), "vendor") eq(w.cost, 60, "another seller's stock and price do not apply") eq(w.costs[1].qty, 240, "keep this seller's own terms")
+att[1].cost = { { "c", 3402, 240 } }
+w = from(ways(), "vendor")
+local priced = ns.Planner.PriceWay(w, function() return 240 end)
+eq(priced and priced.cost, 0, "a currency-only list has no copper cost")
+eq(w.about, true, "the listed price is still unverified")
+ns.Sources.SeenSpecial(50, "Npc1", 5, { token }, 1)
+ns.Sources.SeenSpecial(50, "Npc2", 17, { token }, 2)
+ns.Sources.AbsentSpecial("Npc2", {})
+eq(ns.Sources.SpecialOffer(50, "Npc2").stock, 0, "only that seller is sold out")
+w = from(ways(), "vendor") eq(w.cost, 5, "the visited seller's copper is exact") eq(w.costs[1].qty, 10, "the seller's own currency amount")
 
 -- skill, for every way to get the item
 start() sold() G.requires = "Requires Tailoring (301)" eq(from(ways(), "vendor").needs[1], "Tailoring 301", "needs more skill")

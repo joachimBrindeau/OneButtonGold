@@ -27,6 +27,7 @@ local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 ns.Collector = { Totals = function() end }
+ns.Exchanges = { Missing = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
 local timeLeft = ns.Time.Left
 ns.char.deliveries = {}
@@ -131,6 +132,15 @@ local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2
 G.has(hover(), "A 90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].text, "Item1", "progress says the amount") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
+do
+  local function costs(price, extra) return price .. "c" .. (extra and " and " .. extra[1].qty .. " " .. ns.Name(1) or "") end
+  ns.Sources.CostText = costs
+  item.learn = { from = "vendor", cost = 45, costs = { { key = "i1", qty = 3 } }, gain = 90 }
+  G.has(hover(), "45c and 3 Item1", "a worthwhile lesson explains the entire payment")
+  item.learn, item.short = { from = "vendor", title = "Shop", stop = "shop", cost = 0 }, "Balance not known"
+  G.has(hover(), item.short, "the tooltip explains why the route is closed")
+  item.learn, item.short = nil, nil
+end
 -- A craft in the list: a click opens its profession, which only a secure button may do.
 local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, OneButtonGoldRowButton
 local sought ns.Craft = { Find = function(l) sought = l end }
@@ -331,6 +341,20 @@ do
 end
 
 -- The gear and the profile menu, with the real planner and window loaded together.
+do
+  G.start(true)
+  local ui = G.ns.UI
+  local function rowsForAddon(name)
+    local n = 0
+    for _, row in ipairs(ui.PlanRows()) do if row.note == name then n = n + 1 end end
+    return n
+  end
+  eq(rowsForAddon("AllTheThings"), 1, "the default profile names the missing exchange addon once")
+  ATTC = {}
+  eq(rowsForAddon("QuestieDB"), 1, "the default profile names the other missing exchange addon")
+  ATTC = nil
+end
+
 do
   local core = G.start(true)
   local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile

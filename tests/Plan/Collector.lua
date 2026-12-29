@@ -2,6 +2,28 @@
 local G, S = ...
 local eq, has, text = G.eq, G.has, S.text
 
+do
+  local listener, subscriptions, scheduled, refreshes = nil, 0, nil, 0
+  local ns = { On = function() end, Core = { Collecting = function() return true end } }
+  assert(loadfile(G.path("src/Plan/Collector.lua")))("OneButtonGold", ns)
+  ns.Exchanges = { OnChange = function(fn) listener, subscriptions = fn, subscriptions + 1 end }
+  local timer = C_Timer
+  ns.Sliced = function() end
+  C_Timer = { After = function(_, fn) scheduled, refreshes = fn, refreshes + 1 end }
+  ns.Collector.Refresh()
+  scheduled()
+  assert(listener, "the collector subscribes after exchange facts can be loaded")
+  listener()
+  eq(refreshes, 2, "an exchange notification schedules exactly one more refresh")
+  scheduled()
+  ns.Collector.Refresh()
+  scheduled()
+  eq(subscriptions, 1, "collector refreshes share one subscription")
+  listener()
+  eq(refreshes, 4, "after another refresh, one notification still schedules only one refresh")
+  C_Timer = timer
+end
+
 local att, spots, C, char
 -- Time goes on until the route is made again.
 local function settle() for _ = 1, 6 do G.clock = G.clock + 1 G.second() G.frameEnds() end end

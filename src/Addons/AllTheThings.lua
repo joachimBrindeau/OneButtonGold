@@ -30,12 +30,12 @@ function ns.RankBooks(id)
   return out
 end
 
--- What it costs besides gold, as { key, qty } each: "c" and a currency, or "i" and an item. Nil for nothing.
+-- Item, currency and copper costs as { key, qty }, or nil if none.
 local function costsOf(o, out, default)
   out = out or {}
   for _, c in ipairs(type(o.cost) == "table" and o.cost or {}) do
     if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or default }
-    elseif c[1] == "g" and not default then out[#out + 1] = { key = "g", qty = c[2] } end
+    elseif c[1] == "g" then out[#out + 1] = { key = "g", qty = c[2] } end
   end
   return out[1] and out or nil
 end
@@ -113,6 +113,26 @@ local function standingOf(group)
   return { min = min, max = max }
 end
 
+local function mergedCosts(costs, starter)
+  local byKey, out = {}, {}
+  for _, cost in ipairs(costs) do
+    local total = byKey[cost.key]
+    if total then
+      total.qty = total.qty and cost.qty and total.qty + cost.qty
+    else
+      byKey[cost.key], out[#out + 1] = cost, cost
+    end
+  end
+  if starter then
+    local key = "i" .. starter
+    local total = byKey[key]
+    if not total then out[#out + 1] = { key = key, qty = 1 }
+    elseif total.qty then total.qty = math.max(total.qty, 1) end
+  end
+  table.sort(out, function(a, b) return a.key < b.key end)
+  return out
+end
+
 local function questExchange(q, id)
   local starters = rawget(q, "qss")
   if starters and #starters > 1 then return end -- an exchange can name only one starter
@@ -121,13 +141,8 @@ local function questExchange(q, id)
   for _, child in ipairs(q.g or {}) do
     if child.objectiveID then costsOf(child, costs) end
   end
-  if starter then
-    local key, present = "i" .. starter, false
-    for _, cost in ipairs(costs) do if cost.key == key then present = true break end end
-    if not present then costs[#costs + 1] = { key = key, qty = 1 } end
-  end
-  if costs[1] then
-    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { costs }, limits = standingOf(q) }
+  if costs[1] or starter then
+    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { mergedCosts(costs, starter) }, limits = standingOf(q) }
   end
 end
 
@@ -146,9 +161,10 @@ local function offerOf(item)
   if not vendor then return end
   local limits = standingOf(item)
   local bound = rawget(item, "b") == 1 or nil
+  costs = mergedCosts(costs)
   local terms = {}
   for i, c in ipairs(costs) do terms[i] = c.key .. "=" .. tostring(c.qty) end
-  table.sort(terms)
+  table.sort(terms) -- Keep the same IDs for prices that already had one cost per key.
   local key = id .. ":" .. table.concat(terms, ",") .. ":" .. table.concat(limits.min or {}, ",") .. ":" .. table.concat(limits.max or {}, ",")
   return key, vendor.npcID, { by = { vendor = {}, item = id }, takes = { costs }, gives = { { key = "i" .. id, qty = 1 } }, limits = limits, bound = bound }
 end
@@ -168,11 +184,10 @@ local function purchases(visit)
       ns.Pause()
     end
   end
-  for _, r in pairs(offers) do
+  for key, r in pairs(offers) do
     local sellers = r.by.vendor
     table.sort(sellers)
-    -- This ID would collide if the same item had different offers with the same lowest seller ID.
-    r.id, r.place = "v" .. r.by.item .. ":" .. sellers[1], sellers
+    r.id, r.place = "v" .. key, sellers
     visit(r)
   end
 end

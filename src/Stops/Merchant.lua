@@ -34,10 +34,18 @@ end
 local going -- the plan we are buying for: the next stacks follow by themselves
 local automatic -- the next purchase that needs no click
 
+local function received(id, qty, unit, resale)
+  ns.Pay(id, resale and math.max(unit, resale.unitCost) or unit)
+  if not ns.Worthwhile.Teaches(id) then ns.Core.Began() end
+  ns.char.refused[id] = nil
+  ns.Log("bought", { id = id, qty = qty, copper = -qty * unit })
+  if resale then ns.Planner.Bought(ns.LineFor(resale, unit), qty, unit) end
+end
+
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
-local function await(id, want, unit, resale, red, confirmed, refused)
+local function await(id, want, unit, resale, red, delivery)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, qty = want, due = want, at = time(), red = red, refused = refused }
+  local stack = { id = id, qty = want, due = want, at = time(), red = red }
   buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
@@ -46,16 +54,12 @@ local function await(id, want, unit, resale, red, confirmed, refused)
     net = net + change
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
-    ns.Pay(id, resale and math.max(unit, resale.unitCost) or unit)
-    if not ns.Worthwhile.Teaches(id) then ns.Core.Began() end
-    ns.char.refused[id] = nil
-    ns.Log("bought", { id = id, qty = net, copper = -net * unit })
+    received(id, net, unit, resale)
+    if delivery then ns.Deliveries.Bought(id, net, "vendor") end
     stack.due = stack.due - net
-    if resale then ns.Planner.Bought(ns.LineFor(resale, unit), net, unit) end
     net = 0
     if stack.due > 0 then return end
     if awaited[id] == stack then awaited[id] = nil end
-    if confirmed then confirmed() end
     if buying ~= stack then return end
     buying = onTheWay()
     if buying then return end
@@ -63,23 +67,19 @@ local function await(id, want, unit, resale, red, confirmed, refused)
     local step = going and going == ns.char.plan and ns.at.merchant and automatic()
     if step then step.run() else going = nil end
   end)
-  C_Timer.After(ns.ANSWER, function()
-    if refused and awaited[id] == stack then
-      awaited[id] = nil
-      if buying == stack then buying = onTheWay() end
-      ns.Watch(id)
-      refused(stack.reason or "The game did not confirm the purchase")
-    end
-    ns.Refresh()
-  end)
+  C_Timer.After(ns.ANSWER, ns.Refresh)
 end
 
 local ours = 0 -- purchases we are asking for right now: those made by hand go through the same function
-local function buy(slot, id, want, unit, resale, red, confirmed, refused)
-  await(id, want, unit, resale, red, confirmed, refused)
+local function order(slot, want)
   ours = ours + 1
   BuyMerchantItem(slot, want)
   ours = ours - 1
+end
+
+local function buy(slot, id, want, unit, resale, red, delivery)
+  await(id, want, unit, resale, red, delivery)
+  order(slot, want)
 end
 
 -- The line that resells an item and still needs some. Nil for materials.
@@ -126,7 +126,7 @@ function M.DropBlocked()
     if why then ns.Drop(l, why) end
   end
   for _, s in ipairs(ns.Shortages()) do
-    local why = s.source == "vendor" and obstacle(s.id, s.limit)
+    local why = s.source == "vendor" and not s.delivery and obstacle(s.id, s.limit)
     if why then ns.Without(s.id, why) end
   end
 end
@@ -145,8 +145,94 @@ local function sameCosts(a, b)
   return true
 end
 
-function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resale)
+local function balance(key)
+  local id = tonumber(key:match("^i(%d+)$"))
+  if id then return ns.Bags(id), id end
+  return ns.Sources.Have(key)
+end
+
+local function canPay(costs, paying)
+  for _, c in ipairs(costs or {}) do
+    local amount, id = balance(c.key)
+    if amount == nil or c.qty == nil or amount - (id and ns.KeptAside(id, paying) or 0) < c.qty then return false end
+  end
+  return true
+end
+
+local checkout -- the live receipt; the saved lock remains if the answer is lost on reload
+local function payment(before)
+  local unknown, unpaid
+  for key, target in pairs(before) do
+    local amount = balance(key)
+    if amount == nil then unknown = true elseif amount > target then unpaid = true end
+  end
+  if unknown then return end
+  return not unpaid
+end
+
+local function checkCheckout(expired)
+  local c = checkout
+  if not c then return end
+  local paid = payment(c.before)
+  local arrived = ns.Bags(c.id) > c.stock
+  if paid and arrived then
+    checkout, ns.char.merchantOrder = nil, nil
+    received(c.id, 1, c.gold, c.resale)
+    if c.confirmed then c.confirmed() end
+  elseif expired then
+    checkout = nil
+    if paid == false then
+      ns.char.merchantOrder = nil
+      if c.refuse then c.refuse(c.reason or "The game did not confirm the purchase") end
+    end
+  else return end
+  ns.Refresh()
+end
+
+local function buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale)
+  if ns.char.merchantOrder then return end
+  local before = {}
+  if gold > 0 then before.g = GetMoney() - gold end
+  for _, c in ipairs(costs) do
+    local amount = balance(c.key)
+    if amount == nil then return end
+    before[c.key] = (before[c.key] or amount) - c.qty
+  end
+  local c = { id = id, stock = ns.Bags(id), before = before, gold = gold, resale = resale, refuse = refuse, confirmed = confirmed }
+  ns.char.merchantOrder = { id = id, line = resale and resale.key, item = skip and skip.learn and skip.learn.item }
+  going, checkout = nil, c
+  order(slot, 1)
+  checkCheckout()
+  C_Timer.After(ns.ANSWER, function() if checkout == c then checkCheckout(true) end end)
+end
+
+function M.Checkout(phase, id, skip)
+  local pending = ns.char.merchantOrder
+  if not pending or pending.id ~= id then return end
+  if checkout then return ns.Step(phase, "Buying " .. ns.Name(id) .. "...") end
+  return ns.Step(phase, "Purchase of " .. ns.Name(id) .. " not confirmed", nil, nil, skip)
+end
+
+function M.Unconfirmed()
+  local pending = ns.char.merchantOrder
+  if pending then return M.Checkout("vendor", pending.id, { pass = "merchantOrder" }) end
+end
+
+local function skipCheckout(item)
+  local pending = ns.char.merchantOrder
+  if pending and (item.pass == "merchantOrder" or item.line and item.line.key == pending.line or item.learn and item.learn.item == pending.item) then
+    checkout, ns.char.merchantOrder = nil, nil
+  end
+end
+
+ns.On("PLAYER_LOGIN", function() ns.Deliveries.OnSkip(skipCheckout) end)
+ns.On("BAG_UPDATE_DELAYED CURRENCY_DISPLAY_UPDATE PLAYER_MONEY", function() checkCheckout() end)
+
+function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resale, paying)
+  local pending = M.Checkout(phase, id, skip)
+  if pending then return pending end
   if not (ns.at.merchant and ns.AtStopNPC(near)) then return end
+  if ns.char.merchantOrder then return end
   if arriving() then return M.Step() end
   local found, unknown, slot
   local loaded = M.EachOffer(function(i, item, unit, stock, red)
@@ -157,10 +243,7 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     found = true
     local money, room = ns.Core.Spendable()
     if red or stock == 0 or ns.Room(id) < 1 or gold > math.min(money, room or money) then return end
-    for _, c in ipairs(costs) do
-      local material = tonumber(c.key:match("^i(%d+)$"))
-      if (material and ns.Bags(material) or ns.Sources.Have(c.key, true) or -1) < c.qty then return end
-    end
+    if not canPay(costs, paying) then return end
     slot = i
   end, true)
   if not slot then
@@ -171,8 +254,7 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     return
   end
   return ns.Step(phase, ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(gold, costs)), function()
-    going = nil
-    buy(slot, id, 1, gold, resale, false, confirmed, refuse)
+    buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale)
   end, nil, skip)
 end
 
@@ -191,22 +273,25 @@ function M.Delivery(s, r)
     if D.Next() ~= s then return end
     if resale then ns.Drop(resale, why) end
     D.Refuse(s, why)
-  end, function() if D.Next() == s then D.Finish(s) end end, resale)
+  end, function() if D.Next() == s then D.Finish(s) end end, resale, s)
 end
 
 -- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
 -- What costs more than gold always takes a click.
 function M.Lesson(item, limit)
+  local pending = M.Checkout("learn", item)
+  if pending then return pending end
   if arriving() then return M.Step() end
   local step
   for _, special in ipairs({ false, true }) do
     M.EachOffer(function(slot, id, unit, stock, red)
       if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
       local costs = special and M.OfferCosts(slot)
-      if special and not costs then return end
-      for _, c in ipairs(costs or {}) do if ns.Sources.Have(c.key) < c.qty then return end end
+      if special and (not costs or ns.char.merchantOrder or C_MerchantFrame.GetItemInfo(slot).stackCount ~= 1) then return end
+      if not canPay(costs) then return end
       if step then return end
       step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(unit, costs)), function()
+        if special then return buySpecial(slot, id, unit, costs, { learn = { item = id } }) end
         going = ns.char.plan
         buy(slot, id, 1, unit, nil, red)
       end)
@@ -222,19 +307,21 @@ function M.Step(unasked)
     return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
   end
   M.DropBlocked()
-  local short = {}
-  for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
+  local short, delivery = {}, {}
+  for _, s in ipairs(ns.Shortages()) do
+    if not s.delivery then short[s.id] = s
+    elseif s.source == "vendor" then delivery[s.id] = s end
+  end
   local money, room = ns.Core.Spendable()
   local best, first -- the bags may not hold everything
   M.EachOffer(function(slot, id, unit, stock, red)
+    if ns.char.merchantOrder and ns.char.merchantOrder.id == id then return end
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
+    if s and (unit > s.limit or s.source == "ah" and delivery[id]) then s = nil end
+    if not (unasked or resale or s) then s = delivery[id] end
     if not resale and not s then return end
-    if s and s.delivery then
-      if unasked then return end -- delivery spending is offered on the button
-      resale = nil
-    end
     local limit = resale and resaleLimit(resale) or s.limit
     local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
     if room then
@@ -248,11 +335,11 @@ function M.Step(unasked)
       first = rank
       best = ns.Step("vendor", ("Buy %s, %s"):format(ns.Goods(want, id), ns.Money(want * unit)),
         function()
-          going = ns.char.plan
-          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)
+          going = not (s and s.delivery) and ns.char.plan or nil
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red, s and s.delivery)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil,
         s and s.delivery and ns.Deliveries.SkipItem() or { goods = id })
-      best.buys = id
+      best.buys = not (s and s.delivery) and id or nil
     end
   end)
   return best or (not unasked and M.SellStep() or nil)
@@ -298,8 +385,8 @@ local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
 -- Goods shown in red are not tried again after any error.
 ns.On("UI_ERROR_MESSAGE", function(_, message)
+  if checkout then checkout.reason = message return end
   if not arriving() then return end -- too late to be about that purchase
-  if buying.refused then buying.reason = message return end
   local level = tonumber((message or ""):match(LEVEL))
   local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
   if not (level or buying.red or blocked) then return end

@@ -73,7 +73,7 @@ do
   start() answer(3) answer(4) answer(1) C.MakePlan() eq(OneButtonGoldCharDB.plan.bought, nil, "not started")
   -- One more line in the plan, before the others.
   local function add(line)
-    line.kind, line.key, line.prof, line.recipe, line.toPost = "craft", "x", "X", 78, 0
+    line.key, line.prof, line.recipe, line.toPost = "x", "X", 78, 0
     table.insert(C.Lines(), 1, line)
   end
   local function second(left)

@@ -156,6 +156,26 @@ do
   G.goods[2].costs, G.goods[2].unloaded = { { 78, 9 } }, true G.fire("MERCHANT_UPDATE") eq(special[6].costs[1].key, "i77", "still loading: what we knew stays")
   local gone = table.remove(G.goods, 2) G.fire("MERCHANT_UPDATE") eq(special[6].stock, 0, "no longer listed") eq(special[5].stock, nil, "still there")
   table.insert(G.goods, 2, gone) gone.unloaded = nil
+  local offer = G.ns.Sources.SpecialOffer
+  local trader = UnitName
+  UnitName = function() return "Other Vendor" end
+  local goods = G.goods
+  local refresh, scored = G.ns.Core.RefreshLessons, 0
+  G.ns.Core.RefreshLessons = function() scored = scored + 1 end
+  G.goods = { { id = 5, price = 90, stock = 0, extended = true } }
+  G.fire("MERCHANT_UPDATE")
+  G.goods[1].price = 91
+  scored = 0
+  G.fire("MERCHANT_UPDATE")
+  eq(scored, 1, "a changed extended price refreshes lessons")
+  G.fire("MERCHANT_UPDATE")
+  eq(scored, 1, "unchanged extended terms do not refresh lessons")
+  eq(offer(5, "Other Vendor").price, 91, "the second seller has its own price")
+  eq(offer(5, "Other Vendor").stock, 0, "the second seller is sold out")
+  eq(offer(5, "Trader Bob").price, 50, "the first seller keeps its price")
+  eq(offer(5, "Trader Bob").stock, nil, "the first seller keeps its stock")
+  UnitName, G.goods = trader, goods
+  G.ns.Core.RefreshLessons = refresh
 end
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")

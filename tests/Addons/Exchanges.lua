@@ -3,7 +3,10 @@ local eq = G.eq
 
 G.new()
 local cached
-local quest = { questID = 600, key = "questID", g = { { objectiveID = 2, cost = { { "i", 50, 4 } } } } }
+local quest = { questID = 600, key = "questID", qs = 50, g = {
+  { objectiveID = 2, cost = { { "i", 50, 4 }, { "i", 51 }, { "i", 52, 2 } } },
+  { objectiveID = 3, cost = { { "i", 50, 3 }, { "i", 51, 2 }, { "i", 52 }, { "g", 10 } } },
+} }
 local starter = { questID = 601, key = "questID", qs = 78, minReputation = { 7, 300 }, maxReputation = { 7, 2000 } }
 local starters = { questID = 602, key = "questID", qss = { 74, 75 }, g = quest.g }
 local filled = { key = "itemID", itemID = 78, b = 1 }
@@ -12,7 +15,9 @@ local random = { key = "itemID", itemID = 81, spellID = 901, g = { filled, { key
 local function offer(npc, qty)
   return { itemID = 82, cost = { { "c", 20, qty } }, b = 1, minReputation = { 7, 300 }, maxReputation = { 7, 2000 }, parent = { npcID = npc } }
 end
-local offers = { offer(12, 4), offer(10, 4), offer(11, 6), { itemID = 88, providers = { { "c", 20 } }, parent = { npcID = 10 } } }
+local offers = { offer(12, 4), offer(10, 4), offer(11, 6), offer(10, 9), { itemID = 88, providers = { { "c", 20 } }, parent = { npcID = 10 } } }
+offers[#offers + 1] = { itemID = 83, cost = { { "i", 50 }, { "g", 10 }, { "c", 20, 2 }, { "i", 50, 1 }, { "c", 20, 3 } }, parent = { npcID = 12 } }
+offers[#offers + 1] = { itemID = 83, cost = { { "g", 10 }, { "c", 20, 5 }, { "i", 50 } }, parent = { npcID = 10 } }
 ATTC = {
   AddEventHandlerOnce = function(event, fn) eq(event, "OnDataCached", "wait for the database") cached = fn end,
   GetRawFieldContainer = function(field)
@@ -29,8 +34,16 @@ collect()
 eq(next(records), nil, "no partial index before the cache event")
 cached()
 collect()
-eq(records.q600.takes[1][1].key, "i50", "the objective item")
-eq(records.q600.takes[1][1].qty, 4, "the objective count")
+local costs = records.q600.takes[1]
+eq(#costs, 4, "one cost per key across objectives")
+eq(costs[1].key, "g", "costs are sorted by key")
+eq(costs[1].qty, 10, "the copper cost")
+eq(costs[2].key, "i50", "the objective item also starts the quest")
+eq(costs[2].qty, 7, "sum both objectives without adding a copy for the starter")
+eq(costs[3].key, "i51", "the first unknown cost")
+eq(costs[3].qty, nil, "a later known amount does not fill an unknown")
+eq(costs[4].key, "i52", "the second unknown cost")
+eq(costs[4].qty, nil, "a later unknown amount makes the sum unknown")
 eq(records.q601.by.quest, 601, "which quest the item starts")
 eq(records.q601.by.starter, 78, "the item that starts it")
 eq(records.q601.takes[1][1].key, "i78", "one starter is an input")
@@ -43,7 +56,7 @@ eq(records.u80.gives[1].key, "i78", "the item the use provides")
 eq(records.u80.gives[1].qty, 1, "one item")
 eq(records.u80.takes, nil, "the database does not know what using it takes")
 eq(records.u81, nil, "multiple contents do not prove a specific reward")
-local bought = records["v82:10"]
+local bought = records["v82:c20=4:7,300:7,2000"]
 eq(bought.gives[1].key, "i82", "which item is sold")
 eq(bought.takes[1][1].key, "c20", "which currency")
 eq(bought.takes[1][1].qty, 4, "its price")
@@ -52,5 +65,15 @@ eq(bought.by.vendor, bought.place, "the same sellers for the purchase and its pl
 eq(bought.limits.min[2], 300, "its minimum")
 eq(bought.limits.max[2], 2000, "and ceiling")
 eq(bought.bound, true, "marked as bound")
-eq(records["v82:11"].takes[1][1].qty, 6, "a different offer stays separate")
-eq(records["v88:10"], nil, "a provider is not a purchase")
+eq(records["v82:c20=6:7,300:7,2000"].takes[1][1].qty, 6, "a different offer stays separate")
+eq(records["v82:c20=9:7,300:7,2000"].place[1], 10, "also when the same seller has both")
+local mixed = records["v83:c20=5,g=10,i50=nil::"]
+eq(table.concat(mixed.place, ","), "10,12", "split and reordered prices share one offer")
+eq(#mixed.takes[1], 3, "one cost per key for a purchase")
+eq(mixed.takes[1][1].key, "c20", "the first cost in key order")
+eq(mixed.takes[1][1].qty, 5, "the summed currency price")
+eq(mixed.takes[1][2].key, "g", "the second cost in key order")
+eq(mixed.takes[1][2].qty, 10, "the copper price")
+eq(mixed.takes[1][3].key, "i50", "the third cost in key order")
+eq(mixed.takes[1][3].qty, nil, "the unknown item cost")
+for id in pairs(records) do eq(id:find("^v88"), nil, "a provider is not a purchase") end

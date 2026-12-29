@@ -3,8 +3,8 @@ local _, ns = ...
 local W = {}
 ns.Worthwhile = W
 
-local rescore -- uses the terms of the plan made in this session
-function W.Refresh() if rescore then rescore() end end
+local rescore -- uses the terms of the current plan
+function W.Refresh() if rescore then return rescore() end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
 function W.Options(plan, trip, load, earn, have)
@@ -44,7 +44,14 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
-      local lessons = initial or W.Options(plan, trip, load, earn, have)
+      for _, l in ipairs(plan.lines or {}) do
+        if l.left > 0 and l.exchange and l.exchange.claimed then have = ns.Planner.BalancesLeft(have, l.exchange.claimed) end
+      end
+      local lessons = initial
+      if not lessons then
+        lessons = W.Options(plan, trip, load, earn, have)
+        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have)
+      end
       if ns.char.plan ~= plan or latest ~= check then return end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end
@@ -53,10 +60,12 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
         local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
         if not (from and (l.total or 0) >= from) then table.insert(ns.char.learn, l) end
       end
+      ns.Deliveries.Adopted(ns.char.learn)
     end, function(ok, why)
       ns.Refresh()
       if not ok then error(why) end
     end)
+    return true
   end
   W.Refresh()
 end

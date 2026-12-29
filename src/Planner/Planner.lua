@@ -39,14 +39,16 @@ local function cheapest(id, env, busy, depth)
 end
 
 -- The gold and time that each run takes besides its inputs: those of the balances it pays with. Less than nothing when earning them brings gold.
+-- Then the most gold it needs at one time, as what earning them brings can come after what it takes.
 local function fixed(o)
   local way = o.exchange
-  return way and way.cost or 0, way and way.seconds or 0
+  if not way then return 0, 0, 0 end
+  return way.cost, way.seconds or 0, P.WayGold(way)
 end
 
 -- What one run costs, now and at usual prices, and the source of each input. Nil when an input has no known price.
 function costOf(o, env, busy, depth)
-  local cost, units = fixed(o), {}
+  local cost, units = (fixed(o)), {}
   local safe = cost
   for i, input in ipairs(o.inputs) do
     local u = cheapest(input[1], env, busy, depth)
@@ -230,11 +232,12 @@ local function try(c, n, stock, gold, env)
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
-  local gold1, seconds1 = fixed(c.o)
+  local gold1, seconds1, most = fixed(c.o)
   local worth = spend + gold1 * n
   spend = math.max(0, worth)
   if resold then after.owned[resold] = nil end -- crafts may still use them
-  if spend > math.max(0, gold) then return end -- what we own already costs nothing more
+  local cash = math.max(spend, most)
+  if cash > math.max(0, gold) then return end -- what we own already costs nothing more
   -- The rest only now: most tries end above.
   for _, what in ipairs({ "todo", "made", "gained", "goods", "full" }) do after[what] = over(stock[what]) end
   local income, cost = c.income * n, c.cost * n
@@ -308,7 +311,7 @@ local function try(c, n, stock, gold, env)
   end
   local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
-  return { c = c, n = n, spend = spend, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
+  return { c = c, n = n, spend = spend, cash = cash, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
     enough = enough, oneLoad = more > 0 and math.floor(n * (1 - more / (loads(after.full) - math.max(stock.full.carried or 0, stock.full.goods or 0)))) or nil,
     loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
@@ -458,7 +461,7 @@ local function fill(opps, env, budget, swap)
         end
         local c = best.c
         P.Grow(lineOf(plan, lines, c.o.output, c.o, c.units, 0, c), best.n, best)
-        left = left - best.spend -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
+        left = left - best.cash -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
       end
@@ -542,8 +545,8 @@ function P.Learn(opps, lessons, terms, budget)
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   local ordered, wage = {}, terms.wage or 0
+  local function payable(l) return P.WayGold(l) <= budget or l.from == "bags" or l.from == "craft" end
   for i, o in ipairs(lessons) do ordered[i] = o end
-  local function payable(l) return l.cost <= budget or l.from == "bags" or l.from == "craft" end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
     if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end

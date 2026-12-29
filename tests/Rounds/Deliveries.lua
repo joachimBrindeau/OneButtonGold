@@ -1,16 +1,38 @@
 local G = ...
 local eq = G.eq
 
-local C, ns, ready, missing, changed
+do
+  local setup = { On = function() end }
+  assert(loadfile(G.path("src/Stops/Delivery.lua")))("OneButtonGold", setup)
+  setup.Deliveries = { Ready = function() return false end }
+  eq(setup.Delivery.Step(), nil, "the delivery stop reads the plan module at call time")
+end
+
+local C, ns, cache, facts, rewards
 local function boot(reload, window)
-  local function setup(addon)
-    ns = addon
-    ready, missing, changed = not reload, nil, nil
-    ns.Exchanges.Ready = function() return ready end
-    ns.Exchanges.Missing = function() return missing end
-    ns.Exchanges.OnChange = function(fn) changed = fn end
-  end
-  if reload then C = G.login(window, setup) else C = G.start(window, setup) end
+  if not reload then G.new() end
+  facts, rewards = {}, false
+  ATTC = {
+    AddEventHandlerOnce = function(_, fn) cache = fn end,
+    GetRawFieldContainer = function(field) if field == "questID" then return facts end end,
+  }
+  local none = function() end
+  local function title(id) return "Auftrag " .. id end
+  GetLibQuestieDB = function() return {
+    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
+    Enum = { raceMaskById = {} },
+    Quest = { requiredRaces = none, requiredClasses = none, startedBy = none, requiredLevel = none, requiredMinRep = none,
+      preQuestSingle = none, preQuestGroup = none, questFlags = none, reputationReward = none, finishedBy = none,
+      specialFlags = function() return 1 end, name = title },
+  } end
+  C_QuestLog.RequestLoadQuestByID = none
+  C_TaskQuest = { RequestPreloadRewardData = none }
+  C_QuestLog.GetQuestRewardCurrencies = function() return {} end
+  HaveQuestRewardData = function() return rewards end
+  GetQuestLogRewardMoney = function() return 100 end
+  C = G.login(window)
+  ns = G.ns
+  if not reload then cache() end
 end
 boot()
 local windowRefreshes, stepRefreshes = 0, 0
@@ -19,7 +41,16 @@ ns.RefreshStep = function() stepRefreshes = stepRefreshes + 1 end
 G.fire("QUEST_LOG_UPDATE")
 eq(windowRefreshes + stepRefreshes, 0, "quest log updates do not redraw without plans")
 local function quest(id, qty)
-  ns.Exchanges.Add({ id = "q" .. id, by = { quest = id }, takes = { { { key = "i1", qty = qty } } } })
+  if ns.Exchanges.Ready() then
+    ns.Exchanges.Add({ id = "q" .. id, by = { quest = id }, takes = { { { key = "i1", qty = qty } } } })
+  else
+    facts[id] = { { key = "questID", questID = id, g = { { objectiveID = 1, cost = { { "i", 1, qty } } } } } }
+  end
+end
+
+local function answerRewards()
+  rewards = true
+  G.retry()
 end
 
 quest(10, 3)
@@ -27,6 +58,11 @@ quest(11, 5)
 G.questLog[10], G.questLog[11] = true, true
 G.bag[1] = 8
 eq(ns.KeptAside(1), 8, "two accepted quests keep their own copies even when the objectives are ready")
+C_QuestLog.GetTitleForQuestID = function(id) return "Auftrag " .. id end
+local rows = ns.Deliveries.Rows()
+eq(#rows, 2, "accepted quests outside the chain each explain their reserve")
+G.has(rows[1].name, "Auftrag 10")
+G.has(rows[1].note, "3 Item1")
 G.questLog[10] = nil
 G.fire("QUEST_LOG_UPDATE")
 eq(ns.KeptAside(1), 5, "abandoning a quest releases only its own copies")
@@ -54,8 +90,14 @@ C.MakePlan()
 eq(ns.Deliveries.List()[1].runs, 2, "an explicit new plan carries the delivery over")
 boot(true)
 eq(ns.KeptAside(1), 10, "the reloaded plan reserves its commitments before the exchange store loads")
+local notices = 0
+ns.Exchanges.OnChange(function() notices = notices + 1 end)
 quest(11, 5)
-ready = true
+cache()
+eq(ns.Exchanges.Ready(), false, "the exchange store still waits for the quest reward")
+eq(notices, 1, "the built index notifies listeners before its rewards arrive")
+answerRewards()
+eq(notices, 2, "the real facts store announces the index and the completed rewards")
 eq(ns.Deliveries.List()[1].done, 0, "delivery progress is saved per character")
 eq(ns.KeptAside(1), 10, "the reloaded plan reserves the same goods")
 local heldPlan = ns.char.plan
@@ -89,25 +131,31 @@ ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] 
 local _, ah = ns.ToBuy()
 eq(ah[1] and ah[1].qty, 2, "the delivery buys just the missing copies")
 eq(ns.BuyLimit(ns.Shortages()[1]), 110, "delivery goods use the same ten-percent minimum margin")
-ready = false
+boot(true)
+local questie = GetLibQuestieDB
+eq(ns.Exchanges.Ready(), false, "the store waits for the addon cache after a reload")
 eq(#ns.Shortages(), 0, "loading records do not authorize a purchase")
 eq(ns.KeptAside(1), 3, "loading records do not release commitments")
-ready, missing = true, "QuestieDB"
+GetLibQuestieDB = nil
+eq(ns.Exchanges.Missing(), "QuestieDB", "the store names the missing addon")
 eq(#ns.Shortages(), 0, "an absent addon does not authorize a purchase")
-missing = nil
+GetLibQuestieDB = questie
+quest(10, 3)
+cache()
+answerRewards()
 ns.Sources.Price = function() return { now = 111 } end
 eq(#select(2, ns.ToBuy()), 0, "a newer higher price does not raise the approved limit")
-ready = false
+boot(true)
 quest(10, 4)
+cache()
 eq(ns.KeptAside(1), 3, "partly loaded data cannot rewrite saved delivery costs")
-ready = true
-changed()
+answerRewards()
 eq(#ns.Shortages(), 0, "a changed record cannot authorize a purchase")
 eq(ns.KeptAside(1), 0, "closing a changed delivery frees its saved costs")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 changed", "the reason for closing is saved")
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
-ns.Exchanges.Clear()
-changed()
+boot(true)
+cache()
 eq(ns.Deliveries.Active(), false, "a missing record closes the delivery")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 is no longer known", "the reason for closing a missing delivery is saved")
 eq(C.GoesOn(), false, "a closed delivery does not hold the current plan")
@@ -117,11 +165,43 @@ eq(ns.char.plan == closedPlan, false, "a closed delivery permits a fresh plan")
 
 quest(10, 4)
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
-local sameQuest = ns.Exchanges.Get("q10")
-sameQuest.gives = { { key = "g", qty = 100 } }
-changed()
+boot(true)
+quest(10, 4)
+cache()
+answerRewards()
+eq(ns.Exchanges.OfQuest(10).gives[1].qty, 100, "the native reward arrived for the unchanged quest")
 eq(ns.KeptAside(1), 4, "a different reward answer does not close an unchanged delivery")
 eq(ns.Deliveries.List()[1].record, nil, "only the selected costs are saved, not the exchange record")
+
+boot()
+quest(10, 3)
+local way = { recipe = 6, stop = "v", chain = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} } }
+eq(ns.Deliveries.Choose(way), true, "the lesson starts its delivery")
+boot(true)
+cache()
+eq(ns.Deliveries.Active(), false, "a missing record closes the lesson chain")
+eq(not not ns.Deliveries.Earned(way), false, "closing a lesson chain does not earn its reward")
+quest(10, 4)
+eq(ns.Deliveries.Choose(way), true, "a new chain can be chosen for the same lesson")
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
+eq(ns.Deliveries.Earned(way), true, "a completed chain earns its reward")
+boot(true)
+eq(ns.Deliveries.Earned(way), true, "the completed outcome is saved across reload")
+ns.Deliveries.Skip({ learn = way })
+eq(not not ns.Deliveries.Earned(way), false, "skipping forgets the earned chain")
+
+boot()
+quest(10, 3)
+eq(ns.Deliveries.Choose(way), true, "there is a lesson delivery to keep or retire")
+ns.Deliveries.Adopted({ way })
+eq(ns.Deliveries.Active(), true, "a new plan still offering the same lesson keeps its chain")
+ns.Deliveries.Adopted({ { recipe = way.recipe, stop = "other" } })
+eq(ns.Deliveries.Active(), false, "a different source for the same lesson does not own the old chain")
+local skips = {}
+ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass end)
+ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass .. " second" end)
+ns.Deliveries.Skip({ pass = "test" })
+eq(table.concat(skips, ","), "test,test second", "skip notifies every listener in registration order")
 
 local function accepted()
   boot()
@@ -186,11 +266,16 @@ boot()
 quest(10, 3)
 G.bag[1], G.questLog[10] = 4, true
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+G.questItems = { { 1, 3 } }
 G.questWindow(10, "progress", 2)
-ready = false
+boot(true)
+quest(10, 3)
 eq(C.NextStep().phase == "delivery", false, "the delivery stop offers nothing while loading")
-ready = true
+cache()
+answerRewards()
 eq(C.NextStep().phase, "delivery", "the main button can continue the open quest")
+ACCEPT, CONTINUE, COMPLETE_QUEST = "Annehmen", "Weiter", "Abschließen"
+eq(C.NextStep().text, CONTINUE .. " " .. GetTitleText(), "progress uses the native label")
 C.Run()
 eq(G.turns, 0, "continuing and taking a reward are separate clicks")
 eq(C.NextStep().run, nil, "the player must choose a reward")
@@ -200,18 +285,67 @@ C.Run()
 eq(G.turns, 0, "a required gold payment is never confirmed by the button")
 eq(C.NextStep().run, nil, "the player must review the gold cost")
 G.questMoney = 0
+G.questItems = { { 1, 3 } }
+G.questCurrencies = { { currencyID = 9, requiredAmount = 2 } }
+G.questWindow(10, "progress", 0)
+C.Run()
+eq(G.turns, 0, "an unplanned live currency cost cannot be claimed")
+G.has(C.NextStep().text, "Review the cost")
+G.questCurrencies = {}
+G.questItems[1][2] = 4
+G.questWindow(10, "reward", 0)
+C.Run()
+eq(G.turns, 0, "the reward window cannot charge a different item quantity")
+G.questItems[1][2] = 3
 G.questWindow(10, "progress", 0)
 G.onTurn = function()
   eq(ns.Deliveries.List()[1].done, 0, "only the turn-in event counts the run")
   G.bag[1] = G.bag[1] - 3
 end
 G.progressError = "Unrelated error"
+local requiredItems = GetNumQuestItems
+GetNumQuestItems = function() return G.questPanel == "reward" and 0 or requiredItems() end
 C.Run()
 eq(G.turns, 1, "an unrelated error does not prevent the successful one-click turn-in")
 eq(ns.Deliveries.List()[1].done, 1, "the game event counts the run")
 eq(ns.KeptAside(1), 0, "turning in releases the reserve")
 C.Run()
 eq(G.turns, 1, "the same reward is not taken again")
+
+local function rewardWithoutProof(progress, reopen)
+  boot()
+  quest(10, 3)
+  G.questLog[10], G.bag[1] = true, 5
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  if progress then
+    G.questItems = { { 1, progress } }
+    G.questWindow(10, "progress", 0)
+    if reopen then
+      G.questChoices = 1
+      C.Run()
+      G.questPanel = nil
+      G.fire("QUEST_FINISHED")
+    else C.Run() end
+  end
+  G.questItems = {}
+  G.questWindow(10, "reward", 0)
+  G.has(C.NextStep().text, "Review the cost")
+  C.Run()
+  eq(G.turns, 0, "without proof from this quest window, required costs must be readable")
+end
+rewardWithoutProof()
+rewardWithoutProof(4)
+rewardWithoutProof(3, true)
+
+boot()
+quest(10, 3)
+G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+G.questWindow(10, "progress", 0)
+G.questItems = {}
+G.questWindow(10, "reward", 0)
+C.Run()
+eq(G.turns, 1, "manually continuing also preserves the validated progress costs")
 
 boot(false, true)
 ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = {
@@ -240,6 +374,7 @@ boot()
 quest(10, 3)
 G.bag[1], G.questLog[10] = 3, true
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+G.questItems = { { 1, 3 } }
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
 C.Run()
@@ -248,7 +383,8 @@ G.second()
 eq(C.NextStep().text, G.refusal, "the game's refusal is shown verbatim")
 boot(true)
 quest(10, 3)
-ready = true
+cache()
+answerRewards()
 G.refusal = nil
 C.Run()
 eq(G.turns, 0, "reloading does not retry a refused turn-in")
@@ -283,9 +419,13 @@ G.fire("COMMODITY_PURCHASE_SUCCEEDED")
 G.fire("AUCTION_HOUSE_CLOSED")
 boot(true)
 quest(10, 3)
-ready = true
+cache()
+answerRewards()
 eq(#ns.Shortages(), 0, "the same goods still in transit are not bought after reload")
 eq(ns.ToCollect()[1].qty, 2, "the next destination is the mailbox for those goods")
+-- Even if the bought stock disappears, this plan already used all of its approval.
+ns.char.mail[1], G.bag[1] = nil, nil
+eq(#ns.Shortages(), 0, "lost stock does not restore the spent purchase allowance after reload")
 
 boot()
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, limits = { once = true },
@@ -331,3 +471,30 @@ G.fire("QUEST_LOG_UPDATE")
 eq(C.NextStep().phase, "sell", "abandoning the quest makes the stack eligible for sale")
 C.Run()
 eq(#G.vendored, 1, "the merchant sale happens on the button")
+
+boot()
+quest(10, 1)
+ns.db.vendor[1] = { price = 100 }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+ns.Planner.Shortages = function() return { { id = 1, qty = 3, unit = 100, limit = 110, source = "ah" } } end
+G.goods = { { id = 1, price = 100, stock = 3 } }
+G.fire("MERCHANT_SHOW")
+eq(G.bag[1], nil, "an auction shortage cannot buy a delivery's goods automatically at a vendor")
+G.has(ns.Merchant.Step().text, "Buy 1 Item1")
+C.Run()
+eq(G.bag[1], 1, "one click covers only the delivery quantity at its own limit")
+G.bag[1] = nil
+eq(ns.Deliveries.Shortages(ns.Owned)[1], nil, "vendor receipts also use the delivery purchase allowance")
+
+boot()
+quest(10, 3)
+quest(11, 2)
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 2, unit = 100 } } })
+G.bag[1], G.questLog[11] = 3, true
+eq(#ns.Shortages(), 0, "an unrelated accepted quest cannot authorize another purchase")
+eq(ns.KeptAside(1), 5, "the unrelated quest still reserves its own goods")
+G.bag[1] = 1
+eq(#ns.Shortages(), 1, "the approved delivery can still buy its own shortfall")
+ns.Sources.Price = function() end
+eq(#ns.Shortages(), 0, "no purchase when the current price is unknown")
+G.has(ns.Delivery.Refused().text, "No price for Item1")

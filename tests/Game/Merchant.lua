@@ -29,6 +29,10 @@ return function()
   end }
   -- costs: { id, quantity, name of the currency, nil for an item } each, for a whole stack
   MAX_ITEM_COST = 3
+  GetMerchantItemCostInfo = function(i)
+    local g = G.goods[i]
+    return g.costCount or (g.costs and #g.costs or 1)
+  end
   GetMerchantItemCostItem = function(i, n)
     local cost = (G.goods[i].costs or { { 3402, 1, "Token" } })[n]
     if cost then return 1, cost[2], G.goods[i].unloaded and "" or (cost[3] and "currency:" or "item:") .. cost[1], cost[3] end

@@ -89,6 +89,15 @@ r = go(recipes({ way(5, 10, 1, { needs = standing }) }), change)
 eq(told(r), "5:1", "earn only the standing needed for the gate")
 eq(r.gold, 50, "standing adds to the price") eq(r.seconds, 15, "standing takes time")
 eq(#r.costs, 0, "standing is not spent")
+r = go(recipes({ way(5, 10, 1, { needs = standing }) }), { have = function() return 100 end })
+eq(told(r), "5:1", "already satisfied standing does not lock the way")
+change.budget = 49
+r = go(recipes({ way(5, 10, 1, { needs = standing }) }), change)
+eq(#r.stops, 0, "the priced standing way must fit the budget")
+r = go(recipes({ token(5, 5) }, { token(6, 5), way(6, 10, 1) }), {
+  wage = 0, have = function() return 5 end, earn = function() return { gold = 100, seconds = 1 } end,
+})
+eq(r.gold, 10, "a dearer shared quote gives way to the cheaper alternative")
 local modest, better = token(5, 3), token(6, 4)
 modest.benefit, better.benefit = 9, 20
 r = go(recipes({ modest }, { better }), purse(4))

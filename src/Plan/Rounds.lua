@@ -26,5 +26,7 @@ end
 -- A plan that gives skill points is what a leveler asked for, whatever it earns.
 function C.Poor(plan)
   local wage, n = usual()
-  return n >= FIRST and #plan.lines > 0 and not plan.points and not ns.Deliveries.Active() and plan.wage < wage * C.Profile().worth
+  if n < FIRST or #plan.lines == 0 or plan.points or ns.Deliveries.Active() then return false end
+  for _, line in ipairs(plan.lines) do if line.exchange and line.left > 0 then return false end end
+  return plan.wage < wage * C.Profile().worth
 end
