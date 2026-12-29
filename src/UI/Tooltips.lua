@@ -24,6 +24,11 @@ local function collected(item)
     addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
     if ns.Core.Wage() > 0 and item.other.seconds and not (l.ask or item.other.ask) then addValue("Takes more", ns.Duration(item.gap)) end
   end
+  if l.farm then
+    addValue("Adds to each plan", ns.Signed(l.gain, ns.Rounded))
+    if l.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, l.points), l.prof)) end
+    GameTooltip_AddDisabledLine(GameTooltip, "The time to farm it is not counted.")
+  end
   if l.place then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark it on your map") end
   GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
 end

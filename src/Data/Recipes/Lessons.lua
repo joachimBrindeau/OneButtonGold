@@ -41,15 +41,20 @@ end
 -- only and with a time we know. So a quest, a drop without a chance, a special cost, or what waits for a standing is left
 -- to a collector. So is a vendor that only an addon lists: a trip is worth it to the merchant we saw selling it, who is then
 -- its place. The one we stand at needs no trip. An item must name our profession. One we have costs what selling it would bring.
+-- way.farm: one more, that the player has to work for or look into himself: a vendor nobody visited, a standing, a quest, a drop
+-- without a trusted chance. It is only shown, never a trip of the button.
+local FARMED = { vendor = true, quest = true, drop = true }
 local function ways(id, r, ranks, told)
-  local out = {}
+  local out, farm = {}, nil
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
     local needs = way.needs
+    local farmed = FARMED[way.from] and (way.place or way.from == "drop") and not ns.Sources.Closed(way)
     local sure = way.seconds and not way.costs and (way.place or way.from ~= "drop") and (not needs or needs.skill and #needs == 1)
     if sure and way.from == "vendor" then
       local here = ns.Sources.LessonPrice(way.item)
       local near = not here and ns.Sources.LessonVendor(way.item)
-      sure, way.place = not way.ask and (here or near), near or nil
+      sure = not way.ask and (here or near)
+      if here or near then way.place, farmed = near or nil, farmed and needs end
       if near then
         way.title, way.stop = near.name, "vendor" .. near.name
         sure = sure and not ns.Sources.Closed(way)
@@ -59,7 +64,13 @@ local function ways(id, r, ranks, told)
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
       out[#out + 1] = way
+    elseif farmed and way.item and (not farm or way.seconds and not farm.seconds) and ns.Sources.SkillFor(way.item, ranks) then
+      way.skill, farm = needs and needs.skill, way
     end
+  end
+  if farm then
+    farm.farm, farm.seconds = true, farm.seconds or 0
+    out[#out + 1] = farm
   end
   return out
 end

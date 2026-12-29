@@ -21,8 +21,8 @@ local function actionOf(item)
   elseif item.setKey then return ns.UI.AskSettings end
 end
 
--- True for a recipe on the route of a collector: nothing tells what it earns.
-function ns.UI.OnRoute(learn) return learn ~= nil and learn.stop ~= nil and not learn.gain end
+-- True for a recipe shown by the way to it: on the route of a collector, where nothing tells what it earns, or one to farm.
+function ns.UI.OnRoute(learn) return learn ~= nil and learn.stop ~= nil and (learn.farm or not learn.gain) end
 
 -- Whether the row has a gear and right-click menu, and which menu is offered.
 local function menuOf(item)
