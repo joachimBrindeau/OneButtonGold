@@ -17,7 +17,7 @@ do
   end
   local function crafting() S.open("Leatherworking") G.frameEnds() return text() end
   start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100
-  has(crafting(), "Buy 1 Item9 from Ann") G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+  has(crafting(), "Buy 1 Item9 from Ann") G.closeProfession()
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
   G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
   do -- two recipes with the same tool
@@ -39,7 +39,7 @@ do
   C.Run() eq(G.bag[1], 200, "nothing made without it") G.near = "Anvil" G.second() eq(OneButtonGoldFrame.go.text, "Craft 100 Item3", "there: offered by itself") eq(OneButtonGoldFrame.go.enabled, true, "and can be clicked") G.near = nil
   G.second() eq(OneButtonGoldFrame.go.text, "Missing: Anvil", "gone again, like a fire that burned out")
   -- Known before the profession is open, also when it was read beside one, and the arrow leads there.
-  G.profession = nil G.fire("TRADE_SKILL_CLOSE") eq(C.NextStep().about, "Opens Leatherworking. Needed nearby: Anvil", "said before") eq(C.NextStep().near.name, "The Anvil", "where it is") eq(C.NextStep().spell, "Leatherworking", "the click still opens it")
+  G.closeProfession() eq(C.NextStep().about, "Opens Leatherworking. Needed nearby: Anvil", "said before") eq(C.NextStep().near.name, "The Anvil", "where it is") eq(C.NextStep().spell, "Leatherworking", "the click still opens it")
   eq(G.pin.x, 0.6, "on the map") has(crafting(), "Missing: Anvil") eq(C.NextStep().near.name, "The Anvil", "and when it is open") eq(C.NextStep().run ~= nil, true, "a click marks it again")
   G.near = "Anvil" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() G.near = nil eq(OneButtonGoldCharDB.recipes[77].places[1], "Anvil", "kept when read beside one")
   local first, other = line(), {} for k, v in pairs(first) do other[k] = v end other.recipe = 78 table.insert(C.Lines(), other)

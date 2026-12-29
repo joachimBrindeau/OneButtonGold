@@ -32,7 +32,7 @@ G.fire("MAIL_SHOW") C.Run() G.deliver() eq(G.bag[1], 200, "materials collected")
 G.closeMail() has(text(), "Craft 100 Item3") eq(C.NextStep().spell, "Leatherworking", "the same click opens the profession")
 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") has(text(), "Craft 100 Item3")
 G.casting = "x" has(text(), "Casting x...") G.casting = nil C.Run()
-G.profession = nil G.fire("TRADE_SKILL_CLOSE") eq(G.bag[3], 100, "crafted") has(text(), "Auction House to post")
+G.closeProfession() eq(G.bag[3], 100, "crafted") has(text(), "Auction House to post")
 
 G.market[3] = { { 200, 5 } } G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3)
 C.Run() eq(#G.posted, 0, "never posts below cost") G.fire("AUCTION_HOUSE_CLOSED")

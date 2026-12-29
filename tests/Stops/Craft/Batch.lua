@@ -96,7 +96,7 @@ for _, replace in ipairs({ false, true }) do
   eq(S.entry("crafted").qty, 5, "logged once for the cast that completed")
   eq(old.counted, true, "counts as work for the original round")
   G.casting, G.spell = "Recipe77", 77
-  G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.clock = G.clock + 6
+  G.closeProfession() G.clock = G.clock + 6
   has(text(), "Crafting 10 of 100", "a cast still running past the wait for an answer")
   G.casting, G.spell = nil, nil craft(77, 1)
   eq(goods.toPost, 10, "the next cast of the batch counts too")

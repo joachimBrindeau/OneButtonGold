@@ -187,7 +187,7 @@ local function leave()
   quotes, payments = 0, {}
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.ns.at.mail then G.closeMail() end
-  if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+  if G.profession then G.closeProfession() end
   deliverGoods() -- they are faster than the way to the next place
 end
 local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() end

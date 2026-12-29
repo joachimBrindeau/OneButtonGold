@@ -141,7 +141,7 @@ do -- a long list is read over several frames, and only kept when it is complete
   G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end eq(known(), 50, "all of them, also when the list came again") eq(reads(), 0, "and then it rests")
   start() reads() G.profession, G.list = "Cooking", { 201 } G.learned[201] = true G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end
   eq(known(), 1, "switched meanwhile: only the new one") eq(OneButtonGoldCharDB.recipes[201].prof, "Cooking", "under its own name")
-  start() reads() G.profession = nil G.fire("TRADE_SKILL_CLOSE") for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
+  start() reads() G.closeProfession() for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
   G.lag, G.list = 0, nil
 end
 G.start() G.list = {} G.learn() eq(OneButtonGoldCharDB.read.Leatherworking, nil, "a list that is still empty was not read") G.list = nil

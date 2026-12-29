@@ -16,7 +16,7 @@ do
     G.inbox[#G.inbox].bid = price * G.quote[2]
     G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
     G.openMail() C.Run() G.deliver() G.closeMail()
-    S.open("Leatherworking") C.Run() G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    S.open("Leatherworking") C.Run() G.closeProfession()
     eq(line().toPost, 100, "made at " .. price)
     return line()
   end
@@ -45,7 +45,7 @@ do
     G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
     G.openMail() C.Run() G.deliver() G.closeMail()
     S.open("Leatherworking") C.Run()
-    G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    G.closeProfession()
     G.fire("AUCTION_HOUSE_SHOW") lookUp(3) C.NextStep()
     return line() and line().held and "held" or line() and line().toPost > 0 and "ready" or "not crafted"
   end
