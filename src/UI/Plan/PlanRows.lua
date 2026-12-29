@@ -50,14 +50,16 @@ function ns.UI.PlanRows(active)
   local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
   for i, w in ipairs(why) do rows[i] = ns.UI.Line(w[1], w[2], ns.UI.NOTE_ICON, { active = i == 1 }) end
   local totals = ns.Collector.Totals()
+  local exchange = ns.Exchanges.Missing()
   if totals then
     table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
     local missing = {}
-    for _, addon in ipairs({ { ns.HasQuestie(), "Questie" }, { ns.HasAllTheThings(), "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
-      if not addon[1] then missing[#missing + 1] = addon[2] end
+    for _, addon in ipairs({ { ns.HasQuestie(), "QuestieDB" }, { ns.HasAllTheThings(), "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
+      if not addon[1] and addon[2] ~= exchange then missing[#missing + 1] = addon[2] end
     end
     if missing[1] then rows[#rows + 1] = ns.UI.Line("To know more sources, add", table.concat(missing, ", "), ns.UI.NOTE_ICON) end
   end
+  if exchange then rows[#rows + 1] = ns.UI.Line("Deliveries need", exchange, ns.UI.NOTE_ICON) end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
     local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. ns.Duration(seconds, true) or "")

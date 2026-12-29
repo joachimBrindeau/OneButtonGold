@@ -31,6 +31,7 @@ local function collected(item)
   elseif l.cost + #(l.costs or {}) > 0 then addValue("Costs", ns.Sources.CostText(l.cost, l.costs, true)) end
   earning(l)
   if l.from == "drop" then addValue("Drops", ns.Collector.Chance(l)) end
+  if type(item.short) == "string" then addValue("Needs", item.short) end
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then
     addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
@@ -87,7 +88,8 @@ function ns.UI.RowTooltip(row)
   if learn and learn.stop and not learn.gain then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
-    else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", ns.Money(learn.cost)) end
+    elseif learn.from == "bags" or learn.from == "craft" then addValue("Would sell for", ns.Money(learn.cost))
+    else addValue("Costs", learn.costs and ns.Sources.CostText(learn.cost, learn.costs) or ns.Money(learn.cost)) end
     earning(learn)
     if learn.from == "drop" then addValue("Drops", ns.Collector.Chance(learn)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end

@@ -1,6 +1,13 @@
 local G = ...
 local eq = G.eq
 
+do
+  local setup = { On = function() end }
+  assert(loadfile(G.path("src/Stops/Delivery.lua")))("OneButtonGold", setup)
+  setup.Deliveries = { Ready = function() return false end }
+  eq(setup.Delivery.Step(), nil, "the delivery stop reads the plan module at call time")
+end
+
 local C, ns, ready, missing, changed
 local function boot(reload, window)
   local function setup(addon)
@@ -27,6 +34,11 @@ quest(11, 5)
 G.questLog[10], G.questLog[11] = true, true
 G.bag[1] = 8
 eq(ns.KeptAside(1), 8, "two accepted quests keep their own copies even when the objectives are ready")
+C_QuestLog.GetTitleForQuestID = function(id) return "Auftrag " .. id end
+local rows = ns.Deliveries.Rows()
+eq(#rows, 2, "accepted quests outside the chain each explain their reserve")
+G.has(rows[1].name, "Auftrag 10")
+G.has(rows[1].note, "3 Item1")
 G.questLog[10] = nil
 G.fire("QUEST_LOG_UPDATE")
 eq(ns.KeptAside(1), 5, "abandoning a quest releases only its own copies")
@@ -133,7 +145,7 @@ eq(ns.Deliveries.Active(), false, "a missing record closes the lesson chain")
 eq(not not ns.Deliveries.Earned(way), false, "closing a lesson chain does not earn its reward")
 quest(10, 4)
 eq(ns.Deliveries.Choose(way), true, "a new chain can be chosen for the same lesson")
-ns.Deliveries.Finish(ns.Deliveries.Next())
+G.fire("QUEST_TURNED_IN", 10, 0, 0)
 eq(ns.Deliveries.Earned(way), true, "a completed chain earns its reward")
 boot(true)
 eq(ns.Deliveries.Earned(way), true, "the completed outcome is saved across reload")
@@ -216,6 +228,8 @@ ready = false
 eq(C.NextStep().phase == "delivery", false, "the delivery stop offers nothing while loading")
 ready = true
 eq(C.NextStep().phase, "delivery", "the main button can continue the open quest")
+ACCEPT, CONTINUE, COMPLETE_QUEST = "Annehmen", "Weiter", "Abschließen"
+eq(C.NextStep().text, CONTINUE .. " " .. GetTitleText(), "progress uses the native label")
 C.Run()
 eq(G.turns, 0, "continuing and taking a reward are separate clicks")
 eq(C.NextStep().run, nil, "the player must choose a reward")

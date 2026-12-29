@@ -24,7 +24,7 @@ local function round(cost, action, held, contest)
   } end
   C_QuestLog.GetQuestRewardCurrencies = function() return { { currencyID = 9, totalRewardAmount = 2 } } end
   HaveQuestRewardData = function() return true end
-  GetQuestLogRewardMoney = function() return 0 end
+  GetQuestLogRewardMoney = function() return 20 end
   C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = points, maxQuantity = 0 } end
   local buy = BuyMerchantItem
   BuyMerchantItem = function(slot, n)
@@ -109,12 +109,13 @@ local function round(cost, action, held, contest)
   G.questLog[10] = true
   G.questItems = { { 1, 1 } }
   G.questWindow(10, "progress", 0)
-  G.onTurn = function() G.bag[1], points = nil, points + 2 end
+  G.onTurn = function() G.bag[1], points, G.questPaid = nil, points + 2, 50 end
   C.Run()
   eq(G.turns, 1, "one confirmed turn-in")
   local entry = ns.char.log[#ns.char.log]
   eq(entry.kind, "delivered", "the completed delivery is logged")
-  eq(entry.why, "2 Token", "the log shows what it paid")
+  eq(entry.copper, 50, "the log stores event copper, not the quoted 20")
+  eq(entry.why, nil, "unobserved reward amounts are not logged as receipts")
   eq(ns.KeptAside(1), 0, "the confirmation releases the goods")
   G.second()
   G.goods = { { id = 5, price = 0, stock = 1, extended = true, costs = { { 9, cost, "Token" } } } }

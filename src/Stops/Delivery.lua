@@ -1,10 +1,10 @@
 -- Carries out the next exchange with the game's own controls.
 local _, ns = ...
-local D, Stop = ns.Deliveries, {}
+local Stop = {}
 ns.Delivery = Stop
 local pending, questAction
 
-local function step(text, run, about) return ns.Step("delivery", text, run, about, run and D.SkipItem() or nil) end
+local function step(text, run, about) return ns.Step("delivery", text, run, about, run and ns.Deliveries.SkipItem() or nil) end
 
 local function visible(panel) return panel and panel:IsVisible() end
 
@@ -50,7 +50,7 @@ local function ask(s, event, action)
     C_Timer.After(ns.ANSWER, function()
       if questAction ~= request then return end
       questAction = nil
-      D.Refuse(s, request.reason or "The game did not confirm the quest action")
+      ns.Deliveries.Refuse(s, request.reason or "The game did not confirm the quest action")
     end)
   end
 end
@@ -75,7 +75,7 @@ local function itemStep(s, r)
   local gains = counts(r.gives)
   if not gains or not next(gains) then return step("The result of this item use is not known") end
   local offer = step("Use " .. ns.Name(r.by.use))
-  offer.skip = D.SkipItem()
+  offer.skip = ns.Deliveries.SkipItem()
   offer.item = r.by.use
   offer.used = function()
     local targets = {}
@@ -87,7 +87,7 @@ local function itemStep(s, r)
     C_Timer.After(ns.ANSWER, function()
       if pending ~= use then return end
       pending = nil
-      D.Refuse(s, use.reason or "The game did not confirm the item use")
+      ns.Deliveries.Refuse(s, use.reason or "The game did not confirm the item use")
     end)
   end
   return offer
@@ -100,10 +100,11 @@ function Stop.CheckUse()
     if ns.Bags(id) < n then return end
   end
   pending = nil
-  D.Finish(use.step)
+  ns.Deliveries.Finish(use.step)
 end
 
 function Stop.Step()
+  local D = ns.Deliveries
   if not D.Ready() then return end
   local s, r = D.Next()
   if s.refused then return end
@@ -149,18 +150,19 @@ function Stop.Step()
   end
   local title = GetTitleText()
   if visible(QuestFrameDetailPanel) then
-    return step("Accept " .. title, ask(s, "QUEST_ACCEPTED", QuestDetailAcceptButton_OnClick))
+    return step(ACCEPT .. " " .. title, ask(s, "QUEST_ACCEPTED", QuestDetailAcceptButton_OnClick))
   end
   if visible(QuestFrameRewardPanel) then
     if GetNumQuestChoices() ~= 0 then return step("Choose your reward for " .. title) end
     if not noRewardDecision(s, r) then return step("Review the cost of " .. title .. " in the quest window") end
-    return step("Finish " .. title, ask(s, "QUEST_TURNED_IN", QuestRewardCompleteButton_OnClick))
+    return step(COMPLETE_QUEST .. " " .. title, ask(s, "QUEST_TURNED_IN", QuestRewardCompleteButton_OnClick))
   end
   if not IsQuestCompletable() then return step("The game is not ready to complete " .. title) end
-  return step("Turn in " .. title, ask(s, "QUEST_COMPLETE", QuestProgressCompleteButton_OnClick))
+  return step(CONTINUE .. " " .. title, ask(s, "QUEST_COMPLETE", QuestProgressCompleteButton_OnClick))
 end
 
 function Stop.Away()
+  local D = ns.Deliveries
   if not D.Ready() then return end
   local s, r = D.Next()
   local _, why = D.Shortages(ns.Owned)
@@ -177,6 +179,7 @@ function Stop.Away()
 end
 
 function Stop.Refused()
+  local D = ns.Deliveries
   if not D.Ready() then return end
   local s = D.Next()
   if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now") end
@@ -185,6 +188,7 @@ function Stop.Refused()
 end
 
 local function answered(event, id)
+  local D = ns.Deliveries
   local s, r = D.Next()
   if not (r and r.by.quest == id) then return end
   if questAction and questAction.step == s and questAction.event == event then
@@ -195,11 +199,19 @@ local function answered(event, id)
   end
   ns.RefreshStep()
 end
-ns.On("QUEST_ACCEPTED", function(id) D.Accepted(id) answered("QUEST_ACCEPTED", id) end)
-ns.On("QUEST_REMOVED", D.Removed)
+ns.On("QUEST_ACCEPTED", function(id)
+  ns.Deliveries.Accepted(id)
+  if ns.Exchanges.OfQuest(id) then ns.Refresh() end
+  answered("QUEST_ACCEPTED", id)
+end)
+ns.On("QUEST_REMOVED", function(id)
+  ns.Deliveries.Removed(id)
+  if ns.Exchanges.OfQuest(id) then ns.Refresh() end
+end)
 ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
 ns.On("QUEST_TURNED_IN", function(id, xp, copper)
+  local D = ns.Deliveries
   if questAction and D.Quest(questAction.step) == id then questAction = nil end
   D.TurnedIn(id, xp, copper)
 end)
@@ -208,6 +220,6 @@ ns.On("UI_ERROR_MESSAGE", function(_, reason)
   if request then request.reason = reason end
 end)
 ns.On("QUEST_LOG_UPDATE QUEST_PROGRESS QUEST_FINISHED QUEST_ITEM_UPDATE", function()
-  if D.Active() then ns.RefreshStep() end
+  if ns.Deliveries.Active() then ns.RefreshStep() end
 end)
 ns.On("BAG_UPDATE_DELAYED", Stop.CheckUse)

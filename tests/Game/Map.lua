@@ -20,11 +20,12 @@ return function()
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
   G.questLog, G.questDone, G.turns = {}, {}, 0
-  G.questMoney = 0
+  G.questMoney, G.questPaid = 0, 0
   G.questItems, G.questCurrencies = {}, {}
   G.progressError, G.refusal, G.onTurn = nil, nil, nil
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
-    IsOnQuest = function(id) return G.questLog[id] == true end }
+    IsOnQuest = function(id) return G.questLog[id] == true end,
+    GetTitleForQuestID = function() end }
   G.questWindow = function(id, kind, choices)
     G.questID, G.questPanel, G.questChoices = id, kind, choices or 0
     G.fire(kind == "reward" and "QUEST_COMPLETE" or kind == "detail" and "QUEST_DETAIL" or "QUEST_PROGRESS")
@@ -33,6 +34,7 @@ return function()
   QuestFrameProgressPanel, QuestFrameRewardPanel, QuestFrameDetailPanel = panel("progress"), panel("reward"), panel("detail")
   GetQuestID = function() return G.questID end
   GetTitleText = function() return "Entrega" end
+  ACCEPT, CONTINUE, COMPLETE_QUEST = "Accept", "Continue", "Complete Quest"
   GetNumQuestChoices = function() return G.questChoices end
   GetNumQuestItems = function() return #G.questItems end
   GetNumQuestCurrencies = function() return #G.questCurrencies end
@@ -57,7 +59,7 @@ return function()
     local id = G.questID
     G.questLog[id], G.questDone[id], G.questPanel = nil, true, nil
     if G.onTurn then G.onTurn() end
-    G.fire("QUEST_TURNED_IN", id, 0, 0)
+    G.fire("QUEST_TURNED_IN", id, 0, G.questPaid)
     G.fire("QUEST_FINISHED")
   end
   C_Reputation = { GetFactionDataByID = function() end }

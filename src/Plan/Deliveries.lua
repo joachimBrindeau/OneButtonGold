@@ -164,22 +164,14 @@ local function text(r, costs)
     if c.key == "g" then gold = gold + (c.qty or 0) else other[#other + 1] = c end
   end
   local q = r.by.quest and ns.Quest(r.by.quest)
+  local title = r.by.quest and C_QuestLog.GetTitleForQuestID(r.by.quest)
   local id = r.by.item or r.by.use
   local price = (#other > 0 or gold > 0) and ns.Sources.CostText(gold, #other > 0 and other or nil) or nil
-  return id and ns.Name(id) or q and q.name or r.id, price
+  return id and ns.Name(id) or title or q and q.name or r.id, price
 end
 
-function D.Rows()
-  local out = {}
-  for _, s in ipairs(D.List()) do
-    local r, n = ns.Exchanges.Get(s.id), D.Remaining(s)
-    if r and n > 0 then
-      local name, cost = text(r, r.takes and r.takes[s.alt])
-      local near = r.place and ns.Nearest(r.place)
-      out[#out + 1] = { name = name .. (near and " at " .. near.name or ""), qty = n, note = s.refused or cost }
-    end
-  end
-  return out
+local function accepted(r, planned)
+  return not planned[r.id] and r.by.quest and r.takes and C_QuestLog.IsOnQuest(r.by.quest)
 end
 
 local function quantity(takes, key)
@@ -188,6 +180,46 @@ local function quantity(takes, key)
     if cost.key == key and cost.qty then n = n + cost.qty end
   end
   return n
+end
+
+local function questReserve(r, key)
+  local most = 0
+  for _, takes in ipairs(r.takes) do most = math.max(most, quantity(takes, key)) end
+  return most
+end
+
+function D.Rows()
+  local out, planned, kept = {}, {}, {}
+  for _, s in ipairs(D.List()) do
+    local r, n = ns.Exchanges.Get(s.id), D.Remaining(s)
+    if r and n > 0 then
+      planned[r.id] = true
+      local name, cost = text(r, r.takes and r.takes[s.alt])
+      local near = r.place and ns.Nearest(r.place)
+      out[#out + 1] = { name = name .. (near and " at " .. near.name or ""), qty = n, note = s.refused or cost }
+    end
+  end
+  ns.Exchanges.Each(function(r)
+    if not accepted(r, planned) then return end
+    local costs, seen = {}, {}
+    for _, takes in ipairs(r.takes) do
+      for _, cost in ipairs(takes) do
+        local key = cost.key
+        if key:sub(1, 1) == "i" and not seen[key] then
+          seen[key] = true
+          local qty = questReserve(r, key)
+          if qty > 0 then costs[#costs + 1] = { key = key, qty = qty } end
+        end
+      end
+    end
+    if not costs[1] then return end
+    table.sort(costs, function(a, b) return a.key < b.key end)
+    local name, cost = text(r, costs)
+    kept[#kept + 1] = { name = name, note = "Kept aside: " .. cost, key = r.id }
+  end)
+  table.sort(kept, function(a, b) return a.name < b.name or a.name == b.name and a.key < b.key end)
+  for _, row in ipairs(kept) do out[#out + 1] = row end
+  return out
 end
 
 -- Future exchanges may supply a later step, but cannot supply an earlier one.
@@ -207,11 +239,9 @@ local function needed(key, buying, paying)
   end
   if buying then return n end
   for _, r in ipairs(ns.Exchanges.Taking(key)) do
-    if not planned[r.id] and r.by.quest and r.takes and C_QuestLog.IsOnQuest(r.by.quest) then
+    if accepted(r, planned) then
       -- Until the game identifies a chosen alternative, none of its goods are safe to sell.
-      local most = 0
-      for _, takes in ipairs(r.takes) do most = math.max(most, quantity(takes, key)) end
-      n = n + most
+      n = n + questReserve(r, key)
     end
   end
   return n
@@ -278,8 +308,7 @@ function D.Finish(s, copper)
   s.done, s.accepted = s.done + 1, nil
   local r = ns.Exchanges.Get(s.id)
   if r and not r.by.vendor then
-    local name, reward = text(r, r.gives)
-    ns.Log("delivered", { name = name, qty = 1, why = reward, copper = copper })
+    ns.Log("delivered", { name = text(r), qty = 1, copper = copper and copper > 0 and copper or nil })
   end
   if not D.Active() then
     ended("done")
