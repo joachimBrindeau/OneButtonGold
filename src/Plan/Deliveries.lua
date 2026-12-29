@@ -74,7 +74,7 @@ function D.Set(chain, owner)
   local crafts, placed, ids = {}, {}, {}
   for id, m in pairs(chain.makes or {}) do
     local recipe = ns.char.recipes[m.recipe]
-    if not recipe or recipe.output ~= id or m.qty % recipe.yield ~= 0 then return end
+    if not recipe or P.Product(recipe) ~= id or m.qty % P.Yield(recipe) ~= 0 then return end
     ids[#ids + 1] = id
   end
   table.sort(ids)

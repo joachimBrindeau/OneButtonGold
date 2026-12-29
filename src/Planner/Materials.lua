@@ -2,6 +2,17 @@
 local _, ns = ...
 local P = ns.Planner
 
+-- The item of a balance, nil for another kind.
+local items = {}
+function P.ItemOf(key)
+  if items[key] == nil then items[key] = tonumber(key:match("^i(%d+)$")) or false end
+  return items[key] or nil
+end
+function P.Balances(id, qty) return { { key = "i" .. id, qty = qty } } end
+-- What one run of a craft or resale makes, and how many. Nil for a recipe that cannot be planned.
+function P.Product(o) return o.gives and P.ItemOf(o.gives[1].key) end
+function P.Yield(o) return o.gives[1].qty end
+
 -- What a line still uses up: the materials of a craft that is not finished, for one craft each.
 function P.Inputs(l) return l.recipe and l.left > 0 and l.inputs or {} end
 -- True for goods that a vendor sells for gold, to sell as they are: nothing makes them, and no balance pays for them.

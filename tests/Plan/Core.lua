@@ -119,7 +119,16 @@ table.insert(C.Lines(), mine) G.bag[1] = 200 C.MakePlan() eq(OneButtonGoldCharDB
 G.fire("AUCTION_HOUSE_CLOSED") S.open("Leatherworking") eq(C.NextStep().run, nil, "not crafted away")
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
-C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(OneButtonGoldCharDB.recipes[77].output, 3, "recipes too")
+C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[77]), 3, "recipes too")
+do -- recipes saved before they had takes and gives
+  local r = OneButtonGoldCharDB.recipes[77]
+  local takes, gives = r.takes[1], r.gives[1]
+  r.inputs, r.output, r.yield, r.takes, r.gives = {}, 3, gives.qty, nil, nil
+  for i, t in ipairs(takes) do r.inputs[i] = { tonumber(t.key:sub(2)), t.qty } end
+  C = G.login() r = OneButtonGoldCharDB.recipes[77]
+  eq(r.inputs, nil, "the old form is gone") eq(r.gives[1].key, "i3", "what it makes") eq(r.gives[1].qty, gives.qty, "how many") eq(#r.takes[1], #takes, "all materials")
+  for i, t in ipairs(takes) do eq(r.takes[1][i].key, t.key, "each material") eq(r.takes[1][i].qty, t.qty, "and how many") end
+end
 OneButtonGoldCharDB.mail[1], OneButtonGoldDB.sales["PvP Horde"].a, OneButtonGoldDB.never.b, OneButtonGoldDB.single[4] = 5, 1, 1, 1 G.login()
 awaited(5, "awaited mail too") eq(OneButtonGoldDB.vendor[2].price, 50, "vendors too")
 eq(OneButtonGoldDB.sales["PvP Horde"].a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")

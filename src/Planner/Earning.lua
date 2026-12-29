@@ -105,9 +105,9 @@ function P.Earn(wants, env)
   -- The quote supplies the price tree, including prices of held reagents. Only missing goods need cash.
   local function make(s, k, qty, id, offer)
     local r, prior = offer.recipe, s.makes[id]
-    local runs = math.ceil(qty / r.yield)
-    local total, seconds = (prior and prior.qty or 0) + runs * r.yield, castTime(r.recipe)
-    if not seconds or prior and prior.recipe ~= r.recipe or runs * r.yield > fit(s, k) then return end
+    local runs = math.ceil(qty / P.Yield(r))
+    local total, seconds = (prior and prior.qty or 0) + runs * P.Yield(r), castTime(r.recipe)
+    if not seconds or prior and prior.recipe ~= r.recipe or runs * P.Yield(r) > fit(s, k) then return end
     local cost = 0
     for _, u in ipairs(offer.units) do
       local input, need = "i" .. u.id, runs * u.qty
@@ -124,7 +124,7 @@ function P.Earn(wants, env)
     end
     s.makes[id] = { qty = total, recipe = r.recipe, units = prior and prior.units or flat(offer), unit = offer.unit }
     s.seconds = s.seconds + P.CraftSeconds(runs * seconds, env)
-    change(s, k, runs * r.yield)
+    change(s, k, runs * P.Yield(r))
     return s, cost
   end
 

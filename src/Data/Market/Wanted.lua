@@ -23,8 +23,8 @@ function ns.Sources.Wanted(lines)
     list[#list + 1] = id
   end
   ns.Sources.EachRecipe(function(r)
-    want(r.output)
-    for _, input in ipairs(r.inputs or {}) do want(input[1]) end
+    want(ns.Planner.Product(r))
+    for _, input in ipairs(r.takes and r.takes[1] or {}) do want(ns.Planner.ItemOf(input.key)) end
   end)
   local function wantBalance(balance)
     local kind, id = ns.Sources.CostOf(balance.key)

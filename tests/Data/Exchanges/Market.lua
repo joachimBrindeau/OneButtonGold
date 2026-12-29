@@ -232,7 +232,7 @@ local function contested(replace)
     end
     ns.Sources.Opportunities = function(earn, have)
       local function resaleOption(id, offer)
-        return { key = "v" .. id, output = id, yield = 1, stock = 1, inputs = {},
+        return { key = "v" .. id, takes = { {} }, gives = ns.Planner.Balances(id, 1), stock = 1,
           offer = offer, exchange = assert(ns.Planner.PriceWay(offer, have, earn)) }
       end
       local out = { resaleOption(5, sale) }

@@ -146,7 +146,7 @@ end
 function ns.Sources.BagItems()
   local out = {}
   local function add(id) if id and isBag(id) then out[id] = true end end
-  ns.Sources.EachRecipe(function(r) add(r.output) end)
+  ns.Sources.EachRecipe(function(r) add(ns.Planner.Product(r)) end)
   for id in pairs(ns.db.vendor) do add(id) end
   for _, id in ipairs(ns.FindBags()) do add(id) end
   return out
@@ -214,7 +214,7 @@ function ns.Sources.Learnable(lineOf, earn, payment)
   addBags(out, lineOf)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
-    if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
+    if r.takes and not ns.Sources.Knows(id) and ns.Sources.Price(ns.Planner.Product(r)) and ns.Sources.Sellable(ns.Planner.Product(r)) then
       for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, payment)) do
         out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
       end

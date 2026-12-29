@@ -6,8 +6,8 @@ local eq = G.eq
 local function sale(now, listed, median) return { now = now, low = math.min(now, median or now), median = median or now, days = 9, listed = listed or 10000 } end
 -- recipe(output, { item, count, ... }, yield, casts allowed)
 local function recipe(output, inputs, yield, stock)
-  local r = { key = "r" .. output, output = output, yield = yield or 1, stock = stock, inputs = {}, recipe = output, prof = "X" }
-  for i = 1, #inputs, 2 do r.inputs[#r.inputs + 1] = { inputs[i], inputs[i + 1] } end
+  local r = { key = "r" .. output, takes = { {} }, gives = P.Balances(output, yield or 1), stock = stock, recipe = output, prof = "X" }
+  for i = 1, #inputs, 2 do table.insert(r.takes[1], { key = "i" .. inputs[i], qty = inputs[i + 1] }) end
   return r
 end
 -- points: as for env.skill, a point worth this many seconds (worth). profile: what it sets.
@@ -15,7 +15,7 @@ end
 local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
-  for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
+  for i, r in ipairs(w.recipes) do local id = P.Product(r) opps[i], recipes[id] = r, recipes[id] or {} table.insert(recipes[id], r) end
   local env = G.env({ recipes = recipes, errand = w.errand, seconds = w.seconds, skip = w.skip, sales = w.sales, prices = w.prices,
     vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end })

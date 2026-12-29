@@ -128,8 +128,8 @@ end
 local function crafting()
   local tools, goods = {}, {}
   for _, r in pairs(ns.char.recipes) do
-    goods[r.output] = true
-    for _, i in ipairs(r.inputs) do goods[i[1]] = true end
+    goods[ns.Planner.Product(r)] = true
+    for _, i in ipairs(r.takes[1]) do goods[ns.Planner.ItemOf(i.key)] = true end
     for _, name in ipairs(r.tools or {}) do tools[name] = true end
   end
   return { tools = tools, goods = goods }

@@ -29,9 +29,9 @@ local function cheapest(id, env, busy, depth, makeOnly)
   for _, r in ipairs(env.recipes[id] or {}) do
     if not env.skip[r.key] and not (env.deliveryCraftsOnly and (r.stock or env.missingTools and #env.missingTools(r.recipe) > 0)) then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
-      if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
+      if cost and cost > 0 and (not best or cost / P.Yield(r) < best.unit) then
         -- Should making it fail, the Auction House may still sell it at this price.
-        best = { unit = cost / r.yield, safe = safe / r.yield, source = "ah", recipe = r, units = units }
+        best = { unit = cost / P.Yield(r), safe = safe / P.Yield(r), source = "ah", recipe = r, units = units }
       end
     end
   end
@@ -59,10 +59,10 @@ function P.BuyQuote(id, env) return cheapest(id, env, {}, 0) end
 function costOf(o, env, busy, depth)
   local cost, units = (fixed(o)), {}
   local safe = cost
-  for i, input in ipairs(o.inputs) do
-    local u = cheapest(input[1], env, busy, depth)
+  for i, input in ipairs(o.takes[1]) do
+    local u = cheapest(P.ItemOf(input.key), env, busy, depth)
     if not u then return end
-    u.id, u.qty = input[1], input[2]
+    u.id, u.qty = P.ItemOf(input.key), input.qty
     units[i], cost, safe = u, cost + u.unit * u.qty, safe + u.safe * u.qty
   end
   return cost, safe, units
@@ -94,7 +94,7 @@ local function costFor(o, env, changed)
   local costs = not changed and env.costs
   local c = costs and costs[o]
   if not c then
-    c = { costOf(o, env, { [o.output] = true }, P.MAX_DEPTH) }
+    c = { costOf(o, env, { [P.Product(o)] = true }, P.MAX_DEPTH) }
     if costs then costs[o] = c end
   end
   return c[1], c[2], c[3]
@@ -102,25 +102,25 @@ end
 
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough. changed: as above.
 local function candidate(o, env, changed)
-  local sale = not env.skip[o.key] and env.price(o.output)
+  local sale = not env.skip[o.key] and env.price(P.Product(o))
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costFor(o, env, changed)
   if not cost or cost <= 0 and units[1] then return end
-  local sold, expired, unit, priced = env.sales(o.output)
+  local sold, expired, unit, priced = env.sales(P.Product(o))
   local price = P.Ask(sale, unit, priced)
-  local rate = env.rate and env.rate(o.output)
+  local rate = env.rate and env.rate(P.Product(o))
   local share = P.Share(sold, expired, rate)
-  local lost = share < 1 and (1 - share) * env.deposit(o.output) * o.yield or 0 -- goods that expire cost their deposit
-  local income = P.Net(price) * o.yield
+  local lost = share < 1 and (1 - share) * env.deposit(P.Product(o)) * P.Yield(o) or 0 -- goods that expire cost their deposit
+  local income = P.Net(price) * P.Yield(o)
   local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run
   if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
-  local daily, way = rate and env.daily(o.output), profile(env)
+  local daily, way = rate and env.daily(P.Product(o)), profile(env)
   local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.listed, daily and daily * way.demand)
-    - env.have(o.output)
+    - env.have(P.Product(o))
   if cap <= 0 then return end
-  local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / o.yield)))
+  local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / P.Yield(o))))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
   return { o = o, units = units, cost = cost, safe = safe, income = income,
@@ -151,12 +151,12 @@ local function take(units, n, stock, parts)
     stock.from[u.id] = source
     if need > 0 then
       if r then
-        local runs = math.ceil(need / r.yield)
+        local runs = math.ceil(need / P.Yield(r))
         if not reserveCasts(stock.casts, r, runs) then return nil, r.key end
         local c, s = take(u.units, runs, stock, parts)
         if not c then return nil, s or r.key end
         cost, safe = cost + c, safe + s
-        stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
+        stock.owned[u.id] = stock.owned[u.id] + runs * P.Yield(r) - need
         parts[#parts + 1] = { u = u, runs = runs }
       else
         local key = u.source == "vendor" and -u.id or u.id -- item IDs are positive; vendor stock is separate from AH supply
@@ -191,7 +191,7 @@ end
 -- Only used to choose, like time. Nothing when we do not know how many sell a day.
 local function waiting(c, n, worth, env)
   if not c.daily then return 0 end
-  local days = (env.have(c.o.output) + n * c.o.yield) / math.max(c.daily, 0.001)
+  local days = (env.have(P.Product(c.o)) + n * P.Yield(c.o)) / math.max(c.daily, 0.001)
   return worth * profile(env).hold * math.max(0, days - 1)
 end
 
@@ -246,7 +246,7 @@ local function try(c, n, stock, gold, env)
   if c.o.exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end -- one in each plan
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
     carried = over(stock.carried), bought = {}, used = {} }, {}
-  local resold = P.FromVendor(c.o) and c.o.output -- always bought: those we own are no materials for it
+  local resold = P.FromVendor(c.o) and P.Product(c.o) -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
@@ -280,19 +280,19 @@ local function try(c, n, stock, gold, env)
     -- take() adds the parts of each part before that part, so their recorded costs are ready here.
     for _, p in ipairs(parts) do
       local costNow, costWorst = recorded(p.u.units, env, after.made, after.bought)
-      after.made[p.u.id] = { cost = costNow / p.u.recipe.yield, worst = costWorst / p.u.recipe.yield }
+      after.made[p.u.id] = { cost = costNow / P.Yield(p.u.recipe), worst = costWorst / P.Yield(p.u.recipe) }
     end
     recordedCost, worst = recorded(c.units, env, after.made, after.bought)
   end
   if spend == 0 then cost = paid end
   -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
-  local dearest = env.paid and env.paid(c.o.output) or 0
-  cost = math.max(cost, paid, recordedCost * n, dearest * c.o.yield * n)
+  local dearest = env.paid and env.paid(P.Product(c.o)) or 0
+  cost = math.max(cost, paid, recordedCost * n, dearest * P.Yield(c.o) * n)
   -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
   -- the recorded cost may also rise for owned copies of a material we buy more of.
   -- Goods still to post join this line, which then keeps to the stricter limit of both, see P.Inherit.
-  local least = env.least and env.least(c.o.output) or 0
-  local tooLow = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * c.o.yield * n, spend)
+  local least = env.least and env.least(P.Product(c.o)) or 0
+  local tooLow = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * P.Yield(c.o) * n, spend)
   if env.unused and spend == 0 and (tooLow or brings <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = brings < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
@@ -315,8 +315,8 @@ local function try(c, n, stock, gold, env)
   end
   if skillOnly(env) and not useful then return end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
-  env.errand(after.todo, "post", c.o.output)
-  after.goods[c.o.output] = (after.goods[c.o.output] or 0) + n * c.o.yield
+  env.errand(after.todo, "post", P.Product(c.o))
+  after.goods[P.Product(c.o)] = (after.goods[P.Product(c.o)] or 0) + n * P.Yield(c.o)
   local more = moreLoads(after, stock, env)
   local trips = newTrips(after.todo, stock) + more * P.TRIPS
   seconds = seconds + trips
@@ -336,7 +336,7 @@ end
 -- do not pay for the trips and the loads of their goods. Nil when we cannot tell: a part can be made for several runs at once,
 -- and what we own may need a reason why it stays unused, which try() gives.
 local function refused(c, stock, gold, env)
-  local resold, todo, gain, buys = P.FromVendor(c.o) and c.o.output, {}, c.income, false
+  local resold, todo, gain, buys = P.FromVendor(c.o) and P.Product(c.o), {}, c.income, false
   for _, u in ipairs(c.units) do
     if u.recipe then return end
     if u.id == resold or stock.owned[u.id] <= 0 then
@@ -347,19 +347,19 @@ local function refused(c, stock, gold, env)
   local skilled = skill(c.o, 1, over(stock.gained), env) > 0
   if skillOnly(env) and not skilled then return function() return true end end
   if not buys then return end
-  env.errand(todo, "post", c.o.output)
+  env.errand(todo, "post", P.Product(c.o))
   local wage, trips = env.wage or 0, newTrips(todo, stock)
   gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
   if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
   local timed = not (profile(env).skillTime < 1 and skilled) -- else its time may count for nothing
-  local id, had = c.o.output, stock.goods[c.o.output] or 0
+  local id, had = P.Product(c.o), stock.goods[P.Product(c.o)] or 0
   local before = env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
   return function(n)
     local spend = 0
     for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
     if spend > math.max(0, gold) + 0.001 then return true end -- a hair more, as sums are rounded
     if not timed then return false end
-    local more = before and math.max(0, env.fills(id, had + n * c.o.yield, env.slots) - before) or 0
+    local more = before and math.max(0, env.fills(id, had + n * P.Yield(c.o), env.slots) - before) or 0
     return gain * n - (trips + more * P.TRIPS) * wage < -0.001
   end
 end
@@ -373,7 +373,7 @@ local function fitBest(o, env, stock, left, share, swap)
     if env.pause then env.pause() end
     local c = candidate(o, known, changed)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
-    local gold, short = c and math.min(left, share - env.have(o.output) * c.cost / o.yield), nil
+    local gold, short = c and math.min(left, share - env.have(P.Product(o)) * c.cost / P.Yield(o)), nil
     local no = c and refused(c, stock, gold, env)
     for n = c and c.runs or 0, 1, -1 do
       if env.pause then env.pause() end
@@ -430,7 +430,7 @@ local function partsFirst(lines)
   return out
 end
 
--- opps: { key, output, yield, inputs = { { id, qty } }, stock }, with recipe for a craft and exchange for what balances pay
+-- opps: { key, takes, gives, stock }, takes and gives as in Data/Exchanges/Store.lua, with recipe for a craft and exchange for what balances pay
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
@@ -461,7 +461,7 @@ local function fill(opps, env, budget, swap)
     repeat
       best, still = nil, {}
       for _, o in ipairs(open) do
-        local line = lines[o.output]
+        local line = lines[P.Product(o)]
         local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * way.share, swap)
         if fit then
           still[#still + 1] = o -- what does not fit now will not fit later
@@ -475,7 +475,7 @@ local function fill(opps, env, budget, swap)
           P.Grow(lineOf(plan, parts, r.key, r, p.u.units, p.u.unit), p.runs)
         end
         local c = best.c
-        P.Grow(lineOf(plan, lines, c.o.output, c.o, c.units, 0, c), best.n, best)
+        P.Grow(lineOf(plan, lines, P.Product(c.o), c.o, c.units, 0, c), best.n, best)
         left = left - best.cash -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
@@ -643,7 +643,7 @@ function P.Learn(opps, lessons, terms, budget)
       local repays = false -- never what an earlier look left in l.worth
       if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
         all[#opps + 1] = o
-        repays, l.output = weigh(l, o, bestPlan(all, terms, budget), before, terms, cost), o.output
+        repays, l.output = weigh(l, o, bestPlan(all, terms, budget), before, terms, cost), P.Product(o)
       end
       if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end
     end

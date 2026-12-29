@@ -602,7 +602,7 @@ local function craftDelivery()
   quest(10, 1)
   G.bag[2] = 1
   local recipe = assert(ns.char.recipes[77])
-  recipe.output, recipe.yield, recipe.inputs = 1, 1, { { 2, 1 } }
+  recipe.takes, recipe.gives = { ns.Planner.Balances(2, 1) }, ns.Planner.Balances(1, 1)
   assert(ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {},
     makes = { [1] = { recipe = 77, qty = 1, unit = 10, units = { { id = 2, qty = 1, unit = 10, source = "vendor" } } } } }))
   return assert(ns.Deliveries.CraftParts()[1])

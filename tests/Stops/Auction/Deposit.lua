@@ -9,8 +9,8 @@ do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
   local P = G.planner()
   local function plan(sold, expired, deposit, yield, made)
-    return P.Plan({ { key = "r3", recipe = 1, output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, G.env({
-      recipes = made and { { { key = "r1", recipe = 1, output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},
+    return P.Plan({ { key = "r3", recipe = 1, takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 3, qty = yield or 1 } } } }, G.env({
+      recipes = made and { { { key = "r1", recipe = 1, takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } } } or {},
       sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end,
       vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
       prices = { [3] = { now = 600, low = 600, median = 600, days = 9, listed = 5000 } } }), 1e6).lines

@@ -46,7 +46,7 @@ do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
   local P = G.planner()
   local function own(sold, expired, unit, now)
-    return P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, G.env({
+    return P.Plan({ { key = "r3", recipe = 1, takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 3, qty = 1 } } } }, G.env({
       sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, vendor = function() return 200 end,
       prices = { [3] = { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } } }), 1e6).lines[1]
   end
@@ -77,8 +77,8 @@ do
   eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "since the first we know of") eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "which stays")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, G.env({
-      recipes = { { { key = "r1", recipe = 1, output = 1, yield = 1, inputs = { { 6, 1 } } } } },
+    local l = P.Plan({ { key = "r3", recipe = 1, takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 3, qty = 1 } } } }, G.env({
+      recipes = { { { key = "r1", recipe = 1, takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } } },
       sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
       prices = { [3] = { now = 600, low = 600, median = 600, days = 9, listed = 5000 } } }), 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)

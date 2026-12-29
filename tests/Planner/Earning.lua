@@ -49,7 +49,7 @@ eq(chain.buys[1].qty, 6, "six goods to buy")
 eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
 
 do
-  local recipe = { key = "r40", recipe = 40, output = 1, yield = 2, inputs = { { 2, 1 } } }
+  local recipe = { key = "r40", recipe = 40, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 2 } } }
   local reads = {}
   local function quote(product, material, skip, held, terms)
     reads = {}

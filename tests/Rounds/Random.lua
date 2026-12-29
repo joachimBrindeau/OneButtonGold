@@ -729,7 +729,7 @@ for run = 1, RUNS do
   random, lastAuction, unanswered, paid, sales, late, G.withdrawn = G.random(run), 100, {}, 0, 0, {}, nil
   if run % 2 == 0 then S.two() else S.bought() end
   price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
-  if run % 6 == 0 then char().recipes[80] = { key = "r80", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } } end
+  if run % 6 == 0 then char().recipes[80] = { key = "r80", recipe = 80, prof = "Mining", takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } end
   leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
   if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
   -- Some goods are on sale already, so that they can come back while others wait in the bags.

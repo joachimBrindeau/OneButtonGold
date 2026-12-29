@@ -6,11 +6,12 @@ local P = ns.Planner
 -- unitCost: the most one of them cost us. held: what one would lose now, while it waits for a better price.
 -- loss: how much less than that one may bring, for the skill it gives. Nil for none.
 -- sale: how it sells. Without it the line is a part, a material we make ourselves: never posted.
+-- o: a craft or resale, or a line to take over.
 function P.NewLine(o, units, unitCost, sale)
   local inputs = {}
   for i, u in ipairs(units) do inputs[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, made = u.recipe and true } end
   sale = sale or {}
-  return { key = o.key, output = o.output, yield = o.yield, inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
+  return { key = o.key, output = o.output or P.Product(o), yield = o.yield or P.Yield(o), inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
     left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, exchange = o.exchange,
     price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end

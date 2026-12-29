@@ -29,7 +29,7 @@ eq(runs({}, { budget = 10000 }), 6, "a third of the gold") eq(runs({ share = 0.5
 local function slow() return { item = 4, recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800) }, seconds = function(id) return id == 4 and 60 or 3 end } end
 eq(runs({}, slow()), 0, "too slow") eq(runs({ craft = 0 }, slow()) > 0, true, "craft")
 do -- plain
-  local function points(r) return r.output == 4 and 1 or 0, "X", 1000 end
+  local function points(r) return P.Product(r) == 4 and 1 or 0, "X", 1000 end
   local function plain(n, item) local w = slow() w.points, w.item = points, item return runs({ point = 60, plain = n }, w) > 0 end
   eq(plain(1, 3), true, "also what only earns gold") eq(plain(0, 3), false, "plain") eq(plain(0, 4), true, "what gives skill stays")
 end

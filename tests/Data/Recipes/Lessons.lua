@@ -32,7 +32,7 @@ do
   eq(l.gain > l.cost, true, "repays its cost") eq(l.skill, nil, "we have the skill") eq(phase("learn")[1].id, 50, "shows the recipe item") eq(C.Lines()[1].output ~= 8, true, "not planned before it is learned")
   C.PinLesson(l) eq(G.pin, nil, "no trip to a merchant we already have open")
   items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() G.frameEnds() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
-  G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(OneButtonGoldCharDB.lessons[90], nil, "forgotten") eq(OneButtonGoldCharDB.recipes[90].output, 8, "and known")
+  G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(OneButtonGoldCharDB.lessons[90], nil, "forgotten") eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[90]), 8, "and known")
   l = advise(function() offer(70) end) eq(l.cost, 70, "the price we see")
   local function soldOut() offer(70, 0) end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")

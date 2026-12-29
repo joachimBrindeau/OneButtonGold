@@ -136,7 +136,7 @@ local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the
 do -- What a vendor has for resale does not add to what an AH check found for crafting.
   local material = sale(100, 500)
   material.supply = 5
-  local resale = { key = "v1", output = 1, yield = 1, stock = 40, inputs = { { 1, 1 } } }
+  local resale = { key = "v1", takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } }, stock = 40 }
   p = plan({ recipes = { recipe(3, { 1, 2 }), resale }, prices = { [1] = material, [3] = sale(420, 500) }, vendor = { [1] = 10 }, stock = { [1] = 40 }, budget = 10000 })
   eq(find(p, 3).left, 2, "only two crafts fit the five AH materials")
   eq(P.FromVendor(find(p, 1)), true, "resale counts against the vendor stock instead")

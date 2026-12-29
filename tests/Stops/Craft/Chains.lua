@@ -9,7 +9,7 @@ local C
 do
   local function world(window, ore)
     C = G.start(window) G.scan["6"] = ore or 90 G.market[6] = { { ore or 90, 5000 } } G.learn() -- at 90 Item1 is worth making, not selling
-    OneButtonGoldCharDB.recipes[80] = { key = "r80", recipe = 80, prof = "Mining", output = 1, yield = 1, inputs = { { 6, 1 } } }
+    OneButtonGoldCharDB.recipes[80] = { key = "r80", recipe = 80, prof = "Mining", takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } }
     C_TradeSkillUI.CraftRecipe = function(id, n)
       for _ = 1, n do
         if id == 80 then G.bag[6] = G.bag[6] - 1 G.add(1, 1) else G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1 G.add(3, 1) end
@@ -50,7 +50,7 @@ do
   world() C.Skip(get("r77"), true) C.MakePlan() eq(#C.Lines(), 0, "without the product, no parts either")
   world() G.scan["1"], OneButtonGoldDB.vendor[1] = nil, { price = 50, stock = 0 } C.MakePlan() eq(get("r80", true) ~= nil, true, "made when the vendor is sold out")
   world() OneButtonGoldDB.never.r80 = true C.MakePlan() eq(#C.Lines(), 1, "a recipe never listed makes no parts")
-  world() OneButtonGoldCharDB.recipes[81] = { key = "r81", recipe = 81, prof = "Mining", output = 6, yield = 1, inputs = { { 1, 1 } } }
+  world() OneButtonGoldCharDB.recipes[81] = { key = "r81", recipe = 81, prof = "Mining", takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 6, qty = 1 } } }
   G.scan["6"] = nil C.MakePlan() eq(#C.Lines(), 1, "a circle is no source")
 
   world(false, 20) part, goods = get("r80", true), get("r77") -- cheap ore: Item1 is sold too, made by the same recipe

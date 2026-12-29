@@ -14,7 +14,7 @@ local function world(points, w)
 end
 -- each: points of one craft by item. room: what is left to gain, for all. profs: by item.
 local function gives(each, room, profs)
-  return function(r) return each[r.output] or 0, profs and profs[r.output] or "X", room or 1000 end
+  return function(r) return each[P.Product(r)] or 0, profs and profs[P.Product(r)] or "X", room or 1000 end
 end
 
 local gold = world()
@@ -83,7 +83,7 @@ do -- a profile that only wants skill
   p = only(gives({ [3] = 0.75 }, 10)) eq(find(p, 3).runs, 14, "the last run may give part of a point")
   p = only(gives({ [3] = 1 }, 10), { free = { [1] = 50 } }) eq(find(p, 3).runs, 10, "nor of materials we own")
   eq(#only(gives({}), { free = { [1] = 50 } }).lines, 0, "which are no reason either")
-  local function resell() return { recipes = { { key = "v5", output = 5, yield = 1, inputs = { { 5, 1 } } } }, prices = { [5] = sale(2000) }, vendor = { [5] = 500 } } end
+  local function resell() return { recipes = { { key = "v5", takes = { { { key = "i" .. 5, qty = 1 } } }, gives = { { key = "i" .. 5, qty = 1 } } } }, prices = { [5] = sale(2000) }, vendor = { [5] = 500 } } end
   eq(find(world(gives({}), resell()), 5) ~= nil, true, "resold in the other modes") local w = resell() w.profile = { point = 60, plain = 0 }
   eq(find(world(gives({}), w), 5), nil, "but not here")
   local chain = { recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [6] = sale(50) } }

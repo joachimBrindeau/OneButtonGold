@@ -68,7 +68,7 @@ local function readRecipe(id, prof, info)
     if slot.reagentType == Enum.CraftingReagentType.Basic then
       local first = slot.reagents and slot.reagents[1]
       if not first or not first.itemID or (slot.quantityRequired or 0) < 1 then return end
-      inputs[#inputs + 1] = { first.itemID, slot.quantityRequired }
+      inputs[#inputs + 1] = { key = "i" .. first.itemID, qty = slot.quantityRequired }
     elseif slot.required then
       return
     end
@@ -79,10 +79,21 @@ local function readRecipe(id, prof, info)
   local ready, running, daily = readyAt(id)
   local once = (cooldown > 60000 or running > 60 or daily and running > 0) and 1 or nil
   local points, grey = pointsOf(info)
-  return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, recipe = id, prof = prof, output = s.outputItemID,
-    ready = ready, yield = math.max(1, s.quantityMin or 1), inputs = inputs,
+  return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, recipe = id, prof = prof,
+    ready = ready, takes = { inputs }, gives = ns.Planner.Balances(s.outputItemID, math.max(1, s.quantityMin or 1)),
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
+
+-- Recipes saved before they had takes and gives.
+ns.On("PLAYER_LOGIN", function()
+  ns.Sources.EachRecipe(function(r)
+    if not r.inputs then return end
+    local takes = {}
+    for i, input in ipairs(r.inputs) do takes[i] = { key = "i" .. input[1], qty = input[2] } end
+    r.takes, r.gives = { takes }, ns.Planner.Balances(r.output, r.yield)
+    r.inputs, r.output, r.yield = nil, nil, nil
+  end)
+end)
 
 local whenRead -- what follows once a profession was read
 function ns.Sources.WhenRead(fn) whenRead = fn end
@@ -97,7 +108,7 @@ local function readRecipes()
     ns.Pause()
     if ns.Sources.OpenProfession() ~= prof then return end
     local info = C_TradeSkillUI.GetRecipeInfo(id)
-    -- One that cannot be planned for gold can still be learned: it has no inputs.
+    -- One that cannot be planned for gold can still be learned: it has no takes.
     if info and info.learned then found[id], any = readRecipe(id, prof, info) or false, any + 1
     elseif info then unlearned[id] = readRecipe(id, prof, info) or { key = ns.RecipeKey(id), recipe = id, prof = prof } end
   end
@@ -137,7 +148,7 @@ function ns.Sources.RecordLearned(id)
   local r = ns.char.lessons[id]
   if not r then return end
   ns.char.known[r.prof] = (ns.char.known[r.prof] or 0) + 1
-  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.inputs and r or nil, nil, nil, nil
+  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.takes and r or nil, nil, nil, nil
   return r
 end
 
@@ -166,7 +177,11 @@ end
 function ns.Sources.Recipes()
   local out = {}
   for id, r in pairs(ns.char.recipes) do
-    if (r.ready or 0) <= time() and hasTools(id) then out[r.output] = out[r.output] or {} table.insert(out[r.output], r) end
+    if (r.ready or 0) <= time() and hasTools(id) then
+      local made = ns.Planner.Product(r)
+      out[made] = out[made] or {}
+      table.insert(out[made], r)
+    end
   end
   return out
 end
@@ -174,7 +189,7 @@ end
 -- The name of a recipe, also while the game has not loaded its spell.
 function ns.Sources.RecipeName(id)
   local r = ns.Sources.Recipe(id)
-  return C_Spell.GetSpellName(id) or r and r.output and ns.Name(r.output) or "Recipe " .. id
+  return C_Spell.GetSpellName(id) or r and r.gives and ns.Name(ns.Planner.Product(r)) or "Recipe " .. id
 end
 
 -- True right after learning it too, before its profession is opened again.

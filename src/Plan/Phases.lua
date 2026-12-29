@@ -17,7 +17,7 @@ local function refused()
     local id = tonumber(key:sub(2))
     if key == ns.RecipeKey(id) then
       local recipe = ns.Sources.Recipe(id)
-      local output = recipe and recipe.output
+      local output = recipe and ns.Planner.Product(recipe)
       if recipe then out[#out + 1] = { id = output, name = not output and ns.Sources.RecipeName(id) or nil, qty = 1, never = key } end
     elseif id then out[#out + 1] = { id = id, qty = 1, never = key } end
   end

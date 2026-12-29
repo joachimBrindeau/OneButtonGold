@@ -65,7 +65,7 @@ do
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3 }
   local function learn(profile, cost, loss)
     env.profile = setmetatable(profile, { __index = P.BASE }) lesson.learn.cost = cost
-    env.skill = { loss = loss or 0, points = function(r) return r.output == 3 and 1 or 0, "X", r.output == 3 and room or 0 end }
+    env.skill = { loss = loss or 0, points = function(r) return P.Product(r) == 3 and 1 or 0, "X", P.Product(r) == 3 and room or 0 end }
     local _, terms = P.Plan(known, env, 1000000)
     return P.Learn(known, { lesson }, terms, 1000000)[1]
   end

@@ -10,7 +10,7 @@ local function whyEmpty(opps, price, budget)
   if #opps == 0 then return { { "Nothing to make or resell yet" }, { "Learn a crafting profession or visit a vendor" } } end
   local unseen, young, days = 0, 0, 0
   for _, o in ipairs(opps) do
-    local sale = price(o.output)
+    local sale = price(P.Product(o))
     if not sale then unseen = unseen + 1
     elseif sale.days < P.MIN_DAYS then young, days = young + 1, math.max(days, sale.days) end
   end
@@ -169,7 +169,7 @@ end
 local function allocate(options, selected, earn, have, resale, benefit, claims)
   local choices, quoted, seen = {}, {}, {}
   if resale then
-    choices[1] = { id = resale.output, way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
+    choices[1] = { id = resale.output or P.Product(resale), way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
   end
   for _, o in ipairs(options) do
     if selected[o.learn] and paysBalance(o) then
@@ -303,8 +303,8 @@ local function make(job)
       -- Alternatives share the same lesson commitments, never one another's resale costs.
       for _, o in ipairs(opps) do
         if o.exchange then
-          local _, _, unit, proven = env.sales(o.output)
-          local sale = env.price(o.output)
+          local _, _, unit, proven = env.sales(P.Product(o))
+          local sale = env.price(P.Product(o))
           local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.seconds or 0) * terms.wage or 0
           local way, list, contested = allocate(options, selected, earn, balance, o, benefit)
           if not contested and not way then way = o.exchange end

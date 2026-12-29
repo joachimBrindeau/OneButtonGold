@@ -21,7 +21,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
     local prices = { [1] = sale(1000), [2] = sale(100), [3] = sale(900), [4] = sale(100) }
     prices[2].supply = supply
     local out = {}
-    for _, l in ipairs(P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", recipe = 1, output = 3, yield = 1, inputs = { { 4, 1 } } } },
+    for _, l in ipairs(P.Plan({ { key = "a", recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } }, { key = "b", recipe = 1, takes = { { { key = "i" .. 4, qty = 1 } } }, gives = { { key = "i" .. 3, qty = 1 } } } },
       G.env({ prices = prices }), 10000).lines) do out[l.key] = l.runs end
     return out
   end
@@ -29,7 +29,7 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
 end
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } } },
+  return #P.Plan({ { key = "a", recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } },
     G.env({ prices = { sale }, vendor = function() return 100 end }), 100000).lines
 end
 eq(plan({ now = 900, low = 300, median = 400, days = 9, listed = 500 }), 1, "good history")
@@ -42,7 +42,7 @@ local function sale(now, listed) return { now = now, low = now, median = now + 1
 local function make(count, o)
   local opps, prices = {}, { [2] = o.material }
   for i = 1, count do
-    opps[i] = { key = string.char(96 + i), recipe = 1, output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
+    opps[i] = { key = string.char(96 + i), recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. (o.same and 101 or 100 + i), qty = o.yield or 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
   return P.Plan(opps, G.env({ prices = prices, vendor = function() return not o.noVendor and 100 or nil end,
