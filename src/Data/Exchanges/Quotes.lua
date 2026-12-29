@@ -1,6 +1,6 @@
 -- Prices exchanges using the facts we have today.
 local _, ns = ...
-local X, S, P = ns.Exchanges, ns.Sources, ns.Planner
+local X, P = ns.Exchanges, ns.Planner
 
 function X.Open(r, earnStanding)
   local l = r.limits or {}
@@ -8,10 +8,10 @@ function X.Open(r, earnStanding)
     local limit = l[gate]
     if limit then
       local key = "f" .. limit[1]
-      local held = S.Have(key)
-      if held == nil or limit[2] == nil then return false, "Unknown standing for " .. key end
+      local held = ns.Sources.Have(key)
+      if held == nil or limit[2] == nil then return false, "Unknown standing for " .. ns.Sources.BalanceName(key) end
       if gate == "min" and held < limit[2] and not earnStanding or gate == "max" and held >= limit[2] then
-        return false, "Standing requirement for " .. key
+        return false, "Standing requirement for " .. ns.Sources.BalanceName(key)
       end
     end
   end
@@ -41,6 +41,7 @@ local function room(key)
 end
 
 local function price(id)
+  local S = ns.Sources
   local vendor, auction = S.VendorPrice(id), S.Price(id)
   if vendor and (not auction or vendor <= auction.now) then return vendor end
   return auction and auction.now
@@ -58,21 +59,38 @@ function X.Quote(wage, owned)
   local function have(key)
     if held[key] == nil then
       local id = tonumber(key:match("^i(%d+)$"))
-      local count = id and owned and owned(id) or S.Have(key, true)
+      local count
+      if id and owned then count = owned(id) else count = ns.Sources.Have(key) end
       held[key] = count or false
     end
     if held[key] ~= false then return held[key] end
   end
-  local env = { giving = X.Giving, have = function(key) return have(key) or 0 end, price = price, open = X.Open, left = left, room = room,
-    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause }
-  return function(targets)
+  local env = { giving = X.Giving, price = price, open = X.Open, left = left, room = room,
+    seconds = X.Seconds, wage = wage, depth = P.MAX_DEPTH, pause = ns.Pause,
+    name = function(key) return ns.Sources.BalanceName(key) end }
+  return function(targets, available)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end
     if not X.Ready() then return nil, "Exchange facts are loading" end
+    available = available or have
     local keys = {}
-    for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. t.held end
+    for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. (t.held or 0) end
     local key = table.concat(keys, ",")
-    if not cache[key] then cache[key] = { P.Earn(targets, env) } end
-    return unpack(cache[key], 1, 2)
+    local saved = cache[key]
+    if saved then
+      local same = true
+      for k, n in pairs(saved.balances) do
+        if (available(k) or false) ~= n then same = false break end
+      end
+      if same then return saved.chain, saved.why end
+    end
+    local balances = {}
+    local function read(k)
+      if balances[k] == nil then balances[k] = available(k) or false end
+      if balances[k] ~= false then return balances[k] end
+    end
+    local chain, why = P.Earn(targets, setmetatable({ have = read }, { __index = env }))
+    cache[key] = { balances = balances, chain = chain, why = why }
+    return chain, why
   end, have
 end

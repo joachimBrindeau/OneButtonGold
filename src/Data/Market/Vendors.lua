@@ -3,6 +3,42 @@ local _, ns = ...
 
 ns.Sources.offers = {} -- gold prices of the in-stock items in the window that is open
 
+-- What we last saw this seller ask. The other sellers keep their own prices and stock.
+function ns.Sources.SpecialOffer(item, who)
+  local seen = ns.db.special[item]
+  if not (seen and who) then return end
+  return seen.who == who and seen or seen.others and seen.others[who]
+end
+
+function ns.Sources.SeenSpecial(item, who, price, costs, stock)
+  if not who or price == nil then return end
+  local old = ns.Sources.SpecialOffer(item, who)
+  local changed = not old or old.price ~= price or old.stock ~= stock or not old.costs or #old.costs ~= #costs
+  if not changed then
+    for i, cost in ipairs(costs) do
+      if old.costs[i].key ~= cost.key or old.costs[i].qty ~= cost.qty then changed = true break end
+    end
+  end
+  local db = ns.db.special
+  local seen = db[item]
+  local others = seen and seen.others
+  if seen and seen.who and seen.who ~= who then
+    others = others or {}
+    seen.others, others[seen.who], others[who] = nil, seen, nil
+  end
+  db[item] = { who = who, price = price, costs = costs, stock = stock, others = others }
+  return changed
+end
+
+function ns.Sources.AbsentSpecial(who, offered)
+  local changed
+  for item in pairs(ns.db.special) do
+    local seen = ns.Sources.SpecialOffer(item, who)
+    if seen and not offered[item] and seen.stock ~= 0 then seen.stock, changed = 0, true end
+  end
+  return changed
+end
+
 -- Why no vendor sells it to us: he refused, or had none left the last time we looked. Nil when one may.
 -- The game tells only while his window is open.
 function ns.Sources.VendorBlocked(id)

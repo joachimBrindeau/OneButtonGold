@@ -119,7 +119,7 @@ function L.Here()
     elseif earned and ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
       if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
-        local special = l.ask and ns.db.special[l.item]
+        local special = l.ask and ns.Sources.SpecialOffer(l.item, UnitName("npc"))
         if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
         elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
       end
@@ -132,6 +132,8 @@ end
 -- Whether going there can work, as far as we know by now.
 local function possible(l)
   if l.item and ns.Room(l.item) < 1 then return false end
+  -- Its chain pays first, and more at its worst moment than it costs in the end.
+  if l.chain and not ns.Deliveries.Earned(l) and ns.Planner.WayGold(l) > ns.Core.Budget() then return false end
   if l.from == "trainer" then
     local t = ns.char.taught[nameOf(l)]
     if t == false then return false end

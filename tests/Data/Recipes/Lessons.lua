@@ -67,6 +67,18 @@ do
   l = advise(currencyLesson)
   eq(l and l.cost, 30, "a currency recipe costs the gold needed to earn its price")
   l = advise(function()
+    currencyLesson()
+    local get = ATTC.GetRawField
+    ATTC.GetRawField = function(...)
+      local offers = get(...)
+      if offers then offers[1].cost, offers[1].minReputation = { { "g", 10 } }, { 7, 100 } end
+      return offers
+    end
+    C_Reputation.GetFactionDataByID = function() return { currentStanding = 80 } end
+    G.ns.Exchanges.Add({ id = "u52", by = { use = 52 }, takes = { { { key = "i51", qty = 1 } } }, gives = { { key = "f7", qty = 20 } } })
+  end)
+  eq(l and l.cost, 40, "standing-only lessons use the known price and earning cost without a visit")
+  l = advise(function()
     currencyLesson(5)
     G.items[105], G.scan["105"] = true, 100000
     G.ns.Exchanges.Add({ id = "v105:1", by = { vendor = { 1 }, item = 105 }, place = { 1 },

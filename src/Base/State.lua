@@ -29,7 +29,8 @@ ns.On("PLAYER_LOGIN", function()
   char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   -- db.bags: the bags that QuestieDB knows, see Questie.lua.
-  -- db.special: what vendors sell for more than gold: { price, costs, stock, who }, see Merchant.lua.
+  -- db.special: what vendors sell for more than gold: { price, costs, stock, who, others }, see Vendors.lua.
+  -- who: the seller seen last. others: the same of each seller seen before, by name.
   for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices", "bags" }) do db[k] = db[k] or {} end
   db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.

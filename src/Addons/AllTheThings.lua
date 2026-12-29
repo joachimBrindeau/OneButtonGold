@@ -30,12 +30,12 @@ function ns.RankBooks(id)
   return out
 end
 
--- Item, currency and copper costs as { key, qty }, or nil if none. With a default, skip copper.
+-- Item, currency and copper costs as { key, qty }, or nil if none.
 local function costsOf(o, out, default)
   out = out or {}
   for _, c in ipairs(type(o.cost) == "table" and o.cost or {}) do
     if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or default }
-    elseif c[1] == "g" and not default then out[#out + 1] = { key = "g", qty = c[2] } end
+    elseif c[1] == "g" then out[#out + 1] = { key = "g", qty = c[2] } end
   end
   return out[1] and out or nil
 end

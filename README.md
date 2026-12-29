@@ -73,7 +73,7 @@ Some things happen without a click:
 The Learner profile compares every known way to get each recipe you miss: vendors, trainers, the Auction House, quests and creatures. It weighs the trip, the price against what you usually earn, and the drop chance, then joins them into one route.
 
 - Recipes you can surely get come first, then hunts with a known drop chance, then those nobody can estimate. A chance counted on fewer than 20 looted bodies is shown, but not trusted.
-- Held currency goes to as many recipes as possible. When a known delivery can make up the difference, the route counts its gold and time.
+- Held currency goes first to the recipes that bring the most value per point. When a known delivery can make up the difference, the route counts its gold and time.
 - "Not yet" lists what a recipe still needs, the closest first: skill, level, standing, a quest, an event, currency or gold. It joins the route once you have it.
 - "No known source" lists the rest, with the game's own text when there is one.
 - Recipes at a vendor are bought when you open him, at the real price. At a trainer, at the Auction House or for a special currency, each takes a click. So does learning one from your bags.

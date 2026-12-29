@@ -105,7 +105,6 @@ local function round(cost, action, held, contest)
     C.MakePlan()
     for _ = 1, 4 do G.frameEnds() end
     eq(ns.Line(5), nil, "the replacement plan no longer has the resale")
-    ns.Deliveries.Adopted()
     eq(ns.Deliveries.Active(), false, "adopting the plan retires the orphaned resale")
     eq(ns.KeptAside(1), 1, "the accepted quest still keeps its goods")
     return
@@ -187,7 +186,6 @@ local function round(cost, action, held, contest)
       ns.Sources.Opportunities = function() return {}, {} end
       C.MakePlan()
       for _ = 1, 4 do G.frameEnds() end
-      ns.Deliveries.Adopted()
       G.has(C.NextStep().text, "not confirmed")
       C.SkipStep(C.NextStep())
       eq(ns.Deliveries.Active(), false, "skip releases the unconfirmed order")
@@ -231,8 +229,14 @@ eq(ns.Lesson.Here().buys, nil, "the exact mixed offer needs a click even within 
 lesson.baseCost, lesson.cost, lesson.chain = 100, 140, { gold = 40 }
 ns.Deliveries.Earned = function() return true end
 eq(type((ns.Lesson.Here() or {}).run), "function", "the completed earning chain does not count against checkout gold")
-lesson.baseCost, lesson.cost, lesson.chain = nil, 100, nil
 ns.Deliveries.Earned = function() return false end
+lesson.chain.peak, lesson.title = 150, "Seller"
+ns.Core.Budget = function() return 140 end
+eq(ns.Lesson.Away(), nil, "a chain is not started without the gold its worst moment needs")
+ns.Core.Budget = function() return 150 end
+eq((ns.Lesson.Away() or {}).learnWay, lesson, "with that gold the chain can start")
+ns.Core.Budget = function() return 100 end
+lesson.baseCost, lesson.cost, lesson.chain, lesson.title = nil, 100, nil, nil
 G.goods[1].price = 101
 eq(ns.Lesson.Here(), nil, "the live gold part must agree with the quote")
 G.goods[1].price, G.goods[1].costs[1][2] = 100, 2
