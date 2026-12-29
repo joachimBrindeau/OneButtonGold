@@ -161,7 +161,9 @@ function L.Paid(m)
       local change = (m.cash - m.deposit) * (n / m.count) - ns.Planner.Net(k.unit * n)
       if change ~= 0 then
         tally(k.id, 0, 0, change, change)
-        ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- nothing more was sold
+        if math.abs(change) >= 1 then -- do not log a second sale for copper rounding
+          ns.Log("sold", { id = k.id, name = m.item, copper = change, profit = change }) -- nothing more was sold
+        end
       end
     end
   end

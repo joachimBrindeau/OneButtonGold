@@ -6,6 +6,7 @@ local C
 
 ---------------------------------------------------------------- profit really earned
 do
+  local function entries() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "sold" then n = n + 1 end end return n end
   local function earned(copper, what) eq(OneButtonGoldCharDB.earned, copper, what) end
   -- Posts n Item3 that cost this much each. They leave the bags in one or more parts.
   local function post(n, cost, parts)
@@ -109,7 +110,9 @@ do
   mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
   earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
   posted(10, 200) auctions(sale(1, 1001, 60)) G.clock = G.clock + 60
+  local saleEntries = entries()
   mail({ kind = "seller", n = 1, bid = 1001, cash = 955, deposit = 4 })
+  eq(entries(), saleEntries, "sub-copper rounding does not create another sale log entry")
   earned(751, "Earned uses the actual proceeds after the whole-copper cut and returned deposit")
   eq(units(), 1, "correcting an estimate does not recount the sale")
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 5)) earned(1100, "still on show after its time: the same sale") eq(units(), 4, "not sold twice")
@@ -146,7 +149,6 @@ do
   eq(S.entry("sold").copper, -380, "the log has the difference") eq(S.entry("sold").qty, nil, "and nothing more sold")
   mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) earned(1820, "both at what they paid") eq(units(), 8, "each once")
   do -- the log has each sale once: nothing for a mail that was counted, one correction for another price
-    local function entries() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "sold" then n = n + 1 end end return n end
     posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 local n = entries()
     mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) eq(entries(), n, "already in the log")
     posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 2000, 60, 8)) G.clock = G.clock + 60 n = entries()
