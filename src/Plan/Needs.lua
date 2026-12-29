@@ -64,10 +64,14 @@ end
 function ns.Rank(id, count)
   if count <= ns.InStacks(id) then return 0 end
   local lines = ns.Lines()
+  local free
   for n, l in ipairs(lines) do
     for _, i in ipairs(ns.Planner.Inputs(l)) do
-      local covered = ns.Free(id) / (i.qty * l.left)
-      if i.id == id and covered < 1 then return n + covered end
+      if i.id == id then
+        free = free or ns.Free(id)
+        local covered = free / (i.qty * l.left)
+        if covered < 1 then return n + covered end
+      end
     end
   end
   local _, index = ns.Line(id)

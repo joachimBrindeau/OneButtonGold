@@ -2,6 +2,22 @@
 local G = ...
 local eq = G.eq
 
+do -- Mail and vendor selection can ask for the rank of each item many times per visit.
+  G.start()
+  local ns = G.ns
+  local recipe = { key = "r77", kind = "craft", output = 3, recipe = 77, yield = 1 }
+  local inputs = { { id = 2, qty = 1 }, { id = 4, qty = 1 }, { id = 1, qty = 2 } }
+  local line = ns.Planner.NewLine(recipe, inputs, 100, { price = 1000 })
+  ns.Planner.Grow(line, 10)
+  ns.char.plan, G.bag[1], G.stack = ns.Planner.NewPlan({ line }), 10, 10
+  local free, reads = ns.Free, 0
+  ns.Free = function(id) reads = reads + 1 return free(id) end
+  eq(ns.Rank(1, 10), 1.5, "the first craft is halfway stocked")
+  eq(reads, 1, "unrelated inputs do not read our stock again")
+  G.bag[1] = 0
+  eq(ns.Rank(1, 10), 1, "the next call sees the change without a bag event")
+end
+
 -- Item1, paid 100 each. w: price in the scan, usual (when it differs), sells (what a vendor pays), and where it is.
 local function advice(w)
   G.start() G.learn()
