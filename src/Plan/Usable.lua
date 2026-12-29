@@ -2,9 +2,9 @@
 local _, ns = ...
 
 -- The part of a stock count not held for a delivery.
-function ns.AfterDeliveries(id, count) return math.max(0, count - ns.KeptAside(id)) end
+function ns.AfterDeliveries(id, count, paying) return math.max(0, count - ns.KeptAside(id, paying)) end
 
-function ns.PaymentStock(id) return ns.AfterDeliveries(id, ns.Bags(id)) end
+function ns.PaymentStock(id, paying) return ns.AfterDeliveries(id, ns.Bags(id), paying) end
 
 -- Direct item payments use unreserved bags. Other keys, including inputs to earn the price, use incoming stock.
 function ns.PaymentView(way, incoming, claims, items)

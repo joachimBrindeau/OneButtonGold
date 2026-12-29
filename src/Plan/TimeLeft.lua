@@ -84,6 +84,8 @@ function T.Left()
     end
   end
   if ns.Deliveries.Ready() then
+    local env = { profile = ns.Core.Profile() }
+    for _, l in ipairs(ns.Deliveries.CraftParts()) do total = total + ns.Planner.CraftSeconds(l.left * ns.Sources.CastTime(l.recipe), env) end
     for _, s in ipairs(ns.Deliveries.List()) do
       local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
       if r and runs > 0 then

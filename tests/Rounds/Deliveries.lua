@@ -249,6 +249,16 @@ eq(ns.Deliveries.List()[1].done, 2, "the next accepted run is counted normally")
 
 boot()
 quest(10, 3)
+G.questDone[10], G.questLog[10] = true, true
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 2 } }, buys = {} })
+G.questLog[10] = nil
+G.fire("QUEST_REMOVED", 10, false)
+G.second()
+eq(ns.Deliveries.List()[1].done, 0, "an old completion flag does not confirm this abandoned run")
+G.has(ns.Deliveries.List()[1].closed, "was abandoned")
+
+boot()
+quest(10, 3)
 quest(11, 5)
 ns.Exchanges.Add({ id = "v5:1", by = { vendor = { 1 }, item = 5 }, takes = { { { key = "c1", qty = 2 } } },
   gives = { { key = "i5", qty = 1 } } })
@@ -337,6 +347,48 @@ rewardWithoutProof()
 rewardWithoutProof(4)
 rewardWithoutProof(3, true)
 
+local function limitedReward(limits, complete, currency, panel, standing, rise)
+  boot()
+  local gives = { { key = "c9", qty = 2 } }
+  if rise then gives[#gives + 1] = { key = "f7", qty = rise } end
+  ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, limits = limits,
+    takes = { { { key = "i1", qty = 3 } } }, gives = gives })
+  G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
+  C_CurrencyInfo.GetCurrencyInfo = function()
+    if type(currency) == "function" then return currency() end
+    return currency
+  end
+  C_Reputation.GetFactionDataByID = function() return { currentStanding = standing } end
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  G.questDone[10] = complete
+  G.questWindow(10, panel, 0)
+  C.Run()
+  return G.turns, ns.Deliveries.List()[1].refused
+end
+
+local currencyRoom = { quantity = 9, maxQuantity = 10 }
+eq(limitedReward({ daily = true }, true, currencyRoom, "progress"), 0,
+  "a completed daily quest with an overflowing reward cannot be claimed from progress")
+eq(limitedReward({ weekly = true }, true, { maxQuantity = 0 }, "reward"), 0,
+  "a completed weekly quest cannot be claimed from the reward panel")
+local turns, reason = limitedReward(nil, false, currencyRoom, "reward")
+eq(turns, 0, "a reward that no longer fits cannot be claimed")
+G.has(reason, "Not enough room")
+turns, reason = limitedReward(nil, false, nil, "progress")
+eq(turns, 0, "a reward with an unreadable cap cannot be claimed")
+G.has(reason, "Unknown")
+turns, reason = limitedReward({ max = { 7, 100 } }, false, { maxQuantity = 0 }, "progress", 100)
+eq(turns, 0, "a standing gate that no longer holds blocks the reward")
+G.has(reason, "Standing requirement")
+turns, reason = limitedReward({ max = { 7, 100 } }, false, { maxQuantity = 0 }, "progress", 99, 2)
+eq(turns, 0, "a reward that crosses the standing ceiling cannot be claimed")
+G.has(reason, "Standing ceiling")
+turns, reason = limitedReward(nil, false, function()
+  return { quantity = G.questPanel == "reward" and 9 or 8, maxQuantity = 10 }
+end, "progress")
+eq(turns, 0, "the automatic claim rechecks a cap changed since progress")
+G.has(reason, "Not enough room")
+
 boot()
 quest(10, 3)
 G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
@@ -346,6 +398,39 @@ G.questItems = {}
 G.questWindow(10, "reward", 0)
 C.Run()
 eq(G.turns, 1, "manually continuing also preserves the validated progress costs")
+
+boot()
+quest(10, 3)
+G.questLog[10], G.bag[1], G.questItems = true, 4, { { 1, 3 } }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+G.questWindow(10, "progress", 0)
+local continue = QuestProgressCompleteButton_OnClick
+QuestProgressCompleteButton_OnClick = function()
+  G.questItems[1][2] = 4
+  continue()
+end
+C.Run()
+eq(G.turns, 0, "automatically continuing does not claim a changed reward-panel price")
+G.has(C.NextStep().text, "Review the cost")
+C.Run()
+eq(G.turns, 0, "a second click cannot use the older proof to pay the new price")
+G.questItems, G.questMoney = {}, 20
+eq(C.NextStep().run, nil, "readable gold overrides proof even when item costs disappear")
+
+boot()
+quest(10, 1)
+quest(11, 1)
+G.questLog[10], G.questLog[11], G.bag[1] = true, true, 2
+ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = { { { key = "i1", qty = 1 } } }, gives = { { key = "i2", qty = 1 } } })
+ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, takes = { { { key = "i1", qty = 1 } } } })
+for _, id in ipairs({ "u1", "q12" }) do
+  ns.Deliveries.Set({ steps = { { id = id, alt = 1, runs = 1 } }, buys = {} })
+  eq(ns.Delivery.Step(), nil, "neither starter nor use can take the accepted quests' stock")
+  eq(ns.Deliveries.CraftStock(1), 0, "delivery craft stock also protects the accepted quests' shares")
+  G.bag[1] = 3
+  eq(ns.Delivery.Step().item, 1, "the step can use its own reserved copy")
+  G.bag[1] = 2
+end
 
 boot(false, true)
 ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = {
@@ -428,6 +513,18 @@ ns.char.mail[1], G.bag[1] = nil, nil
 eq(#ns.Shortages(), 0, "lost stock does not restore the spent purchase allowance after reload")
 
 boot()
+ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 1 } } } })
+G.scan["8"] = 100
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [8] = { qty = 1, unit = 100 } } })
+C_AuctionHouse.PlaceBid(9, 100)
+eq(ns.char.deliveryBuys[8].qty, 1, "placing a bid does not spend the allowance")
+G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
+eq(ns.char.mail[8], 1, "the identified single-item receipt is counted as incoming")
+eq(ns.char.deliveryBuys[8].qty, 0, "the single-item receipt spends the saved delivery allowance")
+ns.char.mail[8] = nil
+eq(#ns.Shortages(), 0, "losing that incoming item does not restore the purchase allowance")
+
+boot()
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, limits = { once = true },
   takes = { { { key = "i1", qty = 1 } } } })
 G.bag[1] = 1
@@ -498,3 +595,70 @@ eq(#ns.Shortages(), 1, "the approved delivery can still buy its own shortfall")
 ns.Sources.Price = function() end
 eq(#ns.Shortages(), 0, "no purchase when the current price is unknown")
 G.has(ns.Delivery.Refused().text, "No price for Item1")
+
+local function craftDelivery()
+  boot()
+  G.learn()
+  quest(10, 1)
+  G.bag[2] = 1
+  local recipe = assert(ns.char.recipes[77])
+  recipe.output, recipe.yield, recipe.inputs = 1, 1, { { 2, 1 } }
+  assert(ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {},
+    makes = { [1] = { recipe = 77, qty = 1, unit = 10, units = { { id = 2, qty = 1, unit = 10, source = "vendor" } } } } }))
+  return assert(ns.Deliveries.CraftParts()[1])
+end
+
+craftDelivery()
+G.profession = "Leatherworking"
+G.has(C.NextStep().text, "Craft 1 Item1")
+G.cooldown = 120
+local shown = C.NextStep()
+eq(shown.phase == "craft" and shown.run ~= nil, false, "a shared cooldown blocks a saved delivery craft")
+eq(ns.Deliveries.Next().refused, "On cooldown", "the delivery is refused with its reason")
+G.cooldown = nil
+eq(#ns.Deliveries.CraftParts(), 0, "cooldown disappearing does not reopen the delivery before a scan")
+ns.Deliveries.Scanned()
+G.has(C.NextStep().text, "Craft 1 Item1")
+
+local part = craftDelivery()
+local P = ns.Planner
+local sale = P.NewLine(ns.char.recipes[77], part.inputs, 10, { price = 100 })
+P.Grow(sale, 1)
+table.insert(C.Lines(), sale)
+G.bag[1] = 1
+ns.Deliveries.SizeCrafts()
+eq(part.left, 0, "held output already covers the delivery")
+G.add(1, 1)
+G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+eq(part.runs, 1, "a manual surplus craft does not consume delivery allowance")
+eq(sale.toPost, 1, "the manual surplus counts toward the sale instead")
+
+part = craftDelivery()
+G.add(1, 1)
+G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+eq(part.runs, 0, "a manual craft still counts when the delivery needed the output")
+
+craftDelivery()
+G.cast = 3000
+C.Profile = function() return { craft = 2 } end
+local withCraft = ns.Time.Left()
+G.bag[1] = 1
+ns.Deliveries.SizeCrafts()
+eq(withCraft - ns.Time.Left(), 6, "the ETA adds the profile-weighted cast time only while the output is needed")
+
+boot()
+G.learn()
+ns.Exchanges.Add({ id = "q10", by = { quest = 10 },
+  takes = { { { key = "i3", qty = 1 } } }, gives = { { key = "c9", qty = 1 } } })
+ns.char.recipes[77].tools = { "Item9" }
+C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = 0, maxQuantity = 0 } end
+ns.Exchanges.Seconds = function() return 10 end
+ns.VendorItem = function(name) if name == "Item9" then return 9 end end
+ns.db.vendor[1], ns.db.vendor[2], ns.db.vendor[3] = { price = 2 }, { price = 2 }, { price = 50 }
+eq(#ns.Sources.Recipes()[3], 1, "the ordinary planner can consider a recipe with a vendor-buyable tool")
+local function craftQuote() return assert(ns.Exchanges.Quote(0)({ { key = "c9", qty = 1 } })) end
+local quote = craftQuote()
+eq(quote.makes[3], nil, "the delivery quote cannot use a recipe whose tool is missing")
+eq(quote.buys[3].source, "vendor", "buy the output instead")
+G.bag[9] = 1
+eq(craftQuote().makes[3].recipe, 77, "the same recipe is eligible once its tool is held")

@@ -198,5 +198,7 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local order = buyouts[auction]
   if not order then return end
   buyouts[auction] = nil
-  bought(order.id, 1, order.copper, nil, A.Shortages(order.id))
+  local shortage = A.Shortages(order.id)
+  if shortage and shortage.delivery then ns.Deliveries.Bought(order.id, math.min(1, shortage.delivery), "ah") end
+  bought(order.id, 1, order.copper, nil, shortage)
 end)

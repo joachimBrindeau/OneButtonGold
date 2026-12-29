@@ -166,10 +166,12 @@ end
 
 local function allocate(options, selected, earn, have, resale, benefit, claims)
   local choices, quoted, seen = {}, {}, {}
-  if resale then choices[1] = { id = resale.output, way = resale.offer, benefit = benefit, resale = resale } end
+  if resale then
+    choices[1] = { id = resale.output, way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
+  end
   for _, o in ipairs(options) do
     if selected[o.learn] and o.offer and o.offer.costs then
-      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
+      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, priced = o.learn, benefit = o.learn.worth, lesson = o }
     end
   end
   local function payment(way, choice)
@@ -178,12 +180,11 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
   end
   local held, contested = {}, false
   for _, c in ipairs(choices) do
-    if c.benefit > 0 then
-      local view = payment(c.way, c)
-      for _, cost in ipairs(c.way.costs) do
-        if (view(cost.key) or 0) > 0 then
-          if held[cost.key] and held[cost.key] ~= c then contested = true end
-          held[cost.key] = c
+    if c.benefit > 0 and c.priced then
+      for key, qty in pairs(P.Claims(c.priced, payment(c.way, c))) do
+        if qty > 0 then
+          if held[key] and held[key] ~= c then contested = true end
+          held[key] = c
         end
       end
     end
@@ -198,11 +199,9 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
     local option = c.resale or c.lesson
     quoted[option], seen[option] = way, true
     if way and c.resale then
-      local claimed = {}
-      for _, cost in ipairs(way.costs) do claimed[cost.key] = math.min(left(cost.key), cost.qty) end
       local copy = {}
       for k, v in pairs(way) do copy[k] = v end
-      copy.claimed, quoted[c.resale] = claimed, copy
+      copy.claimed, quoted[c.resale] = P.Claims(way, left), copy
     end
     return way
   end
@@ -313,7 +312,7 @@ local function make(job)
           if o.key == resale.key then
             rerun = contested or not way or way.cost ~= o.exchange.cost or way.seconds ~= o.exchange.seconds
               or P.WayGold(way) ~= P.WayGold(o.exchange)
-            if not rerun then resale.exchange = way end
+            if not rerun then P.Requote(resale, way) end
           end
         else market[#market + 1] = o end
       end

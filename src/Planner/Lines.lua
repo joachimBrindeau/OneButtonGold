@@ -42,6 +42,9 @@ function P.Cut(l, left)
   l.left, l.runs, l.spend, l.profit = left, runs, l.spend * part, l.profit * part
 end
 
+-- Replaces the resale quote when its allocation changes but the plan's cost stays the same.
+function P.Requote(l, way) l.exchange = way end
+
 -- A product now sells for another price.
 function P.Reprice(l, price)
   l.profit = l.profit + P.Net(price - l.price) * l.yield * l.runs * l.share

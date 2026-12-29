@@ -8,33 +8,39 @@ local function step(text, run, about) return ns.Step("delivery", text, run, abou
 
 local function visible(panel) return panel and panel:IsVisible() end
 
+-- True for a match, false for a known mismatch, nil when the panel does not show enough.
 local function knownCost(s, r)
-  if GetQuestMoneyToGet() ~= 0 then return false end
-  local live = {}
+  local money = GetQuestMoneyToGet()
+  if money and money ~= 0 then return false end
+  local live, unknown = {}, money == nil
   local function add(kind, id, qty)
-    if not id or not qty or qty <= 0 then return false end
+    if not id or not qty or qty <= 0 then unknown = true return end
     local key = kind .. id
     live[key] = (live[key] or 0) + qty
-    return true
   end
   local items, currencies = GetNumQuestItems(), GetNumQuestCurrencies()
-  if not (items and currencies) then return false end
-  for i = 1, items do
+  if not (items and currencies) then unknown = true end
+  for i = 1, items or 0 do
     local link = GetQuestItemLink("required", i)
     local _, _, qty = GetQuestItemInfo("required", i)
-    if not add("i", link and tonumber(link:match("item:(%d+)")), qty) then return false end
+    add("i", link and tonumber(link:match("item:(%d+)")), qty)
   end
-  for i = 1, currencies do
+  for i = 1, currencies or 0 do
     local c = C_QuestOffer.GetQuestRequiredCurrencyInfo(i)
-    if not c or not add("c", c.currencyID, c.requiredAmount) then return false end
+    add("c", c and c.currencyID, c and c.requiredAmount)
   end
+  for key, qty in pairs(live) do if qty > (s.kept[key] or 0) then return false end end
   local starter = r.by.starter and "i" .. r.by.starter
+  if unknown then return end
+  local empty = not next(live)
   for key, qty in pairs(s.kept) do
     -- A starter already used to accept the quest need not be paid again.
-    if live[key] ~= qty and not (key == starter and qty == 1 and not live[key]) then return false end
-    live[key] = nil
+    if live[key] ~= qty and not (key == starter and qty == 1 and not live[key]) then
+      if empty then return end -- the reward panel may hide the requirements entirely
+      return false
+    end
   end
-  return not next(live)
+  return true
 end
 
 local function currentProgress(s, id)
@@ -50,8 +56,41 @@ local function rememberProgress(s, r)
 end
 
 local function noRewardDecision(s, r)
-  return visible(QuestFrameRewardPanel) and GetQuestID() == r.by.quest and GetNumQuestChoices() == 0
-    and (currentProgress(s, r.by.quest) or knownCost(s, r))
+  if not (visible(QuestFrameRewardPanel) and GetQuestID() == r.by.quest and GetNumQuestChoices() == 0) then return end
+  local cost = knownCost(s, r)
+  if cost == false then progress = nil end
+  return cost or cost == nil and currentProgress(s, r.by.quest)
+end
+
+local function canTurnIn(s, r)
+  local X = ns.Exchanges
+  local open, why = X.Open(r)
+  if open then
+    local cap = r.limits and r.limits.max
+    local standing = cap and "f" .. cap[1]
+    local gains = {}
+    for _, reward in ipairs(r.gives or {}) do
+      local key = reward.key
+      if key == standing or key:sub(1, 1) == "c" then
+        if not reward.qty then why = "Unknown reward for " .. ns.Sources.BalanceName(key) break end
+        gains[key] = (gains[key] or 0) + reward.qty
+      end
+    end
+    if not why then
+      for key, qty in pairs(gains) do
+        local gain = qty - (s.kept[key] or 0)
+        if key == standing then
+          if ns.Sources.Have(key) + gain > cap[2] then why = "Standing ceiling reached for " .. ns.Sources.BalanceName(key) end
+        else
+          local room, unknown = X.Room(key)
+          if unknown or gain > room then why = unknown or "Not enough room for " .. ns.Sources.BalanceName(key) end
+        end
+        if why then break end
+      end
+    end
+  end
+  if not why then return true end
+  ns.Deliveries.Refuse(s, why)
 end
 
 local function ask(s, event, action)
@@ -79,8 +118,8 @@ local function counts(costs)
   return out
 end
 
-local function held(costs)
-  for id, n in pairs(costs) do if ns.Bags(id) < n then return false end end
+local function held(costs, stock, paying)
+  for id, n in pairs(costs) do if stock(id, paying) < n then return false end end
   return true
 end
 
@@ -128,12 +167,12 @@ function Stop.Step()
   if r and r.by.use then
     local costs = counts(r.takes and r.takes[s.alt])
     if not (costs and costs[r.by.use]) then return step("The cost of this item use is not known") end
-    if not held(costs) then return end
+    if not held(costs, ns.PaymentStock, s) then return end
     for i, alt in ipairs(r.takes) do
       if i ~= s.alt then
         local other = counts(alt)
         if not other then return step("The cost of another item use is not known") end
-        if held(other) then
+        if held(other, ns.Bags) then
           local names = {}
           for id, n in pairs(other) do if n > (costs[id] or 0) then names[#names + 1] = ns.Name(id) end end
           table.sort(names)
@@ -152,7 +191,7 @@ function Stop.Step()
     if not (r.by.starter and not C_QuestLog.IsOnQuest(r.by.quest)) then return end
     local costs = counts(r.takes and r.takes[s.alt])
     if not (costs and costs[r.by.starter]) then return end
-    if not held(costs) then return end
+    if not held(costs, ns.PaymentStock, s) then return end
     local offer = step("Use " .. ns.Name(r.by.starter) .. " to start the quest")
     offer.skip = D.SkipItem()
     local wait = ask(s, "QUEST_DETAIL")
@@ -169,12 +208,17 @@ function Stop.Step()
   if visible(QuestFrameRewardPanel) then
     if GetNumQuestChoices() ~= 0 then return step("Choose your reward for " .. title) end
     if not noRewardDecision(s, r) then return step("Review the cost of " .. title .. " in the quest window") end
-    return step(COMPLETE_QUEST .. " " .. title, ask(s, "QUEST_TURNED_IN", QuestRewardCompleteButton_OnClick))
+    return step(COMPLETE_QUEST .. " " .. title, function()
+      if D.Next() == s and not s.refused and noRewardDecision(s, r) and canTurnIn(s, r) then
+        ask(s, "QUEST_TURNED_IN", QuestRewardCompleteButton_OnClick)()
+      end
+    end)
   end
   if not IsQuestCompletable() then progress = nil return step("The game is not ready to complete " .. title) end
   if not rememberProgress(s, r) then return step("Review the cost of " .. title .. " in the quest window") end
   return step(CONTINUE .. " " .. title, function()
-    if visible(QuestFrameProgressPanel) and GetQuestID() == r.by.quest and rememberProgress(s, r) then
+    if D.Next() == s and not s.refused and visible(QuestFrameProgressPanel) and GetQuestID() == r.by.quest
+      and rememberProgress(s, r) and canTurnIn(s, r) then
       ask(s, "QUEST_COMPLETE", QuestProgressCompleteButton_OnClick)()
     end
   end)
@@ -211,7 +255,7 @@ local function answered(event, id)
   local s, r = D.Next()
   if not (r and r.by.quest == id) then return end
   if questAction and questAction.step == s and questAction.event == event then
-    if event == "QUEST_COMPLETE" and D.Ready() and noRewardDecision(s, r) then
+    if event == "QUEST_COMPLETE" and D.Ready() and not s.refused and noRewardDecision(s, r) and canTurnIn(s, r) then
       questAction.event = "QUEST_TURNED_IN"
       QuestRewardCompleteButton_OnClick()
     else questAction = nil end
