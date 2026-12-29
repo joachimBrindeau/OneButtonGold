@@ -39,9 +39,11 @@ end
 -- This many goods of a post left the bags.
 local function left(p, n)
   p.left = p.left - n
-  if posting == p then posting = nil end -- other goods may still be on their way
-  if p.run and p.left == 0 then done = done + 1 end
-  if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
+  if p.left == 0 then
+    if posting == p then posting = nil end
+    if p.run then done = done + 1 end
+    if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
+  end
   A.Recount()
   -- Now, because the Auction House can close before our auctions are counted again.
   ns.Count("listed", p.id, n)

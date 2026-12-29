@@ -200,6 +200,17 @@ C = bought() -- a second click while the first post is on its way
 ask()
 has(text(), "Posting ") C.Run() eq(#G.posted, 1, "posted once")
 G.clock = G.clock + 10 has(S.checking(), "Checking Item5") -- no answer: offered again
+
+do -- two bag updates can account for the same post
+  C = bought() ask()
+  G.add(5, -40)
+  eq(line().toPost, 60, "the first bag update accounts for 40")
+  C.Run() eq(#G.posted, 1, "do not post the other 60 while they are still leaving")
+  G.add(5, -60)
+  eq(line().toPost, 0, "all goods were posted")
+  eq(OneButtonGoldCharDB.listed[5], 100, "counted once")
+end
+
 bought() ask() has(text(), "Posting ") G.fire("AUCTION_HOUSE_POST_ERROR") has(S.checking(), "Checking Item5") -- refused: offered again at once
 G.add(5, -1) -- a refused post never removed stock, but the player still can
 eq(OneButtonGoldCharDB.listed[5], nil, "a refused post cannot credit a later bag loss")
