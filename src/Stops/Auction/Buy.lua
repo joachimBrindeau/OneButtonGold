@@ -19,7 +19,11 @@ function A.DropQuote(expired)
   elseif not expired then return end
   purchase = nil
 end
-function A.ForgetPurchase() purchase = nil forget() end
+-- closed: the Auction House just closed. A payment can still be refused then, until the next visit could mix up the answers.
+function A.ForgetPurchase(closed)
+  purchase, quotes = nil, 0
+  if not closed then forget() end
+end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(id, qty, goods, total)
@@ -128,7 +132,7 @@ local function settle()
 end
 local function tookBack()
   purchase = nil
-  ns.Say("That purchase did not go through. Checking the price again.")
+  ns.Say("That purchase did not go through." .. (ns.at.ah and " Checking the price again." or ""))
 end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)

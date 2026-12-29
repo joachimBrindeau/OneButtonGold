@@ -96,6 +96,17 @@ for _, refreshed in ipairs({ true, false }) do
   G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "released, also when the button stopped waiting")
   eq(OneButtonGoldCharDB.paid[1], nil, "and not paid")
 end
+do -- a refusal that comes after the Auction House closed
+  C = confirmed() G.fire("AUCTION_HOUSE_CLOSED") awaited(200, "no answer yet")
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "taken back") eq(OneButtonGoldCharDB.paid[1], nil, "and not paid")
+  eq(S.said("did not go through."), true, "says so") eq(S.said("Checking the price"), false, "but checks nothing from afar")
+  C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("AUCTION_HOUSE_CLOSED")
+  G.fire("COMMODITY_PURCHASE_FAILED") awaited(nil, "a price that nobody waits for any more does not hold it up")
+  C = confirmed() G.fire("AUCTION_HOUSE_CLOSED") G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("COMMODITY_PURCHASE_FAILED")
+  awaited(200, "paid: a later failure is not its own")
+  C = confirmed() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") G.fire("COMMODITY_PURCHASE_FAILED")
+  awaited(200, "after reopening nobody can tell whose answer it is")
+end
 do -- A payment failure does not consume an outstanding price reply.
   local function both() C = confirmed() C_AuctionHouse.StartCommoditiesPurchase(4, 3) G.fire("COMMODITY_PURCHASE_FAILED") awaited(200, "not known yet") end
   both() G.fire("COMMODITY_PRICE_UPDATED", 60, 180) awaited(nil, "the quote came, so the payment failed")
