@@ -214,8 +214,18 @@ do -- the window lists them in a section of their own, which the button opens
   eq(C.NextStep().phase, "cancel", "the section of the button") eq(listed(), "40 Repost at 800c, 60 Repost at 800c", "each auction, not the player's own goods")
   C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling..., 60 Repost at 800c", "the first is on its way")
   G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
-  G.clock = G.clock + 31 eq(listed(), "60 Price to check", "that price is too old")
-  G.fire("AUCTION_HOUSE_CLOSED") eq(S.phase("cancel"), nil, "only where it can be done")
+  G.clock = G.clock + 31 eq(listed(), "60 Repost at 800c", "stays while the price is asked again")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(listed(), "60 Repost at 800c", "listed anywhere") eq(C.NextStep().run, nil, "nothing to cancel here")
+  C = G.login() eq(listed(), "60 Repost at 800c", "after a reload too")
+  local known = OneButtonGoldCharDB.undercut[72]
+  G.fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 0, "", 72) eq(listed(), "", "sold: the game told")
+  OneButtonGoldCharDB.undercut[72] = known eq(listed(), "60 Repost at 800c")
+  G.ns.Ledger.Paid({ kind = "seller", item = "Item5", count = 60, unit = 1000, cash = 57000, deposit = 0 }) eq(listed(), "", "sold: the mail told")
+  OneButtonGoldCharDB.undercut[72] = known known.ends = G.clock eq(listed(), "", "ended")
+  known.ends = nil eq(listed(), "60 Repost at 800c") G.clock = G.clock + 3 * 86400 eq(listed(), "", "prices too old to know")
+  local results
+  undercut({ { 800, 50 } }, function() results, G.results = G.results, function() end end) G.results = results
+  has(text(), "Checking prices") eq(listed(), "", "a scan alone is not enough") G.results(5) eq(listed(), "100 Repost at 800c", "the listings confirm it")
   undercut({ { 40, 50 } }) eq(S.phase("cancel"), nil, "not below our cost")
 end
 do -- the second of two quick cancels is refused, as it sold meanwhile

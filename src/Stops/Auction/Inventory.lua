@@ -10,6 +10,7 @@ function A.ForgetOwned() owned, removed = {}, {} end
 
 function A.RemoveOwned(auctionID)
   removed[auctionID] = true
+  ns.char.undercut[auctionID] = nil
   for i, a in ipairs(owned) do
     if a.auctionID == auctionID then return table.remove(owned, i) end
   end

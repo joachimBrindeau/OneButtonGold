@@ -148,8 +148,8 @@ function C.NextStep()
   return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 
--- For the window, which lists what the button leads to.
-function C.ToCancel() return ns.Auction.ToCancel() end
+-- For the window. Nothing once prices are too old to plan with: then we no longer know.
+function C.ToCancel() return C.Outdated() and {} or ns.Auction.ToCancel() end
 
 -- Steps and their closures are rebuilt at each look. Compare what the player was offered, not the closure.
 local function matches(a, b)

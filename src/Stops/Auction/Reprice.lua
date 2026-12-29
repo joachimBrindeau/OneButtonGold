@@ -38,6 +38,9 @@ end
 -- Our auctions were counted again. gone: the count no longer has this one, so the answer must not lower it again.
 function A.UpdateCancels(owned)
   for _, c in pairs(cancelling) do c.gone = true end
+  local before = ns.char.undercut
+  ns.char.undercut = {}
+  for _, a in ipairs(owned) do ns.char.undercut[a.auctionID] = before[a.auctionID] end
   for _, a in ipairs(owned) do if cancelling[a.auctionID] then cancelling[a.auctionID].gone = nil end end
 end
 
@@ -53,6 +56,7 @@ end
 ns.On("PLAYER_LOGOUT", A.FinishCancels) -- a /reload closes the Auction House without telling. This comes just before saving
 
 local function expired(auctionID)
+  ns.char.undercut[auctionID or 0] = nil
   if not (ns.at.ah and auctionID) then return end
   local a = A.RemoveOwned(auctionID)
   if a then
@@ -64,6 +68,7 @@ local function expired(auctionID)
 end
 ns.On("AUCTION_HOUSE_AUCTIONS_EXPIRED", expired)
 ns.On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(kind, _, auctionID)
+  ns.char.undercut[auctionID or 0] = nil -- such as sold, also away from the Auction House
   if kind == Enum.AuctionHouseNotification.AuctionExpired then expired(auctionID) end
 end)
 
@@ -123,17 +128,34 @@ function A.RepricesSoon()
   return ids
 end
 
--- The auctions to take back, for the window: those being cancelled, and those undercut unless the price of now says otherwise.
+-- The better price by the listings of now, kept in char.undercut so that the window can list it anywhere.
+local function check(a, cost, tiers)
+  local unit = tiers and betterPrice(a, cost, tiers)
+  ns.char.undercut[a.auctionID] = unit and { id = a.itemKey.itemID, qty = a.quantity, asked = a.buyoutAmount, unit = unit,
+    ends = a.timeLeftSeconds and time() + a.timeLeftSeconds } or nil
+  return unit
+end
+
+-- The auctions to take back, for the window: only what current listings confirmed, never what a scan makes likely.
 function A.ToCancel()
   local out = {}
   for _, a in ipairs(A.OwnedAuctions()) do
     local id, c, cost = a.itemKey.itemID, cancelling[a.auctionID], suspect(a)
     local tiers = cost and A.Known("post", id)
-    local unit = tiers and betterPrice(a, cost, tiers)
-    local why = c and waiting(c) and "Cancelling..." or unit and "Repost at " .. ns.Money(unit) or cost and not tiers and "Price to check"
-    if why then out[#out + 1] = { id = id, qty = a.quantity, why = why, asked = a.buyoutAmount } end
+    if tiers or not cost then check(a, cost, tiers) end -- else the last answer stays until the next one
+    if c and waiting(c) then out[#out + 1] = { id = id, qty = a.quantity, why = "Cancelling...", asked = a.buyoutAmount, auction = a.auctionID } end
   end
+  for auctionID, u in pairs(ns.char.undercut) do
+    if not u.ends or time() < u.ends then
+      out[#out + 1] = { id = u.id, qty = u.qty, why = "Repost at " .. ns.Money(u.unit), asked = u.asked, auction = auctionID }
+    end
+  end
+  table.sort(out, function(a, b) return a.auction < b.auction end)
   return out
+end
+-- Some of these goods sold or expired, and the mail does not tell which auction: we no longer know.
+function A.ForgetUndercut(id)
+  for auctionID, u in pairs(ns.char.undercut) do if u.id == id then ns.char.undercut[auctionID] = nil end end
 end
 
 -- known: only with the prices that are there already.
@@ -143,7 +165,7 @@ local function reprice(known)
     if cost and (not known or A.Known("post", id)) then
       local tiers = A.Lookup("post", id)
       if not A.Settled(tiers) then return A.CheckingStep("cancel", id, "Did someone undercut your auction?") end
-      local unit = tiers and betterPrice(a, cost, tiers)
+      local unit = check(a, cost, tiers)
       if unit then
         return ns.Step("cancel", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
           C_AuctionHouse.CancelAuction(a.auctionID)
