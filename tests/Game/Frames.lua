@@ -73,7 +73,7 @@ function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   for i, d in ipairs(p) do
     local r = old[i] and old[i].row or G.frame()
     r:SetSize(self:GetWidth(), 22) -- layout comes before the initializer
-    G.fillRow(r, d) G.fillRow(r, d) d.row = r r:Show()
+    self.view.fill(r, d) self.view.fill(r, d) d.row = r r:Show()
   end
 end
 
@@ -184,7 +184,7 @@ return function()
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = { InitScrollBoxListWithScrollBar = function(list, _, view) list.view = view end }
-  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(_, _, f) G.fillRow = f end,
+  CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(view, _, f) view.fill = f end,
     SetElementResetter = function(view, f) view.reset = f end } end
   ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
   IsModifiedClick = function() return G.shift end

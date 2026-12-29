@@ -72,6 +72,7 @@ local function use(l)
 end
 
 local function train(l)
+  if ns.Trainer.Waiting(l.recipe) then return ns.Step("learn", "Learning " .. nameOf(l) .. "...") end
   local i, cost = ns.Trainer.Offer(l)
   if i and cost <= limit(l) then
     return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l) end,
@@ -111,17 +112,20 @@ function L.Here()
       if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif earned and ns.at.trainer then step = l.from == "trainer" and train(l)
-    elseif earned and ns.at.merchant and l.costs then
-      if l.from == "vendor" and gold(l) <= limit(l) and not ns.Deliveries.Active() then
-        step = ns.Merchant.Exchange("learn", l.item, gold(l), l.costs, l.place, { learn = l },
-          function(why) ns.Worthwhile.Skip(l, why) end, ns.Core.RefreshLessons)
-      end
-    elseif earned and ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
-      -- We were led here for it: another way counts now.
-      if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
-        local special = l.ask and ns.Sources.SpecialOffer(l.item, UnitName("npc"))
-        if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
-        elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
+    elseif earned and ns.at.merchant and l.from == "vendor" then
+      if l.costs then
+        if gold(l) <= limit(l) and not ns.Deliveries.Active() then
+          step = ns.Merchant.Exchange("learn", l.item, gold(l), l.costs, l.place, { learn = l },
+            function(why, listed) if not listed then ns.Worthwhile.Skip(l, why) end end, ns.Core.RefreshLessons)
+        end
+      else
+        local listed, loaded
+        step, listed, loaded = ns.Merchant.Lesson(l.item, limit(l))
+        local seen, who = ns.db.vendor[l.item], UnitName("npc")
+        if not (step or listed) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and l.stop
+          and l.title == who and not (seen and seen.who == who) and ns.Room(l.item) >= 1 then
+          ns.Worthwhile.Skip(l, "Not for sale there")
+        end
       end
     elseif earned and ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return skippable(step, l) end
@@ -148,6 +152,7 @@ local function wayTo(l, first)
   local name = nameOf(l)
   if ns.Worthwhile.Owned(l) then
     local bank = ns.Bank(l.item) > 0
+    if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
   elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
   elseif l.from == "ah" and not ns.Core.Collects() then
@@ -202,9 +207,16 @@ ns.On("BAG_UPDATE_DELAYED", function()
   if ns.Unworn(l.item) == 0 then ns.char.paid[l.item] = nil end
   ns.Core.Replan()
 end)
+-- The skill a recipe waited for is reached: it can be learned now, also while the plan stays.
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
-  local _, caps = ns.Sources.ProfessionRanks()
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  for _, l in ipairs(ns.char.learn or {}) do
+    if l.skill and (ranks[l.prof] or 0) >= l.skill then
+      l.skill, l.needs = nil, nil
+      ns.Refresh()
+    end
+  end
   local function raised(l) return l.cap and (caps[l.prof] or 0) > l.cap end
   for l in ns.Worthwhile.Take, raised do
     ns.Log("learned", { name = l.name, copper = ns.Trainer.Paid(l.recipe) })

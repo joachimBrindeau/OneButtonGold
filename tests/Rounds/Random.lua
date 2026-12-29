@@ -604,13 +604,15 @@ end
 
 -- The rows of both windows and their tooltips, with all sections open. Beside the game, which runs without a window here.
 local ROWS = { Frames = true, Buttons = true, Tooltips = true, GoldBar = true, Rows = true, PlanRows = true, LogRows = true }
-local view, viewed, row -- viewed: the addon that view belongs to
+local view, viewed, row, fill -- viewed: the addon that view belongs to
 local hovered = 0 -- tooltips shown
 local function hoverAll(step)
   if viewed ~= G.ns then
     viewed, view = G.ns, G.load(setmetatable({}, { __index = G.ns }), function(f) return G.window(f) and ROWS[f:match("([^/]+)%.lua$")] end)
     setmetatable(view.UI.open, { __index = function() return true end })
-    view.UI.CreateList(G.frame())
+    local window = G.frame()
+    view.UI.CreateList(window)
+    fill = window.list.view.fill
     row = G.frame()
   end
   view.UI.GoldTooltip({})
@@ -619,7 +621,7 @@ local function hoverAll(step)
   for _, rows in ipairs(lists) do
     for _, d in ipairs(rows) do
       assert(d.text, "a row without a text")
-      if d.item then hovered = hovered + 1 G.fillRow(row, d) view.UI.RowTooltip(row) end
+      if d.item then hovered = hovered + 1 fill(row, d) view.UI.RowTooltip(row) end
     end
   end
 end

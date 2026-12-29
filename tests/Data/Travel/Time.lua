@@ -5,6 +5,13 @@ local line, materials = S.line, S.materials
 local C
 
 ---------------------------------------------------------------- how long the plan takes
+do -- A new plan may keep only goods that were bought for the old one.
+  C = S.bought() G.scan = {} C.MakePlan()
+  local plan = OneButtonGoldCharDB.plan
+  eq(plan.spend, 0, "nothing more to spend") eq(plan.profit, 0, "no new profit estimate")
+  local rate, left = G.ns.Time.PerHour(plan)
+  eq(rate, nil, "no hourly rate for the old goods") eq(left, 50, "the trip to post and the post still take time")
+end
 do -- the way to a stop does not count while we are there. Each way is 40
   local function at(stop, change)
     materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") change()
@@ -17,6 +24,18 @@ do -- the way to a stop does not count while we are there. Each way is 40
   both("vendor", "merchant", 95, 55, function() G.bag[1], G.bag[2] = 200, 0 end)
   both("mail, nothing to buy", "ah", 93, 93, function() OneButtonGoldCharDB.mail[1] = 200 end)
   both("mail, and more to buy", "ah", 188, 108, function() OneButtonGoldCharDB.mail[1] = 100 end)
+end
+do -- a skipped trip takes no time, nor do the crafts and posts that need it. A craft is 2 seconds
+  local function skipped(what, key, before, after, change)
+    C = materials() G.cast = 2000 G.fire("AUCTION_HOUSE_CLOSED") change()
+    eq(G.ns.Time.Left(), before, what) C.Pass(key) eq(G.ns.Time.Left(), after, what .. ": skipped")
+  end
+  skipped("all to buy", "ah", 348, 0, function() end)
+  skipped("half to buy", "ah", 348, 100, function() G.bag[1] = 100 end)
+  skipped("goods to post", "ah", 50, 0, function() G.bag[3] = 100 line().left, line().toPost = 0, 100 end)
+  skipped("purchases in the mail", "mail", 293, 0, function() OneButtonGoldCharDB.mail[1] = 200 end)
+  skipped("purchases that will come by mail", "mail", 348, 55, function() end)
+  skipped("materials in the bank", "bank", 300, 0, function() G.bank[1] = 200 end)
 end
 do
   materials() local T = G.ns.Time
@@ -76,10 +95,27 @@ do -- the way to an anvil, unless we stand beside it
   local without = G.ns.Time.Left() OneButtonGoldCharDB.recipes[77].places = { "Anvil" }
   eq(G.ns.Time.Left() - without, 100, "560 yards") G.place = { 560, 0, 0, 1 } eq(G.ns.Time.Left(), without, "there") G.place = { 0, 0, 0, 1 }
 end
+do -- returned goods wait until the goods in the bags have been posted
+  S.bought() OneButtonGoldCharDB.returning = { [6] = 1 }
+  local T = G.ns.Time
+  local withBags = T.Left()
+  line().toPost, G.bag[5] = 0, 0
+  eq(withBags - T.Left(), T.Pace("trip") + T.Pace("post"), "first Auction House trip and post before collecting returns")
+end
 do -- every vendor on the way counts
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0 local T = G.ns.Time
   G.ns.Nearest = function(id) return (id == 2 or id == 5) and { name = "N" .. id, continent = 1, at = { x = id, y = 0 } } or nil end
   local first, second = S.find(5), S.find(3) eq(first.left > 0 and second.left > 0, true, "Item2 for a craft, and Item5 to resell")
   local both = T.Left() first.left, first.toPost, G.bag[5] = 0, first.left, first.left
   eq(both - T.Left(), 45, "the purchase, and the way to its vendor")
+end
+do -- the vendor name alone does not identify a stop
+  S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
+  local ns, x = G.ns, 570
+  ns.Nearest = function(id)
+    if id == 2 or id == 5 then return { name = "Trader Bob", continent = 1, at = { x = id == 2 and 560 or x, y = 0 } } end
+  end
+  local same = ns.Time.Left()
+  x = 1120
+  eq(ns.Time.Left() - same, 100, "same name at another place adds the trip between vendors")
 end

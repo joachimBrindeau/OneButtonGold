@@ -44,6 +44,21 @@ It also compares both runs with the same 15g limit. A separate 50g limit check a
 Gold at work and stock left are counted at the price paid. Trips, deposits, and live price checks
 are not simulated.
 
+### Compare the decisions of two versions
+
+A change that should keep every plan must print the same decisions as before. `tests/Rounds/Decisions.lua`
+prints the plan, the recipes to learn, the route and the first step from your own saved variables, for each
+profile at several budgets and skills. One run takes 4 to 9 minutes.
+
+```sh
+lua5.1 tests/Rounds/Decisions.lua ACCOUNT_FILE CHARACTER_FILE
+```
+
+`ACCOUNT_FILE` and `CHARACTER_FILE` are the two `OneButtonGold.lua` files under `WTF/Account`. Set
+`ONEBUTTONGOLD_DIR` to the folder of the other version, run it again and compare both outputs with `diff`.
+The skill a recipe item needs is not saved, so the script derives one from the recipe. Do not read its
+output as advice.
+
 ## Release
 
 ```sh

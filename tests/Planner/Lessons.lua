@@ -106,4 +106,7 @@ do
   eq(#several(2, 1), 1, "no more than we have")
   l = several(2, 1, 100, 150) eq(#l, 2, "or buy the next one") eq(l[2].from .. l[2].cost, "ah150", "at its price")
   l = several(2) eq(#several(2, nil, l[2].worth + 101), 1, "not for more than it brings") eq(#several(100), 0, "none when all fits")
+  l = best(7, { learn = { slots = 2, item = 9, cost = 100, total = 32, seconds = 880, from = "vendor" }, worn = { 8, 8, 8, 8 } })
+  eq(l[1].total, 32, "skipping the trip must skip all bags that depend on it")
+  eq(l[2].total, 34, "the second counts on the first") eq(l[2].worth > l[1].worth, true, "the second no longer pays for the trip")
 end

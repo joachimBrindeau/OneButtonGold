@@ -234,9 +234,10 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
   if not (ns.at.merchant and ns.AtStopNPC(near)) then return end
   if ns.char.merchantOrder then return end
   if arriving() then return M.Step() end
-  local found, unknown, slot
+  local found, listed, unknown, slot
   local loaded = M.EachOffer(function(i, item, unit, stock, red)
     if item ~= id then return end
+    listed = true
     local live = M.OfferCosts(i)
     unknown = unknown or live == nil
     if not (unit == gold and sameCosts(costs, live) and C_MerchantFrame.GetItemInfo(i).stackCount == 1) then return end
@@ -247,8 +248,12 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     slot = i
   end, true)
   if not slot then
-    if loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and not (found or unknown) then
-      refuse("The merchant's offer changed")
+    if not (found or unknown) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+      -- A listing can still be here at a gold-only price.
+      if not listed then
+        M.EachOffer(function(_, item) if item == id then listed = true end end)
+      end
+      refuse("The merchant's offer changed", listed)
     end
     if found then return ns.Step(phase, "Cannot buy " .. ns.Name(id) .. " now", nil, nil, skip) end
     return
@@ -277,15 +282,17 @@ function M.Delivery(s, r)
 end
 
 -- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
--- What costs more than gold always takes a click.
+-- What costs more than gold always takes a click. Also tells whether the item is listed and the list has loaded.
 function M.Lesson(item, limit)
   local pending = M.Checkout("learn", item)
   if pending then return pending end
   if arriving() then return M.Step() end
-  local step
+  local step, listed, loaded
   for _, special in ipairs({ false, true }) do
-    M.EachOffer(function(slot, id, unit, stock, red)
-      if id ~= item or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+    loaded = M.EachOffer(function(slot, id, unit, stock, red)
+      if id ~= item then return end
+      listed = true
+      if unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
       local costs = special and M.OfferCosts(slot)
       if special and (not costs or ns.char.merchantOrder or C_MerchantFrame.GetItemInfo(slot).stackCount ~= 1) then return end
       if not canPay(costs) then return end
@@ -298,7 +305,7 @@ function M.Lesson(item, limit)
       step.buys = not special and id or nil
     end, special)
   end
-  return step
+  return step, listed, loaded
 end
 
 -- unasked: without a click.
@@ -385,6 +392,7 @@ local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
 -- Goods shown in red are not tried again after any error.
 ns.On("UI_ERROR_MESSAGE", function(_, message)
+  if not ns.at.merchant then return end
   if checkout then checkout.reason = message return end
   if not arriving() then return end -- too late to be about that purchase
   local level = tonumber((message or ""):match(LEVEL))

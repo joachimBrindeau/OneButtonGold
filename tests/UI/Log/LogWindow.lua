@@ -78,7 +78,37 @@ do
   G.fire("COMMODITY_PURCHASE_FAILED") eq(entry("failed").qty, 10, "failed")
 end
 
+do -- Blizzard's own sell window allows a bid with no buyout.
+  bought() G.items[5], G.asks = true, true
+  arrive(5) C_AuctionHouse.PostItem({ id = 5 }, 2, 1, 900, nil) G.add(5, -1)
+  eq(entry("posted").qty, 1, "tracked like a manual buyout listing")
+  G.login(true)
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local note
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do
+    if r.item and r.item.logged and r.item.logged.kind == "posted" then note = r.note end
+  end
+  eq(note, "No buyout", "the log can show a posted item without a fixed price")
+end
+
 -- Items: the most profit first, then by item. What has no item gets the icon of a note.
+do
+  C = bought() arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
+  OneButtonGoldDB.deposit[5] = 2
+  G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
+  G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
+  G.login(true) OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local found
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do
+    local e = r.item and r.item.logged
+    if e and e.total and r.id == 5 then found = e end
+  end
+  assert(found, "the cancellation loss still belongs to the item")
+  eq(found.kind, "cancelled", "Items names the cancellation")
+  eq(found.qty, nil, "no false count")
+  eq(found.profit, -200, "shows the lost deposit")
+end
+
 do
   G.start(true)
   for id, profit in pairs({ 10, 30, 20, 30 }) do G.ns.Total(id, 1, 0, profit) end
@@ -166,6 +196,9 @@ do
   line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "not before it is posted")
   line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "posted: the next plan") eq(OneButtonGoldCharDB.plan ~= plan, true, "by itself")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(progress(), "0 of 0", "what a check took off does not count") G.cast = 0
+  -- Goods that came back are only posted: done as well.
+  C = S.bought() OneButtonGoldCharDB.plan.lines = { G.ns.GoodsLine(5, 100, 50) }
+  eq(progress(), "0 of 1", "to post again") G.ns.Posted(5, 100) eq(progress(), "1 of 1", "posted") eq(C.Continue(), true, "the next plan follows by itself")
 end
 
 do -- where the clock goes back that night, this day has 25 hours

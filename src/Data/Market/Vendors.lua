@@ -13,9 +13,10 @@ end
 function ns.Sources.SeenSpecial(item, who, price, costs, stock)
   if not who or price == nil then return end
   local old = ns.Sources.SpecialOffer(item, who)
-  local changed = not old or old.price ~= price or old.stock ~= stock or not old.costs or #old.costs ~= #costs
+  costs = costs or old and old.costs
+  local changed = not old or old.price ~= price or old.stock ~= stock or #(old.costs or {}) ~= #(costs or {})
   if not changed then
-    for i, cost in ipairs(costs) do
+    for i, cost in ipairs(costs or {}) do
       if old.costs[i].key ~= cost.key or old.costs[i].qty ~= cost.qty then changed = true break end
     end
   end

@@ -179,6 +179,13 @@ do
 end
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")
+do -- Item costs must be in the bags for Blizzard to accept them at the counter.
+  G.start() G.goods = { { id = 50, price = 0, stock = -1, extended = true, costs = { { 9, 2 } } } }
+  G.bank[9] = 2 G.fire("MERCHANT_SHOW")
+  eq(G.ns.Merchant.Lesson(50, 100), nil, "payment in the bank cannot be spent here")
+  G.bank[9], G.bag[9] = nil, 2
+  eq(G.ns.Merchant.Lesson(50, 100).text, "Buy Item50, 2 Item9", "the same payment in the bags is spendable")
+end
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
 C = flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")
@@ -244,6 +251,14 @@ do -- reopening before paid goods arrive must not retry the unanswered stack
   has(text(), "Buy 80 Item5")
   G.fire("MERCHANT_UPDATE") eq(G.gold, 999000, "no automatic retry during this visit")
   G.slow = false C.Run() eq(line().left, 0, "a click buys the rest") eq(G.gold, 995000, "paid only for the plan")
+end
+
+do -- The bank can report a bag error before a stack paid for at the merchant arrives.
+  C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED")
+  G.fire("BANKFRAME_OPENED") G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+  G.add(5, 20)
+  eq(line().toPost, 20, "an error away from the vendor cannot erase the purchase")
+  eq(OneButtonGoldCharDB.paid[5], 50, "its cost stays with the goods")
 end
 
 do -- an unanswered stack should not stop other goods, even at the same merchant
@@ -347,4 +362,33 @@ do -- skipped while the next stack is on its way: the goods we already have are 
   G.eq(S.line().toPost, 20, "the stack that came after") G.eq(OneButtonGoldCharDB.plan.skipped[1].toPost, 40, "the skipped goods stay")
   C.MakePlan() G.eq(S.line().toPost, 60, "the next plan posts all")
   G.slow = false
+end
+
+do -- goods posted just before the Auction House closed leave the bags while more of them are bought
+  C = S.bought() S.arrive(5) local db, add = OneButtonGoldCharDB, G.add
+  G.add = function() end C.Run() G.add, db.log = add, {} -- the game tells of the bags a little later
+  S.line().left, S.line().runs = 20, 120 G.fire("AUCTION_HOUSE_CLOSED")
+  G.slow = true G.fire("MERCHANT_SHOW") G.slow = false
+  G.add(5, -100) eq(db.listed[5], 100, "the post still counts") eq(G.ns.ToPost(5), 0, "nothing left to post")
+  G.add(5, 20) eq(G.ns.ToPost(5), 20, "and so do the goods that were bought") eq(S.entry("bought").qty, 20, "all of them")
+end
+
+for _, seller in ipairs({ "Trader Bob", "Another seller" }) do
+  G.start()
+  local ns = G.ns
+  local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", title = "Trader Bob" }
+  ns.Worthwhile.All = function() return { lesson } end
+  ns.at.merchant = true
+  SetMerchantFilter(LE_LOOT_FILTER_ALL)
+  ns.db.vendor[50] = { price = 100, stock = 0, who = seller }
+  G.goods = { { id = 51, price = 100, stock = -1 } }
+  eq(ns.Lesson.Here(), nil, "a sold-out gold-only lesson cannot be bought")
+  if seller == "Trader Bob" then
+    eq(ns.Sources.Closed(lesson), nil, "a known offer from this seller can restock without closing the way")
+    G.goods[2] = { id = 50, price = 100, stock = 1 }
+    ns.Merchant.ScanOffers()
+    eq((ns.Lesson.Here() or {}).buys, 50, "restock reopens the lesson without a new planning scan")
+  else
+    eq(ns.Sources.Closed(lesson), "Not for sale there", "another seller's record does not keep this way open")
+  end
 end

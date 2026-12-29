@@ -71,6 +71,31 @@ do
     local get = ATTC.GetRawField
     ATTC.GetRawField = function(...)
       local offers = get(...)
+      if offers then offers[1].cost = { { "i", 51, 1 } } end
+      return offers
+    end
+    G.bank[51] = 1
+  end)
+  eq(l, nil, "a Market lesson cannot pay directly from the bank")
+  eq(G.ns.Lesson.Away(), nil, "bank-only payment does not prompt a merchant trip")
+  G.bank[51], G.ns.char.mail[51] = nil, 1
+  C.RefreshLessons()
+  for _ = 1, 4 do G.frameEnds() end
+  eq(phase("learn"), nil, "a Market lesson cannot pay directly from the mail either")
+  eq(G.ns.Lesson.Away(), nil, "mail-only payment does not prompt a merchant trip")
+  G.ns.char.mail[51], G.bag[51] = nil, 1
+  C.RefreshLessons()
+  for _ = 1, 4 do G.frameEnds() end
+  eq(phase("learn")[1].learn.cost, 0, "moving the payment into bags opens the same lesson")
+  l = advise(function() currencyLesson() G.bank[51] = 1 end)
+  eq(l and l.chain and l.chain.gold, 0, "bank stock still supplies a delivery chain input")
+  eq(l.chain.steps[1].id, "u51", "the chain uses the exchange that takes Item51")
+  eq(next(l.chain.buys), nil, "the chain does not buy the banked input")
+  l = advise(function()
+    currencyLesson()
+    local get = ATTC.GetRawField
+    ATTC.GetRawField = function(...)
+      local offers = get(...)
       if offers then offers[1].cost, offers[1].minReputation = { { "g", 10 } }, { 7, 100 } end
       return offers
     end
@@ -151,6 +176,16 @@ do
     G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Robe, 40c", "his price") eq(G.gold, gold, "never by itself")
     C.Run() eq(G.gold, gold - 40, "one click") eq(S.entry("learned").copper, -40, "in the log") eq(replanned(), true, mode .. ": planned with it")
   end
+  train({ cost = 40, skill = 200, recipe = 90 })
+  G.fire("MERCHANT_CLOSED")
+  local complete, requests = BuyTrainerService, 0
+  BuyTrainerService = function() requests = requests + 1 end -- click sent, reply still pending
+  C.Run() C.Run() eq(requests, 1, "a double click cannot send a second request for the same lesson")
+  eq(text(), "Learning Robe...", "waiting for the game's reply")
+  G.clock = G.clock + G.ns.ANSWER eq(text(), "Learn Robe, 40c", "a request that got no reply can be tried again")
+  C.Run() eq(requests, 2, "manual retry")
+  G.fire("TRAINER_CLOSED") complete(1)
+  eq(S.entry("learned").copper, -40, "the game's reply still carries its cost after closing the trainer")
   train({ cost = 40, skill = 200, recipe = 90 }) G.services[1].cost = 1e8 G.fire("TRAINER_UPDATE") G.frameEnds()
   eq(text():find("Robe"), nil, "not for more than it is worth") G.fire("TRAINER_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
   known() G.fire("MERCHANT_CLOSED") G.has(text(), "Learn Robe from Ann") G.has(C.NextStep().about, "Only the trainer tells")
@@ -251,6 +286,11 @@ do
   l = leveler(200, 100000) eq(l.points > 0, true, "for its skill")
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
+  -- One that waits for more skill can be learned as soon as we have it, while the plan stays.
+  l = leveler(210, 100000) eq(l.skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+  G.rank = 209 G.fire("SKILL_LINES_CHANGED") eq(phase("learn"), nil, "one point short") eq(text():find("Robe"), nil, "so no trip yet")
+  local kept = OneButtonGoldCharDB.plan G.rank = 210 G.fire("SKILL_LINES_CHANGED")
+  eq(OneButtonGoldCharDB.plan, kept, "the same plan") eq(phase("learn")[1].learn.recipe, 90, "now it can be learned") G.has(text(), "Learn Robe from Trader Bob")
   -- It finds a recipe by the same ways as a collector: here one that only drops, as AllTheThings and ForeverDB tell.
   local function dropped(chance, looted)
     return advise(function()

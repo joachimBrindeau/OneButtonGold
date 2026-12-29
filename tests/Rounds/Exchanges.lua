@@ -358,6 +358,34 @@ round(2, "craft refused")
 round(2, "craft shared")
 round(2, "craft forgotten")
 
+do
+  local C = G.start()
+  local ns = G.ns
+  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
+  ns.Nearest = function() return vendor end
+  ns.AtStopNPC = function(near) return near == vendor end
+  ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
+  ns.Exchanges.Add({ id = "v5:27", by = { vendor = { 27 }, item = 5 }, place = { 27 },
+    takes = { { { key = "i9", qty = 2 } } }, gives = { { key = "i5", qty = 1 } } })
+  G.bank[9], G.items[5], G.scan["5"] = 2, true, 1000
+  G.goods = { { id = 5, price = 0, stock = 1, extended = true, costs = { { 9, 2 } } } }
+  C.MakePlan(true)
+  for _ = 1, 4 do G.frameEnds() end
+  eq(ns.Line(5) and ns.Line(5).left, 1, "bank stock can fund the resale's own merchant price")
+  eq(C.NextStep().text, "Get 2 Item9 from your bank", "the resale asks for its payment before visiting the seller")
+  local payment = ns.Deliveries.Fetch(ns.Bags, ns.Bank)[1]
+  eq(payment and payment.id, 9, "the resale's own purchase is a delivery fetch")
+  eq(payment.qty, 2, "it fetches the whole price")
+  G.fire("BANKFRAME_OPENED")
+  eq(ns.Bags(9), 2, "the bank stop retrieves the payment")
+  eq(ns.Bank(9), 0, "the payment left the bank")
+  G.fire("BANKFRAME_CLOSED")
+  G.fire("MERCHANT_SHOW")
+  local step = C.NextStep()
+  eq(step.text, "Buy Item5, 2 Item9", "the merchant opens checkout at the planned price")
+  eq(type(step.run), "function", "the purchase needs an explicit click")
+end
+
 G.start()
 local ns = G.ns
 local near = {}
@@ -372,6 +400,9 @@ G.goods = { { id = 50, price = 100, stock = 1, extended = true, costs = { { 9, 1
 eq(ns.Lesson.Here(), nil, "a mixed-cost lesson cannot exceed the current lesson budget")
 ns.Core.Budget = function() return 100 end
 eq(ns.Lesson.Here().buys, nil, "the exact mixed offer needs a click even within budget")
+lesson.place = nil
+eq(ns.Lesson.Here(), nil, "a quoted lesson with no known seller location does not open")
+lesson.place = near
 lesson.baseCost, lesson.cost, lesson.chain = 100, 140, { gold = 40 }
 ns.Deliveries.Earned = function() return true end
 eq(type((ns.Lesson.Here() or {}).run), "function", "the completed earning chain does not count against checkout gold")
@@ -395,6 +426,25 @@ eq(ns.Lesson.Here(), nil, "a standing-only lesson cannot buy before its chain co
 lesson.chain, lesson.costs = nil, { { key = "c9", qty = 1 } }
 ns.Deliveries.Active = function() return false end
 G.goods[1].extended, G.goods[1].price, G.goods[1].costs[1][2] = true, 100, 1
+do
+  local scan, close, refresh = ns.Merchant.ScanOffers, ns.Sources.Close, ns.Core.RefreshLessons
+  local scans, closes, refreshes = 0, 0, 0
+  ns.Merchant.ScanOffers = function() scans = scans + 1 return scan() end
+  ns.Sources.Close = function(...) closes = closes + 1 return close(...) end
+  ns.Core.RefreshLessons = function() refreshes = refreshes + 1 end
+  G.goods[1].costs[1][2] = 3
+  SetMerchantFilter(LE_LOOT_FILTER_ALL)
+  G.fire("MERCHANT_UPDATE")
+  eq(scans, 1, "the merchant update scans the still-listed offer")
+  eq(refreshes, 1, "the new terms request a refresh")
+  eq(ns.Lesson.Here(), nil, "the stale quote cannot buy at the new price")
+  eq(ns.Lesson.Here(), nil, "the same stale quote still cannot buy")
+  eq(scans, 1, "a second evaluation at unchanged terms does not rescan")
+  eq(refreshes, 1, "unchanged terms do not request another refresh")
+  eq(closes, 0, "neither evaluation closes the still-listed lesson")
+  ns.Merchant.ScanOffers, ns.Sources.Close, ns.Core.RefreshLessons = scan, close, refresh
+  G.goods[1].costs[1][2] = 1
+end
 G.goods[1].costCount = 2
 local refused
 local function offer(costs)

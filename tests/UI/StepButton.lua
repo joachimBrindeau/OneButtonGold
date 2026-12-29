@@ -89,7 +89,7 @@ end
 
 -- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
 do
-  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  G.start(true) S.planCraft("Mining")
   G.bag, G.professions = { [1] = 20, [2] = 10 }, { "Mining" } OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY")
   local cast, asked, craft = OneButtonGoldCastButton, {}, C_TradeSkillUI.CraftRecipe
   C_TradeSkillUI.CraftRecipe = function(_, n) asked[#asked + 1] = n end
@@ -111,7 +111,7 @@ end
 -- A cast can finish before the bags report the materials it used. Nothing may order those materials twice.
 for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
   for _, last in ipairs({ false, true }) do
-    G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
+    G.start(true) S.planCraft()
     G.bag[1], G.bag[2] = last and 2 or 4, last and 1 or 2
     S.open("Leatherworking") OneButtonGoldFrame:Show()
     local button, orders = OneButtonGoldFrame.go, {}
@@ -145,7 +145,7 @@ for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
 end
 
 do -- A manual success can arrive while a secure craft offer is still on the button.
-  C = G.start(true) G.learn("Mining") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  G.start(true) S.planCraft("Mining")
   G.bag[1], G.bag[2], G.professions = 4, 2, { "Mining" }
   OneButtonGoldFrame:Show()
   local cast = OneButtonGoldCastButton
@@ -195,7 +195,7 @@ G.fire("AUCTION_HOUSE_SHOW") G.results(5) eq(OneButtonGoldFrame.go.text, "Post 1
 OneButtonGoldFrame.go.scripts.OnClick() eq(#G.posted, 1, "posted from the window") eq(OneButtonGoldFrame.go.text, "Nothing to do now", "done")
 
 for _, event in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE" }) do -- a late answer frees the button by itself
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2] = 100
+  G.start(true) S.planCraft() G.bag[2] = 100
   OneButtonGoldFrame:Show() G.fire("AUCTION_HOUSE_SHOW") G.results(3) G.results(1) OneButtonGoldFrame.go.scripts.OnClick()
   G.clock = G.clock + 10 G.second() G.results(1) eq(OneButtonGoldFrame.go.text, "No answer yet. Reopen the Auction House to buy", "a late answer is still possible")
   G.fire(event, 100, 20000) has(OneButtonGoldFrame.go.text, "Buy 200 Item1") eq(G.confirmed, 0, "nothing bought by a late answer")
@@ -221,7 +221,7 @@ end
 
 -- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show() G.scanner(true)
+  C = G.start(true) S.planCraft() OneButtonGoldFrame:Show() G.scanner(true)
   G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Making your plan...", "waiting for the auction count") G.throttled = false G.second() G.second() eq(C.Scanning(), true, "scans") local drawn = G.rows
   for i = 11, 90 do G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
   eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "the button follows")
@@ -236,7 +236,7 @@ do
   G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(G.scans, 1, "scans")
   G.finish() eq(OneButtonGoldFrame.go.text, "Nothing to do now", "all done") eq(G.rows[1].text, OneButtonGoldCharDB.plan.why[1][1], "the plan follows, instead of the list")
   fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(OneButtonGoldFrame.amount.shown, false, "no plan without prices")
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldCharDB.scanned = nil
+  C = G.start(true) S.planCraft() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
   fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
@@ -258,7 +258,7 @@ end
 do
   local function skip() local b = OneButtonGoldFrame.skip b.scripts.OnClick(b, "LeftButton") end
   local function planned()
-    C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() OneButtonGoldFrame:Show()
+    C = G.start(true) S.planCraft() OneButtonGoldFrame:Show()
     return OneButtonGoldFrame.go, OneButtonGoldFrame.skip
   end
   local go, button = planned()
@@ -273,6 +273,12 @@ do
   C.NextStep = function() return G.ns.Step("vendor", "Buy something else", nil, nil, { goods = 1 }) end
   skip() eq(go.text, "Buy something else", "a stale click only redraws") C.NextStep = real
   G.ns.UI.ShowStep() eq(go.text, before, "and skips nothing")
+
+  planned() real = C.NextStep -- the same words can be about another item
+  C.NextStep = function() return C.CapStep("plan", 1) end G.ns.UI.ShowStep()
+  local item, skipped = C.SkipItem, nil C.SkipItem = function(i) skipped = i.goods end
+  C.NextStep = function() return C.CapStep("plan", 2) end skip() eq(skipped, nil, "not an item the button did not name")
+  skip() eq(skipped, 2, "once it is shown") C.SkipItem, C.NextStep = item, real
 
   go = planned() -- a trip to the mailbox
   OneButtonGoldCharDB.mail[2], OneButtonGoldCharDB.coming = 100, true G.ns.Refresh() G.frameEnds() G.ns.UI.ShowStep()

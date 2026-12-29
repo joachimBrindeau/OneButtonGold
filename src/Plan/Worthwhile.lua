@@ -7,12 +7,13 @@ local rescore -- uses the terms of the current plan
 function W.Refresh() if rescore then return rescore() end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
-function W.Options(plan, trip, load, earn, have)
+function W.Options(plan, trip, load, earn, have, claims)
+  local function payment(way) return ns.PaymentView(way, have, claims) end
   local lessons = load(function()
     local by = {}
     for _, l in ipairs(plan.lines) do by[l.output] = l end
     local function line(id) return by[id] end
-    local found, town, here = ns.Sources.Learnable(line, earn, have), ns.Nearest("Auctioneer") or false, ns.Here()
+    local found, town, here = ns.Sources.Learnable(line, earn, payment), ns.Nearest("Auctioneer") or false, ns.Here()
     for _, o in ipairs(found) do
       ns.Pause()
       local l = o.learn
@@ -44,23 +45,22 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
+      local claims = {}
       for _, l in ipairs(plan.lines or {}) do
-        if l.left > 0 and l.exchange and l.exchange.claimed then have = ns.Planner.BalancesLeft(have, l.exchange.claimed) end
+        for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
+          claims[key] = (claims[key] or 0) + qty
+        end
       end
       local lessons = initial
       if not lessons then
-        lessons = W.Options(plan, trip, load, earn, have)
-        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have)
+        lessons = W.Options(plan, trip, load, earn, have, claims)
+        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
       end
       if ns.char.plan ~= plan or latest ~= check then return end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end
-      ns.char.learn = {}
-      for _, l in ipairs(learn) do
-        local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
-        if not (from and (l.total or 0) >= from) then table.insert(ns.char.learn, l) end
-      end
-      ns.Deliveries.Adopted(ns.char.learn)
+      ns.char.learn = learn
+      ns.Deliveries.Adopted(learn)
     end, function(ok, why)
       ns.Refresh()
       if not ok then error(why) end
@@ -81,8 +81,17 @@ function W.Owned(l)
   return ns.Unworn(l.item) > before
 end
 
--- What the player can learn: the route of a collector, or what is worth it besides a plan.
-function W.All() return ns.Collector.List() or ns.char.learn or {} end
+-- What the player can learn: the route of a collector, or what is worth it besides a plan and not skipped this time.
+function W.All()
+  local out = ns.Collector.List()
+  if out then return out end
+  out = {}
+  for _, l in ipairs(ns.char.learn or {}) do
+    local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
+    if not (from and (l.total or 0) >= from) then out[#out + 1] = l end
+  end
+  return out
+end
 
 -- Takes the first one that fits off the list of the plan, and returns it.
 function W.Take(fits)
@@ -94,7 +103,7 @@ function W.Skip(learn, why)
   local closed = why and learn.stop
   if closed then ns.Sources.Close(learn, why) end
   if ns.Core.Collects() then return ns.Collector.Skip(learn, why) end
-  if not why then ns.Core.Pass(ns.LessonKey(learn), learn.total or 0) end
+  if not why then return ns.Core.Pass(ns.LessonKey(learn), learn.total or 0) end
   -- With a bag go the next ones like it, as each counts on the one before.
   local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end
   while W.Take(goes) do end
@@ -108,8 +117,8 @@ function W.Forget()
   ns.char.learn = kept
 end
 
--- True for the item of a recipe worth learning: neither a material nor left over.
+-- True for the item of a recipe worth learning, skipped or not: neither a material nor left over.
 function W.Teaches(id)
-  for _, l in ipairs(W.All()) do if l.item == id and not ns.Sources.Learned(l) then return true end end
+  for _, l in ipairs(ns.Collector.List() or ns.char.learn or {}) do if l.item == id and not ns.Sources.Learned(l) then return true end end
   return false
 end

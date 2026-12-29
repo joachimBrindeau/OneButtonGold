@@ -41,6 +41,16 @@ do
   local step = C.NextStep() has(step.text, "Buy 40 Item5") eq(step.about, "Your bags have room for 40 of 100", "says why") C.Run() G.slots = 1 eq(text(), "Go to the Auction House to post", "the vendor cannot help now")
 end
 
+do -- two started stacks each have room of their own
+  G.start() G.stack, G.slots, G.bag[1] = 20, 0, 15
+  C_Container.GetContainerItemInfo = function(bag, slot)
+    local n = bag == 0 and ({ 6, 9 })[slot]
+    return n and { itemID = 1, stackCount = n, isBound = slot == 2 } or nil
+  end
+  eq(G.ns.Room(1), 25, "14 more in one and 11 in the other") eq(G.ns.FitAll({ { id = 1, qty = 25 } }), true, "without an empty slot")
+  eq(G.ns.Postable(1), 6, "what is bound still cannot be posted")
+end
+
 -- Cancelled goods wait in the mail while the bags are nearly full of goods to post.
 do
   S.bought() G.stack, G.slots, G.bag[5], S.line().toPost = 20, 0, 95, 95 OneButtonGoldCharDB.returning = { [5] = 60 }
@@ -56,9 +66,9 @@ do
 end
 
 do
-  C = G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
+  G.start() G.stack, G.slots = 20, 2 G.inbox = { { kind = "expired", id = 5, n = 4 }, { kind = "expired", id = 6, n = 60 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
   eq(G.bag[5], 4, "takes what fits") eq(#G.inbox, 1, "leaves what does not") eq(text(), "Free 2 bag slots", "and says so")
-  G.closeMail() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan() G.bag[2], OneButtonGoldCharDB.mail[1] = 100, 200
+  G.closeMail() S.planCraft() G.bag[2], OneButtonGoldCharDB.mail[1] = 100, 200
   eq(text(), "Free 2 bag slots", "not back to the mailbox before there is room") G.slots = 4 has(text(), "Collect your purchases") G.fire("MAIL_SHOW") has(text(), "Collect 1 auction mail")
 end
 

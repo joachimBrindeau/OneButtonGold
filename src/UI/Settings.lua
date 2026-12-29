@@ -99,7 +99,7 @@ local function create()
   ns.UI.Explain(options.key, "Key for the next step", "Click, then press a key\nRight-click for no key")
   options.minimap = row(2, "Minimap button", CreateFrame("CheckButton", nil, options, "MinimalCheckboxTemplate"))
   options.minimap:SetHitRectInsets(-COLUMN, 0, 0, 0) -- its name can be clicked too
-  options.limit = row(3, "Most gold at work, empty for any", moneyInput("OneButtonGoldLimit"), 5)
+  options.limit = row(3, "Most gold at work, empty for auto", moneyInput("OneButtonGoldLimit"), 5)
   options.loss, options.lossLabel = row(4, "Most to lose for a skill point", moneyInput("OneButtonGoldLoss"), 5)
   MoneyInputFrame_SetPreviousFocus(options.loss, options.limit.copper)
 end

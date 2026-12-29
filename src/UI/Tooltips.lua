@@ -114,7 +114,7 @@ function ns.UI.RowTooltip(row)
   if l or learn then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
   if e then
     local at, t = e.at and date("*t", e.at), e.total
-    addValue(d.lead, at and GameTime_GetFormattedTime(at.hour, at.min, true) or e.qty)
+    if at or e.qty then addValue(d.lead, at and GameTime_GetFormattedTime(at.hour, at.min, true) or e.qty) end
     if e.copper then addValue(e.copper < 0 and "Cost" or "Received", ns.Money(math.abs(e.copper))) end
     if e.copper and e.qty then addValue("For each", ns.Money(math.abs(e.copper) / e.qty)) end
     if e.profit then addValue("Profit", ns.Signed(e.profit, ns.Money)) end

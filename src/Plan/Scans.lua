@@ -93,7 +93,10 @@ local function keep()
     ns.Sources.Seen(id, f.price, f.listed)
     scan.note.found = scan.note.found + 1
   end
-  for id in pairs(scan.batch) do scan.note.done[id], ns.Sources.live[id] = true, nil end
+  for id in pairs(scan.batch) do
+    scan.note.done[id], ns.Sources.live[id] = true, nil
+    if not found[id] then ns.Sources.Gone(id) end
+  end
   note()
 end
 

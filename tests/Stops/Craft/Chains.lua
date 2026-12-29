@@ -85,6 +85,17 @@ do
     eq(G.gold, 1000000, source .. ": nothing spent on the broken chain")
   end
 
+  world() part, goods = get("r80", true), get("r77")
+  G.add(1, 2) G.add(2, goods.left) G.add(6, part.left)
+  local cooldown = C_TradeSkillUI.GetRecipeCooldown
+  -- Another recipe on the same cooldown was made after planning.
+  C_TradeSkillUI.GetRecipeCooldown = function(id) if id == 80 then return 3600 end return cooldown(id) end
+  open("Mining") text()
+  eq(part.left, 0, "the part cannot be made")
+  eq(goods.left, 1, "only the product covered by parts in the bags remains")
+  eq(phase("ah") or phase("vendor"), nil, "does not ask to buy the part at its make cost")
+  eq(S.logged("changed", "On cooldown"), true, "says why")
+
   world(true) OneButtonGoldFrame:Show() -- every row of the real window can be hovered and clicked
   local phases = {}
   for _, r in ipairs(G.rows) do if r.phase and r.row.sign.atlas:find("list%-plus") then phases[#phases + 1] = r.phase end end

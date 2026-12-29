@@ -42,7 +42,8 @@ function M.Prepare()
   if not prof then return end
   for _, line in ipairs(ns.Lines()) do
     if line.kind == "craft" and line.prof == prof and M.Craftable(line) > 0 and ns.Sources.Cooldown(line.recipe) > 0 then
-      ns.Drop(line, "On cooldown")
+      ns.CutCraft(line)
+      ns.Changed(line.output, "On cooldown")
     end
   end
 end

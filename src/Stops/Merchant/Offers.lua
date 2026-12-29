@@ -35,9 +35,8 @@ end
 local function scanSpecial(who)
   local offered, changed = {}, false
   M.EachOffer(function(slot, id, unit, stock)
-    local costs = M.OfferCosts(slot)
     offered[id] = true
-    if costs and ns.Sources.SeenSpecial(id, who, unit, costs, stock) then changed = true end
+    if ns.Sources.SeenSpecial(id, who, unit, M.OfferCosts(slot), stock) then changed = true end
   end, true)
   return offered, changed
 end
@@ -53,7 +52,6 @@ function M.ScanOffers()
   end)
   -- Treat a missing listing like empty stock, not removal. An empty list, or one the player filters, tells nothing.
   local special, specialChanged = scanSpecial(who)
-  changed = changed or specialChanged
   if loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
     for id, v in pairs(ns.db.vendor) do if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
@@ -61,7 +59,7 @@ function M.ScanOffers()
   for id, unit in pairs(ns.Sources.offers) do if available[id] ~= unit then changed = true break end end
   for id, unit in pairs(available) do if ns.Sources.offers[id] ~= unit then changed = true break end end
   ns.Sources.offers = available
-  return loaded, changed
+  return loaded, changed or specialChanged
 end
 
 function M.ClearOffers()
