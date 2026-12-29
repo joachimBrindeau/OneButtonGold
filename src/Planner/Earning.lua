@@ -43,13 +43,14 @@ end
 -- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
 function P.Earn(wants, env)
   local have, price, room, giving = memo(env.have), memo(env.price), memo(env.room), memo(env.giving)
+  local function unknown(k) return "Unknown balance for " .. k end
   local function value(s) return s.gold + env.wage * s.seconds end
   local function held(s, k) return (s.held[k] or 0) + have(k) end
   local function free(s, k) return held(s, k) - (s.reserved[k] or 0) end
   local function change(s, k, n) s.held[k] = (s.held[k] or 0) + n end
   local function fit(s, k) return room(k) - (s.held[k] or 0) end
   local pending = {}
-  local facts = memo(function(r)
+  local exchangeTerms = memo(function(r)
     env.pause()
     local open, why = env.open(r)
     if not open then return { why = why or ("Exchange closed: " .. r.id) } end
@@ -75,41 +76,17 @@ function P.Earn(wants, env)
   end
 
   local earn
-  local function quote(s, k, qty, depth, r, alt)
+  local function quoteRuns(s, k, depth, r, alt, runs, terms, takes, standing, ceiling, rise)
     env.pause()
-    local f = facts(r)
-    local costs = r.takes[alt]
-    local takes, why = amounts(costs, "input")
-    if not takes then return nil, why .. " for " .. r.id end
-    local gain = (f.gives[k] or 0) - (takes[k] or 0)
-    if gain <= 0 then return nil, "No additional " .. k .. " from " .. r.id end
-    local left = math.floor(f.left - (s.used[r.id] or 0))
-    if left < 1 then return nil, "Exchange run limit reached for " .. r.id end
-    local runs = math.min(left, math.ceil(qty / gain))
-    local cap = r.limits and r.limits.max
-    local standing = cap and "f" .. cap[1]
-    local ceiling = cap and cap[2]
-    if standing and not ceiling then return nil, "Unknown standing ceiling for " .. r.id end
-    local rise = standing and (f.gives[standing] or 0) - (takes[standing] or 0)
-    if standing then
-      local space = ceiling - held(s, standing)
-      if space <= 0 then return nil, "Standing ceiling reached for " .. r.id end
-      if rise > 0 then runs = math.min(runs, math.floor(space / rise)) end
-    end
-    for output, n in pairs(f.gives) do
-      local increase = n - (takes[output] or 0)
-      if increase > 0 then runs = math.min(runs, math.floor(fit(s, output) / increase)) end
-    end
-    if runs < 1 then return nil, "Not enough room for rewards from " .. r.id end
-
     local next = fork(s)
     next.used[r.id] = (next.used[r.id] or 0) + runs
     -- Reserved inputs still occupy room while earlier steps earn the rest.
     pending[r.id] = true
-    for _, cost in ipairs(costs) do
+    for _, cost in ipairs(r.takes[alt]) do
       local input, need = cost.key, cost.qty * runs
       local missing = need - free(next, input)
       if missing > 0 then
+        local why
         next, why = earn(next, input, missing, depth - 1, true)
         if not next then pending[r.id] = nil return nil, why end
       end
@@ -124,17 +101,64 @@ function P.Earn(wants, env)
       change(next, input, -used)
       next.reserved[input] = next.reserved[input] - used
     end
-    for output, n in pairs(f.gives) do
+    for output, n in pairs(terms.gives) do
       change(next, output, n * runs)
       if fit(next, output) < 0 then return nil, "Not enough room for " .. output .. " from " .. r.id end
     end
-    next.gold = next.gold + ((takes.g or 0) - (f.gives.g or 0)) * runs
-    next.seconds = next.seconds + f.time * runs
+    next.gold = next.gold + ((takes.g or 0) - (terms.gives.g or 0)) * runs
+    next.seconds = next.seconds + terms.time * runs
     next.last = { step = { id = r.id, alt = alt, runs = runs }, before = next.last }
     local earned = (next.held[k] or 0) - (s.held[k] or 0)
     if earned <= 0 then return nil, "No additional " .. k .. " from " .. r.id end
     return { state = next, rate = (value(next) - value(s)) / earned, time = (next.seconds - s.seconds) / earned,
-      id = r.id, record = r, alt = alt }
+      id = r.id, record = r }
+  end
+
+  local function quote(s, k, qty, depth, r, alt)
+    local f = exchangeTerms(r)
+    local costs = r.takes[alt]
+    local takes, why = amounts(costs, "input")
+    if not takes then return nil, why .. " for " .. r.id end
+    local gain = (f.gives[k] or 0) - (takes[k] or 0)
+    if gain <= 0 then return nil, "No additional " .. k .. " from " .. r.id end
+    local left = math.floor(f.left - (s.used[r.id] or 0))
+    if left < 1 then return nil, "Exchange run limit reached for " .. r.id end
+    local runs = math.min(left, math.ceil(qty / gain))
+    local cap = r.limits and r.limits.max
+    local standing = cap and "f" .. cap[1]
+    local ceiling = cap and cap[2]
+    if standing and not ceiling then return nil, "Unknown standing ceiling for " .. r.id end
+    local rise = standing and (f.gives[standing] or 0) - (takes[standing] or 0)
+    if standing then
+      if not have(standing) then return nil, unknown(standing) end
+      local space = ceiling - held(s, standing)
+      if space <= 0 then return nil, "Standing ceiling reached for " .. r.id end
+      if rise > 0 then runs = math.min(runs, math.floor(space / rise)) end
+    end
+    for output, n in pairs(f.gives) do
+      if not have(output) then return nil, unknown(output) end
+      local increase = n - (takes[output] or 0)
+      if increase > 0 then runs = math.min(runs, math.floor(fit(s, output) / increase)) end
+    end
+    if runs < 1 then return nil, "Not enough room for rewards from " .. r.id end
+    for input in pairs(takes) do if not have(input) then return nil, unknown(input) end end
+    -- Whole rewards can make an intermediate batch fail even when a larger one fits.
+    for count = runs, 1, -1 do
+      local option
+      option, why = quoteRuns(s, k, depth, r, alt, count, f, takes, standing, ceiling, rise)
+      if option then return option end
+    end
+    return nil, why
+  end
+
+  local function bestQuote(s, k, qty, depth, r)
+    local best, why
+    for alt in ipairs(r.takes) do
+      local q, missing = quote(s, k, qty, depth, r, alt)
+      if q and (not best or cheaper(q, best)) then best = q end
+      if missing then why = missing end
+    end
+    return best, why
   end
 
   earn = function(s, k, qty, depth, input)
@@ -152,14 +176,11 @@ function P.Earn(wants, env)
       env.pause()
       if not seen[r.id] and not pending[r.id] then
         seen[r.id] = true
-        local f, best = facts(r)
+        local f = exchangeTerms(r)
         if f.why then why = f.why
         else
-          for alt in ipairs(r.takes) do
-            local q, missing = quote(s, k, qty, depth, r, alt)
-            if q and (not best or cheaper(q, best)) then best = q end
-            if missing then why = missing end
-          end
+          local best, missing = bestQuote(s, k, qty, depth, r)
+          if missing then why = missing end
           if best then ranked[#ranked + 1] = best end
         end
       end
@@ -169,7 +190,7 @@ function P.Earn(wants, env)
     for _, q in ipairs(ranked) do
       env.pause()
       local option, missing = q
-      if next ~= s then option, missing = quote(next, k, target - free(next, k), depth, q.record, q.alt) end
+      if next ~= s then option, missing = bestQuote(next, k, target - free(next, k), depth, q.record) end
       if option then next = option.state elseif missing then why = missing end
       if free(next, k) >= target then
         if bought and value(bought) <= value(next) then return bought end
@@ -185,6 +206,7 @@ function P.Earn(wants, env)
 
   local state = { held = {}, reserved = {}, used = {}, buys = {}, gold = 0, seconds = 0 }
   for _, want in ipairs(wants) do
+    if not have(want.key) then return nil, unknown(want.key) end
     state.reserved[want.key] = want.held or 0
   end
   for _, want in ipairs(wants) do
