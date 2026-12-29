@@ -41,7 +41,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 4. Choose a profile at the top left of the window. A new plan follows at once:
    - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It loses no gold for a point until you allow it in the gear. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
+   - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you allow it in the gear. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
    - Learner: leads to every recipe of one profession, which you choose beside the profile. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
 

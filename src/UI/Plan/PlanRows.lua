@@ -47,6 +47,11 @@ function ns.UI.PlanRows(active)
   local rows, phases, plan = {}, ns.Core.Phases(), ns.char.plan
   local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
   for i, w in ipairs(why) do rows[i] = ns.UI.Line(w[1], w[2], ns.UI.NOTE_ICON, { active = i == 1 }) end
+  for prof, loss in pairs(plan and plan.needs and ns.Core.PaysForSkill() and plan.needs or {}) do
+    if loss > (ns.char.loss or 0) then
+      rows[#rows + 1] = ns.UI.Line(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point", ns.UI.NOTE_ICON)
+    end
+  end
   local totals = ns.Collector.Totals()
   if totals then
     table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))

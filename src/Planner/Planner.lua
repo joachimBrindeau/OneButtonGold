@@ -478,23 +478,51 @@ local function earn(opps, env, budget, best)
   return earn(opps, env, budget, plan)
 end
 
+-- The professions with a recipe that is hard enough for the profile and could be made now, were its loss accepted:
+-- { [profession] = the least loss for a point that allows one }, zero or less when it pays by itself.
+local function lossNeeded(opps, env, budget)
+  local out, any = {}, setmetatable({ points = env.skill.points, loss = math.huge }, { __index = env })
+  for _, o in ipairs(profile(env).least > 0 and opps or {}) do
+    local each, prof, room = 0, nil, 0
+    if o.recipe then each, prof, room = env.skill.points(o) end
+    local c = each >= profile(env).least and room > 0 and candidate(o, any)
+    if c and c.cost <= budget * profile(env).share then
+      out[prof] = math.min(out[prof] or math.huge, (c.cost * P.SLIPPAGE - c.income) / each)
+    end
+  end
+  return out
+end
+
 -- The terms for a player who wants skill: a point is worth some seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
-local function skilled(env, wage)
-  local loss = env.skill.loss
-  return setmetatable({ wage = wage, points = env.skill.points, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
+local function skilled(env, wage, needs)
+  local loss, points, least = env.skill.loss, env.skill.points, profile(env).least
+  local function counted(r)
+    local each, prof, room = points(r)
+    if each < least and needs[prof] then return 0, prof, 0 end
+    return each, prof, room
+  end
+  return setmetatable({ wage = wage, points = counted, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
 -- for a profile that only wants skill.
+-- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
   env = setmetatable({ costs = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
   local best = earn(opps, env, budget)
   if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
-  local terms = skilled(env, best.wage)
+  local needs = lossNeeded(opps, env, budget)
+  local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
+  for prof, loss in pairs(needs) do
+    if loss > terms.loss and not (plan.points and plan.points[prof]) then
+      plan.needs = plan.needs or {}
+      plan.needs[prof] = math.ceil(loss / 100) * 100 -- whole silver
+    end
+  end
   if not plan.points and not skillOnly(terms) then return best, terms end
   plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
   return plan, terms
