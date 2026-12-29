@@ -123,7 +123,7 @@ end
 -- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
 -- char.sold: { key, name, left, due, unit, id }. left: units whose mail has not come. due: when it comes.
 -- unit: the price we counted for one. id: only for goods we posted.
-local KEPT = 30 * 24 * 3600 -- mail is kept for 30 days
+local KEPT = 30 * ns.DAY -- mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
 function L.CountSold(auctions)
   local now, known, seen, all = time(), {}, {}, true

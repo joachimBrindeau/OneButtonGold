@@ -210,7 +210,7 @@ end
 function C.Replan()
   -- A route needs no prices.
   if C.Planning() or not busy() and (C.Collects() or not C.Outdated()) then return C.NewPlan() end
-  if C.Collects() then ns.Collector.Refresh() end
+  ns.Collector.Refresh()
   ns.Refresh()
 end
 -- The player asks for a new plan: also in place of one that was begun. Goods and paid materials come along.
@@ -235,14 +235,14 @@ end
 function C.Fresh()
   if C.waiting or not (C.Planning() or busy()) and (C.Stale() or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
-  if C.Collects() then ns.Collector.Refresh() end
+  ns.Collector.Refresh()
   ns.Refresh()
 end
 
 -- Each visit makes a new plan, which waits for that before buying.
 local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
-  if arriving() then return ns.Step("plan", "Making your plan...") end
+  if arriving() then return C.PlanningStep() end
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.

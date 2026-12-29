@@ -61,8 +61,8 @@ end
 
 -- The vendor of an item: name, and place when known. from: as above.
 function T.VendorOf(id, from)
-  local near, seen = ns.NearestVendor(id, from), ns.db.vendor[id]
-  return near and near.name or seen and seen.who or "vendor " .. tostring(id), near or false
+  local near = ns.NearestVendor(id, from)
+  return ns.SellerName(id, near) or "vendor " .. tostring(id), near or false
 end
 
 -- What a vendor adds to a plan: the way there from the Auction House, and back. id: anything ns.Nearest takes.

@@ -1,7 +1,7 @@
 -- Supplies evidence about demand on the Auction House.
 local _, ns = ...
 
-local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
+local HALF_LIFE = 14 * ns.DAY -- old sales say less about today
 -- What is left of something learned at this time.
 function ns.Fade(at) return 0.5 ^ ((time() - at) / HALF_LIFE) end
 
@@ -26,7 +26,7 @@ end
 local function ownPerDay(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0 end
-  local days = HALF_LIFE / 86400 / math.log(2) * (1 - ns.Fade(s.since or s.at))
+  local days = HALF_LIFE / ns.DAY / math.log(2) * (1 - ns.Fade(s.since or s.at))
   return s.sold * ns.Fade(s.at) / math.max(1, days)
 end
 

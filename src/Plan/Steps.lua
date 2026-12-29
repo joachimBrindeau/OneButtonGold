@@ -28,7 +28,7 @@ end
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
   local near = ns.NearestVendor(id)
-  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
+  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
 end
 
@@ -105,7 +105,7 @@ end
 
 function C.NextStep()
   local at = ns.at
-  if C.Planning() then return ns.Step("plan", "Making your plan...") end
+  if C.Planning() then return C.PlanningStep() end
   -- Only posting comes before all recipes are known.
   local unread = ns.Sources.UnreadProfession()
   if unread then

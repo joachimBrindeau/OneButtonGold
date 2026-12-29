@@ -29,6 +29,7 @@ function ns.Once(fn)
   end
 end
 
+ns.DAY = 86400 -- seconds
 ns.ANSWER = 10 -- seconds the game gets to answer what we asked, such as a purchase or a post
 -- True while an answer to what we asked then may still come.
 function ns.Awaiting(at) return time() - at < ns.ANSWER end

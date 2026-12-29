@@ -77,6 +77,9 @@ function ns.NearestVendor(id, from)
   return ns.Nearest(seen and seen.stock and seen.who or id, from)
 end
 
+-- Who sells it: the one at this place, else the last one seen with it. Nil when unknown.
+function ns.SellerName(id, near) return near and near.name or (ns.db.vendor[id] or {}).who end
+
 -- True when we know that an item is only sold on another continent.
 function ns.Overseas(id)
   local here, near = ns.Here(), ns.NearestVendor(id)

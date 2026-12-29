@@ -33,7 +33,7 @@ local function recipes(p)
       ns.Pause()
       local ways = S.Ways(id, r, ranks, told[id])
       for _, way in ipairs(ways) do
-        if way.cost > budget then way.needs = way.needs or {} table.insert(way.needs, "More gold: " .. ns.Rounded(way.cost)) end
+        if way.cost > budget then S.AddNeed(way, "More gold: " .. ns.Rounded(way.cost)) end
         way.worth = (way.ask or way.about) and budget or way.cost * (P.SLIPPAGE - 1) -- the most to pay above its cost
       end
       out[#out + 1] = { id = id, ways = ways }
@@ -205,7 +205,7 @@ function K.Phases()
     local items = {}
     for _, x in ipairs(list or {}) do
       local id, way = x.recipe.id, x.way
-      if not S.Knows(id) and not ns.db.never[ns.RecipeKey(id)] then
+      if S.Open({ recipe = id }) then
         items[#items + 1] = { id = way and way.item, name = S.RecipeName(id), qty = 1,
           learn = way or { recipe = id, stop = "" }, other = x.other, gap = x.gap, short = x.short, waits = waits }
       end

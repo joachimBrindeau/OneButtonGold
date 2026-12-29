@@ -32,6 +32,12 @@ end
 -- The way to learn from him. ask: the cost is not known, only he tells.
 function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
 
+-- Something more that a way needs before it is open.
+function S.AddNeed(way, need)
+  way.needs = way.needs or {}
+  table.insert(way.needs, need)
+end
+
 local closed = {} -- by recipe and stop: { why, scanned }, a way that did not work since that scan
 -- This way did not work: it needs why, until the next scan.
 function S.Close(way, why) closed[way.recipe .. way.stop] = { why = why, scanned = ns.char.scanned } end
@@ -55,6 +61,11 @@ local function add(out, way, where, needs)
   way.stop = way.from .. way.title
   way.needs = needs[1] and { skill = needs.skill, unpack(needs) } or nil -- its own: more may be added to it
   out[#out + 1] = way
+end
+
+-- Adds the level, when ours is lower.
+local function needLevel(needs, level)
+  if UnitLevel("player") < (level or 0) then needs[#needs + 1] = "Level " .. level end
 end
 
 -- What an item asks before it can be learned. skill: the same as a number, to sort by.
@@ -87,7 +98,7 @@ local function quest(out, item, id, source, needs)
   local q = ns.Quest(id)
   if not q or C_QuestLog.IsQuestFlaggedCompleted(id) and not q.again then return end
   needs = more(needs, { standing = q.standing or source.standing, event = source.event })
-  if UnitLevel("player") < q.level then needs[#needs + 1] = "Level " .. q.level end
+  needLevel(needs, q.level)
   local missing, done
   for _, before in ipairs(q.before) do
     if C_QuestLog.IsQuestFlaggedCompleted(before) then done = true else missing = missing or before end
@@ -154,7 +165,7 @@ function S.Ways(id, r, ranks, told)
   if t then
     local needs = {}
     if t.skill > (ranks[r.prof] or 0) then needs[1], needs.skill = ("%s %d"):format(r.prof, t.skill), t.skill end
-    if (t.level or 0) > UnitLevel("player") then needs[#needs + 1] = "Level " .. t.level end
+    needLevel(needs, t.level)
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
     local way = S.TrainerWay(t)
     way.seconds = ns.Time.Pace("vendor")
@@ -163,7 +174,7 @@ function S.Ways(id, r, ranks, told)
   for _, way in ipairs(out) do
     way.recipe, way.prof = id, r.prof
     local why = S.Closed(way)
-    if why then way.needs = way.needs or {} table.insert(way.needs, why) end
+    if why then S.AddNeed(way, why) end
   end
   return out
 end
