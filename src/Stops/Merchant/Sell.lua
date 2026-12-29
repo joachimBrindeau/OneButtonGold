@@ -28,15 +28,23 @@ local function await(id, bag, slot, qty, unit)
 end
 ns.On("MERCHANT_CLOSED", function() selling = {} end) -- what is on its way still counts
 
+-- The first stack of an item that is not in use and has no more than this many: its bag, slot and size.
+local function wholeStack(id, most)
+  local bag, slot, n
+  ns.EachPostable(function(info, b, s)
+    if not n and info.itemID == id and not info.isLocked and info.stackCount <= most then bag, slot, n = b, s, info.stackCount end
+  end)
+  return bag, slot, n
+end
+
 -- Left over goods that the Auction House pays less for than a vendor: one stack for each click, at any vendor we visit.
 -- Never by itself on arrival, and never a stack the plan needs a part of.
 function M.SellStep()
   for _, i in ipairs(ns.LeftOver()) do
-    local _, loc = ns.Postable(i.id)
-    if i.act == "vendor" and loc and not ns.Core.Passed("sell" .. i.id) then
-      local bag, slot = loc:GetBagAndSlot()
-      local n, unit = C_Container.GetContainerItemInfo(bag, slot).stackCount, select(11, C_Item.GetItemInfo(i.id))
-      if n <= math.min(i.qty, ns.Loose(i.id)) then
+    if i.act == "vendor" and not ns.Core.Passed("sell" .. i.id) then
+      local bag, slot, n = wholeStack(i.id, math.min(i.qty, ns.Loose(i.id)))
+      if n then
+        local unit = select(11, C_Item.GetItemInfo(i.id))
         return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
           await(i.id, bag, slot, n, unit)

@@ -117,6 +117,16 @@ C, char = setup(20, 25) G.bag[5], G.bound[5], G.goods = 3, 2, {}
 char.plan = G.ns.Planner.NewPlan({ G.ns.GoodsLine(5, 1, 100) })
 G.fire("MERCHANT_SHOW") eq(left().qty, 2, "the soulbound ones") eq(C.NextStep().text:find("^Sell "), nil, "goods to post are not sold to a vendor")
 G.bag[5] = 4 line().toPost = 0 G.has(C.NextStep().text, "Sell 2 Item5 to this vendor") -- nothing waits any more
+do -- a small stack behind one that is too large to sell
+  local info = C_Container.GetContainerItemInfo
+  G.bag[5], line().toPost = 25, 20
+  C_Container.GetContainerItemInfo = function(bag, slot)
+    local n = bag == 0 and ({ 20, 5 })[slot]
+    return n and { itemID = 5, stackCount = n } or nil
+  end
+  G.has(C.NextStep().text, "Sell 5 Item5 to this vendor", "the one that is left over as a whole")
+  C_Container.GetContainerItemInfo, G.bag[5], line().toPost = info, 4, 0
+end
 
 -- A recipe that starts to pay uses what was going to be posted.
 G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C = G.ns.Core
