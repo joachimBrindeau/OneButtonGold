@@ -328,3 +328,19 @@ do -- closing counts a cancel as done: its late answer, which names nothing, say
   eq(db.returning[5], 60, "its answer is not about the refused one") eq(db.listed[5], 40, "which did not come back")
   G.fire("AUCTION_CANCELED", 70) eq(db.returning[5], 100, "until the game names it")
 end
+
+do -- a nameless answer can arrive after reopening, while the next cancel is waiting
+  undercut({ { 800, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  local db = OneButtonGoldCharDB
+  C_AuctionHouse.CancelAuction(70)
+  table.remove(G.owned, 1)
+  G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], 40, "the first was already counted")
+  G.fire("AUCTION_HOUSE_SHOW")
+  C_AuctionHouse.CancelAuction(72)
+  G.fire("AUCTION_CANCELED", 0)
+  eq(db.returning[5], 40, "the late reply is not the answer to the new cancel")
+  G.fire("AUCTION_CANCELED", 0) eq(db.returning[5], 100, "then the new cancel is counted")
+end

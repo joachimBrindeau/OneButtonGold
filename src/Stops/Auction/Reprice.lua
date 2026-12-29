@@ -10,7 +10,7 @@ local cancels = 0
 local priced = {} -- auctions whose price came for this run. It may be too old by their turn
 local running, done = false, 0 -- whether all prices came, and how many cancels were sent since
 local function newRun() priced, running, done = {}, false, 0 end
-local assumed = {} -- when we sent those that counted as done because the Auction House closed: their answer can still come
+local assumed = {} -- requests counted as done because the Auction House closed: their answer can still come
 local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
 -- that waits. all: else one that got no answer in time, else one refused, as that error was about something else.
@@ -51,7 +51,7 @@ end
 -- Otherwise stop waiting, but the game can still confirm it later by ID.
 function A.FinishCancels()
   for auctionID, c in pairs(cancelling) do
-    if waiting(c) then assumed[auctionID] = c.sent cancelled(auctionID) else c.sent = nil end
+    if waiting(c) then assumed[auctionID] = c cancelled(auctionID) else c.sent = nil end
   end
   A.ForgetOwned()
   checked = {}
@@ -194,12 +194,14 @@ function A.RepriceStep()
   newRun()
 end
 
--- One that was assumed and can still be answered, if any.
+-- The oldest one that was assumed and can still be answered, if any.
 local function unanswered()
-  for auctionID, sent in pairs(assumed) do
-    if ns.Awaiting(sent) then return auctionID end
-    assumed[auctionID] = nil
+  local first
+  for auctionID, c in pairs(assumed) do
+    if not waiting(c) then assumed[auctionID] = nil
+    elseif not first or c.order < assumed[first].order then first = auctionID end
   end
+  return first
 end
 -- The game tells of a cancel twice: with AUCTION_CANCELED, and with the notification behind "Auction canceled." in the chat.
 -- Either can come late or not at all. The first one answers, so only the kind that is ahead counts.
@@ -211,7 +213,7 @@ local function first(kind)
 end
 local function answered(auctionID)
   local named = auctionID ~= 0
-  if auctionID == 0 then auctionID = oldest() or unanswered() or oldest(true) end
+  if auctionID == 0 then auctionID = unanswered() or oldest() or oldest(true) end
   if auctionID then assumed[auctionID] = nil end
   local c = cancelling[auctionID or 0]
   -- We know what changed when it answers a cancel we wait for. Reading our auctions again would only hold up the next one.
