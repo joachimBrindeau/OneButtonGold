@@ -14,8 +14,14 @@ function S.CostText(price, costs, have)
   local out = { (price > 0 or not costs) and ns.Money(price) or nil }
   for _, c in ipairs(costs or {}) do
     local id = tonumber(c.key:sub(2))
-    local info = c.key:sub(1, 1) == "c" and C_CurrencyInfo.GetCurrencyInfo(id)
-    out[#out + 1] = (have and ("%d of "):format(S.Have(c.key)) or "") .. c.qty .. " " .. (info and info.name or ns.Name(id))
+    local name, owned
+    if c.key:sub(1, 1) == "c" then
+      local info = C_CurrencyInfo.GetCurrencyInfo(id)
+      name, owned = info and info.name or "currency " .. id, info and info.quantity or 0
+    else
+      name, owned = ns.Name(id), have and ns.Owned(id)
+    end
+    out[#out + 1] = (have and ("%d of "):format(owned) or "") .. c.qty .. " " .. name
   end
   return table.concat(out, ", ")
 end
