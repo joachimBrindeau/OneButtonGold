@@ -8,7 +8,7 @@ local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought
 -- What an entry of the log says at the right: money, or why.
 local function outcome(e)
   if e.kind == "planned" then return "Expect " .. ns.Signed(e.gain, ns.Rounded) end
-  if e.kind == "posted" then return ns.Money(e.unit) .. " each" end
+  if e.kind == "posted" then return e.unit and ns.Money(e.unit) .. " each" or "No buyout" end
   if e.profit then return ns.Signed(e.profit, ns.Rounded) end
   return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.Rounded(math.abs(e.copper))
 end

@@ -78,6 +78,19 @@ do
   G.fire("COMMODITY_PURCHASE_FAILED") eq(entry("failed").qty, 10, "failed")
 end
 
+do -- Blizzard's own sell window allows a bid with no buyout.
+  bought() G.items[5], G.asks = true, true
+  arrive(5) C_AuctionHouse.PostItem({ id = 5 }, 2, 1, 900, nil) G.add(5, -1)
+  eq(entry("posted").qty, 1, "tracked like a manual buyout listing")
+  G.login(true)
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local note
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do
+    if r.item and r.item.logged and r.item.logged.kind == "posted" then note = r.note end
+  end
+  eq(note, "No buyout", "the log can show a posted item without a fixed price")
+end
+
 -- Items: the most profit first, then by item. What has no item gets the icon of a note.
 do
   C = bought() arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")

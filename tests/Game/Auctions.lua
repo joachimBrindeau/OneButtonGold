@@ -125,5 +125,5 @@ return function()
     ConfirmPostCommodity = function(...) confirm("commodity", ...) end,
     ConfirmPostItem = function(...) confirm("item", ...) end,
     CalculateCommodityDeposit = function(_, _, n) return n end, CalculateItemDeposit = function(_, _, n) return n end,
-    PostItem = function(l, duration, n, bid, unit) assert(bid == nil, "no bid, only a buyout") return post("item", l, duration, n, unit) end }
+    PostItem = function(l, duration, n, bid, unit) assert(bid == nil or unit == nil, "bid-only manual post") return post("item", l, duration, n, unit) end }
 end
