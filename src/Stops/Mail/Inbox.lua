@@ -73,9 +73,9 @@ local function keyOf(m)
   if not m.item then return end
   return M.HasGoods(m) and m.kind .. m.id or M.SaleKey(m)
 end
--- Away from the inbox, reconcile only the proceeds we know we took.
+-- Away from the inbox, reconcile only the mail we know we took.
 function M.Track(collected)
-  local only = collected and collected.kind ~= "buyer" and keyOf(collected)
+  local only = collected and keyOf(collected)
   if not only and not ns.at.mail then return end
   local now, before, purchases, unread = {}, mails, {}, {}
   local shown, total = GetInboxNumItems()
@@ -107,7 +107,9 @@ function M.Track(collected)
     local m, gone = o.mail, o.n - (now[key] and now[key].n or 0)
     if gone > 0 and (unread[m.header] or 0) > o.unread then now[key] = o -- keep the last readable count while unresolved
     elseif taken and gone > 0 and (not only or key == only) then
-      if m.kind == "buyer" then ns.Count("mail", m.id, -gone)
+      if m.kind == "buyer" then
+        ns.Count("mail", m.id, -gone)
+        if only and ns.char.inbox then ns.Count("inbox", m.id, -gone) end
       elseif M.HasGoods(m) then ns.Ledger.Returned(m, gone) else for _ = 1, gone do ns.Ledger.Paid(m) end end
     end
   end
