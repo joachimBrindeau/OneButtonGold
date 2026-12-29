@@ -514,7 +514,7 @@ end
 
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
 -- Ways come in this order: what we have the skill for, then what we can pay now, then a known price, then what costs the least with its trip.
--- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one: the next depends on it.
+-- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
@@ -534,14 +534,20 @@ function P.Learn(opps, lessons, terms, budget)
     if p ~= q then return p < q end
     return (x.recipe or x.item or 0) < (y.recipe or y.item or 0)
   end)
+  -- What a bag adds, after bags that gave this many slots. free: its trip is already paid.
+  local function weigh(o, l, had, free)
+    for _, n in ipairs({ had, had + l.slots }) do
+      roomy[n] = roomy[n] or n == 0 and before or bestPlan(opps, setmetatable({ slots = n }, { __index = terms }), budget)
+    end
+    local worth, gain = worthOf(o, roomy[had + l.slots], roomy[had], terms)
+    l.worth, l.gain = worth - l.cost - (free and 0 or (l.seconds or 0) * terms.wage), gain
+  end
   for _, o in ipairs(ordered) do
     local l = o.learn
     local cost = l.cost + (l.seconds or 0) * terms.wage
     if l.slots then
-      roomy[l.slots] = roomy[l.slots] or bestPlan(opps, setmetatable({ slots = l.slots }, { __index = terms }), budget)
-      local worth, gain = worthOf(o, roomy[l.slots], before, terms)
-      l.worth, l.gain = worth - cost, gain
-      if l.worth > (bag and bag.worth or 0) then bag = l end
+      weigh(o, l, 0)
+      if l.worth > (bag and bag.learn.worth or 0) then bag = o end
     elseif l.room then -- a rank: worth the skill points it makes possible, nothing where those do not count
       l.worth, l.gain, l.points = (terms.points and l.room * terms.point or 0) - cost, 0, l.room
       if l.worth > 0 and not found[l.recipe] then out[#out + 1], found[l.recipe] = l, true end
@@ -558,7 +564,21 @@ function P.Learn(opps, lessons, terms, budget)
       if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end
     end
   end
-  out[#out + 1] = bag
+  local first = bag and bag.learn
+  out[#out + 1] = first
+  -- Each next one takes the place of the next smallest.
+  local had, worn, spent = first and first.slots or 0, bag and bag.worn or {}, bag and not bag.copies and first.cost or 0
+  for n = 2, #worn do
+    local l = {}
+    for k, v in pairs(first) do l[k] = v end
+    l.slots, l.total = worn[1] + first.slots - worn[n], first.total + had
+    if n > (bag.copies or math.huge) then l.from, l.cost, l.who = "ah", bag.ask, nil end
+    if l.from ~= "bags" and l.from ~= "craft" then spent = spent + (l.cost or math.huge) end
+    if l.slots <= 0 or spent > budget then break end
+    weigh(bag, l, had, true)
+    if l.worth <= 0 then break end
+    out[#out + 1], had = l, had + l.slots
+  end
   table.sort(out, function(a, b)
     if a.worth ~= b.worth then return a.worth > b.worth end
     return (a.recipe or 0) < (b.recipe or 0)

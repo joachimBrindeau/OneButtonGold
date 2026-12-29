@@ -38,17 +38,19 @@ local function slots(id)
   end
   return n
 end
--- The smallest bag that takes everything, how many slots it has, 0 for an empty place, and the slots of all of these.
+-- The smallest bag that takes everything, how many slots it has, 0 for an empty place, the slots of all of these, and
+-- how many each has, smallest first.
 function ns.SmallestBag()
-  local smallest, size, total = nil, math.huge, 0
+  local smallest, size, total, sizes = nil, math.huge, 0, {}
   for bag = 1, NUM_BAG_SLOTS do
     local n, _, family = C_Container.GetContainerNumSlots(bag), C_Container.GetContainerNumFreeSlots(bag)
     if n == 0 or family == 0 then
-      total = total + n
+      total, sizes[#sizes + 1] = total + n, n
       if n < size then smallest, size = bag, n end
     end
   end
-  return smallest, size, total
+  table.sort(sizes)
+  return smallest, size, total, sizes
 end
 -- Endless while the item is not loaded: better than sending the player to clean up for nothing.
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end

@@ -17,6 +17,25 @@ local function known() OneButtonGoldDB.bags = { 9 } end
 eq(world(), nil, "a bag nobody told us about")
 local l = world(known)
 eq(l.slots, 10, "more than the smallest") eq(l.cost, 300, "its price") eq(l.from, "ah", "where") eq(l.gain * 10 > l.cost, true, "repays its cost")
+do -- Several can be worth it, also when we have one already. It is told right away, so that one visit is enough.
+  local function offered() local n = 0 for _, i in ipairs(phase("learn") or {}) do if i.learn.item == 9 then n = n + 1 end end return n end
+  world(known) eq(offered(), 2, "one for each smaller bag")
+  world(function() known() G.bag[9] = 1 end)
+  local learn, W = OneButtonGoldCharDB.learn, G.ns.Worthwhile
+  eq(offered(), 2, "one to wear and one to buy") eq(learn[1].from .. learn[2].from, "bagsah", "in this order")
+  eq(W.Owned(learn[1]), true, "we have the first") eq(W.Owned(learn[2]), false, "but not the second")
+  G.bag[9] = 2 eq(W.Owned(learn[2]), true, "until it is bought too")
+  W.Skip(learn[1]) eq(offered(), 0, "the next ones count on the first")
+  -- Both are bought in the same visit, each at its price then.
+  world(function() known() G.items[9] = true end)
+  G.market[9] = { { 300, 1 }, { 310, 1 } }
+  G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
+  C_AuctionHouse.GetAuctionInfoByID = function() return { itemKey = { itemID = 9 } } end
+  local function offer() for _ = 1, 3 do local step = G.ns.Lesson.Here() if step and step.text:find("^Buy ") then return step end G.results(9) end end
+  local step = offer() eq(step and step.text, "Buy Item9, 300c", "the first") step.run()
+  table.remove(G.market[9], 1) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 901) eq(OneButtonGoldCharDB.mail[9], 1, "on its way")
+  step = offer() eq(step and step.text, "Buy Item9, 310c", "then the second, without leaving")
+end
 eq(world(function() known() G.worn = { 16, 16, 16, 16 } end), nil, "no larger than ours")
 eq(world(function() known() G.slots = 1000 end), nil, "all fits already")
 eq(world(function() known() G.scan["9"] = 1e8 end), nil, "too dear")

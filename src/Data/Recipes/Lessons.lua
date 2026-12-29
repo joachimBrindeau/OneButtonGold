@@ -141,18 +141,22 @@ end
 
 -- Bags larger than the smallest we wear, in the same form as a recipe. learn.slots: how many more slots it gives.
 -- learn.total: the slots of all bags before it. One we have, or that the plan makes, costs what selling it would bring.
+-- worn: the slots of each bag we wear, smallest first. copies: how many of this one we have or make, nil when all are bought.
+-- ask: what more of them cost at the Auction House, which needs no trip of its own.
 -- lineOf(id): the line of the plan that sells an item.
 local function addBags(out, lineOf)
-  local smallest, size, total = ns.SmallestBag()
+  local smallest, size, total, worn = ns.SmallestBag()
   for id in pairs(smallest and ns.Sources.BagItems() or {}) do
     local l = { item = id, slots = 0, total = total }
     local cost, from, who = lesson(id, ns.Unworn(id))
     local line = lineOf(id)
     if from ~= "bags" and line and line.kind == "craft" and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
+    local copies = from == "bags" and ns.Unworn(id) or from == "craft" and line.left * line.yield or nil
+    local ask, where = lesson(id, 0)
     if cost and not ns.db.never[ns.LessonKey(l)] then l.slots = (bagSize(id) or 0) - size end
     if l.slots > 0 then
       l.name, l.cost, l.from, l.who = ns.Name(id), cost, from, who
-      out[#out + 1] = { learn = l }
+      out[#out + 1] = { learn = l, worn = worn, copies = copies, ask = where == "ah" and ask or nil }
     end
   end
 end

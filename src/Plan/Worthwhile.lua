@@ -41,8 +41,16 @@ function W.Score(plan, opps, terms, budget, trip, load)
   W.Refresh()
 end
 
--- We have its item: it only has to be used.
-function W.Owned(l) return l.item and (l.slots and ns.Unworn(l.item) or ns.Owned(l.item)) > 0 end
+-- We have its item: it only has to be used. Of several equal bags, the first ones listed are those we have.
+function W.Owned(l)
+  if not l.slots then return l.item and ns.Owned(l.item) > 0 end
+  local before = 0
+  for _, other in ipairs(ns.char.learn or {}) do
+    if other == l then break end
+    if other.slots and other.item == l.item and not ns.Sources.Learned(other) then before = before + 1 end
+  end
+  return ns.Unworn(l.item) > before
+end
 
 -- What the player can learn: the route of a collector, or what is worth it besides a plan.
 function W.All() return ns.Collector.List() or ns.char.learn or {} end
@@ -57,7 +65,9 @@ function W.Skip(learn, why)
   local closed = why and learn.stop
   if closed then ns.Sources.Close(learn, why) end
   if ns.Core.Collects() then return ns.Collector.Skip(learn, why) end
-  W.Take(function(l) return l == learn end)
+  -- With a bag go the next ones like it, as each counts on the one before.
+  local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end
+  while W.Take(goes) do end
   if closed then C_Timer.After(0, W.Refresh) end -- another way to the same recipe may be worth it
 end
 
