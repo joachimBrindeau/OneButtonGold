@@ -141,10 +141,17 @@ do
   l = phase("learn")[1].learn
   eq(l.seconds > 0, true, "charges for the trip")
   G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the observed merchant")
+  G.place = { 30, 40, 0, 1 } -- closer to the seller listed by QuestieDB than to the one we saw
+  G.ns.Sources.Close(l, "Not for sale there")
+  for _, o in ipairs(G.ns.Sources.Learnable(G.ns.Line)) do
+    eq(o.learn.from, "ah", "only the Auction House remains when the observed merchant way is closed")
+  end
+  G.place = { 0, 0, 0, 1 }
   G.goods[2] = nil G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
   eq(text():find("Robe"), nil, "does not route back for a recipe no longer listed")
   G.pin = nil C.PinLesson(l) eq(G.pin, nil, "does not mark a stale recipe route")
   eq(phase("learn")[1].learn.from, "ah", "uses the Auction House instead")
+  OneButtonGoldCharDB.scanned = OneButtonGoldCharDB.scanned + 1
   offer() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
   eq(phase("learn")[1].learn.title, "Trader Bob", "restocking restores the merchant route")
   offer(100, 0) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()

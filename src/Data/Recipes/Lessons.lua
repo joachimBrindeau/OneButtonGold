@@ -47,7 +47,10 @@ local function ways(id, r, ranks, told)
       local here = ns.Sources.LessonPrice(way.item)
       local near = not here and ns.Sources.LessonVendor(way.item)
       sure, way.place = not way.ask and (here or near), near or nil
-      if near then way.title, way.stop = near.name, "vendor" .. near.name end
+      if near then
+        way.title, way.stop = near.name, "vendor" .. near.name
+        sure = sure and not ns.Sources.Closed(way)
+      end
     end
     if sure and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
       way.skill = needs and needs.skill
