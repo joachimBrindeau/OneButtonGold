@@ -233,6 +233,14 @@ do -- reopening before paid goods arrive must not retry the unanswered stack
   G.slow = false C.Run() eq(line().left, 0, "a click buys the rest") eq(G.gold, 995000, "paid only for the plan")
 end
 
+do -- The bank can report a bag error before a stack paid for at the merchant arrives.
+  C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED")
+  G.fire("BANKFRAME_OPENED") G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+  G.add(5, 20)
+  eq(line().toPost, 20, "an error away from the vendor cannot erase the purchase")
+  eq(OneButtonGoldCharDB.paid[5], 50, "its cost stays with the goods")
+end
+
 do -- an unanswered stack should not stop other goods, even at the same merchant
   C = S.two() G.slow = true C.Run() has(text(), "Buying 0 of 20 Item2")
   G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.slow = false G.fire("MERCHANT_SHOW")

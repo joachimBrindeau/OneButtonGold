@@ -223,7 +223,7 @@ local LEVEL = ERR_PURCHASE_LEVEL_TOO_LOW:gsub("%%d", "(%%d+)")
 -- Only what is about buying: after any other error the goods may still come, and we would pay twice.
 -- Goods shown in red are not tried again after any error.
 ns.On("UI_ERROR_MESSAGE", function(_, message)
-  if not arriving() then return end -- too late to be about that purchase
+  if not ns.at.merchant or not arriving() then return end
   local level = tonumber((message or ""):match(LEVEL))
   local blocked = message == ERR_INV_FULL or message == ERR_BAG_FULL or message == ERR_NOT_ENOUGH_MONEY or message == ERR_ITEM_MAX_COUNT
   if not (level or buying.red or blocked) then return end
