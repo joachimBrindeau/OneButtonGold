@@ -61,7 +61,7 @@ do
   ATTC = { HeaderConstants = { VENDORS = -58 }, Modules = { Events = { GetEventActive = function(e) return e == 14 and active end } },
     GetRawFieldContainer = function() return {} end, GetRawField = function(_, id) return id == 90 and list or nil end }
   local s = G.ns.RecipeSources(90)
-  eq(#s, 7, "a world drop has no place") eq(s[1].vendor, 1, "a vendor") eq(s[1].item, 50, "his item") eq(s[1].costs[1].key, "c3402", "a currency") eq(s[1].costs[1].qty, 240, "how much")
+  eq(#s, 7, "a world drop has no place") eq(s[1].vendor[1], 1, "a vendor") eq(s[1].item, 50, "his item") eq(s[1].costs[1].key, "c3402", "a currency") eq(s[1].costs[1].qty, 240, "how much")
   eq(s[1].standing[2], 9000, "standing") eq(s[2].quest, 600, "a quest") eq(s[2].costs[1].key, "i77", "what it takes") eq(table.concat(s[3].drops, " "), "c7 c8", "creatures")
   eq(s[4].drops[1], "c9", "one creature") eq(s[5].drops[1], "c5", "one who is no vendor") eq(s[5].event, true, "not during its event") eq(s[6].drops[1], "o6", "an object")
   eq(s[7].costs, nil, "gold is no special cost") active = true eq(G.ns.RecipeSources(90)[5].event, nil, "its event runs")

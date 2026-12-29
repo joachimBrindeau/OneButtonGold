@@ -67,7 +67,7 @@ local function vendor(out, item, source, needs)
   local costs = not seen and (special and special.costs or source.costs) or nil
   add(out, { from = "vendor", item = item, cost = seen or special and special.price or 0, costs = costs,
     ask = not (seen or costs) or nil, about = costs and not special or nil,
-    seconds = ns.Time.Pace("vendor") }, source.vendor and { source.vendor } or item, more(needs, source))
+    seconds = ns.Time.Pace("vendor") }, source.vendor or item, more(needs, source))
 end
 
 local function quest(out, item, id, source, needs)
@@ -103,7 +103,7 @@ local function ofItem(out, item, r, ranks, sources)
   local sold
   for _, s in ipairs(sources) do
     if s.item == item then
-      if s.vendor and #ns.Vendors({ s.vendor }) > 0 then sold = true vendor(out, item, s, needs)
+      if s.vendor and #ns.Vendors(s.vendor) > 0 then sold = true vendor(out, item, s, needs)
       elseif s.quest and once("q" .. s.quest) then quest(out, item, s.quest, s, needs) end
       for _, key in ipairs(s.drops or {}) do if once(key) then drop(out, item, key, chances[key], more(needs, s)) end end
     end

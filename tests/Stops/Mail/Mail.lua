@@ -484,3 +484,10 @@ do -- from the mailbox to the Auction House with mail left: the goods in the bag
   G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.MailInfo) eq(G.ns.at.mail, nil, "left the mailbox")
   S.arrive(5) has(text(), "Post 100 Item5")
 end
+
+do -- a smaller mail with the same goods arrives while we take one: that one still left
+  G.start() G.inbox = { { kind = "expired", id = 5, n = 4 } }
+  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  table.insert(G.inbox, { kind = "expired", id = 5, n = 2 }) G.fire("MAIL_INBOX_UPDATE")
+  G.deliver() eq(#G.inbox, 0, "both are collected") eq(G.bag[5], 6, "without a wait")
+end

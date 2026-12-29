@@ -39,3 +39,17 @@ eq(l.item, 3, "made by the plan") eq(l.from, "craft", "nothing to buy") eq(l.cos
 G.fire("MERCHANT_CLOSED") eq(text():find("Equip"), nil, "not made yet")
 S.find(3).toPost = 1 G.add(3, 1) eq(text(), "Equip Item3")
 C.Run() eq(G.worn[2], 16, "worn") eq(G.ns.ToPost(3), 0, "not for sale")
+
+-- QuestieDB names the bags, looked up once. One that changed keeps those of the last time.
+local looks = 0
+local function questie(get)
+  return function()
+    known()
+    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
+      Item = { GetAllIds = function() looks = looks + 1 return { 5, 9, 11 } end, Get = get, vendors = function() end } } end
+  end
+end
+world(questie(function(id) return id >= 9 and Enum.ItemClass.Container or 0 end))
+eq(table.concat(OneButtonGoldDB.bags, " "), "9 11", "only the bags") eq(looks, 1, "looked up once")
+world(questie(function() error("changed") end)) eq(table.concat(OneButtonGoldDB.bags, " "), "9", "those of the last time")
+GetLibQuestieDB = nil

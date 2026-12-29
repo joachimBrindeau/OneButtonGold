@@ -11,6 +11,7 @@ local SHOWN = 3 -- the stops with a section of their own
 
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
+local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
 local later, failed = {}, {} -- by recipe: skipped by the player. By way: { why, scanned }, why it did not work since that scan
 
 local function keyOf(way) return way.recipe .. way.stop end
@@ -70,9 +71,9 @@ local function run()
   local p = C.Collecting()
   if not p then return end
   if building then again = true return end
-  building = true
+  building, broken = true, nil
   ns.Sliced(function() build(p) end, function(ok, why)
-    building = nil
+    building, broken = nil, not ok
     if again then again = nil K.Refresh() end
     ns.Refresh()
     if not ok then error(why) end
@@ -90,7 +91,7 @@ end
 local function current()
   local p = C.Collecting()
   if route and p and prof.id == p.id then return route end
-  if not building then K.Refresh() end
+  if not (building or broken) then K.Refresh() end
 end
 
 -- The same list, with those the player skipped last.
@@ -139,7 +140,10 @@ end
 -- What the button says when nothing on the route can be done.
 function K.Rest()
   if not C.Collecting() then return ns.Step("plan", "Learn a crafting profession first") end
-  if not current() then return ns.Step("plan", "Planning your route...") end
+  if not current() then
+    if broken then return ns.Step("plan", "No route. Click to try again", K.Refresh, "Something went wrong while planning it") end
+    return ns.Step("plan", "Planning your route...")
+  end
   if #route.locked + #route.stops == 0 then
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
   end

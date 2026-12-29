@@ -39,7 +39,8 @@ local function costsOf(o)
   return out[1] and out or nil
 end
 
--- Where a recipe comes from: { item, vendor, quest, drops, costs, standing, event } each. vendor: the NPC ID of a seller. quest: its ID.
+local sellers = {} -- by NPC ID: a list of only him. The same one each time, as ns.Vendors remembers places by list
+-- Where a recipe comes from: { item, vendor, quest, drops, costs, standing, event } each. vendor: the seller, as ns.Vendors takes it. quest: its ID.
 -- drops: keys as in ns.SourceOf. standing: { faction, value }. event: true while the event it needs is not running.
 function ns.RecipeSources(recipe)
   local att, out = ATTC, {}
@@ -53,7 +54,9 @@ function ns.RecipeSources(recipe)
       up = up.parent
     end
     if from and from.questID then way.quest = from.questID
-    elseif from and from.npcID and sells then way.vendor = from.npcID
+    elseif from and from.npcID and sells then
+      sellers[from.npcID] = sellers[from.npcID] or { from.npcID }
+      way.vendor = sellers[from.npcID]
     else
       way.drops = {}
       if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end

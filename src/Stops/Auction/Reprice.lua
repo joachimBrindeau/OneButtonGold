@@ -7,6 +7,7 @@ local checked = {} -- when we looked at each auction during this visit
 -- sent: nil once refused, or when the Auction House closed long after. order: several can be sent in one second.
 local cancelling = {}
 local cancels = 0
+local assumed = {} -- when we sent those that counted as done because the Auction House closed: their answer can still come
 local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
 -- that waits. all: else one that got no answer in time, else one refused, as that error was about something else.
@@ -45,7 +46,7 @@ end
 -- Otherwise stop waiting, but the game can still confirm it later by ID.
 function A.ForgetOwned()
   for auctionID, c in pairs(cancelling) do
-    if waiting(c) then cancelled(auctionID) else c.sent = nil end
+    if waiting(c) then assumed[auctionID] = c.sent cancelled(auctionID) else c.sent = nil end
   end
   A.owned, A.removed, checked = nil, {}, {}
 end
@@ -142,9 +143,17 @@ end
 -- A price we still wait for does not hold up a cancel we can do now.
 function A.RepriceStep() return reprice(true) or reprice() end
 
+-- One that was assumed and can still be answered, if any.
+local function unanswered()
+  for auctionID, sent in pairs(assumed) do
+    if ns.Awaiting(sent) then return auctionID end
+    assumed[auctionID] = nil
+  end
+end
 ns.On("AUCTION_CANCELED", function(auctionID)
   local named = auctionID ~= 0
-  if auctionID == 0 then auctionID = oldest(true) end
+  if auctionID == 0 then auctionID = oldest() or unanswered() or oldest(true) end
+  if auctionID then assumed[auctionID] = nil end
   local c = cancelling[auctionID or 0]
   -- We know what changed when it answers a cancel we wait for. Reading our auctions again would only hold up the next one.
   if not c or not (named or waiting(c)) then A.Recount() end

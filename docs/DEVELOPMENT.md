@@ -20,7 +20,7 @@ lua5.1 tests/run.lua  # the tests, against a simulated game
 luacheck .            # lint
 ```
 
-All three run before each commit and in CI.
+Both run before each commit and in CI.
 
 - `ONEBUTTONGOLD_RUNS=4000 lua5.1 tests/run.lua` plays more random rounds than the usual 150. Do so after changing how goods or gold are counted.
 - `/reload` in game loads your changes. Restart the game after adding or moving a file.

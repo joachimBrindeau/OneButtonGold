@@ -265,3 +265,16 @@ for _, order in ipairs({ "after closing mail", "while mail is open", "before mai
     C.MakePlan() eq(S.find(5), nil, "the next plan does not buy replacements for these 40")
   end
 end
+
+do -- closing counts a cancel as done: its late answer, which names nothing, says nothing about an older one that was refused
+  undercut({ { 800, 50 } }, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+  local db = OneButtonGoldCharDB
+  C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) -- sold meanwhile
+  C_AuctionHouse.CancelAuction(72) G.fire("AUCTION_HOUSE_CLOSED")
+  eq(db.returning[5], 60, "taken as a yes") G.fire("AUCTION_CANCELED", 0)
+  eq(db.returning[5], 60, "its answer is not about the refused one") eq(db.listed[5], 40, "which did not come back")
+  G.fire("AUCTION_CANCELED", 70) eq(db.returning[5], 100, "until the game names it")
+end

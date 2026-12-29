@@ -56,7 +56,10 @@ local function collect(refused, done, openedRoom)
   local same = like(mail)
   local before, _, _, unreadBefore = scanMail(same, false, mail.header)
   local tries = 0
-  collecting = { done = done, total = done + n, mail = mail }
+  collecting = { done = done, total = done + n, mail = mail, arrived = function() -- more like it came: one less than now tells that ours left
+    local now, _, _, unread = scanMail(same, false, mail.header)
+    if now > before then before, unreadBefore = now, unread end
+  end }
   local mine = collecting
   AutoLootMailItem(i)
   C_Timer.NewTicker(PACE, function(t)
@@ -123,6 +126,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
     M.ResetInbox()
   end
   M.Track()
+  if collecting then collecting.arrived() end
   if refill and not C_Mail.IsCommandPending() then
     local shown, total = GetInboxNumItems()
     if shown > refill.shown or shown == total then

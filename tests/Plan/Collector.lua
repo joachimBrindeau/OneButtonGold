@@ -134,3 +134,23 @@ eq(seen["To know more sources, add"], true, "one line for the missing addons")
 has(frame.collect.tooltip and (frame.collect.tooltip(GameTooltip) or table.concat(GameTooltip.lines, " ")), "every recipe of this profession") eq(seen.Recipe90, true, "the first stop is open")
 C.SetProfile("earner") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
 ATTC, GetLibQuestieDB = nil, nil
+
+-- a route that fails is not tried again at each frame, only by a click or when something changes
+do
+  local route, tries, fails = nil, 0, true
+  start(function() att[90] = { vendor(50) } end, true) OneButtonGold_Toggle() settle()
+  route, G.ns.Planner.Route = G.ns.Planner.Route, function(...) tries = tries + 1 if fails then error("broken") end return route(...) end
+  C.SetCollecting(2550) for _ = 1, 20 do pcall(settle) end
+  eq(tries, 1, "tried once") has(text(), "Click to try again")
+  fails = false C.Run() settle() eq(tries, 2, "by a click") eq(text(), "You know every recipe", "and it goes on")
+  ATTC, GetLibQuestieDB = nil, nil
+end
+
+-- the places of a seller are looked up once, not for each new route
+do
+  local looks = 0
+  start(function() att[90] = { vendor(50) } local find = C_Map.GetWorldPosFromMapPos C_Map.GetWorldPosFromMapPos = function(...) looks = looks + 1 return find(...) end end)
+  local before = looks assert(before > 0, "looked up")
+  G.ns.Collector.Refresh() settle() eq(looks, before, "kept for the next route")
+  ATTC, GetLibQuestieDB = nil, nil
+end
