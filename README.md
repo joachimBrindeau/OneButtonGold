@@ -41,7 +41,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 4. Choose a profile at the top left of the window. A new plan follows at once:
    - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It loses no gold for a point until you allow it in the gear. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
+   - Leveler: only levels your professions. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you allow it in the gear. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
    - Learner: leads to every recipe of one profession, which you choose beside the profile. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
 
@@ -92,7 +92,7 @@ When a known recipe is cheaper than buying a delivery item, the main button guid
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth getting" lists recipes from vendors, the Auction House, trainers and creatures with a known drop chance that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
+- "Worth getting" lists recipes from vendors, the Auction House, trainers and creatures with a known drop chance that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. A recipe can still be worth getting if a known delivery can earn its currency or standing. "Worth farming" lists those the plan cannot price for a trip, such as a quest, an unknown drop chance, or an unvisited vendor. It tells what each needs, without the time that takes, and the main button never leads there. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
 
 ## Works with Questie, AllTheThings, ForeverDB, TomTom and TradeSkillMaster
 

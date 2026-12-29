@@ -59,6 +59,8 @@ do
     return core, core.Lines()[1]
   end
   local _, l = lossy(0) eq(l, nil, "nothing at a loss") eq(OneButtonGoldCharDB.loss, 0, "none is an answer too")
+  local told for _, r in ipairs(G.ns.UI.PlanRows()) do if r.text:find("Leatherworking: accept a higher loss", 1, true) then told = r.note end end
+  eq(told, "100c a point", "tells what a point needs")
   local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
   G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 100, "shown again") G.popup:Hide()
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }

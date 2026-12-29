@@ -13,10 +13,17 @@ end
 -- The same for a recipe on the route of a collector: what it needs first, else how to get it.
 local function routeNote(l, short)
   if type(short) == "string" then return short end
-  if l.needs then return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") end
+  if l.needs then
+    local need = l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "")
+    if l.farm and l.costs then need = need .. ", " .. ns.Sources.CostText(0, l.costs) end
+    return need
+  end
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end
-  if l.ask then return l.from == "trainer" and "Ask the trainer" or "Price unknown" end
+  if l.ask then
+    local price = l.from == "trainer" and "Ask the trainer" or "Price unknown"
+    return l.farm and l.costs and price .. ", " .. ns.Sources.CostText(0, l.costs) or price
+  end
   if not l.cost then return "" end -- no known source
   if l.cost + #(l.costs or {}) == 0 then return l.from == "quest" and "Quest" or "Free" end
   return ns.Sources.CostText(l.cost, l.costs)
@@ -26,14 +33,13 @@ end
 local function noteOf(i)
   if i.note then return i.note, i.qty end
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
-  if i.learn and i.learn.stop and not i.learn.gain then return routeNote(i.learn, i.short) end
+  if i.learn and i.learn.stop and (i.learn.farm or not i.learn.gain) then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
   if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
-  local done = i.done or i.bags and i.bags + i.mail
-  local progress = done and ("%d of %d"):format(done, done + i.qty)
-  if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not done and i.qty or nil end
-  if done then return progress end
+  local progress = ns.ItemProgress(i)
+  if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not progress and i.qty or nil end
+  if progress then return progress end
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
@@ -49,6 +55,11 @@ function ns.UI.PlanRows(active)
   local rows, phases, plan = {}, ns.Core.Phases(), ns.char.plan
   local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
   for i, w in ipairs(why) do rows[i] = ns.UI.Line(w[1], w[2], ns.UI.NOTE_ICON, { active = i == 1 }) end
+  for prof, loss in pairs(plan and plan.needs and ns.Core.PaysForSkill() and plan.needs or {}) do
+    if loss > (ns.char.loss or 0) then
+      rows[#rows + 1] = ns.UI.Line(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point", ns.UI.NOTE_ICON)
+    end
+  end
   local totals = ns.Collector.Totals()
   local exchange = ns.Exchanges.Missing()
   if totals then

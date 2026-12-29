@@ -14,6 +14,10 @@ end
 
 -- An amount of an item, for the button and the chat. qty: a number, or a text such as "2 of 5".
 function ns.Goods(qty, id) return qty .. " " .. ns.Name(id) end
+function ns.ItemProgress(item)
+  local done = item.done or item.bags and item.bags + item.mail
+  return done and ("%d of %d"):format(done, done + item.qty)
+end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
 function ns.Rounded(copper)

@@ -9,6 +9,7 @@ P.BASE = {
   point = 0, -- the seconds of work that a skill point is worth. Above 0, a craft may lose gold for one: what the player accepts
   skillTime = 1, -- what a second of crafting counts for in runs that give skill and lose no gold. Trips always count in full
   plain = 1, -- 0: only runs that give skill, so nothing just for gold. Only where a point is worth something
+  least = 0, -- crafts that give less skill than this do not count for it while a harder recipe of their profession can be made
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
   share = 0.34, -- most of that one product may use
   days = 2, -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
@@ -25,7 +26,7 @@ P.PROFILES = {
   { key = "earner", label = "Earner", about = "The most gold per hour." },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
-    point = 60, skillTime = 0, plain = 0 },
+    point = 60, skillTime = 0, plain = 0, least = 0.5 },
   { key = "learner", label = "Learner", about = "Leads to every recipe of the profession you choose. Makes no new plans for gold.", collect = 1 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

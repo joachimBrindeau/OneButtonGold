@@ -153,11 +153,13 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
+local function paysBalance(o) return not o.learn.farm and o.offer and o.offer.costs end
+
 local function selectedLessons(opps, options, terms, budget)
   local selected = {}
   for _, o in ipairs(options) do
-    if o.offer and o.offer.costs then
-      for _, l in ipairs(P.Learn(opps, options, terms, budget)) do selected[l] = true end
+    if paysBalance(o) then
+      for _, l in ipairs(P.Learn(opps, options, terms, budget)) do if not l.farm then selected[l] = true end end
       break
     end
   end
@@ -170,7 +172,7 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
     choices[1] = { id = resale.output, way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
   end
   for _, o in ipairs(options) do
-    if selected[o.learn] and o.offer and o.offer.costs then
+    if selected[o.learn] and paysBalance(o) then
       choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, priced = o.learn, benefit = o.learn.worth, lesson = o }
     end
   end
@@ -208,7 +210,7 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
   local used = P.ShareBalances(choices, { have = have, payment = payment }, quote)
   local lessons = {}
   for _, o in ipairs(options) do
-    if o.offer and o.offer.costs and not seen[o] then
+    if paysBalance(o) and not seen[o] then
       local c = { way = o.offer, lesson = o }
       quote(c, P.BalancesLeft(payment(c.way, c), used))
     end

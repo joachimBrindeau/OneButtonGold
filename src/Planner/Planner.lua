@@ -495,23 +495,51 @@ local function earn(opps, env, budget, best)
   return earn(opps, env, budget, plan)
 end
 
+-- The professions with a recipe that is hard enough for the profile and could be made now, were its loss accepted:
+-- { [profession] = the least loss for a point that allows one }, zero or less when it pays by itself.
+local function lossNeeded(opps, env, budget)
+  local out, any = {}, setmetatable({ points = env.skill.points, loss = math.huge }, { __index = env })
+  for _, o in ipairs(profile(env).least > 0 and opps or {}) do
+    local each, prof, room = 0, nil, 0
+    if o.recipe then each, prof, room = env.skill.points(o) end
+    local c = each >= profile(env).least and room > 0 and candidate(o, any)
+    if c and c.cost <= budget * profile(env).share then
+      out[prof] = math.min(out[prof] or math.huge, (c.cost * P.SLIPPAGE - c.income) / each)
+    end
+  end
+  return out
+end
+
 -- The terms for a player who wants skill: a point is worth some seconds of what the best plan earns.
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
-local function skilled(env, wage)
-  local loss = env.skill.loss
-  return setmetatable({ wage = wage, points = env.skill.points, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
+local function skilled(env, wage, needs)
+  local loss, points, least = env.skill.loss, env.skill.points, profile(env).least
+  local function counted(r)
+    local each, prof, room = points(r)
+    if each < least and needs[prof] then return 0, prof, 0 end
+    return each, prof, room
+  end
+  return setmetatable({ wage = wage, points = counted, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
 -- for a profile that only wants skill.
+-- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
   env = setmetatable({ costs = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
   local best = earn(opps, env, budget)
   if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
-  local terms = skilled(env, best.wage)
+  local needs = lossNeeded(opps, env, budget)
+  local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
+  for prof, loss in pairs(needs) do
+    if loss > terms.loss and not (plan.points and plan.points[prof]) then
+      plan.needs = plan.needs or {}
+      plan.needs[prof] = math.ceil(loss / 100) * 100 -- whole silver
+    end
+  end
   if not plan.points and not skillOnly(terms) then return best, terms end
   plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
   return plan, terms
@@ -532,6 +560,7 @@ end
 
 -- The recipes and the bag that repay their cost within some plans, best first. Of several ways to learn one, the first that does.
 -- Ways come in this order: what we have the skill for, then what we can pay now, then a known price, then what costs the least with its trip.
+-- Those the player has to farm (learn.farm) come after all others.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
 -- The same for every profile: terms, from P.Plan, tell what counts.
 -- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
@@ -540,15 +569,17 @@ function P.Learn(opps, lessons, terms, budget)
   local out, all, found, none, roomy, bag, poor = {}, {}, {}, { value = 0 }, {}, nil, {}
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
-  local ordered, wage = {}, terms.wage or 0
-  local function payable(l) return P.WayGold(l) <= budget or l.from == "bags" or l.from == "craft" end
+  local ordered = {}
+  local function payable(l) return not l.farm and (P.WayGold(l) <= budget or l.from == "bags" or l.from == "craft") end
+  local function score(l) return l.cost + (l.seconds or 0) * terms.wage end
   for i, o in ipairs(lessons) do ordered[i] = o end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
+    if (x.farm or false) ~= (y.farm or false) then return not x.farm end
     if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
     if payable(x) ~= payable(y) then return payable(x) end
     if (x.ask or false) ~= (y.ask or false) then return not x.ask end
-    local p, q = x.cost + (x.seconds or 0) * wage, y.cost + (y.seconds or 0) * wage
+    local p, q = score(x), score(y)
     if p ~= q then return p < q end
     return (x.recipe or x.item or 0) < (y.recipe or y.item or 0)
   end)
@@ -562,7 +593,7 @@ function P.Learn(opps, lessons, terms, budget)
   end
   for _, o in ipairs(ordered) do
     local l = o.learn
-    local cost = l.cost + (l.seconds or 0) * terms.wage
+    local cost = score(l)
     if l.slots then
       weigh(o, l, 0)
       if l.worth > (bag and bag.learn.worth or 0) then bag = o end
