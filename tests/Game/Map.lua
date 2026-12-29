@@ -21,6 +21,7 @@ return function()
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
   G.questLog, G.questDone, G.turns = {}, {}, 0
   G.questMoney = 0
+  G.questItems, G.questCurrencies = {}, {}
   G.progressError, G.refusal, G.onTurn = nil, nil, nil
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
     IsOnQuest = function(id) return G.questLog[id] == true end }
@@ -33,6 +34,11 @@ return function()
   GetQuestID = function() return G.questID end
   GetTitleText = function() return "Entrega" end
   GetNumQuestChoices = function() return G.questChoices end
+  GetNumQuestItems = function() return #G.questItems end
+  GetNumQuestCurrencies = function() return #G.questCurrencies end
+  GetQuestItemInfo = function(_, i) return nil, nil, G.questItems[i][2] end
+  GetQuestItemLink = function(_, i) return "item:" .. G.questItems[i][1] end
+  C_QuestOffer = { GetQuestRequiredCurrencyInfo = function(i) return G.questCurrencies[i] end }
   IsQuestCompletable = function() return G.canTurn ~= false end
   GetQuestMoneyToGet = function() return G.questMoney end
   QuestDetailAcceptButton_OnClick = function()

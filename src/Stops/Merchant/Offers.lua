@@ -19,16 +19,16 @@ end
 
 -- What a stack costs besides gold: { key, qty } each, "c" and a currency or "i" and an item. Nil while the game still loads it.
 function M.OfferCosts(slot)
-  local out = {}
+  local out, count = {}, GetMerchantItemCostInfo(slot)
   for i = 1, MAX_ITEM_COST do
     local _, qty, link, currency = GetMerchantItemCostItem(slot, i)
     if (qty or 0) > 0 then
-      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or tonumber(link:match("item:(%d+)"))) or 0
-      if id == 0 then return end
+      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or tonumber(link:match("item:(%d+)")))
+      if not id or id == 0 then return end
       out[#out + 1] = { key = (currency and "c" or "i") .. id, qty = qty }
     end
   end
-  return out[1] and out
+  return out[1] and #out == count and out or nil
 end
 
 -- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.

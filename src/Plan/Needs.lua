@@ -11,7 +11,7 @@ function ns.Shortages(have, lines)
   for _, s in ipairs(out) do seen[s.id] = s end
   for _, s in ipairs(all and ns.Deliveries.Shortages(ns.Owned) or {}) do
     local other = seen[s.id]
-    if other and other.source == s.source then
+    if other and other.source == "ah" and s.source == "ah" then
       other.qty, other.limit, other.delivery = other.qty + s.qty, math.min(other.limit, s.limit), s.qty
     else
       table.insert(out, 1, s)

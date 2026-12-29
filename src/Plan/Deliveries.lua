@@ -99,7 +99,11 @@ function D.SkipItem()
   end
 end
 
+local skipped
+function D.OnSkip(fn) skipped = fn end
+
 function D.Skip(item)
+  if skipped then skipped(item) end
   local owner = ns.char.deliveryOwner
   local l = item.learn
   if owner and (item.line and item.line.key == owner.line or l and l.recipe == owner.recipe and l.stop == owner.stop) then
@@ -165,20 +169,21 @@ local function quantity(takes, key)
 end
 
 -- Future exchanges may supply a later step, but cannot supply an earlier one.
-local function needed(key, buying)
+local function needed(key, buying, paying)
   local n, net, planned = 0, 0, {}
   for _, step in ipairs(D.List()) do
     local r = buying and ns.Exchanges.Get(step.id)
     local runs = D.Remaining(step)
     if runs > 0 then
       planned[step.id] = true
-      local total = runs * (step.kept[key] or 0)
+      local total = (runs - (step == paying and 1 or 0)) * (step.kept[key] or 0)
       if buying and total > 0 and r and r.by.starter and key == "i" .. r.by.starter and C_QuestLog.IsOnQuest(r.by.quest) then total = total - 1 end
       net = net + total
       n = math.max(n, net)
       if buying and r then net = net - runs * quantity(r.gives, key) end
     end
   end
+  if buying then return n end
   for _, r in ipairs(ns.Exchanges.Taking(key)) do
     if not planned[r.id] and r.by.quest and r.takes and C_QuestLog.IsOnQuest(r.by.quest) then
       -- Until the game identifies a chosen alternative, none of its goods are safe to sell.
@@ -190,7 +195,7 @@ local function needed(key, buying)
   return n
 end
 
-function ns.KeptAside(id) return needed("i" .. id) end
+function ns.KeptAside(id, paying) return needed("i" .. id, nil, paying) end
 
 local function canSupply()
   local s = D.Next()
@@ -225,11 +230,22 @@ function D.Shortages(have)
       local unit = b.source == "vendor" and ns.Sources.VendorPrice(id) or seen and seen.now
       if unit then
         out[#out + 1] = { id = id, qty = qty, unit = unit, limit = b.unit * ns.Planner.SLIPPAGE, source = b.source, delivery = qty }
+      else
+        return {}, "No price for " .. ns.Name(id)
       end
     end
   end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
+end
+
+-- Store the remaining approval with the chain. An auction refusal can restore only its own order.
+function D.Bought(id, qty, source)
+  local b = (ns.char.deliveryBuys or {})[id]
+  if not (b and b.source == source and qty > 0) then return end
+  qty = math.min(qty, b.qty)
+  b.qty = b.qty - qty
+  return function() b.qty = b.qty + qty end
 end
 
 function D.Finish(s, copper)

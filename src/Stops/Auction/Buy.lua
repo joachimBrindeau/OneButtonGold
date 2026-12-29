@@ -54,11 +54,11 @@ function A.PurchaseStep()
     { goods = purchase.id })
 end
 
-local function bought(id, qty, total, commodity)
+local function bought(id, qty, total, commodity, shortage)
   if total then ns.Pay(id, total / qty) end -- before its mail tells, which may wait for long
   ns.Mail.Bought()
   A.ForgetPrices(id)
-  if A.Shortages(id) then
+  if shortage then
     if commodity then
       A.Paying(id)
       ns.char.plan.bought = true
@@ -82,8 +82,10 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   if unanswered() == 0 then forget() end
   local total = asked and asked.id == id and asked.qty == qty and asked.total or nil
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
+  local s = A.Shortages(id)
+  if s and s.delivery then purchase.restore = ns.Deliveries.Bought(id, math.min(qty, s.delivery), "ah") end
   payments[#payments + 1] = purchase
-  bought(id, qty, total, true) -- now, because the answer can be lost when the Auction House closes
+  bought(id, qty, total, true, s) -- now, because the answer can be lost when the Auction House closes
 end)
 
 function A.OrderStep(id, qty, total, limit)
@@ -118,6 +120,7 @@ local function settle()
   if #refused ~= #payments - succeeded then return end
   for i = #refused, 1, -1 do -- newest first, as each knows the price before it
     local p = refused[i]
+    if p.restore then p.restore() end
     ns.Count("mail", p.id, -p.qty)
     if p.unit then ns.Unpay(p.id, p.unit, p.before) end
     ns.Log("failed", { id = p.id, qty = p.qty })
@@ -192,5 +195,5 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local order = buyouts[auction]
   if not order then return end
   buyouts[auction] = nil
-  bought(order.id, 1, order.copper)
+  bought(order.id, 1, order.copper, nil, A.Shortages(order.id))
 end)

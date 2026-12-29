@@ -29,7 +29,11 @@ local function round(cost, action, held, contest)
   local buy = BuyMerchantItem
   BuyMerchantItem = function(slot, n)
     local offer = G.goods[slot]
-    if offer.extended then orders, points = orders + 1, points - cost end
+    if offer.extended then
+      orders = orders + 1
+      if action == "no payment" then return end
+      points = points - cost
+    end
     buy(slot, n)
   end
   local C = G.login(action == "skip")
@@ -91,6 +95,7 @@ local function round(cost, action, held, contest)
     return
   end
   G.questLog[10] = true
+  G.questItems = { { 1, 1 } }
   G.questWindow(10, "progress", 0)
   G.onTurn = function() G.bag[1], points = nil, points + 2 end
   C.Run()
@@ -111,15 +116,29 @@ local function round(cost, action, held, contest)
     return
   end
   G.has(C.NextStep().text, "2 Token")
-  if action == "no answer" then
+  if action == "no answer" or action == "no payment" then
     G.slow = true
     C.Run()
     C.Run()
     eq(orders, 1, "the awaiting purchase cannot be clicked again")
+    if action == "no payment" then
+      G.add(5, 1)
+      eq(ns.Line(5).toPost, 0, "an unrelated arrival alone is not a purchase receipt")
+    end
     G.clock = G.clock + ns.ANSWER
     G.second()
     eq(ns.Deliveries.Next().done, 0, "a click without the item cannot finish the step")
-    G.has(ns.Deliveries.Next().refused, "did not confirm")
+    if action == "no payment" then
+      G.has(ns.Deliveries.Next().refused, "did not confirm")
+    else
+      eq(ns.Deliveries.Next().refused, nil, "payment without an item is not a definite refusal")
+      G.has(C.NextStep().text, "not confirmed")
+      ns.Deliveries.Scanned()
+      C.Run()
+      eq(orders, 1, "a scan cannot release an unconfirmed paid order")
+      C.SkipStep(C.NextStep())
+      eq(ns.Deliveries.Active(), false, "skip releases the unconfirmed order")
+    end
     return
   end
   C.Run()
@@ -131,8 +150,51 @@ end
 round(2)
 round(3)
 round(2, "skip")
+round(2, "no payment")
 round(2, "no answer")
 round(2, "count", 2)
 round(2, "count", 0, true)
 round(2, "count", 2, true)
 round(2, "count", 2, "lesson wins")
+
+G.start()
+local ns = G.ns
+local near = {}
+local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", place = near,
+  costs = { { key = "c9", qty = 1 } } }
+ns.Worthwhile.All = function() return { lesson } end
+ns.AtStopNPC = function(place) return place == near end
+ns.at.merchant = true
+ns.Core.Budget = function() return 20 end
+C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 1 } end
+G.goods = { { id = 50, price = 100, stock = 1, extended = true, costs = { { 9, 1, "Token" } } } }
+eq(ns.Lesson.Here(), nil, "a mixed-cost lesson cannot exceed the current lesson budget")
+ns.Core.Budget = function() return 100 end
+eq(ns.Lesson.Here().buys, nil, "the exact mixed offer needs a click even within budget")
+G.goods[1].price = 101
+eq(ns.Lesson.Here(), nil, "the live gold part must agree with the quote")
+G.goods[1].price, G.goods[1].costs[1][2] = 100, 2
+eq(ns.Lesson.Here(), nil, "the live currency part must agree with the quote")
+lesson.costs, lesson.chain = nil, { gold = 40 }
+ns.Deliveries.Active = function() return true end
+G.goods[1].price, G.goods[1].extended = 50, false
+eq(ns.Lesson.Here(), nil, "a standing-only lesson cannot buy before its chain completes")
+
+lesson.chain, lesson.costs = nil, { { key = "c9", qty = 1 } }
+ns.Deliveries.Active = function() return false end
+G.goods[1].extended, G.goods[1].price, G.goods[1].costs[1][2] = true, 100, 1
+G.goods[1].costCount = 2
+local refused
+local function offer(costs)
+  return ns.Merchant.Exchange("learn", 50, 100, costs, near, nil, function(why) refused = why end)
+end
+eq(offer(lesson.costs), nil, "one readable row is not a two-row price")
+eq(refused, nil, "an incomplete price is not a changed offer")
+G.goods[1].costCount = nil
+eq(type(offer(lesson.costs).run), "function", "the next update can reveal a complete offer")
+
+ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i1", qty = 1 } } } })
+G.questLog[10], G.bag[1] = true, 1
+G.goods[1].costs = { { 1, 1 } }
+eq(offer({ { key = "i1", qty = 1 } }).run, nil, "checkout cannot spend an accepted quest's only copy")
+eq(ns.Merchant.Lesson(50, 100), nil, "a live lesson price also excludes the accepted quest's copy")

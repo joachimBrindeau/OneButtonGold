@@ -102,25 +102,27 @@ function L.Here()
   if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
   local later -- learning closes the window: first everything we came for
   for _, l in ipairs(open()) do
-    local step
+    local pending = l.item and ns.Merchant.Checkout("learn", l.item, { learn = l })
+    if pending then return pending end
+    local step, earned = nil, not l.chain or ns.Deliveries.Earned(l)
     if ns.Worthwhile.Owned(l) then
       step = inBags(l) and (l.slots and wear or use)(l)
       if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
-    elseif ns.at.trainer then step = l.from == "trainer" and train(l)
-    elseif ns.at.merchant and l.costs then
-      if l.from == "vendor" and not ns.Deliveries.Active() and (not l.chain or ns.Deliveries.Earned(l)) then
+    elseif earned and ns.at.trainer then step = l.from == "trainer" and train(l)
+    elseif earned and ns.at.merchant and l.costs then
+      if l.from == "vendor" and l.cost <= limit(l) and not ns.Deliveries.Active() then
         step = ns.Merchant.Exchange("learn", l.item, l.baseCost or l.cost, l.costs, l.place, { learn = l },
           function(why) ns.Worthwhile.Skip(l, why) end, ns.Core.RefreshLessons)
       end
-    elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
+    elseif earned and ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
       if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
         local special = l.ask and ns.db.special[l.item]
         if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
         elseif not ns.db.vendor[l.item] then ns.Worthwhile.Skip(l, "Not for sale there") end -- else what we saw of it tells: its price, or sold out
       end
-    elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
+    elseif earned and ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return skippable(step, l) end
   end
   return later

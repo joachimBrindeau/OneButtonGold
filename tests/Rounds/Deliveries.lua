@@ -200,6 +200,18 @@ C.Run()
 eq(G.turns, 0, "a required gold payment is never confirmed by the button")
 eq(C.NextStep().run, nil, "the player must review the gold cost")
 G.questMoney = 0
+G.questItems = { { 1, 3 } }
+G.questCurrencies = { { currencyID = 9, requiredAmount = 2 } }
+G.questWindow(10, "progress", 0)
+C.Run()
+eq(G.turns, 0, "an unplanned live currency cost cannot be claimed")
+G.has(C.NextStep().text, "Review the cost")
+G.questCurrencies = {}
+G.questItems[1][2] = 4
+G.questWindow(10, "reward", 0)
+C.Run()
+eq(G.turns, 0, "the reward window cannot charge a different item quantity")
+G.questItems[1][2] = 3
 G.questWindow(10, "progress", 0)
 G.onTurn = function()
   eq(ns.Deliveries.List()[1].done, 0, "only the turn-in event counts the run")
@@ -240,6 +252,7 @@ boot()
 quest(10, 3)
 G.bag[1], G.questLog[10] = 3, true
 ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+G.questItems = { { 1, 3 } }
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
 C.Run()
@@ -286,6 +299,9 @@ quest(10, 3)
 ready = true
 eq(#ns.Shortages(), 0, "the same goods still in transit are not bought after reload")
 eq(ns.ToCollect()[1].qty, 2, "the next destination is the mailbox for those goods")
+-- Even if the bought stock disappears, this plan already used all of its approval.
+ns.char.mail[1], G.bag[1] = nil, nil
+eq(#ns.Shortages(), 0, "lost stock does not restore the spent purchase allowance after reload")
 
 boot()
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, limits = { once = true },
@@ -331,3 +347,30 @@ G.fire("QUEST_LOG_UPDATE")
 eq(C.NextStep().phase, "sell", "abandoning the quest makes the stack eligible for sale")
 C.Run()
 eq(#G.vendored, 1, "the merchant sale happens on the button")
+
+boot()
+quest(10, 1)
+ns.db.vendor[1] = { price = 100 }
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+ns.Planner.Shortages = function() return { { id = 1, qty = 3, unit = 100, limit = 110, source = "ah" } } end
+G.goods = { { id = 1, price = 100, stock = 3 } }
+G.fire("MERCHANT_SHOW")
+eq(G.bag[1], nil, "an auction shortage cannot buy a delivery's goods automatically at a vendor")
+G.has(ns.Merchant.Step().text, "Buy 1 Item1")
+C.Run()
+eq(G.bag[1], 1, "one click covers only the delivery quantity at its own limit")
+G.bag[1] = nil
+eq(ns.Deliveries.Shortages(ns.Owned)[1], nil, "vendor receipts also use the delivery purchase allowance")
+
+boot()
+quest(10, 3)
+quest(11, 2)
+ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 2, unit = 100 } } })
+G.bag[1], G.questLog[11] = 3, true
+eq(#ns.Shortages(), 0, "an unrelated accepted quest cannot authorize another purchase")
+eq(ns.KeptAside(1), 5, "the unrelated quest still reserves its own goods")
+G.bag[1] = 1
+eq(#ns.Shortages(), 1, "the approved delivery can still buy its own shortfall")
+ns.Sources.Price = function() end
+eq(#ns.Shortages(), 0, "no purchase when the current price is unknown")
+G.has(ns.Delivery.Refused().text, "No price for Item1")
