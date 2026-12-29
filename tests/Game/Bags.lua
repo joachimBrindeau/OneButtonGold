@@ -23,7 +23,18 @@ return function()
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   CONTAINER_SLOTS, G.bags, G.worn = "%d Slot %s", {}, {} -- bags: slots by item. worn: slots of the bags for all goods, by place
-  C_Item.EquipItemByName = function(id, place) G.bag[id], G.worn[place - 30] = G.bag[id] - 1, G.bags[id] G.fire("BAG_UPDATE_DELAYED") end
+  C_Item.EquipItemByName = none -- nothing in Blizzard's UI wears a bag with it
+  -- A bag is worn from the cursor, but never in place of the one it lies in. G.lies: the bag an item is in, when not the backpack.
+  local held
+  G.lies = {}
+  ClearCursor = function() held = nil end
+  PutItemInBag = function(place)
+    local id = held
+    if not id or (G.lies[id] or 0) == place - 30 then return id ~= nil end
+    held, G.bag[id], G.worn[place - 30] = nil, G.bag[id] - 1, G.bags[id]
+    G.fire("BAG_UPDATE_DELAYED")
+    return true
+  end
   NUM_BAG_SLOTS, G.slots = 4, 1000 -- empty slots in the backpack. The other bags take herbs only
   C_Item.GetItemMaxStackSizeByID = function() return G.stack end
   G.family, G.cast = {}, 0 C_Item.GetItemFamily = function(id) return G.family[id] or 0 end
@@ -44,14 +55,22 @@ return function()
     if b ~= 6 then return sell(b, s) end
     local n = G.bank[s] G.bank[s] = nil G.add(s, n)
   end
-  C_Container = { UseContainerItem = use, ContainerIDToInventoryID = function(b) return 30 + b end,
+  local function pickup(b, s)
+    if held then
+      assert(not C_Container.GetContainerItemInfo(b, s), "only into an empty slot")
+      G.lies[held], held = b, nil
+      return G.fire("BAG_UPDATE_DELAYED")
+    end
+    held = assert(C_Container.GetContainerItemInfo(b, s), "nothing there").itemID
+  end
+  C_Container = { UseContainerItem = use, PickupContainerItem = pickup, ContainerIDToInventoryID = function(b) return 30 + b end,
     GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return b == 6 and 98 or G.worn[b] or 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
     GetContainerItemInfo = function(b, s)
       if b == 6 then return (G.bank[s] or 0) > 0 and { itemID = s, stackCount = G.bank[s], isLocked = G.locked[s] } or nil end
       local id = s > 10 and s - 10 or s
       local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
-      if n > 0 then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end
+      if n > 0 and (G.lies[id] or 0) == b then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end
     end }
-  ItemLocation = { CreateFromBagAndSlot = function(_, _, s) return { id = s, GetBagAndSlot = function() return 0, s end } end }
+  ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { id = s, GetBagAndSlot = function() return b, s end } end }
 end

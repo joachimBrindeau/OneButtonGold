@@ -33,6 +33,13 @@ G.combat = true C.Run() eq(G.worn[2], 6, "not in combat") G.combat = nil
 C.Run() eq(G.worn[2], 16, "in place of the smallest") eq(G.worn[1], 10, "no other") eq(G.bag[9], 0, "worn")
 G.frameEnds() eq(text():find("Equip"), nil, "done") eq(phase("learn")[1].learn.slots, 6, "the next one would replace the bag of 10")
 
+do -- One that lies in the bag it replaces is first moved out of it, with the same click.
+  _, C = world(function() known() G.bag[9], G.lies[9], G.worn[2], NUM_TOTAL_EQUIPPED_BAG_SLOTS = 1, 2, 9, 4 end)
+  G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9", "found in the bag it replaces")
+  G.slots = 0 C.Run() eq(G.worn[2], 9, "no room to move it") eq(G.lies[9], 2, "so it stays")
+  G.slots = 2 C.Run() eq(G.lies[9], 0, "moved to the backpack") eq(G.worn[2], 16, "then worn")
+end
+
 -- One the plan makes costs what selling it would bring. It is worn once made, and no longer waits to be posted.
 l, C = world(function() G.bags[3], G.stack, G.slots = 16, 20, 20 end)
 eq(l.item, 3, "made by the plan") eq(l.from, "craft", "nothing to buy") eq(l.cost, G.ns.Planner.Net(S.find(3).price), "what selling it would bring")

@@ -23,12 +23,40 @@ local function open()
   return have
 end
 
--- In place of the smallest bag. The game moves what is in it.
+-- An empty slot for any goods outside this bag.
+local function emptySlot(outside)
+  for bag = 0, NUM_BAG_SLOTS do
+    local free, family = C_Container.GetContainerNumFreeSlots(bag)
+    if bag ~= outside and family == 0 and free > 0 then
+      for slot = 1, C_Container.GetContainerNumSlots(bag) do
+        if not C_Container.GetContainerItemInfo(bag, slot) then return bag, slot end
+      end
+    end
+  end
+end
+
+local moved -- a bag we moved out of the one it replaces, until it can be worn: { item, at }
+-- From the cursor, as on Blizzard's bag bar, which never uses C_Item.EquipItemByName. The game moves what is in the old bag.
+local function putOn(item)
+  local _, place = ns.Postable(item)
+  if not place or InCombatLockdown() then return end
+  local old, bag, slot = ns.SmallestBag(), place:GetBagAndSlot()
+  local toBag, toSlot
+  if bag == old then -- it cannot replace the bag it lies in
+    if moved and ns.Awaiting(moved.at) then return end -- on its way out
+    toBag, toSlot = emptySlot(old)
+    if not toBag then return ns.Say("Free a slot in another bag first: the new bag is inside the one it replaces.") end
+  end
+  moved = toBag and { item = item, at = time() } or nil
+  ClearCursor()
+  C_Container.PickupContainerItem(bag, slot)
+  if toBag then C_Container.PickupContainerItem(toBag, toSlot)
+  else PutItemInBag(C_Container.ContainerIDToInventoryID(old)) end
+end
+
+-- In place of the smallest bag.
 local function wear(l)
-  return ns.Step("learn", "Equip " .. nameOf(l), function()
-    if InCombatLockdown() then return end
-    C_Item.EquipItemByName(l.item, C_Container.ContainerIDToInventoryID((ns.SmallestBag())))
-  end, ("%d more bag slots"):format(l.slots))
+  return ns.Step("learn", "Equip " .. nameOf(l), function() putOn(l.item) end, ("%d more bag slots"):format(l.slots))
 end
 
 -- Used by the secure button. With a window open the game could sell or move the item instead.
@@ -140,6 +168,7 @@ end)
 ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction/Visit.lua refreshes after clearing ns.at.ah
 -- A larger bag is worn. It is no longer for sale, and the next plan has its room.
 ns.On("BAG_UPDATE_DELAYED", function()
+  if moved and ns.Awaiting(moved.at) then putOn(moved.item) end
   local l = ns.Worthwhile.Take(function(l) return l.slots and ns.Sources.Learned(l) end)
   if not l then return end
   ns.Posted(l.item, math.max(0, ns.ToPost(l.item) - ns.AtHand(l.item)))
