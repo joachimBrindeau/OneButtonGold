@@ -154,12 +154,12 @@ local function wayTo(l, first)
     if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
   elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
-  elseif l.from == "ah" and not ns.Core.Collects() then
+  elseif l.from == "ah" and not l.goal then
     if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then
       return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
     end
   elseif l.stop then
-    if (l.place or ns.Core.Collects()) and possible(l) then -- without a known place it would only be in the way
+    if (l.place or l.goal) and possible(l) then -- without a known place it would only be in the way
       return ns.Collector.Go(l, name, l.from == "vendor" and ns.Merchant.Go or nil)
     end
   elseif l.from == "vendor" and l.who then
@@ -179,9 +179,9 @@ end
 
 -- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
 function L.Away(first)
-  if not ns.Core.Collects() and ns.Core.Outdated() then return end -- what it is worth may have changed: the next plan tells
+  local old = ns.Core.Outdated() -- what it is worth may have changed: the next plan tells. A goal stays one
   for _, l in ipairs(open()) do
-    local step = wayTo(l, first)
+    local step = (l.goal or not old) and wayTo(l, first)
     if step then
       step.skip = { learn = l }
       if l.chain and not ns.Worthwhile.Owned(l) then step.learnWay = l end

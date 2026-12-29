@@ -98,7 +98,7 @@ end
 function W.Skip(learn, why)
   local closed = why and learn.stop
   if closed then ns.Sources.Close(learn, why) end
-  if ns.Core.Collects() then return ns.Collector.Skip(learn, why) end
+  if learn.goal then return ns.Collector.Skip(learn, why) end
   if not why then return ns.Core.Pass(ns.LessonKey(learn), learn.total or 0) end
   -- With a bag go the next ones like it, as each counts on the one before.
   local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end

@@ -174,6 +174,11 @@ eq(#section("Npc1"), 1, "withdrawing the payment opens the route")
 G.add(9, -1) settle()
 eq(section("Not yet")[1].short, true, "spending part of the payment locks the route again")
 
+start(function() GetLibQuestieDB, ATTC = nil, nil end) do
+  local learn = section("No known source")[1].learn G.ns.Worthwhile.Skip(learn)
+  eq(char.passed[G.ns.RecipeKey(learn.recipe)], 1, "a goal takes its turn on the route, also without a known source")
+end
+
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
 start(function()

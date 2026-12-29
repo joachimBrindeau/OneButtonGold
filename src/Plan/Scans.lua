@@ -213,7 +213,7 @@ end
 function C.Replan()
   -- A route needs no prices.
   if C.Planning() or not busy() and (C.Collects() or not C.Outdated()) then return C.NewPlan() end
-  if C.Collects() then ns.Collector.Refresh() end
+  ns.Collector.Refresh()
   ns.Refresh()
 end
 -- The player asks for a new plan: also in place of one that was begun. Goods and paid materials come along.
@@ -238,7 +238,7 @@ end
 function C.Fresh()
   if C.waiting or not (C.Planning() or busy()) and (C.Stale() or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
-  if C.Collects() then ns.Collector.Refresh() end
+  ns.Collector.Refresh()
   ns.Refresh()
 end
 
