@@ -49,6 +49,7 @@ src/Addons/Questie.lua
 src/Addons/ForeverDB.lua
 src/Addons/AllTheThings.lua
 src/Data/Exchanges/Facts.lua
+src/Data/Exchanges/Quotes.lua
 src/Addons/TradeSkillMaster.lua
 src/Addons/TomTom.lua
 src/Addons/RoutePlanner.lua

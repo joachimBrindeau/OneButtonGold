@@ -43,15 +43,17 @@ local function validate()
 end
 ns.On("PLAYER_LOGIN", function() ns.Exchanges.OnChange(validate) end)
 
-function D.Set(chain)
+function D.Set(chain, owner)
   local out = {}
   for _, s in ipairs(chain.steps) do
     local r, kept = ns.Exchanges.Get(s.id), {}
     for _, cost in ipairs(r and r.takes and r.takes[s.alt] or {}) do
       kept[cost.key] = cost.qty
     end
+    if s.resale then kept = s.resale end
     local quest = r and r.by.quest
-    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, accepted = quest and C_QuestLog.IsOnQuest(quest) or nil }
+    out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, resale = s.resale,
+      accepted = quest and C_QuestLog.IsOnQuest(quest) or nil }
   end
   local buys = {}
   for id, b in pairs(chain.buys) do
@@ -59,9 +61,56 @@ function D.Set(chain)
     buys[id] = { qty = b.qty, unit = b.unit, source = vendor and vendor <= b.unit and "vendor" or "ah" }
   end
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
+  ns.char.deliveryOwner = owner
   ns.char.deliveryAt = #out > 0 and time() or nil
   -- The existing Auction House purchase bookkeeping needs a plan even when we buy only for deliveries.
   if #out > 0 and not ns.char.plan then ns.char.plan = ns.Planner.NewPlan() end
+end
+
+function D.Choose(way, line)
+  if D.Active() or ns.Settling() then return end
+  if line then
+    if not loaded() or not ns.Exchanges.Get(way.exchange) then return end
+    local steps, chain = {}, way.chain
+    for i, s in ipairs(chain and chain.steps or {}) do steps[i] = s end
+    local costs, gold = {}, way.baseCost or way.cost
+    if gold > 0 then costs.g = gold end
+    for _, c in ipairs(way.costs) do costs[c.key] = c.qty end
+    steps[#steps + 1] = { id = way.exchange, alt = 1, runs = 1, resale = costs }
+    D.Set({ steps = steps, buys = chain and chain.buys or {} }, { line = line.key })
+  elseif way.chain then
+    local owner = ns.char.deliveryOwner
+    if owner and owner.recipe == way.recipe and owner.stop == way.stop then return end
+    D.Set(way.chain, { recipe = way.recipe, stop = way.stop })
+  else return end
+  return true
+end
+
+function D.SkipItem()
+  local owner = ns.char.deliveryOwner
+  if not owner then return end
+  if owner.line then
+    for _, line in ipairs(ns.Lines()) do if line.key == owner.line then return { line = line } end end
+  else
+    for _, l in ipairs(ns.Worthwhile.All()) do
+      if l.recipe == owner.recipe and l.stop == owner.stop then return { learn = l } end
+    end
+    return { learn = owner }
+  end
+end
+
+function D.Skip(item)
+  local owner = ns.char.deliveryOwner
+  local l = item.learn
+  if owner and (item.line and item.line.key == owner.line or l and l.recipe == owner.recipe and l.stop == owner.stop) then
+    D.Set({ steps = {}, buys = {} })
+    if l then ns.Sources.Close(l, "Skipped") end
+  end
+end
+
+function D.Earned(way)
+  local owner = ns.char.deliveryOwner
+  return owner and owner.recipe == way.recipe and owner.stop == way.stop and not D.Active()
 end
 
 function D.Active()
@@ -81,6 +130,30 @@ function D.Next()
   for _, s in ipairs(D.List()) do
     if D.Remaining(s) > 0 then return s, ns.Exchanges.Get(s.id) end
   end
+end
+
+local function text(r, costs)
+  local gold, other = 0, {}
+  for _, c in ipairs(costs or {}) do
+    if c.key == "g" then gold = gold + (c.qty or 0) else other[#other + 1] = c end
+  end
+  local q = r.by.quest and ns.Quest(r.by.quest)
+  local id = r.by.item or r.by.use
+  local price = (#other > 0 or gold > 0) and ns.Sources.CostText(gold, #other > 0 and other or nil) or nil
+  return id and ns.Name(id) or q and q.name or r.id, price
+end
+
+function D.Rows()
+  local out = {}
+  for _, s in ipairs(D.List()) do
+    local r, n = ns.Exchanges.Get(s.id), D.Remaining(s)
+    if r and n > 0 then
+      local name, cost = text(r, r.takes and r.takes[s.alt])
+      local near = r.place and ns.Nearest(r.place)
+      out[#out + 1] = { name = name .. (near and " at " .. near.name or ""), qty = n, note = s.refused or cost }
+    end
+  end
+  return out
 end
 
 local function quantity(takes, key)
@@ -159,9 +232,15 @@ function D.Shortages(have)
   return out
 end
 
-function D.Finish(s)
+function D.Finish(s, copper)
   if s.closed or s.done >= s.runs then return end
   s.done, s.accepted = s.done + 1, nil
+  local r = ns.Exchanges.Get(s.id)
+  if r and not r.by.vendor then
+    local name, reward = text(r, r.gives)
+    ns.Log("delivered", { name = name, qty = 1, why = reward, copper = copper })
+  end
+  if not D.Active() and ns.char.deliveryOwner then C_Timer.After(0.5, ns.Core.RefreshLessons) end
   ns.Settle()
 end
 
@@ -194,10 +273,10 @@ function D.Removed(id)
   end
 end
 
-function D.TurnedIn(id)
+function D.TurnedIn(id, _, copper)
   if recovered[id] then return end
   for _, s in ipairs(D.List()) do
-    if not s.closed and s.done < s.runs and D.Quest(s) == id then return D.Finish(s) end
+    if not s.closed and s.done < s.runs and D.Quest(s) == id then return D.Finish(s, copper) end
     if D.Remaining(s) > 0 then return end
   end
 end
@@ -209,5 +288,11 @@ function D.Refuse(s, reason)
 end
 
 function D.Scanned()
-  for _, s in ipairs(D.List()) do s.refused = nil end
+  for _, s in ipairs(D.List()) do
+    if s.resale and s.refused then
+      D.Set({ steps = {}, buys = {} })
+      return
+    end
+    s.refused = nil
+  end
 end

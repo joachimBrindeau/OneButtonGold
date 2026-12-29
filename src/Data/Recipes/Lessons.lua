@@ -34,16 +34,16 @@ local function lesson(item, owned)
   return ah and ah.now, "ah"
 end
 
--- The ways of Sources.Ways that a plan can count on: open now, or once the profession has the skill (way.skill), for gold
--- only and with a time we know. So a quest, a drop without a chance, a special cost, or what waits for a standing is left
--- to a collector. So is a vendor that only an addon lists: a trip is worth it to the merchant we saw selling it, who is then
--- its place. The one we stand at needs no trip. An item must name our profession. One we have costs what selling it would bring.
-local function ways(id, r, ranks, told)
+-- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.
+-- An item must name our profession. One we have costs what selling it would bring.
+local function ways(id, r, ranks, told, earn, have)
   local out = {}
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
     local needs = way.needs
-    local sure = way.seconds and not way.costs and (way.place or way.from ~= "drop") and (not needs or needs.skill and #needs == 1)
-    if sure and way.from == "vendor" then
+    local sure = way.seconds and (way.place or way.from ~= "drop") and ns.Planner.OnlyBalanceNeeds(way, true)
+    if sure and way.costs then
+      sure = way.place and not ns.Sources.Closed(way) and ns.Exchanges.Ready() and not ns.Exchanges.Missing()
+    elseif sure and way.from == "vendor" then
       local here = ns.Sources.LessonPrice(way.item)
       local near = not here and ns.Sources.LessonVendor(way.item)
       sure, way.place = not way.ask and (here or near), near or nil
@@ -55,7 +55,8 @@ local function ways(id, r, ranks, told)
     if sure and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
-      out[#out + 1] = way
+      local priced = ns.Planner.PriceWay(way, have, earn)
+      if priced then out[#out + 1] = { priced, way } end
     end
   end
   return out
@@ -175,17 +176,20 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), the same that lead a collector. Planner.Learn takes the least costly of them.
 -- lineOf: as in addBags.
-function ns.Sources.Learnable(lineOf)
+function ns.Sources.Learnable(lineOf, earn, have)
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
   addBags(out, lineOf)
+  have = have or ns.Sources.Have
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
-      for _, way in ipairs(ways(id, r, ranks, trainers[id])) do out[#out + 1] = setmetatable({ learn = way }, { __index = r }) end
+      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, have)) do
+        out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
+      end
     end
   end
   return out

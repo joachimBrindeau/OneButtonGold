@@ -4,7 +4,7 @@ local D, Stop = ns.Deliveries, {}
 ns.Delivery = Stop
 local pending, questAction
 
-local function step(text, run, about) return ns.Step("delivery", text, run, about) end
+local function step(text, run, about) return ns.Step("delivery", text, run, about, run and D.SkipItem() or nil) end
 
 local function visible(panel) return panel and panel:IsVisible() end
 
@@ -46,6 +46,7 @@ local function itemStep(s, r)
   local gains = counts(r.gives)
   if not gains or not next(gains) then return step("The result of this item use is not known") end
   local offer = step("Use " .. ns.Name(r.by.use))
+  offer.skip = D.SkipItem()
   offer.item = r.by.use
   offer.used = function()
     local targets = {}
@@ -77,6 +78,7 @@ function Stop.Step()
   if not D.Ready() then return end
   local s, r = D.Next()
   if s.refused then return end
+  if r and r.by.vendor then return ns.Merchant.Delivery(s, r) end
   if pending and pending.step == s then return step("Waiting for the game to confirm the item use...") end
   if questAction and questAction.step == s then return step("Waiting for the game's quest window...") end
   if r and r.by.use then
@@ -108,6 +110,7 @@ function Stop.Step()
     if not (costs and costs[r.by.starter]) then return end
     if not held(costs) then return end
     local offer = step("Use " .. ns.Name(r.by.starter) .. " to start the quest")
+    offer.skip = D.SkipItem()
     local wait = ask(s, "QUEST_DETAIL")
     offer.item = r.by.starter
     offer.used = function()
@@ -131,9 +134,15 @@ end
 function Stop.Away()
   if not D.Ready() then return end
   local s, r = D.Next()
+  if not s.refused and r and r.by.vendor and r.place then
+    local near = ns.Nearest(r.place)
+    if near and not (ns.at.merchant and ns.AtStopNPC(near)) then
+      return ns.Merchant.Go("delivery", "Buy " .. ns.Name(r.by.item) .. " from " .. near.name, near, nil, D.SkipItem())
+    end
+  end
   if s.refused or not (r and r.by.quest and r.place) then return end
   local near = ns.Nearest(r.place)
-  if near then return ns.Core.Go("delivery", "Deliver your goods to " .. near.name, near) end
+  if near then return ns.Core.Go("delivery", "Deliver your goods to " .. near.name, near, nil, D.SkipItem()) end
 end
 
 function Stop.Refused()
@@ -157,9 +166,9 @@ ns.On("QUEST_ACCEPTED", function(id) D.Accepted(id) answered("QUEST_ACCEPTED", i
 ns.On("QUEST_REMOVED", D.Removed)
 ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
-ns.On("QUEST_TURNED_IN", function(id)
+ns.On("QUEST_TURNED_IN", function(id, xp, copper)
   if questAction and D.Quest(questAction.step) == id then questAction = nil end
-  D.TurnedIn(id)
+  D.TurnedIn(id, xp, copper)
 end)
 ns.On("UI_ERROR_MESSAGE", function(_, reason)
   local request = questAction or pending

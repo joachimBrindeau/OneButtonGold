@@ -57,8 +57,8 @@ function T.Left()
     for _, s in ipairs(ns.Deliveries.List()) do
       local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
       if r and runs > 0 then
-        total = total + runs * T.Pace("delivery")
-        if r.by.quest then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
+        total = total + runs * T.Pace((r.by.vendor or r.by.use) and "vendor" or "delivery")
+        if r.by.quest or r.by.vendor then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
       end
     end
   end

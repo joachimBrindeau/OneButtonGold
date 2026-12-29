@@ -205,11 +205,17 @@ A module may read another module's table only inside functions, never while load
 - A profile with `collect` above 0, as Learner, makes no plan for gold. `C.Collects()` tells, `C.Collecting()` is the profession, kept in `ns.char.collect` by the ID of its spell.
 - `ns.char.lessons` has every recipe not known. One that cannot be planned for gold has no `inputs`, and the planner never sees it. `ns.char.known` counts the known ones by profession.
 - `Sources.Ways(id, recipe, ranks, told)` lists every way, in one form: `from`, `title`, `stop`, `place`, `cost`, `costs`, `seconds`, `chance`, `needs`. A new source is added there. A way with `needs` is locked, and says why. What is not known is never guessed: a price nobody knows has `ask`, and shows as unknown. `about`: the special cost comes from AllTheThings, and we did not see it yet.
-- What vendors sell for more than gold is in `ns.db.special`, apart from `ns.db.vendor`, so no plan takes it for a price. A cost is `{ key, qty }`, its key "c" and a currency or "i" and an item. `Sources.Have(key)` is what we have of it.
+- What vendors sell for more than gold is in `ns.db.special`, apart from `ns.db.vendor`, so gold-only buying never uses it. A cost is `{ key, qty }`. `Sources.Have(key)` reads a currency (`c`), an item (`i`), absolute standing (`f`) or gold (`g`).
 - `Planner.Route(recipes, env)` is pure: it picks a way for each recipe and orders the stops. What is sure comes first, then hunts with a known chance, then what nobody can estimate.
 - `Collector.Refresh()` asks for a new route. Several changes within a second lead to one, made over several frames, and the old one stays until then. It is not saved. Only its first ten stops ask the route planner for a time.
 - `Collector.Phases()` gives the next three stops a section each, in the order the button leads to them, and the others one together. What is locked comes closest to open first.
 - `Collector.List()` gives its ways to `Lesson.lua`, which leads to them, buys and learns as for any other profile. `Worthwhile.Skip(way, why)` closes a way that did not work until the next scan, for every profile (`Sources.Close`), and the next list of ways takes another. Without `why`, `Collector.Skip` puts the recipe last.
+
+## Exchanges and deliveries
+
+- `Data/Exchanges/Store.lua` indexes exchanges by what they take and give. `Facts.lua` joins AllTheThings, QuestieDB, local inputs and the game's reward answers. An amount that is not known stays unknown.
+- `Planner/Earning.lua` prices missing balances on one projected stock, cheapest first. Earlier targets are reserved. `Data/Exchanges/Quotes.lua` supplies prices, limits, time and balances, and keeps each quote for the plan. `Planner/Route.lua` shares held balances by benefit per point. The Learner counts each recipe equally. Other profiles compare what each use brings after its other gold and time costs.
+- `Plan/Deliveries.lua` saves one chain for the next lesson or resale and owns its progress and kept-aside goods. `Stops/Delivery.lua` handles item use and quest windows. `Stops/Merchant.lua` checks the live offer against the chosen cost and waits for the item to arrive before advancing a vendor step. Kept-aside goods cannot be used for crafts or listed for sale.
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about, skip)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button, under its full text: what happens and why. The tooltip adds how far the stop is (`ns.Time.Away`), and that a spell waits for the end of a fight. What the player must know belongs in `text`.
@@ -316,8 +322,7 @@ While a crafting profession was never opened, `NextStep()` only opens those, aft
 - The game first. Before writing code, look for it in this order: Blizzard's API, events, templates, mixins and global strings
   (`wow-ui-source`), then our own helpers above, then the public API of an addon we already support. Write our own only when none does it.
 - Use Blizzard's frames, fonts, colors, sounds and texts. No own widgets, no copies of what the game already keeps or translates.
-- Agnostic: learn from the game what differs per item, profession, class, realm or language. No lists of items or names, and no
-  special case for one of them. An ID is allowed only when the game has no way to ask for it, with a comment that says so.
+- Agnostic: learn from the game what differs per item, profession, class, realm or language. No special cases. Keep an exchange ID or amount in the local data file only when neither the game nor a supported addon supplies that fact as structured data. Record what was checked, and remove the entry when a supported source supplies it.
 - Canonical: one way to do each thing, the game's own when it has one, and every caller uses it. When a second case appears,
   move the first into a shared helper instead of copying it, and delete the old way in the same change.
 - Smart means one general rule that replaces several cases, and a good default instead of a setting.

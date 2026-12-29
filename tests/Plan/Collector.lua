@@ -50,7 +50,11 @@ C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Neve
 
 -- a vendor: led there, bought by a click at his real price, used, and gone
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
-local function counter(goods) UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end G.goods = goods G.fire("MERCHANT_SHOW") end
+local function counter(goods)
+  UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end
+  G.npc, G.goods = "Creature-0-0-0-0-1-0", goods
+  G.fire("MERCHANT_SHOW")
+end
 local gold = G.gold counter({ { id = 50, price = 80, stock = -1 } })
 eq(G.gold, gold - 80, "at his price, without a click") eq(G.bag[50], 1, "once")
 has(text(), "Close this window") G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it")
@@ -87,6 +91,18 @@ G.ns.UI.GoldTooltip({}) has(table.concat(GameTooltip.lines, " "), "10 of 10 Toke
 held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about, "unknown until you visit")
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } }) text() settle()
 eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, true, "waits for its currency, not for a scan") eq(section("Not yet")[1].learn.costs[1].qty, 10, "with its real cost")
+
+tokens(function()
+  C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 0, maxQuantity = 0 } end
+  local X = G.ns.Exchanges
+  X.Ready, X.Missing = function() return true end, function() end
+  X.Add({ id = "u51", by = { use = 51 }, takes = { { { key = "i51", qty = 1 } } },
+    gives = { { key = "c3402", qty = 10 } } })
+  G.scan["51"] = 100
+end)
+OneButtonGold_Toggle() settle() G.ns.UI.open.learn = true G.ns.UI.Refresh()
+for _, row in ipairs(G.rows) do if row.text == "Recipe90" then row.row.scripts.OnEnter(row.row) end end
+has(table.concat(GameTooltip.lines, " "), "10c and 1s")
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")

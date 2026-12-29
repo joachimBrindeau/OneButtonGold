@@ -71,6 +71,29 @@ eq(told(r), "5:2,3", "as many as possible") eq(r.locked[1].recipe.id, 1, "the de
 eq(told(go(recipes({ token(5, 9), way(50, 0, 1) }), purse(3))), "50:1", "else the next way")
 eq(told(go(recipes({ way(5, 0, 1, { costs = { { key = "c1", qty = 1 }, { key = "i2", qty = 1 } } }) }), purse(5))), "", "all that it costs")
 
+local function earning(targets)
+  if targets[1].key == "c1" and targets[1].qty == 2 then return { gold = 30, seconds = 12 } end
+  return nil, "Reward amount unknown"
+end
+local change = purse(3) change.earn = earning
+r = go(recipes({ token(5, 5) }), change)
+eq(told(r), "5:1", "earn the two points we lack")
+eq(r.gold, 30, "the chain adds its gold") eq(r.seconds, 18, "the chain adds its time")
+r = go(recipes({ token(5, 6) }), change)
+eq(r.locked[1].short, "Reward amount unknown", "says why the way cannot open")
+local standing = { standing = { 7, 100 }, "Needs standing" }
+change = { have = function() return 80 end, earn = function(targets)
+  if targets[1].key == "f7" and targets[1].qty == 20 then return { gold = 40, seconds = 9 } end
+end }
+r = go(recipes({ way(5, 10, 1, { needs = standing }) }), change)
+eq(told(r), "5:1", "earn only the standing needed for the gate")
+eq(r.gold, 50, "standing adds to the price") eq(r.seconds, 15, "standing takes time")
+eq(#r.costs, 0, "standing is not spent")
+local modest, better = token(5, 3), token(6, 4)
+modest.benefit, better.benefit = 9, 20
+r = go(recipes({ modest }, { better }), purse(4))
+eq(told(r), "6:2", "five per point wins over three per point")
+
 -- totals
 r = go(recipes({ way(10, 5, 2) }, { way(30, 7, 3) }, { way(40, 0, nil) }, { way(30, 0, 1, { ask = true }) }))
 eq(r.seconds, 30 + 6, "the way and the work, without the trip nobody can estimate") eq(r.gold, 12, "gold") eq(r.guesses, 1, "one without an estimate") eq(r.asks, 1, "one price only a trainer tells")

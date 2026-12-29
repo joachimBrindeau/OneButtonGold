@@ -12,6 +12,7 @@ end
 
 -- The same for a recipe on the route of a collector: what it needs first, else how to get it.
 local function routeNote(l, short)
+  if type(short) == "string" then return short end
   if l.needs then return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") end
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end
@@ -23,6 +24,7 @@ end
 
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
 local function noteOf(i)
+  if i.note then return i.note, i.qty end
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
   if i.learn and i.learn.stop and not i.learn.gain then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end

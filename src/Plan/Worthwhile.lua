@@ -7,30 +7,45 @@ local rescore -- uses the terms of the plan made in this session
 function W.Refresh() if rescore then rescore() end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
-function W.Score(plan, opps, terms, budget, trip, load)
+function W.Options(plan, trip, load, earn, have)
+  local lessons = load(function()
+    local by = {}
+    for _, l in ipairs(plan.lines) do by[l.output] = l end
+    local function line(id) return by[id] end
+    local found, town, here = ns.Sources.Learnable(line, earn, have), ns.Nearest("Auctioneer") or false, ns.Here()
+    for _, o in ipairs(found) do
+      ns.Pause()
+      local l = o.learn
+      if l.place and l.from ~= "ah" and not (here and ns.Far(here, l.place) <= ns.SAME) then
+        o.travel = ns.Time.Way(town, l.place) + ns.Time.Way(l.place, town)
+      end
+    end
+    return found
+  end)
+  for _, o in ipairs(lessons) do
+    local l = o.learn
+    if l.who and not l.stop then o.travel = trip(l.who).seconds end
+    if o.travel then
+      local copy = {}
+      for k, v in pairs(l) do copy[k] = v end
+      copy.seconds, o.learn = (l.seconds or 0) + o.travel, copy
+    end
+  end
+  return lessons
+end
+
+function W.Score(plan, opps, terms, budget, trip, load, allocated)
   local latest
   rescore = function()
     if ns.char.plan ~= plan then return end
     local check = {}
     latest = check
+    local initial = allocated
+    allocated = nil
     ns.Sliced(function()
-      local lessons = load(function()
-        local found, town, here = ns.Sources.Learnable(ns.Line), ns.Nearest("Auctioneer") or false, ns.Here()
-        -- The way there from the Auction House and back, on top of its own work. Not to the house itself, nor to where we stand.
-        for _, o in ipairs(found) do
-          ns.Pause() -- an answer of the route planner can take long
-          local l = o.learn
-          if l.place and l.from ~= "ah" and not (here and ns.Far(here, l.place) <= ns.SAME) then
-            l.seconds = l.seconds + ns.Time.Way(town, l.place) + ns.Time.Way(l.place, town)
-          end
-        end
-        return found
-      end)
+      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
+      local lessons = initial or W.Options(plan, trip, load, earn, have)
       if ns.char.plan ~= plan or latest ~= check then return end
-      for _, o in ipairs(lessons) do -- a rank or a bag: the Auction House is already on the way
-        local l = o.learn
-        if l.who and not l.stop then l.seconds = trip(l.who).seconds end
-      end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end
       ns.char.learn = {}

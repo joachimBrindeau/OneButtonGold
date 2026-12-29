@@ -113,7 +113,7 @@ local function directions(auctionCapped)
     "No room for " .. ns.Goods(count, tight), atMailbox and { pass = "mail" } or nil)
 end
 
-function C.NextStep()
+local function nextStep()
   local at = ns.at
   if C.Planning() then return ns.Step("plan", "Making your plan...") end
   -- Only posting comes before all recipes are known.
@@ -163,6 +163,17 @@ function C.NextStep()
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
   return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
+end
+
+function C.NextStep()
+  local step = nextStep()
+  if step.learnWay and ns.Deliveries.Choose(step.learnWay) then return nextStep() end
+  if not (ns.Deliveries.Active() or C.Planning() or C.Scanning() or C.Outdated()) and step.phase == "plan" then
+    for _, line in ipairs(ns.Lines()) do
+      if line.exchange and line.left > 0 and ns.Deliveries.Choose(line.exchange, line) then return nextStep() end
+    end
+  end
+  return step
 end
 
 -- Steps and their closures are rebuilt at each look. Compare what the player was offered, not the closure.

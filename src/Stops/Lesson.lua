@@ -15,7 +15,7 @@ local function inBags(l) return (l.slots and ns.Postable(l.item) or ns.Bags(l.it
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.skill and ns.Sources.Open(l) then
+    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) then
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end
   end
@@ -108,6 +108,11 @@ function L.Here()
       if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
+    elseif ns.at.merchant and l.costs then
+      if l.from == "vendor" and not ns.Deliveries.Active() and (not l.chain or ns.Deliveries.Earned(l)) then
+        step = ns.Merchant.Exchange("learn", l.item, l.baseCost or l.cost, l.costs, l.place, { learn = l },
+          function(why) ns.Worthwhile.Skip(l, why) end, ns.Core.RefreshLessons)
+      end
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
       if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
@@ -139,6 +144,7 @@ local function wayTo(l, first)
   if ns.Worthwhile.Owned(l) then
     local bank = ns.Bank(l.item) > 0
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+  elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
   elseif l.from == "ah" and not ns.Core.Collects() then
     if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then
       return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
@@ -169,6 +175,7 @@ function L.Away(first)
     local step = wayTo(l, first)
     if step then
       step.skip = { learn = l }
+      if l.chain and not ns.Worthwhile.Owned(l) then step.learnWay = l end
       return step
     end
   end

@@ -41,7 +41,7 @@ end
 
 start()
 local token = { key = "c3402", qty = 10 }
-eq(ns.Sources.CostText(0, { token }, true), "0 of 10 currency 3402", "an unknown currency is not an item")
+eq(ns.Sources.CostText(0, { token }, true), "10 currency 3402", "an unknown balance is not zero")
 C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 4 } end
 eq(ns.Sources.CostText(5, { token, { key = "i50", qty = 1 } }, true), "5c, 4 of 10 Token, 0 of 1 Item50", "gold, currency and items")
 

@@ -156,9 +156,66 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
+local function allocate(opps, plan, options, terms, budget, earn, have)
+  local choices, selected, resales = {}, {}, {}
+  for _, l in ipairs(P.Learn(opps, options, terms, budget)) do selected[l] = true end
+  for _, l in ipairs(plan.lines) do if l.exchange then resales[l.key] = l end end
+  for _, o in ipairs(opps) do
+    local l = resales[o.key]
+    if l then
+      local offer = o.offer
+      local benefit = P.Net(l.price) - offer.cost - (o.exchange.seconds or 0) * terms.wage
+      choices[#choices + 1] = { id = o.output, way = offer, benefit = benefit, resale = o }
+    end
+  end
+  for _, o in ipairs(options) do
+    if selected[o.learn] and o.offer and o.offer.costs then
+      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
+    end
+  end
+  local seen, competing = {}, false
+  for _, c in ipairs(choices) do
+    if c.benefit > 0 then
+      for _, cost in ipairs(c.way.costs) do
+        if (have(cost.key) or 0) > 0 then
+          if seen[cost.key] and seen[cost.key] ~= c then competing = true end
+          seen[cost.key] = c
+        end
+      end
+    end
+  end
+  if not competing then return end
+  local quoted = {}
+  P.ShareBalances(choices, { have = have }, function(c, left)
+    local way = P.PriceWay(c.way, left, earn)
+    if way and c.lesson and c.lesson.travel then
+      local copy = {}
+      for k, v in pairs(way) do copy[k] = v end
+      copy.seconds, way = way.seconds + c.lesson.travel, copy
+    end
+    quoted[c.resale or c.lesson] = way
+    return way
+  end)
+  local market, lessons = {}, {}
+  for _, o in ipairs(opps) do
+    if not o.exchange or quoted[o] then
+      if o.exchange then o.exchange = quoted[o] end
+      market[#market + 1] = o
+    end
+  end
+  for _, o in ipairs(options) do
+    if not (o.offer and o.offer.costs) or quoted[o] then
+      o.learn = quoted[o] or o.learn
+      lessons[#lessons + 1] = o
+    end
+  end
+  return market, lessons
+end
+
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
-  local opps, loading, recipes = loaded(job, ns.Sources.Opportunities)
+  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming)
+  local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
   if C.Collects() then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
@@ -186,6 +243,18 @@ local function make(job)
   }
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
+  local priced
+  if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not C.Collects() then
+    local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
+    local market
+    market, priced = allocate(opps, plan, options, terms, budget, earn, balance)
+    if market then
+      opps = market
+      plan, terms = P.Plan(opps, env, budget)
+    else
+      priced = options
+    end
+  end
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then
@@ -213,7 +282,7 @@ local function make(job)
   arrived()
   ns.Refresh()
   if C.Collects() then return ns.Collector.Refresh() end
-  ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end)
+  ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end, priced)
 end
 -- anyway: also when it earns less than usual.
 function C.MakePlan(anyway)
@@ -243,6 +312,7 @@ end
 function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
 
 function C.Skip(line, forever)
+  ns.Deliveries.Skip({ line = line })
   local plan = ns.char.plan
   if forever then ns.db.never[line.key] = true
   else
@@ -259,6 +329,7 @@ end
 -- pass: a key for C.Pass.
 function C.SkipItem(item)
   if item.line and not item.line.part then return C.Skip(item.line) end
+  ns.Deliveries.Skip(item)
   if item.learn then ns.Worthwhile.Skip(item.learn)
   elseif item.pass then C.Pass(item.pass)
   else
