@@ -110,7 +110,7 @@ end
 
 C = flip() -- goods that leave the bags are not a purchase
 for _, why in ipairs({ ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT }) do -- the vendor would still sell it
-  G.slow = true C.Run() has(text(), "Buying 0 of 20") G.fire("UI_ERROR_MESSAGE", 1, why)
+  G.slow = true C.Run() has(text(), "Buying 0 of 100") G.fire("UI_ERROR_MESSAGE", 1, why)
   has(text(), "Buy 100 Item5", why) eq(next(OneButtonGoldCharDB.refused), nil, why .. ": not refused for good") C = flip()
 end
 C.Run() G.add(5, -4) eq(line().toPost, 100, "using some changes nothing") eq(line().left, 0, "nor what is left")
@@ -137,7 +137,9 @@ materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the sa
 G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") text()
 eq(phase("changes")[1].why, "56c each; limit 55c", "too dear") eq(phase("vendor"), nil, "not asked for again")
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0
-G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true eq(OneButtonGoldCharDB.rounds, nil, "the first round") G.fire("MERCHANT_SHOW") has(text(), "Buying 0 of 20 Item2", "needs no click either")
+G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true eq(OneButtonGoldCharDB.rounds, nil, "the first round")
+G.bag[2] = 30 G.fire("MERCHANT_SHOW") has(text(), "Buying 30 of 100 Item2", "existing materials count, even when buying automatically")
+G.add(2, 20) has(text(), "Buying 50 of 100 Item2", "the next stack keeps the same material target")
 
 C = G.start() -- small amounts of one item for a craft and for a flip
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan()
@@ -208,17 +210,20 @@ do
 end
 
 ---------------------------------------------------------------- vendor goods that arrive late
-C = flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 20 Item5...") eq(C.NextStep().run, nil, "no click")
-G.add(5, 12) eq(text(), "Buying 12 of 20 Item5...", "shows what arrived") eq(line().toPost, 12, "a part") G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 0 of 20 Item5...") eq(G.gold, 998000, "the next stack, by itself")
-C = flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 0 of 20 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
-C = flip() G.slow = true C.Run() G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") has(text(), "Buying 0 of 20") G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) has(text(), "Buy 100 Item5") -- the game says no
+C = flip() G.slow = true C.Run() C.Run() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 100 Item5...") eq(C.NextStep().run, nil, "no click")
+G.add(5, 12) eq(text(), "Buying 12 of 100 Item5...", "partial receipt uses plan progress") eq(line().toPost, 12, "a part")
+G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 20 of 100 Item5...") eq(G.gold, 998000, "the next stack, by itself")
+local row = phase("vendor")[1]
+eq(text(), ("Buying %d of %d Item5..."):format(row.bags, row.bags + row.qty), "button and list show the same count")
+C = flip() G.slow = true C.Run() G.clock = G.clock + 9 has(text(), "Buying 0 of 100 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
+C = flip() G.slow = true C.Run() G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.") has(text(), "Buying 0 of 100") G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL) has(text(), "Buy 100 Item5") -- the game says no
 C = flip() G.slow = true C.Run() C.MakePlan() G.add(5, 20) eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
 C = flip() G.slow = true C.Run() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
 G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
 C = flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 C = flip() G.slow = true C.Run() G.add(5, 20) eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
 G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
+plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 100 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(OneButtonGoldFrame.go.text, "Buy 100 Item5")
 
 do -- reopening before paid goods arrive must not retry the unanswered stack
@@ -242,7 +247,7 @@ do -- The bank can report a bag error before a stack paid for at the merchant ar
 end
 
 do -- an unanswered stack should not stop other goods, even at the same merchant
-  C = S.two() G.slow = true C.Run() has(text(), "Buying 0 of 20 Item2")
+  C = S.two() G.slow = true C.Run() has(text(), "Buying 0 of 100 Item2")
   G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.slow = false G.fire("MERCHANT_SHOW")
   eq(G.bag[5], 100, "unrelated goods are still bought by themselves")
   eq(G.gold, 994000, "their stack chain did not retry Item2")
@@ -262,10 +267,10 @@ do
 end
 
 do -- goods of the plan bought by hand in Blizzard's window: counted, not bought again
-  flip() G.slow = true BuyMerchantItem(1, 20) BuyMerchantItem(1, 20) has(text(), "Buying 0 of 40 Item5", "two clicks")
+  flip() G.slow = true BuyMerchantItem(1, 20) BuyMerchantItem(1, 20) has(text(), "Buying 0 of 100 Item5", "two clicks")
   G.add(5, 20) G.add(5, 20) eq(line().left, 60, "the rest is still to buy") eq(line().toPost, 40, "to post")
   eq(OneButtonGoldCharDB.paid[5], 50, "at what they cost") eq(G.gold, 998000, "no more stacks by themselves")
-  flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying 0 of 5 Item5", "one pack")
+  flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying 0 of 100 Item5", "one pack")
   flip() G.slow = true BuyMerchantItem(1, 150) G.add(5, 150) eq(line().toPost, 100, "more than planned is the player's own")
   flip() G.slow = true BuyMerchantItem(1, 20) G.fire("MERCHANT_CLOSED") G.clock = G.clock + 3600 G.add(5, 7)
   eq(line().toPost, 0, "found much later: not what was bought") eq(line().left, 100, "still to buy")
@@ -292,7 +297,7 @@ for _, order in ipairs({ { 5, 2 }, { 2, 5 } }) do -- two quick purchases by hand
     for n, id in ipairs(order) do
       if n ~= refused then
         G.add(id, 10) spent = spent + 500
-        if n == 1 and refused == 0 then has(text(), "Buying 0 of 10 Item" .. order[2], "still waits for the second") end
+        if n == 1 and refused == 0 then has(text(), "Buying 0 of 100 Item" .. order[2], "still waits for the second") end
       end
     end
     eq(G.ns.AtWork(), spent, ("Item%d first, refused %d: all that arrived counts"):format(order[1], refused))
@@ -327,7 +332,7 @@ do
   C = S.two() G.goods[1].forbidden, G.slow = true, true
   has(text(), "Buy 100 Item2") C.Run() G.fire("UI_ERROR_MESSAGE", 1, "You are too far away.")
   has(text(), "Buy 100 Item5") C.Run() G.add(2, 20)
-  has(text(), "Buying 0 of 20 Item5") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
+  has(text(), "Buying 0 of 100 Item5") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   C = flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
   C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")

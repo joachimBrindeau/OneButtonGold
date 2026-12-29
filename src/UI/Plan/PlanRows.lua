@@ -28,10 +28,9 @@ local function noteOf(i)
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
   if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
-  local done = i.done or i.bags and i.bags + i.mail
-  local progress = done and ("%d of %d"):format(done, done + i.qty)
-  if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not done and i.qty or nil end
-  if done then return progress end
+  local progress = ns.ItemProgress(i)
+  if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not progress and i.qty or nil end
+  if progress then return progress end
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 

@@ -37,7 +37,7 @@ local automatic -- the next purchase that needs no click
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
 local function await(id, want, unit, resale, red)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, qty = want, due = want, at = time(), red = red }
+  local stack = { id = id, resale = resale ~= nil, due = want, at = time(), red = red }
   buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
@@ -73,14 +73,6 @@ local function buy(slot, id, want, unit, resale, red)
   ours = ours - 1
 end
 
--- The line that resells an item and still needs some. Nil for materials.
-local function resaleOf(id)
-  local line = ns.Line(id)
-  return line and ns.Planner.Resells(line) and line or nil
-end
--- The most to pay for one of the goods a line resells.
-local function resaleLimit(line) return line.inputs[1].unit * ns.Planner.SLIPPAGE end
-
 -- Why no vendor sells it to us for this much, as last seen. Nil when one may.
 local function obstacle(id, limit)
   local seen = ns.db.vendor[id]
@@ -97,12 +89,12 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
   M.EachOffer(function(i, id, unit, _, red)
     if i ~= slot then return end
     local coming = fresh(awaited[id]) and awaited[id] or nil
-    local resale, needed = resaleOf(id), 0
-    for _, s in ipairs(ns.Shortages()) do if s.id == id then needed = s.qty end end
-    local want = (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0)
-    want = math.min(want, resale and resale.left or needed)
+    local _, orders = ns.Purchases()
+    local order = orders[id]
+    if not order then return end
+    local want = math.min(order.qty, (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0))
     if want > 0 then
-      await(id, want, unit, resale, red)
+      await(id, want, unit, order.line, red)
       buying.several = coming ~= nil
     end
   end)
@@ -112,13 +104,10 @@ end)
 -- arrive: they may be the last ones he had. So does what the profile has no use for.
 function M.DropBlocked()
   if arriving() then return end
-  for _, l in ipairs(ns.Lines()) do
-    local why = ns.Core.Useless(l) and "Gives no skill" or ns.Planner.Resells(l) and obstacle(l.output, resaleLimit(l))
-    if why then ns.Drop(l, why) end
-  end
-  for _, s in ipairs(ns.Shortages()) do
+  for _, l in ipairs(ns.Lines()) do if ns.Core.Useless(l) then ns.Drop(l, "Gives no skill") end end
+  for _, s in ipairs(ns.Purchases()) do
     local why = s.source == "vendor" and obstacle(s.id, s.limit)
-    if why then ns.Without(s.id, why) end
+    if why then if s.line then ns.Drop(s.line, why) else ns.Without(s.id, why) end end
   end
 end
 
@@ -149,25 +138,26 @@ end
 -- unasked: without a click.
 function M.Step(unasked)
   if arriving() then
-    return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
+    local progress
+    for _, s in ipairs(ns.Purchases()) do
+      if s.id == buying.id and (s.line ~= nil) == buying.resale then progress = ns.ItemProgress(s) break end
+    end
+    return ns.Step("vendor", "Buying " .. (progress and ns.Goods(progress, buying.id) or ns.Name(buying.id)) .. "...")
   end
-  M.DropBlocked()
-  local short = {}
-  for _, s in ipairs(ns.Shortages()) do short[s.id] = s end
+  local _, orders = ns.Purchases()
   local money, room = ns.Core.Spendable()
   local best, first -- the bags may not hold everything
   M.EachOffer(function(slot, id, unit, stock, red)
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
-    local s, resale = short[id], resaleOf(id)
-    if not resale and not s then return end
-    local limit = resale and resaleLimit(resale) or s.limit
-    local needed = math.min(resale and resale.left or s.qty, stock or math.huge, math.floor(money / unit))
+    local s = orders[id]
+    if not s then return end
+    local needed = math.min(s.qty, stock or math.huge, math.floor(money / unit))
     if room then
       local firstCost, cost = ns.PurchaseCost(id, 1, unit)
       needed = math.min(needed, 1 + math.floor((room - firstCost) / cost))
     end
-    local want = unit <= limit and math.min(needed, ns.Room(id)) or 0
+    local want = unit <= s.limit and math.min(needed, ns.Room(id)) or 0
     if want <= 0 then return end
     local rank = ns.Rank(id, needed)
     if not first or rank < first then
@@ -175,7 +165,7 @@ function M.Step(unasked)
       best = ns.Step("vendor", ("Buy %s, %s"):format(ns.Goods(want, id), ns.Money(want * unit)),
         function()
           going = ns.char.plan
-          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)
+          buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, s.line, red)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil, { goods = id })
       best.buys = id
     end
@@ -186,7 +176,7 @@ end
 function automatic()
   local step = ns.Core.NextStep()
   if not (step.here and step.buys) then return end
-  if step.phase == "vendor" then return M.Step(true) end
+  if step.phase == "vendor" and awaited[step.buys] then return M.Step(true) end
   return not awaited[step.buys] and step or nil -- without an answer we cannot buy it again by ourselves
 end
 
@@ -198,7 +188,6 @@ local function buyOnArrival(loaded)
   local step = arrived == ns.char.plan and automatic()
   arrived = nil
   if step then
-    going = ns.char.plan
     step.run()
     ns.Refresh()
   end

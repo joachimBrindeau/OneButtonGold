@@ -20,23 +20,35 @@ end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
+-- Purchase progress and the quantity left to buy, for both the list and the merchant.
+function ns.Purchases()
+  local items, byID = ns.Shortages(), {}
+  for _, s in ipairs(items) do s.bags, s.mail, byID[s.id] = ns.Free(s.id), ns.Mailed(s.id), s end
+  for _, l in ipairs(ns.Lines()) do
+    if ns.Planner.Resells(l) then
+      items[#items + 1] = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l,
+        unit = l.unitCost, limit = l.inputs[1].unit * ns.Planner.SLIPPAGE, source = "vendor" }
+      byID[l.output] = items[#items] -- buy goods for resale before buying the same item as a material
+    end
+  end
+  return items, byID
+end
+
 -- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
 -- Then the first item we cannot pay even one of, and whether the ceiling is what prevents it.
 function ns.ToBuy()
   local shops, ah, poor, capped = {}, {}
   local money, room = ns.Core.Spendable()
   local passed = ns.Core.Passed("ah")
-  local function want(from, id, qty, unit)
-    if qty <= 0 then return end
-    unit = from == shops and ns.Sources.VendorPrice(id) or unit
-    if unit > money then poor = poor or id return end
-    if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
-    from[#from + 1] = { id = id, qty = qty }
+  for _, s in ipairs(ns.Purchases()) do
+    local vendor = s.source == "vendor"
+    if s.line or s.unit <= s.limit and (vendor or not passed) then
+      local unit = vendor and ns.Sources.VendorPrice(s.id) or s.unit
+      if unit > money then poor = poor or s.id
+      elseif room and ns.PurchaseCost(s.id, 1, unit) > room then capped = capped or s.id
+      else table.insert(vendor and shops or ah, s) end
+    end
   end
-  for _, s in ipairs(ns.Shortages()) do
-    if s.unit <= s.limit and (s.source == "vendor" or not passed) then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
-  end
-  for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
   return shops, ah, poor or capped, not poor and capped ~= nil
 end
 -- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.

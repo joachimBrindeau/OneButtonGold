@@ -46,20 +46,15 @@ end
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
-  local function add(from, item, unit)
-    table.insert(buy[from], item)
-    cost[from] = cost[from] + item.qty * unit
-  end
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
-  for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.Mailed(s.id), tool = s.tool,
-      limit = not s.tool and ns.BuyLimit(s) or nil,
-      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in the Auction House
+  for _, s in ipairs(ns.Purchases()) do
+    cost[s.source] = cost[s.source] + s.qty * s.unit
+    s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
+    s.shop = s.source == "ah" and ns.at.ah or nil
+    table.insert(buy[s.source], s)
   end
   for _, l in ipairs(ns.Lines()) do
-    if ns.Planner.Resells(l) then
-      add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
-    elseif l.left > 0 then
+    if l.left > 0 and not ns.Planner.Resells(l) then
       seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,

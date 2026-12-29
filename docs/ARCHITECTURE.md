@@ -144,6 +144,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Space(id)`: the empty slots a plan can fill with an item, one kept free, and how many fit in each.
 - `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail/Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
+- `ns.Purchases()`: the plan's purchase rows (stock, missing quantity, and price limit), then an index by item ID that prefers resale over materials. The list and the waiting vendor button use `ns.ItemProgress(row)` to show the same count.
 - `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay and whether the ceiling blocks it. Decides both where to go and whether a plan goes on.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
 - `ns.Owned(id)`: bags, awaited purchases and bank, goods to post too. Not what is on sale, nor auctions returning in the mail.
