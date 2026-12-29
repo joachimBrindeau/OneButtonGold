@@ -127,6 +127,77 @@ for _ = 1, 50 do if C.NextStep().run and (C.NextStep().phase == "ah" or C.NextSt
 eq(G.bag[2], need, "enough for both")
 
 ---------------------------------------------------------------- merchant limits
+local function deliverySupply(id, unit, source)
+  local core = G.start()
+  local ns = G.ns
+  ns.Exchanges.Ready = function() return true end
+  ns.Exchanges.Missing = function() end
+  ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i" .. id, qty = 1 } } } })
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [id] = { qty = 1, unit = unit, source = source } } })
+  return core, ns
+end
+
+do
+  local core, ns = deliverySupply(2, 5, "ah")
+  local P = ns.Planner
+  local craft = P.NewLine({ key = "r7", output = 7, recipe = 7, yield = 1 },
+    { { id = 2, qty = 1, unit = 20, source = "vendor" } }, 20, { price = 100 })
+  P.Grow(craft, 1, { loss = 0, cost = 20, spend = 20, profit = 80 })
+  table.insert(ns.Lines(), craft)
+  G.scan["2"], G.goods = 5, { { id = 2, price = 20, stock = 10 } }
+  core.NextStep = function() return { here = true, buys = 2, phase = "vendor" } end
+  local gold = G.gold
+  G.fire("MERCHANT_SHOW")
+  eq(G.gold, gold, "the merchant cannot automatically fill a cheaper auction delivery approval")
+  local shops, auctions = ns.ToBuy()
+  eq(#shops, 0, "the craft does not send us to the wrong seller first")
+  eq(auctions[1].id, 2, "the first copy still comes from the Auction House")
+  eq(ns.Merchant.Step(), nil, "the craft limit also cannot offer the delivery reagent on a click")
+  eq(ns.char.deliveryBuys[2].qty, 1, "the auction approval is still available")
+
+  ns.char.deliveryBuys[2] = { qty = 1, unit = 20, source = "vendor" }
+  eq(ns.Merchant.Step(true), nil, "an approved vendor delivery also waits for a click")
+  local step = ns.Merchant.Step()
+  has(step.text, "Buy 1 Item2, 20c")
+  step.run()
+  eq(G.gold, gold - 20, "the click buys just the delivery copy")
+  eq(ns.char.deliveryBuys[2].qty, 0, "the receipt debits only the delivery approval")
+  ns.Merchant.Step(true).run()
+  eq(G.gold, gold - 40, "once the delivery is covered, the craft can buy its own copy")
+end
+
+for _, expensive in ipairs({ true, false }) do
+  local core, ns = deliverySupply(1, 100, "vendor")
+  local why = expensive and "120c each; limit 110c" or ERR_NOT_ENOUGH_MONEY
+  G.goods = { { id = 1, price = expensive and 120 or 100, stock = 3, refused = not expensive and why } }
+  local gold = G.gold
+  G.fire("MERCHANT_SHOW")
+  if not expensive then
+    has(core.NextStep().text, "Buy 1 Item1")
+    core.Run()
+    G.clock = G.clock + ns.ANSWER + 1
+  end
+  eq(core.NextStep().text, why, "the button explains why the delivery is closed")
+  eq(ns.Deliveries.Next().refused, why, "the failure stays with the delivery")
+  eq(G.gold, gold, "no gold was spent")
+  G.goods[1].price, G.goods[1].refused = 100, nil
+  G.fire("MERCHANT_UPDATE")
+  eq(core.NextStep().text, why, "new vendor terms alone do not reopen the delivery")
+  ns.Deliveries.Scanned()
+  has(core.NextStep().text, "Buy 1 Item1")
+end
+
+do
+  local core, ns = deliverySupply(1, 100, "vendor")
+  G.goods = { { id = 1, price = 120, stock = 3 }, { id = 1, price = 100, stock = 3, forbidden = true } }
+  G.fire("MERCHANT_SHOW")
+  has(core.NextStep().text, "Buy 1 Item1, 100c")
+  G.slow = true
+  core.Run()
+  G.fire("UI_ERROR_MESSAGE", 1, "Unrelated error")
+  eq(ns.Deliveries.Next().refused, nil, "an ambiguous error does not close the delivery")
+end
+
 C = flip() G.slow = true C.Run() -- goods arrive in two parts
 eq(line().toPost, 0, "nothing yet") G.add(5, 12) eq(line().left, 88, "part") eq(line().toPost, 12, "part") G.add(5, 8) eq(line().left, 80, "all") eq(line().toPost, 20, "all")
 C = flip(7) C.Run() G.add(5, 3) eq(line().left, 0, "never negative")
@@ -182,9 +253,14 @@ G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneB
 do -- Item costs must be in the bags for Blizzard to accept them at the counter.
   G.start() G.goods = { { id = 50, price = 0, stock = -1, extended = true, costs = { { 9, 2 } } } }
   G.bank[9] = 2 G.fire("MERCHANT_SHOW")
-  eq(G.ns.Merchant.Lesson(50, 100), nil, "payment in the bank cannot be spent here")
+  local ns, near = G.ns, {}
+  ns.AtStopNPC = function(place) return place == near end
+  local function quote()
+    return ns.Merchant.Exchange("learn", 50, 0, { { key = "i9", qty = 2 } }, near, nil, function(why) error(why) end)
+  end
+  eq(quote().run, nil, "payment in the bank cannot be spent here")
   G.bank[9], G.bag[9] = nil, 2
-  eq(G.ns.Merchant.Lesson(50, 100).text, "Buy Item50, 2 Item9", "the same payment in the bags is spendable")
+  eq(quote().text, "Buy Item50, 2 Item9", "the same payment in the bags is spendable")
 end
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
