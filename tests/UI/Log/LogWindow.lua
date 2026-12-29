@@ -166,6 +166,9 @@ do
   line().left, line().toPost = 0, 5 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "not before it is posted")
   line().toPost = 0 G.fire("PLAYER_MONEY") eq(progress(), "0 of 1", "posted: the next plan") eq(OneButtonGoldCharDB.plan ~= plan, true, "by itself")
   C.MakePlan() G.ns.Planner.Cut(line(), 0) G.fire("PLAYER_MONEY") eq(progress(), "0 of 0", "what a check took off does not count") G.cast = 0
+  -- Goods that came back are only posted: done as well.
+  C = S.bought() OneButtonGoldCharDB.plan.lines = { G.ns.GoodsLine(5, 100, 50) }
+  eq(progress(), "0 of 1", "to post again") G.ns.Posted(5, 100) eq(progress(), "1 of 1", "posted") eq(C.Continue(), true, "the next plan follows by itself")
 end
 
 do -- where the clock goes back that night, this day has 25 hours

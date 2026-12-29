@@ -71,7 +71,8 @@ function P.Made(l, unit)
   return (l.part and l.runs or l.left) == 0
 end
 
-function P.Posted(l, qty) l.toPost = math.max(0, l.toPost - qty) end
+-- posted: some were, so a line without runs of its own is done rather than dropped.
+function P.Posted(l, qty) l.toPost, l.posted = math.max(0, l.toPost - qty), qty > 0 or l.posted end
 -- Goods came back. unknown: how many of them the plan did not count on. They replace goods still to buy, but no crafts:
 -- their materials may be paid.
 function P.Returned(l, qty, unknown)
@@ -83,7 +84,7 @@ function P.Hold(l, loss) l.held = loss end
 function P.Recheck(l, owned) l.toPost, l.held = math.min(l.toPost, owned), nil end
 
 -- Only its goods stay, as no part of what the next plan costs and gains.
-function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share = 0, toPost, 0, 0, 0 end
+function P.Retire(l, toPost) l.left, l.toPost, l.spend, l.profit, l.share, l.posted = 0, toPost, 0, 0, 0, nil end
 -- Left over by this plan, only to post. The next plan looks at them again, unless other goods join them.
 function P.Spare(l) l.spare = true end
 -- late: it waited for prices when the first purchase was made, so nothing is paid for it yet.

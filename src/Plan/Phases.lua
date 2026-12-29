@@ -34,7 +34,7 @@ end
 function C.Progress()
   local done, all = 0, 0
   for _, l in ipairs(ns.Lines()) do
-    if not l.part and (l.runs > 0 or l.toPost > 0) then
+    if not l.part and (l.runs > 0 or l.toPost > 0 or l.posted) then
       all = all + 1
       if l.left == 0 and l.toPost == 0 then done = done + 1 end
     end
