@@ -442,11 +442,9 @@ do
   G.inbox = { m(6, 20), m(3, 20, "expired"), m(4, 20), m(1, 20), m(1, 20), m(2, 20), m(2, 20), m(7, 10, "expired"), m(9, 1, "seller") }
   local order, take = {}, AutoLootMailItem
   AutoLootMailItem = function(i) order[#order + 1] = G.inbox[i].id take(i) end
-  local add = G.add G.add = function(id, n) -- goods use up slots, as in the game
-    G.slots = G.slots - (math.ceil((G.bag[id] or 0) / 20 + n / 20) - math.ceil((G.bag[id] or 0) / 20)) add(id, n)
-  end
+  G.trackSlots = true
   G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver()
-  AutoLootMailItem, G.add = take, add
+  AutoLootMailItem, G.trackSlots = take, nil
   local got = table.concat(order, " ")
   eq(got:sub(1, 3) == "9 7" or got:sub(1, 3) == "7 9", true, "what needs no slot first: " .. got)
   local rest = got:sub(5)

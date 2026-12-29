@@ -1,7 +1,13 @@
 -- Simulates item info, inventory, bag slots.
 local G, none = ...
 
-function G.add(id, n) G.bag[id] = (G.bag[id] or 0) + n G.fire("BAG_UPDATE_DELAYED") end
+function G.add(id, n)
+  local before = G.bag[id] or 0
+  if G.trackSlots then -- opt in when the order of inventory changes affects free backpack space
+    G.slots = G.slots + math.ceil(before / G.stack) - math.ceil((before + n) / G.stack)
+  end
+  G.bag[id] = before + n G.fire("BAG_UPDATE_DELAYED")
+end
 -- How many in the bags are not soulbound. G.bound: how many are, or true for all.
 function G.unbound(id) return G.bound[id] == true and 0 or math.max(0, (G.bag[id] or 0) - (G.bound[id] or 0)) end
 
