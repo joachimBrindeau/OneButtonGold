@@ -372,3 +372,23 @@ do -- goods posted just before the Auction House closed leave the bags while mor
   G.add(5, -100) eq(db.listed[5], 100, "the post still counts") eq(G.ns.ToPost(5), 0, "nothing left to post")
   G.add(5, 20) eq(G.ns.ToPost(5), 20, "and so do the goods that were bought") eq(S.entry("bought").qty, 20, "all of them")
 end
+
+for _, seller in ipairs({ "Trader Bob", "Another seller" }) do
+  G.start()
+  local ns = G.ns
+  local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", title = "Trader Bob" }
+  ns.Worthwhile.All = function() return { lesson } end
+  ns.at.merchant = true
+  SetMerchantFilter(LE_LOOT_FILTER_ALL)
+  ns.db.vendor[50] = { price = 100, stock = 0, who = seller }
+  G.goods = { { id = 51, price = 100, stock = -1 } }
+  eq(ns.Lesson.Here(), nil, "a sold-out gold-only lesson cannot be bought")
+  if seller == "Trader Bob" then
+    eq(ns.Sources.Closed(lesson), nil, "a known offer from this seller can restock without closing the way")
+    G.goods[2] = { id = 50, price = 100, stock = 1 }
+    ns.Merchant.ScanOffers()
+    eq((ns.Lesson.Here() or {}).buys, 50, "restock reopens the lesson without a new planning scan")
+  else
+    eq(ns.Sources.Closed(lesson), "Not for sale there", "another seller's record does not keep this way open")
+  end
+end

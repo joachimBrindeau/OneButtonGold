@@ -164,7 +164,7 @@ local function selectedLessons(opps, options, terms, budget)
   return selected
 end
 
-local function allocate(options, selected, earn, have, resale, benefit)
+local function allocate(options, selected, earn, have, resale, benefit, claims)
   local choices, quoted, seen = {}, {}, {}
   if resale then choices[1] = { id = resale.output, way = resale.offer, benefit = benefit, resale = resale } end
   for _, o in ipairs(options) do
@@ -172,11 +172,16 @@ local function allocate(options, selected, earn, have, resale, benefit)
       choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
     end
   end
+  local function payment(way, choice)
+    -- A resale fetches its payment through its delivery chain. A lesson pays from the bags.
+    return choice.resale and have or ns.PaymentView(way, have, claims)
+  end
   local held, contested = {}, false
   for _, c in ipairs(choices) do
     if c.benefit > 0 then
+      local view = payment(c.way, c)
       for _, cost in ipairs(c.way.costs) do
-        if (have(cost.key) or 0) > 0 then
+        if (view(cost.key) or 0) > 0 then
           if held[cost.key] and held[cost.key] ~= c then contested = true end
           held[cost.key] = c
         end
@@ -201,10 +206,13 @@ local function allocate(options, selected, earn, have, resale, benefit)
     end
     return way
   end
-  local left = P.ShareBalances(choices, { have = have }, quote)
+  local used = P.ShareBalances(choices, { have = have, payment = payment }, quote)
   local lessons = {}
   for _, o in ipairs(options) do
-    if o.offer and o.offer.costs and not seen[o] then quote({ way = o.offer, lesson = o }, left) end
+    if o.offer and o.offer.costs and not seen[o] then
+      local c = { way = o.offer, lesson = o }
+      quote(c, P.BalancesLeft(payment(c.way, c), used))
+    end
     if not seen[o] then lessons[#lessons + 1] = o
     elseif quoted[o] then
       local copy = setmetatable({}, getmetatable(o))
@@ -216,8 +224,8 @@ local function allocate(options, selected, earn, have, resale, benefit)
   return quoted[resale], lessons, contested
 end
 
-function C.ShareLessons(opps, options, terms, budget, earn, have)
-  local _, lessons = allocate(options, selectedLessons(opps, options, terms, budget), earn, have)
+function C.ShareLessons(opps, options, terms, budget, earn, have, claims)
+  local _, lessons = allocate(options, selectedLessons(opps, options, terms, budget), earn, have, nil, nil, claims)
   return lessons
 end
 

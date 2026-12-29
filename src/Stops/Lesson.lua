@@ -116,13 +116,14 @@ function L.Here()
       if l.costs then
         if gold(l) <= limit(l) and not ns.Deliveries.Active() then
           step = ns.Merchant.Exchange("learn", l.item, gold(l), l.costs, l.place, { learn = l },
-            function(why) ns.Worthwhile.Skip(l, why) end, ns.Core.RefreshLessons)
+            function(why, listed) if not listed then ns.Worthwhile.Skip(l, why) end end, ns.Core.RefreshLessons)
         end
       else
         local listed, loaded
         step, listed, loaded = ns.Merchant.Lesson(l.item, limit(l))
+        local seen, who = ns.db.vendor[l.item], UnitName("npc")
         if not (step or listed) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and l.stop
-          and l.title == UnitName("npc") and ns.Room(l.item) >= 1 then
+          and l.title == who and not (seen and seen.who == who) and ns.Room(l.item) >= 1 then
           ns.Worthwhile.Skip(l, "Not for sale there")
         end
       end

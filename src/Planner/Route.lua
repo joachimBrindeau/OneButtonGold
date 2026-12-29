@@ -145,9 +145,9 @@ function P.ShareBalances(choices, env, price)
     if a.id ~= b.id then return a.id < b.id end
     return a.order < b.order
   end)
-  local have = P.BalancesLeft(env.have, used)
   for _, entry in ipairs(paying) do
     local c = entry.choice
+    local have = P.BalancesLeft(env.payment and env.payment(c.way, c) or env.have, used)
     local value = price(c, have)
     if value then
       for _, cost in ipairs(value.costs or c.way.costs) do
@@ -155,7 +155,7 @@ function P.ShareBalances(choices, env, price)
       end
     end
   end
-  return have
+  return used
 end
 
 local function routePrice(way, have, env)
@@ -244,7 +244,7 @@ function P.Route(recipes, env)
     for _, recipe in ipairs(recipes) do
       for _, way in ipairs(recipe.ways) do
         if P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
-          local value, why = routePrice(way, env.have, env)
+          local value, why = routePrice(way, env.payment and env.payment(way) or env.have, env)
           if value then priced[way], original[value] = value, way else closed[way] = why end
         end
       end

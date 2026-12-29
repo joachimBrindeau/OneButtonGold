@@ -56,28 +56,23 @@ local function refine(found, start)
   end
 end
 
-local function payment(key) return ns.AfterDeliveries(tonumber(key:sub(2)), S.Have(key)) end
-
 local function paymentChanged(payments)
-  for key, count in pairs(payments) do if payment(key) ~= count then return true end end
+  for id, count in pairs(payments) do if ns.PaymentStock(id) ~= count then return true end end
 end
 
 local function build(p)
   local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
   local start, payments = ns.Here(), {}
-  for _, recipe in ipairs(list) do
-    for _, way in ipairs(recipe.ways) do
-      for _, cost in ipairs(way.costs or {}) do
-        local key = cost.key
-        if key:sub(1, 1) == "i" and not payments[key] then payments[key] = payment(key) end
-      end
-    end
+  local function bags(id)
+    if not payments[id] then payments[id] = ns.PaymentStock(id) end
+    return payments[id]
   end
   local wage = C.Wage()
   local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming)
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
-  local function have(key) return payments[key] or incoming(key) end
-  local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = have, earn = earn,
+  local function paymentView(way) return ns.PaymentView(way, incoming, nil, bags) end
+  local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = incoming, earn = earn,
+    payment = paymentView,
     name = S.BalanceName, pause = ns.Pause })
   refine(found, start)
   found.loading, found.payments = loading, payments
