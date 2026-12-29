@@ -523,7 +523,10 @@ function P.Learn(opps, lessons, terms, budget)
   local before = bestPlan(opps, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   local ordered, wage = {}, terms.wage or 0
-  for i, o in ipairs(lessons) do ordered[i] = o end
+  for _, o in ipairs(lessons) do
+    local l = o.learn
+    if l.cost <= budget or l.from == "bags" or l.from == "craft" then ordered[#ordered + 1] = o end
+  end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
     if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
