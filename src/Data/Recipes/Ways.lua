@@ -108,7 +108,7 @@ local function ofItem(out, item, r, ranks, sources)
   if ns.Owned(item) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
   local first, chances, seen = #out, ns.Drops(item) or {}, {}
   local ah, known = S.Price(item), ns.ItemSources(item) or { drops = {}, quests = {} }
-  if ah then add(out, { from = "ah", item = item, cost = ah.now, seconds = ns.Time.Pace("ah") }, "Auctioneer", needs) end
+  if ah and ah.supply ~= 0 then add(out, { from = "ah", item = item, cost = ah.now, seconds = ns.Time.Pace("ah") }, "Auctioneer", needs) end
   local function once(key) local new = not seen[key] seen[key] = true return new end
   local sold
   for _, s in ipairs(sources) do

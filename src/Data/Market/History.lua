@@ -16,9 +16,16 @@ function ns.Sources.Seen(id, price, listed)
   local seen = prices[id] or { lows = {} }
   prices[id] = seen
   seen.listed = math.max(seen.day == day and seen.listed or 0, listed)
-  seen.now, seen.day, seen.lows[day] = price, day, math.min(seen.lows[day] or price, price)
+  seen.now, seen.day, seen.lows[day], seen.gone = price, day, math.min(seen.lows[day] or price, price), nil
   for old in pairs(seen.lows) do if old <= day - KEEP then seen.lows[old] = nil end end
 end
+
+-- A scan found none on sale. Its last price still tells what it sells for, but there is none to buy.
+function ns.Sources.Gone(id)
+  local seen = ns.db.prices[ns.market][id]
+  if seen then seen.gone = true end
+end
+function ns.Sources.IsGone(id) return (ns.db.prices[ns.market][id] or {}).gone or false end
 
 -- The last price, how many were listed, and the lowest price of each day. Nil when not seen since yesterday: then it means nothing.
 function ns.Sources.History(id)
