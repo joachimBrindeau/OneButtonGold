@@ -80,6 +80,23 @@ end
 
 -- Items: the most profit first, then by item. What has no item gets the icon of a note.
 do
+  C = bought() arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
+  OneButtonGoldDB.deposit[5] = 2
+  G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
+  G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
+  G.login(true) OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local found
+  for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do
+    local e = r.item and r.item.logged
+    if e and e.total and r.id == 5 then found = e end
+  end
+  assert(found, "the cancellation loss still belongs to the item")
+  eq(found.kind, "cancelled", "Items names the cancellation")
+  eq(found.qty, nil, "no false count")
+  eq(found.profit, -200, "shows the lost deposit")
+end
+
+do
   G.start(true)
   for id, profit in pairs({ 10, 30, 20, 30 }) do G.ns.Total(id, 1, 0, profit) end
   local order = {}

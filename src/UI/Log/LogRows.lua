@@ -58,8 +58,9 @@ local function addTotals(rows, tied)
   local stats, earned, items, fromItems = {}, ns.Ledger.Earned(), {}, 0
   for id, t in pairs(ns.char.totals) do
     fromItems = fromItems + t.profit
-    local sold = t.sold > 0
-    items[#items + 1] = logItem({ kind = sold and "sold" or "expired", id = id, qty = sold and t.sold or t.unsold, profit = t.profit, total = t })
+    local kind = t.sold > 0 and "sold" or t.unsold > 0 and "expired" or "cancelled"
+    local qty = kind == "sold" and t.sold or kind == "expired" and t.unsold or nil
+    items[#items + 1] = logItem({ kind = kind, id = id, qty = qty, profit = t.profit, total = t })
   end
   table.sort(items, function(a, b)
     local x, y = a.item.logged.profit, b.item.logged.profit
