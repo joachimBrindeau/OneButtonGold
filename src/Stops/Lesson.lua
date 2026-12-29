@@ -190,9 +190,16 @@ ns.On("BAG_UPDATE_DELAYED", function()
   if ns.Unworn(l.item) == 0 then ns.char.paid[l.item] = nil end
   ns.Core.Replan()
 end)
+-- The skill a recipe waited for is reached: it can be learned now, also while the plan stays.
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
-  local _, caps = ns.Sources.ProfessionRanks()
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  for _, l in ipairs(ns.char.learn or {}) do
+    if l.skill and (ranks[l.prof] or 0) >= l.skill then
+      l.skill, l.needs = nil, nil
+      ns.Refresh()
+    end
+  end
   local function raised(l) return l.cap and (caps[l.prof] or 0) > l.cap end
   for l in ns.Worthwhile.Take, raised do
     ns.Log("learned", { name = l.name, copper = ns.Trainer.Paid(l.recipe) })
