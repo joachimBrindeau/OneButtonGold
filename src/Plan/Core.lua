@@ -38,10 +38,9 @@ end
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
 local RESTARTS = 2 -- the number of times a plan may start again when stock keeps changing
 local making -- the plan being made, while it is
-local learnAgain -- rescoring lessons must not replace the crafting and sales plan
 
 function C.RefreshLessons()
-  if C.Collects() then ns.Collector.Refresh() elseif learnAgain then learnAgain() end
+  if C.Collects() then ns.Collector.Refresh() else ns.Worthwhile.Refresh() end
 end
 
 -- Materials paid at the Auction House that the plan still has to use.
@@ -210,27 +209,7 @@ local function make(job)
   arrived()
   ns.Refresh()
   if C.Collects() then return ns.Collector.Refresh() end
-  -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
-  local latest
-  learnAgain = function()
-    if ns.char.plan ~= current then return end
-    local check = { tries = TRIES }
-    latest = check
-    ns.Sliced(function()
-      local lessons = loaded(check, function() return ns.Sources.Learnable(ns.Line) end)
-      if ns.char.plan ~= current or latest ~= check then return end
-      for _, o in ipairs(lessons) do -- the Auction House is already on the way
-        local l = o.learn
-        if l.who then l.seconds = trip(l.who).seconds end
-      end
-      local learn = P.Learn(opps, lessons, terms, budget)
-      if ns.char.plan == current and latest == check then ns.char.learn = learn end
-    end, function(ok, why)
-      ns.Refresh()
-      if not ok then error(why) end
-    end)
-  end
-  learnAgain()
+  ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end)
 end
 -- anyway: also when it earns less than usual.
 function C.MakePlan(anyway)
