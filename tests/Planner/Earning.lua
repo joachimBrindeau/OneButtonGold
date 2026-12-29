@@ -135,6 +135,16 @@ eq(#chain.steps, 2, "takes one batch of each size")
 eq(chain.steps[1].runs, 1, "does not repeat the large reward")
 eq(chain.steps[2].runs, 1, "one small reward fits the remaining room")
 
+local capped = { id = "q13", takes = { {} }, gives = { amount("f1", 3) }, limits = { max = { 1, 10 } } }
+local uncapped = { id = "q14", takes = { { amount("i1", 1) } }, gives = { amount("f1", 3) } }
+chain = assert(earn("f1", 6, { capped, uncapped }, { [1] = 7 }, { have = function(key) return key == "f1" and 6 or 0 end }))
+eq(chain.steps[1].runs, 1, "the exchange cannot cross its standing ceiling")
+eq(chain.steps[2].id, "q14", "an unrestricted source supplies the rest")
+local earlier = { id = "q15", takes = { {} }, gives = { amount("c1", 5), amount("f1", 4) } }
+chain = assert(earn({ amount("c1", 5), amount("f1", 7) }, nil, { earlier, capped, uncapped }, { [1] = 7 },
+  { have = function(key) return key == "f1" and 6 or 0 end, left = function(r) return r == earlier and 1 or math.huge end }))
+eq(chain.steps[2].id, "q14", "earlier rewards can close a capped source")
+
 local joint = { id = "q10", takes = { { amount("c2", 1), amount("i1", 1) } }, gives = { amount("c1", 5) } }
 local side = { id = "q11", takes = { {} }, gives = { amount("i1", 1), amount("c2", 1) } }
 -- The first step pays into a full currency balance. The second step would spend it, but that is too late.

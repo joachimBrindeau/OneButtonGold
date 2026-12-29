@@ -42,7 +42,7 @@ local function ways(id, r, ranks, told, earn, have)
     local needs = way.needs
     local sure = way.seconds and (way.place or way.from ~= "drop") and ns.Planner.OnlyBalanceNeeds(way, true)
     if sure and way.costs then
-      sure = way.place and ns.Exchanges.Ready() and not ns.Exchanges.Missing()
+      sure = way.place and not ns.Sources.Closed(way) and ns.Exchanges.Ready() and not ns.Exchanges.Missing()
     elseif sure and way.from == "vendor" then
       local here = ns.Sources.LessonPrice(way.item)
       local near = not here and ns.Sources.LessonVendor(way.item)

@@ -40,9 +40,11 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     if ns.char.plan ~= plan then return end
     local check = {}
     latest = check
+    local initial = allocated
+    allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
-      local lessons = allocated or W.Options(plan, trip, load, earn, have)
+      local lessons = initial or W.Options(plan, trip, load, earn, have)
       if ns.char.plan ~= plan or latest ~= check then return end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)
       if ns.char.plan ~= plan or latest ~= check then return end

@@ -21,8 +21,9 @@ function S.CostText(price, costs, have)
   for _, c in ipairs(costs or {}) do
     local id = tonumber(c.key:sub(2))
     local currency = c.key:sub(1, 1) == "c"
-    local info = currency and C_CurrencyInfo.GetCurrencyInfo(id)
-    local name = info and info.name or currency and "currency " .. id or ns.Name(id)
+    local standing = c.key:sub(1, 1) == "f"
+    local info = currency and C_CurrencyInfo.GetCurrencyInfo(id) or standing and C_Reputation.GetFactionDataByID(id)
+    local name = info and info.name or currency and "currency " .. id or standing and "standing " .. id or ns.Name(id)
     local held = have and S.Have(c.key, true)
     out[#out + 1] = (held and ("%d of "):format(held) or "") .. (c.qty or "Unknown") .. " " .. name
   end

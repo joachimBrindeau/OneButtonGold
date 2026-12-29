@@ -190,7 +190,10 @@ return function()
   IsModifiedClick = function() return G.shift end
   HandleModifiedItemClick = function(link) G.linked = link return true end
   G.shift, G.linked = nil, nil
-  SecondsToTime = function(s) return s < 90 and "" or s .. "s" end -- as the real one, when asked for one unit without seconds
+  SecondsToTime = function(s, noSeconds, _, _, roundUp)
+    if not noSeconds then return (roundUp and math.ceil(s) or math.floor(s)) .. "s" end
+    return s < 90 and "" or s .. "s"
+  end
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   GREEN_FONT_COLOR = NORMAL_FONT_COLOR
   local function colour(name) return { WrapTextInColorCode = function(_, t) return "<" .. name .. ">" .. t end } end

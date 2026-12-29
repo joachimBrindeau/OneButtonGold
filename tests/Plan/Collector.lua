@@ -50,7 +50,11 @@ C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Neve
 
 -- a vendor: led there, bought by a click at his real price, used, and gone
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
-local function counter(goods) UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end G.goods = goods G.fire("MERCHANT_SHOW") end
+local function counter(goods)
+  UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end
+  G.npc, G.goods = "Creature-0-0-0-0-1-0", goods
+  G.fire("MERCHANT_SHOW")
+end
 local gold = G.gold counter({ { id = 50, price = 80, stock = -1 } })
 eq(G.gold, gold - 80, "at his price, without a click") eq(G.bag[50], 1, "once")
 has(text(), "Close this window") G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it")
@@ -96,9 +100,9 @@ tokens(function()
     gives = { { key = "c3402", qty = 10 } } })
   G.scan["51"] = 100
 end)
-OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
+OneButtonGold_Toggle() settle() G.ns.UI.open.learn = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe90" then row.row.scripts.OnEnter(row.row) end end
-has(table.concat(GameTooltip.lines, " "), "10c and 0.5s")
+has(table.concat(GameTooltip.lines, " "), "10c and 1s")
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")

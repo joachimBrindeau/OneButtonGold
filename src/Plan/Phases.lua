@@ -88,6 +88,7 @@ function C.Phases()
     { key = "cancel", label = "Cancel", items = ns.ToCancel() },
     { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
+    { key = "delivery", label = "Deliveries", items = ns.Deliveries.Rows() },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "sell", label = "Sell to vendor", items = sell },

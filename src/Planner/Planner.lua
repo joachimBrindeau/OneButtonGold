@@ -564,7 +564,7 @@ function P.Learn(opps, lessons, terms, budget)
       if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
         all[#opps + 1] = o
         local worth, gain, points = worthOf(o, bestPlan(all, terms, budget), before, terms)
-        l.worth, l.gain, l.points, l.output, l.benefit = worth - cost, gain, points, o.output, worth
+        l.worth, l.gain, l.points, l.output = worth - cost, gain, points, o.output
         repays = l.worth > 0
       end
       if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end

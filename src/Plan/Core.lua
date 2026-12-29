@@ -162,13 +162,29 @@ local function allocate(opps, plan, options, terms, budget, earn, have)
   for _, l in ipairs(plan.lines) do if l.exchange then resales[l.key] = l end end
   for _, o in ipairs(opps) do
     local l = resales[o.key]
-    if l then choices[#choices + 1] = { id = o.output, way = o.offer, benefit = P.Net(l.price), resale = o } end
+    if l then
+      local offer = o.offer
+      local benefit = P.Net(l.price) - offer.cost - (o.exchange.seconds or 0) * terms.wage
+      choices[#choices + 1] = { id = o.output, way = offer, benefit = benefit, resale = o }
+    end
   end
   for _, o in ipairs(options) do
     if selected[o.learn] and o.offer and o.offer.costs then
-      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.benefit, lesson = o }
+      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, benefit = o.learn.worth, lesson = o }
     end
   end
+  local seen, competing = {}, false
+  for _, c in ipairs(choices) do
+    if c.benefit > 0 then
+      for _, cost in ipairs(c.way.costs) do
+        if (have(cost.key) or 0) > 0 then
+          if seen[cost.key] and seen[cost.key] ~= c then competing = true end
+          seen[cost.key] = c
+        end
+      end
+    end
+  end
+  if not competing then return end
   local quoted = {}
   P.ShareBalances(choices, { have = have }, function(c, left)
     local way = P.PriceWay(c.way, left, earn)
@@ -227,17 +243,16 @@ local function make(job)
   }
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
-  local options, priced
+  local priced
   if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not C.Collects() then
-    options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
-    local competing
-    for _, o in ipairs(opps) do if o.offer then competing = true break end end
-    if not competing then
-      for _, o in ipairs(options) do if o.offer and o.offer.costs then competing = true break end end
-    end
-    if competing then
-      opps, priced = allocate(opps, plan, options, terms, budget, earn, balance)
+    local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
+    local market
+    market, priced = allocate(opps, plan, options, terms, budget, earn, balance)
+    if market then
+      opps = market
       plan, terms = P.Plan(opps, env, budget)
+    else
+      priced = options
     end
   end
   if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
@@ -297,6 +312,7 @@ end
 function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
 
 function C.Skip(line, forever)
+  ns.Deliveries.Skip({ line = line })
   local plan = ns.char.plan
   if forever then ns.db.never[line.key] = true
   else
@@ -313,6 +329,7 @@ end
 -- pass: a key for C.Pass.
 function C.SkipItem(item)
   if item.line and not item.line.part then return C.Skip(item.line) end
+  ns.Deliveries.Skip(item)
   if item.learn then ns.Worthwhile.Skip(item.learn)
   elseif item.pass then C.Pass(item.pass)
   else

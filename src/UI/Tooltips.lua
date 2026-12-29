@@ -14,7 +14,10 @@ local function earning(way)
   local chain, points = way.chain, targets[1].qty
   local label = "To earn each missing point"
   if targets[2] then label, points = "To earn these balances together", 1 end
-  addValue(label, ("%s and %.1fs"):format(ns.Money(chain.gold / points), chain.seconds / points))
+  local seconds = chain.seconds / points
+  if seconds <= 0 then return addValue(label, ns.Money(chain.gold / points)) end
+  local duration = seconds < 60 and SecondsToTime(seconds, false, false, 2, true) or ns.Duration(seconds)
+  addValue(label, ("%s and %s"):format(ns.Money(chain.gold / points), duration))
 end
 -- A recipe on the route of a collector.
 local function collected(item)

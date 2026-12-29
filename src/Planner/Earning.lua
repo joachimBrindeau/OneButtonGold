@@ -86,6 +86,16 @@ function P.Earn(wants, env)
     local left = math.floor(f.left - (s.used[r.id] or 0))
     if left < 1 then return nil, "Exchange run limit reached for " .. r.id end
     local runs = math.min(left, math.ceil(qty / gain))
+    local cap = r.limits and r.limits.max
+    local standing = cap and "f" .. cap[1]
+    local ceiling = cap and cap[2]
+    if standing and not ceiling then return nil, "Unknown standing ceiling for " .. r.id end
+    local rise = standing and (f.gives[standing] or 0) - (takes[standing] or 0)
+    if standing then
+      local space = ceiling - held(s, standing)
+      if space <= 0 then return nil, "Standing ceiling reached for " .. r.id end
+      if rise > 0 then runs = math.min(runs, math.floor(space / rise)) end
+    end
     for output, n in pairs(f.gives) do
       local increase = n - (takes[output] or 0)
       if increase > 0 then runs = math.min(runs, math.floor(fit(s, output) / increase)) end
@@ -106,6 +116,9 @@ function P.Earn(wants, env)
       next.reserved[input] = (next.reserved[input] or 0) + need
     end
     pending[r.id] = nil
+    if standing and (held(next, standing) >= ceiling or held(next, standing) + rise * runs > ceiling) then
+      return nil, "Standing ceiling reached for " .. r.id
+    end
     for input, n in pairs(takes) do
       local used = n * runs
       change(next, input, -used)

@@ -20,6 +20,7 @@ P.BASE.maxListed = most
 suite("Rounds/Replay", P, arg[1], print)
 suite("Rounds/Cycle", G)
 suite("Rounds/Deliveries", G)
+suite("Rounds/Exchanges", G)
 
 suite("Rounds/Isolation", G)
 local scenarios = suite("Game/Scenarios", G)

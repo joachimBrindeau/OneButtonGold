@@ -38,7 +38,7 @@ function P.PriceWay(way, have, earn)
     priced.standing = standing
     priced.needs = way.needs.skill and { way.needs[1], skill = way.needs.skill } or nil
   end
-  priced.chain, priced.cost = chain, way.cost + chain.gold
+  priced.chain, priced.cost, priced.baseCost = chain, way.cost + chain.gold, way.cost
   priced.earns = missing
   priced.seconds = way.seconds and way.seconds + chain.seconds
   return priced
@@ -116,7 +116,7 @@ function P.ShareBalances(choices, env, price)
   local paying, left = {}, {}
   for _, c in ipairs(choices) do
     local costs = c.way.costs
-    if costs then
+    if costs and (not c.benefit or c.benefit > 0) then
       local points = 0
       for _, cost in ipairs(costs) do points = points + (cost.qty or math.huge) end
       paying[#paying + 1] = { choice = c, value = (c.benefit or c.way.benefit or 1) / points, points = points,
