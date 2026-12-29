@@ -3,12 +3,7 @@ local _, ns = ...
 
 local KEEP = 21 -- days of prices to keep
 local FIRST = time({ year = 2020, month = 1, day = 1, hour = 0 }) -- days start at midnight. Saved prices count from here
-local function today() return math.floor((time() - FIRST) / 86400) end
-
-ns.On("PLAYER_LOGIN", function()
-  local prices = ns.db.prices
-  prices[ns.market] = prices[ns.market] or {}
-end)
+local function today() return math.floor((time() - FIRST) / ns.DAY) end
 
 -- The lowest price in a scan, and how many were listed.
 function ns.Sources.Seen(id, price, listed)

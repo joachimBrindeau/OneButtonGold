@@ -116,7 +116,7 @@ G.scan = {} C.MakePlan() eq(line().left, 0, "no longer worth buying") eq(line().
 C = materials() -- goods waiting to be posted are not materials
 local mine = { kind = "vendor", output = 1, left = 0, toPost = 200, inputs = {}, unitCost = 1, usual = 100 }
 table.insert(C.Lines(), mine) G.bag[1] = 200 C.MakePlan() eq(OneButtonGoldCharDB.plan.spend, 20000, "buys its own")
-G.fire("AUCTION_HOUSE_CLOSED") G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") eq(C.NextStep().run, nil, "not crafted away")
+G.fire("AUCTION_HOUSE_CLOSED") S.open("Leatherworking") eq(C.NextStep().run, nil, "not crafted away")
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
 C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(OneButtonGoldCharDB.recipes[77].output, 3, "recipes too")
@@ -158,7 +158,7 @@ end
 do
   C = G.start(true) G.learn() OneButtonGoldFrame:Show() G.fire("MERCHANT_SHOW") eq(#C.Lines(), 0, "nothing seen yet")
   G.fire("MERCHANT_CLOSED") eq(#C.Lines(), 1, "the first plan needs no click")
-  local plan = OneButtonGoldCharDB.plan G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") eq(OneButtonGoldCharDB.plan, plan, "one that has work stays")
+  local plan = OneButtonGoldCharDB.plan G.meetMerchant() eq(OneButtonGoldCharDB.plan, plan, "one that has work stays")
   line().left = 0 G.fire("PLAYER_MONEY") eq(OneButtonGoldCharDB.plan ~= plan, true, "done: the next one") eq(line().left > 0, true, "with work")
   C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.fire("PLAYER_MONEY") C.Fresh() eq(#C.Lines(), 0, "for this time")
   C.MakePlan() C.Skip(line(), true) eq(#C.Lines(), 0, "never") C.Never("r77") eq(#C.Lines(), 1, "allowed again: planned at once")
@@ -206,7 +206,7 @@ do -- goods skipped this time are posted with the next plan, those never wanted 
 end
 
 do -- what we paid for materials that are used up does not make the next ones dearer
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  C = G.start() G.learn() G.meetMerchant()
   OneButtonGoldCharDB.paid[1] = 150 C.MakePlan() eq(find(3).unitCost, 250, "none left: today's price")
   OneButtonGoldCharDB.paid[1], G.bag[1] = 150, 10 C.MakePlan() eq(find(3).unitCost > 250, true, "some left: what they cost")
 end

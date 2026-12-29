@@ -18,7 +18,7 @@ do
     C_TradeSkillUI.GetRecipeSchematic = function(id, ...)
       return id == 90 and { outputItemID = 8, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } } } } or schematic(id, ...)
     end
-    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    GetLibQuestieDB = function() return { Support = G.zones(),
       Item = { GetAllIds = function() return ids end, Get = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.list = { 77, 90 }
@@ -275,14 +275,14 @@ do
     eq(o.learn.from, "ah", "only the Auction House remains when the observed merchant way is closed")
   end
   G.place = { 0, 0, 0, 1 }
-  G.goods[2] = nil G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
+  G.goods[2] = nil G.meetMerchant() G.frameEnds()
   eq(text():find("Robe"), nil, "does not route back for a recipe no longer listed")
   G.pin = nil C.PinLesson(l) eq(G.pin, nil, "does not mark a stale recipe route")
   eq(phase("learn")[1].learn.from, "ah", "uses the Auction House instead")
   OneButtonGoldCharDB.scanned = OneButtonGoldCharDB.scanned + 1
-  offer() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
+  offer() G.meetMerchant() G.frameEnds()
   eq(phase("learn")[1].learn.title, "Trader Bob", "restocking restores the merchant route")
-  offer(100, 0) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.frameEnds()
+  offer(100, 0) G.meetMerchant() G.frameEnds()
   eq(phase("learn")[1].learn.from, "ah", "also reconsiders the source when stock reaches zero")
   -- The limits hold by themselves too, not only because a dearer offer changes the advice.
   vendor(100) local worth = phase("learn")[1].learn
@@ -349,7 +349,7 @@ do
   local function dropped(chance, looted)
     return advise(function()
       G.goods[2], G.requires = nil, "Requires Tailoring (200)" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
-      ATTC = { GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { { itemID = 50, cr = 12, parent = {} } } or nil end }
+      G.allTheThings({ [90] = { { itemID = 50, cr = 12, parent = {} } } })
       ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = chance, looted = looted } } or {} end }
     end)
   end
@@ -364,7 +364,7 @@ do
     advise(function()
       local lib = GetLibQuestieDB() lib.Item.vendors = function() end GetLibQuestieDB = function() return lib end
       G.goods[2], G.requires = nil, "Requires Tailoring (" .. (ready or 200) .. ")" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
-      ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { source } or nil end }
+      G.allTheThings({ [90] = { source } })
       ForeverDBAPI = { GetDrops = function() return {} end }
     end) G.fire("MERCHANT_CLOSED")
     eq(phase("learn"), nil, "nothing to get right away") eq(text():find("Robe"), nil, "no trip")

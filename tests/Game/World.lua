@@ -39,6 +39,7 @@ return function()
   time = function(t) return t and 0 or G.clock end
   date = os.date
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
+  tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
   GetMoney = function() return G.gold end
   GetLocale = function() return "enUS" end
   GetMoneyString = function(c) return c .. "c" end

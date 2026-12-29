@@ -20,7 +20,7 @@ local function open()
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end
   end
-  for _, l in ipairs(out) do have[#have + 1] = l end
+  tAppendAll(have, out)
   return have
 end
 
@@ -211,7 +211,7 @@ end)
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
   local ranks, caps = ns.Sources.ProfessionRanks()
-  for _, l in ipairs(ns.char.learn or {}) do
+  for _, l in ipairs(ns.Worthwhile.Found()) do
     if l.skill and (ranks[l.prof] or 0) >= l.skill then
       l.skill = nil
       if l.needs and l.needs.skill then

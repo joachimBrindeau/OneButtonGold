@@ -7,4 +7,5 @@ ns.On("PLAYER_LOGIN", function()
   local pvp, rp = rule("PvPRuleset"), rule("RPRuleset")
   local rules = pvp and rp and "RPPvP" or pvp and "PvP" or rp and "RP" or rule("HardcoreRuleset") and "HC" or "PvE"
   ns.market = rules .. " " .. UnitFactionGroup("player")
+  for _, saved in ipairs({ ns.db.prices, ns.db.sales }) do saved[ns.market] = saved[ns.market] or {} end
 end)

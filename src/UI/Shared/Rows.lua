@@ -21,6 +21,9 @@ local function actionOf(item)
   elseif item.setKey then return ns.UI.AskSettings end
 end
 
+-- True for a recipe shown by the way to it: on the route of a collector, where nothing tells what it earns, or one to farm.
+function ns.UI.OnRoute(learn) return learn ~= nil and learn.stop ~= nil and (learn.farm or not learn.gain) end
+
 -- Whether the row has a gear and right-click menu, and which menu is offered.
 local function menuOf(item)
   return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
@@ -203,7 +206,7 @@ end
 -- A header that opens and closes, with its lines under it.
 function ns.UI.Section(rows, key, text, note, lines, active)
   rows[#rows + 1] = { phase = key, text = text, note = note, active = active }
-  for _, l in ipairs(ns.UI.open[key] and lines or {}) do rows[#rows + 1] = l end
+  if ns.UI.open[key] then tAppendAll(rows, lines) end
 end
 
 function ns.UI.CreateList(window)

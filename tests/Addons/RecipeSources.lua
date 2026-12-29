@@ -5,7 +5,7 @@ local eq = G.eq
 local function start()
   G.start()
   GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
     Item = { npcDrops = function(id) return id == 50 and { 7, 8 } or nil end, objectDrops = function(id) return id == 50 and { 9 } or nil end,
       questRewards = function(id) return id == 50 and { 600 } or nil end },
     Npc = { name = function(id) return "Creature" .. id end, friendlyToFaction = function() end,

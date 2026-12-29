@@ -56,7 +56,7 @@ do -- what the profile sets outside the planner
   G.askSettings() G.invest(0) eq(char.limit, nil, "empty is no limit")
 end
 do -- crafting time counts, but not for a crafter
-  G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") local core, char = G.ns.Core, OneButtonGoldCharDB
+  G.start() G.learn() G.meetMerchant() local core, char = G.ns.Core, OneButtonGoldCharDB
   G.ns.Sources.CastTime = function() return 60 end core.MakePlan() local wage = char.plan.wage
   core.SetProfile("crafter") core.MakePlan() eq(#core.Lines(), 1, "planned") eq(char.plan.wage > wage, true, "crafting time is free")
 end

@@ -12,7 +12,7 @@ function T.Left()
   local function go(name, to)
     if name == place then
       local from = spot or spot == nil and ns.Here()
-      if not (from and to) or ns.Far(from, to) <= ns.SAME then return end
+      if not (from and to) or ns.SamePlace(from, to) then return end
     end
     if to == nil then to = ns.Nearest(name, spot) or false end
     total, place, spot = total + T.Way(spot, to), name, to
@@ -54,7 +54,7 @@ function T.Left()
     end
     if l.recipe then
       total = total + n * ns.Sources.CastTime(l.recipe)
-      if n > 0 then sites[#sites + 1] = ((ns.char.recipes[l.recipe] or {}).places or {})[1] end
+      if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
     local ready, inBags = ns.ReadyToPost(l), ns.Postable(l.output) > 0
     local banked = noBank and not inBags and ns.Bank(l.output) > 0

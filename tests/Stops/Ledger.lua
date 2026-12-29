@@ -91,7 +91,7 @@ do
   posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 3200, 65, 8))
   G.clock = G.clock + 58 -- the dearer payout arrived slightly ahead of its countdown
   G.inbox = { { id = 3, kind = "seller", n = 4, bid = 3200, cash = 3040 } }
-  G.pending = true G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  G.pending = true G.openMail()
   local cash, _, waiting = G.ns.Ledger.Coming()
   eq(cash, 3040, "the dearer payout is in the mailbox")
   eq(waiting.copper, 1900, "only the cheaper payout is still outstanding")
@@ -129,19 +129,19 @@ do
     auctions({ 3, 4, total = 500 }, sale(4, 2000, 60), sale(2, 1000, 50, 8)) s = coming(0, 1900, "two sales", 2850) eq(#s, 1, "of one product: together") eq(s[1].qty, 6, "all of them")
     posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60))
     G.clock = G.clock + 61 coming(1900, 2850, "paid out")
-    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(1900, 2850, "seen in the mailbox: counted once")
+    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.openMail() coming(1900, 2850, "seen in the mailbox: counted once")
     C = G.login() coming(1900, 2850, "after a reload")
     G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.closeMail() coming(0, 2850, "collected")
     -- The money can come before our estimate, and stay in the mailbox.
     posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 3000, 8)) G.clock = G.clock + 45
-    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.openMail()
     s = coming(1900, 0, "early", 950) eq(s[1].qty, 2, "only the other sale is not delivered")
     G.clock = G.clock + 20 coming(1900, 0, "at its time", 950)
     C = G.login() coming(1900, 0, "early, after a reload", 950)
     posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 100, 8)) G.clock = G.clock + 45 G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } }
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") s = coming(1900, 0, "one mail, two sales due", 950) eq(s[1].qty, 2, "the mail is for one of them") eq(math.floor(s[1].copper + 0.5), 950, "and its gold")
+    G.openMail() s = coming(1900, 0, "one mail, two sales due", 950) eq(s[1].qty, 2, "the mail is for one of them") eq(math.floor(s[1].copper + 0.5), 950, "and its gold")
     posted(10, 200) auctions(sale(4, 2000, 60)) G.inbox = { { kind = "buyer", id = 3, n = 4, bid = 2000 } }
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") coming(0, 0, "goods we bought are no sale", 1900)
+    G.openMail() coming(0, 0, "goods we bought are no sale", 1900)
   end
   -- Two sales at different prices, and the mail of the one we did not see comes first.
   posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60

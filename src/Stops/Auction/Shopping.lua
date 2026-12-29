@@ -2,7 +2,6 @@
 local _, ns = ...
 local A = ns.Auction
 
-local MOST = 100 -- the most items the game takes in one search
 -- The materials still to buy, in Blizzard's own list, which knows no price limits: we say which cost too much.
 -- What the player buys there is counted by the purchase hooks.
 function A.Shop()
@@ -14,8 +13,8 @@ function A.Shop()
       ns.Say(("%s cost %s in the last scan, above my limit of %s. I only buy it within that limit."):format(
         ns.Name(s.id), ns.Money(seen.now), ns.Money(limit)))
     end
-    if #keys == MOST then
-      ns.Say(("The list shows the first %d materials. Click again when you have bought some."):format(MOST))
+    if #keys == ns.Core.BATCH then
+      ns.Say(("The list shows the first %d materials. Click again when you have bought some."):format(ns.Core.BATCH))
       break
     end
     keys[#keys + 1] = (ns.Sources.ItemKey(s.id))

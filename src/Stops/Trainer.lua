@@ -85,10 +85,7 @@ function T.Paid(recipe)
   return waiting and -order.cost or nil
 end
 
-local reading
-ns.On("TRAINER_SHOW TRAINER_UPDATE TRAINER_SERVICE_INFO_NAME_UPDATE", function()
-  if not reading then reading = true C_Timer.After(0, function() reading = nil read() end) end -- names come one by one
-end)
+ns.On("TRAINER_SHOW TRAINER_UPDATE TRAINER_SERVICE_INFO_NAME_UPDATE", ns.Once(read)) -- names come one by one
 ns.On("TRAINER_SHOW", function()
   if not crafts() then return end
   for _, kind in ipairs({ "available", "unavailable" }) do SetTrainerServiceTypeFilter(kind, true) end -- the filter would hide them from us too

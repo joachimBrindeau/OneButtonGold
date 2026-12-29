@@ -3,7 +3,7 @@ local _, ns = ...
 
 -- live: what our checks found since a scan last read the item, { [id] = { price, supply } }, supply within our limit.
 -- OLD: seconds after which scanned prices are too old to plan with. NEW: seconds in which a visit does not scan again.
-ns.Sources = { live = {}, OLD = 86400, NEW = 900 }
+ns.Sources = { live = {}, OLD = ns.DAY, NEW = 900 }
 
 function ns.Sources.Price(id)
   local now, listed, lows = ns.Sources.History(id)

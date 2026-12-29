@@ -16,7 +16,7 @@ local function refused()
   for key in pairs(ns.db.never) do
     local id = tonumber(key:sub(2))
     if key == ns.RecipeKey(id) then
-      local recipe = ns.char.recipes[id] or ns.char.lessons[id]
+      local recipe = ns.Sources.Recipe(id)
       local output = recipe and recipe.output
       if recipe then out[#out + 1] = { id = output, name = not output and ns.Sources.RecipeName(id) or nil, qty = 1, never = key } end
     elseif id then out[#out + 1] = { id = id, qty = 1, never = key } end
@@ -97,6 +97,6 @@ function C.Phases()
     if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end
     if #p.items > 0 then phases[#phases + 1] = p end
   end
-  for _, p in ipairs(ns.Collector.Phases()) do phases[#phases + 1] = p end
+  tAppendAll(phases, ns.Collector.Phases())
   return phases
 end

@@ -3,7 +3,8 @@ local _, ns = ...
 
 local current
 
-function ns.UI.Skill(points) return ("about +%d skill"):format(math.max(1, math.floor(points + 0.5))) end
+-- prof: the profession, when it must be named.
+function ns.UI.Skill(points, prof) return ("about +%d %s"):format(math.max(1, math.floor(points + 0.5)), prof or "skill") end
 
 -- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes/Known.lua.
 local function difficulty(points)
@@ -33,7 +34,7 @@ end
 local function noteOf(i)
   if i.note then return i.note, i.qty end
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
-  if i.learn and i.learn.stop and (i.learn.farm or not i.learn.gain) then return routeNote(i.learn, i.short) end
+  if ns.UI.OnRoute(i.learn) then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
   if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
@@ -73,7 +74,7 @@ function ns.UI.PlanRows(active)
   if exchange then rows[#rows + 1] = ns.UI.Line("Deliveries need", exchange, ns.UI.NOTE_ICON) end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
-    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. ns.Duration(seconds, true) or "")
+    local note = p.note or ns.Many(n, "item") .. (seconds >= 60 and ", " .. ns.Duration(seconds, true) or "")
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i)

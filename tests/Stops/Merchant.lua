@@ -43,7 +43,7 @@ do
     Item = { vendors = function() return { 9, 8 } end },
     Npc = { name = UnitName, friendlyToFaction = function() return "H" end,
       spawns = function(id) return { [10] = { { id == 9 and 5 or 90, 0 } } } end },
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
   } end
   G.gossip = { { icon = 132060, status = 0, orderIndex = 4 } }
   G.npc = "Creature-0-0-0-0-8-0"

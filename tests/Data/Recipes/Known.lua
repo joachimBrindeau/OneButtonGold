@@ -26,7 +26,7 @@ G.learned, G.list = { [78] = true }, { 78 } G.learn("Tailoring") eq(known(), 2, 
 G.learned = {} G.learn() eq(known(), 2, "an empty list is not loaded yet") G.learned = { [79] = true, [78] = true } G.learn() eq(OneButtonGoldCharDB.recipes[77], nil, "unlearned")
 G.start() G.cooldown = 100 G.learn() eq(OneButtonGoldCharDB.recipes[77].stock, 1, "waiting for its cooldown: once")
 do -- The day cooldown reports time remaining, not the length of the cooldown.
-  G.start() G.cooldown = 10 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  G.start() G.cooldown = 10 G.learn() G.meetMerchant()
   eq(S.planned(), 0, "not ready until the daily reset")
   G.clock, G.cooldown = G.clock + 10, nil
   eq(S.planned(), 1, "ready after the reset")
@@ -38,7 +38,7 @@ end
 -- Totem requirements remain in Blizzard's list when met. The tool can leave the bags while the profession is closed.
 do
   G.start() G.bag[9], G.needs = 1, { { "Item9", 1 } }
-  G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  G.learn() G.meetMerchant()
   eq(S.planned(), 1, "can plan while carrying the tool")
   G.bag[9] = nil
   eq(S.planned(), 0, "no materials planned after removing the required tool")
@@ -58,7 +58,7 @@ for _, names in ipairs({ { "frFR", "Brassards barbares", "Patron : Brassards bar
   C_Spell.GetSpellName = function(id) return id == 78 and spell or spellName(id) end
   local ids = { 12 }
   GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
+    Support = G.zones("{}"),
     Item = { GetAllIds = function() return ids end,
       GetRaw = function(_, key) return key == "name" and "Pattern: Barbaric Bracers" or Enum.ItemClass.Recipe end,
       Get = function(_, key) return key == "name" and pattern or Enum.ItemClass.Recipe end },
@@ -94,14 +94,14 @@ do
     if all[1] and G.bag[10] then all[1].met = true end
     return all
   end
-  G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  G.learn() G.meetMerchant()
   eq(S.planned(), 1, "a different tool that meets the requirement still allows planning")
   C.MakePlan()
   eq(G.ns.Craft.Craftable(line()) > 0, true, "the alternative tool still allows crafting")
 end
 -- A recipe on cooldown is not planned until it is ready again, so that no materials are bought for it.
 do
-  C = G.start() G.cooldown = 600 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.SetLimit(80000)
+  C = G.start() G.cooldown = 600 G.learn() G.meetMerchant() C.SetLimit(80000)
   eq(S.planned(), 0, "on cooldown") G.clock = G.clock + 599 eq(S.planned(), 0, "still") G.clock = G.clock + 1 eq(S.planned(), 1, "ready again, without opening it") eq(line().left, 1, "once")
   G.charges = 1 G.learn() eq(S.planned(), 1, "it has a charge left") eq(line().left, 1, "and only one") G.charges = 0 G.learn() eq(S.planned(), 0, "none left") G.cooldown = nil G.learn() eq(S.planned(), 1, "over") eq(line().left > 1, true, "no limit")
   -- Making it starts the cooldown, also for the next plan.
@@ -141,7 +141,7 @@ do -- a long list is read over several frames, and only kept when it is complete
   G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end eq(known(), 50, "all of them, also when the list came again") eq(reads(), 0, "and then it rests")
   start() reads() G.profession, G.list = "Cooking", { 201 } G.learned[201] = true G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end
   eq(known(), 1, "switched meanwhile: only the new one") eq(OneButtonGoldCharDB.recipes[201].prof, "Cooking", "under its own name")
-  start() reads() G.profession = nil G.fire("TRADE_SKILL_CLOSE") for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
+  start() reads() G.closeProfession() for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
   G.lag, G.list = 0, nil
 end
 G.start() G.list = {} G.learn() eq(OneButtonGoldCharDB.read.Leatherworking, nil, "a list that is still empty was not read") G.list = nil

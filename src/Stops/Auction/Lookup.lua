@@ -128,8 +128,9 @@ function A.Settled(tiers)
 end
 
 -- The button stays calm: which item it is goes in the tooltip.
-function A.CheckingStep(phase, id, about, progress)
-  return ns.Step(phase, "Checking prices" .. (progress or "") .. "...", nil, ns.Name(id) .. ": " .. about)
+-- at, all: which of how many this is, told when there are several.
+function A.CheckingStep(phase, id, about, at, all)
+  return ns.Step(phase, "Checking prices" .. ((all or 1) > 1 and (" (%d of %d)"):format(at, all) or "") .. "...", nil, ns.Name(id) .. ": " .. about)
 end
 
 ---------------------------------------------------------------- events
@@ -168,11 +169,9 @@ end)
 ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", unblocked)
 -- Any request can make the game busy after the button was drawn, and a click would be lost. On the next frame, as our own
 -- lookups are sent while the button is being drawn.
-local redraw
+local redraw = ns.Once(function() ns.RefreshStep() end)
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
-  if redraw or not ns.at.ah or ns.Core.Scanning() then return end
-  redraw = true
-  C_Timer.After(0, function() redraw = nil ns.RefreshStep() end)
+  if ns.at.ah and not ns.Core.Scanning() then redraw() end
 end)
 
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)

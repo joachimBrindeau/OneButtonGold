@@ -9,11 +9,11 @@ do
   -- Item3 costs 200 a craft and sells at 600. made: its material is made from Item6.
   local P = G.planner()
   local function plan(sold, expired, deposit, yield, made)
-    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, { errand = function() end, seconds = function() return 0 end, skip = {},
+    return P.Plan({ { key = "r3", kind = "craft", output = 3, yield = yield or 1, inputs = { { 1, 1 } } } }, G.env({
       recipes = made and { { { key = "r1", kind = "craft", output = 1, yield = 1, inputs = { { 6, 1 } } } } } or {},
-      sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end, have = function() return 0 end, free = function() return 0 end,
+      sales = function() return sold, expired, nil, 0 end, deposit = function() return deposit end,
       vendor = function(id) if id == (made and 6 or 1) then return 200 end end,
-      price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
+      prices = { [3] = { now = 600, low = 600, median = 600, days = 9, listed = 5000 } } }), 1e6).lines
   end
   local function each(...) local l = plan(...) l = l[#l] return l and math.floor(l.profit / l.left + 0.5) end
   eq(each(0, 0, 100), 370, "nothing expired yet: no deposit lost") eq(each(49, 50, 0), 185, "half sells")
@@ -28,7 +28,7 @@ do
     C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, n) asked = ("commodity %d %d %d"):format(id, duration, n) return answer end
     C_AuctionHouse.CalculateItemDeposit = function(l, duration, n) asked = ("item %d %d %d"):format(l.id, duration, n) return answer end
     G.items[3] = single or nil OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 49, expired = 50, at = G.clock }
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+    G.meetMerchant() C.MakePlan()
     local before = line().profit / line().left
     G.bag[3], line().left, line().toPost = 10, 0, 10 arrive(3) C.Run()
     local p = G.posted[1] or {}

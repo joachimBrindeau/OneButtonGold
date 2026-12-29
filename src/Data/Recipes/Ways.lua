@@ -2,12 +2,14 @@
 local _, ns = ...
 local S = ns.Sources
 
+-- The kind and ID of a balance key.
+function S.CostOf(key) return key:sub(1, 1), tonumber(key:sub(2)) end
 -- What we hold: "c" and a currency, "i" and an item in the bags, "f" and a faction, or "g" for copper.
 function S.Have(key)
+  local kind, id = S.CostOf(key)
   if key == "g" then return GetMoney() end
-  local id = tonumber(key:sub(2))
-  if key:sub(1, 1) == "i" then return ns.Bags(id) end
-  if key:sub(1, 1) == "f" then
+  if kind == "i" then return ns.Bags(id) end
+  if kind == "f" then
     local data = C_Reputation.GetFactionDataByID(id)
     return data and data.currentStanding
   end
@@ -17,8 +19,7 @@ end
 
 function S.BalanceName(key)
   if key == "g" then return "gold" end
-  local id = tonumber(key:sub(2))
-  local kind = key:sub(1, 1)
+  local kind, id = S.CostOf(key)
   if kind == "i" then return ns.Name(id) end
   local info = kind == "c" and C_CurrencyInfo.GetCurrencyInfo(id) or kind == "f" and C_Reputation.GetFactionDataByID(id)
   return info and info.name or (kind == "c" and "currency " or "faction ") .. id
@@ -42,6 +43,12 @@ function S.Teacher(id, told)
 end
 -- The way to learn from him. ask: the cost is not known, only he tells.
 function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
+
+-- Something more that a way needs before it is open.
+function S.AddNeed(way, need)
+  way.needs = way.needs or {}
+  table.insert(way.needs, need)
+end
 
 local closed = {} -- by recipe and stop: { why, scanned }, a way that did not work since that scan
 -- This way did not work: it needs why, until the next scan.
@@ -68,10 +75,17 @@ local function add(out, way, where, needs, near)
   out[#out + 1] = way
 end
 
--- What an item asks before it can be learned. skill: the same as a number, to sort by.
+-- Adds the level, when ours is lower.
+local function needLevel(needs, level)
+  if UnitLevel("player") < (level or 0) then needs[#needs + 1] = "Level " .. level end
+end
+
+-- The need for more skill. skill: the same as a number, to sort by.
+local function skillNeed(prof, skill) return { skill = skill, ("%s %d"):format(prof, skill) } end
+-- What an item asks before it can be learned.
 local function skillNeeds(item, prof, ranks)
   local need, enough = S.SkillFor(item, ranks)
-  return need and not enough and { skill = need, ("%s %d"):format(prof, need) } or {}
+  return need and not enough and skillNeed(prof, need) or {}
 end
 local function more(needs, source)
   local lacks = source.standing and lacking(source.standing)
@@ -118,7 +132,7 @@ local function quest(out, item, id, source, needs)
   local q = ns.Quest(id)
   if not q or C_QuestLog.IsQuestFlaggedCompleted(id) and not q.again then return end
   needs = more(needs, { standing = q.standing or source.standing, event = source.event })
-  if UnitLevel("player") < q.level then needs[#needs + 1] = "Level " .. q.level end
+  needLevel(needs, q.level)
   local missing, done
   for _, before in ipairs(q.before) do
     if C_QuestLog.IsQuestFlaggedCompleted(before) then done = true else missing = missing or before end
@@ -183,9 +197,8 @@ function S.Ways(id, r, ranks, told)
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then
-    local needs = {}
-    if t.skill > (ranks[r.prof] or 0) then needs[1], needs.skill = ("%s %d"):format(r.prof, t.skill), t.skill end
-    if (t.level or 0) > UnitLevel("player") then needs[#needs + 1] = "Level " .. t.level end
+    local needs = t.skill > (ranks[r.prof] or 0) and skillNeed(r.prof, t.skill) or {}
+    needLevel(needs, t.level)
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
     local way = S.TrainerWay(t)
     way.seconds = ns.Time.Pace("vendor")
@@ -194,7 +207,7 @@ function S.Ways(id, r, ranks, told)
   for _, way in ipairs(out) do
     way.recipe, way.prof = id, r.prof
     local why = S.Closed(way)
-    if why then way.needs = way.needs or {} table.insert(way.needs, why) end
+    if why then S.AddNeed(way, why) end
   end
   return out
 end
