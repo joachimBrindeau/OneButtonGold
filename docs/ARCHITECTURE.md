@@ -7,44 +7,51 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 
 | Folder | What is in it |
 |---|---|
-| `src/Data/` | What we know: shared state and events, prices and recipes, times, places |
-| `src/Plan/` | What to do: the planner, the plan, the way there, the next step |
-| `src/Stops/` | What happens at each stop: vendor, Auction House, profession, mailbox |
-| `src/UI/` | What the player sees: the main window and the log |
-| `tests/` | The simulated game and its tests |
+| `src/Base/` | What every other folder uses, and no decisions: saved variables, events, long work, text, the log |
+| `src/Addons/` | What another addon knows, one file for each |
+| `src/Data/` | Facts about the world: `Market/`, `Recipes/`, `Stock/` and `Travel/` |
+| `src/Planner/` | Calculates a plan from what it is given. Never asks the game |
+| `src/Plan/` | The current plan: what to do, the way there, the next step |
+| `src/Stops/` | What happens in the window of each stop: vendor, trainer, `Auction/`, `Craft/`, `Mail/` |
+| `src/UI/` | What the player sees: the main window, its rows in `Plan/`, the log in `Log/`, what both use in `Shared/` |
+| `tests/` | The same folders as `src/`, with the tests of each |
+| `tests/Game/` | The simulated game, and setups for the tests. No tests |
+| `tests/Rounds/` | Tests of the whole game: full rounds, recorded prices, a clean start |
+
+A new file goes in the first folder of `src/` whose description fits.
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
 
 | Module | File | Its job |
 |---|---|---|
-| `ns` | `Data/State.lua` | Saved variables and events |
-| | `Data/Log.lua` | What happened, and the results per product |
-| | `Data/Visits.lua` | Which windows are open, and when to draw again |
-| | `Data/Text.lua` | Names, money and chat |
-| | `Data/Plan.lua` | The current plan and its lines, for every other file |
-| | `Data/Inventory.lua` | Bags, bank, awaited mail, and what is still to get |
-| | `Data/Slices.lua` | Long work, spread over many frames |
-| | `Data/Questie.lua` | Everything read from QuestieDB and Questie |
-| | `Data/AllTheThings.lua` | Where a recipe comes from, which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
-| | `Data/ForeverDB.lua` | Drop chances, read from ForeverDB |
-| | `Data/Places.lua` | Where things are, and which is nearest |
-| `ns.Sources` | `Data/Sources.lua` | Prices, and how old they are |
-| | `Data/History.lua` | The prices our scans found, per market and day |
-| | `Data/Wanted.lua` | Which items a scan asks for |
-| | `Data/Sales.lua` | Demand: our own sales and the region's |
-| | `Data/Professions.lua` | The crafting professions of the character |
-| | `Data/Recipes.lua` | Known recipes, their places, tools and cooldowns |
-| | `Data/Opportunities.lua` | What could be sold |
-| | `Data/Lessons.lua` | Recipes worth learning for gold or skill, and the ways that count for that |
-| | `Data/RecipeWays.lua` | Every way to get a recipe, with its costs and what it still needs |
-| `ns.Time` | `Data/Time.lua` | How long things take |
-| `ns.Planner` | `Plan/Planner/Prices.lua` | Prices to sell at, and how much to have on sale |
-| | `Plan/Planner/Profiles.lua` | The profiles: all tuning, as plain numbers |
-| | `Plan/Planner/Lines.lua` | What happens to a line of the plan. The only file that changes one |
-| | `Plan/Planner/Planner.lua` | Which batches make the plan |
-| | `Plan/Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
-| | `Plan/Planner/Route.lua` | The way to learn each recipe, and the order to go in |
+| `ns` | `Base/State.lua` | Saved variables and events |
+| | `Base/Log.lua` | What happened, and the results per product |
+| | `Stops/Visits.lua` | Which windows are open, and when to draw again |
+| | `Base/Text.lua` | Names, money and chat |
+| | `Plan/Current.lua` | The current plan and its lines, for every other file |
+| | `Data/Stock/Inventory.lua` | Bags, bank, awaited mail, and what is still to get |
+| | `Base/Slices.lua` | Long work, spread over many frames |
+| | `Addons/Questie.lua` | Everything read from QuestieDB and Questie |
+| | `Addons/AllTheThings.lua` | Where a recipe comes from, which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
+| | `Addons/ForeverDB.lua` | Drop chances, read from ForeverDB |
+| | `Data/Travel/Places.lua` | Where things are, and which is nearest |
+| `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
+| | `Data/Market/History.lua` | The prices our scans found, per market and day |
+| | `Data/Market/Wanted.lua` | Which items a scan asks for |
+| | `Data/Market/Sales.lua` | Demand: our own sales and the region's |
+| | `Data/Recipes/Professions.lua` | The crafting professions of the character |
+| | `Data/Recipes/Known.lua` | Known recipes, their places, tools and cooldowns |
+| | `Data/Market/Opportunities.lua` | What could be sold |
+| | `Data/Recipes/Lessons.lua` | Recipes worth learning for gold or skill, and the ways that count for that |
+| | `Data/Recipes/Ways.lua` | Every way to get a recipe, with its costs and what it still needs |
+| `ns.Time` | `Data/Travel/Time.lua` | How long things take |
+| `ns.Planner` | `Planner/Prices.lua` | Prices to sell at, and how much to have on sale |
+| | `Planner/Profiles.lua` | The profiles: all tuning, as plain numbers |
+| | `Planner/Lines.lua` | What happens to a line of the plan. The only file that changes one |
+| | `Planner/Planner.lua` | Which batches make the plan |
+| | `Planner/Materials.lua` | What a plan still needs, and the most to pay for it |
+| | `Planner/Route.lua` | The way to learn each recipe, and the order to go in |
 | `ns.Core` | `Plan/Core.lua` | Makes, changes and drops the plan |
 | | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
 | | `Plan/Scans.lua` | Scans the Auction House, and plans or prices again after it |
@@ -57,26 +64,26 @@ To change something, open the file of that job:
 | `ns.Merchant` | `Stops/Merchant.lua` | Buys from a vendor |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
-| `ns.Auction` | `Stops/AuctionLookup.lua` | Asks for listings, and works out the price to match |
-| | `Stops/AuctionPost.lua` | Posts |
-| | `Stops/AuctionInventory.lua` | Counts our auctions |
-| | `Stops/AuctionReprice.lua` | Takes back undercut auctions, to post them for less |
-| | `Stops/AuctionBuy.lua` | Buys, and follows a purchase until it is answered. A failure does not say what it is about: once all quotes and payments are answered, their number and `COMMODITY_PURCHASED` tell |
-| | `Stops/AuctionChecks.lua` | Checks the plan against live prices |
-| | `Stops/AuctionShopping.lua` | Shows the materials in Blizzard's list |
-| | `Stops/Auction.lua` | Opens, closes, and picks which of these has the next step |
-| `ns.Craft` | `Stops/Craft.lua` | Crafts, and counts what was made |
-| | `Stops/CraftSearch.lua` | Finds a recipe in Blizzard's list |
-| `ns.Mail` | `Stops/Mail.lua` | Collects |
-| | `Stops/MailAccounts.lua` | What sales and returned goods earned |
-| | `Stops/MailInbox.lua` | What the inbox has, and what left it |
-| `ns.UI` | `UI/Frames.lua` | A window that can be resized |
-| | `UI/Buttons.lua` | Icons and secure buttons, with their tooltip |
-| | `UI/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
+| `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for listings, and works out the price to match |
+| | `Stops/Auction/Post.lua` | Posts |
+| | `Stops/Auction/Inventory.lua` | Counts our auctions |
+| | `Stops/Auction/Reprice.lua` | Takes back undercut auctions, to post them for less |
+| | `Stops/Auction/Buy.lua` | Buys, and follows a purchase until it is answered. A failure does not say what it is about: once all quotes and payments are answered, their number and `COMMODITY_PURCHASED` tell |
+| | `Stops/Auction/Checks.lua` | Checks the plan against live prices |
+| | `Stops/Auction/Shopping.lua` | Shows the materials in Blizzard's list |
+| | `Stops/Auction/Visit.lua` | Opens, closes, and picks which of these has the next step |
+| `ns.Craft` | `Stops/Craft/Craft.lua` | Crafts, and counts what was made |
+| | `Stops/Craft/Search.lua` | Finds a recipe in Blizzard's list |
+| `ns.Mail` | `Stops/Mail/Mail.lua` | Collects |
+| | `Stops/Mail/Accounts.lua` | What sales and returned goods earned |
+| | `Stops/Mail/Inbox.lua` | What the inbox has, and what left it |
+| `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
+| | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
+| | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, and what a row tells |
 | | `UI/Window.lua` | The main window, its profile menu, and the gold bar at its bottom |
-| | `UI/PlanRows.lua`, `UI/SetupRows.lua` | Its rows: the plan, or what to do before one |
+| | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
 | | `UI/StepButton.lua` | Its main button, and the key for it |
-| | `UI/LogWindow.lua`, `UI/LogRows.lua` | The log, and its rows |
+| | `UI/Log/LogWindow.lua`, `UI/Log/LogRows.lua` | The log, and its rows |
 
 The auction files share `A.live`, the current lookup, and `A.checkingSince`. While the player waits, `A.Ahead()` asks for the prices needed next, as fast as the game allows: once per visit for each item, after the count of our auctions. Answers count for 30 seconds, even when a new plan runs its checks again. A new plan does not restart a pending buying check. Buying an item forgets its price. A click waits until the game is ready (`A.WhenReady()`). The button sends one cancel at a time because replies may not name the auction, but offers the next as soon as the answer comes, known prices (`A.Known()`) first. An expected success does not make us read our auctions again. When the checks take off less than a tenth of the expected profit, the plan goes on instead of being made again. A purchase or a post stays `local` to its file.
 `Core.lua` and `Scans.lua` share `C.waiting`, a plan asked for during a scan, and `C.arrived`, how far a visit to the Auction House is.
@@ -98,7 +105,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
-  `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `MailAccounts.lua` adds to it whenever it adds to Earned.
+  `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Mail/Accounts.lua` adds to it whenever it adds to Earned.
   `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
@@ -117,7 +124,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.FitAll(list)`: whether all of `{ id, qty }` fit together. When the mail does not, goods in the bags are posted first. Returned goods always wait for that.
 - `ns.SlotsShort(id, count)`: how many slots the player must free before that many fit.
 - `ns.Space(id)`: the empty slots a plan can fill with an item, one kept free, and how many fit in each.
-- `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail.lua` and `Merchant.lua`.
+- `ns.Rank(id)`: what to take first when not everything fits, lowest first. Used by `Mail/Mail.lua` and `Merchant.lua`.
 - `ns.BuyLimit(s)`: the most to pay at the Auction House for one of a material of `ns.Shortages()`, in whole copper.
 - `ns.ToBuy()`: what the plan can buy now, from vendors and at the Auction House, then the first item we cannot pay and whether the ceiling blocks it. Decides both where to go and whether a plan goes on.
 - `ns.Incoming(id)`: `Free` plus awaited mail plus bank, so what need not be bought.
@@ -146,7 +153,7 @@ A module may read another module's table only inside functions, never while load
 - Trainers: `Trainer.lua` keeps in `ns.char.taught` what each one the player visits teaches, by name, with his price, skill and level, or false when he refuses. Before a visit, `ns.TaughtBy(recipe)` tells from AllTheThings who teaches it and the skill, and QuestieDB where they stand. No addon we support knows the price, so `learn.ask` is true and the tooltip tells what it is worth instead.
 - `Planner.Learn` is the one rule for what is worth learning, the same in every profile. It never asks which profile it is: it takes the terms that `Planner.Plan` returns with the plan, so what a second, a skill point and an accepted loss are worth is the same as in the plan. To make a profile learn differently, change its settings. It keeps recipes that bring more than their cost within `payback` plans, in `ns.char.learn`. `learn.seconds` is the trip to a trainer or merchant, paid once at what a second of the plan earns. `learn.worth` is what is left after the cost and the trip, `learn.gain` the gold and `learn.points` the skill each plan adds. Points end where the recipe turns grey or at the cap, so they count once, not in every plan. `Phases()` adds them as `learn`, or as `level` when they need more skill first. They are never planned before they are learned. A change of profile drops them, except those whose item we have. The next rank of a profession is a lesson too (`learn.cap`, `learn.room`): it is worth the skill points it makes possible, so nothing in a profile where those do not count.
 - Bags are lessons too (`learn.slots`, how many more slots than the smallest one worn). `BagItems()` finds them among our recipes, seen vendor goods and QuestieDB (`ns.FindBags`, kept in `ns.db.bags`), and scans ask for their prices. Only the tooltip tells the size, as the game writes it with `CONTAINER_SLOTS`. `Planner.Learn` makes the same plan with that many more slots (`env.slots`), and lists only the best bag. One we have, or that the plan makes (`from = "craft"`), costs what selling it would bring. `Lesson.lua` equips it by a click in place of the smallest, and a new plan follows. Bags for one kind of goods and bank bags are left out.
-- `Points()`: a function for the planner (`env.skill`) that tells what skill a recipe should give. The game tells only its color, so `Recipes.lua` estimates yellow and green, and keeps `points` and `grey`, the skill where they end, with each recipe.
+- `Points()`: a function for the planner (`env.skill`) that tells what skill a recipe should give. The game tells only its color, so `Recipes/Known.lua` estimates yellow and green, and keeps `points` and `grey`, the skill where they end, with each recipe.
 - `Knows(id)`: true once a recipe is learned.
 - Learns recipes on `TRADE_SKILL_LIST_UPDATE`. `Merchant.lua` learns vendor goods.
 
@@ -165,7 +172,7 @@ A module may read another module's table only inside functions, never while load
 ## Profiles: how the player likes to make gold
 `Profiles.lua` is the only file to tune. `P.BASE` has every setting, with its meaning and default. `P.PROFILES` lists the profiles: each has a `key`, a `label`, `about` for its tooltip, and only the settings that differ.
 - The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`.
-- To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Plan/Planner/Profiles.lua`.
+- To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 
 ## The route of a collector
@@ -190,7 +197,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Goods of the plan that the player buys in Blizzard's own window count like ours, once they reach the bags.
   `DropBlocked()` takes goods off the plan that their vendor is known not to sell to us, or only for too much. It runs before every step, so the player is not sent there for nothing.
   What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever.
-- `Auction.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then a scan, then undercut auctions, then buying), `ns.Auction.First()` (only the first two, which also come before opening a profession), `ns.Auction.Reset()` (forget the
+- `Auction/Visit.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then a scan, then undercut auctions, then buying), `ns.Auction.First()` (only the first two, which also come before opening a profession), `ns.Auction.Reset()` (forget the
   current lookup and cancel a quote that is not confirmed).
   Lookup and purchase state are private to it. At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.
@@ -198,7 +205,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   The Auction House ticker retries when Blizzard cannot yet classify a bag item. That item is never offered for posting while unknown, does not block other posts, and after `ns.ANSWER` seconds no longer delays planning.
   Blizzard's posting warning has no timeout. The addon waits while it is visible. The button then asks the player to review it. Accepting it starts a fresh wait for the bag update.
   Goods of the plan that the player posts in Blizzard's own window count like ours, once they leave the bags.
-- `AuctionReprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
+- `Auction/Reprice.lua` has `ns.Auction.RepriceStep()`: offers to cancel an auction that others undercut, one click each. Only for goods we posted, when
   at least 5% of the listings are cheaper, and when the new price still pays their cost and the lost deposit. `ns.char.returning` counts them
   until they leave the mailbox, and `ns.char.listed` no longer does. That goes for every confirmed cancel of goods we posted, also by hand, and for a recent request that was not refused when the Auction House closes. A timeout or a refusal stops the wait, but a late answer can still confirm the cancel.
   The game names the auction neither when it answers our own cancel (it says 0) nor when it refuses one: both count for the oldest that waits. So cancels of the player's own goods are followed too, but never counted as returning. Only `ItemNotFound`, `NotEnoughMoney` and `DatabaseError` refuse a cancel, one for each error, and our auctions are then counted again.
@@ -206,18 +213,18 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
   Collecting a cancelled mail retires a late answer only if it matches the full amount of the only pending cancel for that item, an owned count no longer shows the auction, and no other return is already counted. An empty inbox or a partial attachment collection does not retire it.
   An expiry notice with an ID from the last owned-auction list moves those goods to `ns.char.expired` once. The plan and gold at work still count them.
   Each look at an inbox with all mail in view reconciles both kinds separately, without waiting for the mailbox to close. A mail that still loads only holds back the goods its subject names. An auction that vanishes without an observed expiry is not assumed to be a return.
-  `MailAccounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor. `ns.Mail.UnitCost(name)` is the most one of our unsold goods cost: returns and reposts never ask for less.
+  `Mail/Accounts.lua` gives goods that come back, cancelled or expired, a line of their own when the plan has none, so that they are posted again. Those the plan did not know about replace goods it still has to buy from a vendor. `ns.Mail.UnitCost(name)` is the most one of our unsold goods cost: returns and reposts never ask for less.
 - When a check before the first purchase takes something off the plan, a new plan follows by itself within a second, unless materials are paid. `ns.Sources.live` keeps
   what the checks found until a scan reads the item again, `{ [id] = { price, supply } }`, and `Price(id)` includes it, so the new plan does not repeat the old one.
 - A material whose prices do not come within `ns.ANSWER` seconds is never bought. Only the products that need it wait, and the others go on, with their own share
   of shared materials. Once nothing else can be bought, its prices are asked for again, until they come or the Auction House closes. Each visit starts with all of them.
   The first purchase marks products that wait as `late`. When they can go ahead, check their selling price again and check materials that no paid product needs. Buying an input for a planned part counts as paying for the product that needs the part.
   A product whose own price does not come is still bought for at the price of the last scan.
-- `AuctionShopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
-- `CraftSearch.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
-- `Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
+- `Auction/Shopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
+- `Craft/Search.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
+- `Craft/Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
 - `Lesson.lua`: `ns.Lesson.Here()` is the step for a recipe that can be learned or bought where we stand, `ns.Lesson.Away(first)` the way to the best one. The same for every source and profile, and always a click. It never pays more than `cost + worth`, nor more than `C.Budget()`. Before a plan is begun (`C.Unbegun()`), a trainer or vendor comes before its materials, after goods in the bags are posted. At the Auction House, the plan's own purchases there go before a trip elsewhere. Once a plan is begun, recipes wait until it has no more to do. A recipe item is used by the secure main button (`step.item`), only while no window could sell or move it. On `NEW_RECIPE_LEARNED` the recipe becomes a known one, and `C.Replan()` plans again unless there is work in progress. A new rank is seen by its higher cap on `SKILL_LINES_CHANGED`: its profession is opened again for the skill its recipes give now, then the plan follows.
-- `Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
+- `Mail/Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
   Collection checks at the same 0.15-second pace as Open All Mail and sends only one command at a time.
   If a refusal names an item and its mail remains, other mail can go ahead. Mail with that item waits for another run.
   When a take makes room in an overflowed inbox, collection can resume on the game's next batch without another click.
@@ -245,7 +252,7 @@ The current plan stays until the new one is done, and `Planning()` is true meanw
 `Scan()` asks for `Wanted()` with `C_AuctionHouse.SearchForItemKeys`, 100 items at a time, the most the game takes. It keeps only the lowest price and the quantity, and never waits for names. If a batch waits for an item level, its item data event resumes the scan.
 A search without an answer within `ns.ANSWER` seconds is asked again, three times at most. The game keeps the results of one search only, so a scan waits while goods in the bags can be posted, and while the player or another addon searches, also when that began first: until all pages are read, or for `ns.ANSWER` seconds after the last sign of it. `ns.char.scanned` is when a scan was completed, for each character, as each asks for its own items.
 `ns.char.scan` is the last scan, also one that was cut off: how long it took, how it ended, and what it has read. Within 15 minutes of its start, the next scan asks only for what it has not read: the rest, or goods that are new.
-A visit scans when that scan began 15 minutes ago, or when there are items it has not read. Meanwhile `Auction.lua` shows `ScanStep()` instead of buying, because the game answers one search at a time. Goods to post still go first, and a purchase in progress still finishes.
+A visit scans when that scan began 15 minutes ago, or when there are items it has not read. Meanwhile `Auction/Visit.lua` shows `ScanStep()` instead of buying, because the game answers one search at a time. Goods to post still go first, and a purchase in progress still finishes.
 `plan.at` is when it was made, `plan.why` the two rows of an empty one: the main reason, and what to do. `Never(key, never)` adds a product to `ns.db.never` or allows it again, and `Phases()` lists those as `never`.
 Materials we own count at what selling them would bring (`resale` in `Planner.lua`), never more than getting them costs. A craft with all materials paid is planned when it beats that and its price covers what they cost (`env.paid`). Otherwise they wait, and `plan.unused` says why. `ns.LeftOver()` lists paid materials no line uses, with `why`, `advice` and `act`, the step that deals with it. It reads the bags once for the whole list and keeps nothing for the next call. `post`: a new plan gives it a line marked `spare`, posted like all goods and never below cost. The next plan may use it as a material again (`ns.Spare(id)`). `vendor`: `Merchant.lua` sells it, a click for each stack, when a vendor pays more than both the price of today and the usual one. `collect`: from the mailbox. Without `act` it stays: tools, what waits for a better price, what is soulbound or refused, and what we neither craft with nor saw at a vendor, as the player may have bought it for himself.
 `plan.rest` is true when a round was set aside because it earns less than half of the usual (`ns.char.rounds`, once five rounds are counted). `Anyway()` plans it again and does it after all. A round counts once something is bought or crafted for it (`Began()`).

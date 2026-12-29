@@ -148,7 +148,7 @@ end
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED AUCTION_HOUSE_SHOW_ERROR", function()
   if bid then bid = nil ns.Refresh() end
 end)
-ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction.lua refreshes after clearing ns.at.ah
+ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction/Visit.lua refreshes after clearing ns.at.ah
 -- A larger bag is worn. It is no longer for sale, and the next plan has its room.
 ns.On("BAG_UPDATE_DELAYED", function()
   for i, l in ipairs(ns.char.learn or {}) do

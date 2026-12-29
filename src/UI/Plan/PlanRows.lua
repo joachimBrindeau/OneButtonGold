@@ -5,7 +5,7 @@ local current
 
 function ns.UI.Skill(points) return ("about +%d skill"):format(math.max(1, math.floor(points + 0.5))) end
 
--- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes.lua.
+-- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes/Known.lua.
 local function difficulty(points)
   return points >= 1 and DIFFICULT_DIFFICULTY_COLOR or points > 0.5 and FAIR_DIFFICULTY_COLOR or EASY_DIFFICULTY_COLOR
 end

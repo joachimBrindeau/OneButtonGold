@@ -7,64 +7,64 @@ local function suite(name, ...)
   return run(...)
 end
 
-local G = dofile("tests/game.lua")
+local G = dofile("tests/Game/Game.lua")
 G.new()
 local P = G.planner()
 local most = P.BASE.maxListed
-local fixtures = suite("Plan/Planner/Fixtures", G, P)
+local fixtures = suite("Planner/Fixtures", G, P)
 for _, name in ipairs({ "Lines", "Selection", "Profiles", "Shortages", "Chains", "Wage", "Skill", "Capacity", "Lessons", "Route", "Parts", "Supply", "Worlds" }) do
-  suite("Plan/Planner/" .. name, G, P, fixtures)
+  suite("Planner/" .. name, G, P, fixtures)
 end
 P.BASE.maxListed = most
-suite("Plan/Replay", P, arg[1], print)
-suite("Plan/Cycle", G)
+suite("Rounds/Replay", P, arg[1], print)
+suite("Rounds/Cycle", G)
 
-suite("Game/Isolation", G)
-local scenarios = suite("Scenarios", G)
+suite("Rounds/Isolation", G)
+local scenarios = suite("Game/Scenarios", G)
 for _, name in ipairs({
   "Stops/Merchant",
-  "Stops/AuctionPost",
-  "Stops/AuctionDeposit",
-  "Stops/AuctionPostPrice",
-  "Stops/AuctionBuy",
-  "Stops/AuctionQuote",
-  "Stops/AuctionReceipt",
-  "Stops/AuctionLookup",
-  "Stops/AuctionCheck",
-  "Stops/Auction",
-  "Stops/AuctionReprice",
-  "Stops/Mail",
-  "Stops/Earnings",
-  "Stops/Craft",
-  "Stops/CraftChains",
-  "Stops/CraftBatch",
-  "Stops/CraftRequirements",
+  "Stops/Auction/Post",
+  "Stops/Auction/Deposit",
+  "Stops/Auction/PostPrice",
+  "Stops/Auction/Buy",
+  "Stops/Auction/Quote",
+  "Stops/Auction/Receipt",
+  "Stops/Auction/Lookup",
+  "Stops/Auction/Checks",
+  "Stops/Auction/Inventory",
+  "Stops/Auction/Reprice",
+  "Stops/Mail/Mail",
+  "Stops/Mail/Accounts",
+  "Stops/Craft/Craft",
+  "Stops/Craft/Chains",
+  "Stops/Craft/Batch",
+  "Stops/Craft/Requirements",
   "Plan/Core",
   "Plan/Setup",
   "Plan/Steps",
-  "Plan/Scan",
+  "Plan/Scans",
   "Plan/Rounds",
   "Plan/Leveler",
   "Plan/Guide",
-  "Plan/Lessons",
-  "Plan/Bags",
+  "Data/Recipes/Lessons",
+  "Data/Recipes/Bags",
   "Plan/Collector",
-  "Data/Events",
-  "Data/Recipes",
-  "Data/RecipeSources",
-  "Data/RecipeWays",
-  "Data/Prices",
-  "Data/History",
-  "Data/Sales",
-  "Data/Bags",
-  "Data/LeftOver",
-  "Data/Costs",
-  "Data/Vendors",
-  "Data/Time",
-  "Plan/Random",
-  "UI/Steps",
-  "UI/Items",
-  "UI/LogWindow",
+  "Base/Events",
+  "Data/Recipes/Known",
+  "Addons/RecipeSources",
+  "Data/Recipes/Ways",
+  "Data/Market/Prices",
+  "Data/Market/History",
+  "Data/Market/Sales",
+  "Data/Stock/Bags",
+  "Data/Stock/LeftOver",
+  "Data/Stock/Costs",
+  "Data/Travel/Vendors",
+  "Data/Travel/Time",
+  "Rounds/Random",
+  "UI/StepButton",
+  "Base/Text",
+  "UI/Log/LogWindow",
 }) do
   suite(name, G, scenarios)
 end

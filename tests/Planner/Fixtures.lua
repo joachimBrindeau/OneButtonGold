@@ -25,7 +25,7 @@ local function plan(w)
 end
 local function find(p, output, part) for _, l in ipairs(p.lines) do if l.output == output and (l.part or false) == (part or false) then return l end end end
 
--- Follows a plan as a player would: buys what is short, then crafts the first line it has the materials for, like Craft.lua. Every limit must hold for the whole of it.
+-- Follows a plan as a player would: buys what is short, then crafts the first line it has the materials for, like Craft/Craft.lua. Every limit must hold for the whole of it.
 local function follow(w, p, what)
   local free = w.free or {}
   local function have(id) return free[id] or 0 end

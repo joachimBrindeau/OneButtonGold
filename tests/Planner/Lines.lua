@@ -35,7 +35,7 @@ do -- leftovers made the product cheap so far, but the next run pays for every i
 end
 
 for _, file in ipairs(G.files()) do
-  for text in file:find("Lines%.lua$") and function() end or io.lines(file) do
+  for text in file:find("Lines%.lua$") and function() end or io.lines((os.getenv("ONEBUTTONGOLD_DIR") or ".") .. "/" .. file) do
     for statement in (text:gsub("%f[%w]then%f[%W]", "\n"):gsub("%f[%w]do%f[%W]", "\n"):gsub("%f[%w]else%f[%W]", "\n")):gmatch("[^\n]+") do
       for _, field in ipairs({ "toPost", "unitCost", "held", "runs", "share" }) do
         assert(not statement:find("^[%w_., ]-%." .. field .. "[%w_., ]*=[^=]"), file .. " changes a line itself: " .. text)

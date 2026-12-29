@@ -61,7 +61,7 @@ local function spotsOf(id)
   local from = isObject and quests.Object or quests.Npc
   for _, who in ipairs(ids) do
     local friend = not isObject and from.friendlyToFaction(who) or ""
-    -- An auctioneer who serves both sides has the neutral Auction House, see Auction.lua.
+    -- An auctioneer who serves both sides has the neutral Auction House, see Auction/Visit.lua.
     if isObject or source or friend == side or id ~= "Auctioneer" and friend:find(side) then
       local unit = (isObject and "GameObject" or "Creature") .. who
       folk[unit] = true

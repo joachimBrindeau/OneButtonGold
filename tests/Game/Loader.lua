@@ -25,4 +25,4 @@ function G.load(ns, wanted)
   return ns
 end
 function G.window(f) return f:find("^src/UI/") ~= nil end
-function G.planner() return G.load({}, function(f) return f:find("^src/Plan/Planner/") end).Planner end
+function G.planner() return G.load({}, function(f) return f:find("/Planner/") end).Planner end

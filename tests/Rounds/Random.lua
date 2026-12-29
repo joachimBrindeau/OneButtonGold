@@ -600,12 +600,12 @@ local function mailed(kind, id)
 end
 
 -- The rows of both windows and their tooltips, with all sections open. Beside the game, which runs without a window here.
-local ROWS = { ["src/UI/Frames.lua"] = true, ["src/UI/Buttons.lua"] = true, ["src/UI/Tooltips.lua"] = true, ["src/UI/Rows.lua"] = true, ["src/UI/PlanRows.lua"] = true, ["src/UI/LogRows.lua"] = true }
+local ROWS = { Frames = true, Buttons = true, Tooltips = true, Rows = true, PlanRows = true, LogRows = true }
 local view, viewed, row -- viewed: the addon that view belongs to
 local hovered = 0 -- tooltips shown
 local function hoverAll(step)
   if viewed ~= G.ns then
-    viewed, view = G.ns, G.load(setmetatable({}, { __index = G.ns }), function(f) return ROWS[f] end)
+    viewed, view = G.ns, G.load(setmetatable({}, { __index = G.ns }), function(f) return G.window(f) and ROWS[f:match("([^/]+)%.lua$")] end)
     setmetatable(view.UI.open, { __index = function() return true end })
     view.UI.CreateList(G.frame())
     row = G.frame()
