@@ -22,7 +22,7 @@ end
 function ns.Sources.Opportunities()
   local opps, ready = {}, ns.Sources.Recipes()
   for id, recipes in pairs(ready) do
-    for _, r in ipairs(ns.Sources.Sellable(id) and recipes or {}) do opps[#opps + 1] = r end
+    if ns.Sources.Sellable(id) then tAppendAll(opps, recipes) end
   end
   for id, v in pairs(ns.db.vendor) do
     if not ns.Sources.VendorBlocked(id) and ns.Sources.Sellable(id) then

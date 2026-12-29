@@ -19,7 +19,7 @@ local function open()
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end
   end
-  for _, l in ipairs(out) do have[#have + 1] = l end
+  tAppendAll(have, out)
   return have
 end
 

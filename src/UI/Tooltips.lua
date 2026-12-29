@@ -69,7 +69,7 @@ function ns.UI.RowTooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
   local learn = item.learn
-  if learn and learn.stop and not learn.gain then collected(item) GameTooltip:Show() return end
+  if ns.UI.OnRoute(learn) then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", ns.Money(learn.cost)) end
@@ -81,7 +81,7 @@ function ns.UI.RowTooltip(row)
     elseif learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
     elseif not learn.ask then
       local plans = math.max(1, math.ceil(learn.cost / learn.gain))
-      addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
+      addValue("Pays back after", ns.Many(plans, "plan"))
     end
     local from = learn.slots and learn.from == "bags" and "your bags" or LESSONS[learn.from]
     addValue(learn.slots and "Get it from" or "Learn from", learn.place and learn.title or type(learn.who) == "string" and learn.who or from)

@@ -6,6 +6,11 @@ function ns.Sources.EachRecipe(visit)
   for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do visit(r) end end
 end
 
+-- What we saved of a recipe, known or not. Nil when we never saw it.
+function ns.Sources.Recipe(id) return ns.char.recipes[id] or ns.char.lessons[id] end
+-- Where a known recipe must be made, such as an anvil. Nil for anywhere.
+function ns.Sources.Places(id) return (ns.char.recipes[id] or {}).places end
+
 -- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the running time and day flag.
 function ns.Sources.Cooldown(id)
   local left, daily, charges = C_TradeSkillUI.GetRecipeCooldown(id)
@@ -168,7 +173,7 @@ end
 
 -- The name of a recipe, also while the game has not loaded its spell.
 function ns.Sources.RecipeName(id)
-  local r = ns.char.recipes[id] or ns.char.lessons[id]
+  local r = ns.Sources.Recipe(id)
   return C_Spell.GetSpellName(id) or r and r.output and ns.Name(r.output) or "Recipe " .. id
 end
 

@@ -2,10 +2,12 @@
 local _, ns = ...
 local S = ns.Sources
 
--- How many we can spend of a special cost: "c" and a currency, or "i" and an item in the bags.
+-- What a special cost is: "c" and a currency, or "i" and an item. Returns the letter and the ID.
+function S.CostOf(key) return key:sub(1, 1), tonumber(key:sub(2)) end
+-- How many we can spend of it. Of an item, those in the bags.
 function S.Have(key)
-  local id = tonumber(key:sub(2))
-  if key:sub(1, 1) == "i" then return ns.Bags(id) end
+  local kind, id = S.CostOf(key)
+  if kind == "i" then return ns.Bags(id) end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   return info and info.quantity or 0
 end
@@ -13,8 +15,8 @@ end
 function S.CostText(price, costs, have)
   local out = { (price > 0 or not costs) and ns.Money(price) or nil }
   for _, c in ipairs(costs or {}) do
-    local id = tonumber(c.key:sub(2))
-    local currency = c.key:sub(1, 1) == "c"
+    local kind, id = S.CostOf(c.key)
+    local currency = kind == "c"
     local info = currency and C_CurrencyInfo.GetCurrencyInfo(id)
     local name = info and info.name or currency and "currency " .. id or ns.Name(id)
     out[#out + 1] = (have and ("%d of "):format(S.Have(c.key)) or "") .. c.qty .. " " .. name

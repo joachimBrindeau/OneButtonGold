@@ -138,7 +138,7 @@ end
 local function progress(id, about)
   local done = 0
   for _ in pairs(checked) do done = done + 1 end
-  return A.CheckingStep("ah", id, about, (" (%d of %d)"):format(done + 1, done + #uncheckedProducts() + #unchecked()))
+  return A.CheckingStep("ah", id, about, done + 1, done + #uncheckedProducts() + #unchecked())
 end
 
 -- Before the first purchase: does each product still sell for enough, and can we get all its materials?

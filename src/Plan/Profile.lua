@@ -9,6 +9,11 @@ function C.Profile()
 end
 -- True when skill points count towards the value of a plan.
 function C.PaysForSkill() return C.Profile().point > 0 end
+-- True while one craft of a recipe still gives skill. points: from Sources.Points.
+function C.GivesSkill(recipe, points)
+  local each, _, room = points(recipe)
+  return each > 0 and room > 0
+end
 -- True for a profile that collects recipes instead of making gold.
 function C.Collects() return C.Profile().collect > 0 end
 -- The profession whose recipes the player collects: { id, name }, nil in other profiles. The first one until the player chose.
@@ -49,8 +54,7 @@ function C.Useless(line)
   local points = ns.Sources.Points()
   local function useful(l)
     for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end
-    local each, _, room = points(ns.char.recipes[l.recipe] or l)
-    if each > 0 and room > 0 then return true end
+    if C.GivesSkill(ns.char.recipes[l.recipe] or l, points) then return true end
     for _, i in ipairs(l.inputs) do
       for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id and useful(part) then return true end end
     end

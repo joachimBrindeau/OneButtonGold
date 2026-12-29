@@ -33,7 +33,7 @@ read_globals = {
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "SetTrainerServiceTypeFilter",
   "ShortestPathForever", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
-  "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
+  "tAppendAll", "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
 }
 

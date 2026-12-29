@@ -28,9 +28,7 @@ local function wanted(opps, env)
   if env.profile.plain > 0 then return opps end
   local out = {}
   for _, o in ipairs(opps) do
-    local each, _, room = 0, nil, 0
-    if o.recipe then each, _, room = env.skill.points(o) end
-    if each > 0 and room > 0 then out[#out + 1] = o end
+    if o.recipe and C.GivesSkill(o, env.skill.points) then out[#out + 1] = o end
   end
   return out
 end
@@ -91,7 +89,7 @@ local function cached(read)
   end, known
 end
 
-local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Returning(id) end
+local function owned(id) return ns.Owned(id) + ns.Unsold(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
 

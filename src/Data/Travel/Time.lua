@@ -49,11 +49,13 @@ local function way(from, to)
 end
 
 T.Way = way
+-- The way there and back.
+function T.Return(from, to) return way(from, to) + way(to, from) end
 
 -- How far a place is, for the player. from: as above. Nil when it is near or unknown.
 function T.Away(to, from)
   local start = from or ns.Here()
-  if not (start and to) or ns.Far(start, to) <= ns.SAME then return end
+  if not (start and to) or ns.SamePlace(start, to) then return end
   return ns.Duration(way(from, to), true) .. " away"
 end
 
@@ -67,5 +69,5 @@ end
 function T.Trip(id)
   local town = ns.Nearest("Auctioneer") or false
   local name, spot = T.VendorOf(id, town)
-  return { stop = "at " .. name, seconds = way(town, spot) + way(spot, town) }
+  return { stop = "at " .. name, seconds = T.Return(town, spot) }
 end

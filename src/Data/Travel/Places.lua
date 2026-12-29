@@ -36,13 +36,14 @@ function ns.Far(a, b)
   return a.continent == b.continent and CalculateDistance(a.at.x, a.at.y, b.at.x, b.at.y) or math.huge
 end
 ns.SAME = 20 -- yards within which two places are the same
+function ns.SamePlace(a, b) return a and b and ns.Far(a, b) <= ns.SAME or false end
 
 -- Remembers where a vendor or a service is, by name: the player just opened its window.
 function ns.Learn(name)
   local here, who = ns.Here(), whois("npc")
   if not (name and here and here.map) then return end
   local spots, spot = ns.char.spots[name] or {}, nil
-  for _, s in ipairs(spots) do if ns.Far(s, here) <= ns.SAME then spot = s end end
+  for _, s in ipairs(spots) do if ns.SamePlace(s, here) then spot = s end end
   if not spot then
     spot, here.name, here.folk = here, name, {}
     table.insert(spots, spot)

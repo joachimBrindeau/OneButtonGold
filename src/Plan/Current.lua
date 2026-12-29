@@ -77,11 +77,13 @@ function ns.CutCraft(line)
   ns.Planner.Cut(line, 0)
   if line.part then ns.Planner.Shrink(ns.Lines(), line.output, ns.Incoming(line.output), ns.Incoming) end
 end
+-- The tools that what is left of a line still misses.
+function ns.ToolsFor(line) return line.recipe and line.left > 0 and ns.Sources.MissingTools(line.recipe) or {} end
 -- Goes on without getting more of an item: to resell, as a material or as a tool. What we own of it is still used.
 function ns.Without(id, why)
   for _, l in ipairs(ns.Lines()) do
     if l.output == id and ns.Planner.Resells(l) then ns.Planner.Cut(l, 0) end
-    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+    for _, t in ipairs(ns.ToolsFor(l)) do
       if t.id == id then ns.CutCraft(l) break end
     end
   end

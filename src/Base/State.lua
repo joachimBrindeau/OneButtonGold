@@ -19,6 +19,16 @@ function ns.On(events, fn)
   end
 end
 
+-- Returns a function that runs fn on the next frame, once, however often it is called until then.
+function ns.Once(fn)
+  local due
+  return function()
+    if due then return end
+    due = true
+    C_Timer.After(0, function() due = nil fn() end)
+  end
+end
+
 ns.ANSWER = 10 -- seconds the game gets to answer what we asked, such as a purchase or a post
 -- True while an answer to what we asked then may still come.
 function ns.Awaiting(at) return time() - at < ns.ANSWER end

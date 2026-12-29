@@ -190,7 +190,7 @@ local function priceStep(goods)
     elseif not (priced[g.id] or silent[g.id]) then
       local tiers = A.Lookup("post", g.id)
       if not A.Settled(tiers) then
-        return A.CheckingStep("post", g.id, "Looking up what others ask for it now", #goods > 1 and (" (%d of %d)"):format(i, #goods) or nil)
+        return A.CheckingStep("post", g.id, "Looking up what others ask for it now", i, #goods)
       end
       priced[g.id], silent[g.id] = tiers and true, not tiers or nil
     end

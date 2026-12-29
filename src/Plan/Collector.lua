@@ -66,7 +66,7 @@ local function build(p)
     for _, way in ipairs(recipe.ways) do
       for _, cost in ipairs(way.costs or {}) do
         local key = cost.key
-        if key:sub(1, 1) == "i" and not payments[key] then payments[key] = S.Have(key) end
+        if S.CostOf(key) == "i" and not payments[key] then payments[key] = S.Have(key) end
       end
     end
   end
@@ -217,9 +217,9 @@ function K.Phases()
     if i <= SHOWN then
       section(out[1] and "stop" .. stop.key or "learn", stop.title, stop.items, ns.Time.Away(stop.place, from))
       from = stop.place
-    else for _, item in ipairs(stop.items) do rest[#rest + 1] = item end end
+    else tAppendAll(rest, stop.items) end
   end
-  section("later", "Later stops", rest, #stops == SHOWN + 1 and "1 stop" or #stops - SHOWN .. " stops")
+  section("later", "Later stops", rest, ns.Many(#stops - SHOWN, "stop"))
   section("level", "Not yet", found.locked, nil, true)
   section("unknown", "No known source", found.unknown, nil, true)
   return out

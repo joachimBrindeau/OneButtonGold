@@ -20,8 +20,8 @@ function W.Score(plan, opps, terms, budget, trip, load)
         for _, o in ipairs(found) do
           ns.Pause() -- an answer of the route planner can take long
           local l = o.learn
-          if l.place and l.from ~= "ah" and not (here and ns.Far(here, l.place) <= ns.SAME) then
-            l.seconds = l.seconds + ns.Time.Way(town, l.place) + ns.Time.Way(l.place, town)
+          if l.place and l.from ~= "ah" and not ns.SamePlace(here, l.place) then
+            l.seconds = l.seconds + ns.Time.Return(town, l.place)
           end
         end
         return found

@@ -17,6 +17,9 @@ function ns.Sources.VendorPrice(id)
   if seen then return seen.price, seen.stock end
 end
 
+-- What any vendor pays for one. 0 for nothing, or while the item loads.
+function ns.Sources.VendorPays(id) return select(11, C_Item.GetItemInfo(id)) or 0 end
+
 -- What the merchant in front of us asks for the item of a lesson.
 function ns.Sources.LessonPrice(id)
   if ns.at.merchant and not ns.char.refused[id] then return ns.Sources.offers[id] end

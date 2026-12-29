@@ -174,8 +174,7 @@ end
 -- Where goods that come back are counted, by the kind of their mail.
 L.BACK = { cancelled = "returning", expired = "expired" }
 function L.Returned(m, count)
-  local function known() return (ns.char.listed[m.id] or 0) + ns.Returning(m.id) end
-  local before = known()
+  local before = ns.Unsold(m.id)
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
   local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
@@ -191,7 +190,7 @@ function L.Returned(m, count)
   local l = ns.Line(m.id)
   if l then
     if unit then ns.Planner.Inherit(l, { toPost = 0, unitCost = unit, loss = loss }) end -- they may allow less of a loss
-    return ns.Planner.Returned(l, count, count - (before - known()))
+    return ns.Planner.Returned(l, count, count - (before - ns.Unsold(m.id)))
   end
   if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.

@@ -41,8 +41,8 @@ function ns.Sources.Wanted(lines)
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end
   for _, l in ipairs(lines) do want(l.output) end
-  for _, id in ipairs(out) do first[#first + 1] = id end
-  for _, id in ipairs(gear) do first[#first + 1] = id end
+  tAppendAll(first, out)
+  tAppendAll(first, gear)
   return first, bound
 end
 
