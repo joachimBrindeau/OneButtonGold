@@ -95,7 +95,8 @@ end
 
 -- What all of the plan should earn an hour, and the seconds it still takes. No rate once it is done.
 function T.PerHour(plan)
-  if not plan or plan.spend <= 0 and plan.profit == 0 and not plan.points then return nil, 0 end
+  if not plan then return nil, 0 end
   local left = T.Left() -- also sets plan.time
+  if plan.spend <= 0 and plan.profit == 0 and not plan.points then return nil, left end
   return left > 0 and (plan.time or 0) > 0 and plan.profit * 3600 / plan.time or nil, left
 end

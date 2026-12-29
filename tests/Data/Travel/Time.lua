@@ -5,6 +5,13 @@ local line, materials = S.line, S.materials
 local C
 
 ---------------------------------------------------------------- how long the plan takes
+do -- A new plan may keep only goods that were bought for the old one.
+  C = S.bought() G.scan = {} C.MakePlan()
+  local plan = OneButtonGoldCharDB.plan
+  eq(plan.spend, 0, "nothing more to spend") eq(plan.profit, 0, "no new profit estimate")
+  local rate, left = G.ns.Time.PerHour(plan)
+  eq(rate, nil, "no hourly rate for the old goods") eq(left, 50, "the trip to post and the post still take time")
+end
 do -- the way to a stop does not count while we are there. Each way is 40
   local function at(stop, change)
     materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") change()
