@@ -159,6 +159,13 @@ do
 end
 G.goods[4].price = 60 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
 G.fire("MERCHANT_CLOSED") G.goods[4].price = 1 G.fire("MERCHANT_UPDATE") eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")
+do -- Item costs must be in the bags for Blizzard to accept them at the counter.
+  G.start() G.goods = { { id = 50, price = 0, stock = -1, extended = true, costs = { { 9, 2 } } } }
+  G.bank[9] = 2 G.fire("MERCHANT_SHOW")
+  eq(G.ns.Merchant.Lesson(50, 100), nil, "payment in the bank cannot be spent here")
+  G.bank[9], G.bag[9] = nil, 2
+  eq(G.ns.Merchant.Lesson(50, 100).text, "Buy Item50, 2 Item9", "the same payment in the bags is spendable")
+end
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
 C = flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")

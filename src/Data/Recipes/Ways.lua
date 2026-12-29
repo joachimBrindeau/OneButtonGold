@@ -2,10 +2,10 @@
 local _, ns = ...
 local S = ns.Sources
 
--- How many we have of a special cost: "c" and a currency, or "i" and an item.
+-- How many we can spend of a special cost: "c" and a currency, or "i" and an item in the bags.
 function S.Have(key)
   local id = tonumber(key:sub(2))
-  if key:sub(1, 1) == "i" then return ns.Owned(id) end
+  if key:sub(1, 1) == "i" then return ns.Bags(id) end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   return info and info.quantity or 0
 end

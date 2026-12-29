@@ -111,6 +111,11 @@ eq(section("Not yet")[1].short, true, "the merchant's dearer price is a currency
 eq(section("Not yet")[1].learn.costs[1].qty, 20, "the new amount is shown")
 held = 20 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(text(), "Buy Item50, 20 Token", "the route opens again at the actual price")
 
+start(function() att[90] = { vendor(50, { cost = { { "i", 9, 2 } } }) } G.bank[9] = 2 end)
+eq(section("Not yet")[1].short, true, "the item payment is still in the bank")
+G.bank[9] = nil G.add(9, 2) settle()
+eq(#section("Npc1"), 1, "withdrawing the payment opens the route")
+
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
 start(function()
