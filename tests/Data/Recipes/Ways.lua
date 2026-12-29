@@ -85,6 +85,7 @@ start() drops = { 12 }
 w = from(ways(), "drop") eq(w.title, "Npc12", "a hostile creature") eq(w.seconds, nil, "without a chance no estimate") eq(w.place ~= nil, true, "but a place")
 local function chance(value, looted) ForeverDBAPI = { GetDrops = function() return { { source = "c12", chance = value, looted = looted } } end } return from(ways(), "drop") end
 w = chance(0.02, 500) eq(w.kills, 50, "50 kills") eq(w.seconds, 50 * ns.Time.KILL, "take this long")
+w = chance(0, 500) eq(w.seconds, nil, "zero drops provide no finite hunting estimate") eq(w.kills, nil, "never show an infinite kill count")
 w = chance(0.5, 2) eq(w.seconds, nil, "two bodies tell nothing") eq(w.chance, 0.5, "it is shown") eq(w.looted, 2, "with its count") ForeverDBAPI = nil
 
 -- a trainer

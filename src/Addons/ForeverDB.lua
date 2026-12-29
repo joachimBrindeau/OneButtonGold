@@ -20,7 +20,7 @@ function ns.Drops(item)
   local out = {}
   for _, d in ipairs(ForeverDBAPI.GetDrops(item) or {}) do
     if ns.SourceOf(d.source) then
-      out[d.source] = { chance = d.chance, looted = d.looted, sure = d.chance ~= nil and (d.looted or ENOUGH) >= ENOUGH }
+      out[d.source] = { chance = d.chance, looted = d.looted, sure = d.chance ~= nil and d.chance > 0 and (d.looted or ENOUGH) >= ENOUGH }
     end
   end
   return out
