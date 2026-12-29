@@ -53,7 +53,7 @@ for _, seen in ipairs({ true, false }) do -- goods that come back without a line
   if not seen then G.ns.Sources.Price = function() end end
   G.ns.Ledger.Returned({ kind = "cancelled", id = 5, item = "Item5" }, 100)
   local row = G.frame()
-  G.fillRow(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
+  OneButtonGoldFrame.list.view.fill(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
   GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
   local tip = table.concat(GameTooltip.lines, "\n") has(tip, "Costs you") eq(tip:find("days of listings", 1, true) ~= nil, seen, "days only when known")
 end

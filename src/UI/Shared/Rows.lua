@@ -42,10 +42,11 @@ local function clicked(row, button)
     local act, target = actionOf(item)
     if act then act(target) end
   elseif button == "RightButton" and menuOf(item) then
-    local kind, key = menuOf(item), menuKey(item)
+    local window, kind, key = row.window, menuOf(item), menuKey(item)
     local function target()
-      local now = row.data
-      if row:IsShown() and now.id == d.id and menuOf(now.item) == kind and menuKey(now.item) == key then return now.item end
+      for _, now in ipairs(window.drawnRows) do
+        if menuOf(now.item) == kind and menuKey(now.item) == key then return now.item end
+      end
     end
     MenuUtil.CreateContextMenu(row, function(_, menu)
       menu:CreateTitle(d.text)
@@ -214,7 +215,10 @@ function ns.UI.CreateList(window)
   bar:SetPoint("BOTTOMLEFT", window.list, "BOTTOMRIGHT", 6, 0)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(ROW_HEIGHT)
-  view:SetElementInitializer("Button", fill)
+  view:SetElementInitializer("Button", function(row, data)
+    row.window = window
+    fill(row, data)
+  end)
   view:SetElementResetter(function(row) if not replacingRows and row == hover.row then ns.UI.LeaveRow() end end)
   ScrollUtil.InitScrollBoxListWithScrollBar(window.list, bar, view)
 end

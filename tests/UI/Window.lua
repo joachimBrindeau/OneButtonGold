@@ -122,7 +122,7 @@ G.secondKey = nil on.UPDATE_BINDINGS()
 OneButtonGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
 OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 -- Buy items: how far along each one is, and why a product was chosen.
-local item = { id = 1, qty = 7, line = { unitCost = 100, price = 200, usual = 300, days = 6 } }
+local item = { id = 1, qty = 7, line = { key = "r31", unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
 local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
 G.has(hover(), "A 90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
@@ -131,14 +131,15 @@ item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothi
 -- A craft in the list: a click opens its profession, which only a secure button may do.
 local craft, over = { id = 1, qty = 7, line = item.line, spell = "Cooking", craft = {} }, OneButtonGoldRowButton
 local sought ns.Craft = { Find = function(l) sought = l end }
-C.Phases = function() return { { key = "buy", label = "Craft", items = { craft } } } end
+local inserted
+C.Phases = function() return { { key = "buy", label = "Craft", items = inserted and { inserted, craft } or { craft } } } end
 G.has(hover(), "Click to open Cooking and find it") eq(over.shown, true, "offered on the row") eq(over.over, G.rows[2].row, "over it")
 eq(over.attributes.spell, "Cooking", "opens its profession") eq(over.attributes.type1, "spell", "with the left button") eq(over.attributes.type, nil, "only")
 G.menu = {} over.scripts.PostClick(over, "RightButton", true) eq(next(G.menu), nil, "not on the press") over.scripts.PostClick(over, "RightButton", false)
 eq(G.menu["Skip this time"] ~= nil, true, "the right-click menu still works")
 over.scripts.PostClick(over, "LeftButton", true) eq(sought, nil, "not on the press") over.scripts.PostClick(over, "LeftButton", false) eq(sought, craft.craft, "and finds the recipe")
 local drawn = G.rows
-local newLine = { unitCost = 101, price = 300, usual = 300, days = 6 }
+local newLine = { key = "r31", unitCost = 101, price = 300, usual = 300, days = 6 }
 craft = { id = 1, qty = 7, line = newLine, spell = "Cooking", craft = { recipe = 31 } }
 ns.UI.Refresh() eq(G.rows, drawn, "same appearance does not replace the list")
 eq(over.shown, true, "a refresh between press and release keeps the offer")
@@ -156,9 +157,18 @@ G.releaseRow(OneButtonGoldFrame.list, G.rows[1].row) eq(over.shown, true, "nor d
 G.releaseRow(OneButtonGoldFrame.list, over.row)
 eq(over.shown, false, "scrolling the hovered craft row out hides the secure button")
 eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
-G.rows[2].row:Show() G.fillRow(G.rows[2].row, G.rows[2]) -- scroll back to the same item
+G.rows[2].row:Show() OneButtonGoldFrame.list.view.fill(G.rows[2].row, G.rows[2]) -- scroll back to the same item
 hover()
-craft = { id = 2, qty = 8, line = item.line, spell = "Cooking", craft = { recipe = 33 } }
+local other = { id = 2, qty = 8, line = { key = "r33", unitCost = 100, price = 200, usual = 300 }, spell = "Cooking", craft = { recipe = 33 } }
+local owner = G.rows[2].row
+inserted = other
+ns.UI.Refresh() eq(G.rows[2].row, owner, "the menu owner now displays the inserted product")
+skippedLine = nil
+G.menu["Skip this time"]() eq(skippedLine, craft.line, "the menu still acts on the product that moved down")
+skippedLine = nil
+G.menu["Never suggest"]() eq(skippedLine, craft.line, "never still acts on the product that moved down")
+inserted = nil hover()
+craft = other
 ns.UI.Refresh() eq(over.shown, false, "a different item with the same profession must get a fresh hover")
 skippedLine = nil
 G.menu["Skip this time"]() G.menu["Never suggest"]() eq(skippedLine, nil, "a menu from a recycled row must not act on either product")
