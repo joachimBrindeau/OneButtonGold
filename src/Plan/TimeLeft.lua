@@ -53,11 +53,13 @@ function T.Left()
       if spot ~= nil or T.Away(to) then go(site, to or false) end
     end
   end
-  for _, s in ipairs(ns.Deliveries.List()) do
-    local r, runs = ns.Exchanges.Get(s.id), s.runs - s.done
-    if r and runs > 0 then
-      total = total + runs * T.Pace("delivery")
-      if r.by.quest then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
+  if ns.Deliveries.Ready() then
+    for _, s in ipairs(ns.Deliveries.List()) do
+      local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
+      if r and runs > 0 then
+        total = total + runs * T.Pace("delivery")
+        if r.by.quest then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
+      end
     end
   end
   for _, c in ipairs(ns.ToCancel()) do

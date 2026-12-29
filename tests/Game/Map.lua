@@ -20,6 +20,7 @@ return function()
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
   G.questLog, G.questDone, G.turns = {}, {}, 0
+  G.questMoney = 0
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
     IsOnQuest = function(id) return G.questLog[id] == true end }
   G.questWindow = function(id, kind, choices)
@@ -32,7 +33,7 @@ return function()
   GetTitleText = function() return "Entrega" end
   GetNumQuestChoices = function() return G.questChoices end
   IsQuestCompletable = function() return G.canTurn ~= false end
-  GetQuestMoneyToGet = function() return 0 end
+  GetQuestMoneyToGet = function() return G.questMoney end
   QuestDetailAcceptButton_OnClick = function()
     local id = G.questID
     G.questLog[id], G.questPanel = true, nil

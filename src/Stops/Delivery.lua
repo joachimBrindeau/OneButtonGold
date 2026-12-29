@@ -27,13 +27,19 @@ local function ask(s, event, action)
 end
 
 local function counts(costs)
+  if not costs then return end
   local out = {}
-  for _, cost in ipairs(costs or {}) do
+  for _, cost in ipairs(costs) do
     local id = tonumber(cost.key:match("^i(%d+)$"))
     if not (id and cost.qty) then return end
     out[id] = (out[id] or 0) + cost.qty
   end
   return out
+end
+
+local function held(costs)
+  for id, n in pairs(costs) do if ns.Bags(id) < n then return false end end
+  return true
 end
 
 local function itemStep(s, r, costs)
@@ -70,6 +76,7 @@ function Stop.CheckUse()
 end
 
 function Stop.Step()
+  if not D.Ready() then return end
   local s, r = D.Next()
   if s and s.refused then return step(s.refused, nil, "Try again after the next scan") end
   if pending and pending.step == s then return step("Waiting for the game to confirm the item use...") end
@@ -77,7 +84,13 @@ function Stop.Step()
   if r and r.by.use then
     local costs = counts(r.takes and r.takes[s.alt])
     if not (costs and costs[r.by.use]) then return step("The cost of this item use is not known") end
-    for id, n in pairs(costs) do if ns.Bags(id) < n then return end end
+    if not held(costs) then return end
+    for i, alt in ipairs(r.takes) do
+      if i ~= s.alt then
+        local other = counts(alt)
+        if not other or held(other) then return step("The game could use a different set of goods") end
+      end
+    end
     return itemStep(s, r, costs)
   end
   if not (r and r.by.quest) then return end
@@ -86,7 +99,7 @@ function Stop.Step()
     if not (r.by.starter and not C_QuestLog.IsOnQuest(r.by.quest)) then return end
     local costs = counts(r.takes and r.takes[s.alt])
     if not (costs and costs[r.by.starter]) then return end
-    for id, n in pairs(costs) do if ns.Bags(id) < n then return end end
+    if not held(costs) then return end
     local offer = step("Use " .. ns.Name(r.by.starter) .. " to start the quest")
     local wait = ask(s, "QUEST_DETAIL")
     offer.item = r.by.starter
@@ -109,6 +122,7 @@ function Stop.Step()
 end
 
 function Stop.Away()
+  if not D.Ready() then return end
   local _, r = D.Next()
   if not (r and r.by.quest and r.place) then return end
   local near = ns.Nearest(r.place)
@@ -117,24 +131,24 @@ end
 
 local function answered(event, id)
   local s, r = D.Next()
-  if event == "QUEST_TURNED_IN" and questAction and questAction.event == event then
-    s = questAction.step
-    r = ns.Exchanges.Get(s.id)
-  end
   if not (r and r.by.quest == id) then return end
   if questAction and questAction.step == s and questAction.event == event then
-    if event == "QUEST_COMPLETE" and noRewardDecision() then
+    if event == "QUEST_COMPLETE" and D.Ready() and noRewardDecision() then
       questAction.event = "QUEST_TURNED_IN"
       QuestRewardCompleteButton_OnClick()
     else questAction = nil end
   end
-  if event == "QUEST_TURNED_IN" then D.Finish(s) end
   ns.Refresh()
 end
 ns.On("QUEST_ACCEPTED", function(id) answered("QUEST_ACCEPTED", id) end)
 ns.On("QUEST_DETAIL", function() answered("QUEST_DETAIL", GetQuestID()) end)
 ns.On("QUEST_COMPLETE", function() answered("QUEST_COMPLETE", GetQuestID()) end)
-ns.On("QUEST_TURNED_IN", function(id) answered("QUEST_TURNED_IN", id) end)
+ns.On("QUEST_TURNED_IN", function(id)
+  local r = questAction and questAction.step.record
+  if r and r.by.quest == id then questAction = nil end
+  D.TurnedIn(id)
+  ns.Refresh()
+end)
 ns.On("UI_ERROR_MESSAGE", function(_, reason)
   local request = questAction or pending
   if not request then return end
