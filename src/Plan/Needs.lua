@@ -32,31 +32,42 @@ end
 -- The most we pay for one of a material, in whole copper as the Auction House asks.
 function ns.BuyLimit(s) return math.floor(s.limit) end
 
--- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
+-- Purchase progress and the quantity left to buy, for both the list and the merchant.
+function ns.Purchases(shortages)
+  local items, byID = {}, {}
+  for _, s in ipairs(shortages or ns.Shortages()) do
+    s.bags, s.mail = ns.Free(s.id), ns.Mailed(s.id)
+    items[#items + 1] = s
+    if not byID[s.id] or s.delivery then byID[s.id] = s end
+  end
+  for _, l in ipairs(ns.Lines()) do
+    if ns.Planner.Resells(l) then
+      local s = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l,
+        unit = l.unitCost, limit = l.inputs[1].unit * ns.Planner.SLIPPAGE, source = "vendor" }
+      items[#items + 1] = s
+      if not (byID[s.id] and byID[s.id].delivery) then byID[s.id] = s end
+    end
+  end
+  return items, byID
+end
+
+-- What the plan can buy now, from vendors and at the Auction House. Not what costs more than it may.
 -- Then the first item we cannot afford, whether the ceiling prevents it, and an item without a current vendor price.
 function ns.ToBuy(shortages)
   local shops, ah, poor, capped, unpriced = {}, {}
   local money, room = ns.Core.Spendable()
   local passed = ns.Core.Passed("ah")
-  local function want(from, id, qty, unit, limit)
-    if qty <= 0 then return end
-    if from == shops then
-      unit = ns.Sources.VendorPrice(id)
-      if not unit then unpriced = unpriced or id return end
-    end
-    if unit > limit then return end
-    if unit > money then poor = poor or id return end
-    if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
-    from[#from + 1] = { id = id, qty = qty }
-  end
-  for _, s in ipairs(shortages or ns.Shortages()) do
-    if s.source == "vendor" then
-      if s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id) then want(shops, s.id, s.qty, s.unit, s.limit) end
-    elseif not passed then want(ah, s.id, s.qty, s.unit, s.limit) end
-  end
-  for _, l in ipairs(ns.Lines()) do
-    if ns.Planner.Resells(l) and ns.Owned(l.output) >= ns.KeptAside(l.output) then
-      want(shops, l.output, l.left, nil, l.inputs[1].unit * ns.Planner.SLIPPAGE)
+  for _, s in ipairs(ns.Purchases(shortages)) do
+    local vendor = s.source == "vendor"
+    if s.qty > 0 and (vendor and (s.delivery or ns.Owned(s.id) >= ns.KeptAside(s.id)) or not vendor and not passed) then
+      local unit = s.unit
+      if vendor then unit = ns.Sources.VendorPrice(s.id) end
+      if not unit then unpriced = unpriced or s.id
+      elseif unit <= s.limit then
+        if unit > money then poor = poor or s.id
+        elseif room and ns.PurchaseCost(s.id, 1, unit) > room then capped = capped or s.id
+        else table.insert(vendor and shops or ah, s) end
+      end
     end
   end
   return shops, ah, poor or capped, not poor and capped ~= nil, unpriced

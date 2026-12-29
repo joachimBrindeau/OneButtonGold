@@ -179,6 +179,19 @@ do -- the prices of all auctions that may be undercut are asked together
   for _, id in ipairs(G.searches) do asked[id] = (asked[id] or 0) + 1 end
   eq(asked[5], 1, "the first") eq(asked[3], 1, "and the next one, ahead")
 end
+do -- a batch with missing prices waits once, not once for each auction
+  undercut({ { 800, 50 } }, function()
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 2, cost = 20 }, 1
+    G.market[3], G.scan["3"] = { { 80, 5 } }, 80
+    G.owned[#G.owned + 1] = { 3, 1, total = 100, auction = 72 }
+  end)
+  has(text(), "Checking prices")
+  G.clock = G.clock + G.ns.ANSWER
+  has(text(), "Cancel 100 Item5", "the confirmed auction can go as soon as the batch wait ends")
+  C.Run() eq(G.withdrawn, 70, "only the auction with a live price")
+  G.fire("AUCTION_CANCELED", 0)
+  eq(C.NextStep().phase == "cancel", false, "both auctions with no price stay listed")
+end
 do -- unnamed success and refusal cannot race each other through our button
   for _, firstSucceeds in ipairs({ true, false }) do
     undercut({ { 800, 50 } }, function()

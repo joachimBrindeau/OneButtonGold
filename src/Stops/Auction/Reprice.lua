@@ -9,7 +9,8 @@ local cancelling = {}
 local cancels = 0
 local priced = {} -- auctions whose price came for this run. It may be too old by their turn
 local running, done = false, 0 -- whether all prices came, and how many cancels were sent since
-local function newRun() priced, running, done = {}, false, 0 end
+local checkingSince -- one wait for all the prices of this run
+local function newRun() priced, running, done, checkingSince = {}, false, 0, nil end
 local assumed = {} -- requests counted as done because the Auction House closed: their answer can still come
 local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
@@ -183,17 +184,19 @@ function A.RepriceStep()
   end
   if open[1] and not (running and first) then -- first the prices of all
     running = false
-    local a, looked = open[1], 0
-    local id = a.itemKey.itemID
-    local tiers = A.Lookup("post", id)
-    if not A.Settled(tiers) then
+    checkingSince = checkingSince or time()
+    if ns.Awaiting(checkingSince) then
+      local looked, ids = 0, {}
+      for i, a in ipairs(open) do ids[i] = a.itemKey.itemID end
+      A.Lookup("post", ids[1])
+      if not A.MustCount() then A.Ahead("post", ids) end
       for _ in pairs(priced) do looked = looked + 1 end
-      return A.CheckingStep("cancel", id, "Did someone undercut your auction?",
+      return A.CheckingStep("cancel", ids[1], "Did someone undercut your auction?",
         looked + #open > 1 and (" (%d of %d)"):format(looked + 1, looked + #open) or nil)
     end
-    if not tiers then check(a) checked[a.auctionID] = time() end -- no answer: leave it on sale
-    return A.RepriceStep()
+    for _, a in ipairs(open) do check(a) checked[a.auctionID] = time() end -- no answer: leave them on sale
   end
+  checkingSince = nil
   running = first ~= nil
   if first then return offer(first[1], first[2], first[3], remaining) end
   if old[1] then -- the prices of the rest are too old: ask for all of them again, together

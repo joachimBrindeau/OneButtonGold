@@ -39,28 +39,39 @@ end
 
 -- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.
 -- An item must name our profession. One we have costs what selling it would bring.
+-- One way we cannot price or time may be shown for the player to farm, never as a trip of the button.
+local FARMED = { vendor = true, quest = true, drop = true }
 local function ways(id, r, ranks, told, earn, payment)
-  local out = {}
+  local out, farm = {}, nil
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
     local needs = way.needs
-    local sure = way.seconds and (way.place or way.from ~= "drop") and ns.Planner.OnlyBalanceNeeds(way, true)
+    local farmed = FARMED[way.from] and (way.place or way.from == "drop")
+    local sure = way.seconds and way.from ~= "quest" and (way.place or way.from ~= "drop") and ns.Planner.OnlyBalanceNeeds(way, true)
     if sure and ns.Planner.BalanceWay(way) then
       sure = (way.from ~= "vendor" or way.place) and not ns.Sources.Closed(way)
     elseif sure and way.from == "vendor" then
       local here = ns.Sources.LessonPrice(way.item)
       local near = not here and ns.Sources.LessonVendor(way.item)
-      sure, way.place = not way.ask and (here or near), near or nil
+      sure = not way.ask and (here or near)
+      if here or near then way.place, farmed = near or nil, farmed and needs end
       if near then
         way.title, way.stop = near.name, "vendor" .. near.name
         sure = sure and not ns.Sources.Closed(way)
       end
     end
-    if sure and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
+    if (sure or farmed) and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
-      local priced = ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
+      local priced = sure and ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
       if priced then out[#out + 1] = { priced, way } end
+      if not priced and farmed and way.item and (not farm or way.seconds and not farm.seconds) and not ns.Sources.Closed(way) then
+        farm = way
+      end
     end
+  end
+  if farm then
+    farm.farm, farm.seconds = true, farm.seconds or 0
+    out[#out + 1] = { farm, farm }
   end
   return out
 end

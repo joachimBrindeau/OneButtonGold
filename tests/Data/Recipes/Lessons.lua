@@ -8,8 +8,8 @@ local C
 do
   local items, side
   local function offer(price, stock) G.goods[2] = { id = 50, price = price or 100, stock = stock or -1 } end
-  local function advise(change)
-    C = G.start() G.scan["8"] = 1000 G.professions = { "Tailoring" } G.requires = "Requires Tailoring (300)"
+  local function advise(change, window)
+    C = G.start(window) G.scan["8"] = 1000 G.professions = { "Tailoring" } G.requires = "Requires Tailoring (300)"
     items, side = { [50] = { "Pattern: Robe", 9 } }, "H"
     for i = 100, 400 do items[i] = { "Thing " .. i, 0 } end
     local ids = { 50 } for i = 100, 400 do ids[#ids + 1] = i end
@@ -103,6 +103,60 @@ do
     G.ns.Exchanges.Add({ id = "u52", by = { use = 52 }, takes = { { { key = "i51", qty = 1 } } }, gives = { { key = "f7", qty = 20 } } })
   end)
   eq(l and l.cost, 40, "standing-only lessons use the known price and earning cost without a visit")
+  do
+    local function gated(delivery, skill, unknown, window)
+      return advise(function()
+        currencyLesson(5)
+        local get = ATTC.GetRawField
+        ATTC.GetRawField = function(...)
+          local offers = get(...)
+          if offers then offers[1].minReputation = { 7, 100 } end
+          return offers
+        end
+        C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Test Points", quantity = 5, maxQuantity = 0 } end
+        C_Reputation.GetFactionDataByID = function() return { name = "Test Faction", currentStanding = not unknown and 80 or nil } end
+        if skill then G.requires = "Requires Tailoring (301)" end
+        if delivery then
+          G.ns.Exchanges.Add({ id = "u52", by = { use = 52 }, takes = { { { key = "i51", qty = 1 } } }, gives = { { key = "f7", qty = 20 } } })
+        end
+      end, window)
+    end
+    local earned = gated(true)
+    eq(earned and earned.chain.gold, 30, "a delivery opens Worth getting")
+    eq(phase("farm"), nil, "a priced standing is not for farming")
+    eq(G.ns.Lesson.Away(true).learnWay, earned, "the button can start the delivery")
+    eq(gated(false, true, false, true), nil, "a standing we cannot earn is not an errand at any skill")
+    local farm = phase("farm")[1].learn
+    eq(farm.skill, 301, "a farm way remembers its skill and standing")
+    G.rank = 301 G.fire("SKILL_LINES_CHANGED")
+    eq(farm.needs.skill, nil, "the skill key is gone too")
+    eq(G.ns.Planner.OnlyBalanceNeeds(farm), true, "only the keyed standing remains")
+    eq(next(G.ns.Planner.Claims(farm, G.ns.Sources.Have)), nil, "no claim on the held currency")
+    eq(G.ns.Planner.WayGold(farm), math.huge, "the missing standing does not make the way free")
+    eq(G.ns.Lesson.Away(true), nil, "a farm way gives the button no trip")
+    eq(G.ns.Lesson.Here(), nil, "a farm way cannot buy")
+    eq(farm.chain, nil, "a farm way does not ask for a delivery")
+    G.ns.char.deliveryOwner = { recipe = farm.recipe, stop = farm.stop }
+    G.ns.Deliveries.Adopted({ farm })
+    eq(G.ns.char.deliveryOwner, nil, "a farm way releases an old lesson delivery")
+    local route = G.ns.Planner.Route({ { id = farm.recipe, ways = { farm } } }, {
+      wage = 0, pause = function() end, far = function() return 0 end, have = G.ns.Sources.Have,
+      earn = function() error("a farm way must not be quoted") end,
+    })
+    eq(#route.stops, 0, "a farm way gives the route no trip")
+    local data
+    for _, d in ipairs(G.ns.UI.PlanRows("farm")) do if d.item and d.item.learn == farm then data = d break end end
+    G.has(assert(data).note, "5 Test Points")
+    local row, font = G.frame(), G.frame()
+    row.data, row.note, row.GetFontString = data, font, function() return font end
+    GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
+    local tip = table.concat(GameTooltip.lines, "\n")
+    G.has(tip, "5 Test Points") G.has(tip, "100 standing with Test Faction")
+    eq(tip:find("c12", 1, true), nil, "no currency key in the tooltip")
+    eq(tip:find("f7", 1, true), nil, "no standing key in the tooltip")
+    eq(gated(true, false, true), nil, "an unknown standing cannot be priced even with a delivery")
+    eq(G.ns.Planner.WayGold(phase("farm")[1].learn), math.huge, "unknown standing is not free")
+  end
   l = advise(function()
     currencyLesson(5)
     G.items[105], G.scan["105"] = true, 100000
@@ -304,6 +358,25 @@ do
   G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil
   eq(dropped(0.5, 2), nil, "two bodies tell nothing: left to a collector") eq(dropped(1e-9, 500), nil, "too many kills to be worth it")
   l = advise(function() G.goods[2], G.scan["50"] = nil, 300 end) eq(l.from, "ah", "the Auction House when it is on sale there: no hunt")
+  eq(phase("farm"), nil, "nor one to farm")
+  -- What the player has to farm himself is shown with what it takes, but the button never leads there.
+  local function farmed(source, ready)
+    advise(function()
+      local lib = GetLibQuestieDB() lib.Item.vendors = function() end GetLibQuestieDB = function() return lib end
+      G.goods[2], G.requires = nil, "Requires Tailoring (" .. (ready or 200) .. ")" G.rank, G.cap, G.skill = 200, 100000, { color = 0 } OneButtonGoldCharDB.mode = "leveler"
+      ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and id == 90 and { source } or nil end }
+      ForeverDBAPI = { GetDrops = function() return {} end }
+    end) G.fire("MERCHANT_CLOSED")
+    eq(phase("learn"), nil, "nothing to get right away") eq(text():find("Robe"), nil, "no trip")
+    local found = phase("farm") return found and found[1].learn
+  end
+  local seller = { npcID = 1, parent = { headerID = -58 } }
+  l = farmed({ itemID = 50, parent = seller }) eq(l.from, "vendor", "a vendor nobody visited") eq(l.ask, true, "his price is unknown") eq(l.points > 0, true, "for its skill")
+  l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }) G.has(l.needs[1], "9000 standing")
+  G.bag[50] = 1 eq(C.NextStep().item, 50, "once we have it, use it") eq(phase("farm"), nil, "nothing left to farm") G.bag[50] = nil
+  l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }, 210) eq(l.skill, 210, "needs skill too") eq(#l.needs, 2, "both are told")
+  G.rank = 210 G.fire("SKILL_LINES_CHANGED") l = phase("farm")[1].learn eq(#l.needs, 1, "the skill is reached") G.has(l.needs[1], "standing", "the standing is not")
+  l = farmed({ itemID = 50, cr = 12, parent = {} }) eq(l.from, "drop", "a drop without a known chance")
   ATTC, ForeverDBAPI = nil, nil
   -- A profession at its cap: the next rank comes from the trainer by the same rule, but only where skill counts.
   local function ranked(mode, cost, change)

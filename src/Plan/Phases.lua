@@ -46,20 +46,15 @@ end
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
-  local function add(from, item, unit)
-    table.insert(buy[from], item)
-    cost[from] = cost[from] + item.qty * unit
-  end
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
-  for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.Mailed(s.id), tool = s.tool,
-      limit = not s.tool and ns.BuyLimit(s) or nil,
-      shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in the Auction House
+  for _, s in ipairs(ns.Purchases()) do
+    cost[s.source] = cost[s.source] + s.qty * s.unit
+    s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
+    s.shop = s.source == "ah" and ns.at.ah or nil
+    table.insert(buy[s.source], s)
   end
   for _, l in ipairs(ns.Lines()) do
-    if ns.Planner.Resells(l) then
-      add("vendor", { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l }, l.unitCost)
-    elseif l.left > 0 then
+    if l.left > 0 and not ns.Planner.Resells(l) then
       seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
@@ -70,10 +65,10 @@ function C.Phases()
     if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
   end
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
-  local lessons = { [false] = {}, [true] = {} }
+  local lessons, farm = { [false] = {}, [true] = {} }, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
     if not l.goal and ns.Sources.Open(l) then -- goals have the sections of their route
-      table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
+      table.insert(l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
   -- Paid goods the plan does not use: to sell, or to keep. Those to collect are in that section.
@@ -96,6 +91,7 @@ function C.Phases()
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },
+    { key = "farm", label = "Worth farming", items = farm },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
     if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end

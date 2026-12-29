@@ -54,7 +54,7 @@ end
 -- What is missing of a standing, { faction, value }. Nil when it is enough.
 local function lacking(standing)
   local data = C_Reputation.GetFactionDataByID(standing[1])
-  if data and data.currentStanding >= standing[2] then return end
+  if data and data.currentStanding and data.currentStanding >= standing[2] then return end
   return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
 end
 

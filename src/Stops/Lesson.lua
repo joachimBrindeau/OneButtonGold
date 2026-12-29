@@ -16,7 +16,7 @@ local function inBags(l) return ns.AfterDeliveries(l.item, l.slots and ns.Postab
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) then
+    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) and (not l.farm or ns.Worthwhile.Owned(l)) then
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end
   end
@@ -213,7 +213,12 @@ ns.On("SKILL_LINES_CHANGED", function()
   local ranks, caps = ns.Sources.ProfessionRanks()
   for _, l in ipairs(ns.char.learn or {}) do
     if l.skill and (ranks[l.prof] or 0) >= l.skill then
-      l.skill, l.needs = nil, nil
+      l.skill = nil
+      if l.needs and l.needs.skill then
+        table.remove(l.needs, 1) -- the skill comes first
+        l.needs.skill = nil
+      end
+      if not (l.needs and l.needs[1]) then l.needs = nil end
       ns.Refresh()
     end
   end

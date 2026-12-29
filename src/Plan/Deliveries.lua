@@ -127,7 +127,7 @@ function D.Adopted(ways)
       if line.key == owner.line and line.exchange and line.left > 0 then return end
     end
   elseif ways then
-    for _, way in ipairs(ways) do if way.recipe == owner.recipe and way.stop == owner.stop then return end end
+    for _, way in ipairs(ways) do if not way.farm and way.recipe == owner.recipe and way.stop == owner.stop then return end end
   else return end
   if not ns.char.deliveryEnd then ended("skipped") end
   ns.char.deliveryOwner = nil

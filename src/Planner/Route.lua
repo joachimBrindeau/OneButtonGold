@@ -112,7 +112,7 @@ local function choose(recipes, closed, priced, env)
     local open = {}
     for _, way in ipairs(recipe.ways) do
       local value = priced[way] or way
-      if not value.needs and not closed[way] then open[#open + 1] = value end
+      if not way.farm and not value.needs and not closed[way] then open[#open + 1] = value end
     end
     if #open == 1 then add(recipe, open) elseif open[1] then several[#several + 1] = { recipe, open } end
   end
@@ -130,6 +130,7 @@ end
 
 function P.Claims(way, have)
   local claimed = {}
+  if way.farm then return claimed end
   for key, qty in pairs(way.chain and way.chain.claimed or {}) do claimed[key] = qty end
   for _, cost in ipairs(way.costs or {}) do
     local key = cost.key
@@ -252,7 +253,7 @@ function P.Route(recipes, env)
   if env.have then
     for _, recipe in ipairs(recipes) do
       for _, way in ipairs(recipe.ways) do
-        if P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
+        if not way.farm and P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
           local value, why = routePrice(way, env.payment and env.payment(way) or env.have, env)
           if value then priced[way], original[value] = value, way else closed[way] = why end
         end

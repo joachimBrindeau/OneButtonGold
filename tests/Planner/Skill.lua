@@ -107,6 +107,22 @@ do -- the hardest recipe comes first where only skill counts, even when an easie
   p = hard(tiers, 10, { prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(400), [5] = sale(3000) } }) eq(find(p, 4), nil, "never beyond the loss that is accepted")
 end
 
+do -- easy crafts do not count while a harder recipe of the profession can be made, also when that needs a higher loss
+  local function level(each, loss, profs, price)
+    local w = { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = price or sale(400) },
+      profile = { point = 60, skillTime = 0, plain = 0, least = 0.5 }, loss = loss }
+    return follow(w, world(gives(each, 10, profs), w), "easy left out")
+  end
+  local each = { [3] = 0.25, [4] = 1 }
+  p = level(each) eq(#p.lines, 0, "no green craft instead of the orange one") eq(p.needs.X, 200, "tells the loss it needs")
+  p = level(each, p.needs.X) eq(find(p, 4).runs, 10, "which is enough") eq(find(p, 3), nil, "still no green one") eq(p.needs, nil, "nothing more to accept")
+  p = level({ [3] = 0.25 }) eq(find(p, 3) ~= nil, true, "green when nothing harder is known") eq(p.needs, nil, "no loss would help")
+  p = level(each, 0, { [4] = "Y" }) eq(find(p, 3) ~= nil, true, "a harder one of another profession changes nothing") eq(p.needs.Y, 200, "each has its own") eq(p.needs.X, nil, "only that one")
+  local young = sale(400) young.days = 1
+  p = level(each, 0, nil, young) eq(find(p, 3) ~= nil, true, "nor one that cannot be planned at any loss")
+  p = level({ [3] = 0.75, [4] = 1 }) eq(find(p, 3) ~= nil, true, "yellow is hard enough") eq(p.needs, nil, "the profession levels")
+end
+
 -- parts give points too
 p = F.plan({ recipes = { recipe(3, { 1, 2 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000), [6] = sale(50) }, points = gives({ [1] = 1 }, 25) })
 eq(find(p, 1, true) ~= nil, true, "made") eq(p.points.X, 25, "the points of a part")
