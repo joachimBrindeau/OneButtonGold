@@ -4,7 +4,21 @@ local eq = G.eq
 local function round(cost, action, held, contest)
   G.new()
   local cache, points, orders = nil, held or 0, 0
+  local localized = action == "localized"
+  local title, input, token, faction = "Delivery", "Item1", "Token", "Faction"
+  if localized then
+    title, input, token, faction = "Fracht für die Küste", "Ballentuch", "Hafenmarke", "Küstenwache"
+    GetLocale = function() return "deDE" end
+    GetTitleText = function() return title end
+    C_QuestLog.GetTitleForQuestID = GetTitleText
+    local name = C_Item.GetItemNameByID
+    C_Item.GetItemNameByID = function(id) return id == 1 and input or id == 5 and "Seemannsmesser" or name(id) end
+    C_Reputation.GetFactionDataByID = function(id) if id == 7 then return { name = faction, currentStanding = 300 } end end
+    ACCEPT, CONTINUE, COMPLETE_QUEST = "Annehmen", "Weiter", "Quest abschließen"
+    UnitName = function() return "Händlerin" end
+  end
   local quest = { questID = 10, key = "questID", g = { { objectiveID = 1, cost = { { "i", 1, 1 } } } } }
+  if localized then quest.minReputation = { 7, 300 } end
   local sale = { itemID = 5, cost = { { "c", 9, 2 } }, parent = { npcID = 27 } }
   ATTC = {
     AddEventHandlerOnce = function(_, fn) cache = fn end,
@@ -20,12 +34,12 @@ local function round(cost, action, held, contest)
     Quest = { requiredRaces = nothing, requiredClasses = nothing, startedBy = nothing, preQuestSingle = nothing,
       preQuestGroup = nothing, questFlags = nothing, reputationReward = nothing, requiredMinRep = nothing,
       requiredLevel = function() return 1 end,
-      specialFlags = function() return 1 end, name = function() return "Delivery" end, finishedBy = function() return { { 27 } } end },
+      specialFlags = function() return 1 end, name = function() return title end, finishedBy = function() return { { 27 } } end },
   } end
   C_QuestLog.GetQuestRewardCurrencies = function() return { { currencyID = 9, totalRewardAmount = 2 } } end
   HaveQuestRewardData = function() return true end
   GetQuestLogRewardMoney = function() return 20 end
-  C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = points, maxQuantity = 0 } end
+  C_CurrencyInfo.GetCurrencyInfo = function() return { name = token, quantity = points, maxQuantity = 0 } end
   local buy = BuyMerchantItem
   BuyMerchantItem = function(slot, n)
     local offer = G.goods[slot]
@@ -38,7 +52,7 @@ local function round(cost, action, held, contest)
   end
   local C = G.login(action == "skip")
   local ns = G.ns
-  local vendor = { name = "Trader Bob", continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
+  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
   ns.Nearest = function() return vendor end
   ns.AtStopNPC = function(near) return near == vendor end
   cache()
@@ -82,8 +96,8 @@ local function round(cost, action, held, contest)
   end
   eq(ns.Line(5) and ns.Line(5).left, 1, "the reward makes a resale worthwhile")
   eq(C.NextStep().phase, "delivery", "the chosen resale leads to its quest first")
-  eq(ns.Deliveries.Rows()[1].name, "Delivery at Trader Bob", "the row names the source")
-  eq(ns.Deliveries.Rows()[1].note, "1 Item1", "the row shows the known cost")
+  eq(ns.Deliveries.Rows()[1].name, title .. " at " .. vendor.name, "the row names the source")
+  eq(ns.Deliveries.Rows()[1].note, "1 " .. input, "the row shows the known cost")
   eq(ns.KeptAside(1), 1, "the turn-in is kept out of the posting stock")
   if action == "replace" then
     G.questLog[10] = true
@@ -106,9 +120,29 @@ local function round(cost, action, held, contest)
     eq(ns.Line(5), nil, "the existing skip action drops its resale")
     return
   end
+  if localized then
+    G.has(ns.Sources.CostText(0, { { key = "f7", qty = 300 } }), faction)
+    G.questWindow(10, "detail")
+    eq(C.NextStep().text, ACCEPT .. " " .. title, "the button uses the localized accept caption")
+    C.Run()
+    eq(G.questLog[10], true, "acceptance uses the open quest ID")
+  end
   G.questLog[10] = true
   G.questItems = { { 1, 1 } }
   G.questWindow(10, "progress", 0)
+  if localized then
+    eq(C.NextStep().text, CONTINUE .. " " .. title, "the progress caption is localized")
+    G.questWindow(10, "reward", 0)
+    eq(C.NextStep().text, COMPLETE_QUEST .. " " .. title, "the reward caption is localized")
+    G.refusal = "Kein Platz im Inventar"
+    C.Run()
+    G.second()
+    eq(C.NextStep().text, G.refusal, "the refusal is shown verbatim")
+    eq(G.turns, 0, "the refusal did not complete the quest")
+    G.refusal = nil
+    ns.Deliveries.Scanned()
+    G.questWindow(10, "progress", 0)
+  end
   G.onTurn = function() G.bag[1], points, G.questPaid = nil, points + 2, 50 end
   C.Run()
   eq(G.turns, 1, "one confirmed turn-in")
@@ -118,7 +152,7 @@ local function round(cost, action, held, contest)
   eq(entry.why, nil, "unobserved reward amounts are not logged as receipts")
   eq(ns.KeptAside(1), 0, "the confirmation releases the goods")
   G.second()
-  G.goods = { { id = 5, price = 0, stock = 1, extended = true, costs = { { 9, cost, "Token" } } } }
+  G.goods = { { id = 5, price = 0, stock = 1, extended = true, costs = { { 9, cost, token } } } }
   G.fire("MERCHANT_SHOW")
   eq(orders, 0, "opening the shop does not spend currency")
   if cost ~= 2 then
@@ -128,7 +162,8 @@ local function round(cost, action, held, contest)
     eq(ns.Deliveries.Active(), false, "the new scan releases the refused resale for replanning")
     return
   end
-  G.has(C.NextStep().text, "2 Token")
+  G.has(C.NextStep().text, "2 " .. token)
+  if localized then G.has(C.NextStep().text, C_Item.GetItemNameByID(5)) end
   if action == "no answer" or action == "no payment" then
     G.slow = true
     C.Run()
@@ -167,6 +202,7 @@ local function round(cost, action, held, contest)
 end
 
 round(2)
+round(2, "localized")
 round(3)
 round(2, "skip")
 round(2, "poor")
