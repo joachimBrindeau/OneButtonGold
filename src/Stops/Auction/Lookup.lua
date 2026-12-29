@@ -13,7 +13,7 @@ local early, more = {}, false -- items asked ahead in this visit, and whether th
 local queued -- more to ask ahead, once the game is ready
 
 -- False once an answer is too old, or a request got lost.
-local function fresh(l) return l and time() - l.sent < (l.tiers and 30 or ns.ANSWER / 2) end
+local function fresh(l) return l and not l.dropped and time() - l.sent < (l.tiers and 30 or ns.ANSWER / 2) end
 
 -- Asks for the listings of an item. Nil when the game is not ready. lost: the request before, when it got no answer.
 local function ask(phase, id, lost)
@@ -28,7 +28,7 @@ local function ask(phase, id, lost)
   -- What is sold one by one has no unit price to sort by. Blizzard and Auctionator sort it by buyout.
   local order = Enum.AuctionHouseSortOrder
   search(key, { { sortOrder = info.isCommodity and order.Price or order.Buyout, reverseSort = false } }, false)
-  return { id = id, key = key, phase = phase, sent = time(), since = lost and lost.sent }
+  return { id = id, key = key, phase = phase, sent = time(), since = lost and (lost.since or lost.sent) }
 end
 
 local function lookupOf(id) return live and live.id == id and live or others[id] end
@@ -80,7 +80,7 @@ function A.Ahead(phase, ids)
   if blocked and not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
   for _, id in ipairs(ids) do
     local l = others[id]
-    local lost = l and l.phase == phase and not l.tiers and not l.since and l
+    local lost = l and l.phase == phase and not l.tiers and (l.dropped or not l.since) and l
     if (lost or not early[id]) and not fresh(l) and not (live and live.id == id) then
       local asked = ask(phase, id, lost)
       if asked then early[id], others[id] = true, asked else queued = true end -- one that still loads does not hold up the rest
@@ -122,14 +122,14 @@ end
 
 -- Asked again on the next look, not here: that could be dropped too, without end.
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-  if live and not live.tiers then live = nil end
-  for id, l in pairs(others) do if not l.tiers then others[id] = nil end end -- the game does not say which one
+  if live and not live.tiers then live.dropped = true end
+  for _, l in pairs(others) do if not l.tiers then l.dropped = true end end -- the game does not say which one
 end)
 
 -- The first answer can be empty although there are listings: then ask once more, or we would price without a comparison.
 local function results(l, has, full, quantity)
   if has and (full or quantity > 0) or repeated[l.id] then
-    repeated[l.id], l.tiers = nil, nil
+    repeated[l.id], l.tiers, l.dropped = nil, nil, nil
     return {}
   end
   repeated[l.id], others[l.id] = true, nil
