@@ -3,6 +3,11 @@ local G, map, clock, bags = ...
 
 return function()
   securecallfunction = function(fn, ...) return fn(...) end -- the game shows an error and goes on. Here it must fail the test
+  CopyTable = function(source, shallow)
+    local copy = {}
+    for key, value in pairs(source) do copy[key] = type(value) == "table" and not shallow and CopyTable(value) or value end
+    return copy
+  end
   G.bank = {}
   G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
   G.searches, G.posted, G.started, G.confirmed, G.cancelled = {}, {}, 0, 0, 0

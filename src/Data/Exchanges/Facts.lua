@@ -36,8 +36,7 @@ local function built()
     for _, old in ipairs(r.gives or {}) do gives[#gives + 1] = old end
     for _, reward in ipairs(rewards) do gives[#gives + 1] = reward end
     -- Add removes the old record's reward index before adding the new one.
-    local updated = {}
-    for field, value in pairs(r) do updated[field] = value end
+    local updated = CopyTable(r, true)
     updated.gives = gives
     X.Add(updated)
   end, function() ready = true changed() end)
