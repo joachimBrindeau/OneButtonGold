@@ -28,6 +28,7 @@ src/Plan/Worthwhile.lua
 src/Plan/Needs.lua
 src/Data/Market/Prices.lua
 src/Data/Market/Vendors.lua
+src/Data/Market/Market.lua
 src/Data/Market/History.lua
 src/Data/Market/Wanted.lua
 src/Data/Market/Sales.lua

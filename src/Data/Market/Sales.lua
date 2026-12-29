@@ -1,6 +1,11 @@
 -- Supplies evidence about demand on the Auction House.
 local _, ns = ...
 
+ns.On("PLAYER_LOGIN", function()
+  local sales = ns.db.sales
+  sales[ns.market] = sales[ns.market] or {}
+end)
+
 local HALF_LIFE = 14 * 24 * 3600 -- old sales say less about today
 -- What is left of something learned at this time.
 function ns.Fade(at) return 0.5 ^ ((time() - at) / HALF_LIFE) end

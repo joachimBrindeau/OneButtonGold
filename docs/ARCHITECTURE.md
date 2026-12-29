@@ -44,6 +44,7 @@ To change something, open the file of that job:
 | | `Addons/TomTom.lua` | The arrow of TomTom |
 | | `Addons/RoutePlanner.lua` | The route planner the player has: Polestar or Shortest Path Forever |
 | | `Data/Travel/Places.lua` | Where things are, and which is nearest |
+| | `Data/Market/Market.lua` | Which Auction House we are keeping records for |
 | `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
 | | `Data/Market/Vendors.lua` | What vendors sell and ask, as last seen |
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |
@@ -108,7 +109,7 @@ A module may read another module's table only inside functions, never while load
 
 ## `ns`: shared state, helpers, event dispatch
 - `ns.db`, `ns.char`: saved variables, set and defaulted on `PLAYER_LOGIN`.
-- `ns.market`: the ruleset and faction, like "PvP Horde". `ns.db.sales` and `ns.db.prices` are kept per market.
+- `ns.market`: the ruleset and faction, like "PvP Horde". `Market.lua` sets it at login before `Sales.lua` and `History.lua` open their saved tables for that market.
 - `ns.at`: open windows, keys `ah`, `mail`, `merchant`, `trainer`, `craft` and `bank`.
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order, each through the game's `securecallfunction`: an error is shown, and the others still run. So do bag watches and the looks of each second at the Auction House. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.

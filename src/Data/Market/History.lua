@@ -5,19 +5,9 @@ local KEEP = 21 -- days of prices to keep
 local FIRST = time({ year = 2020, month = 1, day = 1, hour = 0 }) -- days start at midnight. Saved prices count from here
 local function today() return math.floor((time() - FIRST) / 86400) end
 
--- The Auction House is shared by all realms with the same rules, one for each faction. The game has no name for it.
-local function marketName()
-  local function rule(name) return C_GameRules.IsGameRuleActive(Enum.GameRule[name]) end
-  local pvp, rp = rule("PvPRuleset"), rule("RPRuleset")
-  local rules = pvp and rp and "RPPvP" or pvp and "PvP" or rp and "RP" or rule("HardcoreRuleset") and "HC" or "PvE"
-  return rules .. " " .. UnitFactionGroup("player")
-end
-
 ns.On("PLAYER_LOGIN", function()
-  local db = ns.db
-  ns.market = marketName()
-  db.sales[ns.market] = db.sales[ns.market] or {}
-  db.prices[ns.market] = db.prices[ns.market] or {}
+  local prices = ns.db.prices
+  prices[ns.market] = prices[ns.market] or {}
 end)
 
 -- The lowest price in a scan, and how many were listed.
