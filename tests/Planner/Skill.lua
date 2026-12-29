@@ -36,7 +36,9 @@ local function far(way)
   return { recipes = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }) }, vendor = { [6] = 500 },
     errand = function(todo, kind, id) if kind == "vendor" and id == 6 then todo.far = way end end }
 end
-eq(find(world(gives({ [4] = 1 }), far(1e6)), 4), nil, "too far") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "nor is the way too long")
+eq(find(world(gives({ [4] = 1 }), far(1e6)), 4), nil, "too far") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4), nil, "for skill too")
+eq(find(patient(gives({ [4] = 1 }), far(40)), 4) ~= nil, true, "a short way is worth its points")
+eq(find(patient(gives({ [4] = 1 }, 6), far(1700)), 4), nil, "no long trip for a few points")
 local function unsold() return { rate = function() return 1 end, daily = function(id) return id == 4 and 0 or 1000 end } end
 eq(find(world(gives({ [4] = 1 }), unsold()), 4), nil, "waits too long for a buyer") eq(find(patient(gives({ [4] = 1 }), unsold()), 4) ~= nil, true, "nor is that wait")
 

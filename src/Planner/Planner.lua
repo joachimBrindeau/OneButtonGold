@@ -293,7 +293,7 @@ local function try(c, n, stock, gold, env)
   local counted, waits = seconds, waiting(c, n, worth, env)
   if points > 0 and profit >= 0 then
     local free = 1 - profile(env).skillTime
-    counted, waits = seconds - (skilled + trips) * free, waits * (1 - free * (enough or n) / n)
+    counted, waits = seconds - skilled * free, waits * (1 - free * (enough or n) / n)
   end
   local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
