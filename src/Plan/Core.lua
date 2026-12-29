@@ -156,6 +156,7 @@ end
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local opps, loading, recipes = loaded(job, ns.Sources.Opportunities)
+  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
   if C.Collects() then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
@@ -182,7 +183,7 @@ local function make(job)
   }
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
-  if making ~= job then return end
+  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end

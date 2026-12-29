@@ -44,6 +44,24 @@ do -- a paid vendor stack can arrive between two frames of planning
   eq(find(5).toPost, 20, "the new plan still posts the stack")
 end
 
+do -- Closing a window during logout can refresh before its saved variables are written.
+  for _, planning in ipairs({ false, true }) do
+    C = S.two(true) G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show()
+    local char, old = OneButtonGoldCharDB, OneButtonGoldCharDB.plan
+    char.paid[5], G.bag[5], S.find(5).toPost = 50, 1, 1
+    if planning then G.lag = 6 C.MakePlan() eq(C.Planning(), true, "the replacement is still being made") end
+    local slots, counts = C_Container.GetContainerNumSlots, C_Item.GetItemCount
+    C_Container.GetContainerNumSlots, C_Item.GetItemCount = function() return 0 end, function() return 0 end
+    G.gold, G.professions = 0, {}
+    char.scanned, G.clock = G.clock + 1, G.clock + 2 -- the refresh sees newer prices
+    G.fire("BANKFRAME_CLOSED")
+    for _ = 1, 500 do if not C.Planning() then break end G.frameEnds() end
+    eq(char.plan, old, "an unavailable backpack cannot replace the saved plan")
+    eq(char.paid[5], 50, "its goods keep the price we paid")
+    C_Container.GetContainerNumSlots, C_Item.GetItemCount = slots, counts
+  end
+end
+
 do -- if goods keep arriving, finish the Auction House visit without replacing the old plan
   C = flip() G.fire("MERCHANT_CLOSED") C.Skip(line())
   local old = OneButtonGoldCharDB.plan
