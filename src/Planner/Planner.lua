@@ -141,9 +141,10 @@ local function take(units, n, stock, parts)
         stock.owned[u.id] = stock.owned[u.id] + runs * r.yield - need
         parts[#parts + 1] = { u = u, runs = runs }
       else
-        local supply = stock.supply[u.id] or u.supply
+        local key = u.source == "vendor" and -u.id or u.id -- item IDs are positive; vendor stock is separate from AH supply
+        local supply = stock.supply[key] or u.supply
         if need > supply then return end
-        stock.supply[u.id] = supply - need
+        stock.supply[key] = supply - need
         stock.bought[u.id] = u.source
         stock.carried[u.id] = (stock.carried[u.id] or 0) + need
         cost, safe = cost + need * u.unit, safe + need * u.safe
