@@ -38,10 +38,16 @@ local function cheapest(id, env, busy, depth)
   return best
 end
 
+-- The gold and time that each run takes besides its inputs: those of the balances it pays with. Less than nothing when earning them brings gold.
+local function fixed(o)
+  local way = o.exchange
+  return way and way.cost or 0, way and way.seconds or 0
+end
+
 -- What one run costs, now and at usual prices, and the source of each input. Nil when an input has no known price.
 function costOf(o, env, busy, depth)
-  if o.exchange then return o.exchange.cost, o.exchange.cost, {} end
-  local cost, safe, units = 0, 0, {}
+  local cost, units = fixed(o), {}
+  local safe = cost
   for i, input in ipairs(o.inputs) do
     local u = cheapest(input[1], env, busy, depth)
     if not u then return end
@@ -88,7 +94,7 @@ local function candidate(o, env, changed)
   local sale = not env.skip[o.key] and env.price(o.output)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costFor(o, env, changed)
-  if not cost or cost <= 0 and not o.exchange then return end
+  if not cost or cost <= 0 and units[1] then return end
   local sold, expired, unit, priced = env.sales(o.output)
   local price = P.Ask(sale, unit, priced)
   local rate = env.rate and env.rate(o.output)
@@ -98,7 +104,6 @@ local function candidate(o, env, changed)
   local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run
   if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
-  if o.exchange and not pays then return end
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
   local daily, way = rate and env.daily(o.output), profile(env)
   local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.listed, daily and daily * way.demand)
@@ -218,15 +223,16 @@ end
 local function try(c, n, stock, gold, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
-  local exchange = c.o.exchange
-  if exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end
+  if c.o.exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end -- one in each plan
   local after, parts = { owned = over(stock.owned), supply = over(stock.supply), casts = casts, from = over(stock.from),
     carried = over(stock.carried), bought = {}, used = {} }, {}
   local resold = P.FromVendor(c.o) and c.o.output -- always bought: those we own are no materials for it
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
-  if exchange then spend = math.max(0, exchange.cost) end
+  local gold1, seconds1 = fixed(c.o)
+  local worth = spend + gold1 * n
+  spend = math.max(0, worth)
   if resold then after.owned[resold] = nil end -- crafts may still use them
   if spend > math.max(0, gold) then return end -- what we own already costs nothing more
   -- The rest only now: most tries end above.
@@ -244,7 +250,7 @@ local function try(c, n, stock, gold, env)
       if brings <= safe * P.SLIPPAGE then return end
     end
   end
-  local worth, paid = exchange and exchange.cost or spend, spend
+  local paid = spend
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
@@ -274,7 +280,7 @@ local function try(c, n, stock, gold, env)
   if tooLow then return end
   local profit = expectedProfit(income, worth, c.share, c.lost * n)
   if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
-  local seconds = exchange and exchange.seconds or crafting(c.o, n, env)
+  local seconds = crafting(c.o, n, env) + seconds1 * n
   local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
   local hard = points > 0 and (env.points(c.o)) or 0 -- the most skill one craft in it gives
   local useful = points > 0 and (enough or n) >= n -- all runs of the product, or of one of its parts, give skill
@@ -311,7 +317,6 @@ end
 -- do not pay for the trips and the loads of their goods. Nil when we cannot tell: a part can be made for several runs at once,
 -- and what we own may need a reason why it stays unused, which try() gives.
 local function refused(c, stock, gold, env)
-  if c.o.exchange then return end
   local resold, todo, gain, buys = P.FromVendor(c.o) and c.o.output, {}, c.income, false
   for _, u in ipairs(c.units) do
     if u.recipe then return end
