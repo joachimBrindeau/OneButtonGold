@@ -53,15 +53,16 @@ end
 -- Endless while the item is not loaded: better than sending the player to clean up for nothing.
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
 -- How many more fit in the stacks we already have.
-function ns.InStacks(id)
-  local stack = stackSize(id)
+local function inStacks(id, stack)
   return stack < math.huge and -ns.Bags(id) % stack or stack
 end
+function ns.InStacks(id) return inStacks(id, stackSize(id)) end
 -- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.
 -- making: for that craft, which may use it.
 function ns.Room(id, making)
   local free = slots(id) - (making and 0 or 1)
-  return ns.InStacks(id) + (free > 0 and free * stackSize(id) or 0)
+  local stack = stackSize(id)
+  return inStacks(id, stack) + (free > 0 and free * stack or 0)
 end
 -- How many slots the player must free before this many fit.
 function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
@@ -72,14 +73,21 @@ function ns.FitAll(list)
     local free, family = C_Container.GetContainerNumFreeSlots(bag)
     if family == 0 then general = general + free else special[#special + 1] = { free = free, family = family or 0 } end
   end
+  local qty = {}
+  for _, g in ipairs(list) do qty[g.id] = (qty[g.id] or 0) + g.qty end
   for _, g in ipairs(list) do
-    local need, kind = math.max(0, math.ceil((g.qty - ns.InStacks(g.id)) / stackSize(g.id))), C_Item.GetItemFamily(g.id) or 0
-    for _, bag in ipairs(special) do
-      local n = bit.band(bag.family, kind) > 0 and math.min(need, bag.free) or 0
-      need, bag.free = need - n, bag.free - n
+    local id = g.id
+    if qty[id] then
+      local stack, kind = stackSize(id), C_Item.GetItemFamily(id) or 0
+      local need = stack < math.huge and math.max(0, math.ceil((qty[id] - inStacks(id, stack)) / stack)) or 0
+      qty[id] = nil
+      for _, bag in ipairs(special) do
+        local n = bit.band(bag.family, kind) > 0 and math.min(need, bag.free) or 0
+        need, bag.free = need - n, bag.free - n
+      end
+      general = general - need
+      if need > 0 and general < 1 then return false end -- one slot stays empty
     end
-    general = general - need
-    if need > 0 and general < 1 then return false end -- one slot stays empty
   end
   return true
 end

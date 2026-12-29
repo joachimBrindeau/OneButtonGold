@@ -79,3 +79,10 @@ do -- herb bags have 36 free slots here, the backpack 2
   eq(G.ns.FitAll({ herb, other }), true, "herbs leave the backpack alone") eq(G.ns.FitAll({ other, herb }), true, "in any order")
   eq(G.ns.FitAll({ other, { id = 3, qty = 20 } }), false, "one slot stays empty")
 end
+
+do -- a bank withdrawal or mail run can contain two groups of the same item
+  G.start() G.stack, G.slots, G.bag[2] = 20, 1, 15
+  local list = { { id = 2, qty = 4 }, { id = 2, qty = 4 } }
+  eq(G.ns.FitAll(list), false, "two deliveries cannot both use the same five stack spaces")
+  G.slots = 2 eq(G.ns.FitAll(list), true, "one slot for the rest and one kept free")
+end
