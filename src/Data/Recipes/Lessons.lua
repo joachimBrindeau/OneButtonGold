@@ -7,7 +7,8 @@ local function tipLines(item)
   return tip and tip.lines and #tip.lines >= 2 and tip.lines or nil
 end
 
--- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil when it is not our profession.
+-- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil and false when it is
+-- not our profession, nil alone while its tooltip still loads.
 function ns.Sources.SkillFor(item, ranks)
   local lines = tipLines(item)
   if not lines then ns.Sources.loading = true return end
@@ -18,6 +19,7 @@ function ns.Sources.SkillFor(item, ranks)
       if need then return need, need <= rank end
     end
   end
+  return nil, false
 end
 
 -- What a recipe item or a bag costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.

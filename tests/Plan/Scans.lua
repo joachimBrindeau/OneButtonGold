@@ -42,6 +42,7 @@ do
   local tip = C_TooltipInfo.GetItemByID
   C_TooltipInfo.GetItemByID = function(id)
     if id < 50 or id > 55 then return tip(id) end
+    if id == 51 then return end -- still loads
     local prof = id == 52 and "Cooking" or "Tailoring"
     local skill = id == 53 and 76 or 70
     return { lines = { {}, { leftText = ("Requires %s (%d)"):format(prof, skill) } } }
@@ -53,7 +54,7 @@ do
   local done = OneButtonGoldCharDB.scan.done
   eq(done[50], true, "scans a recipe item only AllTheThings knows, before we have its skill")
   eq(done[56], true, "scans a book for the next usable rank")
-  eq(asked[51], 1, "scans a saved recipe item shared with AllTheThings only once")
+  eq(asked[51], 1, "scans a recipe item whose tooltip still loads, once though both databases know it")
   for id, why in pairs({ [52] = "wrong profession", [53] = "above the cap", [54] = "forgotten profession",
     [55] = "already known", [57] = "rank needs more skill", [58] = "rank needs more levels", [59] = "later rank" }) do
     eq(done[id], nil, "does not scan a lesson we cannot use: " .. why)
