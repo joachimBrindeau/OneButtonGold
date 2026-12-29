@@ -56,19 +56,15 @@ eq(tenfold(200), 0, "one product must pay for all of a part at its usual price")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
 do -- a chain can still be tried when its usual price does not pay, in case the materials are already owned
   local prices = { [3] = sale(200, 50), [6] = sale(50, nil, 200) }
-  local result = P.Plan(viaOre, { recipes = { [1] = { viaOre[2] } }, skip = {},
-    price = function(id) return prices[id] end,
-    vendor = function() end, have = function() return 0 end, free = function() return 0 end,
-    sales = function() return 0, 0 end,
-    paid = function() error("a purchase refused at the usual price does not need its recorded cost") end }, 100000)
+  local result = P.Plan(viaOre, G.env({ recipes = { [1] = { viaOre[2] } }, prices = prices,
+    paid = function() error("a purchase refused at the usual price does not need its recorded cost") end }), 100000)
   eq(#result.lines, 0, "do not buy for a chain that only pays at today's price")
 end
 do -- materials we own count at what selling them would bring
   -- Ten of Item1 are owned, at this price each.
   local function using(inputs, prices, paid, gold)
-    return P.Plan({ recipe(3, inputs) }, { errand = function() end, seconds = function() return 0 end, skip = {},
-      price = function(id) return prices[id] and sale(prices[id]) end, vendor = function() end, have = function() return 0 end,
-      free = function(id) return id == 1 and 10 or 0 end, sales = function() return 0, 0 end, paid = function(id) return id == 1 and paid or nil end }, gold)
+    return P.Plan({ recipe(3, inputs) }, G.env({ price = function(id) return prices[id] and sale(prices[id]) end,
+      free = function(id) return id == 1 and 10 or 0 end, paid = function(id) return id == 1 and paid or nil end }), gold)
   end
   local function owned(price, material, paid)
     local p = using({ 1, 1 }, { [1] = material, [3] = price }, paid, 0)
@@ -84,9 +80,8 @@ do -- materials we own count at what selling them would bring
   -- A smaller batch can use the inexpensive stock without buying a dearer replacement.
   local r = recipe(3, { 1, 1, 6, 1 })
   local function withPaid(opps, recipes, prices, free, paid)
-    local env = { recipes = recipes, errand = function() end, seconds = function() return 0 end,
-      skip = {}, unused = {}, price = function(id) return prices[id] end, vendor = function() end, have = function() return 0 end,
-      free = function(id) return free[id] or 0 end, paid = function(id) return paid[id] end, sales = function() return 0, 0 end }
+    local env = G.env({ recipes = recipes, unused = {}, prices = prices,
+      free = function(id) return free[id] or 0 end, paid = function(id) return paid[id] end })
     return P.Plan(opps, env, 100000), env.unused
   end
   p = withPaid({ r }, nil, { [1] = sale(100), [3] = sale(108), [6] = sale(1) }, { [1] = 1, [6] = 2 }, { [1] = 100 })

@@ -29,7 +29,7 @@ do
   C = flip() C.SetLimit(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
 
   for where, spend in pairs({ nowhere = 25000, bank = 5000, mail = 5000 }) do
-    C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+    C = G.start() G.learn() G.meetMerchant()
     if where == "bank" then G.bank[1] = 200 elseif where == "mail" then OneButtonGoldCharDB.mail[1] = 200 end
     C.MakePlan() eq(OneButtonGoldCharDB.plan.spend, spend, "materials: " .. where) eq(line().unitCost, 250, "they still have their value: " .. where)
   end
@@ -46,9 +46,9 @@ do
   -- Item3 costs 200 to make, lists at 1000 today and at 600 on its low days.
   local P = G.planner()
   local function own(sold, expired, unit, now)
-    return P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = {}, errand = function() end, seconds = function() return 0 end, skip = {},
-      sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function() return 200 end,
-      price = function(id) if id == 3 then return { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } end end }, 1e6).lines[1]
+    return P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, G.env({
+      sales = function() return sold, expired, unit, unit and sold or 0 end, deposit = function() return 0 end, vendor = function() return 200 end,
+      prices = { [3] = { now = now or 1000, low = 600, median = 700, days = 9, listed = 5000 } } }), 1e6).lines[1]
   end
   eq(own(0, 0).price, 600, "no sales: the low days") eq(own(50, 0, 800).price, 800, "proven at 800")
   eq(own(50, 0, 800, 500).price, 500, "never above today's price") eq(own(50, 0, 210), nil, "our real price does not pay")
@@ -67,7 +67,7 @@ do
   eq(sell(20, 20 * 700).unit, 800, "the average") eq(sell(10).unit, 800, "a mail without a price changes nothing")
   eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(OneButtonGoldCharDB.paid), nil, "a sale is not a purchase")
   local function price() C.MakePlan() return line().price end
-  G.scan["3"] = 850 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") eq(price(), 800, "the plan uses it")
+  G.scan["3"] = 850 G.meetMerchant() eq(price(), 800, "the plan uses it")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
@@ -77,9 +77,10 @@ do
   eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "since the first we know of") eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "which stays")
 
   local function viaPart(expired) -- Item3 from Item1, which we make from Item6 at 200
-    local l = P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, { recipes = { { { key = "r1", recipe = 1, output = 1, yield = 1, inputs = { { 6, 1 } } } } }, errand = function() end, seconds = function() return 0 end, skip = {},
-      sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, have = function() return 0 end, free = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
-      price = function(id) if id == 3 then return { now = 600, low = 600, median = 600, days = 9, listed = 5000 } end end }, 1e6).lines
+    local l = P.Plan({ { key = "r3", recipe = 1, output = 3, yield = 1, inputs = { { 1, 1 } } } }, G.env({
+      recipes = { { { key = "r1", recipe = 1, output = 1, yield = 1, inputs = { { 6, 1 } } } } },
+      sales = function() return 49, expired, nil, 0 end, deposit = function() return 0 end, vendor = function(id) return id == 6 and 200 or nil end,
+      prices = { [3] = { now = 600, low = 600, median = 600, days = 9, listed = 5000 } } }), 1e6).lines
     eq(#l, 2, "a part and a product") return math.floor(l[2].profit / l[2].left + 0.5)
   end
   eq(viaPart(0), 370, "all sold") eq(viaPart(50), 185, "half sold, with a material we make")
@@ -91,7 +92,7 @@ do
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
 
-  C = G.start() G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  C = G.start() G.learn() G.meetMerchant()
   -- Like the real one: whole numbers, and nothing for zero.
   local rate, asked, daily, lookups = nil, nil, 500, {}
   local function api(source, item)

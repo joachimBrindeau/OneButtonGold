@@ -34,7 +34,7 @@ function S.visit(id) G.fire("AUCTION_HOUSE_CLOSED") S.arrive(id) end
 function S.drop() OneButtonGoldCharDB.plan = G.ns.Planner.NewPlan() G.ns.Auction.Reset() end -- an empty plan
 function S.meet() -- sees a vendor and his goods, and buys nothing: there is no plan yet
   local plan = OneButtonGoldCharDB.plan
-  OneButtonGoldCharDB.plan = nil G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan = plan
+  OneButtonGoldCharDB.plan = nil G.meetMerchant() OneButtonGoldCharDB.plan = plan
 end
 function S.plan() G.fire("MERCHANT_SHOW") G.ns.Core.MakePlan() end
 function S.ask() G.asks = true S.arrive(5) G.ns.Core.Run() end -- Blizzard asks to confirm the post of Item5
@@ -75,7 +75,7 @@ function S.purchase()
   return G.ns.Core
 end
 
-function S.inboxUpdate() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") local n = OneButtonGoldCharDB.mail[1] G.closeMail() G.tick() G.looted = nil return n end -- leaves before anything is collected
+function S.inboxUpdate() G.openMail() local n = OneButtonGoldCharDB.mail[1] G.closeMail() G.tick() G.looted = nil return n end -- leaves before anything is collected
 function S.find(id) for _, l in ipairs(G.ns.Core.Lines()) do if l.output == id then return l end end end
 function S.confirmed() S.quoted() G.ns.Core.Run() eq(G.confirmed, 1, "confirmed") return G.ns.Core end
 function S.awaited(n, what) eq(OneButtonGoldCharDB.mail[1], n, what) end
@@ -91,7 +91,7 @@ end
 
 -- Learn a recipe and its vendor material price before planning away from the vendor.
 function S.planCraft(prof)
-  G.learn(prof) G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") G.ns.Core.MakePlan()
+  G.learn(prof) G.meetMerchant() G.ns.Core.MakePlan()
 end
 
 function S.bench(yield)

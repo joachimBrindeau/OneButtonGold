@@ -30,7 +30,7 @@ function ns.Total(id, sold, unsold, profit, gap)
 end
 
 ns.On("PLAYER_LOGIN", function()
-  local all, oldest = ns.char.log, time() - LOG_DAYS * 24 * 3600
+  local all, oldest = ns.char.log, time() - LOG_DAYS * ns.DAY
   ns.char.log = {}
   for _, e in ipairs(all) do if e.at >= oldest then ns.Log(e.kind, e) end end
 end)

@@ -41,8 +41,7 @@ local function waits(profile) return runs(profile, { rate = function() return 1 
 eq(waits({}), 1, "two days for one is fine when it pays well") eq(waits({ hold = 3 }), 0, "hold")
 do -- payback
   local prices = { [1] = sale(100), [3] = sale(1000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 0 end,
-    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  local env = G.env({ prices = prices })
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3, cost = 1 }
   local function learn() return P.Learn({}, { lesson }, select(2, P.Plan({}, env, 1000000)), 1000000) end
   local cost = learn()[1].gain * 5 lesson.learn.cost = cost

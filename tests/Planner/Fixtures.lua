@@ -16,8 +16,9 @@ local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
   for i, r in ipairs(w.recipes) do opps[i], recipes[r.output] = r, recipes[r.output] or {} table.insert(recipes[r.output], r) end
-  local env = { recipes = recipes, errand = w.errand or function() end, seconds = w.seconds or function() return 0 end, skip = w.skip or {}, price = function(id) return w.prices[id] end, vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
-    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end, sales = w.sales or function() return 0, 0 end }
+  local env = G.env({ recipes = recipes, errand = w.errand, seconds = w.seconds, skip = w.skip, sales = w.sales, prices = w.prices,
+    vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
+    have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end })
   env.profile = setmetatable(w.profile or { point = w.points and (w.worth or 60) }, { __index = P.BASE })
   env.rate, env.daily, env.fills, env.slots = w.rate, w.daily, w.fills, w.slots
   env.skill = w.points and { points = w.points, loss = w.loss or 0 }

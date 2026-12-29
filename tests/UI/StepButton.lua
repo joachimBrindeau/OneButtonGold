@@ -166,7 +166,7 @@ end
 do -- Mail has its own progress, even while a bag update keeps the lists steady.
   G.start(true) OneButtonGoldFrame:Show()
   G.inbox = { { kind = "seller", id = 5, n = 1, cash = 100, bid = 100 }, { kind = "seller", id = 5, n = 2, cash = 200, bid = 200 } }
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  G.openMail()
   local button = OneButtonGoldFrame.go
   eq(button.text, "Collecting mail 1 of 2...", "collection begins")
   G.fire("BAG_UPDATE_DELAYED")
@@ -214,7 +214,7 @@ OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting 
 
 -- Between the click and the plan, the window says what it waits for.
 do
-  C = G.start(true) G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() S.drop() G.bind = nil
+  C = G.start(true) G.learn() G.meetMerchant() OneButtonGoldFrame:Show() S.drop() G.bind = nil
   C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(OneButtonGoldFrame.go.text, "Making your plan...", "the button too") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
 end
@@ -290,7 +290,7 @@ do
   has(go.text, "Buy 200 Item1") skip() eq(go.text:find("Item1", 1, true), nil, "a material of the Auction House too") eq(G.started, 0, "and spends nothing")
 
   C = G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
-  G.fire("MERCHANT_SHOW") C.MakePlan() G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+  G.fire("MERCHANT_SHOW") C.MakePlan() G.fire("MERCHANT_CLOSED") G.meetMerchant()
   OneButtonGoldFrame:Show() S.arrive(5) G.ns.UI.ShowStep() go = OneButtonGoldFrame.go
   has(go.text, "Post 100 Item5") skip() eq(go.text:find("Post", 1, true), nil, "goods to post wait") eq(G.ns.ToPost(5), 100, "and are not forgotten")
 

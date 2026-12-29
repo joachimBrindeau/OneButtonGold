@@ -187,7 +187,7 @@ local function leave()
   quotes, payments = 0, {}
   for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
   if G.ns.at.mail then G.closeMail() end
-  if G.profession then G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+  if G.profession then G.closeProfession() end
   deliverGoods() -- they are faster than the way to the next place
 end
 local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() end
@@ -196,7 +196,7 @@ local function takeMail()
   G.deliver()
   if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end
 end
-local function mailbox() leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") takeMail() end
+local function mailbox() leave() G.openMail() takeMail() end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
 local function wait(seconds)
@@ -416,7 +416,7 @@ end
 -- The player takes a mail himself, or one of its attachments, while we wait for another one or have no room for it.
 local handMails = 0
 local function mailByHand()
-  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  leave() G.openMail()
   local i = #G.inbox > 0 and random(#G.inbox)
   if not i or i == G.looted then return takeMail() end
   local m = G.inbox[i]
@@ -436,7 +436,7 @@ end
 -- The mailbox closes while a mail is being taken, and is opened again before the next look. The mail may have left just before.
 local reopened = 0
 local function reopenMail()
-  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  leave() G.openMail()
   local i = G.looted
   if not i then return end
   reopened = reopened + 1
@@ -452,7 +452,7 @@ local function reopenMail()
   if random(2) == 1 then takeMail() end
 end
 local function mailFails()
-  leave() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+  leave() G.openMail()
   if not G.looted then return end
   G.looted, failures = nil, failures + 1
   G.fire("MAIL_FAILED") G.tick()

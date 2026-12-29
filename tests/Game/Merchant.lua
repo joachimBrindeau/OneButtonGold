@@ -1,6 +1,8 @@
 -- Simulates merchant inventory, prices, purchases.
 local G = ...
 
+function G.meetMerchant() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") end
+
 return function()
   G.gossip = {}
   Enum.GossipOptionStatus = { Available = 0, Unavailable = 1 }

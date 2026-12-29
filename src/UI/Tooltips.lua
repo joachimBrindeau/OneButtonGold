@@ -41,7 +41,7 @@ local function collected(item)
   end
   if l.farm then
     addValue("Adds to each plan", ns.Signed(l.gain, ns.Rounded))
-    if l.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, l.points), l.prof)) end
+    if l.points then addValue("Skill from each plan", ns.UI.Skill(l.points, l.prof)) end
     GameTooltip_AddDisabledLine(GameTooltip, "The time to farm it is not counted.")
   end
   if l.place then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark it on your map") end
@@ -92,7 +92,7 @@ function ns.UI.RowTooltip(row)
     GameTooltip_AddInstructionLine(GameTooltip, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list")
   end
   local learn = item.learn
-  if learn and learn.stop and (learn.farm or not learn.gain) then collected(item) GameTooltip:Show() return end
+  if ns.UI.OnRoute(learn) then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
     elseif learn.from == "bags" or learn.from == "craft" then addValue("Would sell for", ns.Money(learn.cost))
@@ -103,10 +103,10 @@ function ns.UI.RowTooltip(row)
     if learn.slots then addValue("Bag slots", "+" .. learn.slots) end
     if not learn.cap then addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded)) end
     if learn.cap then addValue("Makes possible", ("+%d %s"):format(learn.room, learn.prof))
-    elseif learn.points then addValue("Skill from each plan", ("about +%.0f %s"):format(math.max(1, learn.points), learn.prof))
+    elseif learn.points then addValue("Skill from each plan", ns.UI.Skill(learn.points, learn.prof))
     elseif not learn.ask then
       local plans = math.max(1, math.ceil(learn.cost / learn.gain))
-      addValue("Pays back after", plans == 1 and "1 plan" or plans .. " plans")
+      addValue("Pays back after", ns.Many(plans, "plan"))
     end
     local from = learn.slots and learn.from == "bags" and "your bags" or LESSONS[learn.from]
     addValue(learn.slots and "Get it from" or "Learn from", learn.place and learn.title or type(learn.who) == "string" and learn.who or from)

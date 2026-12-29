@@ -19,7 +19,7 @@ function ns.Sources.Wanted(lines)
     if ns.Sources.Bound(id) then bound[#bound + 1] = id return end
     local level, equipment = keyLevel(id)
     if not level then C_Item.RequestLoadItemDataByID(id) end
-    local list = level and (ns.char.listed[id] or 0) > 0 and first or equipment and gear or out
+    local list = level and ns.Listed(id) > 0 and first or equipment and gear or out
     list[#list + 1] = id
   end
   ns.Sources.EachRecipe(function(r)
@@ -27,8 +27,8 @@ function ns.Sources.Wanted(lines)
     for _, input in ipairs(r.inputs or {}) do want(input[1]) end
   end)
   local function wantBalance(balance)
-    local key = balance.key
-    if key:sub(1, 1) == "i" then want(tonumber(key:sub(2))) end
+    local kind, id = ns.Sources.CostOf(balance.key)
+    if kind == "i" then want(id) end
   end
   ns.Exchanges.Each(function(r)
     for _, alt in ipairs(r.takes or {}) do
@@ -53,8 +53,8 @@ function ns.Sources.Wanted(lines)
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end
   for _, l in ipairs(lines) do want(l.output) end
-  for _, id in ipairs(out) do first[#first + 1] = id end
-  for _, id in ipairs(gear) do first[#first + 1] = id end
+  tAppendAll(first, out)
+  tAppendAll(first, gear)
   return first, bound
 end
 

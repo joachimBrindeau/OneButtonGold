@@ -58,6 +58,8 @@ function ns.SmallestBag()
 end
 -- Endless while the item is not loaded: better than sending the player to clean up for nothing.
 local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
+-- The most that one stack holds. 1 while the item is not loaded.
+function ns.FullStack(id) return C_Item.GetItemMaxStackSizeByID(id) or 1 end
 -- How many more fit in the stacks we already have.
 local function inStacks(id, stack)
   if stack == math.huge then return stack end
@@ -106,11 +108,15 @@ function ns.Space(id) return math.max(1, slots(id) - 1), stackSize(id) end
 
 -- Purchases on their way by mail.
 function ns.Mailed(id) return ns.char.mail[id] or 0 end
+-- In our auctions.
+function ns.Listed(id) return ns.char.listed[id] or 0 end
 -- All we have of a bag that is not worn: the game may count worn ones too.
 function ns.Unworn(id) return ns.AtHand(id) + ns.Mailed(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
 function ns.Owned(id) return ns.Stored(id) + ns.Mailed(id) end
 function ns.Returning(id) return (ns.char.returning[id] or 0) + (ns.char.expired[id] or 0) end
+-- What we posted that has not sold: in our auctions, or returning.
+function ns.Unsold(id) return ns.Listed(id) + ns.Returning(id) end
 
 -- Goods that are not in the bags or the bank. where: "mail" for purchases on their way, "listed" for our auctions,
 -- "returning" and "expired" for cancelled and expired goods in the mail. Never below zero.

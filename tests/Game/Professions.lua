@@ -1,10 +1,12 @@
 -- Simulates profession windows, recipes, crafting.
 local G = ...
 
+function G.closeProfession() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
+
 -- The player opens the profession once and closes it.
 function G.learn(prof)
   G.profession = prof or "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds()
-  G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+  G.closeProfession()
 end
 
 -- Recipe 77 makes Item3 from two Item1 and one Item2. Recipe 78 is not learned.

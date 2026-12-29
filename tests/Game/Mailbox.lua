@@ -1,6 +1,8 @@
 -- Simulates mailbox queries, invoices, loot delivery.
 local G = ...
 
+function G.openMail() G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") end
+
 -- The server answers after the click: hand over every mail the addon takes.
 function G.deliver()
   while G.looted do

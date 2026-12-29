@@ -7,7 +7,7 @@ local C
 -- A batch of crafts: which one is being made, and a list that does not flicker between the events of one craft.
 for _, first in ipairs({ "cast", "bags" }) do
   C = G.start(true) S.planCraft()
-  G.bag[1], G.bag[2] = 100, 50 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") OneButtonGoldFrame:Show()
+  G.bag[1], G.bag[2] = 100, 50 S.open("Leatherworking") OneButtonGoldFrame:Show()
   for _, r in ipairs(G.rows) do if r.phase == "ah" then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local function buy() for _, r in ipairs(G.rows) do if r.id == 1 then return r.note end end end
   local function settled() for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.5 then t.f(t) end end end
@@ -96,7 +96,7 @@ for _, replace in ipairs({ false, true }) do
   eq(S.entry("crafted").qty, 5, "logged once for the cast that completed")
   eq(old.counted, true, "counts as work for the original round")
   G.casting, G.spell = "Recipe77", 77
-  G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.clock = G.clock + 6
+  G.closeProfession() G.clock = G.clock + 6
   has(text(), "Crafting 10 of 100", "a cast still running past the wait for an answer")
   G.casting, G.spell = nil, nil craft(77, 1)
   eq(goods.toPost, 10, "the next cast of the batch counts too")

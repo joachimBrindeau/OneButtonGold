@@ -27,11 +27,7 @@ end
 local att, spots, C, char
 -- Time goes on until the route is made again.
 local function settle() for _ = 1, 6 do G.clock = G.clock + 1 G.second() G.frameEnds() end end
-local function vendor(id, more)
-  local entry = { itemID = id, parent = { npcID = 1, parent = { headerID = -58 } } }
-  for k, v in pairs(more or {}) do entry[k] = v end
-  return entry
-end
+local vendor = G.soldEntry
 -- Tailoring lists the recipes 90, 91 and 92, taught by the items 50, 51 and 52. The player knows 77.
 local function start(change, window)
   G.new()
@@ -42,7 +38,7 @@ local function start(change, window)
   C_Spell.GetSpellName = function(id) return id >= 90 and id <= 92 and "Recipe" .. id or name(id) end
   local items = { [50] = "Pattern: Recipe90", [51] = "Pattern: Recipe91", [52] = "Pattern: Recipe92" }
   GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end },
+    Support = G.zones(),
     Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
       vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
@@ -50,7 +46,7 @@ local function start(change, window)
     Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
       preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end },
   } end
-  ATTC = { HeaderConstants = { VENDORS = -58 }, GetRawFieldContainer = function() return {} end, GetRawField = function(f, id) return f == "recipeID" and att[id] or nil end }
+  G.allTheThings(att)
   char.read = { Cooking = true }
   if change then change() end
   G.learn("Tailoring") C.SetProfile("learner") G.learn("Tailoring") settle()

@@ -15,8 +15,8 @@ do
     G.fire("AUCTION_HOUSE_SHOW") lookUp(3) lookUp(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", price, price * G.quote[2]) C.Run()
     G.inbox[#G.inbox].bid = price * G.quote[2]
     G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") C.Run() G.deliver() G.closeMail()
-    G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    G.openMail() C.Run() G.deliver() G.closeMail()
+    S.open("Leatherworking") C.Run() G.closeProfession()
     eq(line().toPost, 100, "made at " .. price)
     return line()
   end
@@ -26,7 +26,7 @@ do
   local function mixed(price)
     C = G.start() G.learn() G.bag[1] = 1 OneButtonGoldCharDB.paid[1] = 180
     G.scan["3"], G.market[3] = price, { { price, 50 } }
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+    G.meetMerchant() C.MakePlan()
     if price == 440 then
       local planned = OneButtonGoldCharDB.plan
       G.fire("AUCTION_HOUSE_SHOW")
@@ -43,30 +43,30 @@ do
     G.fire("AUCTION_HOUSE_SHOW") lookUp(3) lookUp(1)
     C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 100) C.Run()
     G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") C.Run() G.deliver() G.closeMail()
-    G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run()
-    G.profession = nil G.fire("TRADE_SKILL_CLOSE")
+    G.openMail() C.Run() G.deliver() G.closeMail()
+    S.open("Leatherworking") C.Run()
+    G.closeProfession()
     G.fire("AUCTION_HOUSE_SHOW") lookUp(3) C.NextStep()
     return line() and line().held and "held" or line() and line().toPost > 0 and "ready" or "not crafted"
   end
   eq(mixed(500), "ready", "a mixed batch that covers its posting floor still goes ahead")
   eq(mixed(350), false, "do not buy and craft goods that would be held at the unchanged price")
   eq(mixed(440), false, "440c covers the craft but not the unchanged live headroom rule")
-  made(110) G.scan["1"] = 40 G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+  made(110) G.scan["1"] = 40 G.meetMerchant() C.MakePlan()
   local kept
   for _, l in ipairs(C.Lines()) do if l.output == 3 and l.toPost > 0 then kept = true assert(P.Floor(l) >= 285, "a new, cheaper plan keeps the floor of goods already made") end end
   eq(kept, true, "the goods are still to be posted")
   G.bag, line().toPost = {}, 0 G.fire("BAG_UPDATE_DELAYED") C.MakePlan() eq(next(OneButtonGoldCharDB.paid), nil, "forgotten once we have none")
   made(110).toPost = 0 G.scan["1"], G.bag[3] = 40, 10 C.MakePlan()
-  G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run()
+  G.bag[1], G.bag[2] = 200, 100 S.open("Leatherworking") C.Run()
   assert(P.Floor(line()) >= 285, "old and new goods together keep the higher cost")
   C = flip() G.goods[1].price = 54 C.Run() eq(P.Floor(line()), 57, "goods to resell: 54 / 0.95") eq(OneButtonGoldCharDB.paid[5], 54, "remembered for the next plan")
   -- the price counts from the confirm click, and next to a material we never paid for
   C = materials() C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 22000) C.Run() eq(OneButtonGoldCharDB.paid[1], 110, "known before the mail")
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED") G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
-  G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(P.Floor(line()), 285, "own Item2 still has its planned value")
+  S.open("Leatherworking") C.Run() eq(P.Floor(line()), 285, "own Item2 still has its planned value")
   C = G.start() G.yield = 2 S.planCraft()
-  G.bag[1], G.bag[2] = 200, 100 G.profession = "Leatherworking" G.fire("TRADE_SKILL_LIST_UPDATE") C.Run() eq(line().unitCost, 125, "two for the price of one craft")
+  G.bag[1], G.bag[2] = 200, 100 S.open("Leatherworking") C.Run() eq(line().unitCost, 125, "two for the price of one craft")
   for _, where in ipairs({ "bank", "mail", "listed" }) do
     C = G.start() OneButtonGoldCharDB.paid[1] = 110
     if where == "bank" then G.bank[1] = 1 else OneButtonGoldCharDB[where][1] = 1 end
@@ -74,7 +74,7 @@ do
   end
   C = flip() line().toPost, line().unitCost, OneButtonGoldCharDB.paid = 5, 90, {} C.MakePlan() eq(line().unitCost, 90, "goods from before prices were remembered")
   C = G.start() G.inbox = { { kind = "buyer", id = 1, n = 10, bid = 1100 }, { kind = "buyer", id = 1, n = 10, bid = 900 } }
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(OneButtonGoldCharDB.paid[1], 110, "the highest price counts, not the last")
+  G.openMail() eq(OneButtonGoldCharDB.paid[1], 110, "the highest price counts, not the last")
 
   for what, t in pairs({ -- the mail of a purchase: bid is for all of them
     ["ten attachments"] = { { kind = "buyer", id = 1, n = 200, stacks = 10, bid = 20000 }, 100 },
@@ -82,7 +82,7 @@ do
     ["no count on the invoice: never too low"] = { { kind = "buyer", id = 1, n = 80, stacks = 4, nocount = true, bid = 20000 }, 250 },
     ["no price"] = { { kind = "buyer", id = 1, n = 80 } },
     ["a sale is not a purchase"] = { { kind = "seller", id = 1, n = 80, bid = 20000 } },
-  }) do C = G.start() G.inbox = { t[1] } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") eq(OneButtonGoldCharDB.paid[1], t[2], what) end
+  }) do C = G.start() G.inbox = { t[1] } G.openMail() eq(OneButtonGoldCharDB.paid[1], t[2], what) end
 end
 
 do -- goods bought at two prices look the same: those that come back count at the dearest, not at the average
@@ -104,7 +104,7 @@ do
   G.fire("AUCTION_HOUSE_SHOW") G.second() C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
   eq(G.ns.AtWork(), 0, "the expired auction is no longer listed")
   eq(S.find(5).left > 0, true, "so the new plan buys more")
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.closeMail()
+  G.openMail() G.deliver() G.closeMail()
   eq(S.find(5).toPost, 100, "the returned stock is ready to post again")
   eq(S.find(5).left, 0, "and replaces what was still to buy")
   eq(G.ns.AtWork(), 5000, "returned stock counts toward the next plan's budget")
@@ -112,10 +112,10 @@ do
   S.arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
   eq(G.ns.AtWork(), 5000, "reposted goods count just once")
   G.inbox = { { kind = "seller", id = 5, n = 100, bid = 100000, cash = 95100, deposit = 100 } }
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.closeMail()
+  G.openMail() G.deliver() G.closeMail()
   eq(G.ns.AtWork(), 0, "sold goods no longer count")
   C.MakePlan()
   G.inbox = { { kind = "expired", id = 5, n = 1 } }
-  G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.deliver() G.closeMail()
+  G.openMail() G.deliver() G.closeMail()
   eq(G.ns.AtWork(), 0, "a return from an untracked auction has no known cost")
 end

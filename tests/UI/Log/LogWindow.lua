@@ -23,7 +23,7 @@ do
   arrive(5) C.Run() eq(entry("posted").qty, 100, "posted") eq(entry("posted").unit, 1000, "for this much") G.fire("AUCTION_HOUSE_CLOSED")
 
   -- Mail collected by hand counts too, and once.
-  local function hand(m, left) G.inbox = { m } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.inbox = left or {} G.fire("MAIL_INBOX_UPDATE") G.tick() G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.tick() end
+  local function hand(m, left) G.inbox = { m } G.openMail() G.looted = nil G.inbox = left or {} G.fire("MAIL_INBOX_UPDATE") G.tick() G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.tick() end
   hand({ kind = "seller", id = 5, n = 60, cash = 60000, bid = 60000 })
   eq(OneButtonGoldCharDB.earned, 57000, "earned") eq(entry("sold").copper, 60000, "received") eq(entry("sold").profit, 57000, "profit") eq(entry("sold").id, 5, "which item") eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 60, "once")
   hand({ kind = "seller", id = 5, n = 10, cash = 10000, bid = 10000 }) eq(count("sold"), 1, "the same again adds up") eq(entry("sold").qty, 70, "both")
@@ -32,7 +32,7 @@ do
   OneButtonGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
   hand({ kind = "expired", id = 5, n = 5 }) eq(entry("expired").qty, 10, "then the other") eq(entry("expired").copper, -20, "the deposit is lost") eq(line().toPost, 10, "to post again")
   local before = OneButtonGoldCharDB.earned
-  G.inbox = { { kind = "seller", id = 5, n = 1, cash = 9, bid = 9 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted, G.hidden = nil, 9 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_INBOX_UPDATE")
+  G.inbox = { { kind = "seller", id = 5, n = 1, cash = 9, bid = 9 } } G.openMail() G.looted, G.hidden = nil, 9 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_INBOX_UPDATE")
   eq(OneButtonGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.closeMail() G.tick()
 
   -- What the window shows, after a /reload.
@@ -179,7 +179,7 @@ end
 
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
-  C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")
+  C = G.start(true) G.cast = 2000 G.learn() G.meetMerchant() OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")
   local function progress() return table.concat({ C.Progress() }, " of ") end
   C.MakePlan() eq(progress(), "0 of 1", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.

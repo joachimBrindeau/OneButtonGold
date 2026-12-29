@@ -41,6 +41,9 @@ local function scanSpecial(who)
   return offered, changed
 end
 
+-- True when a has a price that b does not.
+local function differ(a, b) for id, unit in pairs(a) do if b[id] ~= unit then return true end end return false end
+
 function M.ScanOffers()
   local who, offered, available = UnitName("npc"), {}, {}
   local changed = false
@@ -59,8 +62,7 @@ function M.ScanOffers()
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
     for id, v in pairs(ns.db.vendor) do if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
   end
-  for id, unit in pairs(ns.Sources.offers) do if available[id] ~= unit then changed = true break end end
-  for id, unit in pairs(available) do if ns.Sources.offers[id] ~= unit then changed = true break end end
+  changed = changed or differ(ns.Sources.offers, available) or differ(available, ns.Sources.offers)
   ns.Sources.offers = available
   return loaded, changed or specialChanged
 end

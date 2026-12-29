@@ -192,7 +192,7 @@ function A.RepriceStep()
       if not A.MustCount() then A.Ahead("post", ids) end
       for _ in pairs(priced) do looked = looked + 1 end
       return A.CheckingStep("cancel", ids[1], "Did someone undercut your auction?",
-        looked + #open > 1 and (" (%d of %d)"):format(looked + 1, looked + #open) or nil)
+        looked + 1, looked + #open)
     end
     for _, a in ipairs(open) do check(a) checked[a.auctionID] = time() end -- no answer: leave them on sale
   end

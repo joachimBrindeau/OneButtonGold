@@ -2,7 +2,7 @@
 local _, ns = ...
 local P, C = ns.Planner, ns.Core
 
-local BATCH = 100 -- the most items the game takes in one search. More can disconnect the player
+C.BATCH = 100 -- the most items the game takes in one search. More can disconnect the player
 local TRIES = 3 -- how often one search may get lost
 local LOADING = 3 -- seconds that item levels get to load
 -- The scan in progress. ids: all items to ask for. from: where the current search starts in ids. batch: its items. rows: its answer so far.
@@ -67,7 +67,7 @@ function C.ScanOn()
   end
   local keys, batch = {}, {}
   scan.loading = nil
-  for i = scan.from, math.min(scan.from + BATCH - 1, #scan.ids) do
+  for i = scan.from, math.min(scan.from + C.BATCH - 1, #scan.ids) do
     local id = scan.ids[i]
     local key, loading = ns.Sources.ItemKey(id)
     if loading and time() - scan.since < LOADING then scan.loading = id return end
@@ -111,13 +111,13 @@ local function answered(added)
   end
   if not (C.Scanning() and ours and (added and scan.rows or not added and scan.sent)) then return end
   if not added then scan.rows = {} end
-  for _, row in ipairs(rows) do scan.rows[#scan.rows + 1] = row end
+  tAppendAll(scan.rows, rows)
   scan.sent, scan.since, scan.more = nil, time(), not C_AuctionHouse.HasFullBrowseResults()
   if not scan.more then
     if #scan.rows == 0 and scan.empty == 0 then scan.empty = 1 -- may be a late answer to another search: ask once more
     else
       keep()
-      scan.from, scan.lost, scan.empty = scan.from + BATCH, 0, 0
+      scan.from, scan.lost, scan.empty = scan.from + C.BATCH, 0, 0
       if scan.from > #scan.ids then return stop() end
     end
   end
@@ -246,7 +246,7 @@ end
 -- Each visit makes a new plan, which waits for that before buying.
 local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
-  if arriving() then return ns.Step("plan", "Making your plan...") end
+  if arriving() then return C.PlanningStep() end
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.

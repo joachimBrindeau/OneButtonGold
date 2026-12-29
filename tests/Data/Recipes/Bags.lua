@@ -84,7 +84,7 @@ local looks = 0
 local function questie(get)
   return function()
     known()
-    GetLibQuestieDB = function() return { Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
+    GetLibQuestieDB = function() return { Support = G.zones("{}"),
       Item = { GetAllIds = function() looks = looks + 1 return { 5, 9, 11 } end, Get = get, vendors = function() end } } end
   end
 end

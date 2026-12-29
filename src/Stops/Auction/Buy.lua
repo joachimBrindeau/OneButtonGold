@@ -58,18 +58,18 @@ function A.PurchaseStep()
     { goods = purchase.id })
 end
 
-local function bought(id, qty, total, commodity, shortage)
+local function bought(id, qty, total, commodity, needed)
   if total then ns.Pay(id, total / qty) end -- before its mail tells, which may wait for long
   ns.Mail.Bought()
   A.ForgetPrices(id)
-  if shortage then
+  if needed then
     if commodity then
       A.Paying(id)
       ns.char.plan.bought = true
     end
     ns.Core.Began()
-    ns.Log("bought", { id = id, qty = qty, copper = total and -total })
-  elseif ns.Worthwhile.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
+  end
+  if needed or ns.Worthwhile.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
   ns.Count("mail", id, qty)
   ns.Refresh()
 end

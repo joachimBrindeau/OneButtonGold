@@ -94,9 +94,9 @@ local function settle(name, qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss } or nil
   if p.id then
-    local before = ns.char.listed[p.id]
+    local before = ns.Listed(p.id)
     ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
-    if ns.char.listed[p.id] ~= before then ns.Auction.ForgetUndercut(p.id) end
+    if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
   end
   return n, cost, p.id
 end
@@ -123,7 +123,7 @@ end
 -- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
 -- char.sold: { key, name, left, due, unit, id }. left: units whose mail has not come. due: when it comes.
 -- unit: the price we counted for one. id: only for goods we posted.
-local KEPT = 30 * 24 * 3600 -- mail is kept for 30 days
+local KEPT = 30 * ns.DAY -- mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
 function L.CountSold(auctions)
   local now, known, seen, all = time(), {}, {}, true
@@ -174,8 +174,7 @@ end
 -- Where goods that come back are counted, by the kind of their mail.
 L.BACK = { cancelled = "returning", expired = "expired" }
 function L.Returned(m, count)
-  local function known() return (ns.char.listed[m.id] or 0) + ns.Returning(m.id) end
-  local before = known()
+  local before = ns.Unsold(m.id)
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
   local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
@@ -191,7 +190,7 @@ function L.Returned(m, count)
   local l = ns.Line(m.id)
   if l then
     if unit then ns.Planner.Inherit(l, { toPost = 0, unitCost = unit, loss = loss }) end -- they may allow less of a loss
-    return ns.Planner.Returned(l, count, count - (before - known()))
+    return ns.Planner.Returned(l, count, count - (before - ns.Unsold(m.id)))
   end
   if not unit then return end
   -- Ours, but no longer in the plan: a line of its own, only to post them again.

@@ -30,7 +30,7 @@ end
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
   local near = ns.NearestVendor(id)
-  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), near and near.name or seen and seen.who or "a vendor"), near,
+  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
 end
 
@@ -59,12 +59,12 @@ local function directions(auctionCapped)
     return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"), nil, { pass = "mail" })
   end) or fetch(ns.ToWithdraw(), function(g, n)
     return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"), nil, { pass = "bank" })
-  end, function(id) return math.min(ns.Bank(id), C_Item.GetItemMaxStackSizeByID(id) or 1) end) -- the bank gives whole stacks
+  end, function(id) return math.min(ns.Bank(id), ns.FullStack(id)) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Craft.Lines()) do
     local n, cramped = ns.Craft.Craftable(line)
     if n > 0 then -- the same click starts the craft
-      local places = (ns.char.recipes[line.recipe] or {}).places
+      local places = ns.Sources.Places(line.recipe)
       return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
         "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]), ns.Craft.Skip(line))
     end
@@ -84,7 +84,7 @@ local function directions(auctionCapped)
   local makeRoom = shops[1] and post(true)
   for _ = 1, #shops do
     local shop = ns.TakeNearest(shops)
-    local full = shop.fit == shop.qty or shop.fit >= (C_Item.GetItemMaxStackSizeByID(shop.id) or 1)
+    local full = shop.fit == shop.qty or shop.fit >= ns.FullStack(shop.id)
     if not makeRoom or full and not ns.Overseas(shop.id) then return buy(shop.id, shop.fit) end -- post before a long journey
   end
   if makeRoom then return makeRoom end
@@ -107,13 +107,13 @@ local function directions(auctionCapped)
     return
   end
   local slots = ns.SlotsShort(tight, count)
-  return ns.Step("room", slots == 1 and "Free 1 bag slot" or ("Free %d bag slots"):format(slots), nil,
+  return ns.Step("room", "Free " .. ns.Many(slots, "bag slot"), nil,
     "No room for " .. ns.Goods(count, tight), atMailbox and { pass = "mail" } or nil)
 end
 
 local function nextStep()
   local at = ns.at
-  if C.Planning() then return ns.Step("plan", "Making your plan...") end
+  if C.Planning() then return C.PlanningStep() end
   -- Only posting comes before all recipes are known.
   local unread = ns.Sources.UnreadProfession()
   if unread then

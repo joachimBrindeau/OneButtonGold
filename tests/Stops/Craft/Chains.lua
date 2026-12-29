@@ -16,10 +16,9 @@ do
         G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
       end
     end
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") C.MakePlan()
+    G.meetMerchant() C.MakePlan()
   end
   local function get(key, part) for _, l in ipairs(C.Lines()) do if l.key == key and (l.part or false) == (part or false) then return l end end end
-  local function close() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
 
   world(false, 150) eq(#C.Lines(), 1, "dearer to make") eq(get("r77").inputs[1].unit, 100, "so it is bought")
 
@@ -29,11 +28,11 @@ do
   eq(#phase("ah"), 1, "one material") eq(phase("ah")[1].id, 6, "the ore: Item1 is made, not bought") eq(#phase("vendor"), 1, "and one") eq(phase("vendor")[1].id, 2, "from the vendor")
   G.add(6, 2 * n) G.add(2, n) eq(C.NextStep().about, "Opens Mining", "the part first") open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n), "all of it")
   C_TradeSkillUI.CraftRecipe(80, 10) text() eq(part.left, 2 * n - 10, "ten made")
-  close() C = G.login() part, goods = get("r80", true), get("r77") eq(C.NextStep().about, "Opens Mining", "goes on after a reload")
+  G.closeProfession() C = G.login() part, goods = get("r80", true), get("r77") eq(C.NextStep().about, "Opens Mining", "goes on after a reload")
   open("Mining") eq(text(), ("Craft %d Item1"):format(2 * n - 10), "with the rest") C.Run()
   eq(part.toPost, 0, "a part is never posted") eq(G.bag[1], 2 * n, "all made") text() eq(part.left, 0, "none left to make")
-  G.tick() close() eq(C.NextStep().about, "Opens Leatherworking", "then the product") open("Leatherworking") C.Run() text()
-  eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") close() eq(text(), "Go to the Auction House to post", "done")
+  G.tick() G.closeProfession() eq(C.NextStep().about, "Opens Leatherworking", "then the product") open("Leatherworking") C.Run() text()
+  eq(goods.left, 0, "made") eq(goods.toPost, n, "to be posted") eq(part.left, 0, "used parts are not made again") G.closeProfession() eq(text(), "Go to the Auction House to post", "done")
 
   world() part = get("r80", true) local runs = part.runs G.add(6, runs) open("Mining") C_TradeSkillUI.CraftRecipe(80, 1)
   eq(part.runs, runs - 1, "one craft less to go") G.add(1, -1) text() eq(part.left, runs - 1, "a part that is gone again is not made twice")
@@ -60,12 +59,12 @@ do
   for _ = 1, 3 do local s = C.NextStep() if s.run and s.text:find("Item1") then C.Run() G.tick() end end
   eq(own.toPost, sell, "own goods are posted") eq(own.left, 0, "all of them") eq(G.bag[1], want + sell, "all made") eq(part.left, 0, "parts too")
   open("Leatherworking") C.Run() eq(goods.left, 0, "enough parts") eq(G.bag[1], sell, "goods for sale are not used as materials")
-  G.profession = nil G.fire("TRADE_SKILL_CLOSE") G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
+  G.closeProfession() G.inbox = { { kind = "expired", id = 1, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
   eq(own.toPost, sell + 4, "returned goods are posted again") eq(part.toPost, 0, "and counted once, not for the part too")
 
   world(false, 20) part, own = get("r80", true), get("r80") want = part.left -- by hand, all at once: one more than the parts
   G.add(6, want + 1) open("Mining") C_TradeSkillUI.CraftRecipe(80, want + 1)
-  eq(part.runs, 0, "all parts made") eq(own.toPost, 1, "the one after them is for sale") close()
+  eq(part.runs, 0, "all parts made") eq(own.toPost, 1, "the one after them is for sale") G.closeProfession()
 
   -- A material for the part runs out after planning, at either kind of seller.
   for _, source in ipairs({ "ah", "vendor" }) do

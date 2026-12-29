@@ -10,7 +10,7 @@ do
     local spots = { [1] = { 30, 40 }, [2] = { 50, 50 }, [3] = { 60, 60 }, [4] = { 70, 70 } }
     local from = { name = function(id) return "Place " .. id end, friendlyToFaction = function() return "H" end, spawns = function(id) return { [10] = { { 95, 95 }, spots[id] } } end }
     GetLibQuestieDB = function() return { Item = { vendors = function(id) return id == 2 and { 1 } or nil end }, Npc = from, Object = from,
-      Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return { [10] = 11 }" } } end } } end
+      Support = G.zones() } end
     local folk = {} QuestieLoader = { ImportModule = function(_, name) eq(name, "Townsfolk", "Questie's list") return folk end }
     return function() folk.townsfolk, folk.factionSpecificTownsfolk = { Auctioneer = { 3 }, Banker = { 4 } }, { Horde = { Mailbox = { 2 } }, Alliance = {} } end
   end

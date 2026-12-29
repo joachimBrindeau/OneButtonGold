@@ -28,9 +28,7 @@ local function wanted(opps, env)
   if env.profile.plain > 0 then return opps end
   local out = {}
   for _, o in ipairs(opps) do
-    local each, _, room = 0, nil, 0
-    if o.recipe then each, _, room = env.skill.points(o) end
-    if each > 0 and room > 0 then out[#out + 1] = o end
+    if o.recipe and C.GivesSkill(o, env.skill.points) then out[#out + 1] = o end
   end
   return out
 end
@@ -87,11 +85,10 @@ local function cached(read)
   end, known
 end
 
-local function onSale(id) return (ns.char.listed[id] or 0) + ns.Returning(id) end
-local function owned(id) return ns.Owned(id) + onSale(id) end
+local function owned(id) return ns.Owned(id) + ns.Unsold(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id)
-  return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + onSale(id)
+  return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + ns.Unsold(id)
 end
 
 -- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
@@ -109,6 +106,9 @@ local function moved(known, read)
 end
 
 function C.Planning() return making ~= nil end
+function C.PlanningStep() return ns.Step("plan", "Making your plan...") end
+-- True when another plan was asked for meanwhile, or the bags cannot be read: they are unavailable then, not empty.
+local function dropped(job) return making ~= job or C_Container.GetContainerNumSlots(0) == 0 end
 
 -- Crafts still to do that have some of their materials paid.
 local function begun()
@@ -286,7 +286,7 @@ end
 local function make(job)
   local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming, C.Profile())
   local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
-  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end -- inventory is unavailable, not empty
+  if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames
   if goals then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
@@ -325,7 +325,7 @@ local function make(job)
     if resale then priced = lessons[resale.key]
     else priced = select(2, allocate(options, selected, earn, balance)) end
   end
-  if making ~= job or C_Container.GetContainerNumSlots(0) == 0 then return end
+  if dropped(job) then return end
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end

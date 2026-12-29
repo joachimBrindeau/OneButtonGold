@@ -22,17 +22,15 @@ do -- what a check found within our limit is all that a new plan buys: the rest 
     prices[2].supply = supply
     local out = {}
     for _, l in ipairs(P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } }, { key = "b", recipe = 1, output = 3, yield = 1, inputs = { { 4, 1 } } } },
-      { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() end,
-        have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 10000).lines) do out[l.key] = l.runs end
+      G.env({ prices = prices }), 10000).lines) do out[l.key] = l.runs end
     return out
   end
   eq(runs().a, 34, "a third of the gold") eq(runs(5).a, 5, "only what was found") eq(runs(0).a, nil, "nothing found") eq(runs(0).b, 34, "the other product stays")
 end
 
 local function plan(sale)
-  return #P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } } }, { errand = function() end, seconds = function() return 0 end, skip = {},
-    price = function(id) return id == 1 and sale or nil end, vendor = function() return 100 end,
-    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }, 100000).lines
+  return #P.Plan({ { key = "a", recipe = 1, output = 1, yield = 1, inputs = { { 2, 1 } } } },
+    G.env({ prices = { sale }, vendor = function() return 100 end }), 100000).lines
 end
 eq(plan({ now = 900, low = 300, median = 400, days = 9, listed = 500 }), 1, "good history")
 eq(plan({ now = 900, low = 90, median = 100, days = 9, listed = 500 }), 0, "a one-day spike is not trusted")
@@ -47,8 +45,8 @@ local function make(count, o)
     opps[i] = { key = string.char(96 + i), recipe = 1, output = o.same and 101 or 100 + i, yield = o.yield or 1, inputs = { { 2, 1 } } }
     prices[100 + i] = sale(o.now or 900, o.listed)
   end
-  return P.Plan(opps, { errand = function() end, seconds = function() return 0 end, skip = {}, price = function(id) return prices[id] end, vendor = function() return not o.noVendor and 100 or nil end,
-    have = function() return o.have or 0 end, free = function() return o.free or 0 end, sales = function() return 0, 0 end }, o.budget or 1000000)
+  return P.Plan(opps, G.env({ prices = prices, vendor = function() return not o.noVendor and 100 or nil end,
+    have = function() return o.have or 0 end, free = function() return o.free or 0 end }), o.budget or 1000000)
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
 eq(#make(1, { now = 115 }).lines, 0, "a loss when bought at the price limit") eq(#make(1, { now = 117 }).lines, 1, "any gain at that limit, with 5 days of history")

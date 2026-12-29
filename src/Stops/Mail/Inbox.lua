@@ -69,6 +69,11 @@ local function onlyInbox()
   for id in pairs(ns.char.mail) do ns.char.mail[id] = inbox and inbox[id] end
 end
 
+-- At least these purchases are on their way.
+local function expect(purchases)
+  for id, n in pairs(purchases) do ns.char.mail[id] = math.max(ns.Mailed(id), n) end
+end
+
 local function keyOf(m)
   if not m.item then return end
   return M.HasGoods(m) and m.kind .. m.id or M.SaleKey(m)
@@ -120,7 +125,7 @@ function M.Track(collected)
   if not hidden then onlyReturns(unread) end
   local awaited = ns.char.mail
   for _, o in pairs(now) do if o.mail.kind == "buyer" then purchases[o.mail.id] = o.n end end
-  for id, n in pairs(purchases) do awaited[id] = math.max(awaited[id] or 0, n) end
+  expect(purchases)
   ns.char.inbox = not (unread.buyer or hidden) and purchases -- false: we did not see all of it
   if not ns.char.coming then return onlyInbox() end
   if unread.buyer then return end
@@ -153,7 +158,7 @@ end
 ns.On("UPDATE_PENDING_MAIL", function()
   if HasNewMail() then
     if not ns.at.mail then ns.char.news = ns.char.news or true end
-    for id, n in pairs(forgotten) do ns.char.mail[id] = math.max(ns.char.mail[id] or 0, n) end
+    expect(forgotten)
   end
   told, forgotten = true, {}
   ns.Refresh()

@@ -7,8 +7,7 @@ local function sale(now) return F.sale(now, 500) end -- ten sell
 -- recipes worth learning: the most gain after their cost first, then by recipe
 do
   local prices = { [1] = sale(100), [3] = sale(1000), [4] = sale(2000), [5] = sale(1000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 0 end,
-    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  local env = G.env({ prices = prices })
   local lessons = {}
   for i, output in ipairs({ 5, 3, 4 }) do
     lessons[i] = recipe(output, { 1, 1 })
@@ -61,8 +60,7 @@ end
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.
 do
   local prices = { [1] = sale(500), [3] = sale(600), [4] = sale(2000) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 10 end,
-    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end }
+  local env = G.env({ prices = prices, seconds = function() return 10 end })
   local room, known = 1000, { recipe(4, { 1, 1 }) }
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3 }
   local function learn(profile, cost, loss)
@@ -85,9 +83,8 @@ end
 -- A bag is worth what the same plan earns with more slots. It competes with recipes, and only the best one counts.
 do
   local w = { sale = sale(1000), cost = sale(100) }
-  local env = { recipes = {}, skip = {}, price = function(id) return id == 3 and w.sale or w.cost end, vendor = function() end, seconds = function() return 0 end,
-    errand = function(todo) todo.far = 600 end, have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end,
-    fills = function(_, n, more) return n / (w.free + (more or 0)) end }
+  local env = G.env({ price = function(id) return id == 3 and w.sale or w.cost end, errand = function(todo) todo.far = 600 end,
+    fills = function(_, n, more) return n / (w.free + (more or 0)) end })
   local opps = { recipe(3, { 1, 1 }) }
   local function bag(slots, cost) return { learn = { slots = slots, item = slots, cost = cost } } end
   local function best(free, ...)

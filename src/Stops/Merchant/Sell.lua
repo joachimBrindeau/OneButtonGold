@@ -45,7 +45,7 @@ function M.SellStep()
     if i.act == "vendor" and not ns.Core.Passed("sell" .. i.id) then
       local bag, slot, n = wholeStack(i.id, math.min(i.qty, ns.PostingStock(i.id), ns.Loose(i.id)))
       if n then
-        local unit = select(11, C_Item.GetItemInfo(i.id))
+        local unit = ns.Sources.VendorPays(i.id)
         return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
           await(i.id, bag, slot, n, unit)

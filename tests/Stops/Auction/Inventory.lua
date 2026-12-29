@@ -70,11 +70,11 @@ do
   eq(OneButtonGoldCharDB.returning[5], nil, "the already expired row does not also count as cancelled")
   G.has(S.text(), "Collect your returned goods", "the expired mail trip survives reload")
   eq(G.ns.AtWork(), 5000, "their saved cost still counts")
-  G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
+  G.slots = 0 G.openMail() G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], 100, "a full inbox scan retains mail left there")
-  G.inbox, G.hidden = {}, 1 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
+  G.inbox, G.hidden = {}, 1 G.openMail() G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], 100, "an incomplete inbox cannot disprove the return")
-  G.hidden = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
+  G.hidden = 0 G.openMail() G.closeMail()
   eq(OneButtonGoldCharDB.expired[5], nil, "a full empty inbox clears uncollected returns")
 
   for _, first in ipairs({ "cancelled", "expired", "unseen" }) do
@@ -87,7 +87,7 @@ do
     local cancelled, expired = { kind = "cancelled", id = 5, n = 30 }, { kind = "expired", id = 5, n = 30 }
     G.inbox = first == "cancelled" and { cancelled, expired } or { expired, cancelled }
     eq(G.ns.ToCollect()[1].qty, first == "unseen" and 30 or 60, "mail trip groups both return kinds by item")
-    G.slots = 0 G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") -- track them without automatic loot
+    G.slots = 0 G.openMail() -- track them without automatic loot
     G.slots, G.looted = 10, 1 G.deliver() G.fire("MAIL_INBOX_UPDATE")
     eq(char.returning[5], first ~= "cancelled" and 30 or nil, "expiry does not consume cancelled stock")
     eq(char.expired[5], first == "cancelled" and 30 or nil, "cancellation does not consume expired stock")

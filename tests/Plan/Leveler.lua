@@ -18,12 +18,12 @@ eq(points({ color = color.orange }, 50, 75, "Mining"), 1, "Smelting levels Minin
 
 -- Choosing it: a profession is opened again only when its skill or cap changed since, and the plan follows by itself.
 G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75
-G.professions = { "Leatherworking" } G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+G.professions = { "Leatherworking" } G.learn() G.meetMerchant()
 local C, char = G.ns.Core, OneButtonGoldCharDB
 -- A leveler with one orange recipe, who has seen the vendor.
 local function leveler()
   G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.learn() C = G.ns.Core char = OneButtonGoldCharDB
-  G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") char.mode = "leveler"
+  G.meetMerchant() char.mode = "leveler"
 end
 C.SetProfile("leveler") eq(G.ns.Sources.UnreadProfession(), nil, "nothing to open: its colors are still right") eq(char.plan.points.Leatherworking, 25, "planned at once")
 C.SetProfile("earner") G.cap = 150 C.SetProfile("leveler") eq(S.text(), "Open Leatherworking", "another cap") G.cap = 75 G.learn()
@@ -54,7 +54,7 @@ eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it i
 do
   local function lossy(loss)
     G.start(true) G.skill, G.rank, G.cap = { color = color.orange }, 50, 75 G.professions = { "Leatherworking" } G.scan["3"], G.market[3] = 250, { { 250, 5000 } }
-    G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.mode = "leveler"
+    G.learn() G.meetMerchant() OneButtonGoldCharDB.mode = "leveler"
     local core = G.ns.Core G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 0, "nothing until the player sets it") G.invest(nil, nil, loss)
     return core, core.Lines()[1]
   end

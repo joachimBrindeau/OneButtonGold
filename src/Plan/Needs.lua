@@ -19,7 +19,7 @@ function ns.Shortages(have, lines)
     seen[s.id] = s
   end
   for _, l in ipairs(lines) do -- tools too: one of each, from a vendor, for less than the plan earns
-    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+    for _, t in ipairs(ns.ToolsFor(l)) do
       if t.id and not seen[t.id] and have(t.id) <= 0 then
         seen[t.id] = true
         out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id) or 0, limit = ns.char.plan.profit, source = "vendor", tool = true }
@@ -142,7 +142,7 @@ local function advice(id, why, known, unbound)
   local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never[ns.VendorKey(id)] or nil
   local owned = ns.Stored(id)
   if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
-  local vendor, bags = select(11, C_Item.GetItemInfo(id)) or 0, ns.Bags(id)
+  local vendor, bags = ns.Sources.VendorPays(id), ns.Bags(id)
   if (bags > 0 and unbound(id) or 0) + owned - bags <= ns.ToPost(id) then
     return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it"
   end

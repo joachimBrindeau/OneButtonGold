@@ -17,6 +17,13 @@ local function undercut(market, change, window)
   text() G.results(5)
   return text()
 end
+-- The same goods in two auctions, 40 and 60. others: with one of the player's own goods beside them.
+local function split(market, others)
+  return undercut(market, function()
+    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, others and { 3, 1, total = 100, auction = 71 } or nil }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  end)
+end
 local function kept(what, ...) eq(undercut(...):find("Cancel", 1, true), nil, what) eq(G.withdrawn, nil, what) end
 
 has(undercut({ { 800, 50 }, { 1000, 100, 100 } }), "Cancel 100 Item5 to repost at 800c")
@@ -32,15 +39,15 @@ has(text(), "Collect your returned goods") C = G.login() has(text(), "Collect yo
 G.fire("MAIL_SHOW") G.closeMail() -- CheckInbox has not answered yet.
 eq(OneButtonGoldCharDB.returning[5], 100, "closed before the inbox loaded: still awaited")
 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.hidden = 1
-G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail() G.hidden = 0
+G.openMail() G.closeMail() G.hidden = 0
 eq(OneButtonGoldCharDB.returning[5], 100, "a return may be in the hidden mail")
 local name = C_Item.GetItemNameByID
 C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
-G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.closeMail()
+G.openMail() G.closeMail()
 eq(OneButtonGoldCharDB.returning[5], 100, "cancelled mail with a name still loading is not missing")
 C_Item.GetItemNameByID = name
-G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE") G.looted = nil G.closeMail() G.tick()
+G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.openMail() G.looted = nil G.closeMail() G.tick()
 eq(OneButtonGoldCharDB.returning[5], 100, "left in the mailbox: not forgotten") has(text(), "Collect your returned goods")
 G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldCharDB.returning[5], nil, "in the bags: counted once") G.closeMail()
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
@@ -82,7 +89,7 @@ do -- cancelled goods are only forgotten once the whole inbox was seen without t
   for _, where in ipairs({ "returning", "expired" }) do
     local kind = where == "returning" and "cancelled" or where
     S.bought() OneButtonGoldCharDB[where] = { [5] = 100, [7] = 4 } G.hidden = 0
-    G.inbox = { { kind = kind, id = 7, n = 4, loading = true } } G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    G.inbox = { { kind = kind, id = 7, n = 4, loading = true } } G.openMail()
     eq(OneButtonGoldCharDB[where][5], nil, where .. ": forgotten while the mailbox is open")
     eq(OneButtonGoldCharDB[where][7], 4, where .. ": its own mail still loads")
   end
@@ -134,20 +141,14 @@ do -- the game answers our own cancel with 0 instead of the auction
   undercut({ { 800, 50 } }) C.Run() has(text(), "Cancelling 100 Item5") G.fire("AUCTION_CANCELED", 0)
   eq(text():find("Cancelling", 1, true), nil, "goes on at once") eq(OneButtonGoldCharDB.returning[5], 100, "on its way back") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale")
   G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 100, "counted once")
-  undercut({ { 1000, 50 } }, function()
-    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-  end)
+  split({ { 1000, 50 } })
   C_AuctionHouse.CancelAuction(72) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.clock = G.clock + 1 C_AuctionHouse.CancelAuction(70)
   G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 40, "the one that waits, not the one refused before")
 end
 do -- only an answer to a cancel ends its wait, and each answer is for one cancel
   local db
   local function two()
-    undercut({ { 1000, 50 } }, function()
-      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, { 3, 1, total = 100, auction = 71 } }
-      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-    end)
+    split({ { 1000, 50 } }, true)
     db = OneButtonGoldCharDB
   end
   two() C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_HOUSE_SHOW_ERROR", 23) has(text(), "Cancelling 40 Item5") -- DoubleBid
@@ -194,10 +195,7 @@ do -- a batch with missing prices waits once, not once for each auction
 end
 do -- unnamed success and refusal cannot race each other through our button
   for _, firstSucceeds in ipairs({ true, false }) do
-    undercut({ { 800, 50 } }, function()
-      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-    end)
+    split({ { 800, 50 } })
     local db, asked, searches, offered = OneButtonGoldCharDB, G.asked, #G.searches
     has(text(), "Cancel 40 Item5") C.Run() eq(G.withdrawn, 70, "the first")
     C.Run() eq(G.withdrawn, 70, "the second click cannot send another cancel before the first answer")
@@ -220,10 +218,7 @@ do -- the window lists them in a section of their own, which the button opens
     for i, item in ipairs(S.phase("cancel") or {}) do out[i] = item.qty .. " " .. item.why end
     return table.concat(out, ", ")
   end
-  undercut({ { 800, 50 } }, function()
-    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, { 3, 1, total = 100, auction = 71 } }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-  end)
+  split({ { 800, 50 } }, true)
   eq(C.NextStep().phase, "cancel", "the section of the button") eq(listed(), "40 Repost at 800c, 60 Repost at 800c", "each auction, not the player's own goods")
   C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling..., 60 Repost at 800c", "the first is on its way")
   G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
@@ -249,10 +244,7 @@ do -- the chat line of the game answers a cancel too, before or after the event,
   local function event() G.fire("AUCTION_CANCELED", 0) end
   local function chat() G.fire("AUCTION_HOUSE_SHOW_NOTIFICATION", notice) end
   for name, answers in pairs({ ["chat only"] = { chat }, ["event only"] = { event }, ["chat first"] = { chat, event }, ["event first"] = { event, chat } }) do
-    undercut({ { 800, 50 } }, function()
-      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-    end)
+    split({ { 800, 50 } })
     local db = OneButtonGoldCharDB
     C.Run() has(text(), "Cancelling 40 Item5") answers[1]() has(text(), "Cancel 60 Item5", name .. ": the next at once")
     C.Run() eq(G.withdrawn, 72, name)
@@ -261,10 +253,7 @@ do -- the chat line of the game answers a cancel too, before or after the event,
   end
 end
 do -- the second of two quick cancels is refused, as it sold meanwhile
-  undercut({ { 800, 50 } }, function()
-    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-  end)
+  split({ { 800, 50 } })
   local asked = G.asked
   C.Run() G.fire("AUCTION_CANCELED", 0) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 4)
   eq(OneButtonGoldCharDB.returning[5], 40, "only the first comes back") eq(OneButtonGoldCharDB.listed[5], 60, "the other is not on its way")
@@ -314,7 +303,7 @@ for _, order in ipairs({ "after closing mail", "while mail is open", "before mai
     local delivered = collected or order == "two pending" or order == "partial collection"
     G.inbox = delivered and { { kind = "cancelled", id = 5, n = 40 } } or {}
     if order == "partial collection" then G.inbox[1].stacks = 2 end
-    G.fire("MAIL_SHOW") G.fire("MAIL_INBOX_UPDATE")
+    G.openMail()
     if order == "partial collection" then
       G.inbox[1].n, G.inbox[1].stacks = 20, 1
       G.add(5, 20)
@@ -330,10 +319,7 @@ for _, order in ipairs({ "after closing mail", "while mail is open", "before mai
 end
 
 do -- closing counts a cancel as done: its late answer, which names nothing, says nothing about an older one that was refused
-  undercut({ { 800, 50 } }, function()
-    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-  end)
+  split({ { 800, 50 } })
   local db = OneButtonGoldCharDB
   C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) -- sold meanwhile
   C_AuctionHouse.CancelAuction(72) G.fire("AUCTION_HOUSE_CLOSED")
@@ -343,10 +329,7 @@ do -- closing counts a cancel as done: its late answer, which names nothing, say
 end
 
 for _, result in ipairs({ "second reply", "returned", "sold", "still listed" }) do
-  undercut({ { 800, 50 } }, function()
-    G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
-  end)
+  split({ { 800, 50 } })
   local db = OneButtonGoldCharDB
   C_AuctionHouse.CancelAuction(70)
   table.remove(G.owned, 1)

@@ -18,6 +18,8 @@ function ns.ItemProgress(item)
   local done = item.done or item.bags and item.bags + item.mail
   return done and ("%d of %d"):format(done, done + item.qty)
 end
+-- A number of things: "1 item", "2 items".
+function ns.Many(n, what) return n .. " " .. what .. (n == 1 and "" or "s") end
 function ns.Money(copper) return GetMoneyString(math.floor(copper + 0.5), true) end
 -- Coppers say nothing in a sum of gold, nor silver in a hundred.
 function ns.Rounded(copper)
@@ -31,12 +33,12 @@ function ns.Signed(copper, money)
 end
 
 -- Names arrive one by one, and for other addons too: show ours together, on the next frame.
-local arriving
+local showNames = ns.Once(function() ns.Refresh() end)
 ns.On("ITEM_DATA_LOAD_RESULT", function(id)
   if not names[id] then return end
   names[id] = false
   ns.logged = ns.logged + 1
-  if not arriving then arriving = true C_Timer.After(0, function() arriving = nil ns.Refresh() end) end
+  showNames()
 end)
 
 -- How long something takes, in the words of the game. rough: only its largest unit.
