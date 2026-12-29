@@ -57,7 +57,8 @@ end
 -- What the route takes. The tooltip counts the recipes nobody can estimate.
 local function routeText(found)
   if not found or #found.stops == 0 then return "" end
-  return ("%s %s, %s"):format(found.guesses > 0 and "At least" or "About", SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold))
+  local about = found.guesses + found.asks > 0 and "At least" or "About"
+  return ("%s %s, %s"):format(about, SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold))
 end
 -- What the plan is for: skill when it gives any, else gold.
 local function planText(plan, rate, left)

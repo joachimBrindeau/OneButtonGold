@@ -15,10 +15,10 @@ local function routeNote(l, short)
   if l.needs then return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") end
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end
-  if l.ask then return "Ask the trainer" end
+  if l.ask then return l.from == "trainer" and "Ask the trainer" or "Price unknown" end
   if not l.cost then return "" end -- no known source
   if l.cost + #(l.costs or {}) == 0 then return l.from == "quest" and "Quest" or "Free" end
-  return (l.about and "about " or "") .. ns.Sources.CostText(l.cost, l.costs)
+  return ns.Sources.CostText(l.cost, l.costs)
 end
 
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.

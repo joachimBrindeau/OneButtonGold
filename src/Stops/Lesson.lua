@@ -96,7 +96,9 @@ function L.Here()
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
       if not step and l.stop and l.from == "vendor" and l.title == UnitName("npc") and GetMerchantNumItems() > 0 and ns.Room(l.item) >= 1 then
-        L.Skip(l, "Not for sale there, or dearer")
+        local special = l.ask and ns.db.special[l.item]
+        if special and special.stock ~= 0 then ns.Collector.Refresh() -- now we know what it takes
+        else L.Skip(l, "Not for sale there, or dearer") end
       end
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return step end

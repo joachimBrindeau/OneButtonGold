@@ -41,11 +41,11 @@ end
 
 -- a vendor
 start(function(vendors) vendors[1] = 1 end)
-local w = from(ways(), "vendor") eq(w.about, true, "a price we did not see is an estimate") eq(w.title, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
-OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.about, nil, "is no estimate")
+local w = from(ways(), "vendor") eq(w.ask, true, "a price nobody knows is unknown") eq(w.cost, 0, "and never guessed") eq(w.title, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
+OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.ask, nil, "is known")
 OneButtonGoldDB.vendor[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out")
 start() sold({ cost = { { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
-w = from(ways(), "vendor") eq(w.cost, 0, "never an estimated gold price for a special cost") eq(w.costs[1].qty, 240, "but what it takes") eq(w.needs[1], "9000 standing with Faction576", "standing")
+w = from(ways(), "vendor") eq(w.cost, 0, "never an estimated gold price for a special cost") eq(w.costs[1].qty, 240, "but what it takes") eq(w.ask, nil, "which is known") eq(w.needs[1], "9000 standing with Faction576", "standing")
 standing = 9000 eq(from(ways(), "vendor").needs, nil, "enough standing")
 OneButtonGoldDB.special[50] = { price = 5, costs = { { key = "c3402", qty = 100 } }, who = "Npc1" }
 w = from(ways(), "vendor") eq(w.costs[1].qty, 100, "what we saw there counts more") eq(w.cost, 5, "with its gold")

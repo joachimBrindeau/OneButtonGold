@@ -73,6 +73,11 @@ counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 1
 eq(text(), "Buy Item50, 10 Token", "all that it costs") eq(G.bag[50], nil, "never by itself")
 G.ns.UI.GoldTooltip({}) has(table.concat(GameTooltip.lines, " "), "10 of 10 Token") C.Run() eq(G.bag[50], 1, "bought by a click")
 
+-- without AllTheThings nobody knows that it takes a currency, until we see it there
+held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about, "unknown until you visit")
+counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } }) text() settle()
+eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, true, "waits for its currency, not for a scan") eq(section("Not yet")[1].learn.costs[1].qty, 10, "with its real cost")
+
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
 start(function()
@@ -122,7 +127,7 @@ start(function() att[90] = { vendor(50) } char.scanned = nil end, true)
 OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
 local frame = OneButtonGoldFrame
 eq(frame.collect.shown, true, "the setting shows") eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4", "known of all")
-has(frame.gold.rate.text, "About ")
+has(frame.gold.rate.text, "At least ")
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
 eq(seen["To know more sources, add"], true, "one line for the missing addons")

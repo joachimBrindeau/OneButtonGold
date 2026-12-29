@@ -27,7 +27,7 @@ function ns.UI.GoldTooltip(bar)
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
     addValue("Your route costs", ns.Sources.CostText(route.gold, route.costs[1] and route.costs, true))
     if route.guesses > 0 then addValue("Recipes without an estimate", route.guesses) end
-    if route.asks > 0 then addValue("Prices only a trainer tells", route.asks) end
+    if route.asks > 0 then addValue("Prices not known yet", route.asks) end
   end
   GameTooltip_AddDisabledLine(GameTooltip, "Mailbox and auctions are as you last saw them.")
   GameTooltip:Show()
@@ -42,13 +42,13 @@ local function collected(item)
     return
   end
   addValue(WHERE[l.from], l.title)
-  if l.ask then addValue("Costs", "Only the trainer tells")
-  elseif l.cost + #(l.costs or {}) > 0 then addValue("Costs", (l.about and "about " or "") .. ns.Sources.CostText(l.cost, l.costs, true)) end
+  if l.ask then addValue("Costs", l.from == "trainer" and "Only the trainer tells" or "Unknown until you visit")
+  elseif l.cost + #(l.costs or {}) > 0 then addValue("Costs", ns.Sources.CostText(l.cost, l.costs, true)) end
   if l.from == "drop" then addValue("Drops", ns.Collector.Chance(l)) end
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then
     addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
-    if ns.Core.Wage() > 0 and item.other.seconds then addValue("Takes more", SecondsToTime(math.max(60, item.gap), true, false, 2)) end
+    if ns.Core.Wage() > 0 and item.other.seconds and not (l.ask or item.other.ask) then addValue("Takes more", SecondsToTime(math.max(60, item.gap), true, false, 2)) end
   end
   if l.place then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark it on your map") end
   GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)
@@ -97,7 +97,7 @@ function ns.UI.RowTooltip(row)
   if learn and learn.stop then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
-    else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", (learn.about and "about " or "") .. ns.Money(learn.cost)) end
+    else addValue((learn.from == "bags" or learn.from == "craft") and "Would sell for" or "Costs", ns.Money(learn.cost)) end
     if learn.skill then addValue("Needs", learn.prof .. " " .. learn.skill) end
     if learn.slots then addValue("Bag slots", "+" .. learn.slots) end
     if not learn.cap then addValue("Adds to each plan", ns.Signed(learn.gain, ns.Rounded)) end

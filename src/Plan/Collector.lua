@@ -129,7 +129,9 @@ local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s fr
   quest = "Get %s from the quest %s", drop = "Get %s from %s" }
 -- The step that leads to a way.
 function K.Go(way, name)
-  local about = way.from == "drop" and K.Chance(way) or way.ask and "Only the trainer tells his price" or way.about and "The price is an estimate" or nil
+  local about = way.from == "drop" and K.Chance(way)
+    or way.ask and (way.from == "trainer" and "Only the trainer tells his price" or "The price is unknown until you visit")
+    or way.about and "Price from AllTheThings, not seen yet" or nil
   if not way.place then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
   return C.Go("learn", TEXTS[way.from]:format(name, way.title), way.place, about)
 end

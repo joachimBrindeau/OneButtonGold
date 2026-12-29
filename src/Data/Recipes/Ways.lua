@@ -2,8 +2,6 @@
 local _, ns = ...
 local S = ns.Sources
 
-local VENDOR = 4 -- vendors ask four times what they pay, until we have seen the real price
-
 -- How many we have of a special cost: "c" and a currency, or "i" and an item.
 function S.Have(key)
   local id = tonumber(key:sub(2))
@@ -53,15 +51,15 @@ local function more(needs, source)
 end
 
 -- source: what AllTheThings tells of this vendor. What we saw ourselves counts more.
+-- ask: nobody knows the price. about: only AllTheThings does.
 local function vendor(out, item, source, needs)
   if S.VendorBlocked(item) then return end
   local seen, special = S.VendorPrice(item), ns.db.special[item]
   if special and special.stock == 0 then return end
   local costs = not seen and (special and special.costs or source.costs) or nil
-  local estimate = not seen and not costs and select(11, C_Item.GetItemInfo(item))
-  if not (seen or costs or estimate) then S.RequestItem(item) end
-  add(out, { from = "vendor", item = item, cost = seen or special and special.price or estimate and estimate * VENDOR or 0, costs = costs,
-    about = not (seen or special) or nil, seconds = ns.Time.Pace("vendor") }, source.vendor and { source.vendor } or item, more(needs, source))
+  add(out, { from = "vendor", item = item, cost = seen or special and special.price or 0, costs = costs,
+    ask = not (seen or costs) or nil, about = costs and not special or nil,
+    seconds = ns.Time.Pace("vendor") }, source.vendor and { source.vendor } or item, more(needs, source))
 end
 
 local function quest(out, item, id, source, needs)
