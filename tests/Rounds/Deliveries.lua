@@ -639,7 +639,7 @@ do
   ns.db.vendor[1] = { price = 100 }
   ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
   local P = ns.Planner
-  local product = P.NewLine({ key = "r7", output = 7, recipe = 7, yield = 1 },
+  local product = P.NewLine({ key = "r7", recipe = 7, gives = P.Balances(7, 1) },
     { { id = 1, qty = 3, unit = 100, source = "ah" } }, 300, { price = 1000, usual = 1000 })
   P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
   table.insert(ns.Lines(), product)
@@ -676,7 +676,7 @@ do
   local P = ns.Planner
   ns.char.plan = ns.char.plan or P.NewPlan()
   for key, source in pairs({ r7 = "ah", r8 = "vendor" }) do
-    local product = P.NewLine({ key = key, output = 7, recipe = 7, yield = 1 },
+    local product = P.NewLine({ key = key, recipe = 7, gives = P.Balances(7, 1) },
       { { id = 1, qty = 3, unit = 100, source = source } }, 300, { price = 1000, usual = 1000 })
     P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
     ns.char.plan.lines = { product }
