@@ -47,7 +47,7 @@ function P.Earn(wants, env)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
   end)
-  local materialEnv = setmetatable({ price = price, noLimitedCrafts = true, vendor = function(id)
+  local materialEnv = setmetatable({ price = price, deliveryCraftsOnly = true, vendor = function(id)
     local v = vendor(id)
     if v then return v[1], v[2] end
   end }, { __index = env })

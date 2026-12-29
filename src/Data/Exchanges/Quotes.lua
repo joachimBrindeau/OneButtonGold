@@ -73,6 +73,7 @@ function X.Quote(wage, owned, profile)
       local S = ns.Sources
       env.vendor, env.price, env.seconds = S.VendorPrice, S.Price, S.CastTime
       env.recipes, env.skip = S.Recipes(), ns.db.never
+      env.missingTools = S.MissingTools
       pricing = true
     end
     available = available or have

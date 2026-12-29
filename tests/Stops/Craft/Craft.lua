@@ -20,3 +20,18 @@ bench() open("Leatherworking") G.cooldown = 100 has(text(), "Nothing to do now")
 for _, who in ipairs({ "linked", "guild", "npc" }) do
   C = bench() G.viewing = who open("Leatherworking") eq(C.NextStep().run, nil, "not our own window: " .. who)
 end
+
+C = bench()
+local first, second = line(), {}
+for key, value in pairs(first) do second[key] = value end
+second.recipe, second.output, second.key = 80, 6, "r80"
+table.insert(C.Lines(), second)
+local runs = second.left
+C_TradeSkillUI.GetRecipeCooldown = function(id) if id == 80 then return 3600 end end
+open("Leatherworking")
+has(text(), "Craft 100 Item3")
+eq(second.left, runs, "a later cooling craft stays in the plan while the first can run")
+C.Run()
+G.tick()
+text()
+eq(second.left, 0, "the cooling craft is cut when the first is done")

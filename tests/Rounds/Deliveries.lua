@@ -595,3 +595,70 @@ eq(#ns.Shortages(), 1, "the approved delivery can still buy its own shortfall")
 ns.Sources.Price = function() end
 eq(#ns.Shortages(), 0, "no purchase when the current price is unknown")
 G.has(ns.Delivery.Refused().text, "No price for Item1")
+
+local function craftDelivery()
+  boot()
+  G.learn()
+  quest(10, 1)
+  G.bag[2] = 1
+  local recipe = assert(ns.char.recipes[77])
+  recipe.output, recipe.yield, recipe.inputs = 1, 1, { { 2, 1 } }
+  assert(ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {},
+    makes = { [1] = { recipe = 77, qty = 1, unit = 10, units = { { id = 2, qty = 1, unit = 10, source = "vendor" } } } } }))
+  return assert(ns.Deliveries.CraftParts()[1])
+end
+
+craftDelivery()
+G.profession = "Leatherworking"
+G.has(C.NextStep().text, "Craft 1 Item1")
+G.cooldown = 120
+local shown = C.NextStep()
+eq(shown.phase == "craft" and shown.run ~= nil, false, "a shared cooldown blocks a saved delivery craft")
+eq(ns.Deliveries.Next().refused, "On cooldown", "the delivery is refused with its reason")
+G.cooldown = nil
+eq(#ns.Deliveries.CraftParts(), 0, "cooldown disappearing does not reopen the delivery before a scan")
+ns.Deliveries.Scanned()
+G.has(C.NextStep().text, "Craft 1 Item1")
+
+local part = craftDelivery()
+local P = ns.Planner
+local sale = P.NewLine(ns.char.recipes[77], part.inputs, 10, { price = 100 })
+P.Grow(sale, 1)
+table.insert(C.Lines(), sale)
+G.bag[1] = 1
+ns.Deliveries.SizeCrafts()
+eq(part.left, 0, "held output already covers the delivery")
+G.add(1, 1)
+G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+eq(part.runs, 1, "a manual surplus craft does not consume delivery allowance")
+eq(sale.toPost, 1, "the manual surplus counts toward the sale instead")
+
+part = craftDelivery()
+G.add(1, 1)
+G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
+eq(part.runs, 0, "a manual craft still counts when the delivery needed the output")
+
+craftDelivery()
+G.cast = 3000
+C.Profile = function() return { craft = 2 } end
+local withCraft = ns.Time.Left()
+G.bag[1] = 1
+ns.Deliveries.SizeCrafts()
+eq(withCraft - ns.Time.Left(), 6, "the ETA adds the profile-weighted cast time only while the output is needed")
+
+boot()
+G.learn()
+ns.Exchanges.Add({ id = "q10", by = { quest = 10 },
+  takes = { { { key = "i3", qty = 1 } } }, gives = { { key = "c9", qty = 1 } } })
+ns.char.recipes[77].tools = { "Item9" }
+C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = 0, maxQuantity = 0 } end
+ns.Exchanges.Seconds = function() return 10 end
+ns.VendorItem = function(name) if name == "Item9" then return 9 end end
+ns.db.vendor[1], ns.db.vendor[2], ns.db.vendor[3] = { price = 2 }, { price = 2 }, { price = 50 }
+eq(#ns.Sources.Recipes()[3], 1, "the ordinary planner can consider a recipe with a vendor-buyable tool")
+local function craftQuote() return assert(ns.Exchanges.Quote(0)({ { key = "c9", qty = 1 } })) end
+local quote = craftQuote()
+eq(quote.makes[3], nil, "the delivery quote cannot use a recipe whose tool is missing")
+eq(quote.buys[3].source, "vendor", "buy the output instead")
+G.bag[9] = 1
+eq(craftQuote().makes[3].recipe, 77, "the same recipe is eligible once its tool is held")

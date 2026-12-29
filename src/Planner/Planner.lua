@@ -27,7 +27,7 @@ local function cheapest(id, env, busy, depth, makeOnly)
   if depth == 0 or busy[id] or not env.recipes then return best end
   busy[id] = true
   for _, r in ipairs(env.recipes[id] or {}) do
-    if not env.skip[r.key] and not (env.noLimitedCrafts and r.stock) then
+    if not env.skip[r.key] and not (env.deliveryCraftsOnly and (r.stock or env.missingTools and #env.missingTools(r.recipe) > 0)) then
       local cost, safe, units = costOf(r, env, busy, depth - 1)
       if cost and cost > 0 and (not best or cost / r.yield < best.unit) then
         -- Should making it fail, the Auction House may still sell it at this price.
