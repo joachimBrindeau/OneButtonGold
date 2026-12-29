@@ -7,7 +7,7 @@ function G.results(id)
 end
 
 return function()
-  Enum.AuctionHouseNotification = { AuctionExpired = 5 }
+  Enum.AuctionHouseNotification = { AuctionRemoved = 1, AuctionExpired = 5 }
   Enum.AuctionHouseError = { NotEnoughMoney = 0, ItemNotFound = 4, DatabaseError = 10 }
   G.postWarning = nil
   local accepted

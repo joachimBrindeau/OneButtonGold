@@ -216,7 +216,15 @@ local function unanswered()
     assumed[auctionID] = nil
   end
 end
-ns.On("AUCTION_CANCELED", function(auctionID)
+-- The game tells of a cancel twice: with AUCTION_CANCELED, and with the notification behind "Auction canceled." in the chat.
+-- Either can come late or not at all. The first one answers, so only the kind that is ahead counts.
+local told = { event = 0, notice = 0 }
+local function first(kind)
+  local answers = math.max(told.event, told.notice)
+  told[kind] = told[kind] + 1
+  return told[kind] > answers
+end
+local function answered(auctionID)
   local named = auctionID ~= 0
   if auctionID == 0 then auctionID = oldest() or unanswered() or oldest(true) end
   if auctionID then assumed[auctionID] = nil end
@@ -225,6 +233,13 @@ ns.On("AUCTION_CANCELED", function(auctionID)
   if not c or not (named or waiting(c)) then A.Recount() end
   if auctionID then cancelled(auctionID) end
   ns.Refresh()
+end
+ns.On("AUCTION_CANCELED", function(auctionID)
+  local ours = auctionID == 0 or cancelling[auctionID] or assumed[auctionID] -- others were sold or bid on
+  if not ours or first("event") or auctionID ~= 0 then answered(auctionID) end
+end)
+ns.On("AUCTION_HOUSE_SHOW_NOTIFICATION", function(kind)
+  if kind == Enum.AuctionHouseNotification.AuctionRemoved and first("notice") then answered(0) end
 end)
 function A.CollectedCancel(id, qty)
   if ns.char.returning[id] then return end -- the mail may belong to a cancel already counted

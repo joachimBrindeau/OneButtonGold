@@ -228,6 +228,22 @@ do -- the window lists them in a section of their own, which the button opens
   has(text(), "Checking prices") eq(listed(), "", "a scan alone is not enough") G.results(5) eq(listed(), "100 Repost at 800c", "the listings confirm it")
   undercut({ { 40, 50 } }) eq(S.phase("cancel"), nil, "not below our cost")
 end
+do -- the chat line of the game answers a cancel too, before or after the event, or without it
+  local notice = Enum.AuctionHouseNotification.AuctionRemoved
+  local function event() G.fire("AUCTION_CANCELED", 0) end
+  local function chat() G.fire("AUCTION_HOUSE_SHOW_NOTIFICATION", notice) end
+  for name, answers in pairs({ ["chat only"] = { chat }, ["event only"] = { event }, ["chat first"] = { chat, event }, ["event first"] = { event, chat } }) do
+    undercut({ { 800, 50 } }, function()
+      G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
+      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+    end)
+    local db = OneButtonGoldCharDB
+    C.Run() has(text(), "Cancelling 40 Item5") answers[1]() has(text(), "Cancel 60 Item5", name .. ": the next at once")
+    C.Run() eq(G.withdrawn, 72, name)
+    if answers[2] then answers[2]() has(text(), "Cancelling 60 Item5", name .. ": the second word on the first cancel") end
+    eq(db.returning[5], 40, name .. ": counted once") answers[1]() eq(db.returning[5], 100, name .. ": both") eq(db.listed[5], nil, name)
+  end
+end
 do -- the second of two quick cancels is refused, as it sold meanwhile
   undercut({ { 800, 50 } }, function()
     G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
