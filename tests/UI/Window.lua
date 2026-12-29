@@ -27,7 +27,9 @@ ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = functio
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 ns.Collector = { Totals = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
-G.ns = ns G.load(ns, function(f) return G.window(f) or f:find("^src/Addons/") end)
+local timeLeft = ns.Time.Left
+G.ns = ns G.load(ns, function(f) return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" end)
+ns.Time.Left = timeLeft
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
 eq(OneButtonGoldFrame.w, 450, "opens as wide as it was left") eq(OneButtonGoldFrame.h, 500, "and as high")
