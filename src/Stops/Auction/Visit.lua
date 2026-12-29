@@ -19,7 +19,7 @@ function A.Step()
   if buying then return step end
   local scanning = ns.Core.Scanning()
   if scanning and not step then
-    A.checkingSince = nil -- the wait for a price starts again after it
+    A.ResetPriceWait() -- the wait for a price starts again after it
     return ns.Core.ScanStep()
   end
   local arrival = ns.Core.ArrivalStep()
@@ -38,7 +38,6 @@ end
 
 -- The Auction House opened or closed: nothing asked before still counts.
 local function forget()
-  A.live = nil
   A.ForgetPrices()
   A.ForgetPosts()
   A.ForgetOwned()
@@ -70,6 +69,6 @@ C_Timer.NewTicker(1, function()
   for _, look in ipairs({ A.CountListed, ns.Core.ScanOn, ns.Core.Arrive }) do securecallfunction(look) end
   if ns.Core.Scanning() then
     ns.RefreshStep()
-  elseif A.Waits() or A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end
+  elseif A.Waits() or A.WaitingForPostData() or not A.HasListings() then ns.Refresh() end
   if not ns.Core.Scanning() then A.Replan() end
 end)

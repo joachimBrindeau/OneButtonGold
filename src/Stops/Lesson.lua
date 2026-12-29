@@ -52,10 +52,10 @@ end
 
 local function buyout(l)
   local A = ns.Auction
-  local ready = A.Lookup("ah", l.item)
-  if not A.Settled(ready) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
-  local best = ready and not A.live.commodity and A.live.tiers[1]
-  for _, t in ipairs(best and A.live.tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
+  local tiers, commodity = A.Lookup("ah", l.item)
+  if not A.Settled(tiers) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
+  local best = tiers and not commodity and tiers[1]
+  for _, t in ipairs(best and tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
   if not best or best.qty ~= 1 or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
   return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(l.item), ns.Money(best.price)), function()
     bid = { item = l.item, at = time() }

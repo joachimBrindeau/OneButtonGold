@@ -137,7 +137,7 @@ local function send(mail)
   if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end -- an open inbox shows it
 end
 local function answerPost() if refusing then refusing = false G.fire("AUCTION_HOUSE_POST_ERROR") end end
-local function answerLookup() local live = G.ns.Auction.live if live and G.market[live.id] then G.results(live.id) end end
+local function answerLookup() local id = G.ns.Auction.LookupItem() if id and G.market[id] then G.results(id) end end
 local function answerQuote()
   local unit = math.floor(G.market[G.quote[1]][1][1] * jump)
   total = unit * G.quote[2]

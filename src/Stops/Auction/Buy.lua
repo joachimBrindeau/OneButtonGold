@@ -13,7 +13,7 @@ local function forget() quotes, payments, succeeded, failures = 0, {}, 0, 0 end
 -- Cancel only quotes. When the wait expires, drop the local order, not its awaited mail.
 function A.DropQuote(expired)
   if not purchase then return end
-  A.live = nil
+  A.DropLookup()
   if not purchase.confirmed then
     C_AuctionHouse.CancelCommoditiesPurchase()
   elseif not expired then return end
@@ -96,7 +96,9 @@ function A.OrderStep(id, qty, total, limit)
   end
   return ns.Step("ah", "Buy " .. goods .. ", " .. ns.Money(total), function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
-    A.live, purchase = nil, { id = id, qty = qty, limit = limit * qty, sent = time() }
+    local sent = time()
+    A.DropLookup()
+    purchase = { id = id, qty = qty, limit = limit * qty, sent = sent }
   end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
 end
 

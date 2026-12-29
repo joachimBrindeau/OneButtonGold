@@ -138,10 +138,9 @@ local function postStep(known)
         wait(id, "The game has no item data")
       elseif not known or tiers then
         if not tiers then
-          local ready = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
-          if not silent[id] and not A.Settled(ready) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
-          tiers = ready and A.live.tiers
-          silent[id] = not ready or nil
+          tiers = A.Lookup("post", id) -- keeps asking: an answer that comes late still counts
+          if not silent[id] and not A.Settled(tiers) then return A.CheckingStep("post", id, "Looking up what others ask for it now") end
+          silent[id] = not tiers or nil
         end
         local ready = not not tiers
         -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.

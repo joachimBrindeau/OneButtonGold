@@ -52,6 +52,7 @@ src/Stops/Merchant/Sell.lua
 src/Stops/Trainer.lua
 src/Stops/Banker.lua
 src/Stops/Lesson.lua
+# Keep the Auction files in this order so their shared event handlers run in order.
 src/Stops/Auction/Lookup.lua
 src/Stops/Auction/Post.lua
 src/Stops/Auction/Inventory.lua

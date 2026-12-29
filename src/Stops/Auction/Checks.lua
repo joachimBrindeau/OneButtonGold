@@ -11,7 +11,7 @@ local silent = {} -- when we gave up waiting for the prices of a material, by ID
 function A.Reset()
   checked, silent, failed, replan = {}, {}, nil, nil
   A.DropQuote()
-  if not (A.live and A.live.phase == "ah" and not A.live.tiers) then A.checkingSince = nil end
+  A.ResetPriceWait(true)
 end
 
 -- Without an ID, keep plan order. A requested ID returns only its shortage.
@@ -85,10 +85,10 @@ local function unchecked()
 end
 
 -- What the listings offer of a material: quantity, total price, and our unit limit. gold and room optionally cap the order.
-local function offer(s, gold, room)
-  if not A.live.commodity then return 0 end
+local function offer(s, tiers, commodity, gold, room)
+  if not commodity then return 0 end
   local limit, qty, total = ns.BuyLimit(s), 0, 0
-  for _, tier in ipairs(A.live.tiers) do
+  for _, tier in ipairs(tiers) do
     if tier.price > limit or qty >= s.qty then break end
     local take = math.min(tier.qty, s.qty - qty, math.floor(((gold or math.huge) - total) / tier.price))
     local function fits(n)
@@ -108,9 +108,9 @@ local function offer(s, gold, room)
 end
 
 -- Plan only what we can make with this many more of a material.
-local function shrink(s, qty)
-  ns.db.single[s.id] = not A.live.commodity or nil
-  ns.Changed(s.id, A.live.commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
+local function shrink(s, qty, commodity)
+  ns.db.single[s.id] = not commodity or nil
+  ns.Changed(s.id, commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
   local _, lines = buyable()
   ns.Planner.Shrink(lines, s.id, ns.Incoming(s.id) + qty, ns.Incoming)
   ns.Sources.live[s.id], failed = { supply = qty }, true
@@ -147,11 +147,11 @@ local function checkStep()
   local P, plan = ns.Planner, ns.char.plan
   if not plan.expected then P.Total(plan) plan.expected = plan.profit end -- before a check takes something off
   for _, l in ipairs(uncheckedProducts()) do
-    local ready = A.Lookup("ah", l.output)
-    if not A.Settled(ready) then return progress(l.output, "Does it still sell for enough?") end
+    local tiers = A.Lookup("ah", l.output)
+    if not A.Settled(tiers) then return progress(l.output, "Does it still sell for enough?") end
     checked[l] = true
-    local price, cheapest = A.MatchPrice(l, l.left * l.yield, ready and A.live.tiers or {})
-    if not ready then
+    local price, cheapest = A.MatchPrice(l, l.left * l.yield, tiers or {})
+    if not tiers then
       ns.Say("I could not check the price of " .. ns.Name(l.output) .. ", so I trust the last scan.")
     elseif not price or not P.Covers(P.Net(price) + (l.loss or 0), l.unitCost, l.spend / (l.runs * l.yield)) then
       ns.Drop(l, "Sells too low")
@@ -163,12 +163,12 @@ local function checkStep()
   local short = unchecked()
   local s = short[#short] -- the first one last: we buy it next, from the same listings
   if s then
-    local ready = A.Lookup("ah", s.id)
-    if not A.Settled(ready) then return progress(s.id, "Are enough on sale at a good price?") end
-    if ready then
+    local tiers, commodity = A.Lookup("ah", s.id)
+    if not A.Settled(tiers) then return progress(s.id, "Are enough on sale at a good price?") end
+    if tiers then
       checked[s.id] = true
-      local qty = offer(s)
-      if qty < s.qty then shrink(s, qty) end
+      local qty = offer(s, tiers, commodity)
+      if qty < s.qty then shrink(s, qty, commodity) end
     else silent[s.id] = time() end
     return checkStep()
   end
@@ -200,9 +200,9 @@ end
 local function askAgain()
   local id = silentOne()
   if not id then return end
-  local ready = A.Lookup("ah", id)
-  if not A.Settled(ready) then return end
-  if not ready then silent[id] = time() return end
+  local tiers = A.Lookup("ah", id)
+  if not A.Settled(tiers) then return end
+  if not tiers then silent[id] = time() return end
   silent[id] = nil
   for k in pairs(checked) do if type(k) == "number" then checked[k] = nil end end -- its product needs more of the others too
   for _, l in ipairs(ns.Lines()) do if l.late then checked[l] = nil end end
@@ -215,17 +215,17 @@ function A.BuyStep()
   if checking then return checking end
   local s = buyable()[1] -- the check may have shrunk the plan
   if not s then return askAgain() end
-  local ready = A.Lookup("ah", s.id)
-  if not A.Settled(ready) then return A.CheckingStep("ah", s.id, "Looking up its price again before you buy") end
-  if not ready then silent[s.id] = time() return A.BuyStep() end
-  local qty, total, limit = offer(s)
+  local tiers, commodity = A.Lookup("ah", s.id)
+  if not A.Settled(tiers) then return A.CheckingStep("ah", s.id, "Looking up its price again before you buy") end
+  if not tiers then silent[s.id] = time() return A.BuyStep() end
+  local qty, total, limit = offer(s, tiers, commodity)
   if qty ~= 0 then
     local money, room = ns.Core.Spendable()
-    local part, cost = offer(s, money, room)
-    if part == 0 and room and offer(s, money) > 0 then return ns.Core.CapStep("ah") end
+    local part, cost = offer(s, tiers, commodity, money, room)
+    if part == 0 and room and offer(s, tiers, commodity, money) > 0 then return ns.Core.CapStep("ah") end
     if part > 0 then qty, total = part, cost end
     return A.OrderStep(s.id, qty, total, limit)
   end
-  shrink(s, qty)
+  shrink(s, qty, commodity)
   return A.BuyStep()
 end

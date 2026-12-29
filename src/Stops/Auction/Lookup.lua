@@ -3,8 +3,8 @@ local _, ns = ...
 local A = {}
 ns.Auction = A -- shared by the Auction files
 
--- A.live: current lookup: { id, key, phase, sent, since }, then its answer: { tiers, commodity }. Nil during a purchase or a post
--- A.checkingSince: when we started to wait for the price of a product or of goods to post
+local live -- current lookup: { id, key, phase, sent, since }, then its answer: { tiers, commodity }
+local checkingSince -- when we started to wait for the current price
 local looking -- what we wait for: each lookup has a wait of its own
 local blocked -- the item of a lookup that could not be asked yet: the game says when it can
 local others = {} -- lookups of other items, by ID: asked ahead, or answered and still good
@@ -30,7 +30,7 @@ local function ask(phase, id, lost)
   return { id = id, key = key, phase = phase, sent = time(), since = lost and lost.sent }
 end
 
-local function lookupOf(id) return A.live and A.live.id == id and A.live or others[id] end
+local function lookupOf(id) return live and live.id == id and live or others[id] end
 -- The tiers when A.Lookup would have the answer at once, without changing the current lookup.
 function A.Known(phase, id)
   local l = lookupOf(id)
@@ -41,27 +41,36 @@ end
 function A.TakePostPrice(id)
   local l = lookupOf(id)
   if not (l and l.phase == "post" and l.tiers) then return end
-  if l == A.live then A.live, A.checkingSince = nil, nil else others[id] = nil end
+  if l == live then live, checkingSince = nil, nil else others[id] = nil end
   return function()
     if not lookupOf(id) then others[id] = l end
   end
 end
 
--- True when A.live.tiers has the listings of this item. Otherwise ask if the game is ready.
+-- The current listings and whether they are for a commodity. If not ready, ask and return no listings.
 function A.Lookup(phase, id)
-  if looking ~= phase .. id then looking, A.checkingSince = phase .. id, nil end
-  if not A.live or A.live.id ~= id then
-    if A.live then others[A.live.id] = A.live end
-    A.live, others[id] = others[id], nil
+  if looking ~= phase .. id then looking, checkingSince = phase .. id, nil end
+  if not live or live.id ~= id then
+    if live then others[live.id] = live end
+    live, others[id] = others[id], nil
   end
-  if A.live and A.live.phase ~= phase then A.live = nil end -- a price for posting is not reused for buying
+  if live and live.phase ~= phase then live = nil end -- a price for posting is not reused for buying
   -- Asked ahead twice without an answer: that wait counts, or each item would add its own.
-  if A.live and not A.live.tiers and A.live.since then A.checkingSince = A.checkingSince or A.live.since end
-  if fresh(A.live) then blocked = nil return A.live.tiers ~= nil end
-  if A.live and A.live.tiers then A.live = nil end -- too old. A late answer to a lost request still counts
+  if live and not live.tiers and live.since then checkingSince = checkingSince or live.since end
+  if fresh(live) then blocked = nil return live.tiers, live.commodity end
+  if live and live.tiers then live = nil end -- too old. A late answer to a lost request still counts
   local asked = ask(phase, id)
   blocked = not asked and id or nil
-  A.live = asked or A.live
+  live = asked or live
+end
+
+function A.LookupItem() return live and live.id end
+function A.HasListings() return live and live.tiers ~= nil end
+-- Starting or dropping an order gives up the focused lookup, not the wait or prices of other items.
+function A.DropLookup() live = nil end
+-- A replan keeps waiting for an outstanding buying lookup. A scan restarts the wait regardless.
+function A.ResetPriceWait(keepBuying)
+  if not (keepBuying and live and live.phase == "ah" and not live.tiers) then checkingSince = nil end
 end
 
 -- Asks for prices we need soon, as fast as the game allows, so that they are there when it is their turn.
@@ -71,7 +80,7 @@ function A.Ahead(phase, ids)
   for _, id in ipairs(ids) do
     local l = others[id]
     local lost = l and l.phase == phase and not l.tiers and not l.since and l
-    if (lost or not early[id]) and not fresh(l) and not (A.live and A.live.id == id) then
+    if (lost or not early[id]) and not fresh(l) and not (live and live.id == id) then
       local asked = ask(phase, id, lost)
       if asked then early[id], others[id] = true, asked else queued = true end -- one that still loads does not hold up the rest
     end
@@ -88,17 +97,18 @@ function A.Waits() return more end
 function A.ForgetPrices(id)
   if id then
     others[id] = nil
-    if A.live and A.live.id == id then A.live, A.checkingSince = nil, nil end
+    if live and live.id == id then live, checkingSince = nil, nil end
   else
+    live = nil
     others, early, more, blocked, queued = {}, {}, false, nil, nil
   end
 end
 
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
 function A.Settled(ready, started)
-  if not started then A.checkingSince = A.checkingSince or time() end
-  if not ready and ns.Awaiting(started or A.checkingSince) then return false end
-  if not started then A.checkingSince = nil end
+  if not started then checkingSince = checkingSince or time() end
+  if not ready and ns.Awaiting(started or checkingSince) then return false end
+  if not started then checkingSince = nil end
   return true
 end
 
@@ -130,7 +140,7 @@ end
 
 -- Asked again on the next look, not here: that could be dropped too, without end.
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-  if A.live and not A.live.tiers then A.live = nil end
+  if live and not live.tiers then live = nil end
   for id, l in pairs(others) do if not l.tiers then others[id] = nil end end -- the game does not say which one
 end)
 
@@ -142,7 +152,7 @@ local function results(l, has, full, quantity)
     return {}
   end
   repeated[l.id], others[l.id] = true, nil
-  if l == A.live then A.live = nil end
+  if l == live then live = nil end
   ns.Refresh()
 end
 

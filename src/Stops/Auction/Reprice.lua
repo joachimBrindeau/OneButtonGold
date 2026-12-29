@@ -127,9 +127,9 @@ local function reprice(known)
   for _, a in ipairs(A.owned or {}) do
     local id, cost = a.itemKey.itemID, suspect(a)
     if cost and (not known or A.Known("post", id)) then
-      local ready = A.Lookup("post", id)
-      if not A.Settled(ready) then return A.CheckingStep("post", id, "Did someone undercut your auction?") end
-      local unit = ready and betterPrice(a, cost, A.live.tiers)
+      local tiers = A.Lookup("post", id)
+      if not A.Settled(tiers) then return A.CheckingStep("post", id, "Did someone undercut your auction?") end
+      local unit = tiers and betterPrice(a, cost, tiers)
       if unit and C_AuctionHouse.CanCancelAuction(a.auctionID) and C_AuctionHouse.GetCancelCost(a.auctionID) == 0 then
         return ns.Step("post", ("Cancel %s to repost at %s"):format(ns.Goods(a.quantity, id), ns.Money(unit)), function()
           C_AuctionHouse.CancelAuction(a.auctionID)
