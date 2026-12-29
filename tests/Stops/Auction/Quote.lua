@@ -36,6 +36,12 @@ C.SetLimit(10500) has(text(), "Buy 100 Item1, 10500c", "fill from both tiers up 
 C.Run() G.fire("COMMODITY_PRICE_UPDATED", 110, 10500) C.Run()
 awaited(100, "confirmed across tiers") eq(G.ns.AtWork(), 10500, "the combined price fits exactly")
 
+C = materials() G.market[1] = { { 90, 150 }, { 110, 50 } } visit(1)
+has(text(), "Buy 200 Item1, 19000c") C.Run()
+G.fire("COMMODITY_PRICE_UPDATED", 111, 19050) -- the last 50 got dearer; the total is still below 200 x 110c
+eq(G.cancelled, 1, "cheap units cannot hide a quoted unit price over the limit")
+C.Run() eq(G.confirmed, 0, "nothing paid") awaited(nil, "nothing ordered")
+
 C = confirmed() -- a quote after the confirmation changes nothing
 G.fire("COMMODITY_PRICE_UPDATED", 900, 180000) eq(G.cancelled, 0, "too late to cancel") eq(said("cancelled that purchase"), false, "and does not say so") C.Run() eq(G.confirmed, 1, "bought once") awaited(200, "paid")
 G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("COMMODITY_PURCHASE_SUCCEEDED") awaited(200, "counted once")

@@ -2,7 +2,7 @@
 local _, ns = ...
 local A = ns.Auction
 
-local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, total, confirmed }
+local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, unit, total, confirmed }
 -- Replies can come after the button stopped waiting. The native events distinguish quotes from payments, not individual orders.
 local quotes, payments = 0, {} -- payments: { id, qty, unit, before, arrived } each, oldest first, until all is answered
 local succeeded, failures = 0, 0 -- answers to payments only
@@ -45,12 +45,12 @@ function A.PurchaseStep()
   if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
   if not shortage or shortage.qty < purchase.qty then return A.DropQuote() end
-  local limit = math.min(purchase.limit, ns.BuyLimit(shortage) * purchase.qty)
-  if purchase.total > limit then return A.DropQuote() end
+  local limit = math.min(purchase.limit, ns.BuyLimit(shortage))
+  if purchase.unit > limit or purchase.total > limit * purchase.qty then return A.DropQuote() end
   local poor = tooDear(purchase.id, purchase.qty, goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
-    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit))
+    function() C_AuctionHouse.ConfirmCommoditiesPurchase(purchase.id, purchase.qty) end, "Final price. Your limit is " .. ns.Money(limit * purchase.qty))
 end
 
 local function bought(id, qty, total, commodity)
@@ -98,7 +98,7 @@ function A.OrderStep(id, qty, total, limit)
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
     local sent = time()
     A.DropLookup()
-    purchase = { id = id, qty = qty, limit = limit * qty, sent = sent }
+    purchase = { id = id, qty = qty, limit = limit, sent = sent }
   end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)))
 end
 
@@ -130,16 +130,16 @@ local function tookBack()
   ns.Say("That purchase did not go through. Checking the price again.")
 end
 
-ns.On("COMMODITY_PRICE_UPDATED", function(_, total)
+ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)
   quotes = math.max(0, quotes - 1)
   if settle() then tookBack() end
   if asked then asked.total = total end
   if purchase and not purchase.confirmed then
-    if total > purchase.limit then
+    if unit > purchase.limit or total > purchase.limit * purchase.qty then
       A.DropQuote()
       ns.Say("Final price was over your limit. No gold spent. Checking prices again.")
     else
-      purchase.total = total
+      purchase.unit, purchase.total = unit, total
     end
   elseif not purchase and asked then -- bought by hand: only a warning
     local s = A.Shortages(asked.id)
