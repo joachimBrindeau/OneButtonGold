@@ -69,7 +69,7 @@ C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
   for _, look in ipairs({ A.CountListed, ns.Core.ScanOn, ns.Core.Arrive }) do securecallfunction(look) end
   if ns.Core.Scanning() then
-    if ns.UI then ns.UI.ShowStep() end
+    ns.RefreshStep()
   elseif A.Waits() or A.WaitingForPostData() or not (A.live and A.live.tiers) then ns.Refresh() end
   if not ns.Core.Scanning() then A.Replan() end
 end)

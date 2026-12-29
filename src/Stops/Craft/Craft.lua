@@ -49,7 +49,7 @@ function M.Step()
   return missing
 end
 -- The game has no event for coming near a fire or an anvil.
-C_Timer.NewTicker(1, function() if ns.at.craft and ns.UI then ns.UI.ShowStep() end end)
+C_Timer.NewTicker(1, function() if ns.at.craft then ns.RefreshStep() end end)
 
 local function stopBatch() batch = nil ns.Refresh() end
 

@@ -219,7 +219,7 @@ local function make(job)
     local check = { tries = TRIES }
     latest = check
     ns.Sliced(function()
-      local lessons = loaded(check, ns.Sources.Learnable)
+      local lessons = loaded(check, function() return ns.Sources.Learnable(ns.Line) end)
       if ns.char.plan ~= current or latest ~= check then return end
       for _, o in ipairs(lessons) do -- the Auction House is already on the way
         local l = o.learn

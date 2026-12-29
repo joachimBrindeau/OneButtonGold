@@ -23,6 +23,7 @@ src/Base/Keys.lua
 src/Plan/Current.lua
 src/Data/Stock/Inventory.lua
 src/Data/Stock/Costs.lua
+src/Plan/Usable.lua
 src/Plan/Needs.lua
 src/Data/Market/Prices.lua
 src/Data/Market/Vendors.lua

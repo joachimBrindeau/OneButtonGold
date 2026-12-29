@@ -31,6 +31,3 @@ function ns.PurchaseCost(id, qty, total)
   local unit = total / qty
   return math.max(total, qty * paid) + math.max(0, unit - paid) * ns.Owned(id), math.max(unit, paid)
 end
-
--- True for a material that we paid for and still have, or wait for.
-function ns.PaidFor(id) return ns.char.paid[id] ~= nil and ns.Incoming(id) > 0 end

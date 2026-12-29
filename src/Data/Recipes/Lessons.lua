@@ -142,12 +142,13 @@ end
 
 -- Bags larger than the smallest we wear, in the same form as a recipe. learn.slots: how many more slots it gives.
 -- learn.total: the slots of all bags before it. One we have, or that the plan makes, costs what selling it would bring.
-local function addBags(out)
+-- lineOf(id): the line of the plan that sells an item.
+local function addBags(out, lineOf)
   local smallest, size, total = ns.SmallestBag()
   for id in pairs(smallest and ns.Sources.BagItems() or {}) do
     local l = { item = id, slots = 0, total = total }
     local cost, from, who = lesson(id, ns.Unworn(id))
-    local line = ns.Line(id)
+    local line = lineOf(id)
     if from ~= "bags" and line and line.kind == "craft" and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
     if cost and not ns.db.never[ns.LessonKey(l)] then l.slots = (bagSize(id) or 0) - size end
     if l.slots > 0 then
@@ -170,13 +171,14 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), with its recipe and prof. Another way to learn the same one follows only when it costs less.
-function ns.Sources.Learnable()
+-- lineOf: as in addBags.
+function ns.Sources.Learnable(lineOf)
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then ns.Sources.loading = true return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
-  addBags(out)
+  addBags(out, lineOf)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then

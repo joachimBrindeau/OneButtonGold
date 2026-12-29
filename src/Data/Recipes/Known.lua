@@ -73,6 +73,9 @@ local function readRecipe(id, prof, info)
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
 
+local whenRead -- what follows once a profession was read
+function ns.Sources.WhenRead(fn) whenRead = fn end
+
 local scanning
 local function scanRecipes()
   scanning = nil
@@ -95,7 +98,7 @@ local function scanRecipes()
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r or nil, nil end
   end
-  ns.Core.Read()
+  whenRead()
   ns.Refresh()
 end
 
