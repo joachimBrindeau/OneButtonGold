@@ -10,12 +10,16 @@ function T.Left()
   local noAuction, noMail, noBank = ns.Core.Passed("ah"), ns.Core.Passed("mail"), ns.Core.Passed("bank")
   local place, spot = ns.StopHere(), nil
   local function go(name, to)
-    if name == place then return end
+    if name == place then
+      local from = spot or spot == nil and ns.Here()
+      if not (from and to) or ns.Far(from, to) <= ns.SAME then return end
+    end
     if to == nil then to = ns.Nearest(name, spot) or false end
     total, place, spot = total + T.Way(spot, to), name, to
   end
   T.busy = false
   local vendors, buys, posts = {}, false, false
+  local mail, postFirst = ns.ToCollect(), false -- goods in the bags are posted before returned ones are collected
   local function post(id)
     if noAuction then return end
     T.Add(todo, "post", id)
@@ -51,14 +55,16 @@ function T.Left()
       total = total + n * ns.Sources.CastTime(l.recipe)
       if n > 0 then sites[#sites + 1] = ((ns.char.recipes[l.recipe] or {}).places or {})[1] end
     end
-    local banked = noBank and ns.Postable(l.output) == 0 and ns.Bank(l.output) > 0
-    if not l.part and (n > 0 or ns.ReadyToPost(l) and not banked) then post(l.output) end
+    local ready, inBags = ns.ReadyToPost(l), ns.Postable(l.output) > 0
+    local banked = noBank and not inBags and ns.Bank(l.output) > 0
+    if not l.part and (n > 0 or ready and not banked) then post(l.output) end
+    if ready and inBags and not noAuction and mail[1] and mail[1].back then postFirst = true end
   end
-  local mail = ns.ToCollect()
   for _, m in ipairs(mail) do
     T.Add(todo, "collect", m.id)
     if m.back then post(m.id) end -- returned goods are posted again
   end
+  if postFirst then go("Auctioneer") end
   if mail[1] and not (buys and at.ah) then go("Mailbox") end
   for _, s in ipairs(ns.ToWithdraw()) do
     T.Add(todo, "bank", s.id)

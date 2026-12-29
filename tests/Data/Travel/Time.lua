@@ -86,10 +86,27 @@ do -- the way to an anvil, unless we stand beside it
   local without = G.ns.Time.Left() OneButtonGoldCharDB.recipes[77].places = { "Anvil" }
   eq(G.ns.Time.Left() - without, 100, "560 yards") G.place = { 560, 0, 0, 1 } eq(G.ns.Time.Left(), without, "there") G.place = { 0, 0, 0, 1 }
 end
+do -- returned goods wait until the goods in the bags have been posted
+  S.bought() OneButtonGoldCharDB.returning = { [6] = 1 }
+  local T = G.ns.Time
+  local withBags = T.Left()
+  line().toPost, G.bag[5] = 0, 0
+  eq(withBags - T.Left(), T.Pace("trip") + T.Pace("post"), "first Auction House trip and post before collecting returns")
+end
 do -- every vendor on the way counts
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0 local T = G.ns.Time
   G.ns.Nearest = function(id) return (id == 2 or id == 5) and { name = "N" .. id, continent = 1, at = { x = id, y = 0 } } or nil end
   local first, second = S.find(5), S.find(3) eq(first.left > 0 and second.left > 0, true, "Item2 for a craft, and Item5 to resell")
   local both = T.Left() first.left, first.toPost, G.bag[5] = 0, first.left, first.left
   eq(both - T.Left(), 45, "the purchase, and the way to its vendor")
+end
+do -- the vendor name alone does not identify a stop
+  S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
+  local ns, x = G.ns, 570
+  ns.Nearest = function(id)
+    if id == 2 or id == 5 then return { name = "Trader Bob", continent = 1, at = { x = id == 2 and 560 or x, y = 0 } } end
+  end
+  local same = ns.Time.Left()
+  x = 1120
+  eq(ns.Time.Left() - same, 100, "same name at another place adds the trip between vendors")
 end
