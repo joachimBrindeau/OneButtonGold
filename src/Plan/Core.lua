@@ -48,7 +48,7 @@ function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
 -- Nothing was bought or made for this plan yet, so a new one may replace it.
-function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse()) or false end
+function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse() or ns.Deliveries.Active()) or false end
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do
@@ -91,9 +91,12 @@ local function cached(read)
   end, known
 end
 
-local function owned(id) return ns.Owned(id) + (ns.char.listed[id] or 0) + ns.Returning(id) end
+local function onSale(id) return (ns.char.listed[id] or 0) + ns.Returning(id) end
+local function owned(id) return ns.Owned(id) + onSale(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
-local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
+local function stock(id)
+  return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + onSale(id)
+end
 
 -- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
 local function least(id)
@@ -103,7 +106,7 @@ local function least(id)
 end
 
 -- What a new plan may use as materials.
-local function material(id) return ns.Incoming(id) + ns.Spare(id) end
+local function material(id) return ns.Incoming(id, ns.Spare(id)) end
 
 local function moved(known, read)
   for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
@@ -134,7 +137,7 @@ local function adopt(plan)
   -- What it leaves over and sells for more than it cost is posted too.
   for _, i in ipairs(ns.LeftOver()) do
     if i.act == "post" and not ns.Line(i.id) then
-      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.AtHand(i.id)), ns.char.paid[i.id])
+      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.Loose(i.id)), ns.char.paid[i.id])
       P.Spare(l)
       table.insert(plan.lines, l)
     end

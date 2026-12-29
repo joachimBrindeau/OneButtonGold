@@ -48,6 +48,7 @@ ns.On("PLAYER_LOGIN", function()
   -- the level they need, or 0 when the game did not tell.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
+  -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut" }) do char[k] = char[k] or {} end
+    "returning", "expired", "undercut", "deliveries" }) do char[k] = char[k] or {} end
 end)

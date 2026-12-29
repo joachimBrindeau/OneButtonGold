@@ -134,7 +134,12 @@ end)
 -- The goods we can post here, for A.Ahead.
 function A.PostsSoon()
   local ids = {}
-  for _, l in ipairs(ns.Lines()) do if ns.ReadyToPost(l) and select(2, ns.Postable(l.output)) then ids[#ids + 1] = l.output end end
+  for _, l in ipairs(ns.Lines()) do
+    if ns.ReadyToPost(l) then
+      local n, loc = ns.PostingStock(l.output)
+      if n > 0 and loc then ids[#ids + 1] = l.output end
+    end
+  end
   return ids
 end
 
@@ -166,8 +171,8 @@ local function postable()
   end
   for _, line in ipairs(ns.Lines()) do
     local id, n, loc = line.output, 0, nil
-    if ns.ReadyToPost(line) then n, loc = ns.Postable(id) end
-    local qty = loc and math.min(line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
+    if ns.ReadyToPost(line) then n, loc = ns.PostingStock(id) end
+    local qty = loc and n > 0 and math.min(n, line.toPost, C_AuctionHouse.GetAvailablePostCount(loc)) or 0
     if n > 0 and qty == 0 then wait(id, loc and "The game says none can be posted" or "Locked in your bags")
     elseif qty > 0 then
       local status = C_AuctionHouse.GetItemCommodityStatus(loc)

@@ -52,7 +52,8 @@ local function buyable()
   for _, s in ipairs(ns.Planner.Shortages(lines, ns.Incoming)) do qty[s.id] = s.qty end
   ns.Planner.Parts(ns.Lines(), ns.Incoming) -- as they were
   for _, s in ipairs(short) do -- at the limit of the whole plan
-    if qty[s.id] then s.qty = math.min(s.qty, qty[s.id]) out[#out + 1] = s end
+    local available = not silent[s.id] and (qty[s.id] or 0) + (s.delivery or 0)
+    if available and available > 0 then s.qty = math.min(s.qty, available) out[#out + 1] = s end
   end
   return out, lines
 end
@@ -112,7 +113,7 @@ local function shrink(s, qty, commodity)
   ns.db.single[s.id] = not commodity or nil
   ns.Changed(s.id, commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
   local _, lines = buyable()
-  ns.Planner.Shrink(lines, s.id, ns.Incoming(s.id) + qty, ns.Incoming)
+  ns.Planner.Shrink(lines, s.id, ns.Incoming(s.id) + math.max(0, qty - (s.delivery or 0)), ns.Incoming)
   ns.Sources.live[s.id], failed = { supply = qty }, true
 end
 
@@ -227,5 +228,6 @@ function A.BuyStep()
     return A.OrderStep(s.id, qty, total, limit)
   end
   shrink(s, qty, commodity)
+  if s.delivery then return ns.Step("ah", "No goods within your limit for " .. ns.Name(s.id), nil, "Check again after the next scan") end
   return A.BuyStep()
 end

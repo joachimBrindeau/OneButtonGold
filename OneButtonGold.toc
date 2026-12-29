@@ -25,6 +25,7 @@ src/Plan/Current.lua
 src/Data/Stock/Inventory.lua
 src/Data/Stock/Costs.lua
 src/Plan/Usable.lua
+src/Plan/Deliveries.lua
 src/Plan/Worthwhile.lua
 src/Plan/Needs.lua
 src/Data/Market/Prices.lua
@@ -58,6 +59,7 @@ src/Stops/Merchant/Sell.lua
 src/Stops/Trainer.lua
 src/Stops/Banker.lua
 src/Stops/Lesson.lua
+src/Stops/Delivery.lua
 # Keep the Auction files in this order so their shared event handlers run in order.
 src/Stops/Auction/Lookup.lua
 src/Stops/Auction/Post.lua

@@ -28,7 +28,10 @@ C.Collecting = function() end -- the profile that collects recipes has its own t
 ns.Collector = { Totals = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
 local timeLeft = ns.Time.Left
-G.ns = ns G.load(ns, function(f) return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" end)
+ns.char.deliveries = {}
+G.ns = ns G.load(ns, function(f)
+  return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" or f == "src/Plan/Deliveries.lua"
+end)
 ns.Time.Left = timeLeft
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
