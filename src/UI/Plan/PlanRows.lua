@@ -12,6 +12,7 @@ end
 
 -- The same for a recipe on the route of a collector: what it needs first, else how to get it.
 local function routeNote(l, short)
+  if type(short) == "string" then return short end
   if l.needs then return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") end
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end

@@ -15,7 +15,8 @@ function W.Score(plan, opps, terms, budget, trip, load)
     latest = check
     ns.Sliced(function()
       local lessons = load(function()
-        local found, town, here = ns.Sources.Learnable(ns.Line), ns.Nearest("Auctioneer") or false, ns.Here()
+        local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
+        local found, town, here = ns.Sources.Learnable(ns.Line, earn, have), ns.Nearest("Auctioneer") or false, ns.Here()
         -- The way there from the Auction House and back, on top of its own work. Not to the house itself, nor to where we stand.
         for _, o in ipairs(found) do
           ns.Pause() -- an answer of the route planner can take long

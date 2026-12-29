@@ -3,7 +3,7 @@ local _, ns = ...
 local S = ns.Sources
 
 -- What we hold: "c" and a currency, "i" and an item, "f" and a faction, or "g" for copper.
-function S.Have(key)
+function S.Have(key, known)
   if key == "g" then return GetMoney() end
   local id = tonumber(key:sub(2))
   if key:sub(1, 1) == "i" then return ns.Owned(id) end
@@ -12,7 +12,8 @@ function S.Have(key)
     return data and data.currentStanding
   end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
-  return info and info.quantity or 0
+  if info then return info.quantity end
+  if not known then return 0 end
 end
 -- What a way costs, gold and all. have: also what we have of it.
 function S.CostText(price, costs, have)
@@ -22,7 +23,8 @@ function S.CostText(price, costs, have)
     local currency = c.key:sub(1, 1) == "c"
     local info = currency and C_CurrencyInfo.GetCurrencyInfo(id)
     local name = info and info.name or currency and "currency " .. id or ns.Name(id)
-    out[#out + 1] = (have and ("%d of "):format(S.Have(c.key)) or "") .. c.qty .. " " .. name
+    local held = have and S.Have(c.key, true)
+    out[#out + 1] = (held and ("%d of "):format(held) or "") .. (c.qty or "Unknown") .. " " .. name
   end
   return table.concat(out, ", ")
 end
@@ -56,7 +58,7 @@ local function add(out, way, where, needs)
   local near = where and ns.Nearest(where)
   way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
   way.stop = way.from .. way.title
-  way.needs = needs[1] and { skill = needs.skill, unpack(needs) } or nil -- its own: more may be added to it
+  way.needs = needs[1] and { skill = needs.skill, standing = needs.standing, unpack(needs) } or nil
   out[#out + 1] = way
 end
 
@@ -68,7 +70,7 @@ end
 local function more(needs, source)
   local lacks = source.standing and lacking(source.standing)
   local out = { skill = needs.skill, unpack(needs) }
-  if lacks then out[#out + 1] = lacks end
+  if lacks then out[#out + 1], out.standing = lacks, source.standing end
   if source.event then out[#out + 1] = "Its event is not running" end
   return out
 end

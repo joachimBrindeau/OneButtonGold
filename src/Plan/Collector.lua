@@ -56,7 +56,10 @@ end
 local function build(p)
   local list = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
   local start = ns.Here()
-  local found = P.Route(list, { wage = C.Wage(), start = start, far = ns.Time.Rough, have = S.Have, pause = ns.Pause })
+  local wage = C.Wage()
+  local earn, have = ns.Exchanges.Quote(wage, ns.Incoming)
+  if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
+  local found = P.Route(list, { wage = wage, start = start, far = ns.Time.Rough, have = have, earn = earn, pause = ns.Pause })
   refine(found, start)
   local now = C.Collecting()
   if now and now.id == p.id then route, prof = found, p end
@@ -190,3 +193,4 @@ function K.Phases()
 end
 
 ns.On("PLAYER_LEVEL_UP SKILL_LINES_CHANGED UPDATE_FACTION CURRENCY_DISPLAY_UPDATE QUEST_TURNED_IN", function() K.Refresh() end)
+ns.Exchanges.OnChange(function() K.Refresh() end)

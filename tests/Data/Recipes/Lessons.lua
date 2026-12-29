@@ -49,6 +49,23 @@ do
   eq(advise(function() OneButtonGoldDB.never.r90 = true end), nil, "never suggest")
   eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
   eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
+  l = advise(function()
+    G.goods[2] = nil
+    C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = 0, maxQuantity = 0 } end
+    ATTC = { HeaderConstants = { VENDORS = -1 }, GetRawFieldContainer = function() return {} end, GetRawField = function(field, id)
+      if field == "recipeID" and id == 90 then
+        local npc = { npcID = 1, parent = { headerID = -1 } }
+        return { { itemID = 50, parent = npc, cost = { { "c", 12, 5 } } } }
+      end
+    end }
+    local exchanges = G.ns.Exchanges
+    exchanges.Ready, exchanges.Missing = function() return true end, function() end
+    exchanges.Add({ id = "u51", by = { use = 51 }, takes = { { { key = "i51", qty = 1 } } },
+      gives = { { key = "c12", qty = 5 } } })
+    G.scan["51"] = 30
+  end)
+  eq(l and l.cost, 30, "a currency recipe costs the gold needed to earn its price")
+  ATTC = nil
   -- What a trainer teaches is known once the player was there. It competes with the items by the same rule.
   local function train(service, change)
     return advise(function()
