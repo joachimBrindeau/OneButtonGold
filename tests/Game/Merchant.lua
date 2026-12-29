@@ -29,6 +29,11 @@ return function()
     return { price = g.price * (g.stack or 1), stackCount = g.stack or 1, numAvailable = g.stock,
       hasExtendedCost = g.extended, isPurchasable = not g.forbidden }
   end }
+  -- What a vendor can give back: { id, quantity } each. The goods come later, by G.add.
+  G.buyback = {}
+  C_MerchantFrame.GetBuybackItemID = function(i) return G.buyback[i] and G.buyback[i][1] end
+  GetBuybackItemInfo = function(i) local b = G.buyback[i] if b then return "Item" .. b[1], 1, b[2] * G.sells, b[2] end end
+  BuybackItem = function(i) G.gold = G.gold - G.buyback[i][2] * G.sells end
   -- costs: { id, quantity, name of the currency, nil for an item } each, for a whole stack
   MAX_ITEM_COST = 3
   GetMerchantItemCostInfo = function(i)

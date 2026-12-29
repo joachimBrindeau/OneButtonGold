@@ -220,3 +220,11 @@ function L.Vendored(id, qty, unit, cost)
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
 end
+-- The player bought them back: as if they were never sold.
+function L.BoughtBack(id, qty, unit, cost)
+  L.Vendored(id, -qty, unit, cost)
+  local log, t = ns.char.log, ns.char.totals[id]
+  if log[#log].qty == 0 then table.remove(log) end
+  if t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
+  ns.Pay(id, cost) -- a new plan may have forgotten it
+end

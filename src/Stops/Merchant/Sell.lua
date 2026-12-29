@@ -5,6 +5,7 @@ local M = ns.Merchant
 -- Stacks on their way out in this visit, by item: { at, stacks }. The next can be clicked before the first has left the bags.
 -- stacks: by place, so that one the vendor refused counts once when it is clicked again: { bag, slot, qty, cost } each.
 local selling = {}
+local sales = {} -- what we sold since login, oldest first: { id, qty, unit, cost, asked } each. asked: when the player wanted it back
 -- Waits until sold goods leave the bags, and counts them then. cost: what one was paid, as a new plan may forget it meanwhile.
 local function await(id, bag, slot, qty, unit)
   local sale = selling[id]
@@ -21,6 +22,7 @@ local function await(id, bag, slot, qty, unit)
       if n > 0 then
         sale.stacks[place], gone = nil, gone - n
         ns.Ledger.Vendored(id, n, unit, s.cost)
+        sales[#sales + 1] = { id = id, qty = n, unit = unit, cost = s.cost }
       end
     end
     if not next(sale.stacks) then ns.Watch(id, nil, "sell") end
@@ -28,6 +30,28 @@ local function await(id, bag, slot, qty, unit)
   end, "sell")
 end
 ns.On("MERCHANT_CLOSED", function() selling = {} end) -- what is on its way still counts
+
+-- The vendor gives back whole stacks. Those the player sold by hand were never counted.
+hooksecurefunc("BuybackItem", function(index)
+  local id, qty = C_MerchantFrame.GetBuybackItemID(index), select(4, GetBuybackItemInfo(index))
+  local function asked(s) return s.asked and ns.Awaiting(s.asked) end -- later it was refused
+  local sale
+  for _, s in ipairs(sales) do if s.id == id and s.qty == qty and not asked(s) then sale = s end end
+  if not sale then return end
+  sale.asked = time()
+  ns.Watch(id, function(change)
+    local back = 0
+    for i = #sales, 1, -1 do
+      local s = sales[i]
+      if s.id == id and asked(s) and s.qty <= change - back then
+        back = back + s.qty
+        table.remove(sales, i)
+        ns.Ledger.BoughtBack(id, s.qty, s.unit, s.cost)
+      end
+    end
+    return back
+  end, "back")
+end)
 
 -- The first stack of an item that is not in use and has no more than this many: its bag, slot and size.
 local function wholeStack(id, most)

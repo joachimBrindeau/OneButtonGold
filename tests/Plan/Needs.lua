@@ -126,6 +126,25 @@ do
   C_Container.UseContainerItem = function() G.bag[5] = 0 end C.Run() -- the game tells of the bags a little later
   C.MakePlan() eq(char.paid[5], nil, "a new plan forgets the cost of goods that are gone")
   G.fire("BAG_UPDATE_DELAYED") eq(counted(), 10, "still counted") eq(char.earned, -750, "at what they cost")
+
+  for _, replan in ipairs({ false, true }) do -- the player buys back what we sold
+    C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW") C.Run() eq(char.earned, -750, "sold")
+    if replan then C.MakePlan() end
+    G.buyback = { { 5, 10 } } BuybackItem(1) eq(char.earned, -750, "not before the goods are back")
+    G.add(5, 10) eq(char.earned, 0, "no loss any more") eq(char.totals[5], nil, "nor a sale") eq(char.paid[5], 100, "the cost is known again")
+    for _, e in ipairs(char.log) do eq(e.kind == "vendored", false, "not in the log") end
+    C.Run() eq(counted(), 10, "sold again: once") eq(char.earned, -750, "one loss")
+  end
+  C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW") C.Run()
+  G.buyback = { { 5, 4 } } BuybackItem(1) G.add(5, 4) eq(counted(), 10, "a stack the player sold himself is not ours")
+  G.buyback = { { 5, 10 } } BuybackItem(1) G.clock = G.clock + 60 G.add(5, 10) eq(counted(), 10, "refused: later goods are others")
+
+  for _, together in ipairs({ false, true }) do -- two stacks bought back before the first arrives
+    C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW") C.Run() G.add(5, 10) C.Run() eq(counted(), 20, "two sales")
+    G.buyback = { { 5, 10 }, { 5, 10 } } BuybackItem(2) BuybackItem(1)
+    if together then G.add(5, 20) else G.add(5, 10) eq(counted(), 10, "the first") G.add(5, 10) end
+    eq(char.totals[5], nil, "both are back") eq(char.earned, 0, "no loss")
+  end
 end
 
 -- Two of three are soulbound: those are left over, and the one that can be sold waits to be posted.

@@ -127,8 +127,8 @@ end
 -- No more than this many are left there.
 function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - (ns.char[where][id] or 0))) end
 
-local watches = {} -- bag counts we expect to change, by item: { count, post, sell, buy }, a function for each kind that waits
-local KINDS = { "post", "sell", "buy" } -- who is told first: a purchase takes what the others do not know
+local watches = {} -- bag counts we expect to change, by item: { count, post, sell, back, buy }, a function for each kind that waits
+local KINDS = { "post", "sell", "back", "buy" } -- who is told first: a purchase takes what the others do not know
 
 -- One of each kind for an item: a new one replaces it. Without an item, all are forgotten. Without fn, only that one.
 -- kind: "buy" when not given. fn: returns how much of the change was its own, so that the next kind is told only the rest.
@@ -136,7 +136,7 @@ function ns.Watch(id, fn, kind)
   if not id then watches = {} return end
   local w = watches[id] or { count = ns.Bags(id) }
   w[kind or "buy"] = fn
-  watches[id] = (w.post or w.sell or w.buy) and w or nil
+  watches[id] = (w.post or w.sell or w.back or w.buy) and w or nil
 end
 
 -- What really entered or left the bags is what counts, not what we asked for.
