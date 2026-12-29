@@ -11,7 +11,7 @@ do
   local function nearby()
     G.map, G.npc = 13, merchant -- a known location that cannot be marked
     G.gossip = { { icon = 132060, status = 0, orderIndex = 4 } }
-    G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED")
+    S.meet()
   end
   C = flip() G.fire("MERCHANT_CLOSED") nearby()
   eq(C.NextStep().near, nil, "the shortcut does not depend on a waypoint")
@@ -30,7 +30,7 @@ do
   option.status = 1 talk(nil, "not an unavailable option") option.status = 0
   option.selectOptionWhenOnlyOption = true talk(nil, "leave native auto-selection to Blizzard")
   G.forceGossip = true talk(4, "select the current shop's option by its native order index")
-  eq(G.ns.at.merchant, true, "opens the shop") eq(G.gold, 1000000, "does not confirm a purchase")
+  eq(G.ns.at.merchant, true, "opens the shop") eq(G.gold, 995000, "which sells what the plan needs")
   talk(nil, "not again when the shop is already open")
   C = G.start() G.learn() nearby() C.MakePlan()
   eq(C.NextStep().phase, "vendor", "buying crafting supplies")
@@ -137,8 +137,7 @@ materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0 -- materials have the sa
 G.goods = { { id = 3, price = 50, stock = -1 }, { id = 2, price = 56, stock = -1 } } G.fire("MERCHANT_SHOW") text()
 eq(phase("changes")[1].why, "56c each; limit 55c", "too dear") eq(phase("vendor"), nil, "not asked for again")
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2] = 0
-G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true G.fire("MERCHANT_SHOW") has(text(), "Buy 100 Item2", "the first round waits for a click")
-G.fire("MERCHANT_CLOSED") S.agreed() G.fire("MERCHANT_SHOW") has(text(), "Buying 0 of 20 Item2")
+G.goods = { { id = 2, price = 55, stock = -1 } } G.fire("MERCHANT_UPDATE") G.slow = true eq(OneButtonGoldCharDB.rounds, nil, "the first round") G.fire("MERCHANT_SHOW") has(text(), "Buying 0 of 20 Item2", "needs no click either")
 
 C = G.start() -- small amounts of one item for a craft and for a flip
 G.scan["2"] = 1000 G.market[2] = { { 1000, 50 } } G.learn() plan()
@@ -183,7 +182,7 @@ SetMerchantFilter(1) G.goods = { { id = 9, price = 5, stock = -1 } } G.fire("MER
 ---------------------------------------------------------------- a vendor opens
 do
   local function visit(before)
-    C = flip() S.agreed() G.fire("MERCHANT_CLOSED") if before then before() end
+    C = flip() G.fire("MERCHANT_CLOSED") if before then before() end
     G.fire("MERCHANT_SHOW") return line()
   end
   eq(visit().left, 0, "bought without a click") eq(G.gold, 995000, "all of it, once")
@@ -212,11 +211,11 @@ G.add(5, 20) eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none
 C = flip() G.slow = true C.Run() G.add(5, 20) C.Skip(line()) eq(#C.Lines(), 0, "skipped") G.add(5, 20) eq(line().toPost, 20, "only what arrived after the skip")
 C = flip() G.slow = true C.Run() G.add(5, 20) eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
 G.start(true) G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() S.agreed() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
+plan() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame.go.text, "Buying 0 of 20 Item5...", "waits")
 G.clock = G.clock + 10 G.second() has(OneButtonGoldFrame.go.text, "Buy 100 Item5")
 
 do -- reopening before paid goods arrive must not retry the unanswered stack
-  C = flip() S.agreed() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW")
+  C = flip() G.fire("MERCHANT_CLOSED") G.slow = true G.fire("MERCHANT_SHOW")
   eq(G.gold, 999000, "the first visit paid for a stack")
   G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.fire("MERCHANT_SHOW")
   eq(G.gold, 999000, "reopening does not pay for the same goods again")
@@ -228,7 +227,7 @@ do -- reopening before paid goods arrive must not retry the unanswered stack
 end
 
 do -- an unanswered stack should not stop other goods, even at the same merchant
-  C = S.two() S.agreed() G.slow = true C.Run() has(text(), "Buying 0 of 20 Item2")
+  C = S.two() G.slow = true C.Run() has(text(), "Buying 0 of 20 Item2")
   G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.slow = false G.fire("MERCHANT_SHOW")
   eq(G.bag[5], 100, "unrelated goods are still bought by themselves")
   eq(G.gold, 994000, "their stack chain did not retry Item2")
@@ -311,7 +310,7 @@ do
   has(text(), "Buying 0 of 20 Item5") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   C = flip() G.goods[1].refused = "Another reason" C.Run() text() eq(line().left, 100, "not red: any other error says nothing")
-  C = materials() S.agreed() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
+  C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
   G.goods = { { id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL } } G.fire("MERCHANT_SHOW") text()
   eq(line().left, 0, "a material too")
 end

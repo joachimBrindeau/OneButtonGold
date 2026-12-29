@@ -8,7 +8,7 @@ local function world(change)
   G.bags[9], G.worn, G.scan["9"] = 16, { [1] = 10, [2] = 6 }, 300
   G.stack, G.slots = 5, 2
   if change then change() end
-  S.plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  S.drop() S.plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
   local learn = phase("learn")
   return learn and learn[1].learn, C
 end

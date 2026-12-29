@@ -32,7 +32,10 @@ function S.lookUp(id) S.text() G.results(id) end
 function S.arrive(id) G.fire("AUCTION_HOUSE_SHOW") S.lookUp(id) end
 function S.visit(id) G.fire("AUCTION_HOUSE_CLOSED") S.arrive(id) end
 function S.drop() OneButtonGoldCharDB.plan = G.ns.Planner.NewPlan() G.ns.Auction.Reset() end -- an empty plan
-function S.agreed() OneButtonGoldCharDB.rounds = { n = 1, wage = 0, at = G.clock } end -- the player began a round before, so vendors sell by themselves
+function S.meet() -- sees a vendor and his goods, and buys nothing: there is no plan yet
+  local plan = OneButtonGoldCharDB.plan
+  OneButtonGoldCharDB.plan = nil G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan = plan
+end
 function S.plan() G.fire("MERCHANT_SHOW") G.ns.Core.MakePlan() end
 function S.ask() G.asks = true S.arrive(5) G.ns.Core.Run() end -- Blizzard asks to confirm the post of Item5
 

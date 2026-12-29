@@ -187,7 +187,7 @@ end
 C = G.start(true)
 G.goods = { { id = 5, price = 50, stock = -1 } } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } }
 G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "stays closed without a plan")
-C.MakePlan() S.agreed()
+C.MakePlan()
 G.fire("MERCHANT_CLOSED") G.fire("MERCHANT_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "opens where there is something to do")
 eq(G.bag[5], 100, "and has bought it")
 G.fire("MERCHANT_CLOSED") eq(OneButtonGoldFrame.go.enabled, false, "nothing to click on the way")

@@ -39,7 +39,7 @@ return function()
     local n = G.bank[s] G.bank[s] = nil G.add(s, n)
   end
   C_Container = { UseContainerItem = use, ContainerIDToInventoryID = function(b) return 30 + b end,
-    GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return G.worn[b] or 30 end, -- item N lies in slot N
+    GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return b == 6 and 98 or G.worn[b] or 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
     GetContainerItemInfo = function(b, s)
       if b == 6 then return (G.bank[s] or 0) > 0 and { itemID = s, stackCount = G.bank[s], isLocked = G.locked[s] } or nil end

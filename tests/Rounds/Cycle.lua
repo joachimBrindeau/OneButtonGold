@@ -11,7 +11,7 @@ C.Fresh() eq(#C.Lines(), 1, "only the learned recipe is planned, without a click
 eq(C.Lines()[1].left, 100, "batch size")
 has(text(), "Buy 100 Item2 from Trader Bob")
 
-G.fire("MERCHANT_SHOW") eq(G.bag[2] or 0, 0, "the first round spends nothing without a click") C.Run()
+G.fire("MERCHANT_SHOW") eq(G.bag[2] > 0, true, "a vendor needs no click")
 eq(G.bag[2], 100, "bought")
 G.fire("MERCHANT_CLOSED")
 has(text(), "Auction House to buy")

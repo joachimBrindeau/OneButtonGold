@@ -31,7 +31,8 @@ local function onTheWay()
   for _, s in pairs(awaited) do if fresh(s) then one, n = s, n + 1 end end
   return one, n
 end
-local going -- the plan the player clicked to buy for: the next stacks follow by themselves
+local going -- the plan we are buying for: the next stacks follow by themselves
+local automatic -- the next purchase that needs no click
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
 -- special: only what costs more than gold, instead of only what does not.
@@ -117,9 +118,9 @@ local function await(id, want, unit, resale, red)
     if buying ~= stack then return end
     buying = onTheWay()
     if buying then return end
-    -- One click buys every stack needed here. Ask Step again to recheck the price before each one.
-    local step = going and going == ns.char.plan and ns.at.merchant and M.Step(true)
-    if step and step.run then step.run() else going = nil end
+    -- Every stack needed here follows. Looked up again, to recheck the price before each one.
+    local step = going and going == ns.char.plan and ns.at.merchant and automatic()
+    if step then step.run() else going = nil end
   end)
   C_Timer.After(ns.ANSWER, ns.Refresh) -- in case the game says nothing at all
 end
@@ -211,6 +212,7 @@ local function sellStep()
 end
 
 -- Buys the item of a recipe worth learning, for this much gold at most. The button tells all that it costs. Nil when he does not sell it.
+-- What costs more than gold always takes a click.
 function M.Lesson(item, limit)
   if arriving() then return M.Step() end
   local step
@@ -220,13 +222,19 @@ function M.Lesson(item, limit)
       local costs = special and costsOf(slot)
       if special and not costs then return end
       for _, c in ipairs(costs or {}) do if ns.Sources.Have(c.key) < c.qty then return end end
-      step = step or ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(unit, costs)), function() buy(slot, id, 1, unit, nil, red) end)
+      if step then return end
+      step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(unit, costs)), function()
+        going = ns.char.plan
+        buy(slot, id, 1, unit, nil, red)
+      end)
+      step.buys = not special and id or nil
     end, special)
   end
   return step
 end
 
-function M.Step(automatic)
+-- unasked: without a click.
+function M.Step(unasked)
   if arriving() then
     return ns.Step("vendor", ("Buying %d of %s..."):format(buying.qty - buying.due, ns.Goods(buying.qty, buying.id)))
   end
@@ -237,7 +245,7 @@ function M.Step(automatic)
   local best, first -- the bags may not hold everything
   eachItem(function(slot, id, unit, stock, red)
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
-    if automatic and awaited[id] then return end
+    if unasked and awaited[id] then return end
     local s, resale = short[id], resaleOf(id)
     if not resale and not s then return end
     local limit = resale and resaleLimit(resale) or s.limit
@@ -256,23 +264,31 @@ function M.Step(automatic)
           going = ns.char.plan
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, resale, red)
         end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil)
+      best.buys = id
     end
   end)
-  return best or (not automatic and sellStep() or nil)
+  return best or (not unasked and sellStep() or nil)
+end
+
+function automatic()
+  local step = ns.Core.NextStep()
+  if not (step.here and step.buys) then return end
+  if step.phase == "vendor" then return M.Step(true) end
+  return not awaited[step.buys] and step or nil -- without an answer we cannot buy it again by ourselves
 end
 
 -- Buys by itself once per visit, as soon as the goods are known, and only for the plan the player came with.
--- What is left after that, such as when the bags were full, takes a click. So does the first round, and the first with another
--- profile: plans come by themselves, but the player must have agreed to spend gold on them.
+-- What is left after that, such as when the bags were full, takes a click.
 local arrived -- that plan, until then
 local function buyOnArrival(loaded)
   if not arrived or not loaded then return end
-  local same = arrived == ns.char.plan
+  local step = arrived == ns.char.plan and automatic()
   arrived = nil
-  local step = same and ns.Core.NextStep()
-  if not (ns.char.rounds and step and step.here and step.phase == "vendor" and step.run) then return end
-  step = M.Step(true)
-  if step and step.run then step.run() ns.Refresh() end
+  if step then
+    going = ns.char.plan
+    step.run()
+    ns.Refresh()
+  end
 end
 
 ns.On("MERCHANT_SHOW", function()

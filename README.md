@@ -37,7 +37,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Type `/gold` to open the window.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. The first plan follows by itself, and so does every next one. Nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
+3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work.
 4. Choose a profile at the top left of the window. A new plan follows, unless you are still busy with the current one:
    - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
@@ -64,7 +64,8 @@ Some things happen without a click:
 
 - Opening the Auction House scans prices when they are old, then makes a new plan once your goods are posted. A plan you began stays while only vendor goods are left to buy.
 - When a plan is done, or prices or stock changed before the first purchase, a new plan is made.
-- Opening a vendor buys what your plan needs there, within the price limits. The first time, and after you choose another profile, it waits for your click.
+- Opening a vendor buys what your plan needs there, and the recipes and bags it led you to him for, within the price limits. What costs more than gold waits for your click.
+- Opening your bank takes out what your plan needs, in whole stacks, and recipes and bags worth getting.
 - Opening a mailbox collects your auction mail.
 
 ## Every recipe of a profession
@@ -75,7 +76,7 @@ The Learner profile compares every known way to get each recipe you miss: vendor
 - A special currency goes to as many recipes as possible.
 - "Not yet" lists what a recipe still needs, the closest first: skill, level, standing, a quest, an event, currency or gold. It joins the route once you have it.
 - "No known source" lists the rest, with the game's own text when there is one.
-- Each recipe is bought or learned by its own click, at the real price.
+- Recipes at a vendor are bought when you open him, at the real price. At a trainer, at the Auction House or for a special currency, each takes a click. So does learning one from your bags.
 
 It is a good route, not a proven shortest one. Times are estimates, and it leads to the quest giver or creature, not through a dungeon.
 
@@ -84,7 +85,7 @@ It is a good route, not a proven shortest one. Times are estimates, and it leads
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
-- "Worth getting" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and one click buys or learns each. Your next plan uses them.
+- "Worth getting" lists recipes from vendors, the Auction House and trainers that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
 
 ## Works with Questie, AllTheThings, ForeverDB, TomTom and TradeSkillMaster
 

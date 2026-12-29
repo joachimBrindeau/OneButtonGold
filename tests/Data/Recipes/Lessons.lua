@@ -135,7 +135,7 @@ do
   G.fire("MERCHANT_CLOSED") G.frameEnds()
   G.has(text(), "Buy the recipe for Robe from Trader Bob")
   G.gossip = { { icon = 132060, status = 0, orderIndex = 1 } }
-  G.fire("GOSSIP_SHOW") eq(G.selectedGossip, 1, "opens the planned recipe merchant too")
+  G.fire("GOSSIP_SHOW") eq(G.selectedGossip, 1, "opens the planned recipe merchant too") eq(G.bag[50], 1, "and buys what we came for") G.bag[50] = nil
   G.fire("MERCHANT_CLOSED") G.frameEnds()
   l = phase("learn")[1].learn
   eq(l.seconds > 0, true, "charges for the trip")

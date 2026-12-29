@@ -1,4 +1,4 @@
--- Leads to the recipes and bags worth getting, and learns or wears them: one click for each, never by itself.
+-- Leads to the recipes and bags worth getting, and learns or wears them: one click for each. Only vendors and the bank need none.
 local _, ns = ...
 local L = {}
 ns.Lesson = L
@@ -66,9 +66,13 @@ end
 -- What can be learned or bought right here.
 function L.Here()
   if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
+  local later -- learning closes the window: first everything we came for
   for _, l in ipairs(open()) do
     local step
-    if ns.Worthwhile.Owned(l) then step = inBags(l) and (l.slots and wear or use)(l) or ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
+    if ns.Worthwhile.Owned(l) then
+      step = inBags(l) and (l.slots and wear or use)(l)
+      if step and (ns.at.merchant or ns.at.bank) then later, step = later or step, nil end
+      step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
     elseif ns.at.trainer then step = l.from == "trainer" and train(l)
     elseif ns.at.merchant then step = l.from == "vendor" and ns.Merchant.Lesson(l.item, limit(l))
       -- We were led here for it: another way counts now.
@@ -80,6 +84,7 @@ function L.Here()
     elseif ns.at.ah then step = l.from == "ah" and buyout(l) end
     if step then return step end
   end
+  return later
 end
 
 -- Whether going there can work, as far as we know by now.

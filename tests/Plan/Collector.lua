@@ -52,7 +52,7 @@ C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Neve
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
 local function counter(goods) UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end G.goods = goods G.fire("MERCHANT_SHOW") end
 local gold = G.gold counter({ { id = 50, price = 80, stock = -1 } })
-eq(text(), "Buy Item50, 80c", "his price") eq(G.gold, gold, "never by itself") C.Run() eq(G.gold, gold - 80, "one click")
+eq(G.gold, gold - 80, "at his price, without a click") eq(G.bag[50], 1, "once")
 has(text(), "Close this window") G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it")
 G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) settle()
 eq(section("Npc1"), nil, "learned") eq(G.ns.Collector.Totals().known, 2, "and counted") eq(#C.Lines(), 0, "still no plan for gold")
@@ -63,6 +63,16 @@ for what, goods in pairs({ ["not listed"] = { { id = 9, price = 5, stock = -1 } 
   counter(goods) text() settle() eq(text():find("Buy Item50"), nil, what .. ": not bought") G.fire("MERCHANT_CLOSED") settle()
   eq(text(), "Get Recipe90 from Npc12", what .. ": the next way")
 end
+
+-- two from the same vendor: both are bought before the window has to close
+start(function() att[90], att[91] = { vendor(50) }, { vendor(51) } end)
+counter({ { id = 50, price = 80, stock = -1 }, { id = 51, price = 90, stock = -1 } })
+eq(G.bag[50], 1, "the first") eq(G.bag[51], 1, "and the second") has(text(), "Close this window") G.fire("MERCHANT_CLOSED")
+start(function() att[90] = { vendor(50) } end) -- paid, but no answer: opening him again does not pay twice
+gold, G.slow = G.gold, true counter({ { id = 50, price = 80, stock = -1 } }) eq(G.gold, gold - 80, "paid")
+G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.fire("MERCHANT_SHOW") eq(G.gold, gold - 80, "once") G.slow = false G.fire("MERCHANT_CLOSED")
+start(function() att[90] = { vendor(50) } end) G.bank[50] = 1 has(text(), "from your bank") -- a recipe in the bank
+G.fire("BANKFRAME_OPENED") eq(G.bag[50], 1, "taken") has(text(), "Close this window") G.fire("BANKFRAME_CLOSED")
 
 -- a special cost
 local held = 0
