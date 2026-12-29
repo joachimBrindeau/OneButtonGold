@@ -7,8 +7,8 @@ local function isGear(id)
 end
 
 -- Ready items with our own listings come first. Other gear comes last so its item levels have time to load.
--- The second result lists those that cannot be sold.
-function ns.Sources.Wanted()
+-- The second result lists those that cannot be sold. lines: those of the plan, whose goods count too.
+function ns.Sources.Wanted(lines)
   local found, first, out, gear, bound = {}, {}, {}, {}, {}
   local function want(id)
     if not id or found[id] then return end
@@ -28,7 +28,7 @@ function ns.Sources.Wanted()
   for id in pairs(ns.db.vendor) do want(id) end
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end
-  for _, l in ipairs(ns.Lines()) do want(l.output) end
+  for _, l in ipairs(lines) do want(l.output) end
   for _, id in ipairs(out) do first[#first + 1] = id end
   for _, id in ipairs(gear) do first[#first + 1] = id end
   return first, bound

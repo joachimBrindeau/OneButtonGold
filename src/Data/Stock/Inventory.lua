@@ -28,10 +28,6 @@ function ns.Postable(id)
 end
 -- What can be posted without waiting for mail. The game does not tell what is bound in the bank.
 function ns.AtHand(id) return ns.Postable(id) + ns.Bank(id) end
--- Those of them that do not wait to be posted: soulbound ones can be left over while the others are for sale.
-function ns.Loose(id) return math.max(0, ns.AtHand(id) - ns.ToPost(id)) end
--- What crafting may use: goods waiting to be posted are not materials.
-function ns.Free(id) return math.max(0, ns.Bags(id) - ns.ToPost(id)) end
 
 -- Empty slots of the bags that take an item, counted by one of the game's functions.
 local function slots(id)
@@ -81,20 +77,10 @@ end
 -- What a plan can fill with an item: the empty slots, one kept free as above, and how many fit in each.
 function ns.Space(id) return math.max(1, slots(id) - 1), stackSize(id) end
 
--- Materials that need not be bought: in the bags, on their way by mail, or in the bank.
+-- Purchases on their way by mail.
 function ns.Mailed(id) return ns.char.mail[id] or 0 end
-function ns.Arriving(id) return ns.Free(id) + ns.Mailed(id) end
--- Goods to post that the player put in the bank, and what else is there: only that is material.
-function ns.BankedGoods(id, toPost)
-  if toPost <= 0 then return 0 end
-  local bank = ns.Bank(id)
-  if bank <= 0 then return 0 end
-  return math.max(0, math.min(toPost - ns.Postable(id), bank))
-end
-function ns.BankedMaterials(id) return ns.Bank(id) - ns.BankedGoods(id, ns.ToPost(id)) end
 -- All we have of a bag that is not worn: the game may count worn ones too.
 function ns.Unworn(id) return ns.AtHand(id) + ns.Mailed(id) end
-function ns.Incoming(id) return ns.Arriving(id) + ns.BankedMaterials(id) end
 -- All we have of an item, goods to post too. Not what is on sale, nor auctions returning in the mail.
 function ns.Owned(id) return ns.Stored(id) + ns.Mailed(id) end
 function ns.Returning(id) return (ns.char.returning[id] or 0) + (ns.char.expired[id] or 0) end

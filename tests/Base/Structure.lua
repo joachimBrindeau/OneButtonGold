@@ -2,7 +2,16 @@
 local G = ...
 
 local ADDONS = { "ATTC", "ForeverDBAPI", "GetLibQuestieDB", "Polestar", "QuestieLoader", "ShortestPathForever", "TomTom", "TSM_API" }
-local WINDOWS = { "Auction", "Craft", "Lesson", "Mail", "Merchant", "Trainer", "UI" } -- the modules of Stops and UI
+local above = {} -- what the plan, the stops and the windows add to ns: facts must not depend on it
+for _, file in ipairs(G.files()) do
+  if file:find("^src/Plan/") or file:find("^src/Stops/") or file:find("^src/UI/") then
+    for line in io.lines(G.path(file)) do
+      local name = line:match("^function ns%.(%w+)%(") or line:match("^ns%.(%w+) =")
+      if name then above[name] = file end
+    end
+  end
+end
+for _, name in ipairs({ "Core", "Lines", "Merchant", "UI" }) do assert(above[name], "ns." .. name .. " was not found") end
 local listed = {}
 for _, file in ipairs(G.files()) do
   assert(not listed[file], file .. " is listed twice")
@@ -14,8 +23,8 @@ for _, file in ipairs(G.files()) do
     for _, name in ipairs(addons and {} or ADDONS) do
       assert(not code:find("%f[%w_.]" .. name .. "%f[^%w_]"), file .. " reads another addon, which is the job of src/Addons: " .. line)
     end
-    for _, name in ipairs(facts and WINDOWS or {}) do
-      assert(not code:find("%f[%w_]ns%." .. name .. "%f[^%w_]"), file .. " uses a window, but only knows facts: " .. line)
+    for name in code:gmatch("%f[%w_]ns%.(%w+)") do
+      assert(not (facts and above[name]), file .. " only knows facts, but uses " .. tostring(above[name]) .. ": " .. line)
     end
     assert(not (planner and code:find("%f[%w_]C_%u")), file .. " asks the game, but the planner only calculates: " .. line)
   end

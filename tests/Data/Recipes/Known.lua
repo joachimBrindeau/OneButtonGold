@@ -14,7 +14,7 @@ do
   C = G.start() G.slot = { reagentType = 2, required = true } G.learned = { [79] = true } G.list = { 78, 79 } G.learn()
   local r = OneButtonGoldCharDB.lessons[78]
   eq(r.recipe, 78, "kept") eq(r.prof, "Leatherworking", "with its profession") eq(r.inputs, nil, "nothing to plan with")
-  eq(#G.ns.Sources.Learnable(), 0, "never worth learning for gold") G.ns.Sources.Wanted() C.MakePlan()
+  eq(#G.ns.Sources.Learnable(G.ns.Line), 0, "never worth learning for gold") G.ns.Sources.Wanted({}) C.MakePlan()
   G.learned[78] = true G.fire("NEW_RECIPE_LEARNED", 78) eq(OneButtonGoldCharDB.lessons[78], nil, "gone once learned")
   eq(OneButtonGoldCharDB.recipes[78], nil, "and never planned") G.list = nil
 end

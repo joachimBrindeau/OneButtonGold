@@ -32,11 +32,12 @@ function C.SetProfile(key)
   C.Replan()
 end
 -- A profession was read. After the last one, the plan with the new profile follows.
-function C.Read()
+local function read()
   if not ns.char.reading or ns.Sources.UnreadProfession() then return end
   ns.char.reading = nil
   C.Replan()
 end
+ns.Sources.WhenRead(read)
 
 -- True when a profile that only wants skill has no use for the rest of a line: the plan can be older than the choice of that
 -- profile, or than the recipe turning grey. A craft whose materials are paid goes on, and so does one with a part that gives skill.

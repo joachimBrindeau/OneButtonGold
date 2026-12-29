@@ -125,7 +125,7 @@ end
 -- missing: after a complete scan too, ask only for what it did not read, if anything.
 local function start(missing)
   if ns.at.ah and not scan then
-    local n, ids, wanted, bound = ns.char.scan, {}, ns.Sources.Wanted()
+    local n, ids, wanted, bound = ns.char.scan, {}, ns.Sources.Wanted(ns.Lines())
     if not (n and n.done and time() - n.at < ns.Sources.NEW and (missing or n.ended ~= "done")) then n = { at = time(), found = 0, lost = 0, took = 0, done = {} } end
     for _, id in ipairs(bound) do n.done[id] = true end -- after a reload the game may not know that yet
     for _, id in ipairs(wanted) do if not n.done[id] then ids[#ids + 1] = id end end
