@@ -168,11 +168,10 @@ local function purchases(visit)
       ns.Pause()
     end
   end
-  for _, r in pairs(offers) do
+  for key, r in pairs(offers) do
     local sellers = r.by.vendor
     table.sort(sellers)
-    -- This ID would collide if the same item had different offers with the same lowest seller ID.
-    r.id, r.place = "v" .. r.by.item .. ":" .. sellers[1], sellers
+    r.id, r.place = "v" .. key, sellers
     visit(r)
   end
 end
