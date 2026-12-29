@@ -37,6 +37,7 @@ src/Data/Recipes/Known.lua
 src/Data/Market/Opportunities.lua
 src/Data/Recipes/Lessons.lua
 src/Data/Recipes/Ways.lua
+src/Data/Exchanges/Store.lua
 src/Data/Travel/Time.lua
 src/Plan/TimeLeft.lua
 src/Base/Slices.lua
