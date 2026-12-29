@@ -3,7 +3,7 @@
 ## Notes: One plan and one button: buy, craft and post in batches.
 ## Version: @project-version@
 ## X-License: All Rights Reserved
-## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## IconTexture: Interface\AddOns\OneButtonGold\Icon
 ## OptionalDeps: AllTheThings, ForeverDB, Polestar, QuestieDB, ShortestPathForever, TomTom, TradeSkillMaster
 ## SavedVariables: OneButtonGoldDB
 ## SavedVariablesPerCharacter: OneButtonGoldCharDB
