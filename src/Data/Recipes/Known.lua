@@ -87,7 +87,7 @@ local function scanRecipes()
   scanning = nil
   local prof = ns.Sources.OpenProfession()
   if not prof then return end
-  ns.char.read[prof] = true -- even without a usable recipe, or we would ask for ever
+  ns.Sources.MarkRead(prof) -- even without a usable recipe, or we would ask for ever
   local found, unlearned, lessons, any = {}, {}, ns.char.lessons, 0
   for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local info = C_TradeSkillUI.GetRecipeInfo(id)

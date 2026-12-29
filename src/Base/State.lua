@@ -36,7 +36,7 @@ ns.On("PLAYER_LOGIN", function()
   -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
   -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.
-  -- char.read: professions we have seen open. char.listed: units in our running auctions, by item.
+  -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
   -- char.asked: what one of them brings after the cut, by item.
   -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units it is for, by name.

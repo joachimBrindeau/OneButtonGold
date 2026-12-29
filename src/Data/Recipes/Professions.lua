@@ -38,6 +38,17 @@ function ns.Sources.Points()
   end
 end
 
+-- The skill and cap of a profession. The colors of its recipes stay right until one of them changes.
+local function level(prof)
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  return ranks[prof] and ranks[prof] .. "/" .. caps[prof] or true
+end
+function ns.Sources.MarkRead(prof) ns.char.read[prof] = level(prof) end
+-- Professions whose skill or cap changed since they were open count as unread.
+function ns.Sources.ForgetOldColors()
+  for prof, at in pairs(ns.char.read) do if at ~= level(prof) then ns.char.read[prof] = nil end end
+end
+
 -- The crafting professions of this character. read: was open once, so its recipes are known.
 function ns.Sources.Professions()
   local ranks, out, read = ns.Sources.ProfessionRanks(), {}, ns.char.read
