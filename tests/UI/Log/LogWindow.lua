@@ -131,6 +131,22 @@ do
   eq(core.Lines()[1].left, 0, "nothing left to craft")
 end
 
+-- The profession can change while its expected skill, gold, and time stay the same.
+do
+  G.start(true) S.planCraft()
+  local plan = OneButtonGoldCharDB.plan
+  plan.points = { Leatherworking = 2 }
+  OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
+  local log = OneButtonGoldLogFrame
+  local function skillLabel()
+    for _, r in ipairs(log.list.rows) do if r.note == "about +2 skill" then return r.row.text end end
+  end
+  eq(skillLabel(), "Expect Leatherworking", "the first profession in the log")
+  plan.points = { Tailoring = 2 }
+  G.ns.UI.Refresh()
+  eq(skillLabel(), "Expect Tailoring", "the open log uses the current profession")
+end
+
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
   C = G.start(true) G.cast = 2000 G.learn() G.fire("MERCHANT_SHOW") G.fire("MERCHANT_CLOSED") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")

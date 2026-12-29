@@ -6,7 +6,7 @@ function ns.UI.DrawLog(rate, left)
   local stats = ns.UI.LogPlanStats(ns.char.plan, rate, left)
   local tied = ns.AtWork()
   local state = ns.Day(time()) .. " " .. ns.logged .. " " .. tied
-  for _, s in ipairs(stats) do state = state .. " " .. s.note end
+  for _, s in ipairs(stats) do state = state .. (" %q %q"):format(s.text, s.note) end
   if ns.UI.log.drawn == state then return end
   ns.UI.log.drawn = state
   ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats, tied), "Nothing happened yet")
