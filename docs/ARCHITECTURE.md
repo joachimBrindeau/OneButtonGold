@@ -117,8 +117,9 @@ A module may read another module's table only inside functions, never while load
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: `ns.UI.Refresh()` when the UI exists. `ns.RefreshStep()`: only its button, when the list stays the same.
-- `ns.Watch(id, fn)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
-  bag count of `id` since the last call. One watch for each item. `ns.Watch(id)` ends it, `ns.Watch(nil)` ends all. Bag updates always refresh.
+- `ns.Watch(id, fn, kind)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
+  bag count of `id` since the last call. One watch of each kind for each item: `post`, `sell` or `buy` (the default), told in that order. `fn` returns
+  how much of the change was its own, and the next is told the rest. `ns.Watch(id, nil, kind)` ends one, `ns.Watch(nil)` ends all. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,

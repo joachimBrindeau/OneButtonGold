@@ -13,7 +13,7 @@ local function await(id, bag, slot, qty, unit)
   sale.at, sale.stacks[bag .. ":" .. slot] = time(), { bag = bag, slot = slot, qty = qty, cost = ns.char.paid[id] }
   if not new then return end
   ns.Watch(id, function(change)
-    if not ns.Awaiting(sale.at) then return ns.Watch(id) end -- refused: these went elsewhere
+    if not ns.Awaiting(sale.at) then return ns.Watch(id, nil, "sell") end -- refused: these went elsewhere
     local gone = -change
     for place, s in pairs(sale.stacks) do
       local info = C_Container.GetContainerItemInfo(s.bag, s.slot)
@@ -23,8 +23,9 @@ local function await(id, bag, slot, qty, unit)
         ns.Ledger.Vendored(id, n, unit, s.cost)
       end
     end
-    if not next(sale.stacks) then ns.Watch(id) end
-  end)
+    if not next(sale.stacks) then ns.Watch(id, nil, "sell") end
+    return change + gone
+  end, "sell")
 end
 ns.On("MERCHANT_CLOSED", function() selling = {} end) -- what is on its way still counts
 

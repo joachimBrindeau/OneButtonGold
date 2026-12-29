@@ -121,12 +121,16 @@ end
 -- No more than this many are left there.
 function ns.CountAtMost(where, id, most) ns.Count(where, id, math.min(0, most - (ns.char[where][id] or 0))) end
 
-local watches = {} -- bag counts we expect to change, by item: { count, fn }. Several can be on their way
+local watches = {} -- bag counts we expect to change, by item: { count, post, sell, buy }, a function for each kind that waits
+local KINDS = { "post", "sell", "buy" } -- who is told first: a purchase takes what the others do not know
 
--- One for each item: a new one replaces it. Without an item, all are forgotten. Without fn, only that of this item.
-function ns.Watch(id, fn)
+-- One of each kind for an item: a new one replaces it. Without an item, all are forgotten. Without fn, only that one.
+-- kind: "buy" when not given. fn: returns how much of the change was its own, so that the next kind is told only the rest.
+function ns.Watch(id, fn, kind)
   if not id then watches = {} return end
-  watches[id] = fn and { count = ns.Bags(id), fn = fn } or nil
+  local w = watches[id] or { count = ns.Bags(id) }
+  w[kind or "buy"] = fn
+  watches[id] = (w.post or w.sell or w.buy) and w or nil
 end
 
 -- What really entered or left the bags is what counts, not what we asked for.
@@ -137,7 +141,12 @@ ns.On("BAG_UPDATE_DELAYED", function()
     if count ~= w.count then changed[#changed + 1] = { id = id, watch = w, change = count - w.count } end
     w.count = count
   end
-  for _, c in ipairs(changed) do if watches[c.id] == c.watch then securecallfunction(c.watch.fn, c.change) end end
+  for _, c in ipairs(changed) do
+    for _, kind in ipairs(KINDS) do
+      local fn = watches[c.id] == c.watch and c.change ~= 0 and c.watch[kind]
+      if fn then c.change = c.change - (securecallfunction(fn, c.change) or 0) end
+    end
+  end
   if ns.at.craft or ns.at.mail then ns.Settle() end
   ns.Refresh()
 end)

@@ -26,7 +26,7 @@ local function forget(test, cancelled)
   end
   if #kept <= refused then kept, refused = {}, 0 end
   for _, p in ipairs(kept) do ids[p.id] = true end
-  for _, p in ipairs(awaited) do if not ids[p.id] then ns.Watch(p.id) end end
+  for _, p in ipairs(awaited) do if not ids[p.id] then ns.Watch(p.id, nil, "post") end end
   awaited = kept
 end
 -- The goods of a post made just before the Auction House closed can still leave the bags.
@@ -50,13 +50,14 @@ local function left(p, n)
   ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss)
   ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
 end
--- Goods left the bags: those of the post with just as many, else of the oldest first.
+-- Goods left the bags: those of the post with just as many, else of the oldest first. Returns how many are of no post.
 local function leave(id, n)
-  for _, p in ipairs(awaited) do if p.id == id and p.left == n then return left(p, n) end end
+  for _, p in ipairs(awaited) do if p.id == id and p.left == n then left(p, n) return 0 end end
   for _, p in ipairs(awaited) do
     local part = p.id == id and math.min(n, p.left) or 0
     if part > 0 then left(p, part) n = n - part end
   end
+  return n
 end
 
 -- Waits until posted goods leave the bags, and counts them then.
@@ -70,9 +71,10 @@ local function await(line, loc, qty, unit)
   awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
     forget(function(p) return not ns.at.ah and late(p) end)
-    if change < 0 then leave(id, -change) end
+    local gone = change < 0 and change + leave(id, -change) or 0
     forget(function(p) return p.left == 0 end)
-  end)
+    return gone
+  end, "post")
 end
 
 local function post(line, loc, qty, unit, status)

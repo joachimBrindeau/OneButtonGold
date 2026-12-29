@@ -328,3 +328,12 @@ do -- skipped while the next stack is on its way: the goods we already have are 
   C.MakePlan() G.eq(S.line().toPost, 60, "the next plan posts all")
   G.slow = false
 end
+
+do -- goods posted just before the Auction House closed leave the bags while more of them are bought
+  C = S.bought() S.arrive(5) local db, add = OneButtonGoldCharDB, G.add
+  G.add = function() end C.Run() G.add, db.log = add, {} -- the game tells of the bags a little later
+  S.line().left, S.line().runs = 20, 120 G.fire("AUCTION_HOUSE_CLOSED")
+  G.slow = true G.fire("MERCHANT_SHOW") G.slow = false
+  G.add(5, -100) eq(db.listed[5], 100, "the post still counts") eq(G.ns.ToPost(5), 0, "nothing left to post")
+  G.add(5, 20) eq(G.ns.ToPost(5), 20, "and so do the goods that were bought") eq(S.entry("bought").qty, 20, "all of them")
+end
