@@ -116,3 +116,25 @@ for _, first in ipairs({ "name", "list" }) do
   -- Even when they differ for longer, nothing is lost, and the next event puts it right.
   event("Cooking", "Leatherworking") G.frameEnds() eq(known(), 3, "kept") event("Leatherworking", "Leatherworking") G.frameEnds() eq(r[77].prof, "Leatherworking", "put right")
 end
+
+do -- a long list is read over several frames, and only kept when it is complete
+  local function reads() -- how many recipes the next frame reads
+    local n, info = 0, C_TradeSkillUI.GetRecipeInfo
+    C_TradeSkillUI.GetRecipeInfo = function(id) n = n + 1 return info(id) end
+    G.frameEnds() C_TradeSkillUI.GetRecipeInfo = info
+    return n
+  end
+  local function start()
+    G.start() G.lag, G.list, G.learned = 1, {}, {}
+    for i = 1, 50 do G.list[i], G.learned[100 + i] = 100 + i, true end
+    S.open("Leatherworking")
+  end
+  start() local first = reads()
+  eq(first > 0 and first < 20, true, "some in each frame") eq(known(), 0, "nothing yet") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "nor called read")
+  G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end eq(known(), 50, "all of them, also when the list came again") eq(reads(), 0, "and then it rests")
+  start() reads() G.profession, G.list = "Cooking", { 201 } G.learned[201] = true G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end
+  eq(known(), 1, "switched meanwhile: only the new one") eq(OneButtonGoldCharDB.recipes[201].prof, "Cooking", "under its own name")
+  start() reads() G.profession = nil G.fire("TRADE_SKILL_CLOSE") for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
+  G.lag, G.list = 0, nil
+end
+G.start() G.list = {} G.learn() eq(OneButtonGoldCharDB.read.Leatherworking, nil, "a list that is still empty was not read") G.list = nil
