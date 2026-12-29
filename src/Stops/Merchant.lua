@@ -248,16 +248,12 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     slot = i
   end, true)
   if not slot then
-    if not (found or unknown) then
-      if phase == "learn" and not listed then
+    if not (found or unknown) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+      -- A listing can still be here at a gold-only price.
+      if not listed then
         M.EachOffer(function(_, item) if item == id then listed = true end end)
       end
-      if phase == "learn" and listed then
-        local _, changed = M.ScanOffers()
-        if changed then ns.Core.RefreshLessons() end
-      elseif loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
-        refuse("The merchant's offer changed")
-      end
+      refuse("The merchant's offer changed", listed)
     end
     if found then return ns.Step(phase, "Cannot buy " .. ns.Name(id) .. " now", nil, nil, skip) end
     return

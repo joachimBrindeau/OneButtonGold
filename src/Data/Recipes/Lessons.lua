@@ -39,7 +39,7 @@ end
 
 -- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.
 -- An item must name our profession. One we have costs what selling it would bring.
-local function ways(id, r, ranks, told, earn, have)
+local function ways(id, r, ranks, told, earn, payment)
   local out = {}
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
     local needs = way.needs
@@ -58,7 +58,7 @@ local function ways(id, r, ranks, told, earn, have)
     if sure and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
-      local priced = ns.Planner.PriceWay(way, have, earn)
+      local priced = ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
       if priced then out[#out + 1] = { priced, way } end
     end
   end
@@ -194,18 +194,17 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), the same that lead a collector. Planner.Learn takes the least costly of them.
 -- lineOf: as in addBags.
-function ns.Sources.Learnable(lineOf, earn, have)
+function ns.Sources.Learnable(lineOf, earn, payment)
   local out = {}
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
   addBags(out, lineOf)
-  have = have or ns.Sources.Have
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.inputs and not ns.Sources.Knows(id) and ns.Sources.Price(r.output) and ns.Sources.Sellable(r.output) then
-      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, have)) do
+      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, payment)) do
         out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
       end
     end

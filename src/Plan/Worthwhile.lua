@@ -7,12 +7,13 @@ local rescore -- uses the terms of the current plan
 function W.Refresh() if rescore then return rescore() end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
-function W.Options(plan, trip, load, earn, have)
+function W.Options(plan, trip, load, earn, have, claims)
+  local function payment(way) return ns.PaymentView(way, have, claims) end
   local lessons = load(function()
     local by = {}
     for _, l in ipairs(plan.lines) do by[l.output] = l end
     local function line(id) return by[id] end
-    local found, town, here = ns.Sources.Learnable(line, earn, have), ns.Nearest("Auctioneer") or false, ns.Here()
+    local found, town, here = ns.Sources.Learnable(line, earn, payment), ns.Nearest("Auctioneer") or false, ns.Here()
     for _, o in ipairs(found) do
       ns.Pause()
       local l = o.learn
@@ -44,13 +45,16 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     allocated = nil
     ns.Sliced(function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming)
+      local claims = {}
       for _, l in ipairs(plan.lines or {}) do
-        if l.left > 0 and l.exchange and l.exchange.claimed then have = ns.Planner.BalancesLeft(have, l.exchange.claimed) end
+        for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
+          claims[key] = (claims[key] or 0) + qty
+        end
       end
       local lessons = initial
       if not lessons then
-        lessons = W.Options(plan, trip, load, earn, have)
-        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have)
+        lessons = W.Options(plan, trip, load, earn, have, claims)
+        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
       end
       if ns.char.plan ~= plan or latest ~= check then return end
       local learn = ns.Planner.Learn(opps, lessons, terms, budget)

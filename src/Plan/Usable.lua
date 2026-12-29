@@ -3,6 +3,26 @@ local _, ns = ...
 
 -- The part of a stock count not held for a delivery.
 function ns.AfterDeliveries(id, count) return math.max(0, count - ns.KeptAside(id)) end
+
+function ns.PaymentStock(id) return ns.AfterDeliveries(id, ns.Bags(id)) end
+
+-- Direct item payments use unreserved bags. Other keys, including inputs to earn the price, use incoming stock.
+function ns.PaymentView(way, incoming, claims, items)
+  local direct = {}
+  for _, cost in ipairs(way.costs or {}) do
+    local id = tonumber(cost.key:match("^i(%d+)$"))
+    if id then direct[cost.key] = id end
+  end
+  items = items or ns.PaymentStock
+  local function have(key)
+    local id = direct[key]
+    if id then return items(id) end
+    return incoming(key)
+  end
+  local view = next(direct) and have or incoming
+  return claims and ns.Planner.BalancesLeft(view, claims) or view
+end
+
 -- Loose to sell or use, including goods not yet in the bags.
 function ns.Loose(id) return math.max(0, ns.AfterDeliveries(id, ns.AtHand(id)) - ns.ToPost(id)) end
 -- In the bags and free for the plan's other work.

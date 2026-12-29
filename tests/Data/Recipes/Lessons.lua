@@ -71,6 +71,31 @@ do
     local get = ATTC.GetRawField
     ATTC.GetRawField = function(...)
       local offers = get(...)
+      if offers then offers[1].cost = { { "i", 51, 1 } } end
+      return offers
+    end
+    G.bank[51] = 1
+  end)
+  eq(l, nil, "a Market lesson cannot pay directly from the bank")
+  eq(G.ns.Lesson.Away(), nil, "bank-only payment does not prompt a merchant trip")
+  G.bank[51], G.ns.char.mail[51] = nil, 1
+  C.RefreshLessons()
+  for _ = 1, 4 do G.frameEnds() end
+  eq(phase("learn"), nil, "a Market lesson cannot pay directly from the mail either")
+  eq(G.ns.Lesson.Away(), nil, "mail-only payment does not prompt a merchant trip")
+  G.ns.char.mail[51], G.bag[51] = nil, 1
+  C.RefreshLessons()
+  for _ = 1, 4 do G.frameEnds() end
+  eq(phase("learn")[1].learn.cost, 0, "moving the payment into bags opens the same lesson")
+  l = advise(function() currencyLesson() G.bank[51] = 1 end)
+  eq(l and l.chain and l.chain.gold, 0, "bank stock still supplies a delivery chain input")
+  eq(l.chain.steps[1].id, "u51", "the chain uses the exchange that takes Item51")
+  eq(next(l.chain.buys), nil, "the chain does not buy the banked input")
+  l = advise(function()
+    currencyLesson()
+    local get = ATTC.GetRawField
+    ATTC.GetRawField = function(...)
+      local offers = get(...)
       if offers then offers[1].cost, offers[1].minReputation = { { "g", 10 } }, { 7, 100 } end
       return offers
     end
