@@ -157,3 +157,23 @@ do
     prices = { [3] = sale(720, 800), [4] = sale(400, 1800), [6] = sale(180, 400), [7] = sale(160, 300), [8] = sale(120, 600) } }, "one dear product or two")
   eq(find(p, 4) ~= nil, true, "both products fit") assert(profit >= 1892, "the better of the two plans, got " .. profit)
 end
+
+-- what earning a resale's price takes from our stock is no material for a craft too
+local function claiming(held, craftPrice, resalePrice)
+  local craft = recipe(3, { 1, 1 }, 1, 1)
+  local resale = { key = "v5", takes = { {} }, gives = P.Balances(5, 1), stock = 1,
+    exchange = { cost = 0, seconds = 0, costs = { { key = "c1", qty = 5 } }, chain = { peak = 0, claimed = { i1 = 1, c1 = 0 } } } }
+  local env = G.env({ recipes = { [3] = { craft } }, prices = { [1] = sale(100), [3] = sale(craftPrice), [5] = sale(resalePrice) },
+    free = function(id) return id == 1 and held or 0 end })
+  env.profile = P.BASE
+  return P.Plan({ craft, resale }, env, 1000000)
+end
+p = claiming(1, 2000, 3000)
+eq(#p.lines, 2, "the resale takes the held item and the craft still pays")
+eq(p.spend, 100, "so the craft buys its own")
+p = claiming(1, 3000, 2000)
+eq(#p.lines, 1, "a resale whose input the craft took does not fit")
+eq(p.lines[1].output, 3, "the better product keeps it")
+p = claiming(2, 2000, 3000)
+eq(#p.lines, 2, "enough for both")
+eq(p.spend, 0, "and nothing to buy")

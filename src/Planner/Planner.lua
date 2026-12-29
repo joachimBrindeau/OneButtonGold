@@ -238,6 +238,19 @@ local function newTrips(todo, stock)
   return trips
 end
 
+-- Takes the items that a resale's price was quoted with out of what we own. False when the plan already uses them.
+local function claim(o, owned, env)
+  local way = o.exchange
+  for key, qty in pairs(way and P.Claims(way, function(key) return P.ItemOf(key) and env.free(P.ItemOf(key)) end) or {}) do
+    local id = P.ItemOf(key)
+    if id and qty > 0 then
+      if owned[id] < qty then return false end
+      owned[id] = owned[id] - qty
+    end
+  end
+  return true
+end
+
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
 local function try(c, n, stock, gold, env)
@@ -250,6 +263,7 @@ local function try(c, n, stock, gold, env)
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
+  if not claim(c.o, after.owned, env) then return end
   local gold1, seconds1, most = fixed(c.o)
   local worth = spend + gold1 * n
   spend = math.max(0, worth)
