@@ -82,9 +82,8 @@ local RANKS = {
 -- How we call the rank after this cap: the game may give all ranks one name.
 function ns.RankName(prof, cap) return ("%s up to %d"):format(prof, cap + RANK) end
 
--- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
--- learn.room: the skill points it makes possible, as far as a recipe gives any.
-local function addRanks(out, ranks, caps)
+-- The next rank of each profession that makes more skill points possible.
+local function eachRank(ranks, caps, visit)
   local grey = {}
   ns.Sources.EachRecipe(function(r) grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end)
   for first, spells in pairs(RANKS) do
@@ -92,20 +91,36 @@ local function addRanks(out, ranks, caps)
     local rank, cap = ranks[prof], caps[prof]
     local id = rank and spells[cap / RANK]
     local room = id and math.min(RANK, (grey[prof] or 0) - cap) or 0
-    if room > 0 then
-      local function add(way, t)
-        if rank < t.skill or UnitLevel("player") < (t.level or 0) then return end
-        way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, ns.RankName(prof, cap)
-        out[#out + 1] = { learn = way }
-      end
-      local t = ns.Sources.Teacher(id, ns.char.taught[ns.RankName(prof, cap)])
-      if t and not t.lacks then add(ns.Sources.TrainerWay(t), t) end
-      for item, book in pairs(ns.RankBooks(id)) do
-        local cost, from, who = lesson(item)
-        if cost then add({ item = item, cost = cost, from = from, who = who }, book) end
-      end
-    end
+    if room > 0 then visit(id, prof, cap, room, rank) end
   end
+end
+
+local function rankReady(rank, way) return rank >= way.skill and UnitLevel("player") >= (way.level or 0) end
+local function eachRankBook(id, rank, visit)
+  for item, book in pairs(ns.RankBooks(id)) do if rankReady(rank, book) then visit(item) end end
+end
+
+-- Books that can raise a profession's cap now, whether we know a price for them or not.
+function ns.Sources.EachRankBook(ranks, caps, visit)
+  eachRank(ranks, caps, function(id, _, _, _, rank) eachRankBook(id, rank, visit) end)
+end
+
+-- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
+-- learn.room: the skill points it makes possible, as far as a recipe gives any.
+local function addRanks(out, ranks, caps)
+  eachRank(ranks, caps, function(id, prof, cap, room, rank)
+    local name = ns.RankName(prof, cap)
+    local function add(way)
+      way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, name
+      out[#out + 1] = { learn = way }
+    end
+    local t = ns.Sources.Teacher(id, ns.char.taught[name])
+    if t and not t.lacks and rankReady(rank, t) then add(ns.Sources.TrainerWay(t)) end
+    eachRankBook(id, rank, function(item)
+      local cost, from, who = lesson(item)
+      if cost then add({ item = item, cost = cost, from = from, who = who }) end
+    end)
+  end)
 end
 
 local MOST_SLOTS = 40 -- more than any bag has

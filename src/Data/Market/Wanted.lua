@@ -25,8 +25,18 @@ function ns.Sources.Wanted(lines)
   ns.Sources.EachRecipe(function(r)
     want(r.output)
     for _, input in ipairs(r.inputs or {}) do want(input[1]) end
-    for _, item in ipairs(r.items or {}) do want(item) end
   end)
+  local ranks, caps = ns.Sources.ProfessionRanks()
+  for id, r in pairs(ns.char.lessons) do
+    if caps[r.prof] and not ns.Sources.Knows(id) then
+      local reachable = { [r.prof] = caps[r.prof] }
+      for _, item in ipairs(ns.Sources.RecipeItems(id, r)) do
+        local _, fits = ns.Sources.SkillFor(item, reachable)
+        if fits then want(item) end
+      end
+    end
+  end
+  ns.Sources.EachRankBook(ranks, caps, want)
   for id in pairs(ns.db.vendor) do want(id) end
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end

@@ -25,6 +25,42 @@ do
   OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(OneButtonGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
 
+-- The scan prices lessons before the planner has a price for them.
+do
+  C = G.start() G.professions, G.rank, G.cap, G.skill = { "Tailoring" }, 60, 75, { grey = 150 }
+  G.list = { 77, 78, 79 } G.learn("Tailoring")
+  local lessons = OneButtonGoldCharDB.lessons
+  lessons[78].items, lessons[79].prof = { 51, 52 }, "Cooking"
+  G.learned[80] = true lessons[80] = { recipe = 80, prof = "Tailoring", items = { 55 } }
+  local entries = {
+    [78] = { { itemID = 50, cr = 12 }, { itemID = 51, cr = 12 }, { itemID = 53, cr = 12 } },
+    [79] = { { itemID = 54, cr = 12 } },
+    [3909] = { { itemID = 56, learnedAt = 50 }, { itemID = 57, learnedAt = 65 }, { itemID = 58, learnedAt = 50, lvl = 61 } },
+    [3910] = { { itemID = 59, learnedAt = 50 } },
+  }
+  ATTC = { GetRawFieldContainer = function() return entries end, GetRawField = function(_, id) return entries[id] end }
+  local tip = C_TooltipInfo.GetItemByID
+  C_TooltipInfo.GetItemByID = function(id)
+    if id < 50 or id > 55 then return tip(id) end
+    local prof = id == 52 and "Cooking" or "Tailoring"
+    local skill = id == 53 and 76 or 70
+    return { lines = { {}, { leftText = ("Requires %s (%d)"):format(prof, skill) } } }
+  end
+  for id = 50, 59 do G.scan[tostring(id)] = 100 end
+  G.fire("AUCTION_HOUSE_SHOW") C.Scan()
+  local asked = {} for _, key in ipairs(G.wanted) do asked[key.itemID] = (asked[key.itemID] or 0) + 1 end
+  G.finish()
+  local done = OneButtonGoldCharDB.scan.done
+  eq(done[50], true, "scans a recipe item only AllTheThings knows, before we have its skill")
+  eq(done[56], true, "scans a book for the next usable rank")
+  eq(asked[51], 1, "scans a saved recipe item shared with AllTheThings only once")
+  for id, why in pairs({ [52] = "wrong profession", [53] = "above the cap", [54] = "forgotten profession",
+    [55] = "already known", [57] = "rank needs more skill", [58] = "rank needs more levels", [59] = "later rank" }) do
+    eq(done[id], nil, "does not scan a lesson we cannot use: " .. why)
+  end
+  G.list = nil
+end
+
 -- Opening the Auction House scans old prices, plans and opens the window. Work in progress is left alone.
 do
   local function ready(old)

@@ -128,17 +128,24 @@ local function ofItem(out, item, r, ranks, sources)
   end
 end
 
--- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
-function S.Ways(id, r, ranks, told)
-  local out, sources, items = {}, ns.RecipeSources(id), {}
+-- The items that teach a recipe, from both databases, once each. Also returns the AllTheThings sources.
+function S.RecipeItems(id, r)
+  local sources, items = ns.RecipeSources(id), {}
   for _, item in ipairs(r.items or {}) do items[item] = true end
-  for _, s in ipairs(sources) do
-    if s.item then items[s.item] = true
-    elseif s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
-  end
+  for _, s in ipairs(sources) do if s.item then items[s.item] = true end end
   local list = {}
   for item in pairs(items) do list[#list + 1] = item end
   table.sort(list) -- the same facts give the same route
+  return list, sources
+end
+
+-- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
+function S.Ways(id, r, ranks, told)
+  local list, sources = S.RecipeItems(id, r)
+  local out = {}
+  for _, s in ipairs(sources) do
+    if not s.item and s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
+  end
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then
