@@ -20,6 +20,14 @@ function S.CostText(price, costs, have)
   return table.concat(out, ", ")
 end
 
+-- Who teaches a recipe or a rank. told: what a trainer said himself, which counts more, false when he refused.
+function S.Teacher(id, told)
+  if told == nil then return ns.TaughtBy(id) end
+  return told
+end
+-- The way to learn from him. ask: the cost is not known, only he tells.
+function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
+
 -- What is missing of a standing, { faction, value }. Nil when it is enough.
 local function lacking(standing)
   local data = C_Reputation.GetFactionDataByID(standing[1])
@@ -122,14 +130,15 @@ function S.Ways(id, r, ranks, told)
   for item in pairs(items) do list[#list + 1] = item end
   table.sort(list) -- the same facts give the same route
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
-  local t = told
-  if t == nil then t = ns.TaughtBy(id) end
+  local t = S.Teacher(id, told)
   if t then
     local needs = {}
     if t.skill > (ranks[r.prof] or 0) then needs[1], needs.skill = ("%s %d"):format(r.prof, t.skill), t.skill end
     if (t.level or 0) > UnitLevel("player") then needs[#needs + 1] = "Level " .. t.level end
     if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
-    add(out, { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil, seconds = ns.Time.Pace("vendor") }, t.who, needs)
+    local way = S.TrainerWay(t)
+    way.seconds = ns.Time.Pace("vendor")
+    add(out, way, t.who, needs)
   end
   for _, way in ipairs(out) do way.recipe, way.prof = id, r.prof end
   return out

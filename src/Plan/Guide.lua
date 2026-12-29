@@ -1,22 +1,13 @@
--- The way to the next step: the mark on the map, and the arrow of TomTom.
+-- The way to the next step: the mark on the map, which other navigation addons can follow.
 local _, ns = ...
 local C = ns.Core
-
--- TomTom does not follow the game's mark, so it gets the same point. Other navigation addons can follow the mark.
-local arrow -- our point in TomTom, which does not save it
-local function point(near)
-  if arrow then TomTom:RemoveWaypoint(arrow) end
-  local uid = near and TomTom and TomTom:AddWaypoint(near.map, near.x, near.y,
-    { title = near.name, from = "OneButtonGold", persistent = false, silent = true })
-  arrow = uid and uid.from == "OneButtonGold" and uid or nil -- TomTom returns the point of another when it is the same
-end
 
 -- ours: a mark that follows the steps. Saved, to tell it from one of the player.
 local function mark(near, ours)
   ns.char.marked = ours and { map = near.map, x = near.x, y = near.y } or nil
   C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
   C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-  point(near)
+  ns.PointArrow(near)
 end
 local function markByClick(near, ours)
   mark(near, ours)
@@ -36,16 +27,16 @@ end
 -- Points the way to the next step by itself, and removes our mark when we are there.
 -- A mark of the player is only replaced by a click.
 function C.Guide(step)
-  local near, ours, now = step.near, ns.char.marked, current()
-  if arrow and not same(now, { map = arrow[1], x = arrow[2], y = arrow[3] }) then point() end -- its mark is gone
+  local near, ours, now, arrow = step.near, ns.char.marked, current(), ns.ArrowAt()
+  if arrow and not same(now, arrow) then ns.PointArrow() arrow = nil end -- its mark is gone
   if same(near, ours) then
-    if near and not arrow and same(now, ours) then point(near) end -- after a /reload
+    if near and not arrow and same(now, ours) then ns.PointArrow(near) end -- after a /reload
     return
   end
   if now and not same(now, ours) then return end
   if near then return mark(near, true) end
   ns.char.marked = nil
-  point()
+  ns.PointArrow()
   if now then C_Map.ClearUserWaypoint() end
 end
 

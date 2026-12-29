@@ -21,6 +21,8 @@ src/Stops/Visits.lua
 src/Base/Text.lua
 src/Plan/Current.lua
 src/Data/Stock/Inventory.lua
+src/Data/Stock/Costs.lua
+src/Plan/Needs.lua
 src/Data/Market/Prices.lua
 src/Data/Market/History.lua
 src/Data/Market/Wanted.lua
@@ -35,6 +37,9 @@ src/Base/Slices.lua
 src/Addons/Questie.lua
 src/Addons/ForeverDB.lua
 src/Addons/AllTheThings.lua
+src/Addons/TradeSkillMaster.lua
+src/Addons/TomTom.lua
+src/Addons/RoutePlanner.lua
 src/Data/Travel/Places.lua
 src/Stops/Merchant.lua
 src/Stops/Trainer.lua

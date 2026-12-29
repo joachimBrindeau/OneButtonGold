@@ -26,7 +26,8 @@ local earned, tied = nil, 0
 ns.Mail, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 ns.Collector = { Totals = function() end }
-G.ns = ns G.load(ns, G.window)
+ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
+G.ns = ns G.load(ns, function(f) return G.window(f) or f:find("^src/Addons/") end)
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
 eq(OneButtonGoldFrame.w, 450, "opens as wide as it was left") eq(OneButtonGoldFrame.h, 500, "and as high")

@@ -28,7 +28,7 @@ end
 function ns.GoodsLine(id, qty, unit, loss)
   local seen = ns.Sources.Price(id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
-  local l = ns.Planner.NewLine({ key = "v" .. id, kind = "vendor", output = id, yield = 1 }, {}, unit,
+  local l = ns.Planner.NewLine({ key = ns.VendorKey(id), kind = "vendor", output = id, yield = 1 }, {}, unit,
     { price = usual, usual = usual, days = seen and seen.days, loss = loss })
   ns.Planner.Retire(l, qty)
   return l
@@ -62,7 +62,8 @@ function ns.Posted(id, n)
 end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
--- How a recipe is named in plans and in what the player never wants.
+-- How goods to resell and recipes are named in plans, and in what the player never wants.
+function ns.VendorKey(id) return "v" .. id end
 function ns.RecipeKey(id) return "r" .. id end
 -- The same for anything worth getting: a recipe, or a bag.
 function ns.LessonKey(l) return l.slots and "b" .. l.item or ns.RecipeKey(l.recipe) end

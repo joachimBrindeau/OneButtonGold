@@ -51,14 +51,14 @@ function ns.UI.PlanRows(active)
   if totals then
     table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
     local missing = {}
-    for _, addon in ipairs({ { GetLibQuestieDB, "Questie" }, { ATTC, "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
+    for _, addon in ipairs({ { ns.HasQuestie(), "Questie" }, { ns.HasAllTheThings(), "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
       if not addon[1] then missing[#missing + 1] = addon[2] end
     end
     if missing[1] then rows[#rows + 1] = ns.UI.Line("To know more sources, add", table.concat(missing, ", "), ns.UI.NOTE_ICON) end
   end
   for _, p in ipairs(phases) do
     local n, seconds = #p.items, p.seconds or 0
-    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. SecondsToTime(math.max(90, seconds), true, false, 1) or "")
+    local note = p.note or (n == 1 and "1 item" or n .. " items") .. (seconds >= 60 and ", " .. ns.Duration(seconds, true) or "")
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i)

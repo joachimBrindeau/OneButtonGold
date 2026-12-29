@@ -24,14 +24,6 @@ function T.Add(todo, kind, id)
   if kind == "ah" then T.Add(todo, "collect", id) end -- it comes by mail
 end
 
--- The route planner the player has: its public API, and how it names where we stand. Both take the same arguments.
-local function planner()
-  local nav = Polestar and Polestar.Nav and Polestar.Nav.API
-  if nav and nav.version == 1 then return nav end
-  nav = ShortestPathForever and ShortestPathForever.API
-  if nav and nav.version == 2 and nav.minor >= 13 then return nav, "player" end
-end
-
 -- Seconds from one place to another. from: nil for where we stand. By the planner: on foot, by the flights we know, by boat,
 -- and with the Hearthstone. Without one: on foot. Without a known place: the least.
 local ways, born = {}, 0 -- the planner's answers, for five minutes: one can take 40 ms
@@ -40,7 +32,7 @@ local function way(from, to)
   local start = from or from == nil and ns.Here()
   if not (start and to) then return PACE.trip end
   local walk = T.Rough(start, to)
-  local nav, here = planner()
+  local nav, here = ns.RoutePlanner()
   if not (nav and to.map and (not from or from.map)) then return walk end
   if time() - born > 300 then ways, born = {}, time() end
   local key = (from and "" or "me ") .. cell(start) .. ">" .. cell(to)
@@ -62,7 +54,7 @@ T.Way = way
 function T.Away(to, from)
   local start = from or ns.Here()
   if not (start and to) or ns.Far(start, to) <= ns.SAME then return end
-  return SecondsToTime(math.max(90, way(from, to)), true, false, 1) .. " away"
+  return ns.Duration(way(from, to), true) .. " away"
 end
 
 -- The vendor of an item: name, and place when known. from: as above.

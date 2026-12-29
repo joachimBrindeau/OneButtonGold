@@ -32,7 +32,7 @@ end
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(L.All()) do
-    if not l.skill and not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] then
+    if not l.skill and ns.Sources.Open(l) then
       table.insert(owned(l) and have or out, l)
     end
   end

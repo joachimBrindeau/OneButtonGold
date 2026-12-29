@@ -20,13 +20,11 @@ function ns.Sources.Wanted()
     local list = not loading and (ns.char.listed[id] or 0) > 0 and first or equipment and gear or out
     list[#list + 1] = id
   end
-  for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do
-    for _, r in pairs(recipes) do
-      want(r.output)
-      for _, input in ipairs(r.inputs or {}) do want(input[1]) end
-      for _, item in ipairs(r.items or {}) do want(item) end
-    end
-  end
+  ns.Sources.EachRecipe(function(r)
+    want(r.output)
+    for _, input in ipairs(r.inputs or {}) do want(input[1]) end
+    for _, item in ipairs(r.items or {}) do want(item) end
+  end)
   for id in pairs(ns.db.vendor) do want(id) end
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end

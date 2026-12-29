@@ -34,3 +34,6 @@ ns.On("ITEM_DATA_LOAD_RESULT", function(id)
   ns.logged = ns.logged + 1
   if not arriving then arriving = true C_Timer.After(0, function() arriving = nil ns.Refresh() end) end
 end)
+
+-- How long something takes, in the words of the game. rough: only its largest unit.
+function ns.Duration(seconds, rough) return SecondsToTime(math.max(rough and 90 or 60, seconds), true, false, rough and 1 or 2) end

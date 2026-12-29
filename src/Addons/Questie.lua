@@ -1,6 +1,9 @@
 -- Adapts the Questie database for One Button Gold.
 local _, ns = ...
 
+-- Whether its database is there, and whether Questie itself is, with its lists of services.
+function ns.HasQuestie() return GetLibQuestieDB ~= nil, QuestieLoader ~= nil end
+
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
 local places = {} -- item, or the name of a service -> list of map and world positions
 
@@ -93,6 +96,14 @@ end
 -- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
 -- does not know the spell. Some each frame, and saved with the recipe. Returns true while it is busy.
 local searching
+-- Visits every item of a class. Runs in ns.Sliced, some each frame.
+local function eachItem(class, visit)
+  local get = quests.Item.Get
+  for i, id in ipairs(quests.Item.GetAllIds()) do
+    if get(id, "class") == class then visit(id) end
+    if i % 250 == 0 then coroutine.yield() end
+  end
+end
 function ns.FindRecipeItems(recipes)
   if searching then return true end
   local wanted, locale = {}, GetLocale()
@@ -105,14 +116,11 @@ function ns.FindRecipeItems(recipes)
   searching = true
   ns.Sliced(function()
     local item = quests.Item.Get
-    for i, id in ipairs(quests.Item.GetAllIds()) do
-      if item(id, "class") == Enum.ItemClass.Recipe then
-        local name = item(id, "name") or ""
-        local match = wanted[name:match(":%s*(.+)$")] or wanted[name:match("：%s*(.+)$")]
-        if match then table.insert(match.items, id) end
-      end
-      if i % 250 == 0 then coroutine.yield() end
-    end
+    eachItem(Enum.ItemClass.Recipe, function(id)
+      local name = item(id, "name") or ""
+      local match = wanted[name:match(":%s*(.+)$")] or wanted[name:match("：%s*(.+)$")]
+      if match then table.insert(match.items, id) end
+    end)
     for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
   end, function(ok) searching, quests = false, ok and quests end)
   return searching
@@ -125,10 +133,7 @@ function ns.FindBags()
     lookedForBags = true
     local found = {}
     ns.Sliced(function()
-      for i, id in ipairs(quests.Item.GetAllIds()) do
-        if quests.Item.Get(id, "class") == Enum.ItemClass.Container then found[#found + 1] = id end
-        if i % 250 == 0 then coroutine.yield() end
-      end
+      eachItem(Enum.ItemClass.Container, function(id) found[#found + 1] = id end)
     end, function(ok) if ok then ns.db.bags = found else quests = false end end)
   end
   return ns.db.bags

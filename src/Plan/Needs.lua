@@ -1,0 +1,154 @@
+-- What the plan still needs, where to get it, and what it leaves over.
+local _, ns = ...
+
+-- Materials still to get. have: what counts as ours, ns.Incoming unless told otherwise.
+function ns.Shortages(have)
+  ns.Planner.Parts(ns.Lines(), ns.Incoming)
+  have = have or ns.Incoming
+  local out, seen = ns.Planner.Shortages(ns.Lines(), have), {}
+  for _, l in ipairs(ns.Lines()) do -- tools too: one of each, from a vendor, for less than the plan earns
+    for _, t in ipairs(l.recipe and l.left > 0 and ns.Sources.MissingTools(l.recipe) or {}) do
+      if t.id and not seen[t.id] and have(t.id) <= 0 then
+        seen[t.id] = true
+        out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id) or 0, limit = ns.char.plan.profit, source = "vendor", tool = true }
+      end
+    end
+  end
+  return out
+end
+
+-- The most we pay for one of a material, in whole copper as the Auction House asks.
+function ns.BuyLimit(s) return math.floor(s.limit) end
+
+-- What the plan can buy now, from vendors and at the Auction House: { id, qty } each. Not what costs more than it may.
+-- Then the first item we cannot pay even one of, and whether the ceiling is what prevents it.
+function ns.ToBuy()
+  local shops, ah, poor, capped = {}, {}
+  local money, room = ns.Core.Spendable()
+  local function want(from, id, qty, unit)
+    if qty <= 0 then return end
+    unit = from == shops and ns.Sources.VendorPrice(id) or unit
+    if unit > money then poor = poor or id return end
+    if room and ns.PurchaseCost(id, 1, unit) > room then capped = capped or id return end
+    from[#from + 1] = { id = id, qty = qty }
+  end
+  for _, s in ipairs(ns.Shortages()) do
+    if s.unit <= s.limit then want(s.source == "vendor" and shops or ah, s.id, s.qty, s.unit) end
+  end
+  for _, l in ipairs(ns.Lines()) do if ns.Planner.Resells(l) then want(shops, l.output, l.left, l.unitCost) end end
+  return shops, ah, poor or capped, not poor and capped ~= nil
+end
+-- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
+local function toFetch(have, stock)
+  local out = {}
+  for _, s in ipairs(ns.Shortages(have)) do
+    local qty = math.min(s.qty, stock(s.id))
+    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty, source = s.source } end
+  end
+  return out
+end
+
+-- Materials in the bank, and goods to post that the player put there.
+function ns.ToWithdraw()
+  local out = toFetch(ns.Arriving, ns.BankedMaterials)
+  for _, l in ipairs(ns.Lines()) do
+    local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
+    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, source = "post" } end
+  end
+  return out
+end
+
+-- What to take first when not everything fits, lowest first: what needs no empty slot, then materials of the best
+-- craft, the one we have least of before the others, so that it can be made and gives its room back. Then goods to
+-- sell, in the order of the plan.
+function ns.Rank(id, count)
+  if count <= ns.InStacks(id) then return 0 end
+  local lines = ns.Lines()
+  for n, l in ipairs(lines) do
+    for _, i in ipairs(ns.Planner.Inputs(l)) do
+      local covered = ns.Free(id) / (i.qty * l.left)
+      if i.id == id and covered < 1 then return n + covered end
+    end
+  end
+  local _, index = ns.Line(id)
+  return index and #lines + index or math.huge
+end
+
+-- What our recipes need and make: { tools = { [name] = true }, goods = { [id] = true } }.
+local function crafting()
+  local tools, goods = {}, {}
+  for _, r in pairs(ns.char.recipes) do
+    goods[r.output] = true
+    for _, i in ipairs(r.inputs) do goods[i[1]] = true end
+    for _, name in ipairs(r.tools or {}) do tools[name] = true end
+  end
+  return { tools = tools, goods = goods }
+end
+-- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
+-- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
+local WAITS = "Keep it for a better price"
+local function advice(id, why, known, unbound)
+  if known.tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
+  local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never[ns.VendorKey(id)] or nil
+  local owned = ns.Stored(id)
+  if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
+  local vendor, bags = select(11, C_Item.GetItemInfo(id)) or 0, ns.Bags(id)
+  if (bags > 0 and unbound(id) or 0) + owned - bags <= ns.ToPost(id) then
+    return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it"
+  end
+  local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
+  if not sale then return "Keep it, no price known now" end
+  local net = ns.Planner.Net(sale.now)
+  local gain = net - ns.char.paid[id]
+  if net > vendor and gain > 0 then return "Auction it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
+  -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
+  if why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
+  return "Sell it to a vendor", ours and "vendor"
+end
+
+-- Paid materials that these lines do not use, by default those of the plan: { id, qty, why, advice, act } each.
+-- Goods to post are not materials. act: the step that deals with it, nil when it stays.
+local function leftOver(lines, inMail)
+  local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
+  local unused = ns.char.plan and ns.char.plan.unused or {}
+  for id in pairs(inMail and ns.char.mail or ns.char.paid) do
+    local owned = ns.char.paid[id] and ns.Stored(id)
+    if owned and (not inMail or owned == 0) then
+      local qty = owned + ns.Mailed(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
+      if qty > 0 and not ns.Lesson.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+    end
+  end
+  local known = out[1] and crafting()
+  -- Share one live bag walk within this list only. Callers that act on a single item still read it live.
+  local counts
+  local function unbound(id)
+    if not counts then
+      counts = {}
+      ns.EachPostable(function(info) counts[info.itemID] = (counts[info.itemID] or 0) + info.stackCount end)
+    end
+    return counts[id] or 0
+  end
+  for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known, unbound) end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
+
+function ns.LeftOver(lines) return leftOver(lines) end
+
+-- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
+-- Then returned auctions (back). At the mailbox, only the visible inbox is used.
+function ns.ToCollect()
+  local out = toFetch(ns.Free, ns.Mailed)
+  if ns.at.mail then return out end
+  -- Only goods that are entirely in the mail can get the collect advice.
+  if next(ns.char.mail) then
+    for _, i in ipairs(leftOver(nil, true)) do
+      if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, ns.Mailed(i.id)) } end
+    end
+  end
+  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
+  for id, qty in pairs(ns.char.expired) do
+    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
+  end
+  return out
+end

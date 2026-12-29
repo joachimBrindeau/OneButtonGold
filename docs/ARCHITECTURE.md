@@ -18,7 +18,8 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `tests/Game/` | The simulated game, and setups for the tests. No tests |
 | `tests/Rounds/` | Tests of the whole game: full rounds, recorded prices, a clean start |
 
-A new file goes in the first folder of `src/` whose description fits.
+A new file goes in the first folder of `src/` whose description fits. `tests/Base/Structure.lua` checks that only `Addons/` reads
+another addon, that `Planner/` never asks the game, and that every file is in the load order.
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
@@ -30,11 +31,16 @@ To change something, open the file of that job:
 | | `Stops/Visits.lua` | Which windows are open, and when to draw again |
 | | `Base/Text.lua` | Names, money and chat |
 | | `Plan/Current.lua` | The current plan and its lines, for every other file |
-| | `Data/Stock/Inventory.lua` | Bags, bank, awaited mail, and what is still to get |
+| | `Data/Stock/Inventory.lua` | Bags, bank and awaited mail: how many we have, and how many more fit |
+| | `Data/Stock/Costs.lua` | What we paid for goods, and the gold at work |
+| | `Plan/Needs.lua` | What the plan still needs, where to get it, and what it leaves over |
 | | `Base/Slices.lua` | Long work, spread over many frames |
 | | `Addons/Questie.lua` | Everything read from QuestieDB and Questie |
 | | `Addons/AllTheThings.lua` | Where a recipe comes from, which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
 | | `Addons/ForeverDB.lua` | Drop chances, read from ForeverDB |
+| | `Addons/TradeSkillMaster.lua` | How well goods sell in the region |
+| | `Addons/TomTom.lua` | The arrow of TomTom |
+| | `Addons/RoutePlanner.lua` | The route planner the player has: Polestar or Shortest Path Forever |
 | | `Data/Travel/Places.lua` | Where things are, and which is nearest |
 | `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |
@@ -137,12 +143,18 @@ A module may read another module's table only inside functions, never while load
   price check would refuse the same plan again and again. `ns.Unpay(id, unit, before)` takes the price of a refused purchase back.
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
+- `ns.Stored(id)`: bags and bank. `ns.Mailed(id)`: awaited purchases. `ns.Arriving(id)`: `Free` and those. `ns.PaidFor(id)`: a paid material that we have or wait for.
+- `ns.Duration(seconds, rough)`: a time in the words of the game. `ns.VendorKey(id)`: how goods to resell are named, as `ns.RecipeKey` for recipes.
+- `ns.HasQuestie()`, `ns.HasAllTheThings()`, `ns.HasDrops()`, `ns.HasTomTom()`, `ns.HasTradeSkillMaster()`: whether that addon is there. `ns.PointArrow(near)` and `ns.ArrowAt()`: the arrow of TomTom.
+
 ## `ns.Sources`, what we know about the world
+- `EachRecipe(visit)`: every recipe of our professions, known or not. `Open(learn)`: neither learned nor refused by the player.
+- `Teacher(id, told)`: who teaches a recipe, what he said himself first. `TrainerWay(teacher)`: the way to learn from him.
 - `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
 - `VendorBlocked(id)`: why no vendor sells it to us, nil when one may.
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
-- `SaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
+- `ns.RegionSaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
 - `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
 - `Seen(id, price, listed)` keeps a scanned price, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
 - Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
@@ -160,7 +172,7 @@ A module may read another module's table only inside functions, never while load
 ## Time.lua: `ns.Time`, how long things take
 - `Left()`: seconds until everything of the plan is posted, for the window. Counted from what is left, so it shrinks with every step. Not the wait for buyers, nor a scan.
 - Cast times come from the game, `PACE` has the usual seconds for the rest. Nothing is timed or saved, so what the player does in between changes nothing.
-- Ways come from the public `Estimate` of the route planner the player has, Polestar or Shortest Path Forever: walking, known flights, boats and the Hearthstone. `planner()` is the one place that knows them. Without one: on foot. `Left()` follows the stops in the order of the steps, each way from the stop before it. Answers are kept for five minutes. When the planner has no time left in a frame, `busy` is true and we ask again.
+- Ways come from the public `Estimate` of the route planner the player has, Polestar or Shortest Path Forever: walking, known flights, boats and the Hearthstone. `ns.RoutePlanner()` is the one place that knows them. Without one: on foot. `Left()` follows the stops in the order of the steps, each way from the stop before it. Answers are kept for five minutes. When the planner has no time left in a frame, `busy` is true and we ask again.
 - `ns.Learn(name)` keeps where each stop is, in `ns.char.spots`, whenever its window opens. So places are known without Questie.
 - `Add(todo, kind, id)`: fills `{ [what] = seconds }`, so that a shared material counts once. `Trip(id)`: the vendor of an item, and the way there from the Auction House and back.
 - `Planner.Plan` adds the batch that gains the most, time paid, until nothing pays. It does so again with a second priced at what that plan earns with it (`plan.wage`), until gold per hour no longer rises. `TRIPS` stands for the trips every plan needs, or the best plan would be one tiny quick craft. `Planner.Learn` pays for time at the same rate.

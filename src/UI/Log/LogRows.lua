@@ -39,7 +39,7 @@ function ns.UI.LogPlanStats(plan, rate, left)
   if not plan or plan.spend <= 0 then return {} end
   if left == nil then rate, left = ns.UI.PerHour(plan) end
   local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
-    left > 0 and ns.UI.Line("Time", SecondsToTime(math.max(60, left), true, false, 2)) or nil,
+    left > 0 and ns.UI.Line("Time", ns.Duration(left)) or nil,
     rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
   local profs = {}
   for prof in pairs(plan.points or {}) do profs[#profs + 1] = prof end

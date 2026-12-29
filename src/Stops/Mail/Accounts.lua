@@ -6,13 +6,14 @@ local M = ns.Mail
 function M.Earned() return ns.char.earned and math.floor(ns.char.earned) end
 
 local LATE = 300 -- seconds that our estimate of when the money comes can be late, or a sale may show longer than told
+local function sooner(a, b) return a.due < b.due end
 -- The sales that money in the mail at this time can be for. The oldest payout comes first.
 local function salesPaid(name, at)
   local out = {}
   for _, k in ipairs(ns.char.sold) do
     if k.name == name and k.left > 0 and k.due <= at + LATE then out[#out + 1] = k end
   end
-  table.sort(out, function(a, b) return a.due < b.due end)
+  table.sort(out, sooner)
   return out
 end
 
@@ -31,7 +32,7 @@ function M.Coming()
     end
   end
   local sold = { unpack(ns.char.sold) }
-  table.sort(sold, function(a, b) return a.due < b.due end)
+  table.sort(sold, sooner)
   for _, k in ipairs(sold) do
     local left = k.left - (mailed[k] or 0)
     local net = ns.Planner.Net(k.unit * left)

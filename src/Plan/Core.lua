@@ -119,7 +119,7 @@ local function begun()
   local out = {}
   for _, l in ipairs(ns.Lines()) do
     for _, i in ipairs(not l.part and P.Inputs(l) or {}) do
-      if ns.char.paid[i.id] and ns.Incoming(i.id) > 0 then out[#out + 1] = { id = l.output, material = i.id } break end
+      if ns.PaidFor(i.id) then out[#out + 1] = { id = l.output, material = i.id } break end
     end
   end
   return out
@@ -173,7 +173,7 @@ local function make(job)
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {},
-    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = cached(ns.Sources.SoldPerDay),
+    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.RegionSaleRate), daily = cached(ns.Sources.SoldPerDay),
     seconds = cached(ns.Sources.CastTime), fills = function(id, n, more)
       local empty, stack = space(id)
       return math.ceil(n / stack) / (empty + (more or 0))

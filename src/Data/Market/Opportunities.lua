@@ -26,7 +26,7 @@ function ns.Sources.Opportunities()
   end
   for id, v in pairs(ns.db.vendor) do
     if not ns.Sources.VendorBlocked(id) and ns.Sources.Sellable(id) then
-      opps[#opps + 1] = { key = "v" .. id, kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
+      opps[#opps + 1] = { key = ns.VendorKey(id), kind = "vendor", output = id, yield = 1, stock = v.stock, inputs = { { id, 1 } } }
     end
   end
   return opps, ready

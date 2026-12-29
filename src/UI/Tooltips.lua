@@ -48,7 +48,7 @@ local function collected(item)
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then
     addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
-    if ns.Core.Wage() > 0 and item.other.seconds and not (l.ask or item.other.ask) then addValue("Takes more", SecondsToTime(math.max(60, item.gap), true, false, 2)) end
+    if ns.Core.Wage() > 0 and item.other.seconds and not (l.ask or item.other.ask) then addValue("Takes more", ns.Duration(item.gap)) end
   end
   if l.place then GameTooltip_AddInstructionLine(GameTooltip, "Click to mark it on your map") end
   GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT)

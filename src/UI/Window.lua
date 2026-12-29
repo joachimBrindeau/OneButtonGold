@@ -58,7 +58,7 @@ end
 local function routeText(found)
   if not found or #found.stops == 0 then return "" end
   local about = found.guesses + found.asks > 0 and "At least" or "About"
-  return ("%s %s, %s"):format(about, SecondsToTime(math.max(60, found.seconds), true, false, 2), ns.Rounded(found.gold))
+  return ("%s %s, %s"):format(about, ns.Duration(found.seconds), ns.Rounded(found.gold))
 end
 -- What the plan is for: skill when it gives any, else gold.
 local function planText(plan, rate, left)
@@ -98,9 +98,10 @@ local function tellAddons()
   if ns.db.told then return end
   ns.db.told = true
   local missing = {}
-  if not (QuestieLoader and GetLibQuestieDB) then missing[1] = "Questie: the way to vendors, mailboxes and auctioneers, and recipes worth learning" end
-  if not TomTom then missing[#missing + 1] = "TomTom: its arrow leads to the next stop" end
-  if not TSM_API then missing[#missing + 1] = "TradeSkillMaster with its app: how well goods sell in your region" end
+  local database, lists = ns.HasQuestie()
+  if not (database and lists) then missing[1] = "Questie: the way to vendors, mailboxes and auctioneers, and recipes worth learning" end
+  if not ns.HasTomTom() then missing[#missing + 1] = "TomTom: its arrow leads to the next stop" end
+  if not ns.HasTradeSkillMaster() then missing[#missing + 1] = "TradeSkillMaster with its app: how well goods sell in your region" end
   if #missing > 0 then ns.Say("Optional addons do more here. " .. table.concat(missing, ". ") .. ".") end
 end
 

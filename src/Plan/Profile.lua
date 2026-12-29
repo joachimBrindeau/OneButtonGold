@@ -45,7 +45,7 @@ function C.Useless(line)
   if line.kind == "vendor" then return true end
   local points = ns.Sources.Points()
   local function useful(l)
-    for _, i in ipairs(l.inputs) do if ns.char.paid[i.id] and ns.Incoming(i.id) > 0 then return true end end
+    for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end
     local each, _, room = points(ns.char.recipes[l.recipe] or l)
     if each > 0 and room > 0 then return true end
     for _, i in ipairs(l.inputs) do

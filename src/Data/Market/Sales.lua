@@ -30,16 +30,7 @@ local function ownPerDay(name)
   return s.sold * ns.Fade(s.at) / math.max(1, days)
 end
 
-local function tsm(source, id) return TSM_API and TSM_API.GetCustomPriceValue(source, "i:" .. id) end
-
--- The part of what is listed that sells in the whole region, from 0 to 1. Nil without TradeSkillMaster or its app's data.
--- Its API gives whole numbers, so ask for thousandths. It gives none for zero: then the region has a price but no sales.
-function ns.Sources.SaleRate(id)
-  local rate = tsm("DBRegionSaleRate * 1000", id) or tsm("DBRegionMarketAvg", id) and 0
-  return rate and rate / 1000
-end
-
 -- How many sell a day: in an Auction House of the region, on average, or here by us alone when that is more.
 function ns.Sources.SoldPerDay(id)
-  return math.max((tsm("DBRegionSoldPerDay * 1000", id) or 0) / 1000, ownPerDay(ns.Name(id)))
+  return math.max(ns.RegionSoldPerDay(id), ownPerDay(ns.Name(id)))
 end

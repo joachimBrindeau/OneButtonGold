@@ -52,7 +52,7 @@ function C.Phases()
   end
   local shown, leveling = ns.Sources.OpenProfession(), C.Profile().point > 0
   for _, s in ipairs(ns.Shortages()) do
-    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.char.mail[s.id] or 0, tool = s.tool,
+    add(s.source, { id = s.id, qty = s.qty, bags = ns.Free(s.id), mail = ns.Mailed(s.id), tool = s.tool,
       limit = not s.tool and ns.BuyLimit(s) or nil,
       shop = s.source == "ah" and ns.at.ah or nil }, s.unit) -- shop: can be shown in the Auction House
   end
@@ -72,7 +72,7 @@ function C.Phases()
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
   local lessons = { [false] = {}, [true] = {} }
   for _, l in ipairs(not C.Collects() and ns.char.learn or {}) do
-    if not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] then
+    if ns.Sources.Open(l) then
       table.insert(lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end

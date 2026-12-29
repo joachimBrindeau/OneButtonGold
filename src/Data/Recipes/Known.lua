@@ -1,6 +1,11 @@
 -- Reads recipes from the profession window.
 local _, ns = ...
 
+-- Visits every recipe of our professions, those we know first.
+function ns.Sources.EachRecipe(visit)
+  for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do visit(r) end end
+end
+
 -- Seconds until a recipe can be made again: 0 when it is ready, or still has a charge. Then the seconds its cooldown runs.
 function ns.Sources.Cooldown(id)
   local left, _, charges = C_TradeSkillUI.GetRecipeCooldown(id)

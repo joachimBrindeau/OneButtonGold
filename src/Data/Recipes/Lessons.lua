@@ -1,11 +1,17 @@
 -- Finds recipes the character can learn: from items or trainers.
 local _, ns = ...
 
+-- What the tooltip of an item says. Nil while it still loads.
+local function tipLines(item)
+  local tip = C_TooltipInfo.GetItemByID(item)
+  return tip and tip.lines and #tip.lines >= 2 and tip.lines or nil
+end
+
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil when it is not our profession.
 function ns.Sources.SkillFor(item, ranks)
-  local tip = C_TooltipInfo.GetItemByID(item)
-  if not tip or not tip.lines or #tip.lines < 2 then ns.Sources.loading = true return end
-  for _, line in ipairs(tip.lines) do
+  local lines = tipLines(item)
+  if not lines then ns.Sources.loading = true return end
+  for _, line in ipairs(lines) do
     for prof, rank in pairs(ranks) do
       local _, at = (line.leftText or ""):find(prof .. " (", 1, true)
       local need = at and tonumber(line.leftText:match("^%d+", at + 1))
@@ -46,10 +52,11 @@ local function ways(id, r, ranks, told)
     if cost then skill, enough = ns.Sources.SkillFor(item, ranks) end
     if skill then out[#out + 1] = { item = item, cost = cost, from = from, who = who, skill = not enough and skill or nil } end
   end
-  local rank, t = ranks[r.prof], told
-  if t == nil then t = ns.TaughtBy(id) end -- what he said himself counts more
+  local rank, t = ranks[r.prof], ns.Sources.Teacher(id, told)
   if t and not t.lacks and rank and UnitLevel("player") >= (t.level or 0) then
-    out[#out + 1] = { cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who, skill = t.skill > rank and t.skill or nil }
+    local way = ns.Sources.TrainerWay(t)
+    way.skill = t.skill > rank and t.skill or nil
+    out[#out + 1] = way
   end
   table.sort(out, before)
   return out
@@ -79,9 +86,7 @@ function ns.RankName(prof, cap) return ("%s up to %d"):format(prof, cap + RANK) 
 -- learn.room: the skill points it makes possible, as far as a recipe gives any.
 local function addRanks(out, ranks, caps)
   local grey = {}
-  for _, list in ipairs({ ns.char.recipes, ns.char.lessons }) do
-    for _, r in pairs(list) do grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end
-  end
+  ns.Sources.EachRecipe(function(r) grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end)
   for first, spells in pairs(RANKS) do
     local prof = C_Spell.GetSpellName(first)
     local rank, cap = ranks[prof], caps[prof]
@@ -93,9 +98,8 @@ local function addRanks(out, ranks, caps)
         way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, ns.RankName(prof, cap)
         out[#out + 1] = { learn = way }
       end
-      local t = ns.char.taught[ns.RankName(prof, cap)]
-      if t == nil then t = ns.TaughtBy(id) end
-      if t and not t.lacks then add({ cost = t.cost or 0, ask = not t.cost or nil, from = "trainer", who = t.who }, t) end
+      local t = ns.Sources.Teacher(id, ns.char.taught[ns.RankName(prof, cap)])
+      if t and not t.lacks then add(ns.Sources.TrainerWay(t), t) end
       for item, book in pairs(ns.RankBooks(id)) do
         local cost, from, who = lesson(item)
         if cost then add({ item = item, cost = cost, from = from, who = who }, book) end
@@ -113,7 +117,7 @@ end
 function ns.Sources.BagItems()
   local out = {}
   local function add(id) if id and isBag(id) then out[id] = true end end
-  for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do add(r.output) end end
+  ns.Sources.EachRecipe(function(r) add(r.output) end)
   for id in pairs(ns.db.vendor) do add(id) end
   for _, id in ipairs(ns.FindBags()) do add(id) end
   return out
@@ -124,12 +128,12 @@ local sizes = {} -- by item, false when its tooltip tells none
 local function bagSize(id)
   if sizes[id] == nil then
     local _, _, name = C_Item.GetItemInfoInstant(id)
-    local tip = C_TooltipInfo.GetItemByID(id)
-    if not tip or not tip.lines or #tip.lines < 2 then ns.Sources.RequestItem(id) return false end
+    local lines = tipLines(id)
+    if not lines then ns.Sources.RequestItem(id) return false end
     local size = false
     for n = 1, MOST_SLOTS do
       local text = CONTAINER_SLOTS:format(n, name)
-      for _, line in ipairs(tip.lines) do if line.leftText == text then size = n end end
+      for _, line in ipairs(lines) do if line.leftText == text then size = n end end
     end
     sizes[id] = size
   end
@@ -160,6 +164,9 @@ function ns.Sources.Learned(l)
   local _, caps = ns.Sources.ProfessionRanks()
   return caps[l.prof] ~= l.cap
 end
+
+-- Still worth showing: not learned, and not refused by the player.
+function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never[ns.LessonKey(l)] end
 
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), with its recipe and prof. Another way to learn the same one follows only when it costs less.

@@ -1,6 +1,8 @@
 -- Adapts the database of AllTheThings: which trainers teach a recipe, and the skill it takes. It does not know what they ask.
 local _, ns = ...
 
+function ns.HasAllTheThings() return ATTC ~= nil end
+
 local HEADERS = 4 -- most headers between a recipe and the list that its trainers share, as in AllTheThings itself
 local teachers = {} -- by list: the IDs of the trainers who share it
 
