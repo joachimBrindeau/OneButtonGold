@@ -74,9 +74,10 @@ local function vendor(out, item, source, needs)
   if S.VendorBlocked(item) then return end
   local seen, special = S.VendorPrice(item), ns.db.special[item]
   if special and special.stock == 0 then return end
-  local costs = not seen and (special and special.costs or source.costs) or nil
+  local known = special and special.costs
+  local costs = not seen and (known or source.costs) or nil
   add(out, { from = "vendor", item = item, cost = seen or special and special.price or 0, costs = costs,
-    ask = not (seen or costs) or nil, about = costs and not special or nil,
+    ask = not (seen or costs) or nil, about = costs and not known or nil,
     seconds = ns.Time.Pace("vendor") }, source.vendor or item, more(needs, source))
 end
 

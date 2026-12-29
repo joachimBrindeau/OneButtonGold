@@ -35,14 +35,13 @@ end
 local function scanSpecial(who)
   local offered, changed = {}, false
   M.EachOffer(function(slot, id, unit, stock)
-    local costs = M.OfferCosts(slot)
     offered[id] = true
-    if not costs then return end
     local old = ns.db.special[id]
-    if not old or old.price ~= unit or old.stock ~= stock or old.who ~= who or #old.costs ~= #costs then
+    local costs = M.OfferCosts(slot) or old and old.who == who and old.costs or nil
+    if not old or old.price ~= unit or old.stock ~= stock or old.who ~= who or #(old.costs or {}) ~= #(costs or {}) then
       changed = true
     else
-      for i, c in ipairs(costs) do
+      for i, c in ipairs(costs or {}) do
         if c.key ~= old.costs[i].key or c.qty ~= old.costs[i].qty then changed = true break end
       end
     end

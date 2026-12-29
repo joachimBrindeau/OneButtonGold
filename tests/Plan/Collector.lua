@@ -106,10 +106,21 @@ eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, tru
 held = 10 tokens() eq(#section("Npc1"), 1, "enough at the price AllTheThings knew")
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 20, "Token" } }, unloaded = true } })
 text() settle() eq(#section("Npc1"), 1, "the listed recipe is not rejected while the cost loads")
+eq(section("Npc1")[1].learn.about, true, "the guessed cost is not treated as an observed price")
 G.goods[1].unloaded = nil G.fire("MERCHANT_UPDATE") settle()
 eq(section("Not yet")[1].short, true, "the merchant's dearer price is a currency shortage, not an unavailable recipe")
 eq(section("Not yet")[1].learn.costs[1].qty, 20, "the new amount is shown")
 held = 20 G.fire("CURRENCY_DISPLAY_UPDATE") settle() eq(text(), "Buy Item50, 20 Token", "the route opens again at the actual price")
+
+for _, unloaded in ipairs({ false, true }) do
+  held = 10 tokens(function() table.insert(att[90], { itemID = 50, cr = 12, parent = {} }) end)
+  has(text(), "from Npc1")
+  counter({ { id = 50, price = 0, stock = 0, extended = true, costs = { { 3402, 10, "Token" } }, unloaded = unloaded } })
+  settle() eq(section("Npc1"), nil, "sold out even if the price is still loading")
+  eq(text(), "Get Recipe90 from Npc12", "does not lead back to the sold-out vendor")
+  G.goods[1].stock, G.goods[1].unloaded = -1, nil G.fire("MERCHANT_UPDATE") settle()
+  eq(text(), "Buy Item50, 10 Token", "the vendor is available when it restocks")
+end
 
 start(function() att[90] = { vendor(50, { cost = { { "i", 9, 2 } } }) } G.bank[9] = 2 end)
 eq(section("Not yet")[1].short, true, "the item payment is still in the bank")
