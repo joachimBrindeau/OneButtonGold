@@ -12,6 +12,7 @@ local SHOWN = 3 -- the stops with a section of their own
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
+local patience = ns.ANSWER -- seconds until we look again at what still loads. Doubles, as some of it may never come
 local later, turn = {}, 0 -- by recipe: when the player skipped it, counted
 
 -- The recipes of a profession that we do not know, by ID.
@@ -54,10 +55,13 @@ local function refine(found, start)
 end
 
 local function build(p)
-  local list = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
+  local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
   local start = ns.Here()
   local found = P.Route(list, { wage = C.Wage(), start = start, far = ns.Time.Rough, have = S.Have, pause = ns.Pause })
   refine(found, start)
+  found.loading = loading
+  if loading then C_Timer.After(patience, K.Refresh) end
+  patience = loading and patience * 2 or ns.ANSWER
   local now = C.Collecting()
   if now and now.id == p.id then route, prof = found, p end
 end
@@ -145,6 +149,7 @@ function K.Rest()
     return ns.Step("plan", "Planning your route...")
   end
   if #route.locked + #route.stops == 0 then
+    if route.loading then return ns.Step("plan", "Planning your route...") end
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source" or "You know every recipe")
   end
   return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe needs. Leveler raises your skill")

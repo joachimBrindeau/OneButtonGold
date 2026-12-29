@@ -48,6 +48,21 @@ eq(section("Not yet")[1].learn.recipe, 91, "by its standing") has(section("Not y
 eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Collector.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
 C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Never("r90") settle() eq(#section("Npc1"), 1, "back again")
 
+do -- another addon can load for longer than one look at it waits: the route is made again by itself
+  local ready
+  local function looks() for _ = 1, 40 do G.retry() G.frameEnds() end end
+  local function later() for _ = 1, 60 do G.clock = G.clock + 1 G.second() G.retry() G.frameEnds() end end
+  ready = false start(function() att[90] = { vendor(50) } ATTC.GetRawFieldContainer = function() return ready and {} or nil end end)
+  looks() eq(section("Npc1"), nil, "AllTheThings still loads") ready = true later() eq(#section("Npc1"), 1, "its vendor, once it is ready")
+  ready = false start(function()
+    att[90] = { vendor(50) }
+    local find = G.ns.FindRecipeItems
+    G.ns.FindRecipeItems = function(...) if ready then return find(...) end G.ns.Sources.loading = true return true end
+  end)
+  looks() eq(text(), "Planning your route...", "not that we know every recipe") ready = true later() eq(#section("Npc1"), 1, "found after the search")
+end
+start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
+
 -- a vendor: led there, bought by a click at his real price, used, and gone
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
 local function counter(goods) UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end G.goods = goods G.fire("MERCHANT_SHOW") end
