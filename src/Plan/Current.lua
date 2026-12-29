@@ -32,31 +32,33 @@ function ns.GoodsLine(id, qty, unit, loss)
   return l
 end
 ns.LOSS = "Would lose %s each"
--- How many of an item wait to be posted, those skipped this time too: they are no materials.
+-- The lines whose goods of an item wait to be posted: first that of the plan, then those skipped this time.
+function ns.LinesToPost(id)
+  local out = {}
+  for _, list in ipairs({ ns.Lines(), ns.Skipped() }) do
+    for _, l in ipairs(list) do if l.output == id and l.toPost > 0 then out[#out + 1] = l end end
+  end
+  return out
+end
+-- How many of an item wait to be posted: they are no materials.
 function ns.ToPost(id)
-  local line = ns.Line(id)
-  local n = line and line.toPost or 0
-  for _, l in ipairs(ns.Skipped()) do if l.output == id then n = n + l.toPost end end
+  local n = 0
+  for _, l in ipairs(ns.LinesToPost(id)) do n = n + l.toPost end
   return n
 end
 -- How many of those were left over by this plan. The next one may use them as materials.
 function ns.Spare(id)
   local n = 0
-  for _, list in ipairs({ ns.Lines(), ns.Skipped() }) do
-    for _, l in ipairs(list) do if l.output == id and l.spare then n = n + l.toPost end end
-  end
+  for _, l in ipairs(ns.LinesToPost(id)) do if l.spare then n = n + l.toPost end end
   return n
 end
--- Goods that were posted no longer wait for it: first those of the plan, then the skipped ones.
+-- Goods that were posted no longer wait for it.
 function ns.Posted(id, n)
-  local function take(l)
+  for _, l in ipairs(ns.LinesToPost(id)) do
     local part = math.min(n, l.toPost)
     ns.Planner.Posted(l, part)
     n = n - part
   end
-  local line = ns.Line(id)
-  if line then take(line) end
-  for _, l in ipairs(ns.Skipped()) do if l.output == id then take(l) end end
 end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end

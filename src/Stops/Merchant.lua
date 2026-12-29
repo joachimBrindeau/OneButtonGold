@@ -106,7 +106,7 @@ local function await(id, want, unit, resale, red)
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
     ns.Pay(id, unit)
-    if not ns.Lesson.Teaches(id) then ns.Core.Began() end
+    if not ns.Worthwhile.Teaches(id) then ns.Core.Began() end
     ns.char.refused[id] = nil
     ns.Log("bought", { id = id, qty = net, copper = -net * unit })
     stack.due = stack.due - net

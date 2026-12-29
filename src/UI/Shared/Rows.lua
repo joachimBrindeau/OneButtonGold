@@ -35,7 +35,7 @@ local function clicked(row, button)
       menu:CreateTitle(d.text)
       menu:CreateButton("Skip this time", function()
         local live = d.item
-        if live.line then ns.Core.Skip(live.line) else ns.Lesson.Skip(live.learn) ns.Refresh() end
+        if live.line then ns.Core.Skip(live.line) else ns.Worthwhile.Skip(live.learn) ns.Refresh() end
       end)
       if item.learn and item.learn.cap then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()

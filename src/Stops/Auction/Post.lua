@@ -87,10 +87,7 @@ end
 
 -- The line whose goods these are when posted by hand: of the plan, or skipped. Else what we paid for, such as materials left over.
 local function lineOf(id)
-  local line = ns.Line(id)
-  if line and line.toPost > 0 then return line end
-  for _, l in ipairs(ns.Skipped()) do if l.output == id and l.toPost > 0 then return l end end
-  return ns.char.paid[id] and { output = id, unitCost = ns.char.paid[id] }
+  return ns.LinesToPost(id)[1] or ns.char.paid[id] and { output = id, unitCost = ns.char.paid[id] }
 end
 -- After every post, ours too: what its deposit is. By hand, goods we paid for count as when we post them, or their cost
 -- would leave the gold at work. Others are the player's own.

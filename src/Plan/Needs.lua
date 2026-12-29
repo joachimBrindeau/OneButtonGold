@@ -115,7 +115,7 @@ local function leftOver(lines, inMail)
     local owned = ns.char.paid[id] and ns.Stored(id)
     if owned and (not inMail or owned == 0) then
       local qty = owned + ns.Mailed(id) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
-      if qty > 0 and not ns.Lesson.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+      if qty > 0 and not ns.Worthwhile.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
     end
   end
   local known = out[1] and crafting()

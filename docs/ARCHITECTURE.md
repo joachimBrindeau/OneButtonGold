@@ -19,7 +19,7 @@ listed here stays `local` to its file. `OneButtonGold.toc` has the order in whic
 | `tests/Rounds/` | Tests of the whole game: full rounds, recorded prices, a clean start |
 
 A new file goes in the first folder of `src/` whose description fits. `tests/Base/Structure.lua` checks that only `Addons/` reads
-another addon, that `Addons/` and `Data/` use nothing of `Plan/`, `Stops/` or `UI/`, that `Planner/` never asks the game, that outside `UI/` only `Base/Visits.lua` uses the window, and that every file is in the load order.
+another addon, that `Addons/` and `Data/` use nothing of `Plan/`, `Stops/` or `UI/`, that `Planner/` never asks the game, that outside `UI/` only `Base/Visits.lua` uses the window, that in `Plan/` only `Core.lua`, `Scans.lua` and `Steps.lua` use a stop, and that every file is in the load order.
 
 Some modules are spread over several files, which share one table. The first line of each file says what it is for.
 To change something, open the file of that job:
@@ -73,6 +73,7 @@ To change something, open the file of that job:
 | `ns.Collector` | `Plan/Collector.lua` | The route to every recipe of one profession: makes it, leads along it and lists it |
 | `ns.Merchant` | `Stops/Merchant.lua` | Buys from a vendor |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
+| `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
 | `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for listings, and works out the price to match |
 | | `Stops/Auction/Post.lua` | Posts |
@@ -121,7 +122,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`.
 - `ns.Line(id)`: the line that sells an item, never the one that makes it as a part.
-- `ns.Skipped()`: lines with goods to post that the player skipped this time.
+- `ns.Skipped()`: lines with goods to post that the player skipped this time. `ns.LinesToPost(id)`: the lines whose goods of an item wait to be posted, of the plan first and then the skipped ones.
 - `ns.Planner.Inputs(line)`: what a craft that is not finished still uses. `ns.Planner.Resells(line)`: goods to resell must still be bought.
 - `ns.LineFor(old, unit)`: the line for goods bought or made for `old`. Adds a new one when the plan no longer has any.
 - `ns.ReadyToPost(line)`: has goods to post that are not on hold. `ns.Core.Recheck()` looks at those on hold again, at each visit and after each scan.
@@ -241,6 +242,7 @@ Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about)`, and 
 - `Auction/Shopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
 - `Craft/Search.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft/Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order the game drops without a word is offered again after `ns.ANSWER / 2` seconds without a cast. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
+- `Core.lua` fills `ns.char.learn` after each plan. Only `Worthwhile.lua` takes something off it: `All()`, `Owned(l)`, `Take(fits)`, `Skip(learn, why)`, `Forget()` and `Teaches(id)`.
 - `Lesson.lua`: `ns.Lesson.Here()` is the step for a recipe that can be learned or bought where we stand, `ns.Lesson.Away(first)` the way to the best one. The same for every source and profile, and always a click. It never pays more than `cost + worth`, nor more than `C.Budget()`. Before a plan is begun (`C.Unbegun()`), a trainer or vendor comes before its materials, after goods in the bags are posted. At the Auction House, the plan's own purchases there go before a trip elsewhere. Once a plan is begun, recipes wait until it has no more to do. A recipe item is used by the secure main button (`step.item`), only while no window could sell or move it. On `NEW_RECIPE_LEARNED` the recipe becomes a known one, and `C.Replan()` plans again unless there is work in progress. A new rank is seen by its higher cap on `SKILL_LINES_CHANGED`: its profession is opened again for the skill its recipes give now, then the plan follows.
 - `Mail/Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. Auction mail with unread attachments waits until their size is known.
   Collection checks at the same 0.15-second pace as Open All Mail and sends only one command at a time.

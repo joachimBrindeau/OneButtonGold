@@ -99,9 +99,7 @@ local function stock(id) return owned(id) - ns.Bags(id) + ns.Postable(id) end
 -- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
 local function least(id)
   local most
-  for _, list in ipairs({ ns.Lines(), ns.Skipped() }) do
-    for _, l in ipairs(list) do if l.output == id and l.toPost > 0 and not l.spare then most = math.max(most or 0, P.Least(l)) end end
-  end
+  for _, l in ipairs(ns.LinesToPost(id)) do if not l.spare then most = math.max(most or 0, P.Least(l)) end end
   return most
 end
 

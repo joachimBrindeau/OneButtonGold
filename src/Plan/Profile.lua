@@ -26,7 +26,7 @@ function C.SetProfile(key)
   if key == C.Profile().key then return end
   ns.char.mode = key
   if not C.Collects() then ns.char.rounds = nil end -- a route still counts with what the player usually earns
-  ns.Lesson.Forget()
+  ns.Worthwhile.Forget()
   if C.Profile().point > 0 then ns.char.read = {} end -- each profession is opened again, for the colors its recipes have now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
   C.Replan()

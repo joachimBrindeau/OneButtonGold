@@ -84,7 +84,7 @@ start(function()
   att[90], att[91] = { { itemID = 50, cr = 12, parent = {} } }, { vendor(51) }
   ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = 0.02, looted = 500 } } or {} end }
 end)
-eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Lesson.Skip(section("Npc1")[1].learn)
+eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Worthwhile.Skip(section("Npc1")[1].learn)
 eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.Phases()[1].label, "Npc12", "and last in the list") eq(C.Phases()[1].key, "learn", "which opens where the button leads") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
 G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil ForeverDBAPI = nil
 start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "Not on the map")
