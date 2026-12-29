@@ -337,6 +337,14 @@ do
   gear.scripts.OnClick(gear, "LeftButton") eq(G.popup.insertedFrame.minimap.checked, false, "says so") G.popup.insertedFrame.minimap.checked = true
   G.invest() eq(OneButtonGoldMinimapButton.shown, true, "on again")
   gear.scripts.OnClick(gear, "RightButton") eq(G.options[1], 7, "a right click leads to the key") eq(G.popup, nil, "and not to the settings")
+  G.professions = { "Tailoring" }
+  for _, choice in ipairs(all) do
+    choice.pick()
+    G.has(tip(), "limit the gold", choice.key .. " settings hover")
+    eq(tip():find("skill point", 1, true) ~= nil, core.PaysForSkill(), choice.key .. " has the right settings hint")
+  end
+  local profession = assert(core.Collecting())
+  G.has(about(OneButtonGoldFrame.collect), profession.name, "a clipped profession name can be read in full")
 end
 
 -- A large list only replaces its provider when something visible or securely bound changes.
