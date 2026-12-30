@@ -5,7 +5,7 @@ local M = ns.Merchant
 -- Stacks on their way out in this visit, by item: { at, stacks }. The next can be clicked before the first has left the bags.
 -- stacks: by place, so that one the vendor refused counts once when it is clicked again: { bag, slot, qty, cost } each.
 local selling = {}
-local sales = {} -- what we sold since login, oldest first: { id, qty, unit, cost, asked } each. asked: when the player wanted it back
+local sales = {} -- what we sold since login, oldest first: { id, qty, own, unit, cost, asked } each. asked: when the player wanted it back
 -- Waits until sold goods leave the bags, and counts them then. cost: what one was paid, as a new plan may forget it meanwhile.
 local function await(id, bag, slot, qty, unit)
   local sale = selling[id]
@@ -21,8 +21,7 @@ local function await(id, bag, slot, qty, unit)
       local n = not (info and info.itemID == id) and math.min(s.qty, gone) or 0
       if n > 0 then
         sale.stacks[place], gone = nil, gone - n
-        ns.Ledger.Vendored(id, n, unit, s.cost)
-        sales[#sales + 1] = { id = id, qty = n, unit = unit, cost = s.cost }
+        sales[#sales + 1] = { id = id, qty = n, own = ns.Ledger.Vendored(id, n, unit, s.cost), unit = unit, cost = s.cost }
       end
     end
     if not next(sale.stacks) then ns.Watch(id, nil, "sell") end
@@ -46,7 +45,7 @@ hooksecurefunc("BuybackItem", function(index)
       if s.id == id and asked(s) and s.qty <= change - back then
         back = back + s.qty
         table.remove(sales, i)
-        ns.Ledger.BoughtBack(id, s.qty, s.unit, s.cost)
+        ns.Ledger.BoughtBack(id, s.qty, s.own, s.unit, s.cost)
       elseif s.id == id and asked(s) then waiting = true end
     end
     if not waiting then ns.Watch(id, nil, "back") end

@@ -421,6 +421,8 @@ local function mailByHand()
   if not i or i == G.looted then return takeMail() end
   local m = G.inbox[i]
   handMails = handMails + 1
+  local looted = G.looted
+  TakeInboxItem(i, 1) G.looted = looted -- the mail window calls it for each click. Its goods come below
   if m.kind ~= "seller" and m.n > 1 and random(2) == 1 then
     local part = random(m.n - 1)
     m.invoice, m.n = m.invoice or m.n, m.n - part -- the invoice still tells how many were bought

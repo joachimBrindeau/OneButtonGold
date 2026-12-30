@@ -139,6 +139,11 @@ do
   G.buyback = { { 5, 4 } } BuybackItem(1) G.add(5, 4) eq(counted(), 10, "a stack the player sold himself is not ours")
   G.buyback = { { 5, 10 } } BuybackItem(1) G.clock = G.clock + 60 G.add(5, 10) eq(counted(), 10, "refused: later goods are others")
 
+  C, char = setup(20, 25) G.goods, char.own[5] = {}, 4 G.fire("MERCHANT_SHOW") C.Run() -- four of them the player bought for himself
+  eq(counted(), 6, "only ours count") eq(char.own[5], nil, "his are gone too") G.buyback = { { 5, 10 } } BuybackItem(1) G.add(5, 10)
+  eq(char.own[5], 4, "his are his again") eq(char.totals[5], nil, "ours too") eq(char.earned, 0, "no loss")
+  for _, e in ipairs(char.log) do eq(e.kind == "vendored", false, "neither in the log") end
+
   for _, together in ipairs({ false, true }) do -- two stacks bought back before the first arrives
     C, char = setup(20, 25) G.goods = {} G.fire("MERCHANT_SHOW") C.Run() G.add(5, 10) C.Run() eq(counted(), 20, "two sales")
     G.buyback = { { 5, 10 }, { 5, 10 } } BuybackItem(2) BuybackItem(1)

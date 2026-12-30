@@ -131,7 +131,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: draws the button and the lists on the next frame, once, however many events ask for it. `ns.RefreshStep()`: only the button, at once. A click uses both: the button changes in the same frame, and the lists follow without working out the step again.
 - `ns.Watch(id, fn, kind)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the
-  bag count of `id` since the last call. One watch of each kind for each item: `post`, `sell` or `buy` (the default), told in that order. `fn` returns
+  bag count of `id` since the last call. One watch of each kind for each item: `post`, `sell`, `back` (bought back from a vendor) or `buy` (the default), told in that order. `fn` returns
   how much of the change was its own, and the next is told the rest. `ns.Watch(id, nil, kind)` ends one, `ns.Watch(nil)` ends all. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
@@ -293,7 +293,7 @@ A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Ti
   The wait ends if the player leaves or the game's refresh does not come in time. Collection never asks for another batch itself.
   The subject groups mail of the same kind without assuming a stable inbox index. Already unread mail does not block other mail.
   If more mail of the same group becomes unread, keep the last readable count for this visit rather than guessing what was taken.
-- `Ledger.lua`: `ns.Mail.Track()` tells the ledger about sales (`Paid`) and returned goods (`Returned`) when they leave the open mailbox, whoever takes them. `BACK` maps their mail kinds to the stock counts. `Vendored(id, qty, unit)` records the proceeds of paid goods sold to a vendor.
+- `Ledger.lua`: `ns.Mail.Track()` tells the ledger about sales (`Paid`) and returned goods (`Returned`) when they leave the open mailbox, whoever takes them. `BACK` maps their mail kinds to the stock counts. `Vendored(id, qty, unit, cost)` records the proceeds of paid goods sold to a vendor, and `BoughtBack` undoes it when the player buys them back.
   - `ns.Ledger.CountSold(auctions)`: counts sales as soon as the Auction House shows them, about an hour before their mail.
     `ns.char.sold` remembers them, so their mail adds only what was not counted, and corrects the money when it tells another price. Sales by bid are left to the mail.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.

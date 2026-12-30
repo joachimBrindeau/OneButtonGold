@@ -77,7 +77,7 @@ end
 
 -- What the player bought for himself is in the log, but is no profit of ours.
 local function logOwn(kind, id, name, qty, copper)
-  if qty > 0 then ns.Log(kind, { id = id, name = name, qty = qty, copper = copper, why = "Bought by you" }) end
+  if qty ~= 0 then ns.Log(kind, { id = id, name = name, qty = qty, copper = copper, why = "Bought by you" }) end
 end
 
 -- gain: what the plan expects of each one sold. loss: what each may lose, the least of all that are unsold.
@@ -210,9 +210,8 @@ function L.Returned(m, count)
   table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit, loss))
 end
 
--- Paid goods went to a vendor. unit: what he pays for one. cost: what we paid.
-function L.Vendored(id, qty, unit, cost)
-  local own = ns.TakeOwn(id, qty)
+-- own: how many of them the player bought for himself. Less than zero for goods that came back.
+local function vendored(id, qty, own, unit, cost)
   logOwn("vendored", id, nil, own, unit * own)
   qty = qty - own
   if qty == 0 then return end
@@ -220,11 +219,18 @@ function L.Vendored(id, qty, unit, cost)
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
 end
+-- Paid goods went to a vendor. unit: what he pays for one. cost: what we paid. Returns how many were the player's own.
+function L.Vendored(id, qty, unit, cost)
+  local own = ns.TakeOwn(id, qty)
+  vendored(id, qty, own, unit, cost)
+  return own
+end
 -- The player bought them back: as if they were never sold.
-function L.BoughtBack(id, qty, unit, cost)
-  L.Vendored(id, -qty, unit, cost)
+function L.BoughtBack(id, qty, own, unit, cost)
+  vendored(id, -qty, -own, unit, cost)
+  ns.Count("own", id, own)
   local log, t = ns.char.log, ns.char.totals[id]
-  if log[#log].qty == 0 then table.remove(log) end
-  if t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
+  for i = #log, math.max(1, #log - 1), -1 do if log[i].kind == "vendored" and log[i].qty == 0 then table.remove(log, i) end end
+  if t and t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
   ns.Pay(id, cost) -- a new plan may have forgotten it
 end
