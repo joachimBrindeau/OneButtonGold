@@ -169,3 +169,37 @@ do -- A plan that is asked for again takes the place of the one being made.
   local plans = 0 for _, r in ipairs(seen) do if r.kind == "plan" then plans = plans + 1 end end
   eq(plans, 1, "only the last one is made") eq(ns.Core.Planning(), false, "and it is ready")
 end
+
+do -- How long the game takes to answer each kind of request.
+  G.start(true) S.planCraft() G.bag[2] = 100
+  OneButtonGoldCharDB.plan.bought = true
+  local seen = {}
+  EventRegistry:RegisterCallback("OneButtonGold.Answer", function(_, r) seen[#seen + 1] = r end, seen)
+  local function newest(kind, total, what)
+    local r = seen[#seen]
+    eq(r and r.kind, kind, what) eq(("%.2f"):format(r.total), total, what)
+  end
+  G.fire("AUCTION_HOUSE_SHOW") G.ns.UI.ShowStep() pass(300) G.results(1) newest("price", "0.30", "a price")
+  C_AuctionHouse.StartCommoditiesPurchase(1, 200) pass(1500) G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) newest("quote", "1.50", "the final price")
+  C_AuctionHouse.ConfirmCommoditiesPurchase(1, 200) pass(12000) G.fire("COMMODITY_PURCHASE_SUCCEEDED") newest("purchase", "12.00", "also one that came late")
+  local n = #seen G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(#seen, n, "an answer to nothing")
+  G.bag[5], G.asks = 10, true
+  C_AuctionHouse.PostCommodity({ id = 5 }, 2, 10, 900) AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost({ id = 5 }, 2, 10, 900)
+  pass(8000) C_AuctionHouse.ConfirmPostCommodity(unpack(AuctionHouseFrame.CommoditiesSellFrame.pendingPost, 1, 4))
+  pass(400) G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) newest("post", "0.40", "without the time the player took to confirm")
+  C_AuctionHouse.CancelAuction(1) pass(700) G.fire("AUCTION_CANCELED", 0) newest("cancel", "0.70", "a cancel")
+  C_AuctionHouse.CancelAuction(2) G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) n = #seen G.fire("AUCTION_CANCELED", 0) eq(#seen, n, "a refusal is no time")
+  C_AuctionHouse.CancelAuction(3) has(told(), "cancel: 1 without an answer until now")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(told():find("without an answer", 1, true), nil, "nobody would tell any more")
+  has(told(), "purchase: 1 answer, typical 12.00 s (alone)")
+end
+
+do -- Vendor goods, several at once and in any order.
+  G.start(true) G.slow = true
+  G.goods = { { id = 5, price = 1, stock = -1 }, { id = 6, price = 1, stock = -1 } }
+  G.fire("MERCHANT_SHOW")
+  BuyMerchantItem(1, 20) BuyMerchantItem(1, 5) BuyMerchantItem(2, 3)
+  pass(200) G.add(6, 3) has(told(), "vendor: 1 answer, typical 0.20 s (3 at once)") has(told(), "vendor: 2 without an answer until now")
+  pass(200) G.add(5, 20) has(told(), "vendor: 2 answers") pass(200) G.add(5, 5)
+  has(told(), "slowest 0.60 s (2 at once)") has(told(), "vendor: up to 3 at once were answered") eq(told():find("without an answer", 1, true), nil, "all came")
+end

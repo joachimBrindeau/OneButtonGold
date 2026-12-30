@@ -27,7 +27,8 @@ Both run before each commit and in CI.
 - `/gold times` tells how long clicks took until the next step could be clicked, for each kind of step: the typical one and the slowest,
   split into our own code, the game's answer and the Auction House throttle. `/reload` starts again. Compare a round before and after a change.
   It tells the same for work in the background, such as making a plan: working, loading (waiting for the game's data) and waiting for
-  the next frame, with the longest part in one frame. Last come the time per frame, slow frames and memory, as the game measured them.
+  the next frame, with the longest part in one frame. Then how long the game took to answer each kind of request (price, quote,
+  purchase, post, cancel, count, vendor), also those made by hand, how many were on their way at once, and what got no answer. Last come the time per frame, slow frames and memory, as the game measured them.
 - BugSack and BugGrabber show the errors.
 - A new game function must be added to `.luacheckrc`.
 

@@ -37,6 +37,7 @@ for _, name in ipairs({
   "Stops/Auction/Checks",
   "Stops/Auction/Inventory",
   "Stops/Auction/Reprice",
+  "Stops/Auction/Limits",
   "Stops/Mail/Mail",
   "Stops/Ledger",
   "Stops/Craft/Craft",
