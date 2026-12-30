@@ -44,6 +44,16 @@ local function noteOf(i)
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
+ns.UI.EMPTY = "Nothing to do yet"
+-- The optional addons that are missing, and what each would add. They never lock the plan.
+function ns.UI.AddonLines()
+  local lines = {}
+  for i, a in ipairs(ns.MissingAddons()) do
+    lines[i] = ns.UI.Line((a.off and "Turn on or update " or "Optional addon: ") .. a.name, a.about, "Interface\\RaidFrame\\ReadyCheck-Waiting")
+  end
+  return lines
+end
+
 -- One row per phase, and one per item under the phases that are open. An empty plan says why.
 function ns.UI.PlanRows(active)
   -- During a scan the list stays as it is: the main button tells how far.
@@ -65,11 +75,6 @@ function ns.UI.PlanRows(active)
   local exchange = ns.Exchanges.Missing()
   if totals then
     table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
-    local missing = {}
-    for _, addon in ipairs({ { ns.HasQuestie(), "QuestieDB" }, { ns.HasAllTheThings(), "AllTheThings" }, { ns.HasDrops(), "ForeverDB" } }) do
-      if not addon[1] and addon[2] ~= exchange then missing[#missing + 1] = addon[2] end
-    end
-    if missing[1] then rows[#rows + 1] = ns.UI.Line("To know more sources, add", table.concat(missing, ", "), ns.UI.NOTE_ICON) end
   end
   if exchange then rows[#rows + 1] = ns.UI.Line("Deliveries need", exchange, ns.UI.NOTE_ICON) end
   for _, p in ipairs(phases) do
@@ -81,6 +86,11 @@ function ns.UI.PlanRows(active)
       lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty })
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
+  end
+  local addons = ns.UI.AddonLines()
+  if addons[1] then
+    if #rows == 0 then rows[1] = ns.UI.Line(ns.UI.EMPTY, nil, ns.UI.NOTE_ICON, { active = true }) end
+    ns.UI.Section(rows, "addons", "Set up more addons", #addons .. " missing", addons)
   end
   return rows
 end

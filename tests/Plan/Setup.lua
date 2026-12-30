@@ -38,7 +38,7 @@ end
 G.new() G.restored = true G.login(true) OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Nothing to do now", "never empty when the game has put it back")
 G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY")
 eq(OneButtonGoldCastButton.shown, true, "offers the spell") eq(OneButtonGoldCastButton.attributes.spell, "Smelting", "the right one")
-eq(#G.rows, 3, "a title, one profession and the scan") eq(G.rows[1].note, "1 of 2", "scanned before")
+eq(#G.rows, 3 + #G.ns.MissingAddons(), "a title, one profession and the scan, then the addons") eq(G.rows[1].note, "1 of 2", "scanned before")
 eq(OneButtonGoldFrame.amount.shown, true, "settings are available before setup is finished")
 G.learn("Mining") eq(OneButtonGoldCastButton.shown, false, "read, so no spell") eq(OneButtonGoldFrame.go.text, "Nothing to do now", "next")
 eq(G.rows[1].text, OneButtonGoldCharDB.plan.why[1][1], "unlocked: the plan says why it is empty")

@@ -18,25 +18,13 @@ function ns.UI.Refresh()
   local step = ns.UI.ShowStep()
   ns.UI.TimeWork() -- the lists hold up the button too
   local locked = ns.Core.Setup()
-  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
+  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), ns.UI.EMPTY)
   local rate, left = ns.Time.PerHour(ns.char.plan)
   ns.UI.ShowGoldBar(rate, left)
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
   ns.UI.DrawLog(rate, left)
   ns.UI.TimeStep()
-end
-
--- Once per account: what the addons that are missing would add.
-local function tellAddons()
-  if ns.db.told then return end
-  ns.db.told = true
-  local missing = {}
-  local database, lists = ns.HasQuestie()
-  if not (database and lists) then missing[1] = "Questie: the way to vendors, mailboxes and auctioneers, and recipes worth learning" end
-  if not ns.HasTomTom() then missing[#missing + 1] = "TomTom: its arrow leads to the next stop" end
-  if not ns.HasTradeSkillMaster() then missing[#missing + 1] = "TradeSkillMaster with its app: how well goods sell in your region" end
-  if #missing > 0 then ns.Say("Optional addons do more here. " .. table.concat(missing, ". ") .. ".") end
 end
 
 -- The addon's coin on the edge of the minimap. The game moves it and remembers where, as it does for the window.
@@ -80,7 +68,7 @@ function ns.UI.Create()
   ns.UI.frame.profile:SetPoint("TOPLEFT", 14, -28)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
-  ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)
+  ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() end)
   ns.UI.frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) ns.UI.log:Hide() ns.UI.DropClick() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.

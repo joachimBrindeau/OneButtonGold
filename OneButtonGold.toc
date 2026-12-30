@@ -53,6 +53,7 @@ src/Data/Exchanges/Quotes.lua
 src/Addons/TradeSkillMaster.lua
 src/Addons/TomTom.lua
 src/Addons/RoutePlanner.lua
+src/Addons/Missing.lua
 src/Data/Travel/Places.lua
 src/Stops/Merchant.lua
 src/Stops/Merchant/Offers.lua

@@ -14,5 +14,6 @@ function ns.UI.SetupRows(todo)
   if not GetBindingKey(ns.UI.NEXT_BINDING) then
     rows[#rows + 1] = ns.UI.Line("Optional: key for the next step", "Click to set", TO_DO, { item = { setKey = true } })
   end
+  tAppendAll(rows, ns.UI.AddonLines())
   return rows
 end

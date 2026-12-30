@@ -19,7 +19,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   SkipItem = function(item) skipped, skippedLine = "once", item.line end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 }, told = true }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 ns.Settling = function() return false end
@@ -42,6 +42,7 @@ G.ns = ns G.load(ns, function(f)
   return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" or f == "src/Plan/Deliveries.lua"
 end)
 ns.Time.Left = timeLeft
+local missingAddons = ns.MissingAddons ns.MissingAddons = function() return {} end -- has its own test below
 ns.UI.Refresh() -- before login: must be harmless
 ns.UI.Create()
 eq(OneButtonGoldFrame.w, 450, "opens as wide as it was left") eq(OneButtonGoldFrame.h, 500, "and as high")
@@ -328,15 +329,24 @@ do
   eq(opens(true, true, true, waits), true, "price checks at the Auction House") eq(opens(nil, true, true, waits), false, "nothing to click at another stop")
   ns.at.ah, ns.char.plan = nil, plan
 end
--- Once per account: which addons would add something.
+-- The addons that are missing: part of the setup, and one closed section under the plan after it.
 do
-  local said ns.Say = function(t) said = t end
-  local function hint() said, ns.db.told = nil, nil OneButtonGoldFrame:Hide() OneButtonGoldFrame:Show() return said end
-  G.has(hint(), "Questie") G.has(said, "TomTom") G.has(said, "TradeSkillMaster") said = nil OneButtonGold_Toggle() OneButtonGold_Toggle() eq(said, nil, "once")
-  local tomtom, tsm, db = TomTom, TSM_API, GetLibQuestieDB
-  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB = {}, {}, {}, nil G.has(hint() or "", "Questie", "only a part of it is there")
-  GetLibQuestieDB = function() end eq(hint(), nil, "all are there")
-  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB = nil, tomtom, tsm, db
+  local kept, phases, exists = lines, C.Phases, C_AddOns.DoesAddOnExist
+  local loader, tomtom, tsm, db, att, nav, loadable = QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar, C_AddOns.IsAddOnLoadable
+  ns.MissingAddons, lines, C.Phases = missingAddons, {}, function() return {} end
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar = nil, nil, nil, nil, nil, nil
+  C_AddOns.DoesAddOnExist = function(name) return name == "Polestar" end
+  local function row(text) for _, r in ipairs(G.rows) do if r.text == text then return r end end end
+  setup = { { name = "Cooking", spell = "Cooking", read = false } } OneButtonGoldFrame:Show() ns.UI.Refresh()
+  eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances", "what it adds")
+  eq(row("Turn on or update Polestar or Shortest Path Forever") ~= nil, true, "installed, but off") eq(row("Optional addon: TomTom") ~= nil, true, "each one")
+  setup = nil ns.UI.Refresh() eq(row("Nothing to do yet") ~= nil, true, "still says so") local header = row("Set up more addons") eq(header.note, "7 missing", "one line after the setup")
+  eq(row("Optional addon: TomTom"), nil, "closed") header.row.scripts.OnClick(header.row, "LeftButton") eq(row("Optional addon: TomTom") ~= nil, true, "a click opens it")
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar = {}, {}, {}, function() end, {}, { Nav = { API = { version = 1 } } }
+  ns.UI.Refresh() eq(row("Set up more addons").note, "1 missing", "only ForeverDB")
+  C_AddOns.IsAddOnLoadable = function(name, _, demand) return name == "ForeverDB" and demand end ns.UI.Refresh() eq(row("Set up more addons"), nil, "installed, though it loads later: gone")
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar, C_AddOns.IsAddOnLoadable, C_AddOns.DoesAddOnExist = loader, tomtom, tsm, db, att, nav, loadable, exists
+  ns.MissingAddons, lines, C.Phases, ns.UI.open.addons = function() return {} end, kept, phases, nil ns.UI.Refresh()
 end
 -- Only rows that do something on a click light up. Crafts have the colour of their difficulty.
 do
@@ -477,6 +487,7 @@ do
   for i = 1, 350 do items[i] = { id = i, qty = 1 } end
   C.Setup = function() end
   C.Fresh = function() end
+  ns.MissingAddons = function() return {} end
   C.Phases = function() return { { key = "many", label = "Many items", items = items } } end
   ns.UI.open.many = true
   window:Show()

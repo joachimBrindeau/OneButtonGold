@@ -251,7 +251,7 @@ eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4
 has(frame.gold.rate.text, "At least ")
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
-eq(seen["To know more sources, add"], true, "one line for the missing addons")
+eq(seen["Set up more addons"], true, "one line for the missing addons")
 eq(seen.Recipe90, true, "the first stop is open")
 ATTC, GetLibQuestieDB = nil, nil
 

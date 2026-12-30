@@ -80,6 +80,6 @@ return function()
     G.fire("QUEST_FINISHED")
   end
   C_Reputation = { GetFactionDataByID = function() end }
-  C_AddOns = { LoadAddOn = function() end } -- nothing is installed
+  C_AddOns = { LoadAddOn = function() end, IsAddOnLoadable = function() return false, "MISSING" end, DoesAddOnExist = function() return false end } -- nothing is installed
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
 end

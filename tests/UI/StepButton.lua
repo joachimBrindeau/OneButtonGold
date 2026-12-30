@@ -1,7 +1,7 @@
 -- Exercises the action button with real plan steps.
 local G, S = ...
 local eq, has = G.eq, G.has
-local said, plan = S.said, S.plan
+local plan = S.plan
 local C
 
 ---------------------------------------------------------------- the real window on the real steps
@@ -235,7 +235,7 @@ do
   G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(OneButtonGoldFrame.go.text, "Go to the Auction House to plan", "then the scan")
   G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(G.scans, 1, "scans")
   G.finish() eq(OneButtonGoldFrame.go.text, "Nothing to do now", "all done") eq(G.rows[1].text, OneButtonGoldCharDB.plan.why[1][1], "the plan follows, instead of the list")
-  fresh({}) eq(#G.rows, 2, "no profession: only the scan")
+  fresh({}) eq(#G.rows, 2 + #G.ns.MissingAddons(), "no profession: only the scan, then the addons")
   local gear = OneButtonGoldFrame.amount
   eq(gear.shown, true, "settings are available before the first scan")
   gear.scripts.OnClick(gear, "LeftButton")
@@ -245,21 +245,13 @@ do
   C = G.start(true) S.planCraft() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
-  fresh({ "Mining" }) eq(#G.rows, 3, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
+  fresh({ "Mining" }) local addons = #G.ns.MissingAddons() eq(#G.rows, 3 + addons, "has a key: no row for it") G.key = nil G.fire("PLAYER_MONEY")
   local function row() return G.rows[4] end
   local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
   eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
   click() eq(G.popup.insertedFrame.key.text, "Not bound", "the settings have it") G.popup:Hide()
-  G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3, "set: the row is gone") eq(G.keys.G, "OneButtonGoldCastButton", "and it works for the spell already offered")
+  G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3 + addons, "set: the row is gone") eq(G.keys.G, "OneButtonGoldCastButton", "and it works for the spell already offered")
 end
-
-do
-  G.start(true) eq(said("Questie"), false, "not before the window opens") OneButtonGoldFrame:Show()
-  eq(said("Questie: "), true, "what is missing") eq(said("TomTom: "), true, "and what it adds") eq(said("TradeSkillMaster"), true, "all three")
-  G.said = {} G.login(true) OneButtonGoldFrame:Show() eq(#G.said, 0, "once, ever")
-  G.start(true) TomTom = {} OneButtonGoldFrame:Show() eq(said("TomTom"), false, "not what is there") eq(said("Questie: "), true, "only the rest") TomTom = nil
-end
-
 -- The skip button beside the main one: leaves out what that one shows, the same way as the menu of a row.
 do
   local function skip() local b = OneButtonGoldFrame.skip b.scripts.OnClick(b, "LeftButton") end
