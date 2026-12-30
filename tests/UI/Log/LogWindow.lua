@@ -13,11 +13,7 @@ do
   G.start(true) eq(OneButtonGoldLogFrame.shown, false, "starts closed") eq(show()[1], "Nothing happened yet | ", "says so") eq(#rows(), 1, "in a row, as the main window")
   OneButtonGoldFrame.log.scripts.OnClick() eq(OneButtonGoldLogFrame.shown, false, "a second click closes it")
   show() OneButtonGoldFrame:Hide() eq(OneButtonGoldLogFrame.shown, false, "closes with the main window")
-  OneButtonGoldFrame:Show() eq(OneButtonGoldLogFrame.shown, false, "and stays closed") show() eq(OneButtonGoldLogFrame.point, "BOTTOMLEFT", "at the right")
-  OneButtonGoldFrame.right = 1900 show() eq(OneButtonGoldLogFrame.point, "BOTTOMRIGHT", "at the left when the screen ends") OneButtonGoldFrame:Hide()
-  OneButtonGoldFrame.right = nil show() OneButtonGoldLogFrame:SetSize(600, 500) OneButtonGoldLogFrame.grip.resized(OneButtonGoldLogFrame) eq(OneButtonGoldLogFrame.points.BOTTOMLEFT, nil, "resized: no longer as high as the main window") eq(OneButtonGoldLogFrame.points.TOPLEFT, true, "still beside it")
-  eq(OneButtonGoldDB.size, nil, "the main window keeps its own size") OneButtonGoldFrame.right = 1500 show() eq(OneButtonGoldLogFrame.point, "TOPRIGHT", "too wide for the right side now")
-  G.login(true) eq(OneButtonGoldLogFrame.w, 600, "as wide after a /reload") eq(OneButtonGoldLogFrame.h, 500, "and as high") G.start(true)
+  OneButtonGoldFrame:Show() eq(OneButtonGoldLogFrame.shown, false, "and stays closed")
 
   C = bought() eq(count("planned"), 1, "the plan") eq(count("bought"), 1, "five stacks, one row") eq(entry("bought").qty, 100, "all of them") eq(entry("bought").copper, -5000, "what they cost")
   arrive(5) C.Run() eq(entry("posted").qty, 100, "posted") eq(entry("posted").unit, 1000, "for this much") G.fire("AUCTION_HOUSE_CLOSED")

@@ -95,7 +95,7 @@ do local drawn = G.rows ns.UI.Dock(nil) eq(G.rows, drawn, "an unchanged dock doe
 -- Labels are held by both edges and nothing else, so the game cuts them at any size of the window.
 for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows[1].row }) do
   local points = button:GetFontString().points
-  eq(points.LEFT and points.RIGHT, true, "both edges") eq(points.CENTER, nil, "not the center")
+  eq(points.LEFT ~= nil and points.RIGHT ~= nil, true, "both edges") eq(points.CENTER, nil, "not the center")
 end
 
 -- The gear beside the other icons opens the settings.

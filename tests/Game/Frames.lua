@@ -3,7 +3,7 @@ local G, none = ...
 
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
-for _, m in ipairs({ "SetResizable", "SetDontSavePosition", "SetHeight", "Init", "SetFrameStrata", "SetClampedToScreen",
+for _, m in ipairs({ "SetHeight",
   "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
@@ -16,14 +16,66 @@ function M:Hide() if self.shown then self.shown = false if self.scripts.OnHide t
 function M:SetAttribute(k, v) assert(not G.combat, "protected in combat") self.attributes = self.attributes or {} self.attributes[k] = v end
 function M:GetAttribute(k) return self.attributes and self.attributes[k] end
 function M:SetAllPoints(f) self.over = f end
-function M:ClearAllPoints() self.over, self.restored, self.points = nil, nil, {} end
-function M:GetNumPoints() return self.restored and 1 or 0 end
+function M:ClearAllPoints() self.over, self.restored, self.point, self.points = nil, nil, nil, {} end
+function M:GetNumPoints()
+  if self.restored then return 1 end
+  local n = 0
+  for _ in pairs(self.points or {}) do n = n + 1 end
+  return n
+end
 function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
 function M:GetRight() return self.right or 500 end
+function M:GetLeft() return self:GetRight() - self:GetWidth() end
 function M:GetWidth() return self.w or 380 end
 function M:GetHeight() return self.h end
 function M:SetWidth(w) self.w = w end
-function M:SetPoint(point, x) self.point, self.x = point, x self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
+function M:SetPoint(point, ...)
+  assert(not self.restored, "SetPoint would result in anchor family connection")
+  self.point, self.x = point, ...
+  self.points = self.points or {}
+  self.points[point] = { ... }
+end
+function M:GetPointByName(point)
+  local args = self.points and self.points[point]
+  if args then return point, unpack(args) end
+end
+function M:SetResizable(on) self.resizable = on end
+function M:SetFrameStrata(strata) self.strata = strata end
+function M:SetClampedToScreen(on) self.clamped = on end
+function M:SetDontSavePosition(on) self.dontSave = on end
+function M:SetUserPlaced(on) self.userPlaced = on end
+function M:Init(target, w, h) self.resizeTarget, self.minWidth, self.minHeight = target, w, h end
+function M:IsActive() return self.resizing end
+
+-- Moving and sizing both detach from other frames and can mark a frame for native layout persistence.
+local function finishPlacement(f)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", f.dragX or 20, f.dragY or 700)
+  f.userPlaced = true
+end
+
+function G.drag(frame, x, y)
+  frame.scripts.OnDragStart(frame)
+  frame.dragX, frame.dragY = x, y
+  frame.scripts.OnDragStop(frame)
+end
+
+function G.resize(frame, w, h)
+  local grip = frame.grip
+  grip.resizing = true
+  frame:SetSize(math.max(w, grip.minWidth), math.max(h, grip.minHeight))
+  finishPlacement(frame)
+  grip.resizing = false
+  grip.resized(frame)
+end
+
+function G.escape()
+  for _, name in pairs(UISpecialFrames) do
+    local frame = _G[name]
+    if frame and frame:IsShown() then frame:Hide() end
+  end
+end
+
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
 function M:SetSize(w, h)
@@ -134,8 +186,16 @@ local function moneyFrame(f)
   end)
   return f
 end
-return function()
-  for name in pairs(named) do _G[name] = nil end
+return function(reload)
+  local layout = {}
+  for name in pairs(named) do
+    local f = _G[name]
+    if reload and f.userPlaced and not f.dontSave then
+      local point = f.points and f.points[f.point]
+      if point then layout[name] = { f.point, point[3], point[4] } end
+    end
+    _G[name] = nil
+  end
   named = {}
   OneButtonGold_Toggle, OneButtonGold_Next, SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = nil, nil, nil, nil
   BINDING_NAME_ONEBUTTONGOLD_TOGGLE, BINDING_NAME_ONEBUTTONGOLD_NEXT = nil, nil
@@ -143,14 +203,30 @@ return function()
   CreateFrame = function(_, name, parent, template)
     local f = G.frame()
     f.parent = parent
+    f.template = template
+    if template == "ButtonFrameTemplate,ClickToDragTemplate" then
+      f.CloseButton = G.frame()
+      f.CloseButton:SetScript("OnClick", function() f:Hide() end)
+      f:SetScript("OnDragStart", function() f.dragging = true end)
+      f:SetScript("OnDragStop", function() assert(f.dragging) f.dragging = false finishPlacement(f) end)
+    end
     if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
     if template == "SettingsListSectionHeaderTemplate" then f.Title, f.h = G.frame(), 45 end
     f.Inset, f.TopTileStreaks, f.Text = G.frame(), G.frame(), G.frame()
+    if f.CloseButton then
+      f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
+      f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+    end
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     if template == "MoneyInputFrameTemplate" then moneyFrame(f) end
     G.made[#G.made + 1] = f
     if name then _G[name], named[name] = f, true end
-    f.restored = (name == "OneButtonGoldFrame" or name == "OneButtonGoldMinimapButton") and G.restored -- put back by the game after a /reload
+    local saved = layout[name]
+    if saved then
+      f:SetPoint(saved[1], UIParent, "BOTTOMLEFT", saved[2], saved[3])
+      f.userPlaced = true
+    end
+    f.restored = saved or (name == "OneButtonGoldFrame" or name == "OneButtonGoldMinimapButton") and G.restored -- put back by the game after a /reload
     return f
   end
   SquareButton_SetIcon = function(b, name) b.icon = name end
@@ -177,7 +253,12 @@ return function()
   end
   GetBindingText = function(k) return "<" .. k .. ">" end
   G.key, G.secondKey, G.sounds, G.flashes, SOUNDKIT = "F", nil, 0, 0, { READY_CHECK = 1, IG_CHARACTER_INFO_OPEN = 2, IG_CHARACTER_INFO_CLOSE = 3 }
-  PlaySound = function(id) assert(id, "no sound") if id == 1 then G.sounds = G.sounds + 1 end end
+  G.windowSounds = {}
+  PlaySound = function(id)
+    assert(id, "no sound")
+    if id == SOUNDKIT.READY_CHECK then G.sounds = G.sounds + 1
+    else G.windowSounds[#G.windowSounds + 1] = id end
+  end
   FlashClientIcon = function() G.flashes = G.flashes + 1 end
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBinding = function(_, _, key, action) assert(not G.combat, "protected in combat") G.keys[key] = action end
@@ -187,11 +268,17 @@ return function()
   strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, Minimap, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame(), G.frame()
-  UIParent.right = 2000
+  UIParent.right, UIParent.w = 2000, 2000
   G.search, G.list, G.held, G.charges = nil, nil, nil, nil
   ProfessionsFrame.CraftingPage = { RecipeList = { SearchBox = { SetText = function(_, s) G.search = s end, GetText = function() return G.search end } } }
   UISpecialFrames, SlashCmdList, tinsert = {}, {}, table.insert
-  ButtonFrameTemplate_HidePortrait, ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none, none
+  ButtonFrameTemplate_HidePortrait = function(f)
+    f.portraitHidden = true
+    local point, parent, edge, _, y = f.Inset:GetPointByName("TOPLEFT")
+    if point then f.Inset:SetPoint(point, parent, edge, 9, y) end
+  end
+  FrameTemplate_SetButtonBarHeight = function(f, height) f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, height) end
+  ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
   GameTooltip_SetTitle = function(t, l) t:SetText(l) end
   GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end

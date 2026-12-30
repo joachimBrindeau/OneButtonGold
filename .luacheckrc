@@ -22,7 +22,7 @@ read_globals = {
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearCursor", "ClearOverrideBindings", "debugprofilestop", "DIFFICULT_DIFFICULTY_COLOR", "EASY_DIFFICULTY_COLOR", "FAIR_DIFFICULTY_COLOR",
   "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
-  "FlashClientIcon", "FormatShortDate", "GameFontDisable", "GameFontHighlight",
+  "FlashClientIcon", "FormatShortDate", "FrameTemplate_SetButtonBarHeight", "GameFontDisable", "GameFontHighlight",
   "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip", "GENERAL", "NONE",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingAction", "GetBindingKey", "GetBindingName", "GetBindingText",

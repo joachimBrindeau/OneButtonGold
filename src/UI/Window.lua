@@ -48,11 +48,7 @@ local function createMinimapButton()
 end
 
 function ns.UI.Create()
-  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, UIParent, "ButtonFrameTemplate,ClickToDragTemplate", "size")
-  ns.UI.frame:SetFrameStrata("HIGH")
-  ns.UI.frame:SetClampedToScreen(true)
-  ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
-  tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
+  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true })
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings",
     "Click for general settings, profile settings, or to refresh the plan", function()
     local plan = ns.char.plan or {}
@@ -68,11 +64,8 @@ function ns.UI.Create()
   ns.UI.frame.profile:SetPoint("TOPLEFT", 14, -28)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
-  ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() end)
-  ns.UI.frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) ns.UI.log:Hide() ns.UI.DropClick() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
-  -- After a /reload the game may have put it back where it was, and then refuses a second place.
-  -- Last, so that a refusal can never leave an empty window.
-  if ns.UI.frame:GetNumPoints() == 0 then ns.UI.frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
+  ns.UI.frame:HookScript("OnShow", function() ns.UI.Refresh() ns.Core.Fresh() end)
+  ns.UI.frame:HookScript("OnHide", function() ns.UI.DropClick() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
   createMinimapButton()
 end
 

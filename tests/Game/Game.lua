@@ -33,7 +33,7 @@ function G.start(window, setup) G.new() return G.login(window, setup) end
 
 -- A /reload replaces the addon's runtime, not the simulated game world or saved variables.
 function G.login(window, setup)
-  frames() auctionHouse() G.tickers = {}
+  frames(true) auctionHouse() G.tickers = {}
   local ns = G.load({}, function(f) return window or not G.window(f) end)
   G.ns = ns
   G.knownPrices(ns.Sources)

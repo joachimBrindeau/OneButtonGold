@@ -93,7 +93,7 @@ To change something, open the file of that job:
 | `ns.Mail` | `Stops/Mail/Mail.lua` | Collects |
 | | `Stops/Mail/Inbox.lua` | What the inbox has, and what left it |
 | `ns.Ledger` | `Stops/Ledger.lua` | What sales and returned goods earned, and what is still owed |
-| `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
+| `ns.UI` | `UI/Shared/Frames.lua` | Native window chrome, dragging, resizing and docking |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, their click actions, and what a row tells |
 | | `UI/Settings.lua` | The settings popup and the profile dropdown shared with the main window |
@@ -106,7 +106,16 @@ To change something, open the file of that job:
 
 `Auction/Lookup.lua` owns the current lookup and price wait. `A.Lookup(phase, id)` returns the listing tiers and whether they are for a commodity, or nil tiers if the answer is not ready. `A.Settled(tiers)` tells when the tiers arrived or the wait ended, and `A.CheckingStep(phase, id, about, at, all)` is the step until then. `A.Known(phase, id)` reads a fresh answer without changing the current lookup. While the player waits, `A.Ahead()` asks for the prices needed next, as fast as the game allows: once per visit for each item, after the count of our auctions. Answers count for 30 seconds, even when a new plan runs its checks again. A new plan does not restart a pending buying check. Beginning or dropping an order clears only the current lookup, and buying an item forgets its price. A click waits until the game is ready (`A.WhenReady()`), and the button is drawn again when any request makes the game busy. Posts and cancels go in runs: first the prices of all, then one click each, "2 of 8" on the button. Cancel prices share one `ns.ANSWER` deadline, and auctions without a live price stay listed. Between those clicks nothing is asked that can wait (`A.InRun()`): no prices ahead and no count of our auctions, until the last click or `ns.ANSWER` seconds without one. Prices that get too old during a run are asked again together, at its end. The button sends one cancel at a time because replies may not name the auction, but offers the next as soon as the answer comes. An expected success does not make us read our auctions again. When the checks take off less than a tenth of the expected profit, the plan goes on instead of being made again. A purchase or a post stays `local` to its file.
 `Core.lua` and `Scans.lua` share `C.waiting`, a plan asked for during a scan, and `C.arrived`, how far a visit to the Auction House is. `C.PlanningStep()` is the step while a plan is made. `C.BATCH` is the most items the game takes in one search.
-Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, and every product in the log one `logItem()`, in a day or in Items, so the same thing looks and works the same everywhere. `UI.OnRoute(learn)` tells whether a recipe is shown by the way to it instead of by what it earns, and `UI.Skill(points, prof)` words skill points. `UI.ShowRows()` keeps the drawn rows when nothing visible and no action changed, and only gives them the new items, so a click never acts on old data. They share `UI.frame`, `UI.log`, `UI.open`, the open sections, and `UI.NewWindow`, which makes both resizable and keeps their sizes in `ns.db.size` and `ns.db.logSize`.
+Windows only decide what to show: every item is a `UI.Item()`, everything else in a list a `UI.Line()`, every header with lines a `UI.Section()`, every icon a `UI.IconButton()`, and every product in the log one `logItem()`, in a day or in Items, so the same thing looks and works the same everywhere. `UI.OnRoute(learn)` tells whether a recipe is shown by the way to it instead of by what it earns, and `UI.Skill(points, prof)` words skill points. `UI.ShowRows()` keeps the drawn rows when nothing visible and no action changed, and only gives them the new items, so a click never acts on old data. They share `UI.frame`, `UI.log` and `UI.open`, the open sections.
+
+`UI.NewWindow(name, title, sizeKey, options)` starts a named window hidden. It owns the native close button (`CloseButton`),
+`Inset`, the resize `grip`, drag placement, Escape and sounds. Pass `list = true` to get a ScrollBox in `window.list`.
+The optional inset distances `insetTop` and `insetBottom` default to the native 60 and the shared 66. Sizes live in `ns.db[sizeKey]`
+(`size` for main and `logSize` for log). The main window defaults to the right of the screen.
+Pass `main = UI.frame` to dock a side window, on the right when it fits and on the left otherwise. Docked windows account for
+one another and match the main window's height until resized. Resizing keeps them docked. Dragging gives each its own place,
+which the game restores by frame name. Closing the main window closes all side windows. Use `HookScript` for window-specific
+show and hide behavior so the shared behavior still runs.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and
 `ns.Planner`, which are available to every file after `State`, and `ns.Sources.WhenRead`, which `Plan/Profile.lua` calls once.

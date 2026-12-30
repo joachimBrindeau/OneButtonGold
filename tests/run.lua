@@ -80,4 +80,5 @@ for _, name in ipairs({
   suite(name, G, scenarios)
 end
 suite("UI/Window", G)
+suite("UI/Shared/Frames", G)
 print("all tests passed")
