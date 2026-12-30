@@ -21,7 +21,10 @@ local function details()
 end
 
 function ns.UI.RunStep()
-  if shown then ns.Core.Run(shown) else ns.UI.ShowStep() end
+  if not shown then return ns.UI.ShowStep() end
+  local timed = shown.run and not shown.near -- a trip takes as long as the player likes
+  if timed then ns.UI.TimeClick(shown) end
+  if not ns.Core.Run(shown) and timed then ns.UI.DropClick() end
 end
 
 -- For the tooltip of the skip button: what a click leaves out.
@@ -61,6 +64,7 @@ function ns.UI.CreateStepButton(frame)
   local used
   cast:SetScript("PreClick", function(_, _, down)
     if down then return end
+    if shown then ns.UI.TimeClick(shown) end
     used = shown and shown.used
     if not (used or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end
   end)
@@ -113,12 +117,13 @@ local function show(step, waiting)
   if GameTooltip:IsOwned(go) then go:GetScript("OnEnter")()
   elseif GameTooltip:IsOwned(skip) then skip:GetScript("OnEnter")()
   elseif not InCombatLockdown() and cast:IsShown() and GameTooltip:IsOwned(cast) then cast:GetScript("OnEnter")() end
+  ns.UI.TimeStep(step)
   return step
 end
 
 -- A craft to click waits until the bags are counted. The progress of one that runs stays.
 local function offersCraft(step) return step and step.phase == "craft" and (step.run or step.spell) end
-local function waitingForCraft() return show(ns.Step("craft", "Waiting for your bags..."), true) end
+local function waitingForCraft() return show(ns.Waiting("craft", "Waiting for your bags...", nil, true), true) end
 
 function ns.UI.PauseCraftOffer()
   if offersCraft(shown) and ns.UI.frame:IsShown() then waitingForCraft() end
@@ -127,6 +132,7 @@ end
 -- The main button. Cheap, for what changes often. Returns the step.
 function ns.UI.ShowStep()
   if not ns.UI.frame or not ns.UI.frame:IsShown() then return end
+  ns.UI.TimeWork()
   local step = ns.Core.NextStep()
   if offersCraft(step) and ns.Settling() then return waitingForCraft() end
   return show(step)

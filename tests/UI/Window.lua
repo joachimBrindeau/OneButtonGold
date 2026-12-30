@@ -36,7 +36,7 @@ ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true
 local timeLeft = ns.Time.Left
 local text = { On = ns.On, Once = function(fn) return fn end }
 G.load(text, function(f) return f == "src/Base/Text.lua" end)
-ns.ItemProgress, ns.Many = text.ItemProgress, text.Many
+ns.ItemProgress, ns.Many, ns.Once = text.ItemProgress, text.Many, text.Once
 ns.char.deliveries = {}
 G.ns = ns G.load(ns, function(f)
   return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" or f == "src/Plan/Deliveries.lua"

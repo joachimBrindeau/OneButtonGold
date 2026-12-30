@@ -65,11 +65,11 @@ function M.Step()
   if not (prof or batch) then return end
   if batch then
     local l = batch.line
-    return ns.Step("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
+    return ns.Waiting("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
   end
   if not prof then return end
   local casting = UnitCastingInfo("player")
-  if casting then return ns.Step("craft", "Casting " .. casting .. "...") end
+  if casting then return ns.Waiting("craft", "Casting " .. casting .. "...") end
   for _, line in ipairs(M.Lines()) do
     local n = line.prof == prof and M.Craftable(line) or 0
     if n > 0 then

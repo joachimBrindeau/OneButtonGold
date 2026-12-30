@@ -200,7 +200,7 @@ end
 function M.Checkout(phase, id, skip)
   local pending = ns.char.merchantOrder
   if not pending or pending.id ~= id then return end
-  if checkout then return ns.Step(phase, "Buying " .. ns.Name(id) .. "...") end
+  if checkout then return ns.Waiting(phase, "Buying " .. ns.Name(id) .. "...") end
   return ns.Step(phase, "Purchase of " .. ns.Name(id) .. " not confirmed", nil, nil, skip)
 end
 
@@ -303,7 +303,7 @@ function M.Step(unasked)
         if s.id == buying.id and not s.delivery and (s.line ~= nil) == buying.resale then progress = ns.ItemProgress(s) break end
       end
     end
-    return ns.Step("vendor", "Buying " .. (progress and ns.Goods(progress, buying.id) or ns.Name(buying.id)) .. "...")
+    return ns.Waiting("vendor", "Buying " .. (progress and ns.Goods(progress, buying.id) or ns.Name(buying.id)) .. "...")
   end
   local rows, orders = ns.Purchases()
   local money, room = ns.Core.Spendable()

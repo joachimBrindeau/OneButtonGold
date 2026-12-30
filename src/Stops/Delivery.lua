@@ -166,8 +166,8 @@ function Stop.Step()
   currentProgress(s, (visible(QuestFrameProgressPanel) or visible(QuestFrameRewardPanel)) and GetQuestID())
   if s.refused then progress = nil return end
   if r and r.by.vendor then return ns.Merchant.Delivery(s, r) end
-  if pending and pending.step == s then return step("Waiting for the game to confirm the item use...") end
-  if questAction and questAction.step == s then return step("Waiting for the game's quest window...") end
+  if pending and pending.step == s then return ns.Waiting("delivery", "Waiting for the game to confirm the item use...") end
+  if questAction and questAction.step == s then return ns.Waiting("delivery", "Waiting for the game's quest window...") end
   if r and r.by.use then
     local costs = counts(r.takes and r.takes[s.alt])
     if not (costs and costs[r.by.use]) then return step("The cost of this item use is not known") end

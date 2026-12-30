@@ -30,6 +30,10 @@ function A.Recount(fresh)
 end
 -- True while that count still has to be asked for: it goes before prices we only need later.
 function A.MustCount() return recount == "ask" or dirty == true end
+-- True while the game still has to answer: that count, or a cancel.
+function A.CountPending()
+  return A.Cancelling() ~= nil or recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()
+end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
 function A.Counted() return not A.Cancelling() and (not recount or not ns.Awaiting(since)) end
 

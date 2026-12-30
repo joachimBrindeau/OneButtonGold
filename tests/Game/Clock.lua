@@ -21,6 +21,8 @@ function G.frameEnds() advance(frame) end
 return function()
   G.lag, G.spent = 0, 0 -- lag: the ms that pass each time the addon looks at the clock
   debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
+  G.ms = 0 -- since the last whole second of G.clock
+  GetTimePreciseSec = function() return G.clock + G.ms / 1000 end
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
     t.Cancel = function() t.dead = true end

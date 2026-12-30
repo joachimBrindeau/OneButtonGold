@@ -5,6 +5,12 @@ local _, ns = ...
 -- about: one short line on what happens and why, shown in the tooltip of the button.
 -- skip: what the skip button leaves out, for Core.SkipItem. Nil while waiting, or when nothing else could be done instead.
 function ns.Step(phase, text, run, about, skip) return { phase = phase, text = text, run = run, about = about, skip = skip } end
+-- A step that waits by itself: nothing for the player to do. ours: for our own code, not for the game. Can be a function, asked again.
+function ns.Waiting(phase, text, about, ours)
+  local step = ns.Step(phase, text, nil, about)
+  step.waits, step.ours = true, ours
+  return step
+end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end

@@ -45,8 +45,8 @@ function A.PurchaseStep()
   end
   if not purchase then return end
   local goods = ns.Goods(purchase.qty, purchase.id)
-  if purchase.confirmed then return ns.Step("ah", "Buying " .. goods .. "...") end
-  if not purchase.total then return ns.Step("ah", "Getting final price for " .. goods .. "...") end
+  if purchase.confirmed then return ns.Waiting("ah", "Buying " .. goods .. "...") end
+  if not purchase.total then return ns.Waiting("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
   if not shortage or shortage.qty < purchase.qty or not ns.CanBuy(shortage) then return A.DropQuote() end
   local limit = math.min(purchase.limit, ns.BuyLimit(shortage))

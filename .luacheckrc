@@ -39,7 +39,7 @@ read_globals = {
   "ShortestPathForever", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
   "tAppendAll", "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
-  "GetNumQuestChoices", "GetQuestID", "GetQuestMoneyToGet", "GetTitleText", "IsQuestCompletable", "QuestFrameDetailPanel",
+  "GetNumQuestChoices", "GetQuestID", "GetQuestMoneyToGet", "GetTimePreciseSec", "GetTitleText", "IsQuestCompletable", "QuestFrameDetailPanel",
   "QuestFrameProgressPanel", "QuestFrameRewardPanel", "QuestProgressCompleteButton_OnClick", "QuestRewardCompleteButton_OnClick",
   "QuestDetailAcceptButton_OnClick",
 }

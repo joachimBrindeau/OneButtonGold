@@ -125,7 +125,7 @@ end
 
 function A.CancelStep()
   local c = A.Cancelling()
-  return c and ns.Step("cancel", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
+  return c and ns.Waiting("cancel", "Cancelling " .. ns.Goods(c.qty, c.id) .. "...")
 end
 
 -- What an auction must bring back when it is worth a lookup: the last scan saw a lower price, and we did not look since.

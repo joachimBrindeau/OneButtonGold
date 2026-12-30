@@ -266,7 +266,7 @@ function A.PostStep()
     if StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING") then
       return ns.Step("post", "Review the Auction House warning", nil, "Accept or cancel the post in the popup.")
     end
-    if ns.Awaiting(posting.sent) then return ns.Step("post", posting.text) end
+    if ns.Awaiting(posting.sent) then return ns.Waiting("post", posting.text) end
   end
   return postStep()
 end

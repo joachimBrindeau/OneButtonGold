@@ -100,10 +100,16 @@ end
 -- A click while the game is still busy with a lookup could get lost: the button waits for it.
 function A.WhenReady(step)
   more = step and step.run and not C_AuctionHouse.IsThrottledMessageSystemReady() or false
-  if more then step.run = nil end
+  if more then step.run, step.waits = nil, true end
   return step
 end
 function A.Waits() return more end
+-- True while the throttle holds up what comes next: a click, a price, the scan or the count of a new visit.
+function A.HeldUp()
+  if C_AuctionHouse.IsThrottledMessageSystemReady() then return false end
+  if ns.Core.Scanning() then return ns.Core.MustAsk() end
+  return more or blocked ~= nil or ns.Core.arrived == "new" and A.MustCount()
+end
 -- Several of the same: which one this is, first, as a long text is cut at its end.
 function A.InTurn(done, remaining, text)
   return done + remaining > 1 and ("%d of %d: %s"):format(done + 1, done + remaining, text) or text
@@ -130,7 +136,7 @@ end
 -- The button stays calm: which item it is goes in the tooltip.
 -- at, all: which of how many this is, told when there are several.
 function A.CheckingStep(phase, id, about, at, all)
-  return ns.Step(phase, "Checking prices" .. ((all or 1) > 1 and (" (%d of %d)"):format(at, all) or "") .. "...", nil, ns.Name(id) .. ": " .. about)
+  return ns.Waiting(phase, "Checking prices" .. ((all or 1) > 1 and (" (%d of %d)"):format(at, all) or "") .. "...", ns.Name(id) .. ": " .. about)
 end
 
 ---------------------------------------------------------------- events

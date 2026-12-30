@@ -24,6 +24,8 @@ Both run before each commit and in CI.
 
 - `ONEBUTTONGOLD_RUNS=4000 lua5.1 tests/run.lua` plays more random rounds than the usual 150. Do so after changing how goods or gold are counted.
 - `/reload` in game loads your changes. Restart the game after adding or moving a file.
+- `/gold times` tells how long clicks took until the next step could be clicked, for each kind of step: the typical one and the slowest,
+  split into our own code, the game's answer and the Auction House throttle. `/reload` starts again. Compare a round before and after a change.
 - BugSack and BugGrabber show the errors.
 - A new game function must be added to `.luacheckrc`.
 

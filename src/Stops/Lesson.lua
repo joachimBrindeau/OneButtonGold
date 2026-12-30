@@ -72,7 +72,7 @@ local function use(l)
 end
 
 local function train(l)
-  if ns.Trainer.Waiting(l.recipe) then return ns.Step("learn", "Learning " .. nameOf(l) .. "...") end
+  if ns.Trainer.Waiting(l.recipe) then return ns.Waiting("learn", "Learning " .. nameOf(l) .. "...") end
   local i, cost = ns.Trainer.Offer(l)
   if i and cost <= limit(l) then
     return ns.Step("learn", ("Learn %s, %s"):format(nameOf(l), ns.Money(cost)), function() ns.Trainer.Buy(l) end,
@@ -101,7 +101,7 @@ end
 
 -- What can be learned or bought right here.
 function L.Here()
-  if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Step("learn", "Buying " .. ns.Name(bid.item) .. "...") end
+  if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Waiting("learn", "Buying " .. ns.Name(bid.item) .. "...") end
   local later -- learning closes the window: first everything we came for
   for _, l in ipairs(open()) do
     local pending = l.item and ns.Merchant.Checkout("learn", l.item, { learn = l })

@@ -95,8 +95,8 @@ end
 function M.Collect() return collect({}, 0) end
 
 function M.Step()
-  if collecting then return ns.Step("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
-  if refill then return ns.Step("collect", "Waiting for more mail...") end
+  if collecting then return ns.Waiting("collect", ("Collecting mail %d of %d..."):format(collecting.done + 1, collecting.total)) end
+  if refill then return ns.Waiting("collect", "Waiting for more mail...") end
   local n = ns.Core.Passed("mail") and 0 or scanMail(fits)
   if n > 0 then return ns.Step("collect", "Collect " .. ns.Many(n, "auction mail"), M.Collect, nil, { pass = "mail" }) end
 end

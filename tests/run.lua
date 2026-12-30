@@ -73,6 +73,7 @@ for _, name in ipairs({
   "Data/Travel/Time",
   "Rounds/Random",
   "UI/StepButton",
+  "UI/Timing",
   "Base/Text",
   "UI/Log/LogWindow",
 }) do

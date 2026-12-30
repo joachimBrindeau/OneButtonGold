@@ -86,6 +86,7 @@ src/Plan/Steps.lua
 src/Plan/Phases.lua
 src/UI/Shared/Frames.lua
 src/UI/Shared/Buttons.lua
+src/UI/Timing.lua
 src/UI/Tooltips.lua
 src/UI/GoldBar.lua
 src/UI/Shared/Rows.lua

@@ -106,7 +106,7 @@ local function moved(known, read)
 end
 
 function C.Planning() return making ~= nil end
-function C.PlanningStep() return ns.Step("plan", "Making your plan...") end
+function C.PlanningStep() return ns.Waiting("plan", "Making your plan...", nil, true) end
 -- True when another plan was asked for meanwhile, or the bags cannot be read: they are unavailable then, not empty.
 local function dropped(job) return making ~= job or C_Container.GetContainerNumSlots(0) == 0 end
 

@@ -20,6 +20,8 @@ local other
 local function waiting() return other and time() - other.at < (other.full and 1 or ns.ANSWER) end -- a second to use what it read
 
 function C.Scanning() return ns.at.ah and scan ~= nil end
+-- True while the scan has something to ask, and no answer to wait for.
+function C.MustAsk() return scan ~= nil and not scan.sent end
 
 -- ended: why no more is asked. Nil while it goes on.
 local function note(ended)
@@ -150,9 +152,9 @@ function C.ScanStep()
   local done, all = C.Progress()
   local items = scan.note.items
   if waiting() then
-    return ns.Step("plan", "Waiting for another addon to finish...", nil, "It is searching the Auction House. Reading prices for your plan follows by itself")
+    return ns.Waiting("plan", "Waiting for another addon to finish...", "It is searching the Auction House. Reading prices for your plan follows by itself")
   end
-  return ns.Step("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (items - #scan.ids + scan.from - 1) / items), nil,
+  return ns.Waiting("plan", ("Reading prices for your next plan (%d%%)..."):format(100 * (items - #scan.ids + scan.from - 1) / items),
     C.waiting and "Your plan follows by itself"
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "Only what you can make, buy or resell")
 end
@@ -246,7 +248,10 @@ end
 -- Each visit makes a new plan, which waits for that before buying.
 local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
-  if arriving() then return C.PlanningStep() end
+  if not arriving() then return end
+  local step = C.PlanningStep()
+  step.ours = function() return not (ns.Auction.CountPending() or ns.Auction.HeldUp()) end
+  return step
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.

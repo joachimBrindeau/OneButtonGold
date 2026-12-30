@@ -16,6 +16,7 @@ function ns.UI.Refresh()
   end
   if ns.Core.Continue() then return end -- draws again
   local step = ns.UI.ShowStep()
+  ns.UI.TimeWork() -- the lists hold up the button too
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), "Nothing to do yet")
   local rate, left = ns.Time.PerHour(ns.char.plan)
@@ -23,6 +24,7 @@ function ns.UI.Refresh()
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
   ns.UI.DrawLog(rate, left)
+  ns.UI.TimeStep()
 end
 
 -- Once per account: what the addons that are missing would add.
@@ -79,7 +81,7 @@ function ns.UI.Create()
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
   ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)
-  ns.UI.frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) ns.UI.log:Hide() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
+  ns.UI.frame:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) ns.UI.log:Hide() ns.UI.DropClick() ns.UI.OfferSpell() ns.UI.LeaveRow() end)
   -- After a /reload the game may have put it back where it was, and then refuses a second place.
   -- Last, so that a refusal can never leave an empty window.
   if ns.UI.frame:GetNumPoints() == 0 then ns.UI.frame:SetPoint("RIGHT", -100, 0) end -- Blizzard's open at the left
@@ -110,4 +112,4 @@ end
 BINDING_NAME_ONEBUTTONGOLD_TOGGLE = "One Button Gold: open or close"
 BINDING_NAME_ONEBUTTONGOLD_NEXT = "One Button Gold: do the next step"
 SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = "/gold", "/onebuttongold"
-SlashCmdList.ONEBUTTONGOLD = OneButtonGold_Toggle
+SlashCmdList.ONEBUTTONGOLD = function(text) if text == "times" then ns.UI.SayTimes() else OneButtonGold_Toggle() end end
