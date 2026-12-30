@@ -76,7 +76,7 @@ To change something, open the file of that job:
 | `ns.Merchant` | `Stops/Merchant.lua` | Opens the vendor stop and buys what the plan or a lesson needs |
 | | `Stops/Merchant/Offers.lua` | Reads and remembers vendor offers |
 | | `Stops/Merchant/Sell.lua` | Sells leftover goods to a vendor |
-| `ns.Banker` | `Stops/Banker.lua` | Takes from the open bank what the plan needs, whole stacks as a right-click does. By itself when the bank opens, one item after the other |
+| `ns.Banker` | `Stops/Banker.lua` | Takes from the open bank what the plan needs, whole stacks as a right-click does. By itself when the bank opens, all at once when all fits |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |

@@ -15,6 +15,16 @@ G.bag[1], G.bank[1] = 0, 30 G.fire("BAG_UPDATE_DELAYED") eq(G.bank[1], 30, "what
 G.fire("BANKFRAME_CLOSED") shown.run() eq(G.bank[1], 30, "nothing is used once the bank is closed")
 materials() G.fire("AUCTION_HOUSE_CLOSED") G.bag[2], G.bank[1], G.bank[2] = 0, 30, 40 -- by itself, all that is needed
 G.fire("BANKFRAME_OPENED") eq(G.bag[1], 30, "without a click") eq(G.bag[2], 40, "and the next") G.fire("BANKFRAME_CLOSED")
+do -- all that fits is asked for before the first arrives, and what the game refuses does not hold up the rest
+  local use, asked = C_Container.UseContainerItem, {}
+  C_Container.UseContainerItem = function(_, slot) asked[#asked + 1] = slot end
+  local function open(stack, slots) asked = {} G.stack, G.slots = stack, slots G.bag[1], G.bag[2], G.bank[1], G.bank[2] = 0, 0, 30, 40 G.fire("BANKFRAME_OPENED") end
+  local stack, slots = G.stack, G.slots
+  open(40, 3) eq(#asked, 2, "both in one go") has(text(), "and 1 more")
+  G.bank[1] = nil G.add(1, 30) eq(#asked, 2, "waits for the other, and asks for nothing twice") eq(G.bank[2], 40, "refused: still in the bank") G.fire("BANKFRAME_CLOSED")
+  open(40, 2) eq(#asked, 1, "one slot stays free: only the first") G.fire("BANKFRAME_CLOSED")
+  C_Container.UseContainerItem, G.stack, G.slots = use, stack, slots
+end
 G.bag[1], G.bag[2], G.bank[1], G.bank[2] = 0, 0, 30, nil G.stack, G.slots = 30, 1 G.fire("BANKFRAME_OPENED") eq(G.bank[1], 30, "not without room") G.fire("BANKFRAME_CLOSED")
 do -- The native right-click takes the whole stack, not the lesser number the plan needs.
   C = materials() G.fire("AUCTION_HOUSE_CLOSED")
