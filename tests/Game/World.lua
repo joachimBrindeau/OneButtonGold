@@ -59,6 +59,7 @@ return function()
   GetTrainerServiceNumAbilityReq = function(i) return G.services[i].ability and 1 or 0 end GetTrainerServiceAbilityReq = function(i) return G.services[i].ability, false end
   map()
   clock()
-  Enum = { BankType = { Character = 0 }, TrainerType = { General = 0, Tradeskills = 2 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Container = 1, Recipe = 9 }, ItemContainerSubclass = { Bag = 0 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
+  Enum = { AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, PeakTime = 4,
+    CountTimeOver50Ms = 8, CountTimeOver100Ms = 9, CountTimeOver500Ms = 10 }, BankType = { Character = 0 }, TrainerType = { General = 0, Tradeskills = 2 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Container = 1, Recipe = 9 }, ItemContainerSubclass = { Bag = 0 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   bags()
 end

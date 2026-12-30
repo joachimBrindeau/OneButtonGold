@@ -267,7 +267,7 @@ function C.RefreshLessons()
   local saved = plan and plan.lessonTerms
   if not saved or saved.profile ~= C.Profile().key then return end
   restoring = true
-  ns.Sliced(function()
+  ns.Sliced("lessons again", function()
     local job = { tries = TRIES }
     local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming, C.Profile())
     local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have) end)
@@ -363,7 +363,7 @@ function C.MakePlan(anyway)
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
   local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0, anyway = anyway } or nil
   making = job
-  ns.Sliced(function() if job then make(job) end end, function(ok, why)
+  ns.Sliced(job and "plan", function() if job then make(job) end end, function(ok, why)
     if making == job then making = nil end
     ns.Refresh()
     if not ok then error(why) end

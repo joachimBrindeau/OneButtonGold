@@ -36,7 +36,7 @@ local function idsByName(list, name)
   if not library() or not quests[list].BuildNameIndexAsync then return end
   if not named[list] then
     named[list] = "busy"
-    ns.Sliced(quests[list].BuildNameIndexAsync, function(ok)
+    ns.Sliced("names", quests[list].BuildNameIndexAsync, function(ok)
       named[list], quests = "ready", ok and quests -- false: it has changed
       ns.Refresh()
     end)
@@ -127,7 +127,7 @@ function ns.FindRecipeItems(recipes)
   end
   if not next(wanted) or not library() then return end
   searching = true
-  ns.Sliced(function()
+  ns.Sliced("recipe items", function()
     local item = quests.Item.Get
     eachItem(Enum.ItemClass.Recipe, function(id)
       local name = item(id, "name") or ""
@@ -145,7 +145,7 @@ function ns.FindBags()
   if not lookedForBags and library() then
     lookedForBags = true
     local found = {}
-    ns.Sliced(function()
+    ns.Sliced("bags", function()
       eachItem(Enum.ItemClass.Container, function(id) found[#found + 1] = id end)
     end, function(ok) if ok then ns.db.bags = found else quests = false end end)
   end

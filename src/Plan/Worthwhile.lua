@@ -43,7 +43,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     latest = check
     local initial = allocated
     allocated = nil
-    ns.Sliced(function()
+    ns.Sliced("lessons", function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
       local claims = {}
       for _, l in ipairs(plan.lines or {}) do

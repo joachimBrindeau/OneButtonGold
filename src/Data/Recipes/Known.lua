@@ -130,7 +130,7 @@ end
 local reading, changed -- changed: the list came again meanwhile, so read it once more
 local function scanRecipes()
   changed = nil
-  ns.Sliced(readRecipes, function(ok, why)
+  ns.Sliced("recipes", readRecipes, function(ok, why)
     reading = nil
     if changed then ns.Sources.ReadRecipes() end
     if not ok then error(why) end

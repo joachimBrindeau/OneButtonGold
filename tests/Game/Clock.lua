@@ -24,6 +24,18 @@ return function()
   debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
   G.ms = 0 -- since the last whole second of G.clock
   GetTimePreciseSec = function() return G.clock + G.ms / 1000 end
+  local heard = {} -- by event: what listens, by owner
+  EventRegistry = {
+    RegisterCallback = function(_, event, fn, owner) heard[event] = heard[event] or {} heard[event][owner] = fn end,
+    TriggerEvent = function(_, event, ...) for owner, fn in pairs(heard[event] or {}) do fn(owner, ...) end end,
+  }
+  G.profiling, G.metrics = true, {} -- by metric: what the game measured for the addon
+  C_AddOnProfiler = {
+    IsEnabled = function() return G.profiling end,
+    GetAddOnMetric = function(name, metric) assert(name == "OneButtonGold") return G.metrics[metric] or 0 end,
+  }
+  UpdateAddOnMemoryUsage = function() G.memory = G.memoryNow end
+  GetAddOnMemoryUsage = function(name) assert(name == "OneButtonGold") return G.memory or 0 end
   C_Timer = { NewTicker = function(every, f)
     local t = { f = f, every = every }
     t.Cancel = function() t.dead = true end

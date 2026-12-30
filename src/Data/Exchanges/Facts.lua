@@ -45,7 +45,7 @@ end
 local function start()
   if started or not ns.db or X.Missing() or not ns.ATTExchangesReady() or not ns.QuestieExchangesReady() then return end
   started = true
-  ns.Sliced(function()
+  ns.Sliced("exchanges", function()
     local known = {}
     for _, r in ipairs(ns.KnownExchanges) do known[r.id] = r end
     ns.EachATTExchange(function(r)

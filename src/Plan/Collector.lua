@@ -91,7 +91,7 @@ local function run()
   if not p then return end
   if building then again = true return end
   building, broken = true, nil
-  ns.Sliced(function() build(p) end, function(ok, why)
+  ns.Sliced("route", function() build(p) end, function(ok, why)
     building, broken = nil, not ok
     if again then again = nil K.Refresh() end
     ns.Refresh()

@@ -76,3 +76,69 @@ do -- What did nothing, led somewhere, or ended with the window is not counted.
   end
   G.ns.UI.ShowStep() click() frames() has(told(), "No clicks timed yet")
 end
+
+-- Work in the background: what each run spent on working, loading and waiting for a frame.
+local function runs() -- those announced from now on
+  local list = {}
+  EventRegistry:RegisterCallback("OneButtonGold.Run", function(_, run) list[#list + 1] = run end, list)
+  return list
+end
+local function quiet() step = function() return G.ns.Step("sell", "Sell", function() end) end return open() end
+
+do -- One that takes several frames, loads, and once does not pause for long.
+  local ns = quiet() local seen = runs()
+  ns.Sliced("test", function()
+    pass(10) coroutine.yield()
+    pass(80) coroutine.yield(0.25)
+    pass(10)
+  end, function() end)
+  pass(30) G.frameEnds() eq(#seen, 0, "still going on")
+  pass(300) G.retry()
+  has(told(), "test: 1 run, typical 0.43 s (work 0.10, loading 0.30, frames 0.03; 3 parts, longest 80 ms)")
+  eq(#seen, 1, "announced once") local r = seen[1]
+  eq(r.kind, "test", "by its kind") eq(math.abs(r.work + r.loading + r.frames - r.total) < 1e-6, true, "the parts add up")
+  eq(#G.searches, 0, "asks the game nothing") eq(G.ns.Core.NextStep().text, "Sell", "the same step")
+end
+
+do -- Two at once do not share their times.
+  local ns = quiet() local seen = runs()
+  ns.Sliced("one", function() pass(10) coroutine.yield() pass(10) end, function() end)
+  ns.Sliced("two", function() pass(40) coroutine.yield() pass(40) end, function() end)
+  G.frameEnds()
+  eq(#seen, 2, "both") eq(("%.2f %.2f"):format(seen[1].work, seen[2].work), "0.02 0.08", "each its own work")
+end
+
+do -- One that fails still counts, and still says why.
+  local ns = quiet() local seen, failed = runs(), nil
+  ns.Sliced("broken", function() pass(20) error("boom") end, function(ok, why) failed = not ok and why end)
+  has(failed, "boom") eq(#seen, 1, "counted")
+end
+
+do -- A plan is a run, but not a request that only waits for a scan.
+  local ns = quiet() local seen = runs()
+  local function plans() local n = 0 for _, r in ipairs(seen) do if r.kind == "plan" then n = n + 1 end end return n end
+  ns.Core.MakePlan() for _ = 1, 50 do G.frameEnds() G.retry() end
+  eq(plans(), 1, "one plan")
+  ns.Core.Scanning = function() return true end
+  ns.Core.MakePlan() G.frameEnds() eq(plans(), 1, "nothing was made")
+end
+
+do -- A click is announced too, once.
+  step = function() return G.ns.Step("sell", "Sell", function() pass(50) end) end
+  open() local seen = {}
+  EventRegistry:RegisterCallback("OneButtonGold.Click", function(_, c) seen[#seen + 1] = c end, seen)
+  click() pass(10) frames()
+  eq(#seen, 1, "once") eq(seen[1].kind, "sell", "by its kind") eq(("%.2f"):format(seen[1].total), "0.06", "as told")
+end
+
+do -- What the game measured itself.
+  quiet()
+  local M = Enum.AddOnProfilerMetric
+  G.metrics = { [M.RecentAverageTime] = 0.12, [M.SessionAverageTime] = 0.05, [M.PeakTime] = 212.4,
+    [M.CountTimeOver50Ms] = 7, [M.CountTimeOver100Ms] = 3, [M.CountTimeOver500Ms] = 0 }
+  G.memoryNow = 20480
+  has(told(), "Per frame: 0.12 ms lately, 0.05 ms on average, 212 ms at most") has(told(), "Slow frames: 7 over 50 ms, 3 over 100 ms, 0 over 500 ms")
+  has(told(), "Memory: 20.0 MB")
+  G.profiling = false
+  has(told(), "The game's profiler is off") has(told(), "Memory: 20.0 MB") eq(told():find("Per frame", 1, true), nil, "no zeros")
+end

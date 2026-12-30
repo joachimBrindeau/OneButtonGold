@@ -36,7 +36,7 @@ To change something, open the file of that job:
 | | `Data/Stock/Costs.lua` | What we paid for goods, and the gold at work |
 | | `Plan/Usable.lua` | Which of our goods the plan may use as materials |
 | | `Plan/Needs.lua` | What the plan still needs, where to get it, and what it leaves over |
-| | `Base/Slices.lua` | Long work, spread over many frames |
+| | `Base/Slices.lua` | Long work, spread over many frames and timed |
 | | `Addons/Questie.lua` | Everything read from QuestieDB and Questie |
 | | `Addons/AllTheThings.lua` | Where a recipe comes from, which trainers teach a recipe or a rank, and which books teach a rank, read from AllTheThings |
 | | `Addons/ForeverDB.lua` | Drop chances, read from ForeverDB |
@@ -100,7 +100,7 @@ To change something, open the file of that job:
 | | `UI/Window.lua` | The main window, its gear and immediate profile shortcut, and the minimap button |
 | | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
-| | `UI/Timing.lua` | How long each click takes until the next step can be clicked |
+| | `UI/Timing.lua` | How long clicks and work in the background take, and what the game measured |
 | | `UI/StepButton.lua` | Its main button, the key for it, and the skip button beside it |
 | | `UI/Log/LogWindow.lua`, `UI/Log/LogRows.lua` | The log, and its rows |
 
@@ -242,7 +242,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about, skip)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button, under its full text: what happens and why. The tooltip adds how far the stop is (`ns.Time.Away`), and that a spell waits for the end of a fight. What the player must know belongs in `text`.
-A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Timing.lua` knows the button is not free yet. `ours`: it waits for our own code, not for the game. `A.HeldUp()` tells when the throttle is the reason. Trips are not timed, nor clicks that did nothing. The times are kept until a `/reload`, and measuring asks the game nothing.
+A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Timing.lua` knows the button is not free yet. `ours`: it waits for our own code, not for the game. `A.HeldUp()` tells when the throttle is the reason. Trips are not timed, nor clicks that did nothing. The times are kept until a `/reload`, and measuring asks the game nothing. Each finished click is announced as `OneButtonGold.Click` through Blizzard's `EventRegistry`, and each run of `ns.Sliced` as `OneButtonGold.Run`. `Timing.lua` hears them there, and so can a development addon.
 - `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then returned goods (`back`). Other purchases are the player's own. Away from the mailbox it looks for leftovers only among paid goods that are all in the mail. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
 - `ns.ToolsFor(line)`: the tools that what is left of a line still misses.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
@@ -308,7 +308,7 @@ A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Ti
 Used by the window files and the tests: `Budget, SetLimit, MakePlan, Stale, Skip, Never, NextStep, Run, Phases, Progress, Continue`.
 
 `Spendable()` gives the gold in the purse and, when set, the room under the gold-at-work ceiling. Addon purchases at vendors and the Auction House use both, including the final quote. `ns.PurchaseCost` also accounts for the higher recorded value of supplies already owned when buying more at a higher price. Without a ceiling, the profile's gold share sizes a new plan but does not limit individual purchases.
-`MakePlan()` works over many frames (`ns.Sliced`), so the game never freezes. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
+`MakePlan()` works over many frames (`ns.Sliced(kind, run, done)`), so the game never freezes. `kind` names the work for `/gold times`, which splits its time into working, loading and waiting for a frame. Work started inside other work counts its first part in both. Long loops call `ns.Pause()`, which goes on in the next frame after 5 ms. If the stock it counted changes between frames, it tries again before replacing the current plan. If stock keeps changing after two retries, the current plan stays.
 The current plan stays until the new one is done, and `Planning()` is true meanwhile. A new plan is made once per visit to the Auction House, after posting and after a scan when prices are old, with or without a limit (`ns.char.limit`). No plan needs a click: `Fresh()` makes one when nothing is left to do or prices are newer, `Continue()` when the window is open and there is none yet or every product is done, once per plan. Both need prices of today. What the player skipped waits for the next visit. As plans come by themselves, opening a vendor only buys by itself once the player began a round (`ns.char.rounds`). A purchase in this visit keeps the plan, one from an earlier visit does not. A plan that was begun and still leads to a vendor stays for up to a day (`GoesOn()`), unless it needs something from the Auction House, which needs new price checks. `ns.AtWork()` is what we paid for all goods and materials we can still find. The planner, the button, the title and the log share it. Another `MakePlan()` drops the one being made. What is worth learning follows the plan.
 `Scan()` asks for `Wanted()` with `C_AuctionHouse.SearchForItemKeys`, 100 items at a time, the most the game takes. It keeps only the lowest price and the quantity, and never waits for names. If a batch waits for an item level, its item data event resumes the scan.
 A search without an answer within `ns.ANSWER` seconds is asked again, three times at most. The game keeps the results of one search only, so a scan waits while goods in the bags can be posted, and while the player or another addon searches, also when that began first: until all pages are read, or for `ns.ANSWER` seconds after the last sign of it. `ns.char.scanned` is when a scan was completed, for each character, as each asks for its own items.
