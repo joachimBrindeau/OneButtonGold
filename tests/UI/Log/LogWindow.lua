@@ -5,6 +5,35 @@ local line, entry, arrive, bought, materials = S.line, S.entry, S.arrive, S.boug
 local purchase = S.purchase
 local C
 
+do -- The log shares the main window's chrome without the empty toolbar and button areas.
+  G.start(true)
+  local main, log = OneButtonGoldFrame, OneButtonGoldLogFrame
+  eq(log.template, main.template, "same native frame and drag template")
+  eq(log.strata, main.strata, "same strata")
+  eq(log.portraitHidden, main.portraitHidden, "same portrait treatment")
+  eq(log.TopTileStreaks.shown, main.TopTileStreaks.shown, "same native streaks")
+  eq(log.grip.template, main.grip.template, "same resize grip")
+  eq(log.list.template, main.list.template, "same scroll list")
+  for _, corner in ipairs({ "TOPLEFT", "BOTTOMRIGHT" }) do
+    local _, _, _, x = main.Inset:GetPointByName(corner)
+    local _, _, _, logX = log.Inset:GetPointByName(corner)
+    eq(logX, x, "same horizontal inset at " .. corner)
+  end
+  eq(log.Inset.points.TOPLEFT[4], -28, "no toolbar gap")
+  eq(log.Inset.points.BOTTOMRIGHT[4], 22, "no button bar gap")
+  main:Show()
+  local sounds = #G.windowSounds
+  main.log.scripts.OnClick()
+  eq(#G.windowSounds, sounds + 1, "opening the log plays a sound")
+  eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_OPEN, "the log draw hook preserves the shared open sound")
+  eq(log.list.rows[1].text, "Nothing happened yet", "the shared show hook still lets the log draw")
+  table.remove(UISpecialFrames, 1) -- Let Escape close the log directly, not through the main window.
+  G.escape()
+  eq(main.shown, true, "Escape did not close the main window in this check")
+  eq(log.shown, false, "Escape closes the log directly")
+  eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_CLOSE, "plays the shared close sound")
+end
+
 -- The log: what really happened, once, newest first.
 do
   local function rows() local out = {} for i, r in ipairs(OneButtonGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
