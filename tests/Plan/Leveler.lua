@@ -46,6 +46,26 @@ do
   has(skill or "", "about +25 skill")
 end
 
+do -- one profession, chosen beside the profile
+  leveler() G.professions = { "Leatherworking", "Tailoring" } char.read.Tailoring = "50/75" C.MakePlan()
+  OneButtonGoldFrame:Show() G.ns.UI.Refresh()
+  local menu = OneButtonGoldFrame.level
+  local function choose(name) for _, c in ipairs(G.choices(menu)) do if c.key == name then c.pick() end end end
+  local function chosen() for _, c in ipairs(G.choices(menu)) do if c.chosen then return c.key or "all" end end end
+  local function tip() GameTooltip.lines = {} menu.tooltip(GameTooltip) return table.concat(GameTooltip.lines, " ") end
+  eq(menu.shown, true, "beside Leveler") eq(#G.choices(menu), 3, "everything and each profession") eq(G.choices(menu)[1].chosen, true, "everything by default")
+  has(tip(), "Everything") eq(char.plan.points.Leatherworking, 25, "all of them count")
+  choose(3908) eq(chosen(), 3908, "Tailoring") has(tip(), "Tailoring") eq(char.plan.points, nil, "no skill elsewhere") eq(#C.Lines(), 0, "so nothing to craft")
+  C = G.login(true) char = OneButtonGoldCharDB menu = OneButtonGoldFrame.level OneButtonGoldFrame:Show() eq(chosen(), 3908, "after a reload")
+  choose(2108) eq(char.plan.points.Leatherworking, 25, "planned at once") local plan = char.plan choose(2108) eq(char.plan, plan, "the same again changes nothing")
+  choose(3908) G.professions = { "Leatherworking" } eq(chosen(), "all", "unlearned") C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
+  G.professions = { "Leatherworking", "Tailoring" } G.choices(menu)[1].pick() eq(char.level, nil, "everything again")
+  C.SetProfile("earner") G.ns.UI.Refresh() eq(menu.shown, false, "gone with the profile")
+  G.professions = { "Mining" } char.level = 2575
+  eq((G.ns.Sources.Points()({ prof = "Smelting", points = 1 })), 1, "Smelting counts for Mining")
+  leveler() C.MakePlan()
+end
+
 -- A round for skill is offered when it earns little, one without is not.
 local function bar() char.rounds = { n = 9, wage = 1e9, at = G.clock } C.MakePlan() return #C.Lines() end
 eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it is a round as any other")

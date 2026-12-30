@@ -204,7 +204,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Profiles: how the player likes to make gold
 `Profiles.lua` is the only file to tune. `P.BASE` has every setting, with its meaning and default. `P.PROFILES` lists the profiles: each has a `key`, a `label`, `about` for its tooltip, and only the settings that differ.
-- The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`. `C.PaysForSkill()` tells whether skill points count towards the value of the current plan, `C.GivesSkill(recipe, points)` whether a recipe still gives any.
+- The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`. `C.PaysForSkill()` tells whether skill points count towards the value of the current plan, `C.GivesSkill(recipe, points)` whether a recipe still gives any. `C.Leveling()` is the only profession to level, chosen beside the profile and kept in `ns.char.level` by the ID of its spell, nil for all. `Sources.Points` counts no skill of the others.
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 

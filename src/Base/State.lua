@@ -47,6 +47,7 @@ ns.On("PLAYER_LOGIN", function()
   db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.
   -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
+  -- char.level: the spell of the only profession to level, nil for all.
   -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.

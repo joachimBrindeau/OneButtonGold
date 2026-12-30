@@ -30,9 +30,14 @@ end
 -- For env.skill of the planner: the skill points one craft of a recipe should give, its profession, and how many it can still give:
 -- up to the cap, or until it turns grey. One that needs more skill first gives none of the points before that.
 -- prof, from, cap: as if this profession had that skill and cap. Optional
+-- Only the profession the player chose to level counts, all of them without a choice or once it is unlearned.
 function ns.Sources.Points(prof, from, cap)
   local ranks, caps = ns.Sources.ProfessionRanks()
   if prof then ranks[prof], caps[prof] = from, cap end
+  local only = ns.char.level and C_Spell.GetSpellName(ns.char.level)
+  if only and ranks[only] then
+    for name in pairs(ranks) do if ns.Sources.OpeningSpell(name) ~= ns.Sources.OpeningSpell(only) then ranks[name] = nil end end
+  end
   return function(r)
     local rank = ranks[r.prof]
     -- A profession read at its cap has no points saved: what turns grey above it gives some again.

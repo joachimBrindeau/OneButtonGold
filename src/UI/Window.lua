@@ -23,22 +23,24 @@ local function createProfiles(frame)
   end)
 end
 
--- The profession to collect recipes of, beside the profile and only for one that collects.
-local function createCollecting(frame)
-  frame.collect = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-  frame.collect:SetWidth(130)
-  frame.collect:SetPoint("TOPLEFT", 130, -28)
-  frame.collect:SetTooltip(function(tooltip)
-    local profession = ns.Core.Collecting()
-    if not profession then return end
-    GameTooltip_SetTitle(tooltip, profession.name)
-    GameTooltip_AddNormalLine(tooltip, "The route leads to every recipe of this profession that you do not know.")
+-- A menu of professions beside the profile. now: returns the chosen one. about: its tooltip. all: the name of the choice for
+-- every profession, if there is one. Each profile that asks for a profession has its own, as a menu reads its label when it shows.
+local function professionMenu(frame, now, choose, about, all)
+  local menu = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+  menu:SetWidth(130)
+  menu:SetPoint("TOPLEFT", 130, -28)
+  menu:SetTooltip(function(tooltip)
+    local profession = now()
+    if not (profession or all) then return end
+    GameTooltip_SetTitle(tooltip, profession and profession.name or all)
+    GameTooltip_AddNormalLine(tooltip, profession and about or "Every profession counts.")
   end)
-  frame.collect:SetupMenu(function(_, menu)
-    for _, p in ipairs(ns.Sources.Professions()) do
-      menu:CreateRadio(p.name, function(id) local now = ns.Core.Collecting() return now ~= nil and now.id == id end, ns.Core.SetCollecting, p.id)
-    end
+  local function chosen(id) local profession = now() return (profession and profession.id) == id end
+  menu:SetupMenu(function(_, root)
+    if all then root:CreateRadio(all, chosen, choose) end
+    for _, p in ipairs(ns.Sources.Professions()) do root:CreateRadio(p.name, chosen, choose, p.id) end
   end)
+  return menu
 end
 
 function ns.UI.Refresh()
@@ -57,6 +59,7 @@ function ns.UI.Refresh()
   ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
   ns.UI.frame.amount:SetShown(not locked)
   ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
+  ns.UI.frame.level:SetShown(ns.Core.PaysForSkill())
   ns.UI.DrawLog(rate, left)
 end
 
@@ -111,7 +114,9 @@ function ns.UI.Create()
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   ns.UI.CreateGoldBar(ns.UI.frame)
-  createCollecting(ns.UI.frame)
+  ns.UI.frame.collect = professionMenu(ns.UI.frame, ns.Core.Collecting, ns.Core.SetCollecting,
+    "The route leads to every recipe of this profession that you do not know.")
+  ns.UI.frame.level = professionMenu(ns.UI.frame, ns.Core.Leveling, ns.Core.SetLeveling, "The profession to level. Only its skill counts for the plan.", "Everything")
   createProfiles(ns.UI.frame)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)

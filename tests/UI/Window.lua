@@ -26,6 +26,7 @@ ns.Settling = function() return false end
 local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
+C.PaysForSkill = function() return false end -- so has the one that levels
 ns.Collector = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end

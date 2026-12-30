@@ -41,12 +41,12 @@ function M:GetUnboundedStringWidth() return #(tostring(self.text or "")) * 6 end
 function M:IsTruncated() return self:GetUnboundedStringWidth() > self:GetWidth() end
 function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() return self.highlight end
 function M:SetTitle(t) self.title = t end
-function M:SetupMenu(f) G.dropdown = f end
+function M:SetupMenu(f) self.generator, G.dropdown = f, f end
 function M:SetTooltip(f) self.tooltip = f end
--- The choices of the dropdown in the window: { key, chosen, pick, tooltip } each.
-function G.choices()
+-- The choices of a dropdown in the window, the profiles by default: { key, chosen, pick, tooltip } each.
+function G.choices(menu)
   local out = {}
-  G.dropdown(nil, { CreateRadio = function(_, _, is, set, key) local c = G.frame() c.key, c.chosen, c.pick = key, is(key), function() set(key) end out[#out + 1] = c return c end })
+  (menu and menu.generator or G.dropdown)(nil, { CreateRadio = function(_, _, is, set, key) local c = G.frame() c.key, c.chosen, c.pick = key, is(key), function() set(key) end out[#out + 1] = c return c end })
   return out
 end
 function M:GetScript(name) return self.scripts[name] end

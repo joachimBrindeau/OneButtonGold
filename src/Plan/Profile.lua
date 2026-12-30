@@ -9,6 +9,17 @@ function C.Profile()
 end
 -- True when skill points count towards the value of a plan.
 function C.PaysForSkill() return C.Profile().point > 0 end
+-- The one profession the player levels: { id, name }, nil for all of them.
+function C.Leveling()
+  for _, p in ipairs(C.PaysForSkill() and ns.Sources.Professions() or {}) do if p.id == ns.char.level then return p end end
+end
+-- id: nil for all of them. Plans with it at once.
+function C.SetLeveling(id)
+  if id == ns.char.level then return end
+  ns.char.level = id
+  ns.Worthwhile.Forget()
+  C.RefreshPlan()
+end
 -- True while one craft of a recipe still gives skill. points: from Sources.Points.
 function C.GivesSkill(recipe, points)
   local each, _, room = points(recipe)
