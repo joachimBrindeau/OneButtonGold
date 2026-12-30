@@ -23,7 +23,7 @@ read_globals = {
   "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
   "FlashClientIcon", "FormatShortDate", "GameFontDisable", "GameFontHighlight",
-  "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip",
+  "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip", "GENERAL", "NONE",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingAction", "GetBindingKey", "GetBindingName", "GetBindingText",
   "CreateKeyChordStringUsingMetaKeyState", "GetConvertedKeyOrButton", "GetCurrentBindingSet", "GetCurrentKeyBoardFocus", "IsKeyPressIgnoredForBinding", "NOT_BOUND", "SaveBindings", "SetBinding",

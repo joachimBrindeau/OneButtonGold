@@ -235,7 +235,13 @@ do
   G.learn("Mining") eq(G.rows[1].note, "1 of 2", "one done") eq(OneButtonGoldFrame.go.text, "Go to the Auction House to plan", "then the scan")
   G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame.go.text, "Scan prices", "one click there") C.Run() eq(G.scans, 1, "scans")
   G.finish() eq(OneButtonGoldFrame.go.text, "Nothing to do now", "all done") eq(G.rows[1].text, OneButtonGoldCharDB.plan.why[1][1], "the plan follows, instead of the list")
-  fresh({}) eq(#G.rows, 2, "no profession: only the scan") eq(OneButtonGoldFrame.amount.shown, false, "no plan without prices")
+  fresh({}) eq(#G.rows, 2, "no profession: only the scan")
+  local gear = OneButtonGoldFrame.amount
+  eq(gear.shown, true, "settings are available before the first scan")
+  gear.scripts.OnClick(gear, "LeftButton")
+  eq(G.popup.insertedFrame.profile:IsShown(), true, "the gear opens settings during setup")
+  eq(G.popup.insertedFrame.collect:GetText(), NONE, "a character without professions sees the native empty label")
+  G.popup:Hide()
   C = G.start(true) S.planCraft() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 

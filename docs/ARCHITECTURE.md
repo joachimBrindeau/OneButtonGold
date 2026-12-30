@@ -95,8 +95,8 @@ To change something, open the file of that job:
 | `ns.UI` | `UI/Shared/Frames.lua` | A window that can be resized |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, their click actions, and what a row tells |
-| | `UI/Settings.lua` | The popup with the settings, one `row()` each: the key for the next step, the minimap button, cancelling, the limit and the accepted loss |
-| | `UI/Window.lua` | The main window, its menus and the minimap button |
+| | `UI/Settings.lua` | The settings popup and the profile dropdown shared with the main window |
+| | `UI/Window.lua` | The main window, its gear and immediate profile shortcut, and the minimap button |
 | | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
 | | `UI/StepButton.lua` | Its main button, the key for it, and the skip button beside it |
@@ -204,7 +204,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Profiles: how the player likes to make gold
 `Profiles.lua` is the only file to tune. `P.BASE` has every setting, with its meaning and default. `P.PROFILES` lists the profiles: each has a `key`, a `label`, `about` for its tooltip, and only the settings that differ.
-- The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`. `C.PaysForSkill()` tells whether skill points count towards the value of the current plan, `C.GivesSkill(recipe, points)` whether a recipe still gives any. `C.Leveling()` is the only profession to level, chosen beside the profile and kept in `ns.char.level` by the ID of its spell, nil for all. `Sources.Points` counts no skill of the others.
+- The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`. `C.PaysForSkill()` tells whether skill points count towards the value of the current plan, `C.GivesSkill(recipe, points)` whether a recipe still gives any. `C.SetLeveling(id)` stores the profession's spell ID in `ns.char.level`, nil for all. `Sources.Points` reads that choice directly. A changed choice returns true from `C.SetLeveling` when the current profile pays for skill, so the caller can refresh the plan after saving the other settings.
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 
@@ -327,7 +327,17 @@ A click or the key runs only the step that the button shows (`UI.RunStep()`): wh
 Keeps `directions()`, which sends the player to the bank before crafting, to save a second visit. Order of steps: auction, mail, merchant, craft, directions, new mail (`ns.Mail.News()`), "Nothing to do now".
 `directions()` passes over what does not fit in the bags, and asks to free slots only when nothing else is left. Vendors come before posting while a full stack, or all we need of an item, still fits: fill the bags, then go to the Auction House once.
 While a crafting profession was never opened, `NextStep()` only opens those, after posting at the Auction House, and `MakePlan()` does nothing. Without any scan, and without a plan, it leads to the first scan. With prices over a day old and nothing else to do, it leads to the Auction House, as `Outdated()` tells. There, asking for a plan scans first when prices are old, and the plan follows by itself. `Setup()` then gives the list of both, which `SetupRows.lua` shows instead of the plan.
-`Progress()` counts the products of the plan that are done, and all of them, for the title of the window. `ns.UI.AskSettings()` opens the popup for the key of the next step, the minimap button (`ns.db.hideMinimap`), cancelling (`ns.db.keepUndercut` turns it off), the limit, where empty leaves it to the share of the profile, and the accepted loss only when the profile has a `point` above 0. Nothing changes before it is saved, the key too, which the game refuses during a fight. The plan follows with `Replan()`, unless there is work in progress. Its button "Refresh plan" saves too, and calls `RefreshPlan()`: a new plan at once, also in place of one that was begun. Only prices that are too old make it wait for the next visit to the Auction House. The menu at the top left of the window calls `SetProfile()`, which does the same. A profile (`ns.char.mode` has its key) never changes a price limit, and changing it starts the usual gold per hour again. Choosing one where `point` is above 0 asks to open again only the professions whose skill or cap changed since they were last open (`Sources.ForgetOldColors`), as their recipes can have other colors, and reading a profession does the same after the last one, unless prices are too old. A plan that gives points is never set aside. `line.held` is what one of the goods on hold would lose.
+`Progress()` counts the products of the plan that are done, and all of them, for the title of the window. `Replan()` uses the latest settings unless there is work in progress. `RefreshPlan()` asks for a new plan even in place of one that was begun, keeping goods and paid materials. If prices are too old, it waits for the next Auction House visit. `SetProfile(key)` refreshes when the profile changes. A profile (`ns.char.mode` has its key) never changes a price limit. Changing to a profile that makes plans for gold starts the usual gold per hour again. Choosing one where `point` is above 0 asks to open again only the professions whose skill or cap changed since they were last open (`Sources.ForgetOldColors`), as their recipes can have other colors. The plan refreshes again after the last one is read. A plan that gives points is never set aside. `line.held` is what one of the goods on hold would lose.
+
+## Settings and profile shortcut
+
+The main window gear always opens the Blizzard popup through `ns.UI.AskSettings()`, even during setup. `UI/Settings.lua` uses Blizzard's `SettingsListSectionHeaderTemplate` for its three sections:
+
+- General: profile, next-step key, minimap button (`ns.db.hideMinimap`), cancelling undercut auctions (`ns.db.keepUndercut` turns it off), and the gold-at-work limit (`ns.char.limit`, empty for the profile's share).
+- Leveler: profession to level (or all professions) and accepted loss per skill point (`ns.char.loss`).
+- Learner: profession whose recipes to collect (`ns.char.collect`).
+
+The popup stages all edits together until Save. Cancel discards them. Refresh plan also saves them. The game refuses binding changes during combat. Save uses `C.Replan()` unless Refresh plan was pressed, the profile changed, or `C.SetLeveling(id)` reported a profession change while Leveler was active. Those cases use `C.RefreshPlan()`, via `C.SetProfile(key)` when switching profiles. `UI.ProfileMenu(parent, width, selected, pick)` builds both profile dropdowns. The main window shortcut calls `C.SetProfile(key)` right away and has no profession menus.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.

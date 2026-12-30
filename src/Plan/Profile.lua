@@ -9,16 +9,13 @@ function C.Profile()
 end
 -- True when skill points count towards the value of a plan.
 function C.PaysForSkill() return C.Profile().point > 0 end
--- The one profession the player levels: { id, name }, nil for all of them.
-function C.Leveling()
-  for _, p in ipairs(C.PaysForSkill() and ns.Sources.Professions() or {}) do if p.id == ns.char.level then return p end end
-end
--- id: nil for all of them. Plans with it at once.
+-- id: nil for all of them. Returns true if the current plan should be refreshed.
 function C.SetLeveling(id)
   if id == ns.char.level then return end
   ns.char.level = id
+  if not C.PaysForSkill() then return end
   ns.Worthwhile.Forget()
-  C.RefreshPlan()
+  return true
 end
 -- True while one craft of a recipe still gives skill. points: from Sources.Points.
 function C.GivesSkill(recipe, points)
@@ -35,6 +32,7 @@ function C.Collecting()
   return all[1]
 end
 function C.SetCollecting(id)
+  if id == ns.char.collect then return end
   ns.char.collect = id
   ns.Collector.Refresh()
 end
@@ -47,6 +45,7 @@ function C.SetProfile(key)
   if C.PaysForSkill() then ns.Sources.ForgetOldColors() end -- opened again only when its recipes can have other colors now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
   C.RefreshPlan()
+  return true
 end
 -- A profession was read. After the last one, the plan with the new profile follows.
 local function read()

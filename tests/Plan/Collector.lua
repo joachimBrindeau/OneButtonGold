@@ -247,13 +247,12 @@ G.new() C = G.login() C.SetProfile("learner") settle() eq(text(), "Learn a craft
 start(function() att[90] = { vendor(50) } char.scanned = nil end, true)
 OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
 local frame = OneButtonGoldFrame
-eq(frame.collect.shown, true, "the setting shows") eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4", "known of all")
+eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4", "known of all")
 has(frame.gold.rate.text, "At least ")
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
 eq(seen["To know more sources, add"], true, "one line for the missing addons")
-has(frame.collect.tooltip and (frame.collect.tooltip(GameTooltip) or table.concat(GameTooltip.lines, " ")), "every recipe of this profession") eq(seen.Recipe90, true, "the first stop is open")
-C.SetProfile("earner") G.ns.UI.Refresh() eq(frame.collect.shown, false, "gone with the profile")
+eq(seen.Recipe90, true, "the first stop is open")
 ATTC, GetLibQuestieDB = nil, nil
 
 -- a route that fails is not tried again at each frame, only by a click or when something changes

@@ -46,25 +46,24 @@ do
   has(skill or "", "about +25 skill")
 end
 
-do -- one profession, chosen beside the profile
+do -- one profession, chosen in settings
   leveler() G.professions = { "Leatherworking", "Tailoring" } char.read.Tailoring = "50/75" C.MakePlan()
-  OneButtonGoldFrame:Show() G.ns.UI.Refresh()
-  local menu = OneButtonGoldFrame.level
-  local function choose(name) for _, c in ipairs(G.choices(menu)) do if c.key == name then c.pick() end end end
-  local function chosen() for _, c in ipairs(G.choices(menu)) do if c.chosen then return c.key or "all" end end end
-  local function tip() GameTooltip.lines = {} menu.tooltip(GameTooltip) return table.concat(GameTooltip.lines, " ") end
-  eq(menu.shown, true, "beside Leveler") eq(#G.choices(menu), 3, "everything and each profession") eq(G.choices(menu)[1].chosen, true, "everything by default")
-  has(tip(), "Everything") eq(char.plan.points.Leatherworking, 25, "all of them count")
-  choose(3908) eq(chosen(), 3908, "Tailoring") has(tip(), "Tailoring") eq(char.plan.points, nil, "no skill elsewhere") eq(#C.Lines(), 0, "so nothing to craft")
-  C = G.login(true) char = OneButtonGoldCharDB menu = OneButtonGoldFrame.level OneButtonGoldFrame:Show() eq(chosen(), 3908, "after a reload")
-  choose(2108) eq(char.plan.points.Leatherworking, 25, "planned at once") local plan = char.plan choose(2108) eq(char.plan, plan, "the same again changes nothing")
-  choose(3908) G.professions = { "Leatherworking" } eq(chosen(), "all", "unlearned") C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
-  G.professions = { "Leatherworking", "Tailoring" } G.choices(menu)[1].pick() eq(char.level, nil, "everything again")
-  C.SetProfile("earner") G.ns.UI.Refresh() eq(menu.shown, false, "gone with the profile")
-  for mode, shown in pairs({ earner = false, leveler = true }) do -- at launch, while the first plan is still being made
-    char.mode = mode C = G.login(true) char = OneButtonGoldCharDB C.Continue = function() return true end
-    OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.level.shown, shown, mode .. " at launch") eq(OneButtonGoldFrame.collect.shown, false, "no recipes to collect")
+  local function choices() return G.choices(G.popup.insertedFrame.level) end
+  local function chosen() for _, c in ipairs(choices()) do if c.chosen then return c.key end end end
+  local function choose(id)
+    G.askSettings()
+    for _, c in ipairs(choices()) do if c.key == id then c.pick() G.invest() return end end
+    error("missing profession " .. tostring(id))
   end
+  G.askSettings() eq(#choices(), 3, "All professions and each profession")
+  eq(choices()[1].text, "All professions", "the default is named") eq(chosen(), false, "All professions by default")
+  G.popup:Hide() eq(char.plan.points.Leatherworking, 25, "all of them count")
+  choose(3908) eq(char.plan.points, nil, "no skill outside Tailoring") eq(#C.Lines(), 0, "so nothing to craft")
+  C = G.login(true) char = OneButtonGoldCharDB G.askSettings() eq(chosen(), 3908, "after a reload") G.popup:Hide()
+  choose(2108) eq(char.plan.points.Leatherworking, 25, "planned at once")
+  choose(3908) G.professions = { "Leatherworking" } G.askSettings() eq(chosen(), false, "unlearned") G.popup:Hide()
+  C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
+  G.professions = { "Leatherworking", "Tailoring" } choose(false) eq(char.level, nil, "everything again")
   G.professions = { "Mining" } char.level = 2575
   eq((G.ns.Sources.Points()({ prof = "Smelting", points = 1 })), 1, "Smelting counts for Mining")
   leveler() C.MakePlan()

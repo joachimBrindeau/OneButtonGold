@@ -37,15 +37,25 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 
 1. Click the coin at the minimap, or type `/gold`, to open the window. Drag the coin to move it.
 2. Follow the "Set up" list: open each of your crafting professions once, then scan prices at the Auction House.
-3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again, and the gear lets you limit the gold at work. It also has a button to refresh the plan, and a switch for the minimap button.
-4. Choose a profile at the top left of the window. A new plan follows at once:
+3. The first plan follows by itself, and so does every next one. At the Auction House, nothing is spent before you click. Profits are invested again. The gear is always available, even before your first plan, if you want to limit the gold at work.
+4. Choose a profile at the top left of the window to switch and refresh the plan right away. You can also choose it in the gear's settings and save it with your other changes:
    - Earner: the most gold per hour.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: only levels your professions, all of them or the one you choose beside the profile. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you allow it in the gear. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
-   - Learner: leads to every recipe of one profession, which you choose beside the profile. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
+   - Leveler: only levels your professions, all of them or the one you choose under Leveler in settings. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you set an allowed loss there. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
+   - Learner: leads to every recipe of the profession you choose under Learner in settings. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
+
+## Settings
+
+Click the gear in the main window to open settings, whichever profile you use.
+
+- **General:** Choose a profile, set the key for the next step, show or hide the minimap button, choose whether to offer to cancel undercut auctions, and set the most gold to have at work. Leave the limit empty for automatic budgeting.
+- **Leveler:** Choose one profession or all of them, and set the most gold to lose for a skill point.
+- **Learner:** Choose the profession whose recipes you want to collect.
+
+Changes in the popup take effect together when you click **Save**. **Cancel** discards them. **Refresh plan** also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
 
 ## How it picks crafts and Auction House trades
 

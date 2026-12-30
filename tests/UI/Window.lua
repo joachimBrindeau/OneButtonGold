@@ -27,6 +27,9 @@ local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 C.PaysForSkill = function() return false end -- so has the one that levels
+local earner = { key = "earner", label = "Earner" }
+C.Profile = function() return earner end
+ns.Planner.PROFILES = { earner }
 ns.Collector = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
 ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
@@ -94,9 +97,9 @@ for _, button in ipairs({ OneButtonGoldFrame.go, OneButtonGoldCastButton, G.rows
   eq(points.LEFT and points.RIGHT, true, "both edges") eq(points.CENTER, nil, "not the center")
 end
 
--- The gear beside the other icons makes another plan.
+-- The gear beside the other icons opens the settings.
 ns.UI.AskSettings = function() asked = asked + 1 end
-local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "asks for an amount")
+local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "opens settings")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -225,13 +228,13 @@ G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.lea
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking" }
 setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } }
-ns.UI.Refresh() eq(amount.shown, false, "no planning")
+ns.UI.Refresh() eq(amount.shown, true, "settings are available while planning is locked")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].text, "Set up to unlock planning", "the title") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
 for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
 G.has(G.rows[2].icon, "ReadyCheck-Ready") G.has(G.rows[3].icon, "ReadyCheck-Waiting")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
-step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter") eq(amount.shown, true, "planning again")
+step, setup = normal, nil over.row:Hide() ns.UI.Refresh() eq(over.shown, false, "gone with its row, when the list gets shorter")
 eq(OneButtonGoldFrame.rescan, nil, "nothing about scans to look after")
 -- Why the step is what it is: only in the tooltip of the button, and no empty line without a reason.
 do
@@ -373,48 +376,97 @@ end
 
 do
   local core = G.start(true)
+  OneButtonGoldFrame:Show()
   local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile
+  local function open() gear.scripts.OnClick(gear, "LeftButton") return G.popup.insertedFrame end
   local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
-  G.has(tip(), "limit the gold") eq(tip():find("skill"), nil, "nothing about skill in this profile") G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
+  G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
+  G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
   local all = G.choices() eq(#all, 4, "every profile") eq(all[1].chosen, true, "the current one is marked")
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
-  all[3].pick() G.has(tip(), "skill point", "only the profile that uses it")
-  gear.scripts.OnClick(gear, "LeftButton") local check = G.popup.insertedFrame.minimap eq(check.checked, true, "the minimap button is on")
+  local check = open().minimap eq(check.checked, true, "the minimap button is on")
   local limit, loss = OneButtonGoldLimit, G.popup.insertedFrame.loss
   limit.copper.scripts.OnTabPressed(limit.copper) eq(G.focus, loss.gold, "Tab from the gold limit reaches the skill loss")
   G.shift = true loss.gold.scripts.OnTabPressed() G.shift = nil
   eq(G.focus, limit.copper, "Shift-Tab goes back to the gold limit")
   check.checked = false G.invest() eq(OneButtonGoldMinimapButton.shown, false, "off") eq(OneButtonGoldDB.hideMinimap, true, "and kept")
-  gear.scripts.OnClick(gear, "LeftButton") eq(G.popup.insertedFrame.minimap.checked, false, "says so") G.popup.insertedFrame.minimap.checked = true
+  check = open().minimap eq(check.checked, false, "says so") check.checked = true
   G.invest() eq(OneButtonGoldMinimapButton.shown, true, "on again")
   -- The key for the next step, on a button like those of the game's own options.
   local key
-  local function open() gear.scripts.OnClick(gear, "LeftButton") key = G.popup.insertedFrame.key end
+  local function openKey() key = open().key end
   local function click(button) key.scripts.OnClick(key, button or "LeftButton") end
   local function press(k) key.scripts.OnKeyDown(key, k) end
-  open() eq(key.text, "<F>", "the key of now") limit.gold:SetFocus() click() eq(key.text, "Press a key", "waits") eq(G.focus, nil, "no amount gets the key")
+  openKey() eq(key.text, "<F>", "the key of now") limit.gold:SetFocus() click() eq(key.text, "Press a key", "waits") eq(G.focus, nil, "no amount gets the key")
   press("LSHIFT") eq(key.text, "Press a key", "Shift alone is no key") G.chord = "SHIFT-" press("G") G.chord = ""
   eq(key.text, "<SHIFT-G>", "shown") eq(key.scripts.OnKeyDown, nil, "listens no longer") eq(G.key, "F", "not before it is saved")
-  G.popup:Hide() eq(G.key, "F", "cancel changes nothing") open() eq(key.text, "<F>", "nor is it remembered")
+  G.popup:Hide() eq(G.key, "F", "cancel changes nothing") openKey() eq(key.text, "<F>", "nor is it remembered")
   click() press("ESCAPE") eq(key.text, "<F>", "Escape keeps the key") click() click() eq(key.text, "<F>", "so does a second click")
   G.invest() eq(G.savedKeys, 0, "nothing to save")
-  G.secondKey, G.taken = "H", { BUTTON3 = "JUMP" } open() click() click("MiddleButton") G.invest()
+  G.secondKey, G.taken = "H", { BUTTON3 = "JUMP" } openKey() click() click("MiddleButton") G.invest()
   eq(G.key, "BUTTON3", "a mouse button too") eq(G.secondKey, "H", "the second key stays") eq(G.savedKeys, 1, "saved") G.has(G.said[#G.said], "JUMP")
-  open() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
-  open() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
-  open() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
-  open() click() G.popup:Hide() eq(key.scripts.OnKeyDown, nil, "a closed popup does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
-  G.professions = { "Tailoring" }
-  for _, choice in ipairs(all) do
-    choice.pick()
-    G.has(tip(), "limit the gold", choice.key .. " settings hover")
-    eq(tip():find("skill point", 1, true) ~= nil, core.PaysForSkill(), choice.key .. " has the right settings hint")
+  openKey() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
+  openKey() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
+  openKey() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
+  openKey() click() G.popup:Hide() eq(key.scripts.OnKeyDown, nil, "a closed popup does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
+end
+
+do -- All three sections are available without switching profiles first.
+  local core = G.start(true)
+  local window, char = OneButtonGoldFrame, OneButtonGoldCharDB
+  window:Show()
+  G.professions = { "Leatherworking", "Tailoring" }
+  eq(window.level, nil, "no Leveler profession menu in the window")
+  eq(window.collect, nil, "no Learner profession menu in the window")
+  G.askSettings()
+  local options = G.popup.insertedFrame
+  local headers = {}
+  for _, frame in ipairs(G.made) do
+    if frame.parent == options and frame.Title and frame:IsShown() then headers[#headers + 1] = frame.Title:GetText() end
   end
-  local profession = assert(core.Collecting())
-  G.has(about(OneButtonGoldFrame.collect), profession.name, "a clipped profession name can be read in full")
+  eq(table.concat(headers, ", "), "General, Leveler, Learner", "the native section headers in order")
+  for _, field in ipairs({ "profile", "key", "minimap", "cancel", "limit", "level", "loss", "collect" }) do
+    eq(options[field]:IsShown(), true, field .. " is visible in Earner")
+  end
+  eq(#G.choices(options.collect), 2, "Learner offers each profession without an All option")
+  local function choose(dropdown, value)
+    for _, c in ipairs(G.choices(dropdown)) do if c.key == value then return c.pick() end end
+    error("missing menu choice " .. tostring(value))
+  end
+  local function selected(dropdown)
+    for _, c in ipairs(G.choices(dropdown)) do if c.chosen then return c.key end end
+  end
+  local function stage(profile, level, collect)
+    choose(options.profile, profile) choose(options.level, level) choose(options.collect, collect)
+    eq(selected(options.profile), profile, "shows the pending profile")
+    eq(selected(options.level), level, "shows the pending Leveler profession")
+    eq(selected(options.collect), collect, "shows the pending Learner profession")
+  end
+  local function saved(profile, level, collect)
+    eq(core.Profile().key, profile, "active profile") eq(char.level, level, "saved Leveler profession")
+    eq(char.collect, collect, "saved Learner profession") eq(selected(), profile, "shortcut still reads the active profile")
+  end
+  local first = selected(options.collect)
+  stage("learner", 2108, 3908) saved("earner", nil, nil)
+  G.popup:Hide() G.askSettings()
+  eq(selected(options.profile), "earner", "reopening discards the pending profile")
+  eq(selected(options.level), false, "reopening restores All professions")
+  eq(selected(options.collect), first, "reopening restores the default Learner profession")
+  eq(options.profile:GetText(), "Earner", "the closed popup menu also resets")
+  stage("learner", 2108, 3908) G.invest() saved("learner", 2108, 3908)
+  eq(window.profile:GetText(), "Learner", "saving updates the closed shortcut text")
+  eq(core.Collecting().name, "Tailoring", "Learner uses the profession saved with it")
+  G.askSettings() options.collect.tooltip(GameTooltip)
+  eq(GameTooltip.lines[1], "Tailoring", "the tooltip shows the full selected profession")
+  stage("leveler", false, 2108) saved("learner", 2108, 3908)
+  G.refreshPlan() saved("leveler", nil, 2108)
+  eq(window.profile:GetText(), "Leveler", "refreshing also updates the closed shortcut text")
+  core.SetProfile("earner")
+  core.RefreshPlan = function() error("an inactive Leveler preference must not force a refresh") end
+  G.askSettings() choose(options.level, 2108) G.invest() saved("earner", 2108, 2108)
 end
 
 -- A large list only replaces its provider when something visible or securely bound changes.

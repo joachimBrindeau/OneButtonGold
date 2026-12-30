@@ -21,6 +21,7 @@ function M:GetNumPoints() return self.restored and 1 or 0 end
 function M:HookScript(e, f) local old = self.scripts[e] self.scripts[e] = function(...) if old then old(...) end f(...) end end
 function M:GetRight() return self.right or 500 end
 function M:GetWidth() return self.w or 380 end
+function M:GetHeight() return self.h end
 function M:SetWidth(w) self.w = w end
 function M:SetPoint(point, x) self.point, self.x = point, x self.points = self.points or {} self.points[point] = true assert(not self.restored, "SetPoint would result in anchor family connection") end
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
@@ -41,12 +42,24 @@ function M:GetUnboundedStringWidth() return #(tostring(self.text or "")) * 6 end
 function M:IsTruncated() return self:GetUnboundedStringWidth() > self:GetWidth() end
 function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() return self.highlight end
 function M:SetTitle(t) self.title = t end
-function M:SetupMenu(f) self.generator, G.dropdown = f, f end
+function M:SetupMenu(f) self.generator = f end
+function M:SetDefaultText(text) self.defaultText = text end
+function M:SignalUpdate()
+  for _, c in ipairs(G.choices(self)) do if c.chosen then return self:SetText(c.text) end end
+  self:SetText(self.defaultText)
+end
 function M:SetTooltip(f) self.tooltip = f end
--- The choices of a dropdown in the window, the profiles by default: { key, chosen, pick, tooltip } each.
+-- The choices of a dropdown, the window's profiles by default: { key, chosen, pick, text, tooltip } each.
 function G.choices(menu)
   local out = {}
-  (menu and menu.generator or G.dropdown)(nil, { CreateRadio = function(_, _, is, set, key) local c = G.frame() c.key, c.chosen, c.pick = key, is(key), function() set(key) end out[#out + 1] = c return c end })
+  menu = menu or OneButtonGoldFrame.profile
+  menu.generator(menu, { CreateRadio = function(_, label, is, set, key)
+    local c = G.frame()
+    c.key, c.chosen, c.text = key, is(key), label
+    c.pick = function() set(key) menu:SignalUpdate() end
+    out[#out + 1] = c
+    return c
+  end })
   return out
 end
 function M:GetScript(name) return self.scripts[name] end
@@ -129,7 +142,9 @@ return function()
   G.rows, G.menu, G.made = {}, {}, {}
   CreateFrame = function(_, name, parent, template)
     local f = G.frame()
+    f.parent = parent
     if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
+    if template == "SettingsListSectionHeaderTemplate" then f.Title, f.h = G.frame(), 45 end
     f.Inset, f.TopTileStreaks, f.Text = G.frame(), G.frame(), G.frame()
     f.Border, f.GoldButton, f.SilverButton, f.CopperButton = G.frame(), G.frame(), G.frame(), G.frame()
     if template == "MoneyInputFrameTemplate" then moneyFrame(f) end
@@ -203,6 +218,7 @@ return function()
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
   MoneyFrame_SetType = function(f, kind) f.moneyType = kind end
   CANCEL, SAVE, StaticPopupDialogs, G.popup = "Cancel", "Save", {}, nil
+  GENERAL, NONE = "General", "None"
   MoneyInputFrame_GetCopper = function(f) return f.amount or 0 end
   MoneyInputFrame_SetCopper = function(f, c) f.amount = c end
   MoneyInputFrame_ResetMoney = function(f) f.amount = 0 end
@@ -213,6 +229,8 @@ return function()
     function d:Hide() inserted:Hide() G.popup = nil end
     G.popup = d
     inserted:Show()
+    -- The native dropdown refreshes its selection text in OnShow.
+    for _, f in ipairs(G.made) do if f.parent == inserted and f.generator and f:IsShown() then f:SignalUpdate() end end
   end
   StaticPopup_Hide = function() G.popup:Hide() end
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }

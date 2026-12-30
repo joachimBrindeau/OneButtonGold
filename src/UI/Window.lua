@@ -3,55 +3,17 @@ local _, ns = ...
 
 local NAME, ICON = "One Button Gold", "Interface\\AddOns\\OneButtonGold\\Icon"
 
--- The profile, at the top left. Each one tells what it does in its tooltip, and the closed menu tells it of the current one.
-local function createProfiles(frame)
-  local function about(p)
-    return function(tooltip)
-      local shown = p or ns.Core.Profile()
-      GameTooltip_SetTitle(tooltip, shown.label)
-      GameTooltip_AddNormalLine(tooltip, shown.about)
-    end
-  end
-  frame.profile = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-  frame.profile:SetWidth(110)
-  frame.profile:SetPoint("TOPLEFT", 14, -28)
-  frame.profile:SetTooltip(about())
-  frame.profile:SetupMenu(function(_, menu)
-    for _, p in ipairs(ns.Planner.PROFILES) do
-      menu:CreateRadio(p.label, function(key) return ns.Core.Profile().key == key end, ns.Core.SetProfile, p.key):SetTooltip(about(p))
-    end
-  end)
-end
-
--- A menu of professions beside the profile. now: returns the chosen one. about: its tooltip. all: the name of the choice for
--- every profession, if there is one. Each profile that asks for a profession has its own, as a menu reads its label when it shows.
-local function professionMenu(frame, now, choose, about, all)
-  local menu = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-  menu:SetWidth(130)
-  menu:SetPoint("TOPLEFT", 130, -28)
-  menu:SetTooltip(function(tooltip)
-    local profession = now()
-    if not (profession or all) then return end
-    GameTooltip_SetTitle(tooltip, profession and profession.name or all)
-    GameTooltip_AddNormalLine(tooltip, profession and about or "Every profession counts.")
-  end)
-  local function chosen(id) local profession = now() return (profession and profession.id) == id end
-  menu:SetupMenu(function(_, root)
-    if all then root:CreateRadio(all, chosen, choose) end
-    for _, p in ipairs(ns.Sources.Professions()) do root:CreateRadio(p.name, chosen, choose, p.id) end
-  end)
-  return menu
-end
-
 function ns.UI.Refresh()
   if ns.UI.minimap then ns.UI.minimap:SetShown(not ns.db.hideMinimap) end
   if not ns.UI.frame or not ns.UI.frame:IsShown() then -- the arrow still leads from place to place
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
   end
-  -- Before a new plan can end this here, or both menus would show until it is made.
-  ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
-  ns.UI.frame.level:SetShown(ns.Core.PaysForSkill())
+  local menu, profile = ns.UI.frame.profile, ns.Core.Profile().key
+  if menu.profile ~= profile then
+    menu.profile = profile
+    menu:SignalUpdate()
+  end
   if ns.Core.Continue() then return end -- draws again
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
@@ -60,7 +22,6 @@ function ns.UI.Refresh()
   ns.UI.ShowGoldBar(rate, left)
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
-  ns.UI.frame.amount:SetShown(not locked)
   ns.UI.DrawLog(rate, left)
 end
 
@@ -102,10 +63,8 @@ function ns.UI.Create()
   ns.UI.frame:SetClampedToScreen(true)
   ns.UI.frame.Inset:SetPoint("BOTTOMRIGHT", -6, 66)
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings", function()
-    return "Click to limit the gold at work" .. (ns.Core.PaysForSkill() and " and what a skill point may cost" or "")
-      .. ", to set a key for the next step, to show or hide the minimap button, to turn cancelling on or off, or to refresh the plan"
-  end, function()
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings",
+    "Click for general settings, profile settings, or to refresh the plan", function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."
   end)
@@ -115,10 +74,8 @@ function ns.UI.Create()
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
   ns.UI.CreateGoldBar(ns.UI.frame)
-  ns.UI.frame.collect = professionMenu(ns.UI.frame, ns.Core.Collecting, ns.Core.SetCollecting,
-    "The route leads to every recipe of this profession that you do not know.")
-  ns.UI.frame.level = professionMenu(ns.UI.frame, ns.Core.Leveling, ns.Core.SetLeveling, "The profession to level. Only its skill counts for the plan.", "Everything")
-  createProfiles(ns.UI.frame)
+  ns.UI.frame.profile = ns.UI.ProfileMenu(ns.UI.frame, 110, function() return ns.Core.Profile().key end, ns.Core.SetProfile)
+  ns.UI.frame.profile:SetPoint("TOPLEFT", 14, -28)
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
   ns.UI.frame:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN) ns.UI.Refresh() ns.Core.Fresh() tellAddons() end)
