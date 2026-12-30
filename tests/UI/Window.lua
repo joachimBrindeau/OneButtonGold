@@ -388,7 +388,7 @@ do
   local core = G.start(true)
   OneButtonGoldFrame:Show()
   local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile
-  local function open() gear.scripts.OnClick(gear, "LeftButton") return G.popup.insertedFrame end
+  local function open() gear.scripts.OnClick(gear, "LeftButton") return G.settings().options end
   local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
   G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
@@ -398,8 +398,17 @@ do
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   local check = open().minimap eq(check.checked, true, "the minimap button is on")
-  local limit, loss = OneButtonGoldLimit, G.popup.insertedFrame.loss
+  local settings = G.settings()
+  eq(settings.template, OneButtonGoldFrame.template, "settings use the shared window")
+  eq(settings.list, nil, "settings are not a list")
+  eq(settings.points.TOPLEFT[1], OneButtonGoldFrame, "settings dock to the main window")
+  local limit, loss = OneButtonGoldLimit, settings.options.loss
+  local scroll = settings.options.parent
+  G.resize(settings, 440, 240)
+  eq(scroll.content, settings.options, "the form scrolls instead of clipping the later sections")
+  eq(scroll.bar.template, "MinimalScrollBar", "the native scrollbar is available at the smallest size")
   limit.copper.scripts.OnTabPressed(limit.copper) eq(G.focus, loss.gold, "Tab from the gold limit reaches the skill loss")
+  eq(scroll.offset > 0, true, "Tab also scrolls the focused control into view")
   G.shift = true loss.gold.scripts.OnTabPressed() G.shift = nil
   eq(G.focus, limit.copper, "Shift-Tab goes back to the gold limit")
   check.checked = false G.invest() eq(OneButtonGoldMinimapButton.shown, false, "off") eq(OneButtonGoldDB.hideMinimap, true, "and kept")
@@ -409,19 +418,31 @@ do
   local key
   local function openKey() key = open().key end
   local function click(button) key.scripts.OnClick(key, button or "LeftButton") end
-  local function press(k) key.scripts.OnKeyDown(key, k) end
+  local function press(k) eq(G.keyDown(k), true, "the key is consumed") eq(G.gameKey, nil, "the game never receives it") end
   openKey() eq(key.text, "<F>", "the key of now") limit.gold:SetFocus() click() eq(key.text, "Press a key", "waits") eq(G.focus, nil, "no amount gets the key")
   press("LSHIFT") eq(key.text, "Press a key", "Shift alone is no key") G.chord = "SHIFT-" press("G") G.chord = ""
   eq(key.text, "<SHIFT-G>", "shown") eq(key.scripts.OnKeyDown, nil, "listens no longer") eq(G.key, "F", "not before it is saved")
-  G.popup:Hide() eq(G.key, "F", "cancel changes nothing") openKey() eq(key.text, "<F>", "nor is it remembered")
-  click() press("ESCAPE") eq(key.text, "<F>", "Escape keeps the key") click() click() eq(key.text, "<F>", "so does a second click")
+  settings.cancel.scripts.OnClick(settings.cancel) eq(G.settings(), nil, "Cancel closes settings") eq(G.key, "F", "Cancel changes nothing")
+  openKey() eq(key.text, "<F>", "nor is it remembered")
+  click() press("ESCAPE") eq(key.text, "<F>", "Escape keeps the key")
+  eq(G.settings(), settings, "Escape while listening keeps settings open") eq(OneButtonGoldFrame:IsShown(), true, "it does not reach the main window")
+  click() click() eq(key.text, "<F>", "a second click also stops listening")
+  click() loss.gold:SetFocus() eq(key.scripts.OnKeyDown, nil, "a focused amount stops key capture") loss.gold:ClearFocus()
   G.invest() eq(G.savedKeys, 0, "nothing to save")
   G.secondKey, G.taken = "H", { BUTTON3 = "JUMP" } openKey() click() click("MiddleButton") G.invest()
   eq(G.key, "BUTTON3", "a mouse button too") eq(G.secondKey, "H", "the second key stays") eq(G.savedKeys, 1, "saved") G.has(G.said[#G.said], "JUMP")
   openKey() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
   openKey() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
   openKey() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
-  openKey() click() G.popup:Hide() eq(key.scripts.OnKeyDown, nil, "a closed popup does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
+  openKey() check:SetChecked(false) click() settings.CloseButton.scripts.OnClick(settings.CloseButton)
+  eq(key.scripts.OnKeyDown, nil, "a closed settings window does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
+  open() eq(check:GetChecked(), true, "the close button discards edits") check:SetChecked(false)
+  gear.scripts.OnClick(gear, "LeftButton") eq(G.settings(), nil, "the second gear click closes settings")
+  open() eq(check:GetChecked(), true, "the gear discards edits when closing")
+  MoneyInputFrame_SetCopper(limit, 200000) limit.gold:SetFocus() G.escape()
+  eq(G.settings(), nil, "Escape in a money box closes settings") eq(G.ns.char.limit, nil, "Escape does not save the money box")
+  open() check:SetChecked(false) G.escape()
+  eq(G.settings(), nil, "ordinary Escape closes settings through UISpecialFrames") eq(G.ns.db.hideMinimap, nil, "Escape discards edits")
 end
 
 do -- All three sections are available without switching profiles first.
@@ -432,7 +453,7 @@ do -- All three sections are available without switching profiles first.
   eq(window.level, nil, "no Leveler profession menu in the window")
   eq(window.collect, nil, "no Learner profession menu in the window")
   G.askSettings()
-  local options = G.popup.insertedFrame
+  local options = G.settings().options
   local headers = {}
   for _, frame in ipairs(G.made) do
     if frame.parent == options and frame.Title and frame:IsShown() then headers[#headers + 1] = frame.Title:GetText() end
@@ -461,11 +482,11 @@ do -- All three sections are available without switching profiles first.
   end
   local first = selected(options.collect)
   stage("learner", 2108, 3908) saved("earner", nil, nil)
-  G.popup:Hide() G.askSettings()
+  G.settings():Hide() G.askSettings()
   eq(selected(options.profile), "earner", "reopening discards the pending profile")
   eq(selected(options.level), false, "reopening restores All professions")
   eq(selected(options.collect), first, "reopening restores the default Learner profession")
-  eq(options.profile:GetText(), "Earner", "the closed popup menu also resets")
+  eq(options.profile:GetText(), "Earner", "the closed settings window menu also resets")
   stage("learner", 2108, 3908) G.invest() saved("learner", 2108, 3908)
   eq(window.profile:GetText(), "Learner", "saving updates the closed shortcut text")
   eq(core.Collecting().name, "Tailoring", "Learner uses the profession saved with it")

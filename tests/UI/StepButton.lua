@@ -239,9 +239,9 @@ do
   local gear = OneButtonGoldFrame.amount
   eq(gear.shown, true, "settings are available before the first scan")
   gear.scripts.OnClick(gear, "LeftButton")
-  eq(G.popup.insertedFrame.profile:IsShown(), true, "the gear opens settings during setup")
-  eq(G.popup.insertedFrame.collect:GetText(), NONE, "a character without professions sees the native empty label")
-  G.popup:Hide()
+  eq(G.settings().options.profile:IsShown(), true, "the gear opens settings during setup")
+  eq(G.settings().options.collect:GetText(), NONE, "a character without professions sees the native empty label")
+  G.settings():Hide()
   C = G.start(true) S.planCraft() OneButtonGoldCharDB.scanned = nil
   OneButtonGoldFrame:Show() eq(C.Setup(), nil, "never hides a plan in progress")
 
@@ -249,7 +249,7 @@ do
   local function row() return G.rows[4] end
   local function click() row().row.scripts.OnClick(row().row, "LeftButton") end
   eq(row().note, "Click to set", "offered") eq(G.rows[1].note, "0 of 2", "does not count")
-  click() eq(G.popup.insertedFrame.key.text, "Not bound", "the settings have it") G.popup:Hide()
+  click() eq(G.settings().options.key.text, "Not bound", "the settings have it") G.settings():Hide()
   G.key = "G" G.fire("UPDATE_BINDINGS") eq(#G.rows, 3 + addons, "set: the row is gone") eq(G.keys.G, "OneButtonGoldCastButton", "and it works for the spell already offered")
 end
 -- The skip button beside the main one: leaves out what that one shows, the same way as the menu of a row.

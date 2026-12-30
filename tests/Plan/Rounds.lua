@@ -39,7 +39,7 @@ do -- choosing a profile plans with it, also in place of work in progress
   bought() char = OneButtonGoldCharDB plan = char.plan local had = G.ns.Incoming(2)
   G.askSettings() G.invest() eq(char.plan, plan, "saving settings keeps a plan with paid materials")
   G.askSettings() MoneyInputFrame_SetCopper(OneButtonGoldLimit, 300000) G.refreshPlan()
-  eq(char.plan ~= plan, true, "the button replaces it") eq(char.limit, 300000, "with what was filled in") eq(G.popup, nil, "and closes")
+  eq(char.plan ~= plan, true, "the button replaces it") eq(char.limit, 300000, "with what was filled in") eq(G.settings(), nil, "and closes")
   eq(G.ns.Incoming(2), had, "what was paid for still counts")
   core = flip() char = OneButtonGoldCharDB plan = char.plan G.clock = G.clock + 3 * 24 * 3600
   core.RefreshPlan() eq(char.plan, plan, "old prices cannot make a plan, so it stays")
@@ -51,9 +51,11 @@ do -- what the profile sets outside the planner
   char.rounds = { n = 9, wage = char.plan.wage * 3, at = G.clock } eq(core.Poor(char.plan), true, "too poor")
   base.worth = 0.1 eq(core.Poor(char.plan), false, "worth") base.worth = worth
   G.askSettings() eq(OneButtonGoldLoss.shown, true, "skill loss is visible even in Earner") G.invest(300000, true)
-  eq(G.popup, nil, "Enter closes it") eq(char.limit, 300000, "saved") eq(char.loss, 0, "loss defaults to zero")
-  G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLimit), 300000, "shows the limit") G.popup:Hide() eq(char.limit, 300000, "cancel changes nothing")
-  G.askSettings() G.invest(0, nil, 100) eq(char.limit, nil, "empty is no limit") eq(char.loss, 100, "loss can be edited in Earner")
+  eq(G.settings(), nil, "Enter closes it") eq(char.limit, 300000, "saved") eq(char.loss, 0, "loss defaults to zero")
+  G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLimit), 300000, "shows the limit") G.settings():Hide() eq(char.limit, 300000, "cancel changes nothing")
+  G.askSettings() MoneyInputFrame_SetCopper(OneButtonGoldLimit, 0) MoneyInputFrame_SetCopper(OneButtonGoldLoss, 100)
+  OneButtonGoldLoss.copper.scripts.OnEnterPressed(OneButtonGoldLoss.copper)
+  eq(G.settings(), nil, "Enter in the loss also closes settings") eq(char.limit, nil, "empty is no limit") eq(char.loss, 100, "loss can be edited in Earner")
 end
 do -- crafting time counts, but not for a crafter
   G.start() G.learn() G.meetMerchant() local core, char = G.ns.Core, OneButtonGoldCharDB

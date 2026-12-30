@@ -49,7 +49,7 @@ end
 
 function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true })
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings",
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, "Settings",
     "Click for general settings, profile settings, or to refresh the plan", function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."

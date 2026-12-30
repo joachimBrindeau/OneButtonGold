@@ -6,7 +6,6 @@ exclude_files = { ".release", ".lua", ".luarocks" } -- CI installs Lua in the la
 globals = {
   "BINDING_NAME_ONEBUTTONGOLD_NEXT", "BINDING_NAME_ONEBUTTONGOLD_TOGGLE", "OneButtonGoldCharDB", "OneButtonGoldDB",
   "OneButtonGold_Next", "OneButtonGold_Toggle", "SLASH_ONEBUTTONGOLD1", "SLASH_ONEBUTTONGOLD2", "SlashCmdList",
-  "StaticPopupDialogs",
 }
 
 -- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
@@ -20,7 +19,7 @@ read_globals = {
   "BuyMerchantItem", "BuyTrainerService", "C_AddOns", "C_AuctionHouse", "C_Bank", "C_Container", "C_CurrencyInfo", "C_GameRules", "C_GossipInfo", "C_Item", "C_Mail",
   "C_Map", "C_MerchantFrame", "C_PlayerInteractionManager", "C_QuestLog", "C_Reputation", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearCursor", "ClearOverrideBindings", "debugprofilestop", "DIFFICULT_DIFFICULTY_COLOR", "EASY_DIFFICULTY_COLOR", "FAIR_DIFFICULTY_COLOR",
-  "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
+  "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxLinearView", "CreateScrollBoxListLinearView", "CreateVector2D", "date",
   "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
   "FlashClientIcon", "FormatShortDate", "FrameTemplate_SetButtonBarHeight", "GameFontDisable", "GameFontHighlight",
   "GameFontNormal", "GameFontNormalSmall", "GameTime_GetFormattedTime", "GameTooltip", "GENERAL", "NONE",
@@ -36,7 +35,7 @@ read_globals = {
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "MoneyInputFrame_SetNextFocus", "MoneyInputFrame_SetPreviousFocus", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "SetTrainerServiceTypeFilter",
-  "ShortestPathForever", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "StaticPopup_Hide", "StaticPopup_Show", "strsplit", "time",
+  "ShortestPathForever", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "strsplit", "time",
   "tAppendAll", "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
   "GetNumQuestChoices", "GetQuestID", "GetQuestMoneyToGet", "GetTimePreciseSec", "GetTitleText", "IsQuestCompletable", "QuestFrameDetailPanel",

@@ -74,7 +74,7 @@ do
   G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   newer() G.finish() eq(#C.Lines(), 1, "the first plan needs no click") eq(OneButtonGoldCharDB.plan.counted, nil, "and spends nothing")
   G.askSettings() G.invest(300000) eq(C.Budget(), 300000, "the amount") eq(OneButtonGoldCharDB.plan.budget, 300000, "planned with it")
-  local made = OneButtonGoldCharDB.plan newer() C.Fresh() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.popup, nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
+  local made = OneButtonGoldCharDB.plan newer() C.Fresh() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.settings(), nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
   leave() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldCharDB.plan ~= made, true, "a new visit: a new plan, also at the same prices")
   made = OneButtonGoldCharDB.plan G.second() eq(OneButtonGoldCharDB.plan, made, "once per visit")
   G.lastScan(true) made.bought = true leave()
@@ -84,7 +84,7 @@ do
   newer() G.finish() eq(OneButtonGoldFrame:IsShown(), true, "opens with the new plan") eq(OneButtonGoldCharDB.plan ~= made, true, "which replaces the paid one")
   made = OneButtonGoldCharDB.plan made.bought = true newer() C.Fresh() eq(OneButtonGoldCharDB.plan, made, "but not after a purchase in this visit") made.bought = nil
   leave() C.Lines()[1].left = 0 OneButtonGoldFrame:Hide() made = OneButtonGoldCharDB.plan G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), true, "all done: offers the next round")
-  G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan ~= made, true, "which starts by itself") eq(G.popup, nil, "without asking") eq(C.Budget(), 300000, "with the last limit")
+  G.second() newer() G.finish() eq(OneButtonGoldCharDB.plan ~= made, true, "which starts by itself") eq(G.settings(), nil, "without asking") eq(C.Budget(), 300000, "with the last limit")
   C.Scan() has(text(), "Reading prices") leave() eq(OneButtonGoldFrame.go.text:find("Reading prices"), nil, "leaving stops the wait")
 end
 -- A second visit with half of the crafts left: a new product joins, and paid materials are not bought again.

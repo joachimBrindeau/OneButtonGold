@@ -1,11 +1,11 @@
--- The settings, in the game's own popup. Nothing changes before they are saved.
+-- The settings window. Nothing changes before they are saved.
 local _, ns = ...
 
 local COLUMN, HEIGHT = 210, 30 -- where the controls begin, and how high a control row is
-local options -- the rows of the popup
+local frame, options -- the window and its scrollable form
 local height = 0
 local key -- the key on its button, false for none
-local choices -- profession choices made since the popup opened
+local choices = {} -- choices made since the window opened
 
 -- The same profile choices in the settings and in the shortcut on the main window.
 function ns.UI.ProfileMenu(parent, width, selected, pick)
@@ -54,6 +54,7 @@ local press
 local function drawKey(listening)
   options.key:SetSelected(listening or false)
   options.key:SetText(listening and "Press a key" or key and GetBindingText(key) or NOT_BOUND)
+  -- The native key scripts consume input by default. In particular Escape must not reach UISpecialFrames.
   for _, script in ipairs({ "OnKeyDown", "OnGamePadButtonDown", "OnMouseWheel" }) do options.key:SetScript(script, listening and press or nil) end
   options.listening = listening
 end
@@ -89,7 +90,7 @@ local function saveKey()
   SaveBindings(GetCurrentBindingSet())
 end
 
----------------------------------------------------------------- the popup
+---------------------------------------------------------------- the form
 
 local function save(refresh)
   local copper = MoneyInputFrame_GetCopper(options.limit)
@@ -103,18 +104,21 @@ local function save(refresh)
   if choices.profile and ns.Core.SetProfile(choices.profile) then return end
   if refresh then ns.Core.RefreshPlan() else ns.Core.Replan() end
 end
-StaticPopupDialogs.ONEBUTTONGOLD_SETTINGS = {
-  text = "One Button Gold", button1 = SAVE, button2 = CANCEL, button3 = "Refresh plan", timeout = 0, hideOnEscape = 1,
-  OnAccept = function() save() end,
-  OnAlt = function() save(true) end,
-}
+local function close() frame:Hide() end
+local function accept() save() close() end
 
-local function moneyInput(name) -- its boxes need a name
+local function moneyRow(text, name, scroll) -- the boxes need a name
   local input = CreateFrame("Frame", name, options, "MoneyInputFrameTemplate")
+  local top = height
+  row(text, input, 5)
   for _, box in ipairs({ input.gold, input.silver, input.copper }) do
-    box:SetScript("OnEnterPressed", function()
-      save()
-      StaticPopup_Hide("ONEBUTTONGOLD_SETTINGS")
+    box:SetScript("OnEnterPressed", accept)
+    box:HookScript("OnEscapePressed", close)
+    box:HookScript("OnEditFocusGained", function()
+      if options.listening then drawKey() end
+      local offset, visible = scroll:GetDerivedScrollOffset(), scroll:GetVisibleExtent()
+      if top < offset then scroll:ScrollToOffset(top, true)
+      elseif top + HEIGHT > offset + visible then scroll:ScrollToOffset(top + HEIGHT - visible, true) end
     end)
   end
   return input
@@ -148,9 +152,25 @@ local function professionMenu(text, field, all, about)
   return menu
 end
 
+local function footer(text, width, x, click)
+  local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  button:SetPoint("BOTTOM", x, 20)
+  button:SetSize(width, 26)
+  button:SetText(text)
+  button:SetScript("OnClick", click)
+  return button
+end
+
 local function create()
-  options = CreateFrame("Frame", nil, UIParent)
-  options:SetScript("OnHide", function() drawKey() end) -- no longer waits for a key
+  frame = ns.UI.NewWindow("OneButtonGoldSettingsFrame", "Settings", "settingsSize", { main = ns.UI.frame, insetTop = 28 })
+  local scroll = CreateFrame("Frame", nil, frame, "WowScrollBox")
+  scroll:SetPoint("TOPLEFT", frame.Inset, 6, -5)
+  scroll:SetPoint("BOTTOMRIGHT", frame.Inset, -15, 5)
+  local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 4, 0)
+  bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 4, 0)
+  options = CreateFrame("Frame", nil, scroll)
+  options.scrollable, frame.options = true, options
   heading(GENERAL)
   options.profile = row("Profile", ns.UI.ProfileMenu(options, 160, function() return choices.profile or ns.Core.Profile().key end,
     function(id) choices.profile = id end))
@@ -160,27 +180,43 @@ local function create()
   ns.UI.Explain(options.key, "Key for the next step", "Click, then press a key\nRight-click for no key")
   options.minimap = checkbox("Minimap button")
   options.cancel = checkbox("Cancel undercut auctions")
-  options.limit = row("Most gold at work, empty for auto", moneyInput("OneButtonGoldLimit"), 5)
+  options.limit = moneyRow("Most gold at work, empty for auto", "OneButtonGoldLimit", scroll)
   heading("Leveler")
   options.level = professionMenu("Profession to level", "level", "All professions", "Leveler only counts skill in the selected profession.")
-  options.loss = row("Most to lose for a skill point", moneyInput("OneButtonGoldLoss"), 5)
+  options.loss = moneyRow("Most to lose for a skill point", "OneButtonGoldLoss", scroll)
   heading("Learner")
   options.collect = professionMenu("Profession to collect for", "collect", nil, "Learner leads to every recipe you do not know for this profession.")
-  options:SetSize(400, height + 8)
+  options:SetHeight(height + 8)
   MoneyInputFrame_SetNextFocus(options.limit, options.loss.gold)
   MoneyInputFrame_SetPreviousFocus(options.loss, options.limit.copper)
+  local view = CreateScrollBoxLinearView()
+  view:SetPanExtent(HEIGHT)
+  ScrollUtil.InitScrollBoxWithScrollBar(scroll, bar, view)
+  frame.save = footer(SAVE, 90, -110, accept)
+  frame.cancel = footer(CANCEL, 90, -12, close)
+  frame.refresh = footer("Refresh plan", 114, 98, function() save(true) close() end)
+
+  frame:HookScript("OnShow", function()
+    choices = {}
+    for _, menu in ipairs({ options.profile, options.level, options.collect }) do menu:GenerateMenu() end
+    for input, copper in pairs({ [options.limit] = ns.char.limit or 0, [options.loss] = ns.char.loss or 0 }) do
+      MoneyInputFrame_ResetMoney(input)
+      MoneyInputFrame_SetCopper(input, copper)
+    end
+    options.minimap:SetChecked(not ns.db.hideMinimap)
+    options.cancel:SetChecked(not ns.db.keepUndercut)
+    key = GetBindingKey(ns.UI.NEXT_BINDING) or false
+    drawKey()
+    scroll:ScrollToBegin(true)
+  end)
+  frame:HookScript("OnHide", function() drawKey() end) -- no longer waits for a key
 end
 
 function ns.UI.AskSettings()
-  choices = {}
-  if not options then create() end
-  for input, copper in pairs({ [options.limit] = ns.char.limit or 0, [options.loss] = ns.char.loss or 0 }) do
-    MoneyInputFrame_ResetMoney(input)
-    MoneyInputFrame_SetCopper(input, copper)
-  end
-  options.minimap:SetChecked(not ns.db.hideMinimap)
-  options.cancel:SetChecked(not ns.db.keepUndercut)
-  key = GetBindingKey(ns.UI.NEXT_BINDING) or false
-  drawKey()
-  StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", nil, nil, nil, options)
+  if not frame then create() end
+  frame:Show()
+end
+
+function ns.UI.ToggleSettings()
+  if frame and frame:IsShown() then close() else ns.UI.AskSettings() end
 end

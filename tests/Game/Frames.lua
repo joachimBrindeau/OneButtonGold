@@ -1,9 +1,9 @@
--- Simulates frames, widgets, bindings, popups, menus, tooltips.
+-- Simulates frames, widgets, bindings, menus, tooltips.
 local G, none = ...
 
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
-for _, m in ipairs({ "SetHeight",
+for _, m in ipairs({
   "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
@@ -28,6 +28,7 @@ function M:GetRight() return self.right or 500 end
 function M:GetLeft() return self:GetRight() - self:GetWidth() end
 function M:GetWidth() return self.w or 380 end
 function M:GetHeight() return self.h end
+function M:SetHeight(h) self.h = h end
 function M:SetWidth(w) self.w = w end
 function M:SetPoint(point, ...)
   assert(not self.restored, "SetPoint would result in anchor family connection")
@@ -69,15 +70,28 @@ function G.resize(frame, w, h)
   grip.resized(frame)
 end
 
-function G.escape()
+function G.keyDown(key)
+  if key == "ESCAPE" and G.focus and G.focus.scripts.OnEscapePressed then
+    return G.focus.scripts.OnEscapePressed(G.focus)
+  end
+  for i = #G.made, 1, -1 do
+    local f = G.made[i]
+    if f:IsVisible() and f.scripts.OnKeyDown then
+      f.scripts.OnKeyDown(f, key)
+      return true -- scripts receive the key before bindings and block it by default
+    end
+  end
+  if key ~= "ESCAPE" then G.gameKey = key return end
   for _, name in pairs(UISpecialFrames) do
     local frame = _G[name]
     if frame and frame:IsShown() then frame:Hide() end
   end
 end
+function G.escape() return G.keyDown("ESCAPE") end
 
 function M:SetShown(s) if s then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
+function M:IsVisible() return self:IsShown() and (not self.parent or self.parent:IsVisible()) end
 function M:SetSize(w, h)
   local changed = w ~= self.w or h ~= self.h
   self.w, self.h = w, h
@@ -100,6 +114,7 @@ function M:SignalUpdate()
   for _, c in ipairs(G.choices(self)) do if c.chosen then return self:SetText(c.text) end end
   self:SetText(self.defaultText)
 end
+M.GenerateMenu = M.SignalUpdate
 function M:SetTooltip(f) self.tooltip = f end
 -- The choices of a dropdown, the window's profiles by default: { key, chosen, pick, text, tooltip } each.
 function G.choices(menu)
@@ -120,7 +135,7 @@ function M:EnableMouse(e) self.mouse = e end
 function M:SetEnabled(e) self.enabled = e end
 function M:SetChecked(c) self.checked = c end
 function M:GetChecked() return self.checked end
-function M:SetFocus() G.focus = self end
+function M:SetFocus() G.focus = self if self.scripts.OnEditFocusGained then self.scripts.OnEditFocusGained(self) end end
 function M:ClearFocus() G.focus = nil end
 function M:SetAlpha(a) self.alpha = a end
 function M:CreateFontString() return G.frame() end
@@ -147,15 +162,20 @@ function G.releaseRow(list, row)
   row:Hide()
 end
 
--- The player answers the popup: an amount, or nil to keep what it proposes. enter: with the key, not the button.
+function G.settings()
+  local window = OneButtonGoldSettingsFrame
+  return window and window:IsShown() and window or nil
+end
+
+-- The player saves settings: an amount, or nil to keep what it proposes. enter: with the key, not the button.
 -- loss: the same for what a skill point may lose.
 function G.invest(copper, enter, loss)
-  local d = assert(G.popup, "no popup")
+  local window = assert(G.settings(), "settings are closed")
   if copper then MoneyInputFrame_SetCopper(OneButtonGoldLimit, copper) end
   if loss then MoneyInputFrame_SetCopper(OneButtonGoldLoss, loss) end
   if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
   if enter then OneButtonGoldLimit.gold.scripts.OnEnterPressed()
-  elseif not d.info.OnAccept(d) then d:Hide() end
+  else window.save.scripts.OnClick(window.save) end
 end
 -- Opens the settings, also in a game without the window.
 function G.askSettings()
@@ -165,7 +185,7 @@ function G.askSettings()
   end
   ns.UI.AskSettings()
 end
-function G.refreshPlan() local d = assert(G.popup, "no popup") d.info.OnAlt(d) d:Hide() end -- the third button of the popup
+function G.refreshPlan() local button = assert(G.settings(), "settings are closed").refresh button.scripts.OnClick(button) end
 
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
@@ -175,6 +195,7 @@ local named = {}
 local function moneyFrame(f)
   f.gold, f.silver = G.frame(), G.frame()
   f.copper = G.frame()
+  for _, box in ipairs({ f.gold, f.silver, f.copper }) do box:SetScript("OnEscapePressed", M.ClearFocus) end
   -- The native money inputs send Tab from copper and Shift-Tab from gold to their configured neighbours.
   f.copper:SetScript("OnTabPressed", function(box)
     if G.shift then f.silver:SetFocus()
@@ -200,6 +221,7 @@ return function(reload)
   OneButtonGold_Toggle, OneButtonGold_Next, SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = nil, nil, nil, nil
   BINDING_NAME_ONEBUTTONGOLD_TOGGLE, BINDING_NAME_ONEBUTTONGOLD_NEXT = nil, nil
   G.rows, G.menu, G.made = {}, {}, {}
+  G.focus, G.gameKey = nil, nil
   CreateFrame = function(_, name, parent, template)
     local f = G.frame()
     f.parent = parent
@@ -211,6 +233,12 @@ return function(reload)
       f:SetScript("OnDragStop", function() assert(f.dragging) f.dragging = false finishPlacement(f) end)
     end
     if template == "WowScrollBoxList" then f:SetSize(parent:GetWidth() - 28, parent.h) end
+    if template == "WowScrollBox" then
+      f.GetDerivedScrollOffset = function() return f.offset end
+      f.GetVisibleExtent = function() return parent:GetHeight() - 28 - 66 - 10 end
+      f.ScrollToOffset = function(_, offset) f.offset = math.min(math.max(0, f.content:GetHeight() - f:GetVisibleExtent()), offset) end
+      f.ScrollToBegin = function() f.offset = 0 end
+    end
     if template == "SettingsListSectionHeaderTemplate" then f.Title, f.h = G.frame(), 45 end
     f.Inset, f.TopTileStreaks, f.Text = G.frame(), G.frame(), G.frame()
     if f.CloseButton then
@@ -285,7 +313,16 @@ return function(reload)
   GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
-  ScrollUtil = { InitScrollBoxListWithScrollBar = function(list, _, view) list.view = view end }
+  ScrollUtil = {
+    InitScrollBoxListWithScrollBar = function(list, _, view) list.view = view end,
+    InitScrollBoxWithScrollBar = function(scroll, bar, view)
+      scroll.bar, scroll.view = bar, view
+      for _, f in ipairs(G.made) do if f.parent == scroll and f.scrollable then scroll.content = f end end
+      assert(scroll.content, "no scrollable form")
+      scroll:ScrollToBegin()
+    end,
+  }
+  CreateScrollBoxLinearView = function() return { SetPanExtent = function(view, extent) view.pan = extent end } end
   CreateScrollBoxListLinearView = function() return { SetElementExtent = none, SetElementInitializer = function(view, _, f) view.fill = f end,
     SetElementResetter = function(view, f) view.reset = f end } end
   ColorManager = { GetColorDataForItemQuality = function(q) return { color = { WrapTextInColorCode = function(_, t) return q == 3 and "<blue>" .. t or t end } } end }
@@ -304,21 +341,12 @@ return function(reload)
   GameTooltip = { lines = {}, SetText = function(t, l) t.lines = { l } end, SetOwner = function(t, owner) t.owner = owner end, IsOwned = function(t, owner) return t.owner == owner end, SetItemByID = none, Show = none,
     AddLine = function(t, l) t.lines[#t.lines + 1] = l end, AddDoubleLine = function(t, l, value) t.lines[#t.lines + 1] = l .. " " .. tostring(value) end }
   MoneyFrame_SetType = function(f, kind) f.moneyType = kind end
-  CANCEL, SAVE, StaticPopupDialogs, G.popup = "Cancel", "Save", {}, nil
+  CANCEL, SAVE = "Cancel", "Save"
   GENERAL, NONE = "General", "None"
   MoneyInputFrame_GetCopper = function(f) return f.amount or 0 end
   MoneyInputFrame_SetCopper = function(f, c) f.amount = c end
   MoneyInputFrame_ResetMoney = function(f) f.amount = 0 end
   MoneyInputFrame_SetPreviousFocus = function(f, target) f.previousFocus = target end
   MoneyInputFrame_SetNextFocus = function(f, target) f.nextFocus = target end
-  StaticPopup_Show = function(which, text, _, _, inserted)
-    local d = { info = StaticPopupDialogs[which], text = text, insertedFrame = inserted }
-    function d:Hide() inserted:Hide() G.popup = nil end
-    G.popup = d
-    inserted:Show()
-    -- The native dropdown refreshes its selection text in OnShow.
-    for _, f in ipairs(G.made) do if f.parent == inserted and f.generator and f:IsShown() then f:SignalUpdate() end end
-  end
-  StaticPopup_Hide = function() G.popup:Hide() end
   MenuUtil = { CreateContextMenu = function(_, f) f(nil, { CreateTitle = none, CreateButton = function(_, t, g) G.menu[t] = g end }) end }
 end

@@ -48,7 +48,7 @@ end
 
 do -- one profession, chosen in settings
   leveler() G.professions = { "Leatherworking", "Tailoring" } char.read.Tailoring = "50/75" C.MakePlan()
-  local function choices() return G.choices(G.popup.insertedFrame.level) end
+  local function choices() return G.choices(G.settings().options.level) end
   local function chosen() for _, c in ipairs(choices()) do if c.chosen then return c.key end end end
   local function choose(id)
     G.askSettings()
@@ -57,11 +57,11 @@ do -- one profession, chosen in settings
   end
   G.askSettings() eq(#choices(), 3, "All professions and each profession")
   eq(choices()[1].text, "All professions", "the default is named") eq(chosen(), false, "All professions by default")
-  G.popup:Hide() eq(char.plan.points.Leatherworking, 25, "all of them count")
+  G.settings():Hide() eq(char.plan.points.Leatherworking, 25, "all of them count")
   choose(3908) eq(char.plan.points, nil, "no skill outside Tailoring") eq(#C.Lines(), 0, "so nothing to craft")
-  C = G.login(true) char = OneButtonGoldCharDB G.askSettings() eq(chosen(), 3908, "after a reload") G.popup:Hide()
+  C = G.login(true) char = OneButtonGoldCharDB G.askSettings() eq(chosen(), 3908, "after a reload") G.settings():Hide()
   choose(2108) eq(char.plan.points.Leatherworking, 25, "planned at once")
-  choose(3908) G.professions = { "Leatherworking" } G.askSettings() eq(chosen(), false, "unlearned") G.popup:Hide()
+  choose(3908) G.professions = { "Leatherworking" } G.askSettings() eq(chosen(), false, "unlearned") G.settings():Hide()
   C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
   G.professions = { "Leatherworking", "Tailoring" } choose(false) eq(char.level, nil, "everything again")
   G.professions = { "Mining" } char.level = 2575
@@ -85,7 +85,7 @@ do
   local told for _, r in ipairs(G.ns.UI.PlanRows()) do if r.text:find("Leatherworking: accept a higher loss", 1, true) then told = r.note end end
   eq(told, "100c a point", "tells what a point needs")
   local core core, l = lossy(100) eq(l and l.loss, 100, "planned at a loss")
-  G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 100, "shown again") G.popup:Hide()
+  G.askSettings() eq(MoneyInputFrame_GetCopper(OneButtonGoldLoss), 100, "shown again") G.settings():Hide()
   local line = { output = 3, unitCost = 250, usual = 250, loss = 100 }
   local function match(at) return (G.ns.Auction.MatchPrice(line, 5, { { price = at, qty = 100 } })) end
   eq(match(200), 200, "posted at a loss") eq(match(150), nil, "but not at a larger one")
