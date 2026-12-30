@@ -2,13 +2,15 @@
 local G = ...
 local eq = G.eq
 
-local function start()
-  G.start()
+local function start(setup)
+  G.new()
+  if setup then setup() end
+  G.login()
   GetLibQuestieDB = function() return {
     Support = G.zones(),
     Item = { npcDrops = function(id) return id == 50 and { 7, 8 } or nil end, objectDrops = function(id) return id == 50 and { 9 } or nil end,
-      questRewards = function(id) return id == 50 and { 600 } or nil end },
-    Npc = { name = function(id) return "Creature" .. id end, friendlyToFaction = function() end,
+      questRewards = function(id) return id == 50 and { 600 } or nil end, vendors = function(id) return id == 51 and { 7 } or nil end },
+    Npc = { name = function(id) return "Creature" .. id end, friendlyToFaction = function(id) return ({ [1] = "H", [2] = "AH", [3] = "A" })[id] end,
       spawns = function(id) return { [10] = id == 8 and { { -1, -1 } } or { { 30, 40 } } } end },
     Object = { name = function(id) return "Object" .. id end, spawns = function() return { [10] = { { 50, 60 } } } end },
     Enum = { raceMaskById = {} },
@@ -19,6 +21,59 @@ local function start()
       reputationReward = function(id) return id == 600 and { { 576, 225 } } or nil end },
   } end
   return G.ns
+end
+
+-- An NPC in the Vendors list can trade with both sides unless its group restricts it.
+do
+  local ready
+  local header = { headerID = -58 }
+  local seller = { npcID = 7, parent = header }
+  local lists = {}
+  local source = { itemID = 51, parent = seller }
+  local function setup()
+    ready = nil
+    ATTC = { HeaderConstants = { VENDORS = header.headerID }, GetRawFieldContainer = function() return {} end,
+      AddEventHandlerOnce = function(event, fn) eq(event, "OnDataCached", "wait for ATT to finish loading") ready = fn end,
+      GetRawField = function(field, id) return field == "recipeID" and id == 90 and { source } or field == "npcID" and lists[id] or nil end,
+      GetRelativeField = function(group, field, value)
+        while group do
+          if field == "nmr" and group.r and group.r ~= 1 then return true end -- 1: the Horde, as the character
+          if group[field] == value then return true end
+          group = group.parent
+        end
+      end }
+    QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 1, 2, 7 } } } end }
+  end
+  local function offered(ns)
+    for _, way in ipairs(ns.Sources.Ways(90, { prof = "Tailoring", items = { 51 } }, {})) do
+      if way.from == "vendor" and way.place then return way.place.unit end
+    end
+  end
+  for _, side in ipairs({ 1, 2, false }) do
+    local other = side == 2
+    header.r, lists[7] = side or nil, { seller }
+    local ns = start(setup)
+    local sellers = { 1, 7 }
+    eq(#ns.Vendors(51), 0, "seller data has not loaded")
+    eq(#ns.Vendors(sellers), 1, "known sellers remain usable during loading")
+    ready()
+    eq(#ns.Vendors(51), other and 0 or 1, "item seller after loading for side " .. tostring(side))
+    eq(#ns.Vendors(sellers), other and 1 or 2, "seller list after loading for side " .. tostring(side))
+    eq(offered(ns), not other and "Creature7" or nil, "recipe seller for side " .. tostring(side))
+    local auctions = ns.Vendors("Auctioneer")
+    eq(#auctions, 1, "auctioneers still need their own side")
+    eq(auctions[1].unit, "Creature1", "unchanged friendly auctioneer")
+  end
+  lists[7] = { { npcID = 7, nmr = false }, { qg = 7, parent = header, nmr = false } }
+  local ns = start(setup)
+  ready()
+  eq(#ns.Vendors(51), 0, "other NPC or quest entries do not say who can trade")
+  lists[3] = { { npcID = 3, parent = header } }
+  eq(#ns.Vendors({ 3 }), 0, "AllTheThings does not override QuestieDB when its side is known")
+  lists[7] = nil
+  ns = start(setup)
+  ready()
+  eq(#ns.Vendors(51), 0, "no source knows this seller")
 end
 
 local ns = start()

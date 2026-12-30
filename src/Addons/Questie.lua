@@ -53,6 +53,7 @@ end
 
 local function spotsOf(id)
   local ids, isObject = type(id) == "string" and service(id) or nil, id == "Mailbox"
+  local listed = ids ~= nil -- Questie's own list of a service: its side alone decides
   local kind, source = ns.SourceOf(id)
   if source then ids, isObject = { source }, kind == "o" end
   if type(id) == "table" then ids = id -- the NPCs themselves
@@ -62,10 +63,16 @@ local function spotsOf(id)
   if not ids then return end
   local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
   local from = isObject and quests.Object or quests.Npc
+  local pending
   for _, who in ipairs(ids) do
-    local friend = not isObject and from.friendlyToFaction(who) or ""
+    local friend = not isObject and not source and from.friendlyToFaction(who)
     -- An auctioneer who serves both sides has the neutral Auction House, see Auction/Visit.lua.
-    if isObject or source or friend == side or id ~= "Auctioneer" and friend:find(side) then
+    local allowed = isObject or source or friend == side or id ~= "Auctioneer" and friend == "AH"
+    if not allowed and not listed and (not friend or friend == "") then
+      allowed = ns.ATTSellerFriendly(who)
+      pending = pending or allowed == nil
+    end
+    if allowed then
       local unit = (isObject and "GameObject" or "Creature") .. who
       folk[unit] = true
       for area, spots in pairs(from.spawns(who) or {}) do
@@ -79,16 +86,17 @@ local function spotsOf(id)
       end
     end
   end
-  return out
+  return out, pending
 end
 
 -- All friendly vendors of an item, places of a service, or NPCs of a list of IDs, that stand on a map.
 function ns.Vendors(id)
   if not library() then return {} end
   if not places[id] then
-    local ok, found = pcall(spotsOf, id)
-    -- Cache failures, but not a successful lookup with no result yet: Questie may still be starting.
-    if not ok or found then places[id] = ok and found or {} end
+    local ok, found, pending = pcall(spotsOf, id)
+    -- The lists may still be loading.
+    if not ok or found and not pending then places[id] = ok and found or {} end
+    if ok then return found or {} end
   end
   return places[id] or {}
 end

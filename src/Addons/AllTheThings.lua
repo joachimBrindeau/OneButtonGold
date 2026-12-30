@@ -104,6 +104,20 @@ end
 
 function ns.ATTExchangesReady() return cached == true end
 
+-- A vendor entry without a faction restriction serves both sides. Other NPC references do not count.
+function ns.ATTSellerFriendly(id)
+  local att = ATTC
+  local vendors = att and att.HeaderConstants and att.HeaderConstants.VENDORS
+  if not (vendors and att.GetRawField and att.GetRelativeField and att.AddEventHandlerOnce) then return false end
+  if not cached then ns.Sources.loading = true return nil end
+  for _, npc in ipairs(att.GetRawField("npcID", id) or {}) do
+    if npc.npcID == id and att.GetRelativeField(npc, "headerID", vendors) and not att.GetRelativeField(npc, "nmr", true) then
+      return true
+    end
+  end
+  return false
+end
+
 local function standingOf(group)
   local min, max
   while group and not (min and max) do
