@@ -68,6 +68,7 @@ end
 -- Adds a way, with what it still needs. from: "bags", "vendor", "trainer", "ah", "quest" or "drop". where: anything ns.Nearest takes.
 local TITLES = { bags = "You have these", ah = "Auction House" }
 local function add(out, way, where, needs, near)
+  ns.Pause() -- a world drop has hundreds of places
   near = near or where and ns.Nearest(where)
   way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
   way.stop = way.from .. way.title

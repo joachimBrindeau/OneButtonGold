@@ -51,7 +51,7 @@ local function loaded(job, look)
     local again = ns.Sources.loading or ns.Time.busy
     if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
-    coroutine.yield(RETRY)
+    repeat coroutine.yield(RETRY) until not ns.QuestieBusy()
   end
 end
 
@@ -80,8 +80,9 @@ end
 local function cached(read)
   local known = {}
   return function(id)
-    known[id] = known[id] or { read(id) }
-    return unpack(known[id], 1, 4)
+    local k = known[id]
+    if not k then k = { read(id) } known[id] = k end
+    return k[1], k[2], k[3], k[4]
   end, known
 end
 

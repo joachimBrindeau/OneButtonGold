@@ -145,6 +145,13 @@ C = flip() local old = OneButtonGoldCharDB.plan G.bind = nil C.MakePlan() eq(One
 G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(OneButtonGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
 C = flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
 eq(why("Learning prices"), false, "does not blame the prices")
+do -- our own search of QuestieDB can take longer than all these looks, and always ends
+  C = flip() local before, busy = OneButtonGoldCharDB.plan, true
+  G.ns.QuestieBusy = function() return busy end
+  G.bind = nil C.MakePlan() for _ = 1, 60 do G.retry() end
+  eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Making your plan...", "and says so")
+  busy, G.bind = false, 0 G.retry() eq(#C.Lines(), 1, "plans once it is done")
+end
 
 -- An empty plan gives its main reason and one next move, never more.
 do

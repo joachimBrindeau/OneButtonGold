@@ -158,6 +158,15 @@ w = chance(0.02, 500) eq(w.kills, 50, "50 kills") eq(w.seconds, 50 * ns.Time.KIL
 w = chance(0, 500) eq(w.seconds, nil, "zero drops provide no finite hunting estimate") eq(w.kills, nil, "never show an infinite kill count")
 w = chance(0.5, 2) eq(w.seconds, nil, "two bodies tell nothing") eq(w.chance, 0.5, "it is shown") eq(w.looted, 2, "with its count") ForeverDBAPI = nil
 
+-- a drop of the whole world, with hundreds of creatures
+start(function() drops = {} for i = 1, 300 do drops[i] = 1000 + i end end)
+do
+  local pauses, pause = 0, ns.Pause
+  ns.Pause = function() pauses = pauses + 1 end
+  eq(#ways(), 300, "each is a way") eq(pauses >= 300, true, "and the game can draw between them")
+  ns.Pause = pause
+end
+
 -- a trainer
 start() w = from(ways({ skill = 200, cost = 40, level = 1, who = "Trader Bob" }), "trainer") eq(w.cost, 40, "his price") eq(w.needs, nil, "open")
 eq(from(ways({ skill = 301, cost = 40, level = 61 }), "trainer").needs[2], "Level 61", "skill, then level") eq(from(ways(false), "trainer"), nil, "he refused")

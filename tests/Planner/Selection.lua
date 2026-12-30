@@ -66,3 +66,25 @@ local cheap, free = make(1, { material = sale(80) }).lines[1].inputs[1], make(1,
 eq(cheap.source, "ah", "cheapest source") eq(cheap.unit, 80, "its price") eq(free.source, "vendor", "a price of zero is no price")
 local five = make(1, { yield = 5, now = 50 }).lines[1]
 eq(five.unitCost, 20, "cost per unit") eq(five.runs, 20, "runs of five") eq(five.usual, 51, "usual price is the median")
+
+-- One product gains the most, but takes the gold of two that gain more together.
+do
+  local opps, prices, costs = {}, {}, {}
+  for i = 1, 7 do
+    local cost, gain = i == 1 and 3400 or 1650, i == 1 and 1000 or 900
+    opps[i] = { key = "p" .. i, recipe = i, takes = { { { key = "i" .. i, qty = 1 } } }, gives = { { key = "i" .. 100 + i, qty = 1 } } }
+    costs[i], prices[100 + i] = cost, sale(math.ceil((cost + gain) / 0.95), 20)
+  end
+  local pauses = 0
+  local function plan(budget)
+    return P.Plan(opps, G.env({ prices = prices, vendor = function(id) return costs[id] end, pause = function() pauses = pauses + 1 end }), budget)
+  end
+  local p = plan(10000)
+  eq(#p.lines, 6, "six small ones instead of the large one and four") eq(p.spend, 9900, "for the same gold")
+  for _, l in ipairs(p.lines) do eq(l.key ~= "p1", true, "without the one that gains the most alone") end
+  eq(p.listed, nil, "nothing of the search is saved")
+  eq(#plan(100000).lines, 7, "all of them when there is gold for all")
+  -- Batches that cost more than the gold are not tried one by one.
+  opps, pauses, prices[101] = { opps[1] }, 0, sale(5000, 5000000)
+  eq(plan(34000).lines[1].runs, 3, "as many as the gold allows") eq(pauses < 100, true, "found without counting down from 100000")
+end

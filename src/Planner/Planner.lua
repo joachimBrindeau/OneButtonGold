@@ -358,21 +358,36 @@ local function try(c, n, stock, gold, env)
     loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
 
--- Tells which numbers of runs try() surely refuses, without the work of trying them: they cost more than the gold, or at best
--- do not pay for the trips and the loads of their goods. Nil when we cannot tell: a part can be made for several runs at once,
--- and what we own may need a reason why it stays unused, which try() gives.
+-- What try() surely refuses, without the work of trying it. Returns the most runs that the gold allows, up to c.runs, and a function
+-- that tells of a number of runs whether it at best does not pay for its trips and the loads of its goods, then whether no
+-- smaller one does either. Without that function when we cannot tell: a part can be made for several runs at once, and what
+-- we own may need a reason why it stays unused, which try() gives.
 local function refused(c, stock, gold, env)
   local resold, todo, gain, buys = P.FromVendor(c.o) and c.id, {}, c.income, false
   for _, u in ipairs(c.units) do
-    if u.recipe then return end
+    if u.recipe then return c.runs end
     if u.id == resold or stock.owned[u.id] <= 0 then
       gain, buys = gain - u.qty * u.unit, true
       env.errand(todo, u.source, u.id)
     else gain = gain - u.qty * resale(u, env) end
   end
   local skilled = skill(c.o, 1, over(stock.gained), env) > 0
-  if skillOnly(env) and not skilled then return function() return true end end
-  if not buys then return end
+  if skillOnly(env) and not skilled then return 0 end
+  if not buys then return c.runs end
+  local function affordable(n)
+    local spend = 0
+    for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
+    return spend <= math.max(0, gold) + 0.001 -- a hair more, as sums are rounded
+  end
+  local most = c.runs
+  if not affordable(most) then -- more runs never cost less, so halve the range
+    local beyond = most
+    most = 0
+    while beyond - most > 1 do
+      local middle = math.floor((most + beyond) / 2)
+      if affordable(middle) then most = middle else beyond = middle end
+    end
+  end
   env.errand(todo, "post", c.id)
   local wage, trips = env.wage or 0, newTrips(todo, stock)
   gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
@@ -380,45 +395,47 @@ local function refused(c, stock, gold, env)
   local timed = not (profile(env).skillTime < 1 and skilled) -- else its time may count for nothing
   local id, had = c.id, stock.goods[c.id] or 0
   local before = env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
-  return function(n)
-    local spend = 0
-    for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
-    if spend > math.max(0, gold) + 0.001 then return true end -- a hair more, as sums are rounded
-    if not timed then return false end
+  if not timed then return most end
+  return most, function(n)
     local more = before and math.max(0, env.fills(id, had + n * c.yield, env.slots) - before) or 0
-    return gain * n - (trips + more * P.TRIPS) * wage < -0.001
+    local no = gain * n - (trips + more * P.TRIPS) * wage < -0.001
+    return no, no and more == 0 and gain >= 0
   end
 end
 
 -- The most profitable way to fit this product in. A recipe that runs out is left out, so its material is bought,
 -- and buying everything is tried too: knowing a recipe must not make the plan worse.
+-- Also returns true when leaving a recipe out made the difference.
 local function fitBest(o, env, stock, left, share, swap)
   local known = setmetatable({ skip = over(env.skip) }, { __index = env })
-  local best, changed
+  local best, changed, swapped
   while true do
     if env.pause then env.pause() end
     local c = candidate(o, known, changed)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
     local gold, short = c and math.min(left, share - env.have(c.id) * c.cost / c.yield), nil
-    local no = c and refused(c, stock, gold, env)
-    for n = c and c.runs or 0, 1, -1 do
+    local most, no = 0, nil
+    if c then most, no = refused(c, stock, gold, env) end
+    for n = most, 1, -1 do
       if env.pause then env.pause() end
-      local fit, by
-      if not (no and no(n)) then fit, by = try(c, n, stock, gold, env) end
+      local fit, by, skip, rest
+      if no then skip, rest = no(n) end
+      if rest then short = nil break end
+      if not skip then fit, by = try(c, n, stock, gold, env) end
       if fit then
         -- Runs that give no more points, or need another load, may not pay for their time: also try without them.
         for _, fewer in pairs({ fit.enough or 0, fit.oneLoad or 0 }) do
           local less = fewer > 0 and try(c, fewer, stock, gold, env)
           if less and less.value > fit.value then fit = less end
         end
-        if not best or fit.value > best.value then best = fit end
+        if not best or fit.value > best.value then best, swapped = fit, changed end
         break
       end
       short = by -- even when a smaller batch fits, a larger one may fit without this recipe
     end
     local makes = not c -- without a part to make, planning without recipes gives the same
     for _, u in ipairs(c and c.units or {}) do makes = makes or u.recipe end
-    if not swap or known.recipes == false or not makes then return best
+    if not swap or known.recipes == false or not makes then return best, swapped
     elseif short then known.skip[short] = true
     else known.recipes = false end
     changed = true
@@ -474,13 +491,15 @@ end
 --       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
+-- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
 local function fill(opps, env, budget, swap)
+  local swapped = false
   local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   local way = profile(env)
-  for percent = way.listed * 100, way.maxListed * 100 do
+  for percent = way.listed * 100, (env.mostListed or way.maxListed) * 100 do
     if budget > 0 and budget - left >= budget * P.FILLED then break end
     now.listed = percent / 100
     local open, best, still = opps
@@ -488,8 +507,10 @@ local function fill(opps, env, budget, swap)
       best, still = nil, {}
       for _, o in ipairs(open) do
         local line = lines[P.Product(o)]
-        local fit = (not line or line.key == o.key) and fitBest(o, now, stock, left, budget * way.share, swap)
+        local fit, other
+        if not line or line.key == o.key then fit, other = fitBest(o, now, stock, left, budget * way.share, swap) end
         if fit then
+          swapped = swapped or other
           still[#still + 1] = o -- what does not fit now will not fit later
           if not best or better(fit, best) then best = fit end
         end
@@ -511,14 +532,17 @@ local function fill(opps, env, budget, swap)
   plan.lines = partsFirst(plan.lines)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
-  return plan
+  plan.listed = now.listed
+  return plan, swapped
 end
 
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
 local function bestPlan(opps, env, budget)
-  local swapped, plain = fill(opps, env, budget, true), fill(opps, env, budget)
-  return plain.value > swapped.value and plain or swapped
+  local plan, swapped = fill(opps, env, budget, true)
+  if not swapped then return plan end
+  local plain = fill(opps, env, budget)
+  return plain.value > plan.value and plain or plan
 end
 
 -- What a plan earns for each second it takes, trips included.
@@ -530,6 +554,35 @@ local function earn(opps, env, budget, best)
   plan.wage = wageOf(plan) -- also for the recipes worth learning
   if best and plan.wage <= best.wage then return best end
   return earn(opps, env, budget, plan)
+end
+
+-- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without
+-- each product, and leave out the one whose absence earns the most, until none does. Never by listing a larger part of the
+-- market than the first plan did: that only looks better.
+local function improve(opps, env, budget, best)
+  if best.spend < budget * P.FILLED then return best end
+  local terms = setmetatable({ unused = false, mostListed = env.mostListed or best.listed }, { __index = env }) -- what is left out here needs no reason
+  local top, fewer = best, nil
+  for _, l in ipairs(best.lines) do
+    if not l.part then
+      local rest = {}
+      for _, o in ipairs(opps) do if o.key ~= l.key then rest[#rest + 1] = o end end
+      local plan = earn(rest, terms, budget)
+      if plan.wage > top.wage then top, fewer = plan, rest end
+    end
+  end
+  if not fewer then return best end
+  return improve(fewer, terms, budget, top)
+end
+
+-- Those that could be in a plan at all, with the largest part of the market it may list.
+local function plannable(opps, env)
+  local out, most = {}, setmetatable({ listed = profile(env).maxListed }, { __index = env })
+  for _, o in ipairs(opps) do
+    if env.pause then env.pause() end
+    if candidate(o, most) then out[#out + 1] = o end
+  end
+  return out
 end
 
 -- The professions with a recipe that is hard enough for the profile and could be made now, were its loss accepted:
@@ -568,11 +621,13 @@ end
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
   env = setmetatable({ costs = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
-  local best = earn(opps, env, budget)
+  local best = improve(plannable(opps, env), env, budget, earn(opps, env, budget))
+  best.listed = nil -- only for the search, and plans are saved
   if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
   local needs = lossNeeded(opps, env, budget)
   local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
+  plan.listed = nil
   for prof, loss in pairs(needs) do
     if loss > terms.loss and not (plan.points and plan.points[prof]) then
       plan.needs = plan.needs or {}

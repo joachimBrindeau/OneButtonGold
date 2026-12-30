@@ -117,6 +117,12 @@ local function searchPending()
   if searching then ns.Sources.loading = true end
   return searching
 end
+-- True while our own work on the library goes on: it ends by itself, so looking again before that finds nothing new.
+function ns.QuestieBusy()
+  if searching then return true end
+  for _, state in pairs(named) do if state == "busy" then return true end end
+  return false
+end
 function ns.FindRecipeItems(recipes)
   if searching then return searchPending() end
   local wanted, locale = {}, GetLocale()
