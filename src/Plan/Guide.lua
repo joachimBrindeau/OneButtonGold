@@ -46,7 +46,7 @@ function C.Go(phase, text, near, about, skip)
   if canMark(near) then
     step.near = near
     step.run = function() markByClick(near, true) end
-  end
+  else step.about = about or "Its place is not on your map" end
   return step
 end
 

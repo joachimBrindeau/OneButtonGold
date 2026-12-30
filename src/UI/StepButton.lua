@@ -15,6 +15,7 @@ end
 -- For the tooltip: what happens and why, how far to go, and what waits for the end of a fight.
 local function details()
   local out = { shown and shown.about }
+  if shown and shown.busy then out[#out + 1] = "The Auction House is busy. You can click in a moment" end
   out[#out + 1] = shown and shown.near and ns.Time.Away(shown.near) or nil
   if shown and InCombatLockdown() and (shown.spell or shown.item) then out[#out + 1] = "Waits until the fight is over" end
   return out[1] and table.concat(out, "\n")
@@ -105,12 +106,24 @@ function ns.UI.OfferSpell(step)
   end
 end
 
+-- The Auction House takes no click now. Most of these waits are too short to read: the label only tells after a moment.
+local BUSY = 0.5
+local busySince
+local function busyLabel(step)
+  if not step.busy then busySince = nil return end
+  if not busySince then
+    busySince = GetTimePreciseSec()
+    C_Timer.After(BUSY, ns.RefreshStep)
+  end
+  return GetTimePreciseSec() - busySince >= BUSY and "Busy, then: " .. step.text or nil
+end
+
 local function show(step, waiting)
   shown = step
   ns.UI.OfferSpell(step)
   if not waiting then ns.Core.Guide(step) end
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
-  ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or step.text)
+  ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or busyLabel(step) or step.text)
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   ns.UI.frame.skip:SetEnabled(step.skip ~= nil)
   -- The mouse stays there from step to step, including over the secure overlay.

@@ -272,6 +272,20 @@ do
   G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
 end
 
+do -- A button that cannot be clicked says why. A short wait does not change its text.
+  C = G.start(true)
+  C.NextStep = function() return G.ns.Auction.WhenReady(G.ns.Step("post", "Post 5 Item5", function() end)) end
+  G.throttled = true OneButtonGoldFrame:Show()
+  local button = OneButtonGoldFrame.go
+  local function tip() button.scripts.OnEnter() return table.concat(GameTooltip.lines, "\n") end
+  eq(button.enabled, false, "busy") eq(button.text, "Post 5 Item5", "no flicker at first") has(tip(), "The Auction House is busy")
+  G.ms = G.ms + 500 G.tick() eq(button.text, "Busy, then: Post 5 Item5", "then the label tells too")
+  G.throttled = false G.ns.RefreshStep() eq(button.enabled, true, "ready") eq(button.text, "Post 5 Item5") eq(tip():find("busy", 1, true), nil, "no longer busy")
+  G.throttled = true G.ns.RefreshStep() eq(button.text, "Post 5 Item5", "a new wait starts again")
+  C.NextStep = function() return C.Go("bank", "Go to the bank") end G.ns.RefreshStep()
+  eq(button.enabled, false, "nowhere to lead to") has(tip(), "not on your map")
+end
+
 -- A visit moves on with the game's events. The look each second is only for one that got lost.
 do
   local function arrive()

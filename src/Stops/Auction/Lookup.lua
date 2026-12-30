@@ -100,7 +100,7 @@ end
 -- A click while the game is still busy with a lookup could get lost: the button waits for it.
 function A.WhenReady(step)
   more = step and step.run and not C_AuctionHouse.IsThrottledMessageSystemReady() or false
-  if more then step.run, step.waits = nil, true end
+  if more then step.run, step.waits, step.busy = nil, true, true end
   return step
 end
 function A.Waits() return more end
