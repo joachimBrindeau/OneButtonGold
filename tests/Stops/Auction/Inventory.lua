@@ -46,7 +46,14 @@ do
   own({ 5, 15 }) listed(15, "the clean answer counts")
   eq(G.asked, inFlight + 1, "no more queries needed")
 
-  posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once") G.second() own({ 5, 100 }) listed(100, "not twice")
+  local function value(copper, what) eq(select(2, G.ns.Ledger.Coming()), copper, what) end
+  posted() C.Run() eq(#G.posted, 1, "posted") listed(100, "counts at once")
+  value(95000, "the new post is valued after the cut even before a recount")
+  G.fire("AUCTION_HOUSE_CLOSED") G.login() value(95000, "leaving before the recount keeps that value")
+  selling({ 5, 40, total = 1000 }, { 5, 60, total = 800 })
+  value(83600, "active asks are counted after exactly one cut, weighted by quantity")
+
+  posted() C.Run() G.second() own({ 5, 100 }) listed(100, "not twice")
   G.fire("AUCTION_HOUSE_CLOSED") G.login() listed(100, "after a reload")
   posted() G.second() local before = G.asked C.Run() G.second() eq(G.asked, before + 1, "asked after the goods left the bags") own({ 5, 100 }) listed(100, "once")
 

@@ -52,7 +52,7 @@ function ns.UI.GoldTooltip(bar)
   addValue("In your mailbox", ns.Money(mailbox))
   addValue("Sold, not delivered yet", ns.Money(sales.copper))
   for _, s in ipairs(sales) do GameTooltip:AddDoubleLine("   " .. s.name .. " x" .. s.qty, ns.Money(s.copper), 1, 1, 1, 1, 1, 1) end
-  addValue("Still on sale, if all sell", ns.Money(auctions))
+  addValue("Still on sale after the cut, if all sell", ns.Money(auctions))
   addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   addValue("Profit so far", ns.Signed(ns.Ledger.Earned() or 0, ns.Money))

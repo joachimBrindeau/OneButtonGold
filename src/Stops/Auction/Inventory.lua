@@ -37,6 +37,14 @@ end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
 function A.Counted() return not A.Cancelling() and (not recount or not ns.Awaiting(since)) end
 
+-- Average proceeds per listed unit, before any deposit refund. Active auction quotes and new posts are gross.
+local function addListing(listed, asked, id, qty, unit)
+  local n = listed[id] or 0
+  asked[id] = ((asked[id] or 0) * n + ns.Planner.Net(unit or 0) * qty) / (n + qty)
+  listed[id] = n + qty
+end
+function A.CountPost(id, qty, unit) addListing(ns.char.listed, ns.char.asked, id, qty, unit) end
+
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
 -- A notification: such as a sale. AuctionReprice does it for a cancel, when needed.
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
@@ -56,9 +64,8 @@ function A.CountListed()
       local id = a.itemKey.itemID
       if not removed[a.auctionID] then
         if a.status == Enum.AuctionStatus.Active then
-          local n, net = listed[id] or 0, ns.Planner.Net(a.buyoutAmount or a.bidAmount or 0) -- for one
-          asked[id] = ((asked[id] or 0) * n + net * a.quantity) / (n + a.quantity)
-          listed[id], active[#active + 1] = n + a.quantity, a
+          addListing(listed, asked, id, a.quantity, a.buyoutAmount or a.bidAmount)
+          active[#active + 1] = a
         else sold[#sold + 1] = a end
       end
     end

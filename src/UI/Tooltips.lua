@@ -72,8 +72,8 @@ function ns.UI.RowTooltip(row)
   if l then
     addValue("Costs you", ns.Money(l.unitCost))
     if l.loss then addValue("You accept to lose", ns.Money(l.loss)) end
-    addValue("Planned at", ns.Money(l.price))
-    addValue("Usual price", ns.Money(l.usual))
+    addValue("Planned asking price", ns.Money(l.price))
+    addValue("Usual asking price", ns.Money(l.usual))
     if l.unitCost > 0 then
       GameTooltip_AddNormalLine(GameTooltip, ("A %.0f%% return after the auction cut."):format((ns.Planner.Net(l.price) / l.unitCost - 1) * 100))
     end
@@ -95,7 +95,7 @@ function ns.UI.RowTooltip(row)
   if ns.UI.OnRoute(learn) then collected(item) GameTooltip:Show() return end
   if learn then
     if learn.ask then addValue("Worth paying up to", ns.Rounded(learn.worth))
-    elseif learn.from == "bags" or learn.from == "craft" then addValue("Would sell for", ns.Money(learn.cost))
+    elseif learn.from == "bags" or learn.from == "craft" then addValue("Would bring after the cut", ns.Money(learn.cost))
     else addValue("Costs", learn.costs and ns.Sources.CostText(learn.cost, learn.costs) or ns.Money(learn.cost)) end
     earning(learn)
     if learn.from == "drop" then addValue("Drops", ns.Collector.Chance(learn)) end
