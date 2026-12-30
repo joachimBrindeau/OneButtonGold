@@ -49,8 +49,10 @@ function ns.Purchases(shortages)
   end
   for _, l in ipairs(ns.Lines()) do
     if ns.Planner.Resells(l) then
+      -- A later scan can lower the sale price while the round goes on.
+      local limit = math.min(l.inputs[1].unit * ns.Planner.SLIPPAGE, ns.Planner.Net(l.price) + (l.loss or 0))
       local s = { id = l.output, qty = l.left, bags = l.toPost, mail = 0, line = l,
-        unit = l.unitCost, limit = l.inputs[1].unit * ns.Planner.SLIPPAGE, source = "vendor" }
+        unit = l.unitCost, limit = limit, source = "vendor" }
       items[#items + 1] = s
       if not (byID[s.id] and byID[s.id].delivery) then byID[s.id] = s end
     end

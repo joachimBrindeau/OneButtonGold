@@ -94,6 +94,13 @@ eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "th
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
+do -- The 52c ask beats the vendor's 50c price, but its proceeds do not.
+  C = flip()
+  G.scan["5"] = 52
+  C.MakePlan()
+  eq(find(5), nil, "a resale that loses after the auction cut is not planned")
+  eq(phase("vendor"), nil, "nothing to buy for a losing resale")
+end
 C = flip() S.drop() G.bag[5] = 1000 C.MakePlan() eq(#C.Lines(), 0, "enough of it to sell") G.bound[5] = true C.MakePlan() eq(#C.Lines(), 1, "what is soulbound is no stock")
 C = materials() eq(C.InUse(), true, "paid materials to use") line().left = 0 eq(C.InUse(), nil, "all of them used")
 C = flip() G.ns.Sources.Opportunities = function() error("broken") end pcall(C.MakePlan) eq(C.Planning(), false, "an error does not leave it planning for ever")
@@ -204,6 +211,26 @@ do
   G.clock = G.clock + 10 OneButtonGoldCharDB.scanned = G.clock - 5 G.scan["5"], G.scan["6"] = 500, 500 C.Fresh()
   s, p = total() eq(OneButtonGoldCharDB.plan, plan, "the same plan") eq(#C.Lines(), lines, "the same products") eq(s, spend, "the same cost") eq(p < profit, true, "a smaller gain")
   local before = p G.scan["5"] = 400 C.Fresh() p = select(2, total()) eq(p, before, "once per scan")
+end
+
+do -- A later scan can find a loss on the copies we have not bought yet.
+  C = bought()
+  local plan, l = OneButtonGoldCharDB.plan, find(5)
+  G.bag[5], l.toPost, l.left = 50, 50, 50 -- half of this round was bought
+  local function scan(price)
+    G.clock, G.scan["5"] = G.clock + 10, price
+    OneButtonGoldCharDB.scanned = G.clock - 5
+    C.Fresh()
+    eq(OneButtonGoldCharDB.plan, plan, "the started plan stays")
+  end
+  scan(54)
+  eq(#G.ns.ToBuy(), 1, "the known vendor price still makes a gain after the cut")
+  scan(52)
+  eq(#G.ns.ToBuy(), 0, "do not buy more when only the gross ask beats the vendor price")
+  local gold, qty = G.gold, l.toPost
+  G.meetMerchant()
+  eq(G.gold, gold, "no automatic purchase of the losing resale")
+  eq(phase("post")[1].qty, qty, "already bought goods still wait to post")
 end
 
 do -- goods skipped this time are posted with the next plan, those never wanted are not
