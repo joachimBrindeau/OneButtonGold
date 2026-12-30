@@ -100,7 +100,7 @@ function ns.UI.Create()
   tinsert(UISpecialFrames, "OneButtonGoldFrame") -- Escape closes it
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, function() ns.UI.AskSettings() end, "Settings", function()
     return "Click to limit the gold at work" .. (ns.Core.PaysForSkill() and " and what a skill point may cost" or "")
-      .. ", to set a key for the next step, to show or hide the minimap button, or to refresh the plan"
+      .. ", to set a key for the next step, to show or hide the minimap button, to turn cancelling on or off, or to refresh the plan"
   end, function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."

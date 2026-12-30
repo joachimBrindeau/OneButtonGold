@@ -239,6 +239,16 @@ do -- the window lists them in a section of their own, which the button opens
   eq(text(), "Go to the Auction House to cancel", "leads there, as every section does") eq(C.NextStep().phase, "cancel")
   local time = G.ns.Time.Left() OneButtonGoldCharDB.undercut = {} eq(time > G.ns.Time.Left(), true, "and counts in the time left") OneButtonGoldCharDB.undercut = none
 end
+do -- the switch in the settings
+  local function switch(on) G.askSettings() G.popup.insertedFrame.cancel.checked = on G.invest() end
+  has(undercut({ { 800, 50 } }), "Cancel 100 Item5") G.askSettings() eq(G.popup.insertedFrame.cancel.checked, true, "on by default") G.popup:Hide()
+  switch(false) eq(text():find("Cancel", 1, true), nil, "off: no cancel") eq(S.phase("cancel"), nil, "nor listed")
+  kept("off on a later visit too", { { 800, 50 } }, function() OneButtonGoldDB.keepUndercut = true end) eq(#G.searches, 0, "and no lookup")
+  G.askSettings() eq(G.popup.insertedFrame.cancel.checked, false, "says so") G.popup:Hide()
+  switch(true) text() G.results(5) has(text(), "Cancel 100 Item5", "on again")
+  G.fire("AUCTION_HOUSE_CLOSED") eq(C.NextStep().phase, "cancel", "leads there") switch(false) eq(C.NextStep().phase == "cancel", false, "off: no trip")
+  switch(true)
+end
 do -- the chat line of the game answers a cancel too, before or after the event, or without it
   local notice = Enum.AuctionHouseNotification.AuctionRemoved
   local function event() G.fire("AUCTION_CANCELED", 0) end

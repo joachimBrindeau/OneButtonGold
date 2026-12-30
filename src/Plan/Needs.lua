@@ -213,10 +213,10 @@ function ns.ToCollect()
 end
 
 -- Our auctions to take back, one item for each: only what current listings confirmed, never what a scan makes likely.
--- None once prices are too old to plan with: then we no longer know.
+-- None once prices are too old to plan with: then we no longer know. Nor when the player turned cancelling off.
 function ns.ToCancel()
   local out = {}
-  for auctionID, u in pairs((ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
+  for auctionID, u in pairs((ns.db.keepUndercut or ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
     if not u.ends or time() < u.ends then
       out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
         why = u.sent and ns.Awaiting(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }

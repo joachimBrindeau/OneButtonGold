@@ -64,6 +64,7 @@ local function save()
   ns.Core.SetLimit(copper > 0 and copper or nil)
   if options.loss:IsShown() then ns.char.loss = MoneyInputFrame_GetCopper(options.loss) end
   ns.db.hideMinimap = not options.minimap:GetChecked() or nil
+  ns.db.keepUndercut = not options.cancel:GetChecked() or nil
   saveKey()
 end
 local function accept()
@@ -90,6 +91,12 @@ local function moneyInput(name) -- its boxes need a name
   return input
 end
 
+local function checkbox(place, text)
+  local box = row(place, text, CreateFrame("CheckButton", nil, options, "MinimalCheckboxTemplate"))
+  box:SetHitRectInsets(-COLUMN, 0, 0, 0) -- its name can be clicked too
+  return box
+end
+
 local function create()
   options = CreateFrame("Frame", nil, UIParent)
   options:SetScript("OnHide", function() drawKey() end) -- no longer waits for a key
@@ -97,10 +104,10 @@ local function create()
   options.key:SetSize(160, 22) -- as in the game's options
   options.key:SetScript("OnClick", clickKey)
   ns.UI.Explain(options.key, "Key for the next step", "Click, then press a key\nRight-click for no key")
-  options.minimap = row(2, "Minimap button", CreateFrame("CheckButton", nil, options, "MinimalCheckboxTemplate"))
-  options.minimap:SetHitRectInsets(-COLUMN, 0, 0, 0) -- its name can be clicked too
-  options.limit = row(3, "Most gold at work, empty for auto", moneyInput("OneButtonGoldLimit"), 5)
-  options.loss, options.lossLabel = row(4, "Most to lose for a skill point", moneyInput("OneButtonGoldLoss"), 5)
+  options.minimap = checkbox(2, "Minimap button")
+  options.cancel = checkbox(3, "Cancel undercut auctions")
+  options.limit = row(4, "Most gold at work, empty for auto", moneyInput("OneButtonGoldLimit"), 5)
+  options.loss, options.lossLabel = row(5, "Most to lose for a skill point", moneyInput("OneButtonGoldLoss"), 5)
   MoneyInputFrame_SetPreviousFocus(options.loss, options.limit.copper)
 end
 
@@ -108,7 +115,7 @@ end
 function ns.UI.AskSettings()
   if not options then create() end
   local loses = ns.Core.PaysForSkill()
-  options:SetSize(400, (loses and 4 or 3) * HEIGHT + 8)
+  options:SetSize(400, (loses and 5 or 4) * HEIGHT + 8)
   options.loss:SetShown(loses)
   options.lossLabel:SetShown(loses)
   MoneyInputFrame_SetNextFocus(options.limit, loses and options.loss.gold or nil)
@@ -117,6 +124,7 @@ function ns.UI.AskSettings()
     MoneyInputFrame_SetCopper(input, copper)
   end
   options.minimap:SetChecked(not ns.db.hideMinimap)
+  options.cancel:SetChecked(not ns.db.keepUndercut)
   key = GetBindingKey(ns.UI.NEXT_BINDING) or false
   drawKey()
   StaticPopup_Show("ONEBUTTONGOLD_SETTINGS", nil, nil, nil, options)

@@ -39,6 +39,7 @@ ns.On("PLAYER_LOGIN", function()
   ns.db, ns.char, OneButtonGoldDB, OneButtonGoldCharDB = db, char, db, char
   char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
+  -- db.keepUndercut: true when the player turned cancelling off in the settings.
   -- db.bags: the bags that QuestieDB knows, see Questie.lua.
   -- db.special: what vendors sell for more than gold: { price, costs, stock, who, others }, see Vendors.lua.
   -- who: the seller seen last. others: the same of each seller seen before, by name.

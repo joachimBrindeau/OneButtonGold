@@ -130,6 +130,7 @@ end
 
 -- What an auction must bring back when it is worth a lookup: the last scan saw a lower price, and we did not look since.
 local function suspect(a)
+  if ns.db.keepUndercut then return end
   local at, id, c = checked[a.auctionID], a.itemKey.itemID, cancelling[a.auctionID]
   if c and waiting(c) or ns.Core.Passed(a.auctionID) then return end
   if at and at >= (ns.char.scanned or 0) or not a.buyoutAmount or a.bidder then return end
