@@ -13,7 +13,7 @@ end
 return function()
   local spells = { [2259] = "Alchemy", [2018] = "Blacksmithing", [7411] = "Enchanting", [4036] = "Engineering", [2108] = "Leatherworking",
     [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting", [2366] = "Herbalism" }
-  C_Spell = { GetSpellName = function(id) return spells[id] end, GetSpellInfo = function() return { castTime = G.cast } end }
+  C_Spell = { GetSpellName = function(id) return spells[id] end, GetSpellInfo = function(id) assert(id, "Usage: C_Spell.GetSpellInfo(spellIdentifier)") return { castTime = G.cast } end }
   GetProfessions = function()
     local t = {}
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end

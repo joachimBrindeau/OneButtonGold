@@ -243,7 +243,13 @@ local function round(cost, action, held, contest)
     eq(ns.KeptAside(3), 0, "the completed step releases its good")
     return
   end
+  local function listed(key) for _, p in ipairs(C.Phases()) do if p.key == key then return p.items end end return {} end
+  local owner = ns.char.deliveryOwner ns.char.deliveryOwner = nil
+  local items = listed("delivery") local last = items[#items]
+  eq(last and last.line, ns.Line(5), "goods that a balance pays for are a delivery") eq(last.note ~= "", true, "with their cost")
+  eq(#listed("craft"), 0, "not a craft: they have no recipe") ns.char.deliveryOwner = owner
   eq(C.NextStep().phase, "delivery", "the chosen resale leads to its quest first")
+  for _, i in ipairs(listed("delivery")) do eq(i.line, nil, "once chosen, its steps are listed instead") end
   eq(ns.Deliveries.Rows()[1].name, title .. " at " .. vendor.name, "the row names the source")
   eq(ns.Deliveries.Rows()[1].note, "1 " .. input, "the row shows the known cost")
   eq(ns.KeptAside(1), 1, "the turn-in is kept out of the posting stock")

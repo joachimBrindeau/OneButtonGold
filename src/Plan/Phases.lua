@@ -48,6 +48,7 @@ function C.Phases()
   local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
   local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
+  local deliveries, owner = ns.Deliveries.Rows(), ns.char.deliveryOwner
   for _, s in ipairs(ns.Purchases()) do
     cost[s.source] = cost[s.source] + s.qty * s.unit
     s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
@@ -55,13 +56,15 @@ function C.Phases()
     table.insert(buy[s.source], s)
   end
   for _, l in ipairs(ns.Lines()) do
-    if l.left > 0 and not ns.Planner.Resells(l) then
+    if l.left > 0 and l.recipe then
       seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
         done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
         points = leveling and (ns.char.recipes[l.recipe] or {}).points or nil, -- the skill one craft gives
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
+    elseif l.left > 0 and l.exchange and not (owner and owner.line == l.key) then -- the steps of a chosen one are listed already
+      deliveries[#deliveries + 1] = { id = l.output, qty = l.left * l.yield, line = l, note = ns.Sources.CostText(l.exchange.cost, l.exchange.costs) }
     end
     if l.toPost > 0 then table.insert(ns.ReadyToPost(l) and post or keep, { id = l.output, qty = l.toPost, line = l }) end
   end
@@ -83,7 +86,7 @@ function C.Phases()
     { key = "cancel", label = "Cancel", items = ns.ToCancel() },
     { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
-    { key = "delivery", label = "Deliveries", items = ns.Deliveries.Rows() },
+    { key = "delivery", label = "Deliveries", items = deliveries },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "sell", label = "Sell to vendor", items = sell },
