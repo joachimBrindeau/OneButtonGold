@@ -38,12 +38,17 @@ do
     return C.Lines()[1].output, C.Lines()[2].output
   end
   local first, second = run({ 5, 6 })
-  G.results(second) eq(text(), "Checking prices (1 of 2)...", "no click before all prices are there")
+  G.results(second) has(text(), "1 of 2: Post 5 Item" .. second, "what has a price can be posted")
   G.results(first) has(text(), "1 of 2: Post 5 Item" .. first)
   local searches, asked = #G.searches, G.asked
   C.Run() G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second()
   has(text(), "2 of 2: Post 5 Item" .. second, "the next at once") eq(#G.searches, searches, "no lookup in between") eq(G.asked, asked, "nor a count")
   C.Run() G.fire("AUCTION_HOUSE_AUCTION_CREATED", 2) G.second() eq(#G.posted, 2, "one click each") eq(G.asked, asked + 1, "counted after the last")
+  -- One price is slow: the other is posted meanwhile, and nothing is asked between the clicks.
+  first, second = run({ 5, 6 }) G.results(second) has(text(), "1 of 2: Post 5 Item" .. second) searches = #G.searches C.Run()
+  eq(text(), "Checking prices (2 of 2)...", "only the slow one waits") G.results(first) has(text(), "2 of 2: Post 5 Item" .. first) eq(#G.searches, searches, "asked once")
+  -- It never comes: that one is posted at the last scan, as before.
+  first, second = run({ 5, 6 }) G.results(second) text() C.Run() text() G.clock = G.clock + 10 has(text(), "Post 5 Item" .. first) has(C.NextStep().about, "from the last scan")
   -- The player pauses until the price of the second is too old.
   first, second = run({ 5, 6 }) G.results(first) G.results(second) text() C.Run() searches = #G.searches
   G.clock = G.clock + 30 eq(text():find("Post", 1, true), nil, "never at an old price") eq(#G.searches, searches + 1, "asked again")

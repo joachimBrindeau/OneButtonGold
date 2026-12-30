@@ -53,7 +53,7 @@ do
   end
   local first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 1, "our auctions are counted before any price we need later") G.second() text()
   eq(#G.searches, 2, "both at once") eq(G.searches[1], first, "what we need now goes first") for _ = 1, 3 do text() end eq(#G.searches, 2, "once each")
-  G.results(second) has(S.checking(), "Checking Item" .. first, "all prices before the first click")
+  G.results(second) has(text(), "1 of 2: Post 5 Item" .. second, "what has a price does not wait for the rest")
   G.results(first) has(text(), "Post 5 Item" .. first, "each answer belongs to its own item")
   G.throttled = true eq(G.ns.Core.NextStep().run, nil, "no click while the game is busy") G.throttled = false eq(G.ns.Core.NextStep().run ~= nil, true, "then it can be clicked")
   G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "no wait for the second") eq(#G.searches, 2, "nor another lookup")
@@ -88,7 +88,7 @@ do
   eq(#G.searches, 1, "a missing search key does not prevent asking for a different item")
   eq(G.searches[1], second, "asked for the item whose data loaded")
   G.results(second)
-  has(S.checking(), "Checking Item" .. first, "the first still waits, with no price borrowed from the second")
+  has(text(), "Post 5 Item" .. second, "the first still waits, with no price borrowed from the second")
   C_AuctionHouse.GetItemKeyInfo = info
 end
 

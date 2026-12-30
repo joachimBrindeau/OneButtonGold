@@ -89,16 +89,21 @@ function A.Ahead(phase, ids)
 end
 -- Posts and cancels go in runs: first the prices of all, then one click each. Between those clicks the game must stay
 -- free for the next one, so nothing is asked that can wait. Not for long, as the player may stop halfway.
+local offered -- whether the button has something to click, now or as soon as the game is ready
 local clicked -- when the last click of a run was, while more follow
-function A.Clicked(remaining) clicked = remaining > 1 and time() or nil end
+function A.Clicked(remaining) clicked, offered = remaining > 1 and time() or nil, nil end
 function A.InRun() return clicked ~= nil and ns.Awaiting(clicked) end
 -- The prices of the rest got too old: they may be asked ahead once more, together.
 function A.AskAgain(ids)
   clicked = nil
   for _, id in ipairs(ids) do early[id] = nil end
 end
+function A.Offer(step) offered = step ~= nil and step.run ~= nil return step end
+-- A click goes before what can wait.
+function A.Offers() return offered end
 -- A click while the game is still busy with a lookup could get lost: the button waits for it.
 function A.WhenReady(step)
+  A.Offer(step)
   more = step and step.run and not C_AuctionHouse.IsThrottledMessageSystemReady() or false
   if more then step.run, step.waits, step.busy = nil, true, true end
   return step
@@ -121,7 +126,7 @@ function A.ForgetPrices(id)
     if live and live.id == id then live, checkingSince = nil, nil end
   else
     live, clicked = nil, nil
-    others, early, repeated, more, blocked, queued = {}, {}, {}, false, nil, nil
+    others, early, repeated, more, blocked, queued, offered = {}, {}, {}, false, nil, nil, nil
   end
 end
 

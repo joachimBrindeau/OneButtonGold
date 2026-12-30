@@ -188,14 +188,25 @@ local function postable()
   return out, unknown, reasons
 end
 
--- Waits for the prices of all goods. Nil once they came, or took too long.
+-- Asks for the prices of all goods, and waits while none is known. Nil once one is, or when all came or took too long.
+-- Asking makes the game busy, so the first click still waits until all are asked, but not for their answers.
 local function priceStep(goods)
+  local known, rest = false, {}
+  for _, g in ipairs(goods) do
+    if A.Known("post", g.id) then known = true
+    elseif not (priced[g.id] or silent[g.id]) then rest[#rest + 1] = g.id end
+  end
+  if known and A.InRun() then return end -- nothing is asked between two clicks
   for i, g in ipairs(goods) do
     if A.Known("post", g.id) then priced[g.id], silent[g.id] = true, nil
     elseif not (priced[g.id] or silent[g.id]) then
       local tiers = A.Lookup("post", g.id)
       if not A.Settled(tiers) then
-        return A.CheckingStep("post", g.id, "Looking up what others ask for it now", i, #goods)
+        if known then
+          if not A.MustCount() then A.Ahead("post", rest) end
+          return
+        end
+        return A.CheckingStep("post", g.id, "Looking up what others ask for it now", done + i, done + #goods)
       end
       priced[g.id], silent[g.id] = tiers and true, not tiers or nil
     end
@@ -231,11 +242,12 @@ local function postStep()
   local goods, unknown, reasons = postable()
   local checking = not running and priceStep(goods)
   if checking then return checking end
-  local remaining, known, guess, old = 0, nil, nil, {}
+  local remaining, known, guess, old, open = 0, nil, nil, {}, nil
   for _, g in ipairs(goods) do
     local tiers = A.Known("post", g.id)
     if tiers then silent[g.id] = nil end -- a late answer: once it is too old, it is asked again
-    if not tiers and not silent[g.id] then old[#old + 1], remaining = g.id, remaining + 1
+    if not (tiers or silent[g.id] or priced[g.id]) then open, remaining = open or g, remaining + 1 -- still on its way
+    elseif not tiers and not silent[g.id] then old[#old + 1], remaining = g.id, remaining + 1
     elseif priceOf(g, tiers) then
       remaining = remaining + 1
       if tiers then known = known or g else guess = guess or g end
@@ -246,6 +258,7 @@ local function postStep()
     A.Lookup("post", guess.id) -- keeps asking: an answer that comes late still counts
     return offer(guess, remaining)
   end
+  if open then return A.CheckingStep("post", open.id, "Looking up what others ask for it now", done + 1, done + remaining) end
   if old[1] then -- the prices of the rest are too old: ask for all of them again, together
     priced, running = {}, false
     A.AskAgain(old)

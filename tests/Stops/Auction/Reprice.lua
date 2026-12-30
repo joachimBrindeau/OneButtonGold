@@ -180,15 +180,15 @@ do -- the prices of all auctions that may be undercut are asked together
   for _, id in ipairs(G.searches) do asked[id] = (asked[id] or 0) + 1 end
   eq(asked[5], 1, "the first") eq(asked[3], 1, "and the next one, ahead")
 end
-do -- a batch with missing prices waits once, not once for each auction
+do -- missing prices hold up only their own auctions, and are waited for once
   undercut({ { 800, 50 } }, function()
     OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 2, cost = 20 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned[#G.owned + 1] = { 3, 1, total = 100, auction = 72 }
   end)
-  has(text(), "Checking prices")
+  has(text(), "1 of 3: Cancel 100 Item5", "the confirmed auction can go at once")
   G.clock = G.clock + G.ns.ANSWER
-  has(text(), "Cancel 100 Item5", "the confirmed auction can go as soon as the batch wait ends")
+  has(text(), "Cancel 100 Item5", "and still when the others got no answer")
   C.Run() eq(G.withdrawn, 70, "only the auction with a live price")
   G.fire("AUCTION_CANCELED", 0)
   eq(C.NextStep().phase == "cancel", false, "both auctions with no price stay listed")
@@ -269,13 +269,13 @@ do -- the second of two quick cancels is refused, as it sold meanwhile
   eq(OneButtonGoldCharDB.returning[5], 40, "only the first comes back") eq(OneButtonGoldCharDB.listed[5], 60, "the other is not on its way")
   G.second() eq(G.asked, asked + 1, "our auctions are read again after a refusal")
 end
-do -- a run: first the prices of all, then one click each with nothing asked in between
+do -- a run: one click each, with nothing asked in between
   undercut({ { 800, 50 } }, function()
     OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
   end)
-  has(text(), "Checking prices (2 of 2)") G.results(3) has(text(), "1 of 2: Cancel 1 Item3")
+  has(text(), "1 of 2: Cancel 100 Item5", "does not wait for the other price") G.results(3) has(text(), "1 of 2: Cancel 1 Item3")
   local searches, asked = #G.searches, G.asked
   C.Run() has(text(), "Cancelling", "then waits for its answer") G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second()
   G.fire("AUCTION_CANCELED", 71) has(text(), "2 of 2: Cancel 100 Item5", "the next at once")

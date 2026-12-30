@@ -8,9 +8,9 @@ local checked = {} -- when we looked at each auction during this visit
 local cancelling = {}
 local cancels = 0
 local priced = {} -- auctions whose price came for this run. It may be too old by their turn
-local running, done = false, 0 -- whether all prices came, and how many cancels were sent since
+local done = 0 -- how many cancels this run sent
 local checkingSince -- one wait for all the prices of this run
-local function newRun() priced, running, done, checkingSince = {}, false, 0, nil end
+local function newRun() priced, done, checkingSince = {}, 0, nil end
 local assumed = {} -- requests counted as done because the Auction House closed: their answer can still come
 local function waiting(c) return c.sent and ns.Awaiting(c.sent) end
 -- The game does not name the auction when it answers our own cancel (it says 0) or refuses one: that is the oldest one
@@ -183,14 +183,16 @@ function A.RepriceStep()
     elseif cost then open[#open + 1] = a
     else check(a) end -- no longer undercut, as far as we know
   end
-  if open[1] and not (running and first) then -- first the prices of all
-    running = false
+  if open[1] then -- those without a price yet hold up only themselves
     checkingSince = checkingSince or time()
     if ns.Awaiting(checkingSince) then
       local looked, ids = 0, {}
       for i, a in ipairs(open) do ids[i] = a.itemKey.itemID end
-      A.Lookup("post", ids[1])
-      if not A.MustCount() then A.Ahead("post", ids) end
+      if not (first and A.InRun()) then
+        A.Lookup("post", ids[1])
+        if not A.MustCount() then A.Ahead("post", ids) end
+      end
+      if first then return offer(first[1], first[2], first[3], remaining + #open) end
       for _ in pairs(priced) do looked = looked + 1 end
       return A.CheckingStep("cancel", ids[1], "Did someone undercut your auction?",
         looked + 1, looked + #open)
@@ -198,7 +200,6 @@ function A.RepriceStep()
     for _, a in ipairs(open) do check(a) checked[a.auctionID] = time() end -- no answer: leave them on sale
   end
   checkingSince = nil
-  running = first ~= nil
   if first then return offer(first[1], first[2], first[3], remaining) end
   if old[1] then -- the prices of the rest are too old: ask for all of them again, together
     priced = {}

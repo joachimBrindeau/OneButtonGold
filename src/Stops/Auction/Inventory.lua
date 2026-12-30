@@ -51,9 +51,11 @@ ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION",
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   if recount and A.InRun() then since = time() end -- asked after its last click, and the plan still waits for it
+  -- A click goes first, but not for ever. The plan of a new visit needs the count now.
+  local later = A.InRun() or A.Offers() and ns.Core.arrived ~= "new" and ns.Awaiting(since)
   local complete = recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults()
   if (recount == "ask" or dirty and complete or recount and not complete and sent and not ns.Awaiting(sent))
-    and not (ns.Core.Scanning() or A.InRun()) and C_AuctionHouse.IsThrottledMessageSystemReady() then
+    and not (ns.Core.Scanning() or later) and C_AuctionHouse.IsThrottledMessageSystemReady() then
     recount, sent, dirty = "asked", time(), nil
     C_AuctionHouse.QueryOwnedAuctions({})
   end
