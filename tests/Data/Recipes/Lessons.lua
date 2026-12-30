@@ -341,7 +341,7 @@ do
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
   -- One that waits for more skill can be learned as soon as we have it, while the plan stays.
-  l = leveler(210, 100000) eq(l.skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+  eq(leveler(210, 100000), nil, "a leveler gets there anyway, so it is not listed yet") eq(G.ns.Worthwhile.Found()[1].skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
   G.rank = 209 G.fire("SKILL_LINES_CHANGED") eq(phase("learn"), nil, "one point short") eq(text():find("Robe"), nil, "so no trip yet")
   local kept = OneButtonGoldCharDB.plan G.rank = 210 G.fire("SKILL_LINES_CHANGED")
   eq(OneButtonGoldCharDB.plan, kept, "the same plan") eq(phase("learn")[1].learn.recipe, 90, "now it can be learned") G.has(text(), "Learn Robe from Trader Bob")
