@@ -58,6 +58,17 @@ local function recipes()
   return opps, vendor
 end
 
+-- The same candidates as the planner of 93fe585 reads them: an output, a yield and input pairs.
+local function oldForm(opps)
+  local out = {}
+  for i, o in ipairs(opps) do
+    local inputs = {}
+    for _, t in ipairs(o.takes[1]) do inputs[#inputs + 1] = { tonumber(t.key:sub(2)), t.qty } end
+    out[i] = { key = o.key, kind = o.kind, output = tonumber(o.gives[1].key:sub(2)), yield = o.gives[1].qty, inputs = inputs, stock = o.stock }
+  end
+  return out
+end
+
 local function oldPlanner()
   local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
   local root = os.getenv("TMPDIR") or "/tmp"
@@ -122,6 +133,7 @@ local function replay(label, planner, opps, vendor, all, days, first, last, roll
         have = function(id) return count(have, id) + free(id) end, free = free,
         paid = rolling and function(id) return bags[id] and bags[id].paid or 0 end or nil,
         sales = function() return 0, 0 end,
+        most = function() return math.huge end, -- the old planner still asks for it
         seconds = zero, errand = nothing, skip = {},
       }, budget)
       lines, plans = plan.lines, plans + (#plan.lines > 0 and 1 or 0)
@@ -167,11 +179,12 @@ local old = oldPlanner()
 local all, days, snapshot = snapshots()
 local opps, vendor = recipes()
 assert(#opps > 0, "ctx.tsv has no known recipes with inputs")
+local oldOpps = oldForm(opps)
 print("Same assumption for both: half of posted stock sells per visit at its posted price. No daily sales data, so 5 vs 2 days does not change demand here.")
 local function compare(label, first, last)
-  replay(label .. " old", old, opps, vendor, all, days, first, last, false, 0.5)
+  replay(label .. " old", old, oldOpps, vendor, all, days, first, last, false, 0.5)
   replay(label .. " rolling", P, opps, vendor, all, days, first, last, true, 0.5)
-  replay(label .. " old, 15g limit", old, opps, vendor, all, days, first, last, false, 0.5, 150000)
+  replay(label .. " old, 15g limit", old, oldOpps, vendor, all, days, first, last, false, 0.5, 150000)
   replay(label .. " rolling, 15g limit", P, opps, vendor, all, days, first, last, true, 0.5, 150000)
 end
 if snapshot then
