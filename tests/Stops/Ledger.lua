@@ -159,3 +159,38 @@ do
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
   posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() local note for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.phase == "logTotal" then note = r.note end end has(note, "Earned <red>-1c") -- whole copper
 end
+
+---------------------------------------------------------------- only our own work is profit
+do
+  local ledger, char
+  local function buy(id, n, unit)
+    G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.StartCommoditiesPurchase(id, n)
+    G.fire("COMMODITY_PRICE_UPDATED", unit, unit * n) C_AuctionHouse.ConfirmCommoditiesPurchase(id, n)
+  end
+  local function arrived(id, n) char.mail[id] = nil G.add(id, n) end
+  local function post(id, n) G.asks = true C_AuctionHouse.PostCommodity({ id = id }, 2, n, 900) G.asks = nil G.add(id, -n) end
+  local function sale(id, n) ledger.Paid({ kind = "seller", item = "Item" .. id, count = n, unit = 1000, cash = 950 * n, deposit = 0 }) end
+  local function start() C = S.bought() ledger, char = G.ns.Ledger, OneButtonGoldCharDB end
+
+  start() buy(4, 10, 100) eq(char.own[4], 10, "no plan asked for these")
+  arrived(4, 10) post(4, 10) eq(char.posted.Item4.own, 10, "still his on sale") eq(char.own[4], nil, "no longer in the bags")
+  sale(4, 4) eq(char.earned, nil, "his sale is no profit of ours") eq(char.totals[4], nil, "nor in Items")
+  eq(S.entry("sold").why, "Bought by you", "the log says why") eq(S.entry("sold").profit, nil, "without a profit")
+  OneButtonGoldDB.deposit[4] = 5 ledger.Returned({ kind = "expired", id = 4, item = "Item4" }, 6)
+  eq(char.earned, nil, "nor is his deposit a loss of ours") eq(char.own[4], 6, "back, and still his")
+
+  start() buy(4, 10, 100) G.fire("COMMODITY_PURCHASE_FAILED") eq(char.own[4], nil, "refused: never his")
+
+  start() buy(5, 20, 50) eq(char.own[5], 20, "the same goods as ours") arrived(5, 20) post(5, 110) -- 100 ours, 20 his
+  eq(char.posted.Item5.own, 10, "ours leave first") eq(char.own[5], 10, "the rest of his stays")
+  sale(5, 110) eq(char.earned, 90000, "only our hundred") eq(char.totals[5].sold, 100, "in Items too")
+
+  start() buy(4, 10, 100) arrived(4, 10) G.add(4, -10) ledger.Vendored(4, 10, 150, 100) eq(char.earned, nil, "nor at a vendor")
+
+  start() buy(4, 10, 100) arrived(4, 10) post(4, 10)
+  ledger.CountSold({ { itemKey = { itemID = 4 }, buyoutAmount = 9000, quantity = 10, timeLeftSeconds = 60, auctionID = 9 } })
+  G.clock = G.clock + 60 ledger.Paid({ kind = "seller", item = "Item4", count = 10, unit = 900, cash = 8000, deposit = 0 })
+  eq(char.earned, nil, "a correction by the mail is not ours either")
+
+  S.materials() char = OneButtonGoldCharDB buy(1, 250, 90) eq(char.own[1], 50, "the plan needed 200 of them")
+end

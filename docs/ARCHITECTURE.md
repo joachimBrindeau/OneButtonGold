@@ -168,6 +168,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.Pay(id, unit)`: records what one unit really cost, in `ns.char.paid[id]`. Crafted goods cost what was paid for their materials. The highest price counts, until a new plan
   finds none of the item left. It only ever raises a line's `unitCost`, and so the floor. The planner counts it too (`env.paid`), or the
   price check would refuse the same plan again and again. `ns.Unpay(id, unit, before)` takes the price of a refused purchase back.
+- `ns.BoughtOwn(id, qty)`: goods the player bought for himself at the Auction House, more than the plan needs, in `ns.char.own[id]`. They are gold at work, but no profit of ours. `ns.TakeOwn(id, qty)`: how many of those that just left the bags were his. What we bought or made leaves first.
 - `ns.Lines()`: lines of the current plan, or an empty table.
 
 - `ns.Stored(id)`: bags and bank. `ns.Listed(id)`: in our auctions. `ns.Mailed(id)`: awaited purchases. `ns.Arriving(id)`: `Free` and those. `ns.PaidFor(id)`: a paid material that we have or wait for.
@@ -297,10 +298,10 @@ A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Ti
     `ns.char.sold` remembers them, so their mail adds only what was not counted, and corrects the money when it tells another price. Sales by bid are left to the mail.
   Goods of a cancelled auction can be posted again and lose their deposit, like expired ones, but do not count as unsold.
   When goods come back, their recorded cost counts in gold at work again, even if a plan between expiry and collection had cleared it.
-  - `ns.Ledger.Earned()`: real profit of this character in copper, nil when nothing is known yet. It can be negative. A sale adds
+  - `ns.Ledger.Earned()`: real profit of what the addon planned for this character, in copper, nil when nothing is known yet. It can be negative. A sale adds
     its money, minus the returned deposit and what the goods cost us. Expired goods subtract their deposit, if known.
   - `ns.Ledger.Coming()`: money still to come, in the mailbox, from auctions if all sell, and from sales not delivered yet, by product, for the tooltip of the gold bar. As last seen: `ns.char.cash`, `ns.char.asked` and `ns.char.sold`. Money seen in the mailbox is matched to sales by the same rule as money taken (`salesPaid`), so a payout that comes early counts once.
-  - `ns.Ledger.Posted(id, qty, unitCost, gain, loss)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, most, gain, loss } }`. Posts by hand too, of goods to post or paid for. The cost is what `ns.Pay` recorded, not what the plan expected. Other goods
+  - `ns.Ledger.Posted(id, qty, unitCost, gain, loss, own)`: records what we post in `ns.char.posted`, `{ [name] = { id, qty, cost, most, gain, loss, own } }`. `own`: how many of them the player bought for himself. Their sales and returns are in the log as "Bought by you", never in Earned or Items. Posts by hand too, of goods to post or paid for. The cost is what `ns.Pay` recorded, not what the plan expected. Other goods
     never count.
 
 ## `ns.Core`: the plan and the next step

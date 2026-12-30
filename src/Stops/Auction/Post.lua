@@ -50,7 +50,7 @@ local function left(p, n)
   A.CountPost(p.id, n, p.unit or p.bid)
   -- By item, not by line: a new plan may have replaced the line meanwhile.
   ns.Posted(p.id, n)
-  ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss)
+  ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss, ns.TakeOwn(p.id, n))
   ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
 end
 -- Goods left the bags: those of the post with just as many, else of the oldest first. Returns how many are of no post.

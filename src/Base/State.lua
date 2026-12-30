@@ -59,11 +59,12 @@ ns.On("PLAYER_LOGIN", function()
   -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends, sent }.
   -- char.passed: what the player passed over until the next plan, see Core.Pass.
   -- char.posted: what our unsold goods cost us, by name, as a sale mail has no item ID. most: the dearest one.
+  -- own: how many of them the player bought for himself. char.own: the same of those not posted, by item.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
   -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut", "deliveries" }) do char[k] = char[k] or {} end
+    "returning", "expired", "undercut", "deliveries", "own" }) do char[k] = char[k] or {} end
 end)

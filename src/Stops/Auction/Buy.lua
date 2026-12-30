@@ -4,7 +4,7 @@ local A = ns.Auction
 
 local purchase -- commodity purchase waiting for an answer or a confirmation: { id, qty, limit, sent, unit, total, confirmed }
 -- Replies can come after the button stopped waiting. The native events distinguish quotes from payments, not individual orders.
-local quotes, payments = 0, {} -- payments: { id, qty, unit, before, arrived } each, oldest first, until all is answered
+local quotes, payments = 0, {} -- payments: { id, qty, unit, before, own, arrived } each, oldest first, until all is answered
 local succeeded, failures = 0, 0 -- answers to payments only
 local function unpaid() return #payments - succeeded - failures end
 local function unanswered() return quotes + unpaid() end
@@ -58,7 +58,9 @@ function A.PurchaseStep()
     { goods = purchase.id })
 end
 
+-- Returns how many the player bought for himself: more than the plan needs, and nothing it suggests to learn.
 local function bought(id, qty, total, commodity, needed)
+  local own = ns.Worthwhile.Teaches(id) and 0 or math.max(0, qty - (needed and needed.qty or 0))
   if total then ns.Pay(id, total / qty) end -- before its mail tells, which may wait for long
   ns.Mail.Bought()
   A.ForgetPrices(id)
@@ -70,8 +72,10 @@ local function bought(id, qty, total, commodity, needed)
     ns.Core.Began()
   end
   if needed or ns.Worthwhile.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
+  ns.BoughtOwn(id, own)
   ns.Count("mail", id, qty)
   ns.Refresh()
+  return own
 end
 
 -- These run after every purchase: ours, and those made by hand in another window.
@@ -87,8 +91,9 @@ hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(id, qty)
   purchase = { id = id, qty = qty, sent = time(), confirmed = true, unit = total and total / qty, before = ns.char.paid[id] }
   local s = A.Shortages(id)
   if s and s.delivery then purchase.restore = ns.Deliveries.Bought(id, math.min(qty, s.delivery), "ah") end
-  payments[#payments + 1] = purchase
-  bought(id, qty, total, true, s) -- now, because the answer can be lost when the Auction House closes
+  local payment = purchase
+  payments[#payments + 1] = payment
+  payment.own = bought(id, qty, total, true, s) -- now, because the answer can be lost when the Auction House closes
 end)
 
 function A.OrderStep(id, qty, total, limit)
@@ -125,6 +130,7 @@ local function settle()
     local p = refused[i]
     if p.restore then p.restore() end
     ns.Count("mail", p.id, -p.qty)
+    ns.Count("own", p.id, -p.own)
     if p.unit then ns.Unpay(p.id, p.unit, p.before) end
     ns.Log("failed", { id = p.id, qty = p.qty })
   end

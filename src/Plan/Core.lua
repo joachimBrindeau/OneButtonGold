@@ -291,6 +291,7 @@ local function make(job)
   if goals then opps = {} end -- only what is already made or left over stays
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
+  for id in pairs(ns.char.own) do ns.CountAtMost("own", id, ns.Owned(id)) end
   local env, trip, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)

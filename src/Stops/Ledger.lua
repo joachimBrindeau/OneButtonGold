@@ -75,54 +75,64 @@ function L.UnitCost(name)
   return p and math.max(p.most or 0, p.cost / p.qty)
 end
 
+-- What the player bought for himself is in the log, but is no profit of ours.
+local function logOwn(kind, id, name, qty, copper)
+  if qty > 0 then ns.Log(kind, { id = id, name = name, qty = qty, copper = copper, why = "Bought by you" }) end
+end
+
 -- gain: what the plan expects of each one sold. loss: what each may lose, the least of all that are unsold.
-function L.Posted(id, qty, unitCost, gain, loss)
+-- own: how many of them the player bought for himself.
+function L.Posted(id, qty, unitCost, gain, loss, own)
   local name = ns.Name(id)
   local most = math.max(L.UnitCost(name) or 0, unitCost)
   local p = ns.char.posted[name] or { qty = 0, cost = 0, loss = loss }
   ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain,
-    loss = p.loss and loss and math.min(p.loss, loss) }
+    loss = p.loss and loss and math.min(p.loss, loss), own = (p.own or 0) + (own or 0) }
 end
 
--- Goods that sold or came back: how many of them we posted, what those cost, and their ID, which a sale does not tell.
+-- Goods that sold or came back: how many of them we posted, what those cost, their ID, which a sale does not tell,
+-- and how many of them the player bought for himself: ours go first.
 -- Their auctions ended, maybe since we last counted them: no more are on sale than we still have unsold, less the
 -- returned ones in the mail.
 local function settle(name, qty)
   local p = ns.char.posted[name]
-  if not p then return 0, 0 end
+  if not p then return 0, 0, nil, 0 end
   local n = math.min(qty, p.qty)
+  local own = math.max(0, (p.own or 0) - (p.qty - n))
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss } or nil
+  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss,
+    own = (p.own or 0) - own } or nil
   if p.id then
     local before = ns.Listed(p.id)
     ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
     if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
   end
-  return n, cost, p.id
+  return n, cost, p.id, own
 end
 
--- Returns the ID of goods we posted, nil for others.
+-- Returns the ID of goods we posted, nil for others, and the part of the sale that is our work.
 local function sold(m)
   local p = ns.char.posted[m.item]
-  local ours
+  local ours, part
   if m.unit then
-    local n, cost, id = settle(m.item, m.count)
-    if n > 0 then
-      ours = id
+    local n, cost, id, own = settle(m.item, m.count)
+    logOwn("sold", id, m.item, own, m.cash * own / m.count)
+    if n > own then
+      ours, part = id, (n - own) / m.count
       -- The money includes the deposit we paid when posting.
-      local part = n / m.count
-      local profit = (m.cash - m.deposit) * part - cost
-      tally(id, n, 0, profit, p.gain and profit - p.gain * n)
-      ns.Log("sold", { id = id, name = m.item, qty = n, copper = m.cash * part, profit = profit })
+      local profit = (m.cash - m.deposit) * part - cost * (n - own) / n
+      tally(id, n - own, 0, profit, p.gain and profit - p.gain * (n - own))
+      ns.Log("sold", { id = id, name = m.item, qty = n - own, copper = m.cash * part, profit = profit })
     end
   elseif p then ns.Log("sold", { id = p.id, name = m.item, copper = m.cash }) end -- without a count, the cost is unknown too
   ns.Sources.AddSales(m.item, m.count, 0, m.unit)
-  return ours
+  return ours, part
 end
 
 -- The Auction House shows each sale until its money is mailed, about an hour later: count it at once.
--- char.sold: { key, name, left, due, unit, id }. left: units whose mail has not come. due: when it comes.
+-- char.sold: { key, name, left, due, unit, id, part }. left: units whose mail has not come. due: when it comes.
 -- unit: the price we counted for one. id: only for goods we posted.
+-- part: how much of the sale is our work, all of it when not told.
 local KEPT = 30 * ns.DAY -- mail is kept for 30 days
 -- auctions: all sold ones on show. False when a name still has to load: then they must be read again.
 function L.CountSold(auctions)
@@ -144,7 +154,7 @@ function L.CountSold(auctions)
     elseif total and wait > 0 and not a.bidAmount and (a.itemKey.itemSuffix or 0) == 0 then
       local new = { key = key, name = name, left = a.quantity, due = now + wait, unit = total / a.quantity }
       known[#known + 1], seen[new] = new, true
-      new.id = sold({ item = name, count = a.quantity, unit = new.unit, cash = ns.Planner.Net(total), deposit = 0 })
+      new.id, new.part = sold({ item = name, count = a.quantity, unit = new.unit, cash = ns.Planner.Net(total), deposit = 0 })
     end
   end
   return all
@@ -158,7 +168,7 @@ function L.Paid(m)
     k.left, rest = k.left - n, rest - n
     -- The invoice has the actual cut and includes the deposit we already paid when posting.
     if n > 0 and k.id then
-      local change = (m.cash - m.deposit) * (n / m.count) - ns.Planner.Net(k.unit * n)
+      local change = ((m.cash - m.deposit) * (n / m.count) - ns.Planner.Net(k.unit * n)) * (k.part or 1)
       if change ~= 0 then
         tally(k.id, 0, 0, change, change)
         if math.abs(change) >= 1 then -- do not log a second sale for copper rounding
@@ -178,12 +188,14 @@ function L.Returned(m, count)
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
   local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
-  local n = settle(m.item, count)
-  local deposit = ns.db.deposit[m.id]
-  if n > 0 then
-    local lost = deposit and -n * deposit -- the goods keep their value, the deposit is gone
-    tally(m.id, 0, m.kind == "expired" and n or 0, lost)
-    ns.Log(m.kind, { id = m.id, qty = n, copper = lost, profit = lost })
+  local n, _, _, own = settle(m.item, count)
+  ns.Count("own", m.id, own)
+  logOwn(m.kind, m.id, nil, own)
+  local deposit, ours = ns.db.deposit[m.id], n - own
+  if ours > 0 then
+    local lost = deposit and -ours * deposit -- the goods keep their value, the deposit is gone
+    tally(m.id, 0, m.kind == "expired" and ours or 0, lost)
+    ns.Log(m.kind, { id = m.id, qty = ours, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
   if unit then ns.Pay(m.id, unit) end
@@ -200,6 +212,10 @@ end
 
 -- Paid goods went to a vendor. unit: what he pays for one. cost: what we paid.
 function L.Vendored(id, qty, unit, cost)
+  local own = ns.TakeOwn(id, qty)
+  logOwn("vendored", id, nil, own, unit * own)
+  qty = qty - own
+  if qty == 0 then return end
   local profit = (unit - cost) * qty
   tally(id, qty, 0, profit)
   ns.Log("vendored", { id = id, qty = qty, copper = unit * qty, profit = profit })
