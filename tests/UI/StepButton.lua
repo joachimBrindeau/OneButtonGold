@@ -167,6 +167,27 @@ for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
   end
 end
 
+-- Once the cast and its goods are both counted, the next craft is offered without the fixed wait.
+for _, first in ipairs({ "cast", "bags" }) do
+  G.start(true) S.planCraft()
+  G.bag[1], G.bag[2] = 4, 2
+  S.open("Leatherworking") OneButtonGoldFrame:Show()
+  local button, craft = OneButtonGoldFrame.go, C_TradeSkillUI.CraftRecipe
+  local function cast() G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77) end
+  local function bags() G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1 G.add(3, 1) end
+  G.fire("UNIT_SPELLCAST_START", "player", "g", 77) -- by hand: one craft
+  if first == "cast" then cast() else bags() end
+  eq(button.enabled, false, "waits for the other half, first: " .. first)
+  G.fire("BAG_UPDATE_DELAYED") eq(button.enabled, false, "another bag update does not end the wait, first: " .. first)
+  if first == "cast" then bags() else cast() end
+  eq(button.enabled, true, "at once, first: " .. first) has(button.text, "Craft 1 Item3")
+  G.tick() eq(button.enabled, true, "the old timer changes nothing")
+  -- The bags never tell: the fixed wait still ends.
+  G.fire("UNIT_SPELLCAST_START", "player", "g", 77) cast()
+  eq(button.enabled, false, "waits") G.tick() eq(button.enabled, true, "but not for ever")
+  C_TradeSkillUI.CraftRecipe = craft
+end
+
 do -- A manual success can arrive while a secure craft offer is still on the button.
   G.start(true) S.planCraft("Mining")
   G.bag[1], G.bag[2], G.professions = 4, 2, { "Mining" }

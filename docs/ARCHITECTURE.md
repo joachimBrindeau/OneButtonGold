@@ -127,6 +127,7 @@ A module may read another module's table only inside functions, never while load
 - `ns.On(events, fn)`: adds a handler to one or more events, with spaces between them. Several per event run in load order, each through the game's `securecallfunction`: an error is shown, and the others still run. So do bag watches and the looks of each second at the Auction House. Only `PLAYER_LOGIN` runs before `ns.db` exists.
 - `ns.Once(fn)`: a function that runs `fn` on the next frame, once, however often it is called until then. `ns.DAY`: its seconds.
 - `ns.Opened(where, host)`, `ns.Closed(where)`: set `ns.at`, then `ns.UI.Dock(host)` or `ns.Refresh()`. The game never sends `MAIL_CLOSED`: `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` tells that the mailbox closed.
+- `ns.Settle()` holds redraws and the next craft while goods and counts can disagree. `ns.Settled()` ends that once `Craft.lua` sees the cast and its goods both counted, else half a second does.
 - `ns.StopHere()`: the name of the stop whose window is open, as `ns.Nearest` takes it.
 - `ns.Refresh()`: draws the button and the lists on the next frame, once, however many events ask for it. `ns.RefreshStep()`: only the button, at once. A click uses both: the button changes in the same frame, and the lists follow without working out the step again.
 - `ns.Watch(id, fn, kind)`: after the next `BAG_UPDATE_DELAYED` events calls `fn(change)` for each non-zero change in the

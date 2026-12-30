@@ -129,6 +129,32 @@ local function countBatch()
   batch = nil
 end
 
+-- What the bags hold once the casts so far are counted: { recipe, least = { [id] = n }, most = { [id] = n }, cast }.
+-- cast: it succeeded, so only the bags are awaited. The game tells of the cast and of the bags in any order.
+local due
+local function counted()
+  for id, n in pairs(due.least) do if ns.Bags(id) < n then return false end end
+  for id, n in pairs(due.most) do if ns.Bags(id) > n then return false end end
+  return true
+end
+local function settle()
+  if due and due.cast and counted() then due = nil ns.Settled() end
+end
+ns.On("UNIT_SPELLCAST_START", function(unit, _, spell)
+  if unit ~= "player" then return end
+  local line = batch and batch.line.recipe == spell and batch.line
+  for _, l in ipairs(line and {} or M.Lines()) do if l.recipe == spell then line = l break end end
+  if not line then return end
+  local before = due and due.cast and due.recipe == spell and due -- the bags still have to show the last one
+  due = { recipe = spell, least = {}, most = {} }
+  due.least[line.output] = (before and before.least[line.output] or ns.Bags(line.output)) + line.yield
+  for _, i in ipairs(line.inputs) do due.most[i.id] = (before and before.most[i.id] or ns.Bags(i.id)) - i.qty end
+end)
+ns.On("UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_FAILED", function(unit, _, spell)
+  if unit == "player" and due and due.recipe == spell and not due.cast then due = nil end
+end)
+ns.On("BAG_UPDATE_DELAYED", settle)
+
 local cooling -- the recipe made last: the game tells its cooldown a little later
 ns.On("SPELL_UPDATE_COOLDOWN", function()
   ns.Sources.RefreshCooldown(cooling)
@@ -174,4 +200,10 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
     if l.recipe == spell and l.left > 0 and (not order or l.part == order.line.part) then return made(l, order) end
   end
   if order then made(nil, order) end
+end)
+-- After the craft is counted above.
+ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
+  if unit ~= "player" or not due or due.recipe ~= spell then return end
+  due.cast = true
+  settle()
 end)
