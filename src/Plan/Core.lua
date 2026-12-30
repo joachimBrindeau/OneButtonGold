@@ -330,11 +330,11 @@ local function make(job)
   -- A delivery between frames can change what still needs to be bought.
   if moved(held, stock) or moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
-    making = nil
+    making, job.ended = nil, true
     arrived()
     return ns.Say("Your bags kept changing, so I kept the current plan.")
   end
-  making = nil
+  making, job.ended = nil, true -- from here on it is the plan, so nothing may stop it halfway
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 and not goals then
@@ -367,7 +367,7 @@ function C.MakePlan(anyway)
     if making == job then making = nil end
     ns.Refresh()
     if not ok then error(why) end
-  end)
+  end, function() return job and not job.ended and making ~= job end)
   ns.Refresh()
 end
 

@@ -41,6 +41,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     if ns.char.plan ~= plan then return end
     local check = {}
     latest = check
+    local function stale() return ns.char.plan ~= plan or latest ~= check end
     local initial = allocated
     allocated = nil
     ns.Sliced("lessons", function()
@@ -57,9 +58,9 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
         lessons = W.Options(plan, trip, load, earn, have, claims)
         lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
       end
-      if ns.char.plan ~= plan or latest ~= check then return end
+      if stale() then return end
       local learn, needs = ns.Planner.Learn(opps, lessons, terms, budget)
-      if ns.char.plan ~= plan or latest ~= check then return end
+      if stale() then return end
       ns.char.learn = learn
       for prof, loss in pairs(needs) do
         plan.needs = plan.needs or {}
@@ -69,7 +70,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
     end, function(ok, why)
       ns.Refresh()
       if not ok then error(why) end
-    end)
+    end, stale)
     return true
   end
   W.Refresh()

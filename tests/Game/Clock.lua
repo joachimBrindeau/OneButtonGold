@@ -3,6 +3,7 @@ local G = ...
 
 -- A turn uses a snapshot: timers started by callbacks wait for the next turn.
 local function advance(matches)
+  G.turn = G.turn + 1
   local due = {}
   for _, t in ipairs(G.tickers) do if not t.dead and matches(t.every) then due[#due + 1] = t end end
   for _, t in ipairs(due) do t.f(t) end
@@ -20,6 +21,8 @@ function G.retry() advance(items) end
 function G.frameEnds() advance(frame) end
 
 return function()
+  G.turn = 0
+  GetTime = function() return G.clock + G.turn / 1000 end -- the game keeps it the same during a frame
   G.lag, G.spent = 0, 0 -- lag: the ms that pass each time the addon looks at the clock
   debugprofilestop = function() G.spent = G.spent + G.lag return G.spent end
   G.ms = 0 -- since the last whole second of G.clock

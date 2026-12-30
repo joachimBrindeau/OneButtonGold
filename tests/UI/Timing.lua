@@ -142,3 +142,30 @@ do -- What the game measured itself.
   G.profiling = false
   has(told(), "The game's profiler is off") has(told(), "Memory: 20.0 MB") eq(told():find("Per frame", 1, true), nil, "no zeros")
 end
+
+do -- All work in the background shares the time of a frame, and what was replaced stops.
+  local ns = quiet()
+  local worked, ended = 0, {}
+  local function job(name, stale)
+    ns.Sliced(name, function() for _ = 1, 20 do worked, G.spent = worked + 2, G.spent + 2 ns.Pause() end end, function() ended[#ended + 1] = name end, stale)
+  end
+  G.frameEnds()
+  for i = 1, 4 do job("job" .. i) end
+  local most, all = worked, worked
+  for _ = 1, 60 do worked = 0 G.frameEnds() most, all = math.max(most, worked), all + worked end
+  eq(most <= 6, true, "one share for all: " .. most .. " ms") eq(all, 160, "nothing is lost") eq(table.concat(ended, " "), "job1 job2 job3 job4", "first come, first served")
+  worked, ended = 0, {} local replaced = false
+  job("old", function() return replaced end) replaced = true
+  for _ = 1, 20 do G.frameEnds() end
+  eq(worked <= 6, true, "it stopped") eq(#ended, 0, "without an end")
+end
+
+do -- A plan that is asked for again takes the place of the one being made.
+  local ns = quiet() local seen = runs()
+  G.lag = 6
+  for _ = 1, 5 do ns.Core.MakePlan() end
+  for _ = 1, 500 do G.frameEnds() G.retry() end
+  G.lag = 0
+  local plans = 0 for _, r in ipairs(seen) do if r.kind == "plan" then plans = plans + 1 end end
+  eq(plans, 1, "only the last one is made") eq(ns.Core.Planning(), false, "and it is ready")
+end
