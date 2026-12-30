@@ -725,6 +725,11 @@ ns.Deliveries.Scanned()
 G.has(C.NextStep().text, "Craft 1 Item1")
 
 craftDelivery({ line = "delivery" })
+do -- the resale it is for
+  local resale = ns.Planner.NewLine({ key = "delivery", output = 5, yield = 1, exchange = { costs = {} } }, {}, 0, { price = 100 })
+  ns.Planner.Grow(resale, 1)
+  table.insert(C.Lines(), resale)
+end
 G.profession = "Leatherworking"
 G.sells, G.goods = 25, {}
 ns.char.paid[2], G.scan["2"], G.market[2] = 100, 20, { { 20, 50 } }

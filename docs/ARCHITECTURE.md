@@ -256,7 +256,7 @@ A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Ti
   `Merchant/Offers.lua` supplies `EachOffer(fn, special)` and `OfferCosts(slot)`. `ScanOffers()` records what the vendor lists and returns whether the list loaded and whether the offers changed. `ClearOffers()` forgets the live offers on close.
   `Merchant.SellStep()` offers one leftover stack at a time, never automatically. Only a decrease in the bags is counted as a sale.
   `DropBlocked()` takes goods off the plan that their vendor is known not to sell to us, or only for too much. It runs before every step, so the player is not sent there for nothing.
-  What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever.
+  What this vendor no longer lists, has sold out, refuses, or sells above our limit leaves the plan with its reason, or the next step would lead back to him for ever. A delivery ends with the resale it was for (`Deliveries.Adopted()`), unless it was refused, which it still tells, or paid.
 - `Auction/Visit.lua`: `ns.Auction.Step()` (a pending purchase first, then posting, then a scan, then undercut auctions, then buying), `ns.Auction.First()` (only the first two, which also come before opening a profession). At the neutral Auction House `ns.at.ah` stays unset, so nothing is scanned, bought or posted.
 - `Auction/Checks.lua`: `ns.Auction.Reset()` forgets the checks of the previous plan and drops any unconfirmed quote.
 - Posting matches the lowest price of goods sold in bulk, as the newest should sell first. Gear asks 1 copper less than others, never less than our own auctions.

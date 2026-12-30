@@ -115,6 +115,9 @@ end)
 function M.DropBlocked()
   if arriving() then return end
   for _, l in ipairs(ns.Lines()) do if ns.Core.Useless(l) then ns.Drop(l, "Gives no skill") end end
+  -- A delivery ends with the resale it was for. A refused one still tells why, and a paid one still waits for its goods.
+  local step = ns.Deliveries.Next()
+  if step and not step.refused and not ns.char.merchantOrder then ns.Deliveries.Adopted() end
   for _, s in ipairs(ns.Purchases()) do
     local why = s.source == "vendor" and not s.delivery and obstacle(s.id, s.limit)
     if why then if s.line then ns.Drop(s.line, why) else ns.Without(s.id, why) end end

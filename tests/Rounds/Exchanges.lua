@@ -263,6 +263,19 @@ local function round(cost, action, held, contest)
     eq(ns.KeptAside(1), 1, "the accepted quest still keeps its goods")
     return
   end
+  if action == "useless" or action == "useless before" then
+    ns.char.mode = "leveler"
+    ns.Sources.ProfessionRanks = function() return { Tailoring = 1 } end
+    ns.Sources.UnreadProfession = function() end
+    if action == "useless before" then ns.Drop(ns.Line(5), "Gives no skill") end -- saved by an older version
+    C.NextStep()
+    eq(ns.Line(5).left, 0, "the profile has no use for the resale")
+    eq(ns.Deliveries.Active(), false, "its delivery ends with it")
+    eq(#listed("delivery"), 0, "and is no longer listed")
+    eq(#listed("changes"), 1, "only the reason stays")
+    eq(ns.KeptAside(1), 0, "its goods are free again")
+    return
+  end
   if action == "skip" then
     OneButtonGoldFrame:Show()
     local skip = OneButtonGoldFrame.skip
@@ -358,6 +371,8 @@ round(2, "localized")
 round(3)
 round(2, "skip")
 round(2, "poor")
+round(2, "useless")
+round(2, "useless before")
 round(2, "replace")
 round(2, "no payment")
 round(2, "no answer")
