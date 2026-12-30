@@ -55,7 +55,7 @@ Click the gear in the main window to open settings, whichever profile you use.
 - **Leveler:** Choose one profession or all of them, and set the most gold to lose for a skill point.
 - **Learner:** Choose the profession whose recipes you want to collect.
 
-Changes in the popup take effect together when you click **Save**. **Cancel** discards them. **Refresh plan** also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
+Changes in the settings window take effect together when you click **Save**. **Cancel**, Escape or closing the window discards them. **Refresh plan** also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
 
 ## How it picks crafts and Auction House trades
 

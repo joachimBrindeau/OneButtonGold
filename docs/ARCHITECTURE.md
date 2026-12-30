@@ -96,7 +96,7 @@ To change something, open the file of that job:
 | `ns.UI` | `UI/Shared/Frames.lua` | Native window chrome, dragging, resizing and docking |
 | | `UI/Shared/Buttons.lua` | Icons and secure buttons, with their tooltip |
 | | `UI/Shared/Rows.lua`, `UI/Tooltips.lua` | The lists of both windows, their click actions, and what a row tells |
-| | `UI/Settings.lua` | The settings popup and the profile dropdown shared with the main window |
+| | `UI/Settings.lua` | The settings window and the profile dropdown shared with the main window |
 | | `UI/Window.lua` | The main window, its gear and immediate profile shortcut, and the minimap button |
 | | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
@@ -344,13 +344,13 @@ While a crafting profession was never opened, `NextStep()` only opens those, aft
 
 ## Settings and profile shortcut
 
-The main window gear always opens the Blizzard popup through `ns.UI.AskSettings()`, even during setup. `UI/Settings.lua` uses Blizzard's `SettingsListSectionHeaderTemplate` for its three sections:
+The main window gear opens and closes the settings window through `ns.UI.ToggleSettings()`, even during setup. It is a `ns.UI.NewWindow()` like the log. `UI/Settings.lua` uses Blizzard's `SettingsListSectionHeaderTemplate` for its three sections:
 
 - General: profile, next-step key, minimap button (`ns.db.hideMinimap`), cancelling undercut auctions (`ns.db.keepUndercut` turns it off), and the gold-at-work limit (`ns.char.limit`, empty for the profile's share).
 - Leveler: profession to level (or all professions) and accepted loss per skill point (`ns.char.loss`).
 - Learner: profession whose recipes to collect (`ns.char.collect`).
 
-The popup stages all edits together until Save. Cancel discards them. Refresh plan also saves them. The game refuses binding changes during combat. Save uses `C.Replan()` unless Refresh plan was pressed, the profile changed, or `C.SetLeveling(id)` reported a profession change while Leveler was active. Those cases use `C.RefreshPlan()`, via `C.SetProfile(key)` when switching profiles. `UI.ProfileMenu(parent, width, selected, pick)` builds both profile dropdowns. The main window shortcut calls `C.SetProfile(key)` right away and has no profession menus.
+The window stages all edits together until Save. Cancel, Escape and closing it discard them. Refresh plan also saves them. The game refuses binding changes during combat. Save uses `C.Replan()` unless Refresh plan was pressed, the profile changed, or `C.SetLeveling(id)` reported a profession change while Leveler was active. Those cases use `C.RefreshPlan()`, via `C.SetProfile(key)` when switching profiles. `UI.ProfileMenu(parent, width, selected, pick)` builds both profile dropdowns. The main window shortcut calls `C.SetProfile(key)` right away and has no profession menus.
 
 ## Rules
 - One owner: only `Lines.lua` changes a line of the plan. Other files tell it what happened, such as `Bought`, `Made`, `Posted` or `Returned`.
