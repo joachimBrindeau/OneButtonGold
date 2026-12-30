@@ -90,6 +90,23 @@ do
   G.results(second)
   has(text(), "Post 5 Item" .. second, "the first still waits, with no price borrowed from the second")
   C_AuctionHouse.GetItemKeyInfo = info
+  -- Several requests wait at once, and the game takes one at a time: the click, what the next step needs, the count, then prices for later.
+  first, second = two()
+  local sent, taken = {}, false
+  local function log(name, what)
+    local send = C_AuctionHouse[name]
+    C_AuctionHouse[name] = function(...) sent[#sent + 1], taken = what or "price " .. (...).itemID, true return send(...) end
+  end
+  log("SendSearchQuery") log("QueryOwnedAuctions", "count") log("PostCommodity", "click")
+  C_AuctionHouse.IsThrottledMessageSystemReady = function() return not taken end
+  local function free() taken = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.frameEnds() text() end
+  G.fire("AUCTION_HOUSE_SHOW") text() for _ = 1, 3 do free() end
+  eq(table.concat(sent, ", "), ("price %d, count, price %d"):format(first, second), "what is needed now, the count, then what is for later")
+  G.results(first) text() G.ns.Auction.Recount() sent = {} free() -- the window looks after each answer
+  has(text(), "Post 5 Item" .. first) eq(#sent, 0, "the count leaves the game free for the click")
+  G.ns.Core.Run() eq(sent[1], "click", "which goes first")
+  G.results(second) text() G.clock = G.clock + G.ns.ANSWER free() eq(sent[2], "count", "and the count is not forgotten")
+  C_AuctionHouse.IsThrottledMessageSystemReady = ready
 end
 
 -- Every price check says what it is for and what it found.
