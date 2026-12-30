@@ -49,6 +49,9 @@ function ns.UI.Refresh()
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
   end
+  -- Before a new plan can end this here, or both menus would show until it is made.
+  ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
+  ns.UI.frame.level:SetShown(ns.Core.PaysForSkill())
   if ns.Core.Continue() then return end -- draws again
   local step = ns.UI.ShowStep()
   local locked = ns.Core.Setup()
@@ -58,8 +61,6 @@ function ns.UI.Refresh()
   local done, all = ns.Core.Progress()
   ns.UI.frame:SetTitle(NAME .. (all > 0 and (": %d of %d done"):format(done, all) or ""))
   ns.UI.frame.amount:SetShown(not locked)
-  ns.UI.frame.collect:SetShown(ns.Core.Collecting() ~= nil)
-  ns.UI.frame.level:SetShown(ns.Core.PaysForSkill())
   ns.UI.DrawLog(rate, left)
 end
 

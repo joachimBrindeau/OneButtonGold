@@ -61,6 +61,10 @@ do -- one profession, chosen beside the profile
   choose(3908) G.professions = { "Leatherworking" } eq(chosen(), "all", "unlearned") C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
   G.professions = { "Leatherworking", "Tailoring" } G.choices(menu)[1].pick() eq(char.level, nil, "everything again")
   C.SetProfile("earner") G.ns.UI.Refresh() eq(menu.shown, false, "gone with the profile")
+  for mode, shown in pairs({ earner = false, leveler = true }) do -- at launch, while the first plan is still being made
+    char.mode = mode C = G.login(true) char = OneButtonGoldCharDB C.Continue = function() return true end
+    OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.level.shown, shown, mode .. " at launch") eq(OneButtonGoldFrame.collect.shown, false, "no recipes to collect")
+  end
   G.professions = { "Mining" } char.level = 2575
   eq((G.ns.Sources.Points()({ prof = "Smelting", points = 1 })), 1, "Smelting counts for Mining")
   leveler() C.MakePlan()
