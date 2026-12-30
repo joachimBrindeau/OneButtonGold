@@ -73,5 +73,6 @@ function A.CountListed()
     owned = active
     A.UpdateCancels(owned, sold)
     if not ns.Ledger.CountSold(sold) then recount = "read" end
+    ns.Refresh() -- what waited for the count goes on
   end
 end

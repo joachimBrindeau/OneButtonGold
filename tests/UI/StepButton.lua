@@ -272,6 +272,21 @@ do
   G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
 end
 
+-- A visit moves on with the game's events. The look each second is only for one that got lost.
+do
+  local function arrive()
+    C = G.start(true) S.planCraft() OneButtonGoldFrame:Show() G.scanner(true)
+    G.unanswered = true G.fire("AUCTION_HOUSE_SHOW") G.frameEnds()
+    eq(G.asked, 1, "our auctions are asked for at once") eq(C.Scanning(), false, "but not a scan before they are counted")
+  end
+  arrive() G.fire("OWNED_AUCTIONS_UPDATED") G.frameEnds()
+  eq(C.Scanning(), true, "the scan follows the count without waiting for a second") eq(G.scans, 1, "asked once")
+  arrive() G.throttled = true G.fire("OWNED_AUCTIONS_UPDATED") G.frameEnds() eq(G.scans, 0, "the game is busy")
+  G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") eq(G.scans, 1, "asked as soon as it is ready")
+  arrive() G.clock = G.clock + 11 G.unanswered = nil G.second() G.second() eq(C.Scanning(), true, "a lost answer does not stop the visit")
+  G.unanswered = nil
+end
+
 -- Setting up: the professions and the first scan in one list, and the key as an extra.
 do
   local function fresh(profs) C = G.start(true) G.professions = profs OneButtonGoldCharDB.scanned = nil OneButtonGoldFrame:Show() G.fire("PLAYER_MONEY") end

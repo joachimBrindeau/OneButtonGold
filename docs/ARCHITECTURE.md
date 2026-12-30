@@ -334,6 +334,7 @@ Without a sale rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post, also by hand }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.
+`A.Look()` in `Auction/Visit.lua` moves a visit on, on the frame after the event that it waited for. The look each second is only for events and answers that got lost.
 The plan of a visit waits until they are counted and cancels are answered (`ns.Auction.Counted()`), at most `ns.ANSWER` seconds for each. Changes during an outstanding count call for one fresh count after its answer or timeout, without extending the wait for the plan. Unanswered or incomplete counts are retried while the house stays open. Mail of a sale or of expired goods lowers the count too.
 `Auction/Inventory.lua` gives repricing a read-only list (`A.OwnedAuctions()`). `A.RemoveOwned(auctionID)` removes a cancelled or expired auction and keeps a stale count from putting it back during the visit. Each complete count tells `Reprice.lua` which pending cancels it still sees.
 A step that opens a profession has `spell`, which `StepButton.lua` offers on a secure button. So has each craft in `Phases()`, which `Rows.lua` offers on its row.

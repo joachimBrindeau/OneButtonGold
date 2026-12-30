@@ -62,13 +62,24 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
   ns.Closed("ah")
 end)
 
--- Requests can be throttled, and lookups can be lost: try again while the Auction House is open.
+-- Moves the visit on: counts our auctions, scans and plans, each as soon as it can.
 -- An error in one of these must not hold up the others at each look.
+local function look()
+  if not ns.at.ah then return end
+  for _, f in ipairs({ A.CountListed, ns.Core.ScanOn, ns.Core.Arrive }) do securecallfunction(f) end
+  if not ns.Core.Scanning() then A.Replan() end
+end
+A.Look = ns.Once(look)
+-- What these waited for may have come: the count, a free throttle, or posted goods that left the bags.
+ns.On("AUCTION_HOUSE_SHOW OWNED_AUCTIONS_UPDATED AUCTION_HOUSE_THROTTLED_SYSTEM_READY BAG_UPDATE_DELAYED AUCTION_CANCELED", function()
+  if ns.at.ah and not ns.Core.Scanning() then A.Look() end -- a scan goes on by its own events
+end)
+
+-- Requests can be throttled, and lookups and events can be lost: try again while the Auction House is open.
 C_Timer.NewTicker(1, function()
   if not ns.at.ah then return end
-  for _, look in ipairs({ A.CountListed, ns.Core.ScanOn, ns.Core.Arrive }) do securecallfunction(look) end
+  look()
   if ns.Core.Scanning() then
     ns.RefreshStep()
   elseif A.Waits() or A.WaitingForPostData() or not A.HasListings() then ns.Refresh() end
-  if not ns.Core.Scanning() then A.Replan() end
 end)
