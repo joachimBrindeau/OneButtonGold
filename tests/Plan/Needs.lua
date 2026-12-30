@@ -89,6 +89,13 @@ end
 local step = C.NextStep() C.Run() eq(#G.vendored, 1, "one click") eq(G.gold - gold, 250, "paid") eq(char.earned - before, -750, "an honest loss") eq(left(), nil, "gone")
 G.fire("MERCHANT_CLOSED") G.bag[5] = 10 step.run() eq(#G.vendored, 1, "never used away from a vendor")
 
+do -- a vendor who pays nothing is no place to sell
+  C = setup(0, 0) C.MakePlan() G.goods = {} G.fire("MERCHANT_SHOW")
+  eq(left().act, nil, "nothing to do with it") eq(G.ns.Merchant.SellStep(), nil, "no sale for nothing")
+  G.sells = 25 G.has(G.ns.Merchant.SellStep().text, "Sell 10 Item5 to this vendor, 250c", "offered once he pays for it")
+  G.fire("MERCHANT_CLOSED")
+end
+
 -- The sale counts once the goods leave the bags, however fast the player clicks.
 do
   local function counted() local t = char.totals[5] return t and t.sold or 0 end

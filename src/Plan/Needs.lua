@@ -159,7 +159,8 @@ local function advice(id, why, known, unbound)
   local gain = net - ns.char.paid[id]
   if net > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
   -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
-  if why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
+  -- A vendor who pays nothing, or whose price is not read yet, is no place to sell.
+  if vendor == 0 or why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
   return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor"
 end
 
