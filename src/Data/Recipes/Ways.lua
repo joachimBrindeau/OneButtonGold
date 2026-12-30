@@ -152,6 +152,7 @@ local function drop(out, item, key, known, needs)
 end
 
 local function ofItem(out, item, r, ranks, sources)
+  if S.AlreadyKnown(item) then return end
   local needs = skillNeeds(item, r.prof, ranks)
   if ns.Owned(item) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
   local first, chances, seen = #out, ns.Drops(item) or {}, {}

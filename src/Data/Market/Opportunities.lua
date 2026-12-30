@@ -22,6 +22,7 @@ end
 -- Everything we could make or resell, for Planner.Plan, then the ready recipes by output.
 function ns.Sources.Opportunities(earn, have)
   local X, S = ns.Exchanges, ns.Sources
+  S.CatchUp()
   local opps, ready = {}, ns.Sources.Recipes()
   for id, recipes in pairs(ready) do
     if ns.Sources.Sellable(id) then tAppendAll(opps, recipes) end

@@ -152,6 +152,11 @@ function ns.Sources.RecordLearned(id)
   return r
 end
 
+-- Before each plan: what the game says we know, in case it was learned without telling us.
+function ns.Sources.CatchUp()
+  for id in pairs(ns.char.lessons) do if C_SpellBook.IsSpellKnown(id) then ns.Sources.RecordLearned(id) end end
+end
+
 -- Without a tool that no vendor sells, materials would wait in the bags for ever.
 local told = {}
 local function hasTools(recipe)

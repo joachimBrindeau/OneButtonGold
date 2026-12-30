@@ -22,6 +22,12 @@ function ns.Sources.SkillFor(item, ranks)
   return nil, false
 end
 
+-- True when the game says on a recipe item that we know what it teaches.
+function ns.Sources.AlreadyKnown(item)
+  for _, line in ipairs(tipLines(item) or {}) do if line.leftText == ITEM_SPELL_KNOWN then return true end end
+  return false
+end
+
 -- What a recipe item or a bag costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item, owned)
   if (owned or ns.Owned(item)) > 0 then -- it costs what selling it would bring

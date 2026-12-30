@@ -33,6 +33,11 @@ do
   C.PinLesson(l) eq(G.pin, nil, "no trip to a merchant we already have open")
   items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() G.frameEnds() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
   G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(OneButtonGoldCharDB.lessons[90], nil, "forgotten") eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[90]), 8, "and known")
+  advise() G.learned[90] = true C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  eq(OneButtonGoldCharDB.lessons[90], nil, "each plan first asks the game what we know, also when it told of no new recipe")
+  eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[90]), 8, "and can make it")
+  eq(advise(function() G.knownItem = 50 end), nil, "not when the item says that we know it")
+  eq(OneButtonGoldCharDB.recipes[90], nil, "but it may teach another recipe of that name, so nothing is planned with it")
   l = advise(function() offer(70) end) eq(l.cost, 70, "the price we see")
   local function soldOut() offer(70, 0) end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
