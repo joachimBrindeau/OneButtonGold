@@ -145,7 +145,9 @@ G.market[5] = { { 52, 5 } } arrive(5) has(text(), "Nothing to do now")
 -- The window shows the same loss.
 eq(line().held ~= nil, true, "held below cost") has(entry("held").why, G.ns.Money(line().held))
 eq(logged("held", "Would lose"), true, "says why") eq(#G.posted, 0, "nothing posted")
+eq(S.phase("post"), nil, "nothing to post now") eq(S.phase("keep")[1].line, line(), "listed to keep for later")
 G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") eq(line().held, nil, "looks again on the next visit")
+eq(S.phase("post")[1].line, line(), "to post again") eq(S.phase("keep"), nil, "no longer kept")
 
 bought() -- soulbound goods cannot be posted
 G.bound[5] = true G.fire("AUCTION_HOUSE_SHOW") text() eq(#G.searches, 0, "no lookup for bound goods")

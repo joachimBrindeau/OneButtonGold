@@ -46,6 +46,7 @@ end
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
+  local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
   for _, s in ipairs(ns.Purchases()) do
     cost[s.source] = cost[s.source] + s.qty * s.unit
@@ -62,7 +63,7 @@ function C.Phases()
         points = leveling and (ns.char.recipes[l.recipe] or {}).points or nil, -- the skill one craft gives
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     end
-    if l.toPost > 0 then post[#post + 1] = { id = l.output, qty = l.toPost, line = l } end
+    if l.toPost > 0 then table.insert(ns.ReadyToPost(l) and post or keep, { id = l.output, qty = l.toPost, line = l }) end
   end
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
   local lessons, farm = { [false] = {}, [true] = {} }, {}
@@ -71,8 +72,7 @@ function C.Phases()
       table.insert(l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
     end
   end
-  -- Paid goods the plan does not use: to sell, or to keep. Those to collect are in that section.
-  local sell, keep = {}, {}
+  -- Paid goods the plan does not use. Those to collect are in that section.
   for _, i in ipairs(ns.LeftOver()) do
     if i.act ~= "collect" then table.insert(i.act == "vendor" and sell or keep, i) end
   end
