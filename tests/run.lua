@@ -19,6 +19,7 @@ end
 P.BASE.maxListed = most
 suite("Rounds/Replay", P, arg[1], print)
 suite("Rounds/Cycle", G)
+suite("Rounds/Speed", G)
 suite("Rounds/Deliveries", G)
 suite("Rounds/Exchanges", G)
 
