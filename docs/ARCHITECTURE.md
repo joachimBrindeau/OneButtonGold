@@ -99,6 +99,7 @@ To change something, open the file of that job:
 | | `UI/Window.lua` | The main window, its gear and immediate profile shortcut, and the minimap button |
 | | `UI/GoldBar.lua` | The main window's gold bar, its tooltip, and the compact Earned label it shares with the log |
 | | `UI/Plan/PlanRows.lua`, `UI/Plan/SetupRows.lua` | Its rows: the plan, or what to do before one |
+| | `UI/Timing.lua` | How long each click takes until the next step can be clicked |
 | | `UI/StepButton.lua` | Its main button, the key for it, and the skip button beside it |
 | | `UI/Log/LogWindow.lua`, `UI/Log/LogRows.lua` | The log, and its rows |
 
@@ -229,6 +230,7 @@ A module may read another module's table only inside functions, never while load
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about, skip)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button, under its full text: what happens and why. The tooltip adds how far the stop is (`ns.Time.Away`), and that a spell waits for the end of a fight. What the player must know belongs in `text`.
+A step that only waits is `ns.Waiting(phase, text, about, ours)`, so that `UI/Timing.lua` knows the button is not free yet. `ours`: it waits for our own code, not for the game. `A.HeldUp()` tells when the throttle is the reason. Trips are not timed, nor clicks that did nothing. The times are kept until a `/reload`, and measuring asks the game nothing.
 - `ns.ToCollect()`: what waits in the mail, `{ id, qty, back }` each: the purchases that the plan needs, then returned goods (`back`). Other purchases are the player's own. Away from the mailbox it looks for leftovers only among paid goods that are all in the mail. `ns.ToWithdraw()`: the materials in the bank, and goods to post that the player put there.
 - `ns.ToolsFor(line)`: the tools that what is left of a line still misses.
 - `ns.Shortages(have)`: the materials still to get, each with `limit`, the most to pay for one. The one way window modules ask for them.
