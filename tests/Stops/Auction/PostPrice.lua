@@ -59,6 +59,10 @@ do
   -- A late answer that gets too old is asked again, instead of using the last scan.
   first, second = run({ 5, 6 }) G.results(first) text() G.clock = G.clock + 10 text() G.clock = G.clock + 10 has(text(), "Post 5 Item")
   G.results(second) text() G.results(first) has(text(), "Post 5 Item") G.clock = G.clock + 30 has(text(), "Checking prices")
+  -- Goods that come after all prices were known: theirs is asked for too, also when the first answer got lost.
+  first, second = run({ 5, 6 }) local l = C.Lines()[2] G.bag[second], l.toPost = 0, 0 G.results(first) has(text(), "Post 5 Item" .. first)
+  C.Run() G.bag[second], l.toPost = 5, 5 G.clock = G.clock + 40 searches = #G.searches has(text(), "Checking prices") eq(#G.searches, searches + 1, "asked, not only waited for")
+  G.results(second) has(text(), "Post 5 Item" .. second)
 end
 
 -- Bulk goods go in one auction, however small those of others are: it is paid part by part as it sells.

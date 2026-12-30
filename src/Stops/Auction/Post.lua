@@ -258,6 +258,10 @@ local function postStep()
     A.Lookup("post", guess.id) -- keeps asking: an answer that comes late still counts
     return offer(guess, remaining)
   end
+  if open and running then -- new goods, or a late answer that got too old: nothing asks for their price any more
+    running = false
+    return postStep()
+  end
   if open then return A.CheckingStep("post", open.id, "Looking up what others ask for it now", done + 1, done + remaining) end
   if old[1] then -- the prices of the rest are too old: ask for all of them again, together
     priced, running = {}, false
