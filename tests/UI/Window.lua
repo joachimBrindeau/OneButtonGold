@@ -22,7 +22,8 @@ local left = 0
 local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
-ns.Settling = function() return false end
+ns.Settling, ns.Redrawing = function() return false end, function() return false end
+ns.Refresh, ns.RefreshStep = function() ns.UI.Refresh() end, function() ns.UI.ShowStep() end
 local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests

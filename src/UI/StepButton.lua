@@ -25,6 +25,7 @@ function ns.UI.RunStep()
   local timed = shown.run and not shown.near -- a trip takes as long as the player likes
   if timed then ns.UI.TimeClick(shown) end
   if not ns.Core.Run(shown) and timed then ns.UI.DropClick() end
+  ns.RefreshStep() -- the click shows at once, the lists follow
 end
 
 -- For the tooltip of the skip button: what a click leaves out.
@@ -42,7 +43,7 @@ local function createSkipButton(frame)
   frame.skip:SetSize(SKIP_SIZE, SKIP_SIZE)
   frame.skip:SetPoint("BOTTOMRIGHT", -20, 30)
   SquareButton_SetIcon(frame.skip, "RIGHT")
-  frame.skip:SetScript("OnClick", function() ns.Core.SkipStep(shown) end)
+  frame.skip:SetScript("OnClick", function() ns.Core.SkipStep(shown) ns.RefreshStep() end)
   ns.UI.Explain(frame.skip, ns.UI.SKIP, function() return shown and shown.skip and "Click to see the next step" or nil end, skipped)
 end
 
@@ -74,7 +75,7 @@ function ns.UI.CreateStepButton(frame)
     if down then return end
     if used then local after = used used = nil return after() end
     if not ns.Sources.OpenProfession() then return end
-    if ns.Core.NextStep().phase == "craft" then ns.Core.Run() end
+    ns.Core.Run(nil, "craft")
     ns.Opened("craft", ProfessionsFrame)
   end)
 end
@@ -129,6 +130,7 @@ function ns.UI.PauseCraftOffer()
   if offersCraft(shown) and ns.UI.frame:IsShown() then waitingForCraft() end
 end
 
+function ns.UI.ShownStep() return shown end
 -- The main button. Cheap, for what changes often. Returns the step.
 function ns.UI.ShowStep()
   if not ns.UI.frame or not ns.UI.frame:IsShown() then return end

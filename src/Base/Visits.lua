@@ -5,9 +5,23 @@ ns.at = {} -- which windows are open: ah, mail, merchant, trainer, craft, bank
 
 local settling -- goods and counts change in separate events: between those, the lists would be wrong
 function ns.Settling() return settling end
-function ns.Refresh() if ns.UI and not settling then ns.UI.Refresh() end end
--- Only the button: the list stays the same.
-function ns.RefreshStep() if ns.UI then ns.UI.ShowStep() end end
+local buttonDrawn -- the button already shows what the next redraw would
+local pending -- a redraw was asked for
+function ns.Redrawing() return pending end
+local redraw = ns.Once(function() pending = nil if not settling then ns.UI.Refresh(buttonDrawn) end end)
+-- Draws all on the next frame, once, however many events ask for it.
+function ns.Refresh()
+  buttonDrawn = false
+  if not ns.UI or settling then return end
+  pending = true
+  redraw()
+end
+-- Only the button, at once.
+function ns.RefreshStep()
+  if not ns.UI then return end
+  buttonDrawn = true
+  ns.UI.ShowStep()
+end
 function ns.Settle()
   if settling then return end
   settling = true

@@ -3,7 +3,8 @@ local _, ns = ...
 
 local NAME, ICON = "One Button Gold", "Interface\\AddOns\\OneButtonGold\\Icon"
 
-function ns.UI.Refresh()
+-- The button first, then the lists. drawn: the button is up to date.
+function ns.UI.Refresh(drawn)
   if ns.UI.minimap then ns.UI.minimap:SetShown(not ns.db.hideMinimap) end
   if not ns.UI.frame or not ns.UI.frame:IsShown() then -- the arrow still leads from place to place
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
@@ -14,8 +15,8 @@ function ns.UI.Refresh()
     menu.profile = profile
     menu:SignalUpdate()
   end
-  if ns.Core.Continue() then return end -- draws again
-  local step = ns.UI.ShowStep()
+  if ns.Core.Continue() then drawn = false end -- a new plan began
+  local step = drawn and ns.UI.ShownStep() or ns.UI.ShowStep()
   ns.UI.TimeWork() -- the lists hold up the button too
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), ns.UI.EMPTY)
@@ -82,7 +83,8 @@ end
 -- it stays where the player left it, which the game remembers.
 function ns.UI.Dock(host)
   if host and not ns.UI.frame:IsShown() and somethingToDo() then ns.UI.frame:Show() end
-  ns.UI.Refresh()
+  ns.Refresh()
+  ns.RefreshStep()
 end
 
 function OneButtonGold_Toggle() ns.UI.frame:SetShown(not ns.UI.frame:IsShown()) end

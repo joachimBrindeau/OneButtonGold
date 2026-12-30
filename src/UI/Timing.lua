@@ -21,7 +21,7 @@ local function turn(why)
 end
 
 local function finish()
-  if not click or shown and shown.waits or ns.Settling() then return end
+  if not click or shown and shown.waits or ns.Settling() or ns.Redrawing() then return end
   turn("ours")
   click.total = click.ours + click.game + click.throttle
   times[click.kind] = times[click.kind] or {}

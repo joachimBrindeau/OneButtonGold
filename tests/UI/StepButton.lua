@@ -23,8 +23,31 @@ do -- A purchase must match the quantity the mouse click or key was shown.
   end
 end
 
+do -- Many events in one frame draw everything once, the button first. A click works out the step once before it acts, and once after.
+  G.new() G.realFrames = true
+  C = G.login(true)
+  local looks, order, runs, real = 0, {}, 0, G.ns.UI.ShowRows
+  C.NextStep = function()
+    looks, order[#order + 1] = looks + 1, "button"
+    return G.ns.Step("sell", "Sell " .. runs, function() runs = runs + 1 end)
+  end
+  G.ns.UI.ShowRows = function(...) order[#order + 1] = "lists" return real(...) end
+  OneButtonGoldFrame:Show() G.frameEnds()
+  looks, order = 0, {}
+  for _ = 1, 5 do G.fire("PLAYER_MONEY") G.fire("BAG_UPDATE_DELAYED") end
+  eq(#order, 0, "nothing is drawn between the events")
+  G.frameEnds() eq(table.concat(order, " "), "button lists", "one redraw, the button first")
+  G.frameEnds() eq(#order, 2, "and no other")
+  looks, order = 0, {}
+  OneButtonGoldFrame.go.scripts.OnClick()
+  eq(OneButtonGoldFrame.go.text, "Sell 1", "a click shows the next step at once") eq(looks, 2, "looked before the click, and once after it")
+  G.frameEnds() eq(looks, 2, "the lists follow without another look") eq(order[3], "lists", "on the next frame")
+  OneButtonGoldFrame.go.scripts.OnClick() G.fire("PLAYER_MONEY") G.frameEnds()
+  eq(looks, 5, "what happens after the click is looked at again") eq(runs, 2, "each click ran once")
+end
+
 do -- A secure spell is offered again when combat ends, not during the fight.
-  G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show()
+  G.start(true) G.professions = { "Mining" } OneButtonGoldFrame:Show() G.frameEnds()
   local cast, button = OneButtonGoldCastButton, OneButtonGoldFrame.go
   eq(cast.shown, true, "the spell is offered before combat")
   G.fire("PLAYER_REGEN_DISABLED") G.combat = true G.frameEnds()
@@ -215,7 +238,7 @@ OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting 
 -- Between the click and the plan, the window says what it waits for.
 do
   C = G.start(true) G.learn() G.meetMerchant() OneButtonGoldFrame:Show() S.drop() G.bind = nil
-  C.MakePlan() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(OneButtonGoldFrame.go.text, "Making your plan...", "the button too") eq(OneButtonGoldFrame.go.enabled, false, "waits")
+  C.MakePlan() G.draw() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(OneButtonGoldFrame.go.text, "Making your plan...", "the button too") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
 end
 

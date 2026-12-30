@@ -21,7 +21,20 @@ end
 function G.load(ns, wanted)
   local found
   for _, f in ipairs(G.files()) do
-    if wanted(f) then found = true assert(loadfile(G.path(f)))("OneButtonGold", ns) end
+    if wanted(f) then
+      found = true
+      -- Each event has a frame of its own: what it asks to draw is drawn at its end. With G.realFrames only G.frameEnds draws.
+      local once = ns.Once
+      if f == "src/Base/Visits.lua" and once and not G.realFrames then
+        ns.Once = function(fn)
+          local due
+          G.draw = function() if due then due = nil fn() end end
+          return function() due = true end
+        end
+      end
+      assert(loadfile(G.path(f)))("OneButtonGold", ns)
+      if f == "src/Base/Visits.lua" then ns.Once = once end
+    end
   end
   assert(found, "nothing to load from OneButtonGold.toc")
   return ns

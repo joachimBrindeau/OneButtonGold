@@ -10,7 +10,7 @@ for _, first in ipairs({ "cast", "bags" }) do
   G.bag[1], G.bag[2] = 100, 50 S.open("Leatherworking") OneButtonGoldFrame:Show()
   for _, r in ipairs(G.rows) do if r.phase == "ah" then r.row.scripts.OnClick(r.row, "LeftButton") end end
   local function buy() for _, r in ipairs(G.rows) do if r.id == 1 then return r.note end end end
-  local function settled() for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.5 then t.f(t) end end end
+  local function settled() for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.5 then t.f(t) end end G.frameEnds() end
   settled() eq(buy(), "100 of 200", "half of it")
   C_TradeSkillUI.CraftRecipe = function() end
   has(text(), "Craft 50 Item3") C.Run() G.casting, G.spell = "Recipe77", 77 G.fire("UNIT_SPELLCAST_START", "player")

@@ -318,8 +318,8 @@ do
     if G.ns.at.ah then openLooks = openLooks + 1 end
   end }
   G.fire("AUCTION_HOUSE_CLOSED")
-  eq(looks, 2, "only the auction and scan redraw when closing without a bid")
-  eq(openLooks, 0, "neither redraw treats the closing Auction House as open")
+  eq(looks, 1, "one redraw when closing without a bid")
+  eq(openLooks, 0, "which does not treat the closing Auction House as open")
   for _, event in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_CLOSED" }) do
     auction(300) C.Run() G.has(text(), "Buying Item50")
     button = nil

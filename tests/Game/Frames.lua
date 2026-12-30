@@ -176,6 +176,7 @@ function G.invest(copper, enter, loss)
   if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
   if enter then OneButtonGoldLimit.gold.scripts.OnEnterPressed()
   else window.save.scripts.OnClick(window.save) end
+  if G.draw then G.draw() end
 end
 -- Opens the settings, also in a game without the window.
 function G.askSettings()
@@ -185,10 +186,11 @@ function G.askSettings()
   end
   ns.UI.AskSettings()
 end
-function G.refreshPlan() local button = assert(G.settings(), "settings are closed").refresh button.scripts.OnClick(button) end
+function G.refreshPlan() local button = assert(G.settings(), "settings are closed").refresh button.scripts.OnClick(button) if G.draw then G.draw() end end
 
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
+  if G.draw then G.draw() end
 end
 
 local named = {}

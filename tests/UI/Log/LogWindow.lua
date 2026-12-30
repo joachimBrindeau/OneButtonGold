@@ -80,13 +80,13 @@ do
   do
     local kept = OneButtonGoldCharDB.log OneButtonGoldCharDB.log = {}
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
-    G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() r = rows()
+    G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() G.frameEnds() r = rows()
     eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(OneButtonGoldLogFrame.list.rows[5].row.text, "|T1:16|t ") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row GameTooltip.lines = {} b0.scripts.OnEnter(b0) has(table.concat(GameTooltip.lines), "Received")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
     OneButtonGoldCharDB.log = { a, b, c } G.login(true) eq(#OneButtonGoldCharDB.log, 2, "put together") eq(OneButtonGoldCharDB.log[2].qty, 3, "nothing lost") eq(OneButtonGoldCharDB.log[2].profit, 1200, "nor its profit")
     OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row b.scripts.OnClick(b, "LeftButton") end r = rows()
   end
-  local drawn = OneButtonGoldLogFrame.list.rows G.ns.Refresh() eq(OneButtonGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
+  local drawn = OneButtonGoldLogFrame.list.rows G.ns.Refresh() G.frameEnds() eq(OneButtonGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
   -- Sections open and close. All start open. Items has the results of each product.
   local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
   click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
@@ -94,7 +94,7 @@ do
   G.ns.Total(4, 0, 2, -30) OneButtonGoldCharDB.earned = OneButtonGoldCharDB.earned + 470 click(1) click(1)
   eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
   click(9) click(6) click(1)
-  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() r = rows() has(r[4], "Today | ") has(r[5], "Crafted Item5 x1") has(r[6], "Yesterday | Earned +")
+  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() G.frameEnds() r = rows() has(r[4], "Today | ") has(r[5], "Crafted Item5 x1") has(r[6], "Yesterday | Earned +")
   G.clock = G.clock + 13.5 * 24 * 3600 G.login(true) eq(#OneButtonGoldCharDB.log, 1, "older than 14 days is gone") has(show()[12], "/") eq(OneButtonGoldCharDB.totals[5].sold, 70, "but still counted")
 
   -- Purchases at the Auction House, with the price that was confirmed. One that fails says so.
@@ -206,7 +206,7 @@ end
 do
   C = G.start(true) G.cast = 2000 G.learn() G.meetMerchant() OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")
   local function progress() return table.concat({ C.Progress() }, " of ") end
-  C.MakePlan() eq(progress(), "0 of 1", "nothing done yet")
+  C.MakePlan() G.draw() eq(progress(), "0 of 1", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.
   local function stat(name)
     OneButtonGoldLogFrame:Hide() OneButtonGoldFrame.log.scripts.OnClick()

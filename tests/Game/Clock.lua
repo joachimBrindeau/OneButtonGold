@@ -6,6 +6,7 @@ local function advance(matches)
   local due = {}
   for _, t in ipairs(G.tickers) do if not t.dead and matches(t.every) then due[#due + 1] = t end end
   for _, t in ipairs(due) do t.f(t) end
+  if G.draw then G.draw() end
   return #due
 end
 

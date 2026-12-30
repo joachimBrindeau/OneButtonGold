@@ -186,9 +186,10 @@ local function matches(a, b)
   return a.near and b.near and a.near.name == b.near.name and a.near.map == b.near.map and a.near.x == b.near.x and a.near.y == b.near.y
 end
 
--- True when it did what was shown.
-function C.Run(shown)
+-- True when it did what was shown. phase: only a step of this kind.
+function C.Run(shown, phase)
   local step = C.NextStep()
+  if phase and step.phase ~= phase then return end
   if step.phase == "craft" and ns.Settling() then return end
   local runs = step.run and (not shown or shown.run and matches(step, shown))
   if runs then step.run() end
