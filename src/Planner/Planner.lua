@@ -632,6 +632,9 @@ local function partsFirst(lines)
   return out
 end
 
+-- What a plan earns for each second it takes, trips included.
+local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
+
 -- opps: { key, takes, gives, stock }, takes and gives as in Data/Exchanges/Store.lua, with recipe for a craft and exchange for what balances pay
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
@@ -655,7 +658,7 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 -- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
 local function fill(opps, env, budget, swap)
-  local swapped = false
+  local swapped, peak = false, 0 -- peak: the most it earned for each second on the way
   local plan, lines, parts, left = { lines = {}, seconds = 0, gain = 0, value = 0 }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
@@ -700,6 +703,7 @@ local function fill(opps, env, budget, swap)
         settle(stock, best.stock, env.fits)
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
+        peak = math.max(peak, wageOf(plan))
       end
     until not best
   end
@@ -707,20 +711,18 @@ local function fill(opps, env, budget, swap)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   plan.listed = now.listed
-  return plan, swapped
+  return plan, swapped, peak
 end
 
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
 local function bestPlan(opps, env, budget)
-  local plan, swapped = fill(opps, env, budget, true)
-  if not swapped then return plan end
-  local plain = fill(opps, env, budget)
-  return plain.value > plan.value and plain or plan
+  local plan, swapped, peak = fill(opps, env, budget, true)
+  if not swapped then return plan, peak end
+  local plain, other = fill(opps, env, budget)
+  if plain.value > plan.value then return plain, other end
+  return plan, peak
 end
-
--- What a plan earns for each second it takes, trips included.
-local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 
 -- The terms where a second costs this much. Fits at the same wage are shared, as improve() asks for the same one many times.
 local function paced(env, wage)
@@ -731,12 +733,16 @@ end
 -- The plan that earns the most gold per hour, however long it takes: a second costs what the best plan so far earns with it,
 -- until that no longer rises.
 -- best: only a plan that earns more per hour than this one is of use, else it comes back.
-local function earn(opps, env, budget, best)
-  local plan = bestPlan(opps, best and paced(env, best.wage) or env, budget)
+-- peak: what the first plan earned at its best, before slow goods filled it. Starting there skips plans of a hundred products.
+local function earn(opps, env, budget, best, peak)
+  local plan, most = bestPlan(opps, best and paced(env, peak or best.wage) or env, budget)
   plan.wage = wageOf(plan)
-  if best and plan.wage <= best.wage then return best end
+  if best and plan.wage <= best.wage then
+    if peak and peak > best.wage then return earn(opps, env, budget, best) end -- too high a start: from what it does earn
+    return best
+  end
   if profile(env).point <= 0 then tell(env, "best", plan.wage) end -- else skill decides, not this plan
-  return earn(opps, env, budget, plan)
+  return earn(opps, env, budget, plan, not best and most or nil)
 end
 
 -- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without

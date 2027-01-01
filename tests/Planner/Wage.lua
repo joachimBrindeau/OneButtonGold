@@ -48,3 +48,12 @@ do
   line = world(1.5)
   assert(line and line.runs == 200, "a full batch still pays for a short one")
 end
+
+do -- many slow goods that earn a little: the search starts from what the plan earned before they filled it
+  local recipes, prices, looks = {}, { [1] = sale(500) }, 0
+  for i = 1, 120 do recipes[i], prices[100 + i] = recipe(100 + i, { 1, 1 }), sale(i == 1 and 2950 or 700 + (i * 37) % 400) end
+  local p = plan({ recipes = recipes, prices = prices, budget = 1e6, seconds = function(id) return id == 101 and 3 or 20 + id % 50 end,
+    pause = function() looks = looks + 1 end })
+  eq(#p.lines, 1, "only what is worth its time") eq(p.lines[1].key, "r101", "the quick one")
+  eq(looks < 3000, true, "without a plan of all the slow ones on the way: " .. looks .. " looks")
+end
