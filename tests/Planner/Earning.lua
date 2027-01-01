@@ -102,7 +102,8 @@ do
   local unavailable = { now = 1, median = 1, supply = 0 }
   eq(quote(unavailable, nil), nil, "an auction with zero supply cannot carry a purchase")
   eq(assert(quote(unavailable, 4)).makes[1].qty, 4, "a recipe supplies the good when the market has none")
-  eq(quote({ now = 1, median = 1, single = true }, nil), nil, "a single auction cannot carry a purchase")
+  eq(assert(quote({ now = 1, median = 1, single = true, listed = 3 }, nil)).buys[1].qty, 3, "a delivery can buy goods that are sold one by one")
+  eq(quote({ now = 1, median = 1, single = true, listed = 2 }, nil), nil, "but no more than are listed")
   eq(assert(quote(3, 4)).makes[1], nil, "saving one copper does not pay for six seconds of crafting")
   local weighted = assert(quote(7, 4, nil, 0, { wage = 1, profile = { craft = 2 } }))
   eq(weighted.seconds, 22, "delivery craft time uses the same profile factor as plan craft time")

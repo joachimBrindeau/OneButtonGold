@@ -53,7 +53,14 @@ function P.Earn(wants, env)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
   end)
-  local materialEnv = setmetatable({ price = price, deliveryCraftsOnly = true, vendor = function(id)
+  -- A delivery needs few and can buy what is sold one by one. So all of those count, and at least one of other goods.
+  local listing = memo(function(id)
+    local s = price(id)
+    if not s then return end
+    local supply = s.supply or s.single and s.listed or math.max(1, math.floor((s.listed or 0) * P.SUPPLY_SHARE))
+    return setmetatable({ single = false, supply = supply }, { __index = s })
+  end)
+  local materialEnv = setmetatable({ price = listing, deliveryCraftsOnly = true, vendor = function(id)
     local v = vendor(id)
     if v then return v[1], v[2] end
   end }, { __index = env })

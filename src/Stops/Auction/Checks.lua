@@ -99,7 +99,7 @@ end
 -- What the listings offer of a material: quantity, total price, our unit limit, and what stops the next one: "gold" or "cap".
 -- affordable: how many more the order can take, as ns.Core.Affordable tells. Without it, the order is not paid yet, only checked.
 local function offer(s, tiers, commodity, affordable)
-  if not commodity then return 0 end
+  if not (commodity or s.delivery) then return 0 end -- one by one only for a delivery, which needs few
   local limit, qty, total, short = ns.BuyLimit(s), 0, 0, nil
   for _, tier in ipairs(tiers) do
     if tier.price > limit or qty >= s.qty then break end
@@ -235,6 +235,7 @@ function A.BuyStep()
   if not A.Settled(tiers) then return A.CheckingStep("ah", s.id, "Looking up its price again before you buy") end
   if not tiers then silent[s.id] = time() return A.BuyStep() end
   local qty, total, limit = offer(s, tiers, commodity)
+  if qty ~= 0 and not commodity then return A.BuyoutStep(s.id, tiers, limit) end
   if qty ~= 0 then
     if ns.Core.Short(s.id, qty, total) then
       local part, cost, _, short = offer(s, tiers, commodity, ns.Core.Affordable)

@@ -801,3 +801,34 @@ eq(quote.makes[3], nil, "the delivery quote cannot use a recipe whose tool is mi
 eq(quote.buys[3].source, "vendor", "buy the output instead")
 G.bag[9] = 1
 eq(craftQuote().makes[3].recipe, 77, "the same recipe is eligible once its tool is held")
+
+do -- goods sold one by one, for a delivery: the game's own window asks for the second click
+  local function open(listings, gold)
+    boot()
+    ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 2 } } } })
+    G.items[8], G.scan["8"], G.market[8], G.gold = true, 100, listings, gold or 100000
+    AuctionHouseFrame.StartItemBuyout = function(_, auction, copper) G.buyout = { auction, copper } end
+    G.buyout = nil
+    deliver("q10", { [8] = { qty = 2, unit = 100 } })
+    G.fire("AUCTION_HOUSE_SHOW")
+    for _ = 1, 3 do C.NextStep() G.results(8) end
+    return C.NextStep()
+  end
+  local step = open({ { 90, 1, true }, { 100, 1 }, { 110, 1 }, { 111, 1 } })
+  G.has(step.text, "Buy 1 Item8, 100c")
+  step.run()
+  eq(G.buyout[1], 802, "the cheapest that is not our own")
+  eq(G.buyout[2], 100, "at the price that was shown")
+  eq(G.bid, nil, "nothing is paid before the game's own window is accepted")
+  C_AuctionHouse.PlaceBid(802, 100)
+  eq(C.NextStep().run, nil, "no second purchase while the first has no answer")
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 802)
+  eq(ns.char.mail[8], 1, "the first is on its way")
+  eq(ns.char.deliveryBuys[8].qty, 1, "and one is still allowed")
+  eq(ns.db.single[8], nil, "a delivery does not mark its goods as impossible to buy")
+  step = open({ { 111, 1 } })
+  eq(step.run, nil, "nothing above the limit is offered")
+  eq(G.buyout, nil, "nor bought")
+  step = open({ { 100, 1 } }, 99)
+  eq(step.run, nil, "nor without the gold")
+end

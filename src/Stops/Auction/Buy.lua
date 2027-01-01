@@ -197,14 +197,27 @@ ns.On("COMMODITY_PURCHASED", function(id, qty)
   ns.Refresh()
 end)
 
--- Items sold one by one, only ever bought by hand. A bid is not a purchase, so wait until it completes.
-local buyouts = {} -- auction -> { id, copper, chain }, chain: the deliveries that asked for the item then
+-- Items sold one by one. A bid is not a purchase, so wait until it completes.
+local buyouts = {} -- auction -> { id, copper, sent, chain }, chain: the deliveries that asked for the item then
+-- Offers the cheapest one. Blizzard's own window then asks for the second click, for this auction at this price only.
+function A.BuyoutStep(id, tiers, limit)
+  local goods = ns.Goods(1, id)
+  for _, b in pairs(buyouts) do if b.id == id and ns.Recent(b.sent) then return ns.Buying("ah", goods) end end
+  for _, tier in ipairs(tiers) do
+    if tier.price > limit then return end
+    if tier.qty == 1 then
+      return tooDear(id, 1, goods, tier.price) or ns.BuyStep("ah", goods, ns.Money(tier.price), function()
+        AuctionHouseFrame:StartItemBuyout(tier.auction, tier.price)
+      end, "Your limit is " .. ns.Money(limit), { goods = id })
+    end
+  end
+end
 hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction, copper)
   local info = C_AuctionHouse.GetAuctionInfoByID(auction) -- nil when already sold
   if not info then buyouts[auction] = nil return end
   local id = info.itemKey.itemID
   local shortage = ns.char and A.Shortages(id)
-  buyouts[auction] = { id = id, copper = copper, chain = shortage and shortage.delivery and ns.Deliveries.List() }
+  buyouts[auction] = { id = id, copper = copper, sent = time(), chain = shortage and shortage.delivery and ns.Deliveries.List() }
 end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local order = buyouts[auction]
