@@ -42,7 +42,7 @@ do
   local function soldOut() offer(70, 0) end eq(advise(soldOut), nil, "not when the vendor sold out")
   l = advise(function() soldOut() G.scan["50"] = 300 end) eq(l.from, "ah", "then from the Auction House")
   l = advise(function() offer(90000) G.scan["50"] = 300 end) eq(l.from, "ah", "the Auction House is cheaper") eq(l.cost, 300, "its price there")
-  eq(advise(function() offer(400) G.scan["50"] = 300 end).from, "vendor", "but not for less than the time of a purchase there is worth")
+  eq(advise(function() offer(400) G.scan["50"] = 300 end).from, "ah", "also by a little: only gold counts")
   l = advise(function() G.goods[2], G.sells, G.scan["50"] = nil, 0, 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
   eq(advise(function() G.goods[2] = nil end), nil, "a database listing alone is not a lesson")
   eq(advise(function() G.goods[2] = nil OneButtonGoldDB.vendor[50] = { price = 70, who = "Ann" } end), nil, "old inventory is not a live offer")

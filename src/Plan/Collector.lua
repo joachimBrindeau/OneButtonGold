@@ -77,7 +77,7 @@ local function build(p)
   for _, r in ipairs(list) do
     for _, way in ipairs(r.ways) do if way.from == "bags" then bags(way.item) end end -- a new route when it leaves them
   end
-  local wage = C.Wage()
+  local wage = 0 -- time costs nothing: the cheapest way, then the quickest
   local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming, C.Profile())
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
   local function paymentView(way) return ns.PaymentView(way, incoming, nil, bags) end

@@ -24,6 +24,7 @@ function P.Grow(l, n, batch)
     l.loss = loss > 0 and loss or nil
     l.unitCost = (l.unitCost * l.runs + batch.cost / l.yield) / (l.runs + n)
     l.spend, l.profit = l.spend + batch.spend, l.profit + batch.profit
+    l.share = (l.share * l.runs + (batch.share or l.share) * n) / (l.runs + n)
   end
   l.left, l.runs = l.left + n, l.runs + n
 end

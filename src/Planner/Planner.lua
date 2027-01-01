@@ -120,22 +120,25 @@ local function candidate(o, env, changed)
   local sold, expired, unit, priced = env.sales(id)
   local price = P.Ask(sale, unit, priced)
   local rate = env.rate and env.rate(id)
-  local share = P.Share(sold, expired, rate)
-  local lost = share < 1 and (1 - share) * env.deposit(id) * yield or 0 -- goods that expire cost their deposit
   local income = P.Net(price) * yield
   local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run
   if accepted > 0 then safe = cost end -- a loss is what we pay today, and nobody counts on it to pay again
   local pays = income + accepted > safe * P.SLIPPAGE -- not when it only pays because a material is cheap today
   -- How many runs the market can take, on top of what we already have. Where the region's sales are known, they count, not the listings.
+  -- They are the same limits for what we sold before and what is new: only without them do our own sales raise it.
   local daily, way = rate and env.daily(id), profile(env)
-  local cap = P.Target(daily and daily * way.days or sale.listed, sold, expired, env.listed, daily and daily * way.demand)
-    - env.have(id)
+  local have = env.have(id)
+  local cap = P.Target(daily and daily * way.days or sale.listed, daily and 0 or sold, daily and math.max(0, expired - sold) or expired, env.listed) - have
+  local function part(qty) return P.Share(sold, expired, rate, qty, daily) end
+  local function share(n) return P.ShareOfMore(have, n * yield, part) end
+  -- Goods that expire cost their deposit.
+  local function lost(n) local s = share(n) return s < 1 and (1 - s) * env.deposit(id) * yield * n or 0 end
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / yield)))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
   return { o = o, id = id, yield = yield, units = units, cost = cost, safe = safe, income = income,
-    daily = daily, share = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
+    daily = daily, part = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
 end
 
 -- False when a recipe on cooldown has fewer casts left than this.
@@ -245,10 +248,10 @@ local function moreLoads(after, stock, env)
   return loads(after.full) - loads(stock.full)
 end
 
--- The seconds of the errands in todo that the plan does not have yet. Not those it is told to make anyway: fill() counts them.
-local function newTrips(todo, stock, env)
+-- The seconds of the errands in todo that the plan does not have yet.
+local function newTrips(todo, stock)
   local trips = 0
-  for what, s in pairs(todo) do if not (stock.todo[what] or env.open and env.open[what]) then trips = trips + s end end
+  for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
   return trips
 end
 
@@ -340,8 +343,8 @@ local function try(c, n, stock, gold, env)
   end
   if tooLow then return end
   -- To choose, what we own counts at what selling it would bring. What the plan shows is what Earned will count.
-  local gain = P.Profit(income, worth, c.share, c.lost * n)
-  local profit = P.Profit(income, math.max(booked and booked * n or cost, dearest * c.yield * n), c.share, c.lost * n)
+  local gain = P.Profit(income, worth, c.part(n), c.lost(n))
+  local profit = P.Profit(income, math.max(booked and booked * n or cost, dearest * c.yield * n), c.part(n), c.lost(n))
   if gain + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env) + seconds1 * n
   local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
@@ -360,7 +363,7 @@ local function try(c, n, stock, gold, env)
   env.errand(after.todo, "post", c.id)
   after.goods[c.id] = (after.goods[c.id] or 0) + n * c.yield
   local more = moreLoads(after, stock, env)
-  local trips = newTrips(after.todo, stock, env) + more * P.TRIPS
+  local trips = newTrips(after.todo, stock) + more * P.TRIPS
   seconds = seconds + trips
   local counted, waits = seconds, waiting(c, n, worth, env)
   if points > 0 and gain >= 0 then
@@ -370,8 +373,9 @@ local function try(c, n, stock, gold, env)
   local value = gain + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
   return { c = c, n = n, spend = spend, cash = cash, cost = cost, parts = parts, stock = after, profit = profit, gain = gain, value = value, seconds = seconds,
-    enough = enough, oneLoad = more > 0 and math.floor(n * (1 - more / (loads(after.full) - math.max(stock.full.carried or 0, stock.full.goods or 0)))) or nil,
-    loss = accepted, hard = skillOnly(env) and hard or 0 }
+    share = c.part(n), enough = enough,
+    oneLoad = more > 0 and math.floor(n * (1 - more / (loads(after.full) - math.max(stock.full.carried or 0, stock.full.goods or 0)))) or nil,
+    loss = accepted, hard = skillOnly(env) and hard or 0, rank = skillOnly(env) and value / points or value }
 end
 
 -- What try() surely refuses, without the work of trying it. Returns the most runs that the gold allows, up to c.runs, and a function
@@ -405,8 +409,8 @@ local function refused(c, stock, gold, env)
     end
   end
   env.errand(todo, "post", c.id)
-  local wage, trips = env.wage or 0, newTrips(todo, stock, env)
-  gain = gain * c.share - c.lost - crafting(c.o, 1, env) * wage
+  local wage, trips = env.wage or 0, newTrips(todo, stock)
+  gain = gain * c.part(1) - crafting(c.o, 1, env) * wage -- no batch sells a larger part than one
   if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
   local timed = not (profile(env).skillTime < 1 and skilled) -- else its time may count for nothing
   local id, had = c.id, stock.goods[c.id] or 0
@@ -458,10 +462,11 @@ local function fitBest(o, env, stock, left, share, swap)
   end
 end
 
--- Whether a fit comes before another: where only skill counts, the harder recipe, whose crafts give a point more often. Then what gains more.
+-- Whether a fit comes before another: where only skill counts, the harder recipe, whose crafts give a point more often.
+-- Then what gains more: for each point there, as recipes share the points that are left, and a dear one would take them from a cheap one.
 local function better(a, b)
   if a.hard ~= b.hard then return a.hard > b.hard end
-  if a.value ~= b.value then return a.value > b.value end
+  if a.rank ~= b.rank then return a.rank > b.rank end
   return a.c.o.key < b.c.o.key
 end
 
@@ -514,7 +519,6 @@ local function fill(opps, env, budget, swap)
   local plan, lines, parts, left = { lines = {}, seconds = 0, gain = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
-  local users = {} -- the first product that needs each errand
   local now = setmetatable({ have = function(id) return env.have(id) + (lines[id] and lines[id].runs * lines[id].yield or 0) end }, { __index = env })
   local way = profile(env)
   for percent = way.listed * 100, (env.mostListed or way.maxListed) * 100 do
@@ -542,13 +546,6 @@ local function fill(opps, env, budget, swap)
         local c = best.c
         P.Grow(lineOf(plan, lines, c.id, c.o, c.units, 0, c), best.n, best)
         left = left - best.cash -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
-        for what, s in pairs(best.stock.todo) do
-          if env.open and env.open[what] and not stock.todo[what] then -- no product was charged for it: the plan is
-            plan.seconds, plan.value = plan.seconds + s, plan.value - s * (env.wage or 0)
-          end
-          users[what] = users[what] or c.id
-          if env.shared and users[what] ~= c.id then env.shared[what] = true end
-        end
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
@@ -571,34 +568,14 @@ local function bestPlan(opps, env, budget)
   return plain.value > plan.value and plain or plan
 end
 
--- What a plan earns for each second it takes, trips included.
+-- What a plan earns for each second it takes, trips included. Only prices the skill points of a leveler.
 local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 
--- The plan that earns the most for its time. A second costs what the best plan so far earns with it, until that no longer rises.
-local function earn(opps, env, budget, best)
-  local plan = bestPlan(opps, setmetatable({ wage = best and best.wage }, { __index = env }), budget)
-  plan.wage = wageOf(plan) -- also for the recipes worth learning
-  if best and plan.wage <= best.wage then return best end
-  return earn(opps, env, budget, plan)
-end
-
--- Products are added one at a time, so the first from a far vendor has to pay for the whole trip, and all of them stay out when
--- only together they would. So plan again with each errand that several products shared as decided, its time still counted,
--- and keep the one that earns the most, until none does. Also returns env with those errands.
-local function together(opps, env, budget, best)
-  local top, with = best, nil
-  local shared = {}
-  for what in pairs(env.shared) do if not (env.open and env.open[what]) then shared[#shared + 1] = what end end
-  table.sort(shared)
-  for _, what in ipairs(shared) do
-    local open = { [what] = true }
-    for other in pairs(env.open or {}) do open[other] = true end
-    local terms = setmetatable({ open = open }, { __index = env })
-    local plan = earn(opps, terms, budget, best)
-    if plan.wage > top.wage then top, with = plan, terms end
-  end
-  if not with then return best, env end
-  return together(opps, with, budget, top)
+-- The plan that earns the most gold in all. Time costs nothing.
+local function earn(opps, env, budget)
+  local plan = bestPlan(opps, env, budget)
+  plan.wage = wageOf(plan)
+  return plan
 end
 
 -- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without
@@ -613,7 +590,7 @@ local function improve(opps, env, budget, best)
       local rest = {}
       for _, o in ipairs(opps) do if o.key ~= l.key then rest[#rest + 1] = o end end
       local plan = earn(rest, terms, budget)
-      if plan.wage > top.wage then top, fewer = plan, rest end
+      if plan.value > top.value then top, fewer = plan, rest end
     end
   end
   if not fewer then return best end
@@ -659,7 +636,7 @@ local function skilled(env, wage, needs)
     if each < least and needs[prof] then return 0, prof, 0 end
     return each, prof, room
   end
-  return setmetatable({ wage = wage, points = counted, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
+  return setmetatable({ wage = 0, pace = wage, points = counted, point = wage * profile(env).point + loss, loss = loss }, { __index = env })
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
@@ -667,12 +644,11 @@ end
 -- for a profile that only wants skill.
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
-  env = setmetatable({ costs = {}, shared = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
+  env = setmetatable({ costs = {} }, { __index = env }) -- in the terms too, so P.Learn shares them
   local able = plannable(opps, env)
-  local best, with = together(able, env, budget, earn(able, env, budget))
-  best = improve(able, with, budget, best)
+  local best = improve(able, env, budget, earn(able, env, budget))
   best.listed = nil -- only for the search, and plans are saved
-  if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = best.wage }, { __index = env }) end
+  if not env.skill or profile(env).point <= 0 then return best, setmetatable({ wage = 0, pace = best.wage }, { __index = env }) end -- only gold counts
   local needs = lossNeeded(opps, env, budget)
   local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
@@ -714,7 +690,7 @@ end
 -- Those the player has to farm (learn.farm) come after all others.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
 -- The same for every profile: terms, from P.Plan, tell what counts.
--- learn.seconds: the trip to learn it, paid once at what a second of the plan earns.
+-- learn.seconds: the trip to learn it. Only that of a hunt costs, once, at what a second of the plan earns.
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
 -- Also returns { [profession] = the loss for a point to accept before its next rank is worth it }.
 function P.Learn(opps, lessons, terms, budget)
@@ -723,7 +699,8 @@ function P.Learn(opps, lessons, terms, budget)
   for i, o in ipairs(opps) do all[i] = o end
   local ordered = {}
   local function payable(l) return not l.farm and (P.WayGold(l) <= budget or l.from == "bags" or l.from == "craft") end
-  local function score(l) return l.cost + (l.seconds or 0) * terms.wage end
+  -- Trips cost nothing. A hunt does: its kills have no end, so their time counts at what the plan earns with it.
+  local function score(l) return l.cost + (l.from == "drop" and (l.seconds or 0) * (terms.pace or 0) or 0) end
   for i, o in ipairs(lessons) do ordered[i] = o end
   table.sort(ordered, function(a, b)
     local x, y = a.learn, b.learn
@@ -735,9 +712,9 @@ function P.Learn(opps, lessons, terms, budget)
     if p ~= q then return p < q end
     return (x.recipe or x.item or 0) < (y.recipe or y.item or 0)
   end)
-  -- The plan with this many more slots.
+  -- The plan with this many more slots. They only save trips, so for a bag alone time counts, at what the plan earns with it.
   local function withSlots(n)
-    roomy[n] = roomy[n] or n == 0 and before or bestPlan(opps, setmetatable({ slots = n }, { __index = terms }), budget)
+    roomy[n] = roomy[n] or bestPlan(opps, setmetatable({ slots = n, wage = terms.pace }, { __index = terms }), budget)
     return roomy[n]
   end
   -- What a rank opens: the best recipe from its cap on, known or still to learn, less what learning that one takes.
@@ -762,7 +739,7 @@ function P.Learn(opps, lessons, terms, budget)
     local l = o.learn
     local cost = score(l)
     if l.slots then
-      weigh(l, o, withSlots(l.slots), before, terms, cost)
+      weigh(l, o, withSlots(l.slots), withSlots(0), terms, cost)
       if l.worth > (bag and bag.learn.worth or 0) then bag = o end
     elseif l.room then -- a rank: worth the skill points it makes possible, nothing where those do not count
       l.worth, l.gain, l.points = (terms.points and opened(o, cost) or 0) - cost, 0, l.room

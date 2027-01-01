@@ -27,7 +27,7 @@ local most = P.BASE.maxListed P.BASE.maxListed = P.BASE.listed
 eq(runs({}), 20, "2% of what is listed") eq(runs({ listed = 0.03, maxListed = 0.03 }), 30, "listed") eq(runs({ maxListed = 0.04 }), 40, "maxListed")
 eq(runs({}, { budget = 10000 }), 6, "a third of the gold") eq(runs({ share = 0.5 }, { budget = 10000 }), 10, "share")
 local function slow() return { item = 4, recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800) }, seconds = function(id) return id == 4 and 60 or 3 end } end
-eq(runs({}, slow()), 0, "too slow") eq(runs({ craft = 0 }, slow()) > 0, true, "craft")
+eq(runs({}, slow()) > 0, true, "slow is fine: only gold counts")
 do -- plain
   local function points(r) return P.Product(r) == 4 and 1 or 0, "X", 1000 end
   local function plain(n, item) local w = slow() w.points, w.item = points, item return runs({ point = 60, plain = n }, w) > 0 end
@@ -36,7 +36,7 @@ end
 local function daily(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 1000 end }) end
 eq(daily({ days = 1, listed = 0.02 }) * 3, daily({ days = 3, listed = 0.02 }), "days")
 local function proven(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 100 end, sales = function() return 100, 0, nil, 0 end }) end
-eq(proven({}), 100, "our own sales raise it to what sells in a day") eq(proven({ demand = 0.5 }), 50, "demand")
+eq(proven({}), runs({}, { rate = function() return 1 end, daily = function() return 100 end }), "our own sales give it no larger batch than new goods")
 local function waits(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 0.5 end }) end
 eq(waits({}), 1, "two days for one is fine when it pays well") eq(waits({ hold = 3 }), 0, "hold")
 do -- clean: only what uses something we hold, and no more of it than that goes into

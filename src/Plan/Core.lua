@@ -159,8 +159,6 @@ function C.ClearPlan()
   ns.char.plan, ns.char.passed = plan, nil
   ns.Auction.Reset()
 end
--- Does the round that was set aside as not worth it. Planned again, as gold and stock may have changed since.
-function C.Anyway() C.MakePlan(true) end
 
 -- The planning of a new visit to the Auction House is over: the window may open now.
 local function arrived()
@@ -287,7 +285,7 @@ function C.RefreshLessons()
     local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have) end)
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
     local env, trip = planningEnv(job, recipes)
-    local terms = setmetatable({ wage = saved.wage, point = saved.point, loss = saved.loss,
+    local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
       points = saved.point and env.skill.points }, { __index = env })
     ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, function(look) return loaded({ tries = TRIES }, look) end)
   end, function(ok, why)
@@ -316,7 +314,7 @@ end
 
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
-  local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming, C.Profile())
+  local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
   local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
   if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames
@@ -377,13 +375,8 @@ local function make(job)
       or C.Cleans() and whyClean() or whyEmpty(fitting, env.price, budget)
   end
   local current = plan
-  if not job.anyway and C.Poor(plan) then
-    current = P.NewPlan()
-    current.at, current.budget, current.unused, current.rest = plan.at, budget, plan.unused, true
-    current.why = { { "Nothing worth doing now" }, { "Come back later" } }
-  end
   if not goals then
-    current.lessonTerms = { profile = env.profile.key, wage = terms.wage, point = terms.point, loss = terms.loss }
+    current.lessonTerms = { profile = env.profile.key, wage = terms.wage, pace = terms.pace, point = terms.point, loss = terms.loss }
   end
   adopt(current)
   arrived()
@@ -391,10 +384,9 @@ local function make(job)
   if goals then return ns.Collector.Refresh() end
   ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end, priced)
 end
--- anyway: also when it earns less than usual.
-function C.MakePlan(anyway)
+function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
-  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0, anyway = anyway } or nil
+  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0 } or nil
   making = job
   ns.Sliced(job and "plan", function() if job then make(job) end end, function(ok, why)
     if making == job then making = nil end

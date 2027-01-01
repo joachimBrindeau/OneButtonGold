@@ -10,15 +10,15 @@ do
   eq(#P.Plan(opps, env, 100000000).lines, 150, "all of them")
 end
 
--- Bags: the first load is part of every plan, more of them cost trips. So goods that earn little for their room stay out.
+-- Bags: the first load is part of every plan, more of them take trips. That time is told, but keeps out nothing that earns gold.
 do
   local function world(stacks, slots, more)
     return { recipes = { F.recipe(3, { 1, 1 }), F.recipe(4, { 6, 1 }) }, prices = { [1] = sale(100), [6] = sale(100), [3] = sale(1000), [4] = sale(200) }, slots = more,
       fills = function(id, n, extra) return math.ceil(n / (stacks[id] or 200)) / (slots + (extra or 0)) end }
   end
   local p = F.plan(world({}, 10)) eq(#p.lines, 2, "room for all") eq(p.loads, 1, "one load") eq(p.seconds, 0, "which costs nothing more")
-  p = F.plan(world({ [4] = 1 }, 10)) eq(F.find(p, 3).runs, 200, "what fits stays") eq(F.find(p, 4).runs <= 10, true, "bulky goods for little: no more than fit")
-  p = F.plan(world({ [3] = 1 }, 10)) eq(F.find(p, 3).runs < 10, true, "bulky goods leave room for others") eq(F.find(p, 4).runs, 200, "that need little") eq(p.loads, 1, "in one load")
+  p = F.plan(world({ [4] = 1 }, 10)) eq(F.find(p, 3).runs, 200, "what fits stays") eq(F.find(p, 4).runs, 200, "bulky goods for little too") eq(p.loads > 1, true, "in more loads")
+  p = F.plan(world({ [3] = 1 }, 10)) eq(F.find(p, 3).runs, 200, "whatever room they take") eq(F.find(p, 4).runs, 200, "next to the others") eq(p.seconds > 0, true, "the trips are told")
   -- A long way to the vendor pays for more loads. More slots mean fewer of them.
   local function far(more)
     local w = world({ [3] = 1 }, 10, more) w.recipes[2] = nil

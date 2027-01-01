@@ -395,7 +395,7 @@ do
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
   G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
   G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
-  eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
+  eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold in all")
   local all = G.choices() eq(#all, 5, "every profile") eq(all[1].chosen, true, "the current one is marked")
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")

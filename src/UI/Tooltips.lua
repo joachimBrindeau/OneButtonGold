@@ -37,7 +37,7 @@ local function collected(item)
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then
     addValue("Next best", WHERE[item.other.from] .. " " .. item.other.title)
-    if ns.Core.Wage() > 0 and item.other.seconds and not (l.ask or item.other.ask) then addValue("Takes more", ns.Duration(item.gap)) end
+    if item.other.seconds and not (l.ask or item.other.ask) and (item.gap or 0) > 0 then addValue("Costs more", ns.Money(item.gap)) end
   end
   if l.farm then
     addValue("Adds to each plan", ns.Signed(l.gain, ns.Rounded))

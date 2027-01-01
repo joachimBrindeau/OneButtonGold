@@ -91,6 +91,12 @@ do
   local P = G.planner()
   eq(P.Share(0, 0), 1, "no rate: all sell") eq(P.Share(49, 50), 0.5, "until some expire")
   eq(P.Share(0, 0, 0.3), 0.3, "the rate at first") eq(P.Share(10, 0, 0.5), 0.75, "half ours after ten") assert(P.Share(990, 0, 0.1) > 0.99, "then ours alone")
+  -- Where the daily sales are known, the size of the batch decides, and our own past counts for little.
+  local function part(qty, sold, expired) return P.Share(sold or 0, expired or 0, 0.5, qty, 100) end
+  eq(part(100), 0.5, "a whole day of sales: half") assert(part(10) > 0.9 and part(400) < 0.21, "small batches sell, large ones do not")
+  assert(part(100, 5000) < 0.62, "also of goods that sold well before") eq(part(100, 5000), part(100, 50), "however many") assert(part(100, 0, 50) < part(100), "expired goods lower it")
+  eq(P.ShareOfMore(0, 100, part), 0.5, "nothing on sale yet") assert(P.ShareOfMore(100, 100, part) < 0.5, "less when some are on sale")
+  eq(P.ShareOfMore(0, 1, function(qty) return P.Share(0, 0, 0.5, qty, 0) end), 0, "nothing sells in a day")
 
   C = G.start() G.learn() G.meetMerchant()
   -- Like the real one: whole numbers, and nothing for zero.
@@ -110,12 +116,12 @@ do
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")
   lookups = {} n, gain = planned(0.5) eq(lookups[asked], 1, "asked once per plan, however many batches are tried")
-  eq(n, 20, "a part of what sells in two days") eq(math.floor(gain * 2 + 0.5), math.floor(each + 0.5), "and half the gain")
-  daily = 200 eq(planned(0.5), 8, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), nil, "none when hardly any sell: the gold would wait too long")
-  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock }), 60, "unless we sell them here: as many as in a day")
-  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 5, "fewer when those took two weeks") daily = 500
-  eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
-  OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
+  eq(n, 100, "a fifth of what sells in a day") eq(math.floor(gain / each * 6 + 0.5), 5, "of which five in six should sell")
+  daily = 200 eq(planned(0.5), 40, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), nil, "none when hardly any sell: the gold would wait too long")
+  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock }), 12, "unless we sell them here: a fifth of a day too")
+  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 1, "fewer when those took two weeks")
+  eq(planned(0), nil, "what never sells is not made") eq(planned(0, { sold = 60, expired = 0, at = G.clock }), 12, "unless we do sell it") daily = 500
+  OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor((gain - less) * 6 + 0.5), 50, "one in six loses its deposit")
   TSM_API = nil
 
   -- Without the region's figures: what is usual for so many listings.

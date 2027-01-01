@@ -45,13 +45,12 @@ function C.SetCollecting(id)
   ns.char.collect = id
   ns.Collector.Refresh()
 end
--- Clears the plan of the old profile and plans with the new one at once. What a round usually earns was counted in the old profile, so that starts again.
+-- Clears the plan of the old profile and plans with the new one at once.
 function C.SetProfile(key)
   if key == C.Profile().key then return end
   local cleaned = C.Cleans()
   ns.char.mode = key
   if cleaned then ns.StopCleaning() elseif C.Cleans() then ns.StartCleaning() end
-  if not C.Collects() then ns.char.rounds = nil end -- a route still counts with what the player usually earns
   ns.Worthwhile.Forget()
   if C.PaysForSkill() then ns.Sources.ForgetOldColors() end -- opened again only when its recipes can have other colors now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil

@@ -46,7 +46,7 @@ function G.env(w)
   local function none() end
   local function zero() return 0 end
   local env = { recipes = {}, skip = {}, price = function(id) return w.prices[id] end, vendor = none, errand = none,
-    seconds = zero, have = zero, free = zero, sales = function() return 0, 0 end }
+    seconds = zero, have = zero, free = zero, deposit = zero, sales = function() return 0, 0 end }
   for k, v in pairs(w) do env[k] = v end
   return env
 end

@@ -3,7 +3,7 @@ local G, P, F = ...
 local eq = G.eq
 local sale, recipe, plan, find, follow = F.sale, F.recipe, F.plan, F.find, F.follow
 
--- Item3 is quick and pays well. Item4 is too slow for what it earns.
+-- Item3 is quick and pays well. Item4 is slow and pays less, which keeps it out of no plan: only gold and points count.
 local function world(points, w)
   w = w or {}
   w.recipes = w.recipes or { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }
@@ -18,28 +18,23 @@ local function gives(each, room, profs)
 end
 
 local gold = world()
-eq(find(gold, 4), nil, "too slow without points") eq(gold.points, nil, "no points in the other modes")
+eq(find(gold, 4) ~= nil, true, "slow, but it earns gold") eq(gold.points, nil, "no points in the other modes")
 local p = world(gives({ [4] = 1 }))
 eq(find(p, 4) ~= nil, true, "planned for its points") eq(find(p, 3) ~= nil, true, "what pays well stays") eq(p.points.X, find(p, 4).runs, "one for each craft")
-eq(p.wage < gold.wage, true, "for less gold per hour") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "which is real gold only")
-eq(find(world(gives({ [4] = 0.25 })), 4), nil, "a point too rare is not worth the time")
+eq(p.profit, gold.profit, "for the same gold") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "what a second earns is real gold only")
 
--- where time does not count for skill: never too slow, as long as it loses no gold
+-- never too slow or too far, in any profile
 local function patient(points, w) w = w or {} w.profile = { point = w.worth or 60, skillTime = 0 } return world(points, w) end
 local function ages(id) return id == 4 and 100000 or 3 end
-eq(find(world(gives({ [4] = 0.25 }), { seconds = ages }), 4), nil, "too slow") p = patient(gives({ [4] = 0.25 }), { seconds = ages })
+p = patient(gives({ [4] = 0.25 }), { seconds = ages })
 eq(find(p, 4) ~= nil, true, "however slow, and however rare the point") eq(p.seconds > 100000, true, "its real time is still told")
-eq(find(patient(gives({ [3] = 1 }), { seconds = ages }), 4), nil, "but not without skill")
-eq(find(patient(gives({ [4] = 1 }, 10), { seconds = ages }), 4).runs, 10, "nor for more runs than give skill")
-eq(find(patient(gives({ [4] = 1 }), { seconds = ages, price = 500, loss = 1000 }), 4), nil, "at a loss, time counts")
+eq(find(patient(gives({ [4] = 1 }), { seconds = ages, price = 500, loss = 1000 }), 4) ~= nil, true, "also within the loss we accept")
 local function far(way)
   return { recipes = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }) }, vendor = { [6] = 500 },
     errand = function(todo, kind, id) if kind == "vendor" and id == 6 then todo.far = way end end }
 end
-eq(find(world(gives({ [4] = 1 }), far(1e6)), 4), nil, "too far") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4), nil, "for skill too")
-eq(find(patient(gives({ [4] = 1 }), far(40)), 4) ~= nil, true, "a short way is worth its points")
-eq(find(patient(gives({ [4] = 1 }, 6), far(1700)), 4), nil, "no long trip for a few points")
-local function unsold() return { rate = function() return 1 end, daily = function(id) return id == 4 and 0 or 1000 end } end
+eq(find(world(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "a far vendor") eq(find(patient(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "for skill too")
+local function unsold() return { rate = function() return 1 end, daily = function(id) return id == 4 and 0.002 or 1000 end } end
 eq(find(world(gives({ [4] = 1 }), unsold()), 4), nil, "waits too long for a buyer") eq(find(patient(gives({ [4] = 1 }), unsold()), 4) ~= nil, true, "nor is that wait")
 
 -- never at a loss, whatever a point is worth
@@ -66,8 +61,8 @@ for what, points in pairs({ grey = gives({}), ["at the cap"] = gives({ [3] = 1, 
 end
 
 -- no more than can be gained
-p = world(gives({ [4] = 1 }, 10)) eq(p.points.X, 10, "up to the cap") eq(find(p, 4).runs, 10, "and no slow craft after it")
-p = world(gives({ [4] = 1 }, 10), { worth = 600 }) eq(find(p, 4).runs, 10, "nor when points are worth so much that they would pay for more")
+p = world(gives({ [4] = 1 }, 10)) eq(p.points.X, 10, "up to the cap") eq(find(p, 4).runs, 200, "more of them for their gold")
+p = world(gives({ [4] = 1 }, 10), { worth = 600 }) eq(find(p, 4).runs, 200, "also when points are worth much")
 local both = { recipes = { recipe(4, { 1, 1 }), recipe(5, { 1, 1 }), recipe(3, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800), [5] = sale(1800) },
   seconds = function(id) return id == 3 and 3 or 60 end }
 p = world(gives({ [4] = 1, [5] = 1 }, 10), both) eq(p.points.X, 10, "shared by two products")
@@ -130,8 +125,8 @@ local function viaPart(each, slow, part) -- Item4 is made from Item1, which we m
   return find(world(gives(each), { recipes = { recipe(3, { 7, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) },
     prices = { [7] = sale(500), [3] = sale(2000), [4] = sale(1800), [6] = sale(500) }, seconds = function(id) return id == 4 and slow or id == 1 and part or 3 end }), 4)
 end
-eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the points of its part") eq(viaPart({}, 40, 3), nil, "not without them")
-eq(viaPart({}, 1, 1) ~= nil, true, "a quick product with a quick part") eq(viaPart({}, 1, 5), nil, "the time of a part counts")
+eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the points of its part") eq(viaPart({}, 40, 3) ~= nil, true, "and for its gold")
+eq(viaPart({}, 1, 5) ~= nil, true, "a slow part keeps nothing out")
 
 -- Random worlds: every plan can be followed within its limits, and each product pays without its points.
 local random = G.random(11)

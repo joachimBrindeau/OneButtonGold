@@ -12,11 +12,9 @@ P.BASE = {
   least = 0, -- crafts that give less skill than this do not count for it while a harder recipe of their profession can be made
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
   share = 0.34, -- most of that one product may use
-  days = 2, -- where the daily sales are known, those of this many days count instead of what is listed: fast sellers first
-  demand = 1, -- days of those sales that our own sales may raise a batch to
+  days = 10, -- where the daily sales are known, those of this many days count instead of what is listed: a fifth to half of a day, see P.Share
   hold = 0.1, -- the part of their cost that goods count as losing for each day they wait for a buyer, after the first
   listed = 0.02, maxListed = 0.05, -- how much of what is listed we add of a product: at first, and at most, to use the gold
-  worth = 0.5, -- the part of the usual gold per hour that a round must earn
   collect = 0, -- 1: makes no plan for gold, but leads to every recipe of one profession
   payback = 10, -- plans within which a new recipe must repay its cost
   clean = 0, -- 1: sells what the character holds, and only crafts what uses some of it
@@ -24,12 +22,12 @@ P.BASE = {
 
 -- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
 P.PROFILES = {
-  { key = "earner", label = "Earner", about = "The most gold per hour." },
+  { key = "earner", label = "Earner", about = "The most gold in all." },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0, least = 0.5 },
   { key = "learner", label = "Learner", about = "Leads to every recipe of the profession you choose. Makes no new plans for gold.", collect = 1 },
   { key = "cleaner", label = "Cleaner", about = "Sells what is in your bags and bank for the most gold. Crafts it first when that pays more.",
-    clean = 1, craft = 0, worth = 0, payback = 0 },
+    clean = 1, craft = 0, payback = 0 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

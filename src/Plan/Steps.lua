@@ -182,9 +182,6 @@ local function nextStep()
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
   local refused = ns.Delivery.Refused()
   if refused then return refused end
-  if ns.char.plan and ns.char.plan.rest then
-    return ns.Step("plan", "Nothing worth doing now. Click to do it anyway", C.Anyway, "Earns less than half of your usual gold per hour. Better come back later")
-  end
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end

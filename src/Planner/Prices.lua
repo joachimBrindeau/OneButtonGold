@@ -9,6 +9,7 @@ P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
+P.PAST = 3 -- how many of our own goods the past counts for at most, against PROVEN for the size of the batch
 
 -- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
 function P.Net(price) return price * (1 - AH_CUT) end
@@ -44,11 +45,25 @@ end
 -- The price to plan a sale at. unit: what our own sales brought, trusted once there are enough of them.
 function P.Ask(sale, unit, priced) return math.min(sale.now, unit and priced >= P.PROVEN and unit or sale.low) end
 
--- The part of our goods that should sell. It starts at the region's sale rate, and every sale or expiry of our own moves it.
+-- The part of our goods that should sell. It starts at the rate, and every sale or expiry of our own moves it.
 -- rate: nil when unknown. Then all of them, until some expire.
-function P.Share(sold, expired, rate)
+-- qty, daily: how many we offer, and how many sell a day. Then the part falls with the size of the batch, and our own past counts for
+-- little, or goods we sold before would look better than new ones whatever we offer. Fitted to 235 real batches: those of less than
+-- a fifth of a day's sales sold for 91%, those of more than half a day for 42%, also of goods that had sold well before.
+function P.Share(sold, expired, rate, qty, daily)
   local weight = rate and P.PROVEN or 1
+  if daily then
+    rate = daily / (daily + qty)
+    local part = math.min(1, P.PAST / math.max(sold + expired, P.PAST))
+    sold, expired = sold * part, expired * part
+  end
   return (sold + (rate or 1) * weight) / (sold + expired + weight)
+end
+-- The part that should sell of qty more, when we already offer some: what they add to the sales.
+function P.ShareOfMore(have, qty, share)
+  if qty <= 0 then return 0 end
+  local before = have > 0 and have * share(have) or 0
+  return math.max(0, (have + qty) * share(have + qty) - before) / qty
 end
 -- The one rule for expected profit. Goods that do not sell keep their cost, but a loss counts in full.
 -- income: after the cut, if all sell. lost: the deposits of those that do not.
