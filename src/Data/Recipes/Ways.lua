@@ -175,7 +175,7 @@ function S.RecipeItems(id, r)
   for _, item in ipairs(r.items or {}) do items[item] = true end
   for _, s in ipairs(sources) do if s.item then items[s.item] = true end end
   local list = {}
-  for item in pairs(items) do list[#list + 1] = item end
+  for item in pairs(items) do if not S.Absent(item) then list[#list + 1] = item end end
   table.sort(list) -- the same facts give the same route
   return list, sources
 end

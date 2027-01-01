@@ -157,6 +157,16 @@ do -- what an item asks counts for every way to get it, not only at the seller w
   eq(from(ways(), "bags").needs.standing[2], 9000, "and when we have it already")
 end
 
+do -- an item the game does not have is no way to learn, and nothing waits for it
+  start() sold() C_TooltipInfo.GetItemByID = function() end
+  ns.Sources.loading = false ways() eq(ns.Sources.loading, true, "waits while the game has not answered")
+  G.fire("ITEM_DATA_LOAD_RESULT", 50, false)
+  ns.Sources.loading = false eq(#ways(), 0, "no way") eq(ns.Sources.loading, false, "and no wait")
+  eq(select(2, ns.Sources.SkillFor(50, { Tailoring = 300 })), false, "not to scan for either")
+  ns.Sources.loading, G.bind = false, nil eq(ns.Sources.Sellable(50), false, "not for sale") eq(ns.Sources.loading, false, "without a wait")
+  G.fire("ITEM_DATA_LOAD_RESULT", 50, true) ways() eq(ns.Sources.loading, true, "it can come back")
+end
+
 do -- every source that asks for something is compared with ours in the same way
   start()
   local ranks = { Tailoring = 200 }

@@ -2,8 +2,14 @@
 local _, ns = ...
 local P = ns.Planner
 
+local absent = {} -- items the game answered it does not have: other addons and old recipes still name them
+ns.On("ITEM_DATA_LOAD_RESULT", function(id, ok) absent[id] = not ok or nil end)
+-- True once the game said that it has no such item. Waiting for it would never end.
+function ns.Sources.Absent(id) return absent[id] or false end
+
 -- Tell planning to retry after requesting missing item data.
 function ns.Sources.RequestItem(id)
+  if absent[id] then return end
   C_Item.RequestLoadItemDataByID(id)
   ns.Sources.loading = true
 end

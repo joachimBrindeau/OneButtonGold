@@ -13,7 +13,11 @@ end
 -- ns.ItemAsks knows it. Without it the highest counts, so that we never come too early.
 function ns.Sources.SkillFor(item, ranks, asked)
   local lines = tipLines(item)
-  if not lines then ns.Sources.loading = true return end
+  if not lines then
+    ns.Sources.RequestItem(item)
+    if ns.Sources.Absent(item) then return nil, false end
+    return
+  end
   local most, enough = nil, false
   for _, line in ipairs(lines) do
     for prof, rank in pairs(ranks) do
