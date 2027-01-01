@@ -52,12 +52,14 @@ function L.Coming()
   table.sort(sold, sooner)
   for _, k in ipairs(sold) do
     local left = k.left - (mailed[k] or 0)
-    local net = ns.Planner.Net(k.unit * left)
-    if k.due > now and left > 0 then
-      local s = byName[k.name]
-      if not s then s = { name = k.name, qty = 0, copper = 0 } byName[k.name], sales[#sales + 1] = s, s end
-      s.qty, s.copper, sales.copper = s.qty + left, s.copper + net, sales.copper + net
-    elseif k.due > seen.at then mailbox = mailbox + net end
+    if left > 0 then
+      local net = ns.Planner.Net(k.unit * left)
+      if k.due > now then
+        local s = byName[k.name]
+        if not s then s = { name = k.name, qty = 0, copper = 0 } byName[k.name], sales[#sales + 1] = s, s end
+        s.qty, s.copper, sales.copper = s.qty + left, s.copper + net, sales.copper + net
+      elseif k.due > seen.at then mailbox = mailbox + net end
+    end
   end
   return mailbox, auctions, sales
 end

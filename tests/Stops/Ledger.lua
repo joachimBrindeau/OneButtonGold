@@ -194,3 +194,10 @@ do
 
   S.materials() char = OneButtonGoldCharDB buy(1, 250, 90) eq(char.own[1], 50, "the plan needed 200 of them")
 end
+
+do -- a sale whose money all came counts for nothing, also one saved before its price was
+  C = S.bought()
+  OneButtonGoldCharDB.sold = { { key = "1:1:6", name = "Item5", left = 0, due = G.clock - 60 } }
+  local ok, mailbox, _, waiting = pcall(G.ns.Ledger.Coming)
+  eq(ok, true, "the gold tooltip still works") eq(mailbox, 0, "nothing in the mailbox") eq(ok and waiting.copper, 0, "nor on its way")
+end
