@@ -43,8 +43,11 @@ function P.Target(listed, sold, expired, share, demand)
   return math.max(target, math.floor(math.min(sold * 2 - expired, demand or math.huge)))
 end
 
--- The price to plan a sale at. unit: what our own sales brought, trusted once there are enough of them.
-function P.Ask(sale, unit, priced) return math.min(sale.now, unit and priced >= P.PROVEN and unit or sale.low) end
+-- The price to plan a sale at, never above today's. unit: what our own sales brought, trusted once there are enough of them.
+-- way: the profile, for what it makes for skill: its typical tells whether the usual price counts then, instead of the low end.
+function P.Ask(sale, unit, priced, way)
+  return math.min(sale.now, unit and priced >= P.PROVEN and unit or way and way.typical > 0 and sale.median or sale.low)
+end
 
 -- The part of our goods that should sell. It starts at the rate, and every sale or expiry of our own moves it.
 -- rate: nil when unknown. Then all of them, until some expire.

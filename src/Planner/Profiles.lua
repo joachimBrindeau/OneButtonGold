@@ -9,6 +9,8 @@ P.BASE = {
   point = 0, -- the seconds of work that a skill point is worth. Above 0, a craft may lose gold for one: what the player accepts
   skillTime = 1, -- what a second of crafting counts for in runs that give skill and lose no gold. Trips always count in full
   plain = 1, -- 0: only runs that give skill, so nothing just for gold. Only where a point is worth something
+  typical = 0, -- 1: what gives skill is planned at its usual price, not at the low end. In 23 days of scans, with no loss accepted, the
+  -- crafts this adds gained on average in early and late days, about one in four at a loss. Today's price alone lost in the early days
   least = 0, -- crafts that give less skill than this do not count for it while a harder recipe of their profession can be made
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
   share = 0.34, -- most of that one product may use
@@ -25,7 +27,7 @@ P.PROFILES = {
   { key = "earner", label = "Earner", about = "The most gold per hour, for as long as you play." },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
-    point = 60, skillTime = 0, plain = 0, least = 0.5 },
+    point = 60, skillTime = 0, plain = 0, typical = 1, least = 0.5 },
   { key = "learner", label = "Learner", about = "Leads to every recipe of the profession you choose. Makes no new plans for gold.", collect = 1 },
   { key = "cleaner", label = "Cleaner", about = "Sells what is in your bags and bank for the most gold. Crafts it first when that pays more.",
     clean = 1, craft = 0, payback = 0 },

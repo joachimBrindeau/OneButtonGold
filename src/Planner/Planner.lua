@@ -134,7 +134,7 @@ local function candidate(o, env)
   local cost, safe, units = costFor(o, env)
   if not cost or cost <= 0 and units[1] then return end
   local sold, expired, unit, priced = env.sales(id)
-  local price = P.Ask(sale, unit, priced)
+  local price = P.Ask(sale, unit, priced, env.points and (env.points(o)) > 0 and profile(env) or nil)
   local rate = env.rate and env.rate(id)
   local income = P.Net(price) * yield
   local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run

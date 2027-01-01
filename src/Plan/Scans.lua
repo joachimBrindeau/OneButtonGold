@@ -231,7 +231,7 @@ local function reprice()
     local sale = l.output and not l.part and ns.Sources.Price(l.output)
     if sale then
       local _, _, unit, sales = ns.Sources.Sales(ns.Name(l.output))
-      P.Reprice(l, P.Ask(sale, unit, sales))
+      P.Reprice(l, P.Ask(sale, unit, sales, l.recipe and C.Profile()))
     end
   end
   P.Total(plan)

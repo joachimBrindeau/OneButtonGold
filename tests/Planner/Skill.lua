@@ -55,6 +55,15 @@ local cheap = { recipes = { recipe(4, { 1, 1 }) }, prices = { [1] = sale(500, ni
 eq(find(world(gives({ [4] = 1 }), cheap), 4) ~= nil, true, "a loss is what we pay today, also when that is less than usual")
 eq(lossy(1000, 1, 10).runs, 10, "no loss without a point") eq(lossy(1000, 0), nil, "nor for a grey recipe") eq(lossy(1000, 1, 0), nil, "nor at the cap")
 
+do -- What gives skill is planned at its usual price where the profile says so, never above today's, and never for gold alone.
+  local function usual(typical, each, now, median)
+    return world(gives({ [4] = each }), { recipes = { recipe(4, { 1, 1 }) }, profile = { point = 60, typical = typical },
+      prices = { [1] = sale(500), [4] = { now = now or 900, low = 400, median = median or 800, days = 10, listed = 1000 } } })
+  end
+  eq(find(usual(0, 1), 4), nil, "the low end does not pay") local l = find(usual(1, 1), 4) eq(l and l.price, 800, "the usual price does")
+  eq(find(usual(1, 0), 4), nil, "not without skill") eq(find(usual(1, 1, 450), 4), nil, "nor when it is cheap today") eq(find(usual(1, 1, 5000, 500), 4), nil, "nor when only today's price pays")
+end
+
 -- nothing gives points: the plan of the other modes
 for what, points in pairs({ grey = gives({}), ["at the cap"] = gives({ [3] = 1, [4] = 1 }, 0), ["past grey"] = gives({ [3] = 1, [4] = 1 }, -5) }) do
   p = world(points) eq(p.points, nil, what) eq(#p.lines, #gold.lines, what) eq(p.profit, gold.profit, what) eq(p.wage, gold.wage, what)
