@@ -514,6 +514,32 @@ do
     G.professions = { "Mining" }
     fields.recipeID[2576] = { { recipeID = 2576, rank = 2, learnedAt = 50, lvl = 10, requireSkill = 186, parent = fields.recipeID[3909][1].parent } }
   end) eq(l and l.recipe, 2576, "Mining has ranks too, also when its window goes by Smelting")
+  local function book(more, change)
+    return ranked("leveler", 40, function(fields)
+      local entry = G.soldEntry(50, { recipeID = 3909, rank = 2, learnedAt = 50, requireSkill = 197 })
+      for k, v in pairs(more or {}) do entry[k] = v end
+      fields.recipeID[3909], G.goods[2] = { entry }, nil if change then change() end
+    end)
+  end
+  l = book() eq(l and l.farm, true, "a book from a vendor we never visited is shown") eq(l.from, "vendor", "with who sells it") eq(l.title, "Ann", "by name")
+  eq(l.ask, true, "his price is unknown") eq(text():find("up to 150"), nil, "but the button does not lead there")
+  local function seen() offer(30) G.map = 1 UnitName = function() return "Ann" end end -- we stood at the merchant AllTheThings names
+  l = book(nil, seen) eq(l and l.farm, nil, "once we saw his price it is a lesson") eq(l.cost, 30, "at that price")
+  l = book({ lvl = 61 }, seen) eq(l and l.needs[1], "Level 61", "a book above our level tells that gate") eq(l.farm, true, "and is no trip yet")
+  local function quested(quest)
+    return ranked("leveler", 40, function(fields)
+      fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, requireSkill = 197, parent = { questID = 600 } } }
+      local lib = GetLibQuestieDB() lib.Enum = { raceMaskById = {} }
+      lib.Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Triage" end, startedBy = function() return { { 1 } } end,
+        requiredLevel = function() return quest.level or 0 end, requiredSkill = function() return quest.skill end, requiredMinRep = function() end,
+        preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end }
+      GetLibQuestieDB = function() return lib end
+    end)
+  end
+  l = quested({}) eq(l and l.from, "quest", "a rank that only a quest teaches is shown") eq(l.title, "Triage", "by its name") eq(l.farm, true, "for the player to do")
+  eq(l.room, 75, "with the points it makes possible") eq(phase("farm")[1].name, "Tailoring up to 150", "in the list")
+  l = quested({ level = 61 }) eq(l and l.needs[1], "Level 61", "with the level it asks")
+  l = quested({ skill = { 197, 76 } }) eq(l and l.needs[1], "Tailoring 76", "and the skill") eq(text():find("up to 150"), nil, "the button never leads to a quest")
   ATTC = nil
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end

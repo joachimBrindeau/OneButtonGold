@@ -166,6 +166,7 @@ function K.Go(way, name, near, seller, worth, go)
     or S.PriceUnknown(way)
     or way.about and "Price from AllTheThings, not seen yet" or nil
   if worth then about = (about and about .. ". " or "") .. worth end
+  if near and near.inside then about = (about and about .. ". " or "") .. "Inside " .. near.inside .. ": the arrow leads to its entrance" end
   if not near and way.from ~= "ah" then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
   return (go or C.Go)("learn", K.WayText(way, name, seller), near, about)
 end

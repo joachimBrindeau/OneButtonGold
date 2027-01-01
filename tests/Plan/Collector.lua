@@ -44,7 +44,7 @@ local function start(change, window)
       vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
     Enum = { raceMaskById = {} }, Object = {},
-    Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
+    Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredSkill = function() end, requiredMinRep = function() end,
       preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end },
   } end
   G.allTheThings(att)

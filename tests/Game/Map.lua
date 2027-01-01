@@ -14,8 +14,9 @@ function G.soldEntry(item, more)
 end
 
 -- What QuestieDB tells of its areas, as text: the map of each. Area 10 is map 11 unless told otherwise.
-function G.zones(maps)
-  return { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return " .. (maps or "{ [10] = 11 }") } } end }
+function G.zones(maps, dungeons)
+  return { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return " .. (maps or "{ [10] = 11 }"),
+    dungeons = dungeons or {} } } end }
 end
 
 -- AllTheThings with these entries by field, and QuestieDB. quest: what that tells of a quest, by question. The rest it does not know.
@@ -26,7 +27,7 @@ function G.exchangeAddons(fields, quest)
   ATTC = { AddEventHandlerOnce = function(_, fn) loaded = fn end, GetRawFieldContainer = function(field) return fields[field] end,
     GetRawField = function(field, id) return fields[field] and fields[field][id] end }
   quest.specialFlags = function() return 1 end
-  for _, question in ipairs({ "requiredRaces", "requiredClasses", "startedBy", "requiredLevel", "requiredMinRep", "preQuestSingle",
+  for _, question in ipairs({ "requiredRaces", "requiredClasses", "startedBy", "requiredLevel", "requiredSkill", "requiredMinRep", "preQuestSingle",
     "preQuestGroup", "questFlags", "reputationReward", "finishedBy" }) do quest[question] = quest[question] or function() end end
   GetLibQuestieDB = function() return { Support = G.zones("{}"), Enum = { raceMaskById = {} }, Quest = quest } end
   return function() loaded() end
@@ -46,7 +47,7 @@ return function()
   CreateVector2D = function(x, y) return { x = x, y = y } end
   UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
   G.map, G.npc = nil, nil -- the map we are on: without one, no place is learned
-  C_Map = { GetBestMapForUnit = function() return G.map end, GetPlayerMapPosition = function() return { x = G.place[1] / 100, y = G.place[2] / 100 } end, GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
+  C_Map = { GetAreaInfo = function(area) return "Area" .. area end, GetBestMapForUnit = function() return G.map end, GetPlayerMapPosition = function() return { x = G.place[1] / 100, y = G.place[2] / 100 } end, GetWorldPosFromMapPos = function(map, at) return map < 100 and 1 or 2, { x = at.x * 100, y = at.y * 100 } end,
     CanSetUserWaypointOnMap = function(map) return map ~= 13 end, SetUserWaypoint = function(p) G.pin = p end,
     ClearUserWaypoint = function() G.pin = nil end, GetUserWaypoint = function() return G.pin and { uiMapID = G.pin.map, position = { x = G.pin.x, y = G.pin.y } } end }
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil

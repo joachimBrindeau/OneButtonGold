@@ -14,7 +14,7 @@ local function start(setup)
       spawns = function(id) return { [10] = id == 8 and { { -1, -1 } } or { { 30, 40 } } } end },
     Object = { name = function(id) return "Object" .. id end, spawns = function() return { [10] = { { 50, 60 } } } end },
     Enum = { raceMaskById = {} },
-    Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 7 }, { 9 } } end, requiredLevel = function() return 30 end,
+    Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 7 }, { 9 } } end, requiredLevel = function() return 30 end, requiredSkill = function() end,
       requiredMinRep = function() return { 576, 3000 } end, preQuestSingle = function() end, preQuestGroup = function() return { 598, 599 } end,
       specialFlags = function(id) return id == 600 and 1 or 2 end, questFlags = function(id) return id == 601 and 4096 or 0 end,
       finishedBy = function() return { nil, { 9 } } end,

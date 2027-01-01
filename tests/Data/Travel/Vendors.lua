@@ -14,12 +14,15 @@ do
     GetLibQuestieDB = function(_, who) eq(who, "OneButtonGold", "says who asks")
       return { Item = { vendors = function(id) return id == 2 and { 1, 2, 3, 4, 5, 6, 7 } or nil end },
         Npc = { name = get(1), friendlyToFaction = get(2), spawns = get(3) }, Object = {},
-        Support = { Get = function() return zones or { private = { areaIdToUiMapIdOverride = "return { [30] = 0 }", areaIdToUiMapId = "return { [10] = 11, [20] = 120, [30] = 11 }" } } end } }
+        Support = { Get = function() return zones or { private = { areaIdToUiMapIdOverride = "return { [30] = 0 }", areaIdToUiMapId = "return { [10] = 11, [20] = 120, [30] = 11 }",
+          dungeons = { [10] = { "Deep", {}, 10, { { 10, 55, 65 } } } } } } end } }
     end
   end
   local function away() C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED") end
   away() questie() has(text(), "Buy 100 Item2 from Near Ann") eq(C.NextStep().run ~= nil, true, "can be clicked")
   C.Run() eq(G.pin.map, 11, "on the right map") eq(G.pin.x, 0.3, "x") eq(G.pin.y, 0.4, "y") eq(G.tracked, true, "with an arrow") eq(said("Near Ann is marked"), true, "says so")
+  local door = G.ns.Nearest({ 5 }) eq(door and door.x, 0.55, "who serves inside a dungeon stands at its entrance") eq(door.inside, "Area10", "which is named")
+  eq(G.ns.Nearest("c5"), nil, "a creature to kill there has no place")
   G.place = { 90, 90, 0, 1 } has(text(), "from Far Bob") -- the nearest from where we stand now
   G.place = { 0, 0, 0, 2 } has(text(), "from Overseas") eq(C.NextStep().run ~= nil, true, "another continent")
   G.place = {} has(text(), "from Trader Bob") eq(C.NextStep().run, nil, "inside a dungeon: the vendor we saw")

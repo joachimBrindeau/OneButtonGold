@@ -53,7 +53,7 @@ local function itemNeeds(id, item, prof, ranks)
   local asks = ns.ItemAsks(id, item)
   local need, enough = S.SkillFor(item, ranks, asks.skill)
   if enough == nil then return { "Its skill is still loading" } end
-  return more(S.Lacks({ skill = need, lacks = asks.lacks }, prof, ranks), asks)
+  return more(S.Lacks({ skill = need, level = asks.level, lacks = asks.lacks }, prof, ranks), asks)
 end
 
 -- What AllTheThings says a source asks: its gold, nil when it does not tell how much, and the other costs, nil when there are none.
@@ -94,11 +94,17 @@ function S.MissingQuest(q)
   return missing
 end
 
-local function quest(out, item, id, source, needs)
+local function quest(out, item, id, source, needs, prof, ranks)
   local q = ns.Quest(id)
   if not q or C_QuestLog.IsQuestFlaggedCompleted(id) and not q.again then return end
   needs = more(needs, { standing = q.standing or source.standing, event = source.event })
-  needs[#needs + 1] = S.LacksLevel(q.level)
+  local lacks = S.Lacks(q, prof, ranks) -- the skill and level of the quest itself
+  if (lacks.skill or 0) > (needs.skill or 0) then -- the skill comes first, once
+    if needs.skill then table.remove(needs, 1) end
+    table.insert(needs, 1, table.remove(lacks, 1))
+    needs.skill = lacks.skill
+  elseif lacks.skill then table.remove(lacks, 1) end
+  tAppendAll(needs, lacks)
   local missing = S.MissingQuest(q)
   if missing then
     local first = ns.Quest(missing)
@@ -127,12 +133,12 @@ local function ofItem(out, id, item, r, ranks, sources)
   for _, s in ipairs(sources) do
     if s.item == item then
       if s.vendor and #ns.Vendors(s.vendor) > 0 then sold = true vendor(out, item, s, needs)
-      elseif s.quest and once("q" .. s.quest) then quest(out, item, s.quest, s, needs) end
+      elseif s.quest and once("q" .. s.quest) then quest(out, item, s.quest, s, needs, r.prof, ranks) end
       for _, key in ipairs(s.drops or {}) do if once(key) then drop(out, item, key, chances[key], more(needs, s)) end end
     end
   end
   if not sold and (#ns.Vendors(item) > 0 or S.VendorPrice(item) or ns.db.special[item]) then vendor(out, item, {}, needs) end
-  for _, q in ipairs(known.quests) do if once("q" .. q) then quest(out, item, q, {}, needs) end end
+  for _, q in ipairs(known.quests) do if once("q" .. q) then quest(out, item, q, {}, needs, r.prof, ranks) end end
   for _, key in ipairs(known.drops) do if once(key) then drop(out, item, key, chances[key], needs) end end
   for key, d in pairs(chances) do if once(key) then drop(out, item, key, d, needs) end end
   if #out == first and S.Sellable(item) then
@@ -152,12 +158,12 @@ local function recipeItems(id, r)
   return list, sources
 end
 
--- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
+-- r: the recipe as saved, or the profession and books of a rank. ranks: our professions. told: what a trainer said himself, false when he refused.
 function S.Ways(id, r, ranks, told)
   local list, sources = recipeItems(id, r)
   local out = {}
   for _, s in ipairs(sources) do
-    if not s.item and s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
+    if not s.item and s.quest then quest(out, nil, s.quest, s, {}, r.prof, ranks) end -- it teaches the recipe itself
   end
   for _, item in ipairs(list) do ofItem(out, id, item, r, ranks, sources) end
   local t = S.Teacher(id, told)

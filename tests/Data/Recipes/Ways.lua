@@ -17,7 +17,7 @@ local function start(change)
     Enum = { raceMaskById = { [2] = 2 } }, Object = {},
     Quest = { requiredRaces = function(id) return quests[id].races end, requiredClasses = function(id) return quests[id].classes end,
       name = function(id) return "Quest" .. id end, startedBy = function() return { { 3 } } end, requiredLevel = function(id) return quests[id].level or 0 end,
-      requiredMinRep = function() end, preQuestSingle = function(id) return quests[id].any end, preQuestGroup = function(id) return quests[id].all end,
+      requiredSkill = function(id) return quests[id].skill end, requiredMinRep = function() end, preQuestSingle = function(id) return quests[id].any end, preQuestGroup = function(id) return quests[id].all end,
       specialFlags = function(id) return quests[id].again and 1 or 0 end },
   } end
   if change then change(vendors) end
@@ -202,6 +202,8 @@ local function rewarded(quest)
 end
 w = from(rewarded({})(), "quest") eq(w.title, "Quest600", "a quest") eq(w.needs, nil, "open") eq(w.seconds, nil, "nobody knows how long") eq(w.place.name, "Npc3", "who starts it")
 w = rewarded({ level = 61 })() eq(from(w, "quest").needs[1], "Level 61", "our level")
+w = from(rewarded({ level = 61, skill = { 197, 301 } })(), "quest") eq(w.needs[1], "Tailoring 301", "its skill comes first") eq(w.needs.skill, 301, "to sort by") eq(#w.needs, 2, "then the level")
+eq(from(rewarded({ skill = { 197, 300 } })(), "quest").needs, nil, "a skill we have")
 eq(from(rewarded({ races = 77 })(), "quest"), nil, "only for the other faction") eq(from(rewarded({ races = 8589934592 + 178 })(), "quest").title, "Quest600", "for ours, with more than 32 bits")
 eq(from(rewarded({ classes = 128 })(), "quest"), nil, "only for another class") eq(from(rewarded({ classes = 1, races = 0 })(), "quest").title, "Quest600", "for our class")
 w = rewarded({ all = { 598, 599 } }) done[598] = true eq(from(w(), "quest").needs[1], "The quest Quest599", "all that come first") done[599] = true eq(from(w(), "quest").needs, nil, "are done")

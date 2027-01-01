@@ -2,6 +2,7 @@
 local _, ns = ...
 
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
+local dungeons -- by area: { name, other areas, zone, entrances }, each entrance an area and a place on its map
 local places = {} -- item, or the name of a service -> list of map and world positions
 
 -- QuestieDB keeps these tables as text. They hold data only, so they run without access to anything.
@@ -27,7 +28,7 @@ local function library()
   if quests then
     guarded(function()
       local z = quests.Support.Get("ZoneDB").private
-      zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }
+      zones, dungeons = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }, z.dungeons or {}
     end)
   end
   return quests
@@ -112,14 +113,23 @@ local function spotsOf(id)
     if allowed then
       local unit = (isObject and "GameObject" or "Creature") .. who
       folk[unit] = true
-      for area, spots in pairs(from.spawns(who) or {}) do
+      -- inside: the name of the dungeon he is in, when the place is its entrance.
+      local function add(area, x, y, inside)
         local map = zones[1][area] or zones[2][area]
-        for _, spot in ipairs(map and map > 0 and spots or {}) do
-          local x, y = spot[1] / 100, spot[2] / 100
-          local continent, at
-          if x >= 0 then continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end -- below 0: inside a dungeon
-          if at then out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at, folk = folk, unit = unit } end
+        if not (map and map > 0) then return end
+        x, y = x / 100, y / 100
+        local continent, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y))
+        if at then
+          out[#out + 1] = { name = from.name(who), map = map, x = x, y = y, continent = continent, at = at, folk = folk, unit = unit, inside = inside }
         end
+      end
+      for area, spots in pairs(from.spawns(who) or {}) do
+        local door = false
+        for _, spot in ipairs(spots) do
+          -- Below 0: inside a dungeon. Who serves there is reached through its entrance. What we kill or loot there has no place.
+          if spot[1] < 0 then door = whose ~= "any" else add(area, spot[1], spot[2]) end
+        end
+        for _, at in ipairs(door and dungeons[area] and dungeons[area][4] or {}) do add(at[1], at[2], at[3], C_Map.GetAreaInfo(area)) end
       end
     end
   end
@@ -213,15 +223,16 @@ local REPEATABLE = 1 -- of specialFlags
 -- Whether a quest for some races or classes is for the one with this bit. By division, as bit.band stops at 32 bits.
 local function hasBit(mask, bit) return math.floor((mask or 0) / bit) % 2 == 1 end
 local function allows(mask, bit) return (mask or 0) == 0 or not bit or hasBit(mask, bit) end
--- A quest: { name, from, level, standing, before, any, again }. from: who starts it. standing: { faction, value }. before: quests to
--- do first, any: one of them is enough. again: it can be done more than once.
+-- A quest: { name, from, level, skill, standing, before, any, again }. from: who starts it. skill: the profession skill it asks.
+-- standing: { faction, value }. before: quests to do first, any: one of them is enough. again: it can be done more than once.
 function ns.Quest(id)
   return ask(function()
     local q = quests.Quest
     local race, class = select(3, UnitRace("player")), select(3, UnitClass("player"))
     if not (allows(q.requiredRaces(id), quests.Enum.raceMaskById[race]) and allows(q.requiredClasses(id), 2 ^ (class - 1))) then return end
-    local by, any = q.startedBy(id) or {}, q.preQuestSingle(id)
-    return { name = q.name(id), from = keyed(keyed({}, "c", by[1]), "o", by[2]), level = q.requiredLevel(id) or 0, standing = q.requiredMinRep(id),
+    local by, any, skill = q.startedBy(id) or {}, q.preQuestSingle(id), q.requiredSkill(id)
+    return { name = q.name(id), skill = skill and skill[2], from = keyed(keyed({}, "c", by[1]), "o", by[2]), level = q.requiredLevel(id) or 0,
+      standing = q.requiredMinRep(id),
       before = any and any[1] and any or q.preQuestGroup(id) or {}, any = any and any[1] ~= nil or nil, again = hasBit(q.specialFlags(id), REPEATABLE) }
   end)
 end

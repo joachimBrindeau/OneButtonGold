@@ -96,7 +96,7 @@ local function ways(id, r, ranks, told, earn, payment)
       if way.from == "bags" then way.cost = lesson(way.item) end
       local priced = sure and ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
       if priced then out[#out + 1] = { priced, way } end
-      if not priced and farmed and way.item and (not farm or way.seconds and not farm.seconds) and not ns.Sources.Closed(way) then
+      if not priced and farmed and (not farm or way.seconds and not farm.seconds) and not ns.Sources.Closed(way) then
         farm = way
       end
     end
@@ -136,25 +136,19 @@ local function eachRank(caps, visit)
   end
 end
 
-local function eachRankBook(id, prof, ranks, visit)
-  for item, book in pairs(ns.RankBooks(id)) do if not ns.Sources.Lacks(book, prof, ranks)[1] then visit(item) end end
-end
-
--- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
--- learn.room: the skill points it makes possible, as far as a recipe gives any.
-local function addRanks(out, ranks, caps)
+-- The next rank of each profession, in the same form as a recipe and by the same ways: a trainer, a book or a quest.
+-- learn.cap: the one it raises. learn.room: the skill points it makes possible, as far as a recipe gives any.
+-- Those we can learn now, and those the player has to get himself, with what they still need.
+local function addRanks(out, ranks, caps, earn, payment)
   eachRank(caps, function(id, prof, cap, room)
     local name = ns.RankName(prof, cap)
-    local function add(way)
-      way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, name
-      out[#out + 1] = { learn = way, after = ns.Sources.Points(prof, cap, cap + RANK) }
+    for _, way in ipairs(ways(id, { prof = prof, items = ns.RankBooks(id) }, ranks, ns.char.taught[name], earn, payment)) do
+      local l = way[1]
+      if l.farm or not l.skill then
+        l.cap, l.room, l.name = cap, room, name
+        out[#out + 1] = { learn = l, offer = way[2], after = ns.Sources.Points(prof, cap, cap + RANK) }
+      end
     end
-    local t = ns.Sources.Teacher(id, ns.char.taught[name])
-    if t and not ns.Sources.Lacks(t, prof, ranks)[1] then add(ns.Sources.TrainerWay(t)) end
-    eachRankBook(id, prof, ranks, function(item)
-      local cost, from, who = lesson(item)
-      if cost then add({ item = item, cost = cost, from = from, who = who }) end
-    end)
   end)
 end
 
@@ -232,7 +226,7 @@ function ns.Sources.Learnable(lineOf, earn, payment, kept)
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
-  addRanks(out, ranks, caps)
+  addRanks(out, ranks, caps, earn, payment)
   addBags(out, lineOf)
   ns.Sources.EachLesson(function(id, r)
     ns.Pause()

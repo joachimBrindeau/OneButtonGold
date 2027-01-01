@@ -59,16 +59,14 @@ function ns.RankSpell(skillLine, rank)
   return att and rankSpells[skillLine] and rankSpells[skillLine][rank]
 end
 
--- The items that teach a rank of a profession, as { [item] = { skill, level } }.
+-- The items that teach a rank of a profession. ns.ItemAsks tells what each asks.
 function ns.RankBooks(id)
   local out = {}
-  for _, r in ipairs(entries(id)) do
-    if r.itemID and r.learnedAt then out[r.itemID] = { skill = r.learnedAt, level = r.lvl or 0 } end
-  end
+  for _, r in ipairs(entries(id)) do out[#out + 1] = r.itemID end
   return out
 end
 
--- What an item asks before it teaches a recipe, however we get it: { skill, lacks, standing }, each nil when unknown or not asked.
+-- What an item asks before it teaches a recipe or a rank, however we get it: { skill, level, lacks, standing }, each nil when unknown or not asked.
 -- lacks: the spell of a specialization we do not have. standing: { faction, value }.
 function ns.ItemAsks(recipe, item)
   local out, special = {}, ATTC and ATTC.SkillDB and ATTC.SkillDB.SpecializationSpells or {}
@@ -76,7 +74,7 @@ function ns.ItemAsks(recipe, item)
     if r.itemID == item then
       local spell = r.requireSkill -- the spell of a specialization, or else the ID of the profession
       if spell and special[spell] and not C_SpellBook.IsSpellKnown(spell) then out.lacks = spell end
-      out.skill, out.standing = out.skill or r.learnedAt, out.standing or r.minReputation
+      out.skill, out.level, out.standing = out.skill or r.learnedAt, out.level or r.lvl, out.standing or r.minReputation
     end
   end
   return out
