@@ -74,14 +74,16 @@ do
     recipes[i] = recipe(100 + i, { i, 1 })
     costs[i], prices[100 + i] = cost, sale(math.ceil((cost + gain) / 0.95), 20)
   end
-  local pauses = 0
+  local pauses, tried = 0, 0
   local function plan(budget)
-    return F.plan({ recipes = recipes, prices = prices, vendor = costs, pause = function() pauses = pauses + 1 end, budget = budget })
+    return F.plan({ recipes = recipes, prices = prices, vendor = costs, pause = function() pauses = pauses + 1 end, budget = budget,
+      seconds = function() tried = tried + 1 return 0 end })
   end
   local p = plan(10000)
   eq(#p.lines, 6, "six small ones instead of the large one and four") eq(p.spend, 9900, "for the same gold")
   for _, l in ipairs(p.lines) do eq(l.output ~= 101, true, "without the one that gains the most alone") end
   eq(p.listed, nil, "nothing of the search is saved")
+  assert(tried < 50, "what stays the same is not worked out again, tried " .. tried)
   eq(#plan(100000).lines, 7, "all of them when there is gold for all")
   -- Batches that cost more than the gold are not tried one by one.
   recipes, pauses, prices[101] = { recipes[1] }, 0, sale(5000, 5000000)

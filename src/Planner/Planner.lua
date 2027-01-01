@@ -259,7 +259,60 @@ local function moreLoads(after, stock, env)
     for id, n in pairs(after[what]) do full = full + env.fills(id, n, env.slots) - env.fills(id, stock[what][id] or 0, env.slots) end
     after.full[what] = full
   end
-  return loads(after.full) - loads(stock.full)
+  local more = loads(after.full) - loads(stock.full)
+  if stock.seen then stock.seen.loads(after.full, more) end
+  return more
+end
+
+-- What one fit looks at of the plan so far: stock, noting in seen all that it reads. While that is the same, so is the fit.
+-- seen: [1], [2], [3], [4] ... = table, key, value of each read. need, lack: what the gold allowed at most, and what it refused at least.
+-- carried, goods: the most it adds to what the bags hold, while that is no load more.
+local READ = { "supply", "casts", "from", "todo", "made", "gained", "carried", "goods", "owned" }
+local HAIR = 0.002 -- sums are rounded
+local function watched(stock)
+  local seen, view = { need = 0, lack = math.huge, carried = 0, goods = 0 }, { full = stock.full }
+  local function note(what, key, value) seen[#seen + 1] = what seen[#seen + 1] = key seen[#seen + 1] = value == nil and seen or value end
+  for _, what in ipairs(READ) do
+    local from, none = stock[what], {}
+    view[what] = setmetatable({}, { __index = function(t, key)
+      if none[key] then return end
+      local value = from[key]
+      note(what, key, value)
+      if value == nil then none[key] = true else t[key] = value end
+      return value
+    end })
+  end
+  function seen.loads(full, more)
+    if more ~= 0 then seen.full = seen.full or { stock.full.carried, stock.full.goods } return end
+    seen.carried = math.max(seen.carried, full.carried - (stock.full.carried or 0))
+    seen.goods = math.max(seen.goods, full.goods - (stock.full.goods or 0))
+  end
+  view.seen = seen
+  return view
+end
+-- Whether the gold allows this. left: of the whole plan. share: of the product.
+local function allows(stock, left, share, spend, hair)
+  local seen = stock.seen
+  if spend <= math.max(0, math.min(left, share)) + (hair or 0) then seen.need = math.max(seen.need, spend) return true end
+  if spend <= math.max(0, share) + HAIR then seen.lack = math.min(seen.lack, spend) end
+  return false
+end
+-- Whether a fit that saw this would see the same now: first all that it read, then the gold and the bags.
+local function sameReads(seen, stock)
+  for i = 1, #seen, 3 do
+    local value = stock[seen[i]][seen[i + 1]]
+    if value == nil then value = seen end
+    if value ~= seen[i + 2] then return false end
+  end
+  return true
+end
+local function sameRoom(seen, stock, left)
+  left = math.max(0, left)
+  if left < seen.need or left >= seen.lack - HAIR then return false end
+  local full = stock.full
+  if seen.full and (seen.full[1] ~= full.carried or seen.full[2] ~= full.goods) then return false end
+  local most = loads(full) - HAIR
+  return (seen.carried == 0 or (full.carried or 0) + seen.carried <= most) and (seen.goods == 0 or (full.goods or 0) + seen.goods <= most)
 end
 
 -- The seconds of the errands in todo that the plan does not have yet.
@@ -294,7 +347,7 @@ end
 
 -- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
 -- Also nil when something runs out, with the key of the recipe that needed it.
-local function try(c, n, stock, gold, env)
+local function try(c, n, stock, left, share, env)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   if c.o.exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end -- one in each plan
@@ -311,7 +364,7 @@ local function try(c, n, stock, gold, env)
   spend = math.max(0, worth)
   if resold then after.owned[resold] = nil end -- crafts may still use them
   local cash = math.max(spend, most + again)
-  if cash > math.max(0, gold) then return end -- what we own already costs nothing more
+  if not allows(stock, left, share, cash) then return end -- what we own already costs nothing more
   -- The rest only now: most tries end above.
   for _, what in ipairs({ "todo", "made", "gained", "goods", "full" }) do after[what] = over(stock[what]) end
   local income, cost = c.income * n, c.cost * n
@@ -404,7 +457,7 @@ end
 -- that tells of a number of runs whether it at best does not pay for its trips and the loads of its goods, then whether no
 -- smaller one does either. Without that function when we cannot tell: a part can be made for several runs at once, and what
 -- we own may need a reason why it stays unused, which try() gives.
-local function refused(c, stock, gold, env)
+local function refused(c, stock, left, share, env)
   local most, resold, todo, gain, buys = mostRuns(c, stock, env), P.FromVendor(c.o) and c.id, {}, c.income, false
   for _, u in ipairs(c.units) do
     if u.recipe then return most end
@@ -419,7 +472,7 @@ local function refused(c, stock, gold, env)
   local function affordable(n)
     local spend = 0
     for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
-    return spend <= math.max(0, gold) + 0.001 -- a hair more, as sums are rounded
+    return allows(stock, left, share, spend, 0.001) -- a hair more, as sums are rounded
   end
   most = P.Most(most, affordable)
   if not c.id or profile(env).skillTime < 1 and skilled then return most end -- its time may count for nothing
@@ -428,11 +481,12 @@ local function refused(c, stock, gold, env)
   gain = gain * c.part(1) - crafting(c.o, 1, env) * wage -- no batch sells a larger part than one
   if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
   local id, had = c.id, stock.goods[c.id] or 0
-  local before = env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
+  local before = wage > 0 and env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
+  if before then stock.seen.loads(stock.full, true) end
   return most, function(n)
     local more = before and math.max(0, env.fills(id, had + n * c.yield, env.slots) - before) or 0
     local no = gain * n - (trips + more * P.TRIPS) * wage < -0.001
-    return no, no and more == 0 and gain >= 0
+    return no, no and (more == 0 and gain >= 0 or gain < -0.001)
   end
 end
 
@@ -446,19 +500,19 @@ local function fitBest(o, env, stock, left, share, swap)
     if env.pause then env.pause() end
     local c = candidate(o, known)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
-    local gold, short = c and math.min(left, share - about(env.have, c.id) * c.cost / c.yield), nil
+    local own, short = c and share - about(env.have, c.id) * c.cost / c.yield, nil
     local most, no = 0, nil
-    if c then most, no = refused(c, stock, gold, env) end
+    if c then most, no = refused(c, stock, left, own, env) end
     for n = most, 1, -1 do
       if env.pause then env.pause() end
       local fit, by, skip, rest
       if no then skip, rest = no(n) end
       if rest then short = nil break end
-      if not skip then fit, by = try(c, n, stock, gold, env) end
+      if not skip then fit, by = try(c, n, stock, left, own, env) end
       if fit then
         -- Runs that give no more points, or need another load, may not pay for their time: also try without them.
         for _, fewer in pairs({ fit.enough or 0, fit.oneLoad or 0 }) do
-          local less = fewer > 0 and try(c, fewer, stock, gold, env)
+          local less = fewer > 0 and try(c, fewer, stock, left, own, env)
           if less and less.value > fit.value then fit = less end
         end
         if not best or fit.value > best.value then best, swapped = fit, changed end
@@ -472,6 +526,52 @@ local function fitBest(o, env, stock, left, share, swap)
     elseif short then known.skip[short] = true
     else known.recipes = false end
     changed, known.costs = true, false
+  end
+end
+
+-- The same, remembered in env.fits for as long as all that it saw is the same: the runs of improve() and P.Learn repeat most of it.
+-- had: how many of the product we have, with those in the plan. noted: whether it told env.unused why. Returns { fit, swapped, seen }.
+local function fitFor(o, env, stock, left, share, swap)
+  local all, had = env.fits[swap or false], about(env.have, P.Product(o))
+  local fits = all[o]
+  if not fits then fits = {} all[o] = fits end
+  for i = #fits, 1, -1 do
+    local f = fits[i]
+    if f.had == had and f.listed == env.listed and f.share == share and (f.noted or not env.unused)
+      and sameRoom(f.seen, stock, left) and sameReads(f.seen, stock) then return f end
+  end
+  local view = watched(stock)
+  local f = { had = had, listed = env.listed, share = share, seen = view.seen, noted = env.unused and true, touched = 0 }
+  f.fit, f.swapped = fitBest(o, env, view, left, share, swap)
+  -- Keep only what it changes: the rest would fill the memory.
+  view.seen.loads = nil
+  for _, own in pairs(f.fit and f.fit.stock or {}) do setmetatable(own, nil) end
+  fits[#fits + 1] = f
+  local readers = env.fits.readers
+  for i = 1, #f.seen, 3 do
+    local of = readers[f.seen[i]]
+    local list = of[f.seen[i + 1]]
+    if list then list[#list + 1] = f else of[f.seen[i + 1]] = { f } end
+  end
+  return f
+end
+-- readers: the fits that read each part of a plan, so that a new batch only makes us look again at those.
+local function noFits()
+  local readers = {}
+  for _, what in ipairs(READ) do readers[what] = {} end
+  return { [true] = {}, [false] = {}, readers = readers, step = 0 }
+end
+-- Puts what a batch left of the stock in the stock of the plan.
+local function settle(stock, after, fits)
+  fits.step = fits.step + 1
+  for what, own in pairs(stock) do
+    local readers = fits.readers[what]
+    for id, n in pairs(after[what]) do
+      if own[id] ~= n then
+        own[id] = n
+        for _, f in ipairs(readers and readers[id] or {}) do f.touched = fits.step end
+      end
+    end
   end
 end
 
@@ -538,13 +638,22 @@ local function fill(opps, env, budget, swap)
     if budget > 0 and budget - left >= budget * P.FILLED then break end
     now.listed = percent / 100
     local open, best, still = opps
+    local held, at, runs = {}, {}, {} -- the fit of each product, when it was sure, and for how many runs in the plan
     repeat
+      if env.pause then env.pause() end -- fits that are remembered do not
       best, still = nil, {}
       for _, o in ipairs(open) do
         local line = lines[P.Product(o) or o.key]
         local spent = line and not line.output and line.spend or 0 -- an enchant has no goods that count against its share
         local fit, other
-        if not line or line.key == o.key then fit, other = fitBest(o, now, stock, left, budget * way.share - spent, swap) end
+        if not line or line.key == o.key then
+          local f, had = held[o], line and line.runs or 0
+          if not f or f.touched > at[o] or runs[o] ~= had or not sameRoom(f.seen, stock, left) then
+            f = fitFor(o, now, stock, left, budget * way.share - spent, swap)
+            held[o], runs[o], at[o] = f, had, env.fits.step
+          end
+          fit, other = f.fit, f.swapped
+        end
         if fit then
           swapped = swapped or other
           still[#still + 1] = o -- what does not fit now will not fit later
@@ -560,7 +669,8 @@ local function fill(opps, env, budget, swap)
         local c = best.c
         P.Grow(lineOf(plan, lines, c.id or c.o.key, c.o, c.units, 0, c), best.n, best)
         left = left - best.cash -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
-        for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
+        moreLoads(best.stock, stock, env) -- the bags may hold more than when it was first tried
+        settle(stock, best.stock, env.fits)
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
       end
@@ -650,7 +760,7 @@ local function skilled(env, wage, needs)
     if each < least and needs[prof] then return 0, prof, 0 end
     return each, prof, room
   end
-  return over(env, { wage = 0, pace = wage, points = counted, point = wage * profile(env).point + loss, loss = loss })
+  return over(env, { wage = 0, pace = wage, points = counted, point = wage * profile(env).point + loss, loss = loss, fits = noFits() })
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
@@ -658,7 +768,7 @@ end
 -- for a profile that only wants skill.
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
-  env = over(env, { costs = {} }) -- in the terms too, so P.Learn shares them
+  env = over(env, { costs = {}, fits = noFits() }) -- in the terms too, so P.Learn shares them
   local able = plannable(opps, env)
   local best = improve(able, env, budget, earn(able, env, budget))
   best.listed = nil -- only for the search, and plans are saved
@@ -707,6 +817,7 @@ end
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
 -- Also returns { [profession] = the loss for a point to accept before its next rank is worth it }.
 function P.Learn(opps, lessons, terms, budget)
+  if not terms.fits then terms = over(terms, { fits = noFits() }) end -- those of a saved plan
   local out, all, found, none, bag, poor, needs = {}, CopyTable(opps, true), {}, { value = 0 }, nil, {}, {}
   local before = bestPlan(opps, terms, budget)
   -- Trips cost nothing. A hunt does: its kills have no end, so their time counts at what the plan earns with it.
@@ -721,14 +832,14 @@ function P.Learn(opps, lessons, terms, budget)
   -- The plan with this many more slots. They only save trips, so for a bag alone time counts, at what the plan earns with it.
   local roomy = {}
   local function withSlots(n)
-    roomy[n] = roomy[n] or bestPlan(opps, over(terms, { slots = n, wage = terms.pace }), budget)
+    roomy[n] = roomy[n] or bestPlan(opps, over(terms, { slots = n, wage = terms.pace, fits = noFits() }), budget)
     return roomy[n]
   end
   -- What a rank opens: the best recipe from its cap on, known or still to learn, less what learning that one takes.
   -- When none is worth it and the plan gives no points there, needs tells the loss that would allow one.
   local function opened(rank, cost)
     local prof, best, able = rank.learn.prof, 0, {}
-    local after = over(terms, { points = rank.after, skill = { points = rank.after } })
+    local after = over(terms, { points = rank.after, skill = { points = rank.after }, fits = noFits() })
     for _, list in ipairs({ opps, lessons }) do
       for _, o in ipairs(list) do
         local l = o.learn
