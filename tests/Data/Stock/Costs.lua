@@ -94,6 +94,14 @@ do -- goods bought at two prices look the same: those that come back count at th
   eq(ledger.UnitCost("Item5"), 65, "the others too") ledger.Returned({ kind = "expired", id = 5, item = "Item5" }, 10) eq(ledger.UnitCost("Item5"), nil, "until none are left")
 end
 
+do -- goods posted again are expected to bring what a plan would, not the usual price: else their sales look worse than planned
+  S.bought() local P, seen = G.ns.Planner, G.ns.Sources.Price
+  G.ns.Sources.Price = function() return { now = 600, low = 500, median = 900, days = 9, listed = 100 } end
+  local l = G.ns.GoodsLine(5, 10, 50) eq(l.price, 500, "the low days") eq(l.usual, 900, "the usual price still guards the posting price")
+  for _ = 1, 2 do G.ns.Sources.AddSales("Item5", P.PROVEN, 0, 550) end
+  eq(G.ns.GoodsLine(5, 10, 50).price, 550, "what our own sales brought, once there are enough") G.ns.Sources.Price = seen
+end
+
 -- The Auction House stops showing an expired lot before the player collects it.
 do
   C = S.bought() S.arrive(5) C.Run()

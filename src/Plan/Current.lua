@@ -33,8 +33,10 @@ end
 function ns.GoodsLine(id, qty, unit, loss)
   local seen = ns.Sources.Price(id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
+  local _, _, brought, sales = ns.Sources.Sales(ns.Name(id))
+  local price = seen and ns.Planner.Ask(seen, brought, sales) or usual -- as a plan expects, or its sales would look worse than planned
   local l = ns.Planner.NewLine({ key = ns.VendorKey(id), output = id, yield = 1 }, {}, unit,
-    { price = usual, usual = usual, days = seen and seen.days, loss = loss, least = ns.Core.Cleans() and ns.Sources.VendorPays(id) or nil })
+    { price = price, usual = usual, days = seen and seen.days, loss = loss, least = ns.Core.Cleans() and ns.Sources.VendorPays(id) or nil })
   ns.Planner.Retire(l, qty)
   return l
 end

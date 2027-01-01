@@ -137,7 +137,7 @@ A module may read another module's table only inside functions, never while load
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
   `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Ledger.lua` adds to it whenever it adds to Earned.
-  `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it.
+  `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it. Goods that come back are expected to bring what a plan would (`Planner.Ask`), not their usual price.
 - `ns.Changed(id, why)`: something a check took off the plan, for the main list and the log.
 - `ns.Drop(line, why)`: takes what is left of a line off the plan, with `ns.Changed`.
 - `ns.Say(text)`, `ns.Name(id)`, `ns.Money(copper)`, `ns.Bags(id)`. `ns.Many(n, what)`: "1 item", "2 items".

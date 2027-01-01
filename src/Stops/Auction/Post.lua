@@ -71,7 +71,7 @@ local function await(line, loc, qty, unit, item, bid)
   local id = line.output
   forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
-  local cost, gain = bookedCost(line), line.price and ns.Planner.Net(line.price) - line.unitCost
+  local cost, gain = bookedCost(line), line.price and ns.Planner.Net(line.price) - bookedCost(line)
   posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty, qty = qty, item = item,
     unit = unit, bid = bid, cost = cost, gain = gain, loss = line.loss, answer = A.TakePostPrice(id) }
   awaited[#awaited + 1] = posting
