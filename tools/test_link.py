@@ -31,12 +31,15 @@ class LinkTest(unittest.TestCase):
             save(folder, at, "commodities", [{"item": {"id": 7}, "unit_price": 3, "quantity": 40}])
             save(folder, at + 3600, "auctions", [])  # half of the next hour: not used yet
 
-            served = link.Link(addons, folder)
+            served = link.Link(addons, folder, "PvP Horde")
             served.heard("1-2 1 hello")
             self.assertFalse((one / "ready.wav").exists(), "taken away, so that putting it back tells")
             served.heard('1-2 1 prices x" } os.exit() --')
             served.heard("9-9 x prices PvP Horde")
             self.assertFalse((one / "Answer.lua").read_text(), "neither odd text nor another session is answered")
+
+            served.heard("1-2 1 prices PvE Alliance")
+            self.assertFalse((one / "Answer.lua").read_text(), "a character of another market gets no prices of this one")
 
             served.heard("1-2 1 prices PvP Horde")
             self.assertEqual((one / "Answer.lua").read_text(), 'OneButtonGoldAnswer = { session = "1-2", kind = "prices", '
@@ -56,7 +59,7 @@ class LinkTest(unittest.TestCase):
             self.assertTrue((link.slot(addons, link.SLOTS) / "ready.wav").exists(), "all back for the next start")
 
             # Started while the game runs and waits to be heard: it asks once the sound files are gone, and tells its slot.
-            late = link.Link(addons, folder)
+            late = link.Link(addons, folder, "PvP Horde")
             late.heard("3-4 5 prices PvP Horde")
             self.assertIn('session = "3-4"', (link.slot(addons, 5) / "Answer.lua").read_text(), "it answers in the slot the game loads next")
             self.assertTrue((link.slot(addons, 5) / "ready.wav").exists())

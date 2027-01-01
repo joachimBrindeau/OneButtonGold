@@ -63,8 +63,8 @@ def read(folder, at):
 
 
 class Link:
-    def __init__(self, addons, folder):
-        self.addons, self.folder = addons, folder
+    def __init__(self, addons, folder, serves):
+        self.addons, self.folder, self.serves = addons, folder, serves  # serves: the one market these snapshots are of
         self.session = self.market = None
         self.next, self.sent = 1, 0
 
@@ -105,7 +105,7 @@ class Link:
             self.session, self.market, self.next, self.sent = session, None, int(slot), 0
         if word == "hello":  # no sound file tells of before
             self.ready(False)
-        elif more:
+        elif more == self.serves:  # a character of another market must never plan with these prices
             self.market = more
             self.prices()
 
@@ -160,11 +160,12 @@ def main():
     command = commands.add_parser("serve", help="answer the running game")
     command.add_argument("region")
     command.add_argument("house")
+    command.add_argument("market", help='the market of that house as the addon names it, such as "PvP Horde": others get no answer')
     args = parser.parse_args()
     addons = args.game / "Interface/AddOns"
     if args.command == "install":
         return install(addons)
-    serve(Link(addons, args.data / args.region / args.house), args.game / "Logs/General.log")
+    serve(Link(addons, args.data / args.region / args.house, args.market), args.game / "Logs/General.log")
 
 
 if __name__ == "__main__":

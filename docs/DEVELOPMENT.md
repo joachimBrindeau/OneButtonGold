@@ -92,7 +92,7 @@ and plans with them. Each new hour follows by itself. Purchases still check the 
 
 ```sh
 python3 tools/link.py install       # once, while the game is closed: 200 small addons that load on demand
-python3 tools/link.py serve eu 113  # while you play: your region and house, as for the snapshots
+python3 tools/link.py serve eu 113 "PvP Horde"  # while you play: your region and house, and its market as `match` found it
 ```
 
 - Without the program, or before `install`, the addon asks nothing and works as before. The program may start before or after the game.
