@@ -53,6 +53,11 @@ G.inbox = { { kind = "cancelled", id = 5, n = 100 } } G.fire("MAIL_SHOW") C.Run(
 eq(next(OneButtonGoldCharDB.returning), nil, "collected") eq(line().toPost, 100, "to post again, without a line in the plan")
 eq(line().unitCost, 50, "at the same cost") arrive(5) has(text(), "Post 100 Item5 at 800c")
 
+-- Selling 100 at 800c brings 76000c: worth 18 seconds of work at 4000c each, not at 5000c.
+local function pace(each) return function() OneButtonGoldCharDB.plan.lessonTerms = { pace = each } end end
+has(undercut({ { 800, 50 } }, pace(4000)), "Cancel 100 Item5") kept("not worth the time", { { 800, 50 } }, pace(5000))
+eq(S.phase("cancel"), nil, "nor listed")
+
 kept("nobody is cheaper", { { 1000, 50 } }) eq(#G.searches, 0, "the scan already tells: no lookup")
 for _, seen in ipairs({ true, false }) do -- goods that come back without a line in the plan can be hovered, also without a known price
   bought() arrive(5) G.ns.Core.Run() G.fire("AUCTION_HOUSE_CLOSED") C = G.login(true)
@@ -278,6 +283,7 @@ do -- a run: one click each, with nothing asked in between
     OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10, most = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
+    pace(0)() -- so that one cheap item is worth a click
   end)
   has(text(), "1 of 2: Cancel 100 Item5", "does not wait for the other price") G.results(3) has(text(), "1 of 2: Cancel 1 Item3")
   local searches, asked = #G.searches, G.asked

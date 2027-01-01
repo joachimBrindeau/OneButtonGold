@@ -109,7 +109,13 @@ local function costOf(id)
   return unit and deposit and least and math.max(unit, least) + deposit or nil
 end
 
--- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay, or not be free to cancel.
+-- Whether selling all of it at this price is worth the time to cancel, collect and post it, at what the plan earns.
+local function worthTime(unit, qty)
+  local terms, T = (ns.char.plan or {}).lessonTerms or {}, ns.Time
+  return ns.Planner.Net(unit) * qty > (terms.pace or 0) * (T.Pace("cancel") + T.Pace("collect") + T.Pace("post"))
+end
+
+-- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay, also for our time, or not be free to cancel.
 -- The game gives the price of a running auction for one, that of a sold one for all.
 local function betterPrice(auction, cost, tiers)
   if not C_AuctionHouse.CanCancelAuction(auction.auctionID) or C_AuctionHouse.GetCancelCost(auction.auctionID) ~= 0 then return end
@@ -120,7 +126,8 @@ local function betterPrice(auction, cost, tiers)
   end
   if ahead < A.FEW * listed then return end
   local unit = A.MatchPrice({ unitCost = cost, usual = auction.buyoutAmount }, auction.quantity, tiers)
-  return unit and unit < auction.buyoutAmount and ns.Planner.Net(unit) > cost and unit or nil
+  return unit and unit < auction.buyoutAmount and ns.Planner.Net(unit) > cost
+    and worthTime(unit, auction.quantity) and unit or nil
 end
 
 function A.CancelStep()

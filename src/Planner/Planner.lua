@@ -125,6 +125,11 @@ local function enchanting(o, env)
     part = function() return 1 end, lost = function() return 0 end, price = 0, usual = 0, runs = runs }
 end
 
+-- The price to plan the sale of this product at.
+local function askFor(o, sale, env, unit, priced)
+  return P.Ask(sale, unit, priced, env.points and (env.points(o)) > 0 and profile(env) or nil)
+end
+
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
 local function candidate(o, env)
   local id, yield = P.Product(o), P.Yield(o)
@@ -134,7 +139,7 @@ local function candidate(o, env)
   local cost, safe, units = costFor(o, env)
   if not cost or cost <= 0 and units[1] then return end
   local sold, expired, unit, priced = env.sales(id)
-  local price = P.Ask(sale, unit, priced, env.points and (env.points(o)) > 0 and profile(env) or nil)
+  local price = askFor(o, sale, env, unit, priced)
   local rate = env.rate and env.rate(id)
   local income = P.Net(price) * yield
   local accepted = env.loss and o.recipe and env.points(o) * env.loss or 0 -- for the skill of one run
@@ -776,6 +781,30 @@ local function plannable(opps, env)
     if env.pause then env.pause() end
     if candidate(o, most) or candidate(o, bought) then out[#out + 1] = o end
   end
+  return out
+end
+
+-- The crafts that pay at today's price, but not at the one we plan with, the largest gain first: { id, now, ask, cost } for one of each.
+-- terms: from P.Plan.
+function P.OnlyToday(opps, terms)
+  local out = {}
+  for _, o in ipairs(opps) do
+    if terms.pause then terms.pause() end
+    local id = o.recipe and not terms.skip[o.key] and P.Product(o)
+    local sale = id and terms.price(id)
+    local cost = sale and sale.now > 0 and sale.days >= P.MIN_DAYS and costFor(o, terms)
+    if cost and cost > 0 then
+      local _, _, unit, priced = terms.sales(id)
+      local ask, yield = askFor(o, sale, terms, unit, priced), P.Yield(o)
+      local accepted = terms.loss and terms.points(o) * terms.loss or 0
+      local least = cost * P.SLIPPAGE
+      if P.Net(sale.now) * yield > least and P.Net(ask) * yield + accepted <= least then
+        out[#out + 1] = { id = id, now = sale.now, ask = ask, cost = cost / yield }
+      end
+    end
+  end
+  local function gain(i) return P.Net(i.now) - i.cost end
+  table.sort(out, function(a, b) if gain(a) ~= gain(b) then return gain(a) > gain(b) end return a.id < b.id end)
   return out
 end
 

@@ -296,6 +296,7 @@ local function make(job)
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
+  plan.today = P.OnlyToday(wanted(opps, terms), terms) -- takes several frames, so before the checks below
   if dropped(job) then return end
   -- A delivery between frames can change what still needs to be bought.
   if C.Moved(held, stock) or C.Moved(materials, material) then

@@ -53,7 +53,7 @@ A product needs five days of prices before it can join a plan, so visit the Auct
 
 Click the gear in the main window to open settings, whichever profile you use.
 
-- **General:** Choose a profile, set the key for the next step, show or hide the minimap button, choose whether to offer to cancel undercut auctions, and set the most gold to have at work. Leave the limit empty for automatic budgeting.
+- **General:** Choose a profile, set the key for the next step (the mouse wheel works too, such as Ctrl and scroll down), show or hide the minimap button, choose whether to offer to cancel undercut auctions that are worth your time, and set the most gold to have at work. Leave the limit empty for automatic budgeting.
 - **Leveler:** Choose one profession or all of them, and set the most gold to lose for a skill point.
 - **Learner:** Choose the profession whose recipes you want to collect.
 - **Cleaner:** Choose whether it may sell from your bags, your bank or both.
@@ -107,6 +107,7 @@ When a known recipe is cheaper than buying a delivery item, the main button guid
 - Hover over a product and click its gear to skip it this time, or to never suggest it again.
 - The bar at the bottom shows what you earned and what the plan should earn an hour, or the skill it should give with Leveler. Its tooltip tells the gold in your bags, your mailbox and your auctions, and what sold but is not delivered yet.
 - The log shows what was bought, crafted, posted and sold, and what you really earned.
+- "Pays only at today's price" lists crafts that look good now but are left out of the plan, as they often sell for less than they cost to make.
 - "Worth getting" lists recipes from vendors, the Auction House, trainers and creatures with a known drop chance that should pay for themselves within ten plans, and a larger bag when the trips it saves do. Leveler counts the skill they give too. "Worth more skill" lists those you could learn at a higher skill. A recipe can still be worth getting if a known delivery can earn its currency or standing. "Worth farming" lists those the plan cannot price for a trip, such as a quest, an unknown drop chance, or an unvisited vendor. The next rank of a profession is there too when only a quest teaches it, or a book from a vendor you did not visit yet. A trainer inside a dungeon is marked at its entrance. It tells what each needs, without the time that takes, and the main button never leads there. Recipe items need Questie. Trainers are known once you visited them, or before that with Questie and AllTheThings. Only a visit tells their price. The main button leads you to those worth the trip, and buys or learns each, with a click where one is needed. Your next plan uses them.
 
 ## Works with Questie, AllTheThings, ForeverDB, TomTom and TradeSkillMaster

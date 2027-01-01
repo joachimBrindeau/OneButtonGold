@@ -514,6 +514,8 @@ do
   G.secondKey, G.taken = "H", { BUTTON3 = "JUMP" } openKey() click() click("MiddleButton") G.invest()
   eq(G.key, "BUTTON3", "a mouse button too") eq(G.secondKey, "H", "the second key stays") eq(G.savedKeys, 1, "saved") G.has(G.said[#G.said], "JUMP")
   openKey() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
+  G.badKey = nil openKey() click() G.chord = "CTRL-" key.scripts.OnMouseWheel(key, -1) G.chord = "" G.invest()
+  eq(G.key, "CTRL-MOUSEWHEELDOWN", "the mouse wheel with Ctrl") G.key = "BUTTON3"
   openKey() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
   openKey() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
   openKey() check:SetChecked(false) click() G.click(settings.CloseButton)

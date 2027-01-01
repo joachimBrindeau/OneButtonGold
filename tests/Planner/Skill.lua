@@ -37,6 +37,19 @@ eq(find(world(gives({ [4] = 1 }), far(1e6)), 4) ~= nil, true, "a far vendor") eq
 local function unsold() return { rate = function() return 1 end, daily = function(id) return id == 4 and 0.002 or 1000 end } end
 eq(find(world(gives({ [4] = 1 }), unsold()), 4), nil, "waits too long for a buyer") eq(find(patient(gives({ [4] = 1 }), unsold()), 4) ~= nil, true, "nor is that wait")
 
+-- what pays only at today's price is told, unless the loss is accepted
+do
+  local function today(median, loss)
+    local opps, prices = { recipe(4, { 1, 1 }) }, { [1] = sale(500), [4] = sale(2000, nil, median) }
+    local env = G.env({ recipes = { [4] = opps }, prices = prices })
+    env.profile = setmetatable({}, { __index = P.BASE })
+    if loss then env.points, env.loss = gives({ [4] = 1 }), loss end
+    return P.OnlyToday(opps, env)
+  end
+  local t = today(400) eq(#t, 1, "a spike") eq(t[1].id, 4, "the product") eq(t[1].now, 2000, "its price now") eq(t[1].ask, 400, "the one we plan with") eq(t[1].cost, 500, "its cost")
+  eq(#today(2000), 0, "not what pays as usual") eq(#today(400, 169), 1, "a loss too small") eq(#today(400, 171), 0, "nor what the accepted loss allows")
+end
+
 -- never at a loss, whatever a point is worth
 eq(find(world(gives({ [4] = 5 }), { price = 500, worth = 1e6 }), 4), nil, "sells for less than it costs")
 eq(find(world(gives({ [4] = 5 }), { price = 560, worth = 1e6 }), 4), nil, "nor when it only pays at today's prices")

@@ -89,6 +89,10 @@ function C.Phases()
     if i.act ~= "collect" then table.insert(i.act == "vendor" and sell or keep, i) end
   end
   if C.Cleans() then tAppendAll(keep, ns.Staying()) end
+  local today = {} -- why a craft that looks good now is not in the plan
+  for _, t in ipairs(ns.char.plan and ns.char.plan.today or {}) do
+    if not ns.Line(t.id) then today[#today + 1] = { id = t.id, qty = 1, today = t } end
+  end
   local phases = {}
   for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor },
@@ -102,6 +106,7 @@ function C.Phases()
     { key = "sell", label = "Sell to vendor", items = sell },
     { key = "keep", label = "Keep", items = keep },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
+    { key = "today", label = "Pays only at today's price", items = today },
     { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },
     { key = "farm", label = "Worth farming", items = farm },
