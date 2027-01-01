@@ -58,7 +58,9 @@ Click the gear in the main window to open settings, whichever profile you use.
 - **Learner:** Choose the profession whose recipes you want to collect.
 - **Cleaner:** Choose whether it may sell from your bags, your bank or both.
 
-Changes in the settings window take effect together when you click **Save**. **Cancel**, Escape or closing the window discards them. **Refresh plan** also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
+Changes in the settings window take effect together when you click **Save**. **Cancel**, Escape or closing the window discards them. **Refresh plan** in that window also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
+
+The refresh icon beside the gear makes a new plan at any time. Away from the Auction House, a plan you have begun is not replaced by itself while it has work left. When something important changes, such as a recipe you learned or much lower prices, the first row of the window says so, and a click on it refreshes the plan.
 
 ## How it picks crafts and Auction House trades
 

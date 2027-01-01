@@ -162,6 +162,30 @@ do -- newer prices replace a plan by themselves, unless its goods can be posted 
   end
 end
 
+do -- away from the Auction House a plan with work left is never replaced by itself: the player is told when it matters
+  local char
+  local function newer(price)
+    G.scan["5"] = price or G.scan["5"]
+    char.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh()
+  end
+  C = S.flip() G.fire("MERCHANT_CLOSED") char = OneButtonGoldCharDB
+  local plan = char.plan
+  newer() eq(char.plan, plan, "newer prices keep it, even before it was begun") eq(C.Suggestion(), nil, "the same prices are no news")
+  newer(990) eq(C.Suggestion(), nil, "nor is a small change")
+  newer(400) eq(char.plan, plan, "a big one keeps it too") has(C.Suggestion(), "Sells for") has(C.Suggestion(), "less now")
+  newer(1000) eq(C.Suggestion(), nil, "no reason any more when the price is back")
+  newer(400) C.RefreshPlan() eq(char.plan ~= plan, true, "the player asks: a new plan") eq(C.Suggestion(), nil, "which knows the prices")
+  plan = char.plan S.line().left = 0 newer() eq(char.plan ~= plan, true, "a plan without work is replaced by itself")
+
+  C = S.flip() G.fire("MERCHANT_CLOSED") char = OneButtonGoldCharDB plan = char.plan
+  C.Replan("You learned Item3") eq(char.plan ~= plan, true, "not begun: planned with what was learned")
+  plan = char.plan plan.counted = true
+  C.Replan("You learned Item3") eq(char.plan, plan, "begun: it stays") eq(C.Suggestion(), "You learned Item3", "and the player is told")
+  C.Replan() eq(C.Suggestion(), "You learned Item3", "what is no news does not hide it")
+  char.scanned = G.clock - 90000 eq(C.Suggestion(), nil, "not when prices are too old for a new plan")
+  char.scanned = G.clock S.line().left = 0 eq(C.Suggestion(), nil, "nor when the next plan follows anyway")
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100

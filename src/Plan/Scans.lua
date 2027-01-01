@@ -209,6 +209,12 @@ local function busy()
   return not C.arrived and C.InUse()
 end
 
+-- True while the plan has something left to buy or make.
+local function unfinished()
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 then return true end end
+  return false
+end
+
 -- Nothing in the plan can be done now, or there is none. Not when the player skipped something: then it waits for the next visit.
 local function idle()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 or ns.ReadyToPost(l) then return false end end
@@ -219,6 +225,8 @@ local function reprice()
   local plan = ns.char and ns.char.plan
   if not plan or not newer(plan.priced or plan.at) then return end
   plan.priced = time()
+  P.Total(plan)
+  local before = plan.profit
   for _, l in ipairs(plan.lines) do
     local sale = l.output and not l.part and ns.Sources.Price(l.output)
     if sale then
@@ -226,11 +234,23 @@ local function reprice()
       P.Reprice(l, P.Ask(sale, unit, sales))
     end
   end
+  P.Total(plan)
+  plan.lost = (plan.lost or 0) + before - plan.profit
 end
--- A recipe was learned, or a setting changed: plan with it, unless there is work in progress. Then the next plan has it.
--- With old prices, the next visit to the Auction House makes it.
-function C.Replan()
-  if C.Planning() or not busy() and not needsPrices() then return C.NewPlan() end
+-- Why the player may want a new plan in place of the one he works on, nil without a reason. Only what matters: something
+-- changed that the plan does not know (plan.news), or new prices took more from it than a check at the Auction House lets pass.
+function C.Suggestion()
+  local plan = ns.char.plan
+  if not plan or C.Planning() or C.Scanning() or needsPrices() or not unfinished() then return end
+  local lost = plan.lost or 0
+  return plan.news or lost > (1 - P.FILLED) * math.abs(plan.profit + lost) and "Sells for " .. ns.Money(lost) .. " less now" or nil
+end
+-- A recipe was learned, or a setting changed: plan with it, unless the plan was begun. Then the player is told why he may
+-- want a new one, and the next plan has it anyway. With old prices, the next visit to the Auction House makes it.
+function C.Replan(why)
+  local begun = unfinished() and not C.Unbegun()
+  if C.Planning() or not (begun or busy() or needsPrices()) then return C.NewPlan() end
+  if ns.char.plan then ns.char.plan.news = why or ns.char.plan.news end
   ns.Collector.Refresh()
   ns.Refresh()
 end
@@ -252,9 +272,11 @@ function C.Continue()
   C.MakePlan()
   return true
 end
--- Something may have changed: plans when prices are newer, or when there is nothing to do.
+-- Something may have changed: plans when there is nothing to do, or when prices are newer. Away from the Auction House those
+-- come at any moment, so a plan with work left stays: the player is on his way, or crafts.
 function C.Fresh()
-  if C.waiting or not (C.Planning() or busy()) and (C.Stale() or idle() and not tooOld()) then return C.MakePlan() end
+  local newPrices = C.Stale() and (ns.at.ah or not unfinished())
+  if C.waiting or not (C.Planning() or busy()) and (newPrices or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
   ns.Collector.Refresh()
   ns.Refresh()

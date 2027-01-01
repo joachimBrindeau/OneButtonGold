@@ -28,6 +28,9 @@ local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 C.Collects = function() return false end
+local suggestion, refreshes = nil, 0
+C.Suggestion = function() return suggestion end
+C.RefreshPlan = function() refreshes = refreshes + 1 end
 C.PaysForSkill = function() return false end -- so has the one that levels
 local earner = { key = "earner", label = "Earner" }
 C.Profile = function() return earner end
@@ -104,6 +107,18 @@ end
 
 -- The gear beside the other icons opens the settings.
 ns.UI.AskSettings = function() asked = asked + 1 end
+do -- the refresh icon beside the gear, and the row that suggests it
+  local icon, planning = OneButtonGoldFrame.refresh, C.Planning
+  G.click(icon) eq(refreshes, 1, "one click asks for a new plan")
+  G.has(G.tip(icon), "still counts") G.has(G.tip(icon), "Click to make a new plan")
+  local rows = #G.rows
+  suggestion = "You learned Item3" ns.UI.Refresh()
+  eq(#G.rows, rows + 1, "one row more") eq(G.rows[1].text, "Click to refresh your plan", "on top") eq(G.rows[1].note, suggestion, "with the reason")
+  G.has(G.tip(icon), suggestion) G.click(G.rows[1].row) eq(refreshes, 2, "the row does the same")
+  suggestion = nil C.Planning = function() return true end ns.UI.Refresh()
+  eq(#G.rows, rows, "gone with the reason") eq(icon.enabled, false, "no second click while it is made") G.has(G.tip(icon), "is being made")
+  C.Planning = planning ns.UI.Refresh() eq(icon.enabled, true, "then again") GameTooltip.lines = {}
+end
 local amount = OneButtonGoldFrame.amount G.click(amount) eq(asked, 1, "opens settings")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
@@ -451,7 +466,7 @@ do
   local function open() G.click(gear) return G.settings().options end
   local function tip() return G.tip(gear) end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
-  G.has(tip(), "Click for settings") G.has(tip(), "refresh the plan")
+  G.has(tip(), "Click for settings")
   G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
   local all = G.choices() eq(#all, 5, "every profile") eq(all[1].chosen, true, "the current one is marked")

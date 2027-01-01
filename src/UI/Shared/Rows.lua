@@ -22,7 +22,8 @@ function ns.UI.ActionOf(item)
       return ns.Core.PinLesson, l, "Click to mark the nearest " .. l.from .. " on your map"
     end
   elseif item.never then return ns.Core.Never, item.never, "Click to suggest it again"
-  elseif item.setKey then return ns.UI.AskSettings end
+  elseif item.setKey then return ns.UI.AskSettings
+  elseif item.refresh then return ns.Core.RefreshPlan end
 end
 
 -- True for a recipe shown by the way to it: on the route of a collector, where nothing tells what it earns, or one to farm.

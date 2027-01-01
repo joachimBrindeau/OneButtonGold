@@ -64,7 +64,8 @@ end
 local function read()
   if not ns.char.reading or ns.Sources.UnreadProfession() then return end
   ns.char.reading = nil
-  C.RefreshPlan()
+  if ns.char.plan and ns.char.plan.cleared then return C.RefreshPlan() end -- for the new profile
+  C.Replan("You learned a new rank")
 end
 ns.Sources.WhenRead(read)
 

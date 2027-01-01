@@ -115,7 +115,7 @@ end
 ---------------------------------------------------------------- the form
 
 local function save(refresh)
-  local copper = MoneyInputFrame_GetCopper(options.limit)
+  local copper, limit, loss = MoneyInputFrame_GetCopper(options.limit), ns.char.limit, ns.char.loss or 0
   ns.Core.SetLimit(copper > 0 and copper or nil)
   ns.char.loss = MoneyInputFrame_GetCopper(options.loss)
   ns.db.hideMinimap = not options.minimap:GetChecked() or nil
@@ -125,7 +125,8 @@ local function save(refresh)
   if choices.level ~= nil and ns.Core.SetLeveling(choices.level or nil) then refresh = true end
   if ns.Core.SetCleaning(not options.bags:GetChecked(), not options.bank:GetChecked()) then refresh = true end
   if choices.profile and ns.Core.SetProfile(choices.profile) then return end
-  if refresh then ns.Core.RefreshPlan() else ns.Core.Replan() end
+  if refresh then ns.Core.RefreshPlan()
+  else ns.Core.Replan((ns.char.limit ~= limit or ns.char.loss ~= loss) and "Your settings changed" or nil) end
 end
 local function close() frame:Hide() end
 local function accept() save() close() end

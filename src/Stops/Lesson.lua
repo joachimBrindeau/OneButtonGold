@@ -227,6 +227,6 @@ ns.On("NEW_RECIPE_LEARNED", function(id)
   if not r then return end
   local product = ns.Planner.Product(r)
   ns.Log("learned", { id = product, name = not product and ns.Sources.RecipeName(id) or nil, copper = ns.Trainer.Paid(id) })
-  ns.Core.Replan()
+  ns.Core.Replan("You learned " .. (product and ns.Name(product) or ns.Sources.RecipeName(id) or "a recipe"))
   ns.Refresh()
 end)

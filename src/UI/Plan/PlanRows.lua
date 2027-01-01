@@ -57,6 +57,8 @@ function ns.UI.PlanRows(active)
   end
   local rows, plan, totals, exchange = {}, ns.char.plan, ns.Collector.Totals(), ns.Exchanges.Missing()
   local function tell(text, note, stands) rows[#rows + 1] = ns.UI.Line(text, note, ns.UI.NOTE_ICON, { active = stands }) end
+  local suggestion = ns.Core.Suggestion()
+  if suggestion then rows[1] = ns.UI.Line("Click to refresh your plan", suggestion, ns.UI.TO_DO_ICON, { item = { refresh = true } }) end
   if totals then tell(totals.name .. " recipes", ns.Of(totals.known, totals.all), true) end
   local why = #ns.Lines() == 0 and not ns.Core.Planning() and plan and plan.why or {}
   for i, w in ipairs(why) do tell(w[1], w[2], i == 1) end
