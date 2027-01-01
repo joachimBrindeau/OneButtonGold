@@ -23,6 +23,17 @@ do
   eq(#far(10).lines, 2, "a vendor nearby") eq(#far(5000).lines, 1, "too far for what it earns") eq(#far(5000, true).lines, 2, "the same vendor counts once")
 end
 
+-- Two products share a far vendor: neither pays for the trip alone, both together do. The slow one makes the first plan worse.
+do
+  local way = 300
+  local p = plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }), recipe(5, { 7, 1 }), recipe(9, { 8, 1 }) },
+    prices = { [3] = sale(1987), [4] = sale(1500), [5] = sale(1500), [9] = sale(130) }, vendor = { [1] = 500, [6] = 500, [7] = 500, [8] = 100 },
+    seconds = function(id) return id == 9 and 1 or 0 end,
+    errand = function(todo, kind, id) if kind == "vendor" and (id == 6 or id == 7) then todo["at far"] = way end end })
+  eq(F.find(p, 4) ~= nil and F.find(p, 5) ~= nil, true, "both from the far vendor") eq(F.find(p, 9), nil, "not the slow one")
+  eq(p.seconds, way, "the trip counts, once")
+end
+
 -- A batch too small to pay for its trip is not tried: counting down one by one made planning slow.
 do
   local _, planner, F = ...
