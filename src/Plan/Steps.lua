@@ -61,21 +61,28 @@ local function directions(auctionCapped)
     if fit > 0 and ns.Room(id) >= (least or 1) then return fit end
     noRoom(id, qty)
   end
-  -- The first of these that fits. What does not all fit waits until the goods in the bags are posted. So do returned
-  -- goods, which nothing else needs: one trip for all of them.
-  local function fetch(list, go, least)
+  local run = {} -- the stops that can come in any order, { id, go } each: the mailbox, the bank and each vendor. See ns.StopRun
+  -- The first of these that fits makes a stop. What does not all fit waits until the goods in the bags are posted. So do
+  -- returned goods, which nothing else needs: one trip for all of them.
+  local function fetch(list, stop, go, least)
     for _, g in ipairs(list) do
       local n = fits(g.id, g.qty, least and least(g.id))
-      if n then return (g.back or not ns.FitAll(list)) and post(true) or go(g, n) end
+      if n then
+        local first = (g.back or not ns.FitAll(list)) and post(true)
+        if not first then run[#run + 1] = { id = stop, go = function() return go(g, n) end } end
+        return first
+      end
     end
   end
-  local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
+  local first = fetch(atMailbox and {} or ns.ToCollect(), "Mailbox", function(g)
     return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Stop("Mailbox"), nil, { pass = "mail" })
-  end) or fetch(ns.ToWithdraw(), function(g, n)
+  end)
+  local bank = not first and fetch(ns.ToWithdraw(), "Banker", function(g, n)
     return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Stop("Banker"), nil, { pass = "bank" })
   end, function(id) return math.min(ns.Bank(id), ns.FullStack(id)) end) -- the bank gives whole stacks
-  if fetching then return fetching end
-  for _, line in ipairs(ns.Craft.Lines()) do
+  first = first or not run[1] and bank -- the mailbox does not wait for what the bank cannot give yet
+  if first then return first end
+  for _, line in ipairs(run[1] and {} or ns.Craft.Lines()) do -- a craft waits for what the mailbox and the bank have for it
     local n, cramped = ns.Craft.Craftable(line)
     if n > 0 then -- the same click starts the craft
       local places = ns.Sources.Places(line.recipe)
@@ -96,11 +103,14 @@ local function directions(auctionCapped)
   shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
-  for _, stop in ipairs(ns.VendorRun(shops)) do
-    local shop = stop.item
+  for _, shop in ipairs(shops) do
     local full = shop.fit == shop.qty or shop.fit >= ns.FullStack(shop.id)
-    if not makeRoom or full and not ns.Overseas(shop.id) then return buy(shop.id, shop.fit) end -- post before a long journey
+    if not makeRoom or full and not ns.Overseas(shop.id) then -- post before a long journey
+      run[#run + 1] = { id = shop.id, go = function() return buy(shop.id, shop.fit) end }
+    end
   end
+  local stop = ns.StopRun(run)[1] -- the one that takes the least time on the way to the Auction House
+  if stop then return stop.item.go() end
   if makeRoom then return makeRoom end
   local buying = ah[1] and (ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auctionTrip("ah", "buy"))
   local trip = buying or post() or not ns.at.ah and ns.ToCancel()[1] and auctionTrip("cancel", "cancel")

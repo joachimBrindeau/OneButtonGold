@@ -71,12 +71,17 @@ function T.Left()
     if m.back then post(m.id) end -- returned goods are posted again
   end
   if postFirst then go("Auctioneer") end
-  if mail[1] and not (buys and at.ah) then go("Mailbox") end
-  for _, s in ipairs(ns.ToWithdraw()) do
+  local run = {} -- the stops that can come in any order, as the steps lead to them. Not the one whose window is open
+  local function service(name) if name ~= place then run[#run + 1] = { id = name, service = true } end end
+  if mail[1] and not (buys and at.ah) then service("Mailbox") end
+  for i, s in ipairs(ns.ToWithdraw()) do
     T.Add(todo, "bank", s.id)
-    go("Banker")
+    if i == 1 then service("Banker") end
   end
-  for _, stop in ipairs(ns.VendorRun(vendors, spot)) do go(T.VendorOf(stop.item.id, spot, stop.place)) end
+  tAppendAll(run, vendors)
+  for _, stop in ipairs(ns.StopRun(run, spot)) do
+    if stop.item.service then go(stop.item.id, stop.place) else go(T.VendorOf(stop.item.id, spot, stop.place)) end
+  end
   if buys then
     if not at.ah then go("Auctioneer") end
     if not noMail then go("Mailbox") end

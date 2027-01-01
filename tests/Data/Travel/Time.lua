@@ -89,6 +89,19 @@ do
   G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
   G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")
 end
+do -- the mailbox, the bank and a vendor have no order of their own: the one that takes the least time on the way to the Auction House
+  C = materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mail[1], G.bank[1], G.bag[2] = 100, 100, 0
+  local at, T = { Auctioneer = 9, Banker = 2, Mailbox = 5, [2] = 7 }, G.ns.Time
+  G.ns.Nearest = function(id) return at[id] and { name = "N" .. at[id], map = at[id], x = 0.5, y = 0.5, continent = 1, at = { x = at[id] * 100, y = 0 } } end
+  Polestar = { Nav = { API = { version = 1, Estimate = function(from, _, _, to) return math.abs((from or 0) - to) * 10 end } } }
+  has(C.NextStep().text, "from your bank", "the bank is on the way to the mailbox")
+  -- bank 10, mail 3, vendor 5, post 10, and the ways: 20 to the bank, 30 to the mailbox, 20 to the vendor, 20 to the Auction House
+  eq(T.Left(), 118, "the time follows the same order")
+  at.Banker, at.Mailbox = 5, 2 has(C.NextStep().text, "at a mailbox", "the mailbox is on the way to the bank") eq(T.Left(), 118, "either way")
+  at.Mailbox, at[2] = 8, 1 has(C.NextStep().text, "from N1", "a vendor before both") eq(T.Left(), 118, "10 to him, 40 to the bank, 30 to the mailbox, 10 on")
+  C.Pass("bank") has(C.NextStep().text, "from N1", "a skipped stop is no part of the way") at[2] = 9 has(C.NextStep().text, "at a mailbox", "nor is it led to")
+  Polestar = nil G.clock = G.clock + 301
+end
 do -- the way to an anvil, unless we stand beside it
   materials() G.fire("AUCTION_HOUSE_CLOSED") G.cast, G.bag[1], G.bag[2], G.place = 0, 200, 100, { 0, 0, 0, 1 }
   G.ns.Nearest = function(id) return id == "Anvil" and { name = id, continent = 1, at = { x = 560, y = 0 } } or nil end

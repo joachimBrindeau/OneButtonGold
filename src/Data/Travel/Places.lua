@@ -99,9 +99,10 @@ local function far(a, b)
   local from = a or ns.Here()
   return ns.Time.Way(a, b) + (from and math.min(ns.Far(from, b), 1e5) or 0) / 1e6
 end
--- The vendors of a list of { id } as stops, { place, item }, in the order that takes the least time on the way to the
--- Auction House. Those with no known place come last, in their order.
-function ns.VendorRun(list, from)
+-- The stops of a plan that can come in any order, from a list of { id }: "Mailbox", "Banker", or an item for its vendor.
+-- As { place, item }, in the order that takes the least time on the way to the Auction House. Those with no known place
+-- come last, in their order.
+function ns.StopRun(list, from)
   from = from or nil
   local stops, rest = {}, {}
   for _, item in ipairs(list) do
