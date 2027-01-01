@@ -117,4 +117,14 @@ do
   eq(planned(0), nil, "what never sells is not made") assert(planned(0, { sold = 60, expired = 0, at = G.clock }) >= 120, "unless we do sell it")
   OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor(gain - less + 0.5), 25, "half of the deposits are lost")
   TSM_API = nil
+
+  -- Without the region's figures: what is usual for so many listings.
+  local S = G.ns.Sources
+  S.UsualSales = G.usualSales
+  local few, fewDaily = S.UsualSales(1) local many, manyDaily = S.UsualSales(5000)
+  assert(few < 0.2 and fewDaily < 0.1, "goods with one listing hardly sell") assert(many > few and many < 1 and manyDaily > 500, "goods with many do")
+  eq(S.SaleRate(3), many, "from our own scan") eq(S.SoldPerDay(3), manyDaily, "how many a day too") eq(S.SaleRate(999), nil, "unknown without a price")
+  TSM_API = { GetCustomPriceValue = api } rate, daily = 0.5, 200
+  eq(S.SaleRate(3), 0.5, "the region's rate comes first") eq(S.SoldPerDay(3), 200, "and its daily sales")
+  TSM_API = nil
 end

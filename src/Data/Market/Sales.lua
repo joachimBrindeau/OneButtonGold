@@ -30,7 +30,24 @@ local function ownPerDay(name)
   return s.sold * ns.Fade(s.at) / math.max(1, days)
 end
 
+-- What usually sells of goods with this many listings: the part of them, and how many a day. Goods with few listings sell badly.
+-- Fitted to the middle sale rate and daily sales of 7,700 items in the region, from 1 listing to many thousands.
+function ns.Sources.UsualSales(listed)
+  listed = math.max(1, listed)
+  local rate = math.min(1, 0.1 + 0.05 * math.log(listed))
+  return rate, listed * rate / 3
+end
+local function usual(id)
+  local now, listed = ns.Sources.History(id)
+  if now then return ns.Sources.UsualSales(listed) end
+end
+
+-- The part of what is listed that sells: in the region, or what is usual for so many listings when that is unknown.
+function ns.Sources.SaleRate(id) return ns.RegionSaleRate(id) or (usual(id)) end
+
 -- How many sell a day: in an Auction House of the region, on average, or here by us alone when that is more.
+-- What is usual for so many listings when the region is unknown.
 function ns.Sources.SoldPerDay(id)
-  return math.max(ns.RegionSoldPerDay(id), ownPerDay(ns.Name(id)))
+  local daily = ns.RegionSaleRate(id) and ns.RegionSoldPerDay(id) or select(2, usual(id)) or 0
+  return math.max(daily, ownPerDay(ns.Name(id)))
 end

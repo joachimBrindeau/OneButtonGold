@@ -44,6 +44,7 @@ function G.login(window, setup)
   ns.Core.Lines = ns.Lines -- for the tests
   ns.Planner.MAX_SLIPPAGE = ns.Planner.SLIPPAGE -- a fixed limit of 10%, except where the tests set the real one
   ns.Planner.BASE.maxListed = ns.Planner.BASE.listed -- the same for how much of a product is made
+  G.usualSales, ns.Sources.UsualSales = ns.Sources.UsualSales, none -- all goods sell, except where the tests set the real one
   return ns.Core
 end
 

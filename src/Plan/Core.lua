@@ -262,7 +262,7 @@ local function planningEnv(job, recipes)
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {}, pays = C.Cleans() and cached(ns.Sources.VendorPays) or nil,
-    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.RegionSaleRate), daily = cached(ns.Sources.SoldPerDay),
+    deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.Sources.SaleRate), daily = cached(ns.Sources.SoldPerDay),
     seconds = cached(ns.Sources.CastTime), fills = function(id, n, more)
       local empty, stack = space(id)
       return math.ceil(n / stack) / (empty + (more or 0))

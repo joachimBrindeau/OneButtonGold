@@ -181,12 +181,14 @@ A module may read another module's table only inside functions, never while load
 - `Teacher(id, told)`: who teaches a recipe, what he said himself first. `TrainerWay(teacher)`: the way to learn from him.
 - `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`, `ScanAge()`
 - `VendorBlocked(id)`: why no vendor sells it to us, nil when one may. `VendorPays(id)`: what any vendor pays for one.
+- `SoldOut(offer)`: whether a saved offer had none left, for a day, as vendors restock. An offer he no longer lists is `gone` until seen again. `StockLeft(id)`: how many he had, at least one once he may have restocked.
 - `Recipe(id)`: what we saved of a recipe, known or not. `Places(id)`: where a known one must be made.
 - `CostOf(key)`: the letter and the ID of a special cost. `AddNeed(way, need)`: something more that a way needs before it is open.
 - `Sales(name)` returns sold, expired, average price before the cut (or nil), and how many sales
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `ns.RegionSaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
-- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
+- `SaleRate(id)`: that rate, or `UsualSales(listed)` without it: the part that usually sells of goods with so many listings, and how many a day, fitted to the region's figures. Nil only without a price.
+- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API, or else from `UsualSales`. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
 - `Seen(id, price, listed)` keeps a scanned price, `listed` without our own auctions and nothing at all when only we sell it, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
 - Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
 - `Lacks(source, prof, ranks)`: what we lack for `{ skill, level, lacks }`, as a list of texts, empty when nothing. `LacksLevel(level)` and `LacksStanding(standing)`: one such text, or nil. Trainers, rank books, recipe items and quests all use these, and nothing else compares a requirement of a recipe or rank with ours. Exchanges share only the level, as they can also have a highest standing.
@@ -338,7 +340,7 @@ replaces the low days. Expected profit is multiplied by `Planner.Share`, the par
 sale rate, weighed as `PROVEN` goods of our own, then what we really sold and what expired. The first batch
 is a part of what sells in `days` days (`SoldPerDay`), or of the listings when there is no sale rate. Our own sales raise it, at most to what sells in `demand` days.
 Goods that wait more than a day for a buyer count as losing `hold` of their cost for each day after it, when choosing only: `plan.profit` does not have it. With `skillTime` at 0 it does not count for runs that give skill and lose no gold.
-Without a sale rate all goods should sell, until some expire.
+Without the region's figures, `UsualSales` gives both from the number of listings: goods with few listings sell badly. Without any rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = deposit for one, from the last post, also by hand }`. Once some goods may expire, the expected profit loses
 that deposit for the share that does not sell. Unknown counts as 0.
 `ns.char.listed` is `{ [itemID] = units in our running auctions }`. A new plan counts them as goods we already have.

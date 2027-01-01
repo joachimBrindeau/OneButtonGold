@@ -43,6 +43,7 @@ local function start(mode, gold, loss, level)
   local C = G.login()
   db.prices[G.ns.market] = db.prices[market]
   G.ns.Sources.History = G.realHistory
+  G.ns.Sources.UsualSales = G.usualSales
   G.ns.Planner.BASE.maxListed = 0.05 -- the real one: G.login sets another for the tests
   G.ns.FindRecipeItems = function() return false end -- saved with each recipe
   return C, char
