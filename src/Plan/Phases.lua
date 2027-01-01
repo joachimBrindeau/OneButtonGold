@@ -98,7 +98,7 @@ function C.Phases()
     { key = "keep", label = "Keep for later", items = keep },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth getting", items = lessons[false] },
-    { key = "level", label = "Worth more skill", items = leveling and {} or lessons[true] }, -- a leveler gets there anyway
+    { key = "level", label = "Worth more skill", items = lessons[true] },
     { key = "farm", label = "Worth farming", items = farm },
     { key = "never", label = "Never suggested", items = refused() },
   }) do

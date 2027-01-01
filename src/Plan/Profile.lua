@@ -9,6 +9,15 @@ function C.Profile()
 end
 -- True when skill points count towards the value of a plan.
 function C.PaysForSkill() return C.Profile().point > 0 end
+-- The loss for a point to accept before the plan can raise a profession, the smallest first: { prof, loss } each. Empty when nothing is stuck.
+function C.LossNeeded()
+  local out = {}
+  for prof, loss in pairs(C.PaysForSkill() and ns.char.plan and ns.char.plan.needs or {}) do
+    if loss > (ns.char.loss or 0) then out[#out + 1] = { prof = prof, loss = loss } end
+  end
+  table.sort(out, function(a, b) if a.loss ~= b.loss then return a.loss < b.loss end return a.prof < b.prof end)
+  return out
+end
 -- id: nil for all of them. Returns true if the current plan should be refreshed.
 function C.SetLeveling(id)
   if id == ns.char.level then return end

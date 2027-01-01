@@ -29,7 +29,7 @@ local function noteOf(i)
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
   if ns.UI.OnRoute(i.learn) then return routeNote(i.learn, i.short) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
-  if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) end
+  if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) .. (i.learn.skill and " from " .. i.learn.skill or "") end
   if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
   local progress = ns.ItemProgress(i)
   if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not progress and i.qty or nil end
@@ -62,9 +62,7 @@ function ns.UI.PlanRows(active)
   if totals then tell(totals.name .. " recipes", ns.Of(totals.known, totals.all), true) end
   local why = #ns.Lines() == 0 and not ns.Core.Planning() and plan and plan.why or {}
   for i, w in ipairs(why) do tell(w[1], w[2], i == 1) end
-  for prof, loss in pairs(plan and plan.needs and ns.Core.PaysForSkill() and plan.needs or {}) do
-    if loss > (ns.char.loss or 0) then tell(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point") end
-  end
+  for _, n in ipairs(ns.Core.LossNeeded()) do tell(n.prof .. ": accept a higher loss in the gear", ns.Money(n.loss) .. " a point") end
   if exchange then tell("Deliveries need", exchange) end
   for _, p in ipairs(ns.Core.Phases()) do
     local n, seconds = #p.items, p.seconds or 0

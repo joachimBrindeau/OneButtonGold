@@ -198,6 +198,11 @@ local function nextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
+  local stuck = C.LossNeeded()[1]
+  if stuck then
+    return ns.Step("plan", ("%s needs a loss of %s a point"):format(stuck.prof, ns.Money(stuck.loss)), nil,
+      "No craft gives skill for less now. Accept it in the gear above, or wait for better prices")
+  end
   return ns.Step("plan", noSale and noSale[1][1] or "Nothing to do now", C.NewPlan,
     "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end

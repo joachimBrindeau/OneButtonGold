@@ -31,6 +31,7 @@ C.Collects = function() return false end
 local suggestion, refreshes = nil, 0
 C.Suggestion = function() return suggestion end
 C.RefreshPlan = function() refreshes = refreshes + 1 end
+C.LossNeeded = function() return {} end
 C.PaysForSkill = function() return false end -- so has the one that levels
 local earner = { key = "earner", label = "Earner" }
 C.Profile = function() return earner end
