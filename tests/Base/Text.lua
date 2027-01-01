@@ -32,6 +32,18 @@ do
   S.loading = false S.RequestItem(9) eq(asked, 2, "never asked again") eq(S.loading, false, "nor waited for")
 end
 
+do -- The game can drop an item again after it loaded: what we read then stays, and the rest is asked for again soon.
+  G.start() local S, asked, info, there = G.ns.Sources, 0, C_Item.GetItemInfo, false
+  C_Item.GetItemInfo = function(id) if id ~= 9 or there then return info(id) end end
+  C_Item.RequestLoadItemDataByID = function() asked = asked + 1 end
+  eq(S.Sellable(9), false, "not known yet") eq(asked, 1, "asked for")
+  there = true G.fire("ITEM_DATA_LOAD_RESULT", 9, true) there = false
+  S.loading = false eq(S.Sellable(9), true, "known although dropped since") eq(S.loading, false, "nothing to wait for") eq(asked, 1, "nor to ask")
+  S.RequestItem(9) eq(asked, 1, "not at once: each answer draws again")
+  G.clock = G.clock + 1 S.RequestItem(9) eq(asked, 2, "other facts are asked for again") S.RequestItem(9) eq(asked, 2, "once, until the answer")
+  C_Item.GetItemInfo = info
+end
+
 do -- facts that come late are drawn too, also when the name was known all along
   G.start(true) G.frameEnds(3) local ns = G.ns
   local drawn, refresh = 0, ns.Refresh

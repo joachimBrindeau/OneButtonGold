@@ -139,14 +139,14 @@ awaited(5, "awaited mail too") eq(OneButtonGoldDB.vendor[2].price, 50, "vendors 
 eq(OneButtonGoldDB.sales["PvP Horde"].a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")
 
 -- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
-C = flip() local old = OneButtonGoldCharDB.plan G.bind = nil C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Loading your items...", "says so") eq(C.NextStep().run, nil, "waits")
+flip() G.bind = nil C = G.login() local old = OneButtonGoldCharDB.plan C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Loading your items...", "says so") eq(C.NextStep().run, nil, "waits")
 G.retry() G.bind = 0 G.retry() eq(not C.Planning(), true, "done") eq(OneButtonGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
-C = flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
+flip() G.learn() G.bind = nil C = G.login() C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
 eq(why("Learning prices"), false, "does not blame the prices")
 do -- our own search of QuestieDB can take longer than all these looks, and always ends
-  C = flip() local before, busy = OneButtonGoldCharDB.plan, true
+  flip() G.bind = nil C = G.login() local before, busy = OneButtonGoldCharDB.plan, true
   G.ns.QuestieBusy = function() return busy end
-  G.bind = nil C.MakePlan() for _ = 1, 60 do G.retry() end
+  C.MakePlan() for _ = 1, 60 do G.retry() end
   eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Loading your items...", "and says so")
   busy, G.bind = false, 0 G.retry() eq(#C.Lines(), 1, "plans once it is done")
 end

@@ -7,11 +7,14 @@ function ns.Sources.RequestItem(id)
   if ns.AskItem(id) then ns.Sources.loading, ns.Sources.awaited = true, "item " .. id end
 end
 
+local binds = {} -- by item. It never changes, and the game drops items it has loaded when a scan brings many others
 -- Bind on pickup and quest goods cannot be sold. Nil while the item still loads.
 function ns.Sources.Bound(id)
-  local bind = select(14, C_Item.GetItemInfo(id))
+  local bind = binds[id] or select(14, C_Item.GetItemInfo(id))
+  binds[id] = bind
   if bind ~= nil then return bind == Enum.ItemBind.OnAcquire or bind == Enum.ItemBind.Quest end
 end
+ns.On("ITEM_DATA_LOAD_RESULT", function(id, ok) if ok then ns.Sources.Bound(id) end end) -- while it is there
 function ns.Sources.Sellable(id)
   local bound = ns.Sources.Bound(id)
   if bound == nil then ns.Sources.RequestItem(id) end

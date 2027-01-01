@@ -294,7 +294,7 @@ OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting 
 
 -- Between the click and the plan, the window says what it waits for.
 do
-  C = G.start(true) G.learn() G.meetMerchant() OneButtonGoldFrame:Show() S.drop() G.bind = nil
+  G.start(true) G.learn() G.meetMerchant() G.bind = nil C = G.login(true) OneButtonGoldFrame:Show() S.drop()
   C.MakePlan() G.draw() for _, r in ipairs(G.rows) do eq((r.text or ""):find("Loading your items"), nil, "nothing said twice") end eq(OneButtonGoldFrame.go.text, "Loading your items...", "the button tells") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(#G.rows > 0, true, "then the plan")
 end
