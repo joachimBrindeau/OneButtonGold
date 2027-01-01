@@ -4,7 +4,7 @@ local eq = G.eq
 do
   local setup = { On = function() end }
   assert(loadfile(G.path("src/Stops/Delivery.lua")))("OneButtonGold", setup)
-  setup.Deliveries = { Ready = function() return false end }
+  setup.Deliveries, setup.Exchanges = { Ready = function() return false end }, { COINS = {} }
   eq(setup.Delivery.Step(), nil, "the delivery stop reads the plan module at call time")
 end
 
@@ -862,7 +862,7 @@ do -- a round of writs: bought together, handed in one after the other
   local chain = writs(42000)
   eq(#chain.steps, 2, "both quests in one round")
   eq(chain.buys[8].qty, 2, "one order for what both need")
-  ns.Deliveries.Set(chain, { round = true })
+  ns.Deliveries.Set(chain, { round = chain.gain })
   eq(#ns.Deliveries.Shortages(ns.Owned), 3, "all is bought before the trip")
   ns.Deliveries.Adopted({})
   eq(ns.Deliveries.Active(), true, "a new plan keeps the round")
@@ -872,7 +872,20 @@ do -- a round of writs: bought together, handed in one after the other
   ns.Deliveries.Refuse(ns.Deliveries.Next(), "Refused")
   eq(ns.Deliveries.Active(), false, "the last one ends it")
   chain = writs(42000) -- starts a new game, so before ns is read
-  ns.Deliveries.Set(chain, { round = true })
+  ns.Deliveries.Set(chain, { round = chain.gain })
   ns.Deliveries.Skip(ns.Deliveries.SkipItem())
   eq(ns.Deliveries.Active(), false, "the player can skip it")
+  eq(ns.Deliveries.RoundGain(), chain.gain, "the rate of this plan still counts it")
+  ns.Deliveries.Adopted({})
+  eq(ns.Deliveries.RoundGain(), 0, "the next plan does not")
+  G.bag[284586] = 1
+  eq(ns.Delivery.Step().item, 284586, "the button opens a pouch")
+  G.bag[284586] = nil
+  eq(ns.Delivery.Step(), nil, "once")
+  local open, level = boot, 39
+  boot = function() open() UnitLevel = function() return level end C_Map.GetMapLevels = function() return 55, 60 end end
+  eq(writs(42000), nil, "no trip into a zone above our level")
+  level = 55
+  eq(#writs(42000).steps, 2, "but into one of our level")
+  boot = open
 end

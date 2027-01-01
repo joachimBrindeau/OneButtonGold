@@ -158,9 +158,20 @@ function Stop.CheckUse()
   ns.Deliveries.Finish(use.step)
 end
 
+-- A pouch that a quest gave: its coins count only once it is open.
+local function pouchStep()
+  for id in pairs(ns.Exchanges.COINS) do
+    if ns.Bags(id) > 0 then
+      local offer = step("Open " .. ns.Name(id))
+      offer.item, offer.used = id, ns.RefreshStep
+      return offer
+    end
+  end
+end
+
 function Stop.Step()
   local D = ns.Deliveries
-  if not D.Ready() then progress = nil return end
+  if not D.Ready() then progress = nil return pouchStep() end
   local s, r = D.Next()
   currentProgress(s, (QuestFrameProgressPanel:IsVisible() or QuestFrameRewardPanel:IsVisible()) and GetQuestID())
   if s.refused then progress = nil return end

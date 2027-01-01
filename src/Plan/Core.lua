@@ -322,7 +322,7 @@ local function make(job)
     current.lessonTerms = { profile = env.profile.key, wage = terms.wage, pace = terms.pace, point = terms.point, loss = terms.loss, harder = terms.harder }
   end
   adopt(current)
-  if round then ns.Deliveries.Set(round, { round = true }) end
+  if round then ns.Deliveries.Set(round, { round = round.gain }) end
   arrived()
   ns.Refresh()
   if goals then return ns.Collector.Refresh() end

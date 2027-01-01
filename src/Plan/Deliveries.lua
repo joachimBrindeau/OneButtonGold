@@ -133,8 +133,10 @@ function D.Round(earn, have, wage, budget)
   local chain = way.chain or { steps = {}, buys = {} }
   local steps = { unpack(chain.steps) }
   for _, job in ipairs(round) do steps[#steps + 1] = { id = job.id, alt = 1, runs = 1 } end
-  return { steps = steps, buys = chain.buys, makes = chain.makes }
+  return { steps = steps, buys = chain.buys, makes = chain.makes, gain = gain }
 end
+-- What the round of this plan should earn, also once it is done: the time of the plan has all of it.
+function D.RoundGain() return (ns.char.deliveryOwner or {}).round or 0 end
 
 -- A round goes on without the quests that need this item. Nil for another chain.
 local function drop(test, why)
@@ -163,7 +165,11 @@ end
 -- The new plan is installed. Lessons can be checked once their fresh list is available.
 function D.Adopted(ways)
   local owner = ns.char.deliveryOwner
-  if not owner or owner.round then return end
+  if not owner then return end
+  if owner.round then -- it stays until it ends, whatever is planned
+    if ns.char.deliveryEnd then ns.char.deliveryOwner = nil end
+    return
+  end
   local among = owner.line and ns.Lines() or ways
   if not among or owned(among) then return end
   if not ns.char.deliveryEnd then ended("skipped") end

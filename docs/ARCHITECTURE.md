@@ -65,7 +65,7 @@ To change something, open the file of that job:
 | | `Data/Exchanges/Balances.lua` | What we hold of a currency, an item, a standing or gold, its name, and costs as text |
 | `ns.Exchanges` | `Data/Exchanges/Store.lua` | Every known exchange, by what it takes and gives |
 | | `Data/Exchanges/Known.lua` | Exchange facts that neither the game nor a supported addon gives |
-| | `Data/Exchanges/Rewards.lua` | Reads what quests reward in copper and currency |
+| | `Data/Exchanges/Rewards.lua` | Reads what quests reward in copper, currency and pouches of coins |
 | | `Data/Exchanges/Facts.lua` | Fills the store from the sources that own each fact |
 | | `Data/Exchanges/Quotes.lua` | Which exchanges are open, and what they cost today |
 | `ns.Time` | `Data/Travel/Time.lua` | How long things take |
@@ -280,7 +280,9 @@ A module may read another module's table only inside functions, never while load
 - `Planner/Earning.lua` uses `P.MakeQuote` to compare making whole casts with buying a delivery input. Cast-limited recipes are excluded. Cast time counts in the chain, and missing reagents add their quoted price and source to its purchases. Held reagents count in the comparison but do not require gold.
 - `Plan/Deliveries.lua` saves one chain for the next lesson or resale and owns its progress and kept-aside goods. Quotes keep recipe IDs and flat input terms. Delivery crafts are saved as part lines outside the sale plan. The step update uses `P.Parts` to size them before reading reservations and `P.Shortages` to find missing reagents. If both plans need an Auction House reagent, held stock serves the delivery first and the combined purchase uses the lower limit. While one of our deliveries still lacks an item, the plan buys none of it for itself from any source (`ns.CanBuy`), so the delivery's copy always comes through its own approved purchase. A quest the player accepted himself has no purchase of its own: it keeps its goods aside and the plan buys on. The materials of its crafts stay aside until the chain ends, also while it is refused or its facts are missing.
 - The normal craft stop uses `P.Made` to spend a cast from the saved allowance. A failed cast can be retried with another click. The chain keeps the required output and reagents out of posting and unrelated crafts. Ending the chain removes its crafts, but an accepted quest still keeps its inputs aside.
-- `Stops/Delivery.lua` handles item use and quest windows. `Stops/Merchant.lua` checks the live offer against the chosen cost and waits for the item to arrive before advancing a vendor step.
+- A round is a chain of quests that pay more coins than their goods cost, such as Craftsman's Writs. `X.Jobs` lists them, `P.Round` picks those that earn the most a second from the Auction House and back, and `D.Round` makes the chain when it beats the gold per hour of the plan. A pouch of coins counts for the least seen in one (`X.COINS`). A quest whose goods cost too much, or that is refused, leaves the round and the rest goes on.
+- A delivery may buy goods that are sold one by one: `A.BuyoutStep` opens Blizzard's own buyout window, which takes the second click. The plan itself still buys only in bulk.
+- `Stops/Delivery.lua` handles item use, pouches of coins and quest windows. `Stops/Merchant.lua` checks the live offer against the chosen cost and waits for the item to arrive before advancing a vendor step.
 
 ## Step modules
 Each exposes `Step()`, returning nil or `ns.Step(phase, text, run, about, skip)`, and owns the events of its window. Without `run` there is nothing to click. `about` is for the tooltip of the button, under its full text: what happens and why. The tooltip adds how far the stop is (`ns.Time.Away`), and that a spell waits for the end of a fight. What the player must know belongs in `text`.

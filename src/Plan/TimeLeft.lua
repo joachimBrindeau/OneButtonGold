@@ -125,5 +125,5 @@ function T.PerHour(plan)
   local left = T.Left() -- also sets plan.time
   if not left then return nil, 0 end -- nothing to show
   if plan.spend <= 0 and plan.profit == 0 and not plan.points and not ns.Deliveries.Active() then return nil, left end
-  return left > 0 and (plan.time or 0) > 0 and plan.profit * SECONDS_PER_HOUR / plan.time or nil, left
+  return left > 0 and (plan.time or 0) > 0 and (plan.profit + ns.Deliveries.RoundGain()) * SECONDS_PER_HOUR / plan.time or nil, left
 end

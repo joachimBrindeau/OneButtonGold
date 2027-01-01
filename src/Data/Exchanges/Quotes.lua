@@ -101,7 +101,9 @@ function X.Jobs(earn, have)
     local quest, coins = r.by.quest, ns.Sources.SplitCosts(r.gives)
     if not quest or (coins or 0) <= 0 or not r.takes or not (r.by.starter or C_QuestLog.IsOnQuest(quest)) or X.Left(r) < 1 or not X.Open(r) then return end
     local place = r.place and ns.Nearest(r.place)
-    local way = place and P.PriceWay({ cost = 0, buy = true, costs = r.takes[1], seconds = T.Pace("delivery") }, have, earn)
+    -- Not in a zone above our level, where the game tells its levels.
+    if not place or place.map and ns.Sources.LacksLevel((C_Map.GetMapLevels(place.map))) then return end
+    local way = P.PriceWay({ cost = 0, buy = true, costs = r.takes[1], seconds = T.Pace("delivery") }, have, earn)
     if not way then return end
     local gain = coins - way.cost
     for _, c in ipairs(r.takes[1]) do -- what we hold could be sold instead
