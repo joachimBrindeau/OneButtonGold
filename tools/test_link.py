@@ -48,7 +48,7 @@ class LinkTest(unittest.TestCase):
             served.prices()
             self.assertFalse((link.slot(addons, 2) / "ready.wav").exists(), "the same hour is told once")
 
-            save(folder, at + 3600, "commodities", [{"item": {"id": 7}, "unit_price": 4, "quantity": 1}])
+            save(folder, at + 3601, "commodities", [{"item": {"id": 7}, "unit_price": 4, "quantity": 1}])  # a second later, as Blizzard does
             served.prices()
             self.assertIn("prices = {[7]={4,1},}", (link.slot(addons, 2) / "Answer.lua").read_text(), "the next hour goes to the next slot")
 
