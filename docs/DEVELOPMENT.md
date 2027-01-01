@@ -84,11 +84,26 @@ python3 -m unittest discover -s tools                         # its tests
 - Start `record` twice an hour from your scheduler, such as launchd or cron. A run that finds nothing new downloads nothing.
   An hour that no run caught is lost, and `list` shows it.
 
+### Build the data file
+
+`src/Data/Published.lua` holds what Blizzard's Game Data API says: IDs and numbers only, as the game gives the names itself. Each release
+builds it, and it is not kept in git, because Blizzard's terms allow no data older than 30 days. Build it once by hand to run the addon
+from this folder, and again after a game patch:
+
+```sh
+python3 tools/data.py eu  # writes src/Data/Published.lua, with the same client as the snapshots
+```
+
+The tests do not need it. They load `tests/Game/Published.lua`, which `tools/test_data.py` builds again from saved answers and compares.
+When a table is added to the file, add its saved answers there and copy what the build prints into `tests/Game/Published.lua`.
+
 ## Release
 
 ```sh
 git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0
 ```
 
-This tests, packages and publishes a GitHub release. For CurseForge and Wago, add `X-Curse-Project-ID` and `X-Wago-ID` to
+This tests, builds the data file, packages and publishes a GitHub release. The data file needs the repository secrets `BNET_CLIENT_ID`
+and `BNET_CLIENT_SECRET`: without them, or when a call to Blizzard fails, the release stops. For CurseForge and Wago, add
+`X-Curse-Project-ID` and `X-Wago-ID` to
 `OneButtonGold.toc`, and the secrets `CF_API_TOKEN` and `WAGO_API_TOKEN` to the repository.

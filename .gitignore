@@ -1,5 +1,7 @@
 .DS_Store
 __pycache__/
+# Built from Blizzard's API at each release. Their terms allow no data older than 30 days, so it is not kept here.
+/src/Data/Published.lua
 .release/
 !.vscode/
 .vscode/*

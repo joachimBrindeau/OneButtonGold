@@ -49,6 +49,7 @@ To change something, open the file of that job:
 | | `Addons/RoutePlanner.lua` | The route planner the player has: Polestar or Shortest Path Forever |
 | | `Data/Travel/Places.lua` | Where things are, and which is nearest |
 | | `Data/Market/Market.lua` | Which Auction House we are keeping records for |
+| `ns.Published` | `Data/Published.lua` | What Blizzard's Game Data API says, as built at the release. Not kept in git |
 | `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
 | | `Data/Market/Vendors.lua` | What vendors sell and ask, as last seen |
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |

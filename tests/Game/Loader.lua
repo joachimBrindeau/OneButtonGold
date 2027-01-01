@@ -5,7 +5,10 @@ local G = ...
 --   mkdir /tmp/old && git archive 717229a | tar x -C /tmp/old && ONEBUTTONGOLD_DIR=/tmp/old lua tests/run.lua
 local DIR = os.getenv("ONEBUTTONGOLD_DIR") or "."
 
-function G.path(file) return DIR .. "/" .. file end
+-- The data file is built at each release from Blizzard's API. Tests read the one built from saved answers (tools/test_data.py).
+local BUILT = { ["src/Data/Published.lua"] = "tests/Game/Published.lua" }
+
+function G.path(file) return DIR .. "/" .. (BUILT[file] or file) end
 
 function G.files()
   local files = {}

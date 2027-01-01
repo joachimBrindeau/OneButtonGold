@@ -9,6 +9,8 @@
 ## SavedVariablesPerCharacter: OneButtonGoldCharDB
 ## AddonCompartmentFunc: OneButtonGold_Toggle
 
+# Built at each release by tools/data.py, and not kept in git.
+src/Data/Published.lua
 src/Planner/Prices.lua
 src/Planner/Profiles.lua
 src/Planner/Lines.lua

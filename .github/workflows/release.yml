@@ -18,4 +18,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The packager leaves out what git does not know, so the built file is staged. A call that fails stops the release here.
+      - name: Build the data file from Blizzard's API
+        env:
+          BNET_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID }}
+          BNET_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET }}
+        run: |
+          printf 'BNET_CLIENT_ID=%s\nBNET_CLIENT_SECRET=%s\n' "$BNET_CLIENT_ID" "$BNET_CLIENT_SECRET" > "$RUNNER_TEMP/bnet.env"
+          python3 tools/data.py eu --secret "$RUNNER_TEMP/bnet.env"
+          rm "$RUNNER_TEMP/bnet.env"
+          git add --force src/Data/Published.lua
       - uses: BigWigsMods/packager@v2
