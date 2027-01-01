@@ -152,6 +152,12 @@ do -- our own search of QuestieDB can take longer than all these looks, and alwa
   eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Making your plan...", "and says so")
   busy, G.bind = false, 0 G.retry() eq(#C.Lines(), 1, "plans once it is done")
 end
+do -- the route planner has no time left in this frame: it goes on in the next one, not a quarter of a second later
+  C = flip() local before, busy, trip = OneButtonGoldCharDB.plan, 3, G.ns.Sources.Opportunities
+  G.ns.Sources.Opportunities = function(...) busy = busy - 1 G.ns.Time.busy = busy > 0 return trip(...) end
+  C.MakePlan() for _ = 1, 10 do G.frameEnds() end
+  eq(OneButtonGoldCharDB.plan ~= before, true, "planned without waiting for items")
+end
 
 -- An empty plan gives its main reason and one next move, never more.
 do

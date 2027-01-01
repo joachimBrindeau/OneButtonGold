@@ -51,7 +51,9 @@ local function loaded(job, look)
     local again = ns.Sources.loading or ns.Time.busy
     if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
-    repeat coroutine.yield(RETRY) until not ns.QuestieBusy()
+    -- The route planner goes on in the next frame. Only what the game loads takes longer.
+    local pause = ns.Sources.loading and RETRY or nil
+    repeat coroutine.yield(pause) until not ns.QuestieBusy()
   end
 end
 
