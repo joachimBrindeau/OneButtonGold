@@ -15,6 +15,7 @@ from pathlib import Path
 
 KEEP = 30 * 86400  # Blizzard's terms allow no data older than 30 days
 LATE = 90 * 60  # a snapshot comes each hour, so a longer wait means that one was missed
+APART = 600  # the two kinds of one hour can be published some seconds apart
 STAMP = "%Y%m%dT%H%M%SZ"
 KINDS = {"auctions": "", "commodities": "/commodities"}
 DATA = Path.home() / ".local/share/onebuttongold/snapshots"
@@ -32,6 +33,92 @@ def published(path):
 def times(folder, kind):
     """When each saved snapshot of this kind was published, oldest first."""
     return sorted(published(path) for path in folder.glob("*-%s.json.gz" % kind))
+
+
+def files(folder):
+    """The two feeds for one house, including files from the first recorder."""
+    feeds = {kind: {} for kind in KINDS}
+    house = None
+    for kind, by_time in feeds.items():
+        for path in folder.glob("*-%s.json.gz" % kind):
+            parts = path.name.split("-")
+            if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                if house is not None and parts[0] != house:
+                    raise ValueError("snapshot folder contains more than one house")
+                house, at = parts[0], int(parts[1])
+            else:
+                at = published(path)
+            if at in by_time:
+                raise ValueError("duplicate %s snapshot at %s" % (kind, when(at)))
+            by_time[at] = path
+    return feeds
+
+
+def hours(feeds):
+    """Match each publish to at most one publish of the other kind, showing incomplete hours too."""
+    left, right = (iter(sorted(feeds[kind])) for kind in KINDS)
+    a, c = next(left, None), next(right, None)
+    while a is not None or c is not None:
+        if a is not None and c is not None and abs(a - c) < APART:
+            yield min(a, c), (a, c)
+            a, c = next(left, None), next(right, None)
+        elif c is None or (a is not None and a < c):
+            yield a, (a, None)
+            a = next(left, None)
+        else:
+            yield c, (None, c)
+            c = next(right, None)
+
+
+def read(feeds, pair):
+    for kind, at in zip(KINDS, pair):
+        yield from listings(feeds[kind][at].read_bytes())
+
+
+def offer(listing):
+    """Like an instant purchase, not a bid: price per item and quantity."""
+    quantity = listing.get("quantity", 1)
+    price = listing.get("unit_price") or listing.get("buyout", 0)
+    if price > 0 and quantity > 0:
+        return price, quantity
+
+
+def depth(rows, items=None):
+    """Quantity offered at each price, for the items the replay can use."""
+    found = {}
+    for row in rows:
+        item = row["item"]["id"]
+        quoted = (items is None or item in items) and offer(row)
+        if quoted:
+            price, quantity = quoted
+            tiers = found.setdefault(item, {})
+            tiers[price] = tiers.get(price, 0) + quantity
+    return found
+
+
+def replay(folder, items, emit=print):
+    """One header for each observed hour or gap, then cumulative price tiers for each item."""
+    feeds = files(folder)
+    previous, complete = None, False
+    for at, pair in hours(feeds):
+        if previous is not None and gaps([previous, at]):
+            emit("gap\tSnapshots missed between %s and %s" % (when(previous), when(at)))
+        previous = at
+        if None in pair:
+            missing = next(kind for kind, moment in zip(KINDS, pair) if moment is None)
+            emit("gap\tMissing %s snapshot at %s" % (missing, when(at)))
+            continue
+        complete = True
+        emit("hour\t%d" % at)
+        for item, tiers in sorted(depth(read(feeds, pair), items).items()):
+            listed, prices = 0, []
+            for price, quantity in sorted(tiers.items()):
+                listed += quantity
+                prices.append("%d:%d" % (price, listed))
+            emit("%d\t%s" % (item, " ".join(prices)))
+    if not complete:
+        raise ValueError("no complete Auction House snapshots in %s" % folder)
+    emit("end")
 
 
 def gaps(moments):
@@ -72,10 +159,11 @@ def lows(listings):
     """The lowest price of one of each item."""
     low = {}
     for listing in listings:
-        price = listing.get("unit_price") or listing.get("buyout")  # a few have a bid and no buyout
-        item = listing["item"]["id"]
-        if price and price < low.get(item, price + 1):
-            low[item] = price
+        quoted = offer(listing)
+        if quoted:
+            price, _ = quoted
+            item = listing["item"]["id"]
+            low[item] = min(price, low.get(item, price))
     return low
 
 
@@ -146,7 +234,13 @@ def main():
     command.add_argument("region")
     command.add_argument("saved", help="the account's SavedVariables/OneButtonGold.lua")
     command.add_argument("market", help='as the addon names it, such as "PvP Horde"')
+    command = commands.add_parser("replay", help="read a folder of recorded snapshots without contacting Blizzard")
+    command.add_argument("folder", type=Path)
+    command.add_argument("items", type=int, nargs="*", help="only emit depth for these item IDs")
     args = parser.parse_args()
+
+    if args.command == "replay":
+        return replay(args.folder, set(args.items) if args.items else None)
 
     signal.alarm(600)  # a call that hangs, as when the computer sleeps, must not block the next hour
     if args.command == "match":

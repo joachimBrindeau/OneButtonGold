@@ -41,6 +41,20 @@ separated by tabs and sorted by day. Price history for a visit uses only scans u
 The order of prices in `history.tsv` is not used as a date order. The old planner is read from git
 commit `93fe585` into a temporary folder. No replay runs without a folder.
 
+To use Blizzard's recorded listings instead of either TSV price file, keep `ctx.tsv` in `FOLDER` and run:
+
+```sh
+lua5.1 tests/run.lua FOLDER ~/.local/share/onebuttongold/snapshots/eu/113
+```
+
+The folder must contain one Auction House. Each complete pair of auction and commodity files is a visit.
+It gives the lowest unit price and total offered quantity, excluding bid-only listings. A replay rule can
+ask `price:listedUpTo(copper)` for the quantity at or below a unit price. Neither TSV input has that detail.
+The planner's history counts the lowest price so far on each observed UTC day, up to 21 days, not one day
+per hour. The replay compares early and late days separately. It reports incomplete or missed hours and
+starts a fresh comparison after each gap instead of simulating purchases or sales through it. A single day
+can check the input but cannot meet the planner's five-day history requirement.
+
 Both runs start with 100g and empty bags, use known recipes, finish half of each remaining batch
 (rounded up) between visits and assume half of posted stock sells at its posted price between visits.
 The sales are expected receipts, not observed sales. The replay has no daily sales data, so it uses

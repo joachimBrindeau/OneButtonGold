@@ -10,7 +10,6 @@ import snapshots
 
 GAME = Path("/Applications/World of Warcraft/_forever_")
 SLOTS = 200  # answers between two reloads: each slot loads once
-APART = 600  # seconds: Blizzard publishes the two kinds of one hour some seconds apart
 WAIT = 4  # seconds a game that runs already gets to say hello, when the program starts
 MARK = b"[Lua] OBG "
 EMPTY = "OneButtonGoldAnswer = nil\n"  # the game warns about a file with nothing in it
@@ -40,30 +39,6 @@ def install(addons):
             (slot(addons, n) / "ready.wav").touch()
 
 
-def figures(listings):
-    """The lowest price of one of each item, and how many are listed. Those that only take bids are no offer."""
-    found = {}
-    for listing in listings:
-        price = listing.get("unit_price") or listing.get("buyout")
-        if price:
-            figure = found.setdefault(listing["item"]["id"], [price, 0])
-            figure[0], figure[1] = min(figure[0], price), figure[1] + listing.get("quantity", 1)
-    return found
-
-
-def newest(folder):
-    """When each kind of the newest snapshot that has both was published. Nothing without one."""
-    auctions, commodities = (snapshots.times(folder, kind)[-2:] if folder.is_dir() else [] for kind in snapshots.KINDS)
-    return max(((a, c) for a in auctions for c in commodities if abs(a - c) < APART), default=None)
-
-
-def read(folder, both):
-    """The figures of the snapshot whose kinds were published then."""
-    packed = [(folder / ("%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(at)), kind))).read_bytes()
-              for kind, at in zip(snapshots.KINDS, both)]
-    return figures(listing for part in packed for listing in snapshots.listings(part))
-
-
 class Link:
     def __init__(self, addons, folder, serves):
         self.addons, self.folder, self.serves = addons, folder, serves  # serves: the one market these snapshots are of
@@ -82,10 +57,14 @@ class Link:
 
     def prices(self):
         """Answers with the newest snapshot, when the addon asked and does not have it yet."""
-        both = self.market and newest(self.folder)
-        at = min(both) if both else 0
+        if not self.market:
+            return
+        feeds = snapshots.files(self.folder)
+        at, pair = max(((at, pair) for at, pair in snapshots.hours(feeds) if None not in pair), default=(0, None))
         if at > self.sent:
-            self.sent, rows = at, "".join("[%d]={%d,%d}," % (item, low, listed) for item, (low, listed) in sorted(read(self.folder, both).items()))
+            found = snapshots.depth(snapshots.read(feeds, pair))
+            rows = "".join("[%d]={%d,%d}," % (item, min(tiers), sum(tiers.values())) for item, tiers in sorted(found.items()))
+            self.sent = at
             self.answer("prices", 'market = "%s", at = %d, prices = {%s}' % (self.market, at, rows))
             say("prices of %s for %s in slot %d" % (snapshots.when(at), self.market, self.next - 1))
 

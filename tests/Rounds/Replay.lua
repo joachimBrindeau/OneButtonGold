@@ -1,5 +1,5 @@
 -- Replays the planner against recorded prices.
-local P, dir, print = ...
+local P, dir, print, folder = ...
 if not dir then return end
 
 local function zero() return 0 end
@@ -10,7 +10,7 @@ local function price(now, listed, lows)
   return { now = now, listed = listed, low = lo, median = med, days = #lows }
 end
 
-local function snapshots()
+local function scans()
   local all, days = {}, {}
   local file = io.open(dir .. "/scans.tsv")
   if file then
@@ -69,8 +69,24 @@ local function oldForm(opps)
   return out
 end
 
+local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+
+local function hourly(folder, opps)
+  local wanted, ids = {}, {}
+  for _, r in ipairs(opps) do
+    wanted[r.output] = true
+    for _, m in ipairs(r.inputs) do wanted[m[1]] = true end
+  end
+  for id in pairs(wanted) do ids[#ids + 1] = id end
+  local input = assert(io.popen("python3 tools/snapshots.py replay -- " .. quote(folder) .. " " .. table.concat(ids, " ")))
+  local load = dofile("tests/Rounds/SnapshotPrices.lua")
+  local ok, all, moments, breaks = pcall(load, input:lines(), price, print)
+  input:close()
+  assert(ok, all)
+  return all, moments, breaks
+end
+
 local function oldPlanner()
-  local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
   local root = os.getenv("TMPDIR") or "/tmp"
   local tmp = assert(io.popen("mktemp -d " .. quote(root .. "/onebuttongold.XXXXXXXX")))
   local dirOld = tmp:read("*l")
@@ -88,7 +104,7 @@ local function oldPlanner()
   for _, name in ipairs(files) do os.remove(dirOld .. "/" .. name .. ".lua") end
   assert(os.remove(dirOld))
   assert(ok, err)
-  assert(ns.Planner.DAYS == 5 and P.BASE.days == 2, "expected the five-day and two-day planners")
+  assert(ns.Planner.DAYS == 5, "expected the five-day planner from 93fe585")
   return ns.Planner
 end
 
@@ -132,7 +148,7 @@ local function replay(label, planner, opps, vendor, all, days, first, last, roll
         price = function(id) return prices[id] end, vendor = function(id) return vendor[id] end,
         have = function(id) return count(have, id) + free(id) end, free = free,
         paid = rolling and function(id) return bags[id] and bags[id].paid or 0 end or nil,
-        sales = function() return 0, 0 end,
+        sales = function() return 0, 0 end, deposit = nothing,
         most = function() return math.huge end, -- the old planner still asks for it
         seconds = zero, errand = nothing, skip = {},
       }, budget)
@@ -176,18 +192,37 @@ local function replay(label, planner, opps, vendor, all, days, first, last, roll
 end
 
 local old = oldPlanner()
-local all, days, snapshot = snapshots()
 local opps, vendor = recipes()
 assert(#opps > 0, "ctx.tsv has no known recipes with inputs")
 local oldOpps = oldForm(opps)
-print("Same assumption for both: half of posted stock sells per visit at its posted price. No daily sales data, so 5 vs 2 days does not change demand here.")
+local all, days, snapshot, breaks
+if folder then all, days, breaks = hourly(folder, oldOpps) else all, days, snapshot = scans() end
+print("Same assumption for both: half of posted stock sells per visit at its posted price. With no daily sales data, both use listing counts for demand.")
 local function compare(label, first, last)
   replay(label .. " old", old, oldOpps, vendor, all, days, first, last, false, 0.5)
   replay(label .. " rolling", P, opps, vendor, all, days, first, last, true, 0.5)
   replay(label .. " old, 15g limit", old, oldOpps, vendor, all, days, first, last, false, 0.5, 150000)
   replay(label .. " rolling, 15g limit", P, opps, vendor, all, days, first, last, true, 0.5, 150000)
 end
-if snapshot then
+local limit = 500000
+local noSalesFirst = math.max(1, #days - 7)
+if folder then
+  local function when(at) return os.date("!%Y-%m-%d %H:%M UTC", at) end
+  local first, split = 1, math.floor((math.floor(days[1] / 86400) + math.floor(days[#days] / 86400)) / 2)
+  local function window(last)
+    local part = math.floor(days[1] / 86400) == math.floor(days[#days] / 86400) and "Hourly"
+      or (math.floor(days[first] / 86400) <= split and "Early" or "Late")
+    compare(("%s %s to %s"):format(part, when(days[first]), when(days[last])), first, last)
+  end
+  print(("Blizzard Auction House: %d complete hourly snapshots. Each comparison starts with empty bags and carries no stock across a gap."):format(#days))
+  print(("Products still require %d observed days of price history per item."):format(P.MIN_DAYS))
+  for i = 2, #days do
+    local day = math.floor(days[i] / 86400)
+    if breaks[i] or (day > split and math.floor(days[i - 1] / 86400) <= split) then window(i - 1); first = i end
+    if breaks[i] then noSalesFirst = math.max(noSalesFirst, i) end
+  end
+  window(#days)
+elseif snapshot then
   compare("Snapshot", 1, #days)
 else
   local first = P.MIN_DAYS
@@ -196,8 +231,7 @@ else
   compare(("Early %d to %d"):format(days[first], days[mid]), first, mid)
   compare(("Late %d to %d"):format(days[mid + 1], days[#days]), mid + 1, #days)
 end
-local limit = 500000
-replay("Rolling, no sales, 50g limit", P, opps, vendor, all, days, math.max(1, #days - 7), #days, true, 0, limit)
+replay("Rolling, no sales, 50g limit", P, opps, vendor, all, days, noSalesFirst, #days, true, 0, limit)
 
 -- A small market that can use the whole limit, then has no headroom on later visits.
 local market, small = {}, { [1] = price(5000, 10000, { 5000 }) }

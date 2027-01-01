@@ -1,5 +1,5 @@
 -- Runs the test suites in their prescribed order.
--- Optional price replay: lua5.1 tests/run.lua [folder containing ctx.tsv plus history.tsv].
+-- Optional price replay: lua5.1 tests/run.lua CONTEXT [SNAPSHOTS].
 local print = print -- the simulated game captures the addon's messages
 local function suite(name, ...)
   local run, err = loadfile("tests/" .. name .. ".lua")
@@ -17,7 +17,8 @@ for _, name in ipairs({ "Lines", "Selection", "Profiles", "Materials", "Chains",
   suite("Planner/" .. name, G, P, fixtures)
 end
 P.BASE.maxListed = most
-suite("Rounds/Replay", P, arg[1], print)
+suite("Rounds/SnapshotPricesTest", P)
+suite("Rounds/Replay", P, arg[1], print, arg[2])
 suite("Rounds/Cycle", G)
 suite("Rounds/Speed", G)
 suite("Rounds/Deliveries", G)

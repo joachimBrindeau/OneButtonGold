@@ -1,6 +1,7 @@
 import gzip
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -35,6 +36,32 @@ class Snapshots(unittest.TestCase):
             self.assertEqual(snapshots.record(folder, lambda kind, since: None, START + HOUR + snapshots.KEEP + 1), [])
             self.assertEqual(snapshots.times(folder, "auctions"), [last])
             self.assertEqual(len(list(folder.iterdir())), 2)
+
+    def test_hourly_replay_keeps_quantities_and_reports_missing_feeds_and_hours(self):
+        def listing(item, quantity, **prices):
+            return {"item": {"id": item}, "quantity": quantity, **prices}
+
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            for hour, kind, late, rows in (
+                (0, "auctions", 0, [listing(1, 1, buyout=50), listing(2, 1, bid=8)]),
+                (0, "commodities", 1, [listing(1, 6, unit_price=10), listing(1, 3, unit_price=10), listing(1, 4, unit_price=90)]),
+                (1, "commodities", 0, [listing(1, 50, unit_price=5)]),  # no auction feed
+                (3, "auctions", 0, []),
+                (3, "commodities", 0, [listing(1, 2, unit_price=25), listing(3, 5, unit_price=15)]),
+            ):
+                at = START + hour * HOUR + late
+                path = ("113-%d-%s.json.gz" % (at, kind) if hour == 0
+                        else "%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(at)), kind))
+                (folder / path).write_bytes(packed(rows))
+            output = []
+            snapshots.replay(folder, {1, 2}, output.append)
+            self.assertEqual(output, [
+                "hour\t%d" % START, "1\t10:9 50:10 90:14",
+                "gap\tMissing auctions snapshot at " + snapshots.when(START + HOUR),
+                "gap\tSnapshots missed between %s and %s" % (snapshots.when(START + HOUR), snapshots.when(START + 3 * HOUR)),
+                "hour\t%d" % (START + 3 * HOUR), "1\t25:2", "end",
+            ])
 
     def test_the_house_with_the_same_lowest_prices_fits(self):
         theirs = snapshots.lows([
