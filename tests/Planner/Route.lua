@@ -59,12 +59,15 @@ end
 -- hunts: 2% is 50 kills of 30 seconds
 eq(told(go(recipes({ hunt(5, 0.02), way(9, 1000, 1) }))), "9:1", "a listing for less than the time of the hunt")
 eq(told(go(recipes({ hunt(5, 0.02), way(9, 2000, 1) }))), "5:1", "a listing for more")
-eq(told(go(recipes({ hunt(1, 0.5) }, { way(90, 0, 1) }))), "90:2 1:1", "what is sure comes before hunts")
-eq(told(go(recipes({ way(1, 0, nil) }, { hunt(50, 0.5) }))), "50:2 1:1", "without an estimate comes last")
+local r = go(recipes({ hunt(1, 0.5) }, { way(90, 0, 1) }))
+eq(told(r), "1:1 90:2", "a hunt on the way comes before a sure stop that is far") eq(r.seconds, 90 + 60 + 1, "and the time is that of this order")
+eq(told(go(recipes({ hunt(-10, 0.5) }, { way(10, 0, 1) }))), "10:2 -10:1", "equally near, what is sure comes first")
+eq(told(go(recipes({ hunt(10, 0.5) }, { way(10, 0, 1) }))), "10:2 10:1", "also at one place")
+eq(told(go(recipes({ way(1, 0, nil) }, { hunt(50, 0.5) }, { way(90, 0, 1) }))), "50:2 90:3 1:1", "without an estimate comes last")
 eq(told(go(recipes({ way(1, 0, nil), hunt(50, 0.02) }))), "50:1", "and never counts as no time at all")
 
 -- needs
-local r = go(recipes({ way(5, 0, 1, { needs = { "level 60" } }), way(9, 0, 1, { needs = { "a", "b" } }) }, {}, { way(5, 0, 1, { needs = { "x" } }), way(70, 0, 1) }))
+r = go(recipes({ way(5, 0, 1, { needs = { "level 60" } }), way(9, 0, 1, { needs = { "a", "b" } }) }, {}, { way(5, 0, 1, { needs = { "x" } }), way(70, 0, 1) }))
 eq(told(r), "70:3", "only what is open") eq(#r.locked, 1, "the first is locked")
 eq(r.locked[1].way.needs[1], "level 60", "by the way that needs least") eq(r.unknown[1].recipe.id, 2, "no known source")
 
@@ -116,7 +119,9 @@ eq(served, 2, "five per point wins over three per point")
 r = go(recipes({ way(10, 5, 2) }, { way(30, 7, 3) }, { way(40, 0, nil) }, { way(30, 0, 1, { ask = true }) }))
 eq(r.seconds, 30 + 6, "the way and the work, without the trip nobody can estimate") eq(r.gold, 12, "gold") eq(r.guesses, 1, "one without an estimate") eq(r.asks, 1, "one price only a trainer tells")
 
--- Random worlds: each recipe is in one place, the same facts give the same route, and no exchange makes a group shorter.
+-- Random worlds: each recipe is in one place, the same facts give the same route, and no exchange makes the stops with an estimate
+-- shorter, or those without one after them.
+local function guess(stop) return not stop.items[1].way.seconds end
 math.randomseed(7)
 for world = 1, 150 do
   local list = {}
@@ -142,13 +147,14 @@ for world = 1, 150 do
   local first = 1
   while route.stops[first] do
     local last, from = first, first > 1 and route.stops[first - 1].place or 0
-    while route.stops[last + 1] and route.stops[last + 1].group == route.stops[first].group do last = last + 1 end
+    while route.stops[last + 1] and guess(route.stops[last + 1]) == guess(route.stops[first]) do last = last + 1 end
     local at = {} for i = first, last do at[#at + 1] = route.stops[i].place end
     local function length() local sum, p = 0, from for _, x in ipairs(at) do sum, p = sum + math.abs(x - p), x end return sum end
     local best = length()
     for i = 1, #at do for j = i + 1, #at do
       at[i], at[j] = at[j], at[i] eq(length() >= best, true, "world " .. world .. ": no shorter exchange") at[i], at[j] = at[j], at[i]
     end end
+    eq(first == 1 or guess(route.stops[first]), true, "world " .. world .. ": without an estimate comes last")
     first = last + 1
   end
 end

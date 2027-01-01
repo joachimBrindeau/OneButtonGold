@@ -45,7 +45,7 @@ function P.PriceWay(way, have, earn, name)
   return priced
 end
 
--- What is sure comes first, then hunts with a known chance, then what nobody can estimate.
+-- What is sure, a hunt with a known chance, and what nobody can estimate. The last comes last on the route.
 local SURE, HUNT, GUESS = 1, 2, 3
 local function groupOf(way) return not way.seconds and GUESS or way.chance and HUNT or SURE end
 
@@ -265,13 +265,13 @@ function P.Route(recipes, env)
   local stops, choices = choose(recipes, closed, priced, env)
   while share(choices, closed, priced, original, env) do stops, choices = choose(recipes, closed, priced, env) end
   local out, open = { stops = {}, locked = {}, unknown = {}, seconds = 0, gold = 0, costs = {}, guesses = 0, asks = 0 }, {}
-  local from = env.start
-  for group = SURE, GUESS do
-    local part = {}
-    for _, s in ipairs(stops) do if s.group == group then part[#part + 1] = s end end
-    part = P.Order(part, from, env)
-    for _, s in ipairs(part) do
-      if group < GUESS then out.seconds = out.seconds + env.far(from, s.place) end
+  local from, parts = env.start, { {}, {} } -- what has an estimate, then what has none
+  for group = SURE, GUESS do -- listed in this order, so that of two equally near stops the sure one is next
+    for _, s in ipairs(stops) do if s.group == group then table.insert(parts[group == GUESS and 2 or 1], s) end end
+  end
+  for i, part in ipairs(parts) do
+    for _, s in ipairs(P.Order(part, from, env)) do
+      if i == 1 then out.seconds = out.seconds + env.far(from, s.place) end
       from, out.stops[#out.stops + 1] = s.place, s
     end
   end
