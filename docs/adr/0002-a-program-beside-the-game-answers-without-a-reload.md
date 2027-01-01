@@ -9,14 +9,14 @@ An addon cannot ask the web, read a file or talk to another program. Until now t
 ## The link
 
 - **The game asks through its log.** `C_Log.LogMessage` writes a line to `Logs/General.log`, and the program reads that file. This is measured here: the development addon that reports errors has worked this way since December. The game keeps its last lines in memory, so a message is followed by about 136 KB of filler to reach the disk.
-- **The program answers through a load-on-demand addon.** It rewrites the one Lua file of a small addon marked `LoadOnDemand`, and our addon calls `C_AddOns.LoadAddOn` on it. The game reads the file from disk at that call, not at login. Other addon authors report that this works on this client. We have not measured it yet.
-- **A sound file tells that the answer is ready.** `PlaySoundFile` returns whether a file would play, so the addon can ask about a file without loading anything. Reported for this client on Windows only. On macOS it is unknown.
+- **The program answers through a load-on-demand addon.** It rewrites the one Lua file of a small addon marked `LoadOnDemand`, and our addon calls `C_AddOns.LoadAddOn` on it. The game reads the file from disk at that call, not at login. Measured on this client on macOS on 1 January 2027: six slots, each rewritten after the game started and loaded 1, 2, 3, 5 and 8 seconds after the question, all gave the new content.
+- **A sound file tells that the answer is ready.** `PlaySoundFile` returns whether a file would play, so the addon can ask about a file without loading anything. Measured on macOS the same day: all six were lowered when the session began, and each was heard 0.1 to 0.2 seconds after the question. A slot loaded on its signal gave the new content after 0.2 seconds.
 
 ## What it is bound by
 
 - **A slot answers once.** A load-on-demand addon loads once in a session, so the program keeps a bank of them, and a `/reload` gives them all back. The reported bank is 200.
 - **Only what was on disk when the game started exists.** The slots and the sound files are created while the game is closed. The addon package cannot bring them: the program installs them.
-- **A load that comes too early is lost.** Without the ready signal the addon waits a fixed time before it loads a slot, and a slot loaded before the answer is spent for nothing.
+- **A load that comes too early is lost**, so the addon loads a slot only on its signal. A signal that was heard stays heard until the game restarts, as reported: so each signal tells once, like its slot.
 - **The log grows** by the filler of each message until the game restarts.
 - **Blizzard has not said that this is allowed.** It reads no memory, injects nothing and presses no key, and each call is documented. That is not a permission.
 
@@ -34,6 +34,11 @@ The planner files never ask the game (`tests/Base/Structure.lua` checks it), so 
 - **The clipboard**, pasted into a hidden box. Refused: the program must press the paste key, which is automated input.
 - **A strip of pixels that the program reads from the screen.** It works on this client, but it needs the right to record the screen and a strip that stays visible. The log tells the same with neither.
 - **Bytes in the widths of a font's letters.** It works on this client, at about 476 bytes every five seconds. Too slow for a plan.
+
+## Still to measure
+
+- Whether a slot loads again after a `/reload`, and what its signal tells then.
+- How long the game takes to load a large answer, and how much the log takes at once.
 
 ## Order
 
