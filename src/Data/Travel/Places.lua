@@ -38,8 +38,6 @@ end
 ns.SAME = 20 -- yards within which two places are the same
 function ns.SamePlace(a, b) return a and b and ns.Far(a, b) <= ns.SAME or false end
 
-local ranked = {} -- the last full answer of ns.Nearest to each question: { best, at, margin, till }
-
 -- Remembers where a vendor or a service is, by name: the player just opened its window.
 function ns.Learn(name)
   local here, who = ns.Here(), whois("npc")
@@ -49,62 +47,36 @@ function ns.Learn(name)
   if not spot then
     spot, here.name, here.folk = here, name, {}
     table.insert(spots, spot)
-    ranked = {} -- a new place may be the nearest
   end
   if who then spot.folk[who] = true end -- several can serve side by side
   ns.char.spots[name] = spots
 end
 
--- The vendor of an item, "Mailbox", "Auctioneer", "Banker", a place to craft at or an NPC by its name, that takes the least
--- time (ns.Time.Way): by flight, by boat or with the Hearthstone when that is faster. Nil when unknown.
+-- The nearest vendor of an item, "Mailbox", "Auctioneer", "Banker", or a place to craft at or an NPC by its name. Nil when unknown.
+-- On another continent only when there is none on this one.
 -- From QuestieDB and from where the player has been. from: another such place to start at, instead of where we stand.
--- to: where we go next, so the least time there and on. Places are asked about from the most promising on. One that
--- cannot win is not asked about: nothing is faster than a flight (ns.Time.Least), and a place beside one that takes
--- long takes about as long (ns.Time.Walk), so a town far away costs one question, not one for each who serves there.
--- The answer stays while it holds, and while the route planner owes a way.
--- Long work compares the places of hundreds of goods, so it takes the last answer or the nearest by distance, without asking.
+-- to: where we go on to, so the least way there and on. By the straight line: one source can have hundreds of places,
+-- and the route planner takes up to 40 ms to tell of one. The times we tell and charge are its own (ns.Time.Way).
 function ns.Nearest(id, from, to)
-  from = from or nil
-  local start = from or ns.Here()
-  if not start then return end
-  local T = ns.Time
-  local key = ("%s %s %s"):format(tostring(id), from and T.Cell(from) or "", to and T.Cell(to) or "")
-  local last = ranked[key]
-  local quick = coroutine.running()
-  if last and (quick or time() < last.till) and (from or T.Holds(last.at, start, last.margin)) then return last.best end
-  local seen, spots = ns.db.vendor[id], {}
-  local function look(list, known)
-    for _, v in ipairs(list or {}) do
-      local twice = false -- the same place in QuestieDB counts: it knows all who serve there
-      for _, k in ipairs(known or {}) do twice = twice or ns.SamePlace(k, v) end
-      if not twice then spots[#spots + 1] = { place = v, least = T.Least(start, v) + (to and T.Least(v, to) or 0) } end
+  from = from or ns.Here()
+  local best, least = nil, math.huge
+  local function look(spots, more)
+    for _, v in ipairs(from and spots or {}) do
+      local far = ns.Far(from, v) + (to and ns.Far(v, to) or 0) + more
+      if far < least or not best then best, least = v, far end
     end
   end
-  local listed = ns.Vendors(id)
-  look(listed)
-  look(ns.char.spots[seen and seen.who or id], listed)
-  if not spots[1] and seen and seen.who then look(ns.Vendors(seen.who)) end -- seen by another character
-  table.sort(spots, function(a, b) return a.least < b.least end)
-  if quick then return spots[1] and spots[1].place end
-  local best, least, second, waits, asked = nil, math.huge, math.huge, T.waits, {}
-  for _, s in ipairs(spots) do
-    local bound = s.least
-    for _, a in ipairs(asked) do bound = math.max(bound, a.seconds - T.Walk(a.place, s.place) * (to and 2 or 1)) end
-    if bound >= least then second = math.min(second, bound)
-    else
-      local seconds = T.Way(from, s.place) + (to and T.Way(s.place, to) or 0)
-      asked[#asked + 1] = { place = s.place, seconds = seconds }
-      if seconds < least then best, least, second = s.place, seconds, least else second = math.min(second, seconds) end
-    end
-  end
-  if T.waits ~= waits and last then return last.best end
-  if best and T.waits == waits then ranked[key] = { best = best, at = start, margin = second - least, till = time() + 300 } end
+  look(ns.Vendors(id), 0)
+  local seen = ns.db.vendor[id]
+  look(ns.char.spots[seen and seen.who or id], ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
+  if not best and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character
   return best
 end
 
--- The place for a stop of a plan, which always goes back to the Auction House: the least time there and on to it.
+-- The place for a stop of a plan, which goes on to the Auction House: the least way there and on to it.
 function ns.Stop(id, from)
-  return ns.Nearest(id, from, id ~= "Auctioneer" and ns.Nearest("Auctioneer", from) or nil)
+  local start, town = from or ns.Here(), id ~= "Auctioneer" and ns.Nearest("Auctioneer", from)
+  return ns.Nearest(id, from, start and town and town.continent == start.continent and town or nil)
 end
 
 -- For limited stock only the seller who was seen is known to have it.
