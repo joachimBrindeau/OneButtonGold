@@ -86,6 +86,7 @@ local function skillNeed(prof, skill) return { skill = skill, ("%s %d"):format(p
 -- What an item asks before it can be learned.
 local function skillNeeds(item, prof, ranks)
   local need, enough = S.SkillFor(item, ranks)
+  if enough == nil then return { "Its skill is still loading" } end
   return need and not enough and skillNeed(prof, need) or {}
 end
 local function more(needs, source)

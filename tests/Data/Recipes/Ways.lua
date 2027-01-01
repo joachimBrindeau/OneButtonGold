@@ -129,6 +129,15 @@ end
 
 -- skill, for every way to get the item
 start() sold() G.requires = "Requires Tailoring (301)" eq(from(ways(), "vendor").needs[1], "Tailoring 301", "needs more skill")
+do -- the tooltip of a recipe also shows its product, which can ask for less skill to use, before or after its own line
+  local product, own = { leftText = "Requires Tailoring (125)" }, { leftText = "Requires Tailoring (301)" }
+  for _, lines in ipairs({ { {}, product, own }, { {}, own, product } }) do
+    start() sold() C_TooltipInfo.GetItemByID = function() return { lines = lines } end
+    eq(from(ways(), "vendor").needs.skill, 301, "the skill to learn it, not to use what it makes")
+  end
+  start() sold() C_TooltipInfo.GetItemByID = function() end
+  eq(from(ways(), "vendor").needs ~= nil, true, "not open while its skill still loads")
+end
 
 -- the Auction House, and what we have
 start() ns.Sources.Price = function(id) return id == 50 and { now = 300 } or nil end

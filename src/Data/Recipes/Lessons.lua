@@ -9,17 +9,19 @@ end
 
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil and false when it is
 -- not our profession, nil alone while its tooltip still loads.
+-- The tooltip also shows what the recipe makes, and a bandage asks for less skill to use than to learn: the highest counts.
 function ns.Sources.SkillFor(item, ranks)
   local lines = tipLines(item)
   if not lines then ns.Sources.loading = true return end
+  local most, enough = nil, false
   for _, line in ipairs(lines) do
     for prof, rank in pairs(ranks) do
       local _, at = (line.leftText or ""):find(prof .. " (", 1, true)
       local need = at and tonumber(line.leftText:match("^%d+", at + 1))
-      if need then return need, need <= rank end
+      if need and need > (most or -1) then most, enough = need, need <= rank end
     end
   end
-  return nil, false
+  return most, enough
 end
 
 -- True when the game says on a recipe item that we know what it teaches.
