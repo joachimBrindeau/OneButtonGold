@@ -69,18 +69,22 @@ local function add(out, way, where, needs, near)
   out[#out + 1] = way
 end
 
--- What an item asks before it can be learned.
-local function skillNeeds(item, prof, ranks)
-  local need, enough = S.SkillFor(item, ranks)
-  if enough == nil then return { "Its skill is still loading" } end
-  return S.Lacks({ skill = need }, prof, ranks)
-end
 local function more(needs, source)
   local lacks = source.standing and S.LacksStanding(source.standing)
-  local out = { skill = needs.skill, unpack(needs) }
-  if lacks then out[#out + 1], out.standing = lacks, source.standing end
+  local out = { skill = needs.skill, standing = needs.standing, unpack(needs) }
+  if lacks and lacks ~= out[#out] then -- the item may have told it already
+    out[#out + 1], out.standing = lacks, out.standing or source.standing
+  end
   if source.event then out[#out + 1] = "Its event is not running" end
   return out
+end
+
+-- What an item asks before it can be learned, however we get it.
+local function itemNeeds(id, item, prof, ranks)
+  local asks = ns.ItemAsks(id, item)
+  local need, enough = S.SkillFor(item, ranks, asks.skill)
+  if enough == nil then return { "Its skill is still loading" } end
+  return more(S.Lacks({ skill = need, lacks = asks.lacks }, prof, ranks), asks)
 end
 
 -- source: what AllTheThings tells of this vendor. What we saw ourselves counts more.
@@ -139,9 +143,9 @@ local function drop(out, item, key, known, needs)
     kills = kills, seconds = kills and kills * ns.Time.KILL }, key, needs)
 end
 
-local function ofItem(out, item, r, ranks, sources)
+local function ofItem(out, id, item, r, ranks, sources)
   if S.AlreadyKnown(item) then return end
-  local needs = skillNeeds(item, r.prof, ranks)
+  local needs = itemNeeds(id, item, r.prof, ranks)
   if ns.Owned(item) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
   local first, chances, seen = #out, ns.Drops(item) or {}, {}
   local ah, known = S.Price(item), ns.ItemSources(item) or { drops = {}, quests = {} }
@@ -156,7 +160,7 @@ local function ofItem(out, item, r, ranks, sources)
     end
   end
   if not sold and (#ns.Vendors(item) > 0 or S.VendorPrice(item) or ns.db.special[item]) then vendor(out, item, {}, needs) end
-  for _, id in ipairs(known.quests) do if once("q" .. id) then quest(out, item, id, {}, needs) end end
+  for _, q in ipairs(known.quests) do if once("q" .. q) then quest(out, item, q, {}, needs) end end
   for _, key in ipairs(known.drops) do if once(key) then drop(out, item, key, chances[key], needs) end end
   for key, d in pairs(chances) do if once(key) then drop(out, item, key, d, needs) end end
   if #out == first and not S.Bound(item) then
@@ -183,7 +187,7 @@ function S.Ways(id, r, ranks, told)
   for _, s in ipairs(sources) do
     if not s.item and s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself
   end
-  for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
+  for _, item in ipairs(list) do ofItem(out, id, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then
     local way = S.TrainerWay(t)

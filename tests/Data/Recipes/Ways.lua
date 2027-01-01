@@ -139,6 +139,24 @@ do -- the tooltip of a recipe also shows its product, which can ask for less ski
   eq(from(ways(), "vendor").needs ~= nil, true, "not open while its skill still loads")
 end
 
+do -- what an item asks counts for every way to get it, not only at the seller who told us
+  local function asks(more, known)
+    start() sold(more) G.requires = "Requires Tailoring (220)"
+    ATTC.SkillDB = { SpecializationSpells = { [10660] = 2108 } }
+    if known then C_SpellBook.IsSpellKnown = function(id) return id == known end end
+    ns.Sources.Price = function(id) return id == 50 and { now = 300 } or nil end
+    local list = ways()
+    return from(list, "ah").needs, from(list, "vendor").needs
+  end
+  local ah, seller = asks({ learnedAt = 301 }) eq(ah.skill, 301, "the skill to learn it, when its product asks for less") eq(seller.skill, 301, "at the seller too")
+  eq(asks({ learnedAt = 200 }), nil, "and when its product asks for more")
+  ah = asks({ requireSkill = 10660 }) eq(#ah, 1, "a specialization we lack") eq(asks({ requireSkill = 10660 }, 10660), nil, "but not one we have")
+  eq(asks({ requireSkill = 197 }), nil, "a profession is no specialization")
+  ah, seller = asks({ minReputation = { 576, 9000 } }) eq(ah.standing[2], 9000, "a standing, from the Auction House too") eq(#seller, 1, "told once at the seller")
+  G.bags = G.bags or {} start() sold({ minReputation = { 576, 9000 } }) ns.Owned = function(id) return id == 50 and 1 or 0 end
+  eq(from(ways(), "bags").needs.standing[2], 9000, "and when we have it already")
+end
+
 do -- every source that asks for something is compared with ours in the same way
   start()
   local ranks = { Tailoring = 200 }

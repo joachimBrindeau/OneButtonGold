@@ -407,7 +407,13 @@ do
   local seller = { npcID = 1, parent = { headerID = -58 } }
   l = farmed({ itemID = 50, parent = seller }) eq(l.from, "vendor", "a vendor nobody visited") eq(l.ask, true, "his price is unknown") eq(l.points > 0, true, "for its skill")
   l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }) G.has(l.needs[1], "9000 standing")
-  G.bag[50] = 1 eq(C.NextStep().item, 50, "once we have it, use it") eq(phase("farm"), nil, "nothing left to farm") G.bag[50] = nil
+  do -- the item itself asks for the standing, so having it is not enough
+    local factions = C_Reputation.GetFactionDataByID
+    G.bag[50] = 1 eq(C.NextStep().item, nil, "not used before we have the standing")
+    C_Reputation.GetFactionDataByID = function() return { name = "Faction", currentStanding = 9000 } end
+    eq(C.NextStep().item, 50, "then use it") eq(phase("farm"), nil, "nothing left to farm")
+    C_Reputation.GetFactionDataByID, G.bag[50] = factions, nil
+  end
   l = farmed({ itemID = 50, minReputation = { 576, 9000 }, parent = seller }, 210) eq(l.skill, 210, "needs skill too") eq(#l.needs, 2, "both are told")
   G.rank = 210 G.fire("SKILL_LINES_CHANGED") l = phase("farm")[1].learn eq(#l.needs, 1, "the skill is reached") G.has(l.needs[1], "standing", "the standing is not")
   l = farmed({ itemID = 50, cr = 12, parent = {} }) eq(l.from, "drop", "a drop without a known chance")

@@ -30,6 +30,20 @@ function ns.RankBooks(id)
   return out
 end
 
+-- What an item asks before it teaches a recipe, however we get it: { skill, lacks, standing }, each nil when unknown or not asked.
+-- lacks: the spell of a specialization we do not have. standing: { faction, value }.
+function ns.ItemAsks(recipe, item)
+  local out, special = {}, ATTC and ATTC.SkillDB and ATTC.SkillDB.SpecializationSpells or {}
+  for _, r in ipairs(entries(recipe) or {}) do
+    if r.itemID == item then
+      local spell = r.requireSkill -- the spell of a specialization, or else the ID of the profession
+      if spell and special[spell] and not C_SpellBook.IsSpellKnown(spell) then out.lacks = spell end
+      out.skill, out.standing = out.skill or r.learnedAt, out.standing or r.minReputation
+    end
+  end
+  return out
+end
+
 -- Item, currency and copper costs as { key, qty }, or nil if none.
 local function costsOf(o, out, default)
   out = out or {}

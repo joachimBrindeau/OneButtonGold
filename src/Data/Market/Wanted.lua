@@ -43,7 +43,7 @@ function ns.Sources.Wanted(lines, more)
     if caps[r.prof] and not ns.Sources.Knows(id) then
       local reachable = { [r.prof] = caps[r.prof] }
       for _, item in ipairs(ns.Sources.RecipeItems(id, r)) do
-        local _, fits = ns.Sources.SkillFor(item, reachable)
+        local _, fits = ns.Sources.SkillFor(item, reachable, ns.ItemAsks(id, item).skill)
         if fits ~= false then want(item) end -- also while its tooltip loads: the next scan may be a day away
       end
     end

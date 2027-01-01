@@ -9,8 +9,9 @@ end
 
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil and false when it is
 -- not our profession, nil alone while its tooltip still loads.
--- The tooltip also shows what the recipe makes, and a bandage asks for less skill to use than to learn: the highest counts.
-function ns.Sources.SkillFor(item, ranks)
+-- The tooltip also shows what the recipe makes, which can ask for another skill to use. asked: the skill to learn it, as
+-- ns.ItemAsks knows it. Without it the highest counts, so that we never come too early.
+function ns.Sources.SkillFor(item, ranks, asked)
   local lines = tipLines(item)
   if not lines then ns.Sources.loading = true return end
   local most, enough = nil, false
@@ -18,6 +19,7 @@ function ns.Sources.SkillFor(item, ranks)
     for prof, rank in pairs(ranks) do
       local _, at = (line.leftText or ""):find(prof .. " (", 1, true)
       local need = at and tonumber(line.leftText:match("^%d+", at + 1))
+      if need then need = asked or need end
       if need and need > (most or -1) then most, enough = need, need <= rank end
     end
   end
@@ -55,13 +57,13 @@ local function lesson(item, owned)
 end
 
 -- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.
--- An item must name our profession. One we have costs what selling it would bring.
+-- An item must name our profession, and ask for no specialization we lack. One we have costs what selling it would bring.
 -- One way we cannot price or time may be shown for the player to farm, never as a trip of the button.
 local FARMED = { vendor = true, quest = true, drop = true }
 local function ways(id, r, ranks, told, earn, payment)
   local out, farm, ours = {}, nil, {}
   local function fits(item) -- once for each item: a world drop has hundreds of ways, and the game builds a tooltip each time
-    if ours[item] == nil then ours[item] = ns.Sources.SkillFor(item, ranks) or false end
+    if ours[item] == nil then ours[item] = not ns.ItemAsks(id, item).lacks and ns.Sources.SkillFor(item, ranks) or false end
     return ours[item]
   end
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do

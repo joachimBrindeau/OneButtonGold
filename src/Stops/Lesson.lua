@@ -12,11 +12,18 @@ local function limit(l) return math.min(gold(l) + l.worth, ns.Core.Budget()) end
 local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(gold(l) + l.worth) end
 local function inBags(l) return ns.AfterDeliveries(l.item, l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
 
+-- We have the item, but it asks for a standing we still lack. What its seller or quest asked no longer matters.
+local function tooEarly(l)
+  local standing = l.recipe and l.item and ns.Worthwhile.Owned(l) and ns.ItemAsks(l.recipe, l.item).standing
+  return standing and ns.Sources.LacksStanding(standing)
+end
+
 -- What can be learned at our skill, best first. Those we already have the item of come before the others.
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) and (not l.farm or ns.Worthwhile.Owned(l)) then
+    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) and (not l.farm or ns.Worthwhile.Owned(l))
+      and not tooEarly(l) then
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end
   end
