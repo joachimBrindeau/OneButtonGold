@@ -18,6 +18,13 @@ class Data(unittest.TestCase):
         with self.assertRaises(Exception):
             data.build({}.__getitem__, 0)
 
+    def test_a_shipped_file_is_built_again_after_four_weeks_or_a_game_patch(self):
+        shipped, day = BUILT.read_text(), 86400
+        self.assertIsNone(data.due(shipped, SAVED.__getitem__, 1798824877 + 28 * day - 1))
+        self.assertEqual(data.due(shipped, SAVED.__getitem__, 1798824877 + 28 * day), "The data is 28 days old.")
+        patched = lambda path: ("static-1.60.2_70512-forever-eu", {})
+        self.assertEqual(data.due(shipped, patched, 1798824877), "The game is now 1.60.2, build 70512.")
+
 
 if __name__ == "__main__":
     unittest.main()

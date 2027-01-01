@@ -10,6 +10,13 @@ from snapshots import SECRET, ask, token
 
 FILE = Path(__file__).resolve().parent.parent / "src/Data/Published.lua"
 HEAD = "-- Built by tools/data.py from Blizzard's Game Data API. Do not edit.\nlocal _, ns = ...\n"
+REFRESH = 28 * 86400  # a release is built again after four weeks: Blizzard's terms allow no data older than 30 days
+
+
+def game(get):
+    """The version and the build of the game that Blizzard's static data comes from."""
+    namespace, _ = get("/data/wow/profession/index")
+    return re.fullmatch(r"static-([\d.]+)_(\d+)-forever-\w+", namespace).groups()
 
 
 def build(get, now):
@@ -17,9 +24,17 @@ def build(get, now):
 
     Anything missing or unexpected fails here, so that a file with missing tables is never written.
     """
-    namespace, _ = get("/data/wow/profession/index")
-    version, number = re.fullmatch(r"static-([\d.]+)_(\d+)-forever-\w+", namespace).groups()
-    return HEAD + 'ns.Published = { version = "%s", build = %s, built = %d }\n' % (version, number, now)
+    return HEAD + 'ns.Published = { version = "%s", build = %s, built = %d }\n' % (*game(get), now)
+
+
+def due(text, get, now):
+    """Why a data file that a release shipped is to be built again. Nothing when it is still good."""
+    number, built = (int(found) for found in re.search(r"build = (\d+), built = (\d+)", text).groups())
+    version, current = game(get)
+    if int(current) != number:
+        return "The game is now %s, build %s." % (version, current)
+    if now - built >= REFRESH:
+        return "The data is %d days old." % ((now - built) // 86400)
 
 
 def getter(region, bearer):
@@ -36,8 +51,12 @@ def main():
     parser.add_argument("region")
     parser.add_argument("--secret", type=Path, default=SECRET, help="the file with BNET_CLIENT_ID and BNET_CLIENT_SECRET (%(default)s)")
     parser.add_argument("--out", type=Path, default=FILE, help="the file to write (%(default)s)")
+    parser.add_argument("--due", type=Path, help="only say why this data file is to be built again, and nothing when it is still good")
     args = parser.parse_args()
-    text = build(getter(args.region, token(args.secret)), time.time())
+    get = getter(args.region, token(args.secret))
+    if args.due:
+        return print(due(args.due.read_text(), get, time.time()) or "", end="")
+    text = build(get, time.time())
     part = args.out.with_suffix(".part")
     part.write_text(text)
     part.replace(args.out)

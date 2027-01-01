@@ -2,13 +2,18 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   check:
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/ci.yml
   release:
     needs: check
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     env:
       GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -18,14 +23,52 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # The packager leaves out what git does not know, so the built file is staged. A call that fails stops the release here.
-      - name: Build the data file from Blizzard's API
+      - name: Keep the client of Blizzard's API for the steps below
         env:
           BNET_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID }}
           BNET_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET }}
+        run: printf 'BNET_CLIENT_ID=%s\nBNET_CLIENT_SECRET=%s\n' "$BNET_CLIENT_ID" "$BNET_CLIENT_SECRET" > "$RUNNER_TEMP/bnet.env"
+      # A pushed tag is released as it is. Each day, the newest release is built again under a new tag when its data
+      # is four weeks old or from another build of the game: Blizzard's terms allow no data older than 30 days.
+      - name: Choose what to release
+        id: what
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          printf 'BNET_CLIENT_ID=%s\nBNET_CLIENT_SECRET=%s\n' "$BNET_CLIENT_ID" "$BNET_CLIENT_SECRET" > "$RUNNER_TEMP/bnet.env"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          newest=$(git tag --list 'v*' --sort=-creatordate | head -n 1)
+          if [ -z "$newest" ]; then
+            echo "Nothing is released yet."
+            exit
+          fi
+          gh release download "$newest" --pattern '*.zip' --output "$RUNNER_TEMP/newest.zip"
+          unzip -p "$RUNNER_TEMP/newest.zip" '*/src/Data/Published.lua' > "$RUNNER_TEMP/Published.lua"
+          why=$(python3 tools/data.py eu --secret "$RUNNER_TEMP/bnet.env" --due "$RUNNER_TEMP/Published.lua")
+          if [ -z "$why" ]; then
+            echo "The data of $newest is still good."
+            exit
+          fi
+          echo "$why"
+          git checkout --quiet "$newest"
+          echo "why=$why" >> "$GITHUB_OUTPUT"
+          echo "tag=$(echo "$newest" | sed -E 's/-[0-9]{8}$//')-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      # The packager leaves out what git does not know, so the built file is staged. A call that fails stops the release here.
+      - name: Build the data file from Blizzard's API
+        if: steps.what.outputs.tag
+        env:
+          TAG: ${{ steps.what.outputs.tag }}
+          WHY: ${{ steps.what.outputs.why }}
+        run: |
           python3 tools/data.py eu --secret "$RUNNER_TEMP/bnet.env"
           rm "$RUNNER_TEMP/bnet.env"
           git add --force src/Data/Published.lua
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              tag --annotate "$TAG" --message "$WHY"
+            git push origin "$TAG"
+          fi
       - uses: BigWigsMods/packager@v2
+        if: steps.what.outputs.tag

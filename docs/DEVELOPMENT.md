@@ -104,6 +104,11 @@ git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0
 ```
 
 This tests, builds the data file, packages and publishes a GitHub release. The data file needs the repository secrets `BNET_CLIENT_ID`
-and `BNET_CLIENT_SECRET`: without them, or when a call to Blizzard fails, the release stops. For CurseForge and Wago, add
-`X-Curse-Project-ID` and `X-Wago-ID` to
+and `BNET_CLIENT_SECRET`: without them, or when a call to Blizzard fails, the release stops.
+
+The same workflow runs each day. When the data of the newest release is four weeks old, or from another build of the game, it builds
+that release again with new data: the same code, under a tag with the day added, such as `v0.1.0-20270129`. Only a tag of yours
+releases new code. If that run fails after it pushed its tag, delete the tag and start the workflow by hand.
+
+For CurseForge and Wago, add `X-Curse-Project-ID` and `X-Wago-ID` to
 `OneButtonGold.toc`, and the secrets `CF_API_TOKEN` and `WAGO_API_TOKEN` to the repository.
