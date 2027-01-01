@@ -9,7 +9,7 @@ function ns.UI.SetupRows(todo)
     rows[i + 1] = ns.UI.Line(p.name, p.read and DONE or p.spell and "Click to open" or "To do",
       p.read and "Interface\\RaidFrame\\ReadyCheck-Ready" or ns.UI.TO_DO_ICON, { done = p.read, item = not p.read and p or nil })
   end
-  rows[1] = ns.UI.Line("Set up to unlock planning", ("%d of %d"):format(done, #todo), "Interface\\Icons\\INV_Misc_Book_09", { active = true })
+  rows[1] = ns.UI.Line("Set up to unlock planning", ns.Of(done, #todo), "Interface\\Icons\\INV_Misc_Book_09", { active = true })
   if not GetBindingKey(ns.UI.NEXT_BINDING) then
     rows[#rows + 1] = ns.UI.Line("Optional: key for the next step", "Click to set", ns.UI.TO_DO_ICON, { item = { setKey = true } })
   end

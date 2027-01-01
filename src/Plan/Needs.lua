@@ -271,7 +271,7 @@ function ns.ToCancel()
   for auctionID, u in pairs((ns.db.keepUndercut or ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
     if not u.ends or time() < u.ends then
       out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
-        why = ns.Recent(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }
+        why = ns.Recent(u.sent) and "Cancelling" or "Repost at " .. ns.Money(u.unit) }
     end
   end
   table.sort(out, function(a, b) return a.auction < b.auction end)

@@ -18,9 +18,16 @@ end
 do
   local function slow() C = flip() G.learn() G.lag = 6 return OneButtonGoldCharDB.plan end
   local function finish() local n = 0 while C.Planning() do n = n + 1 assert(n < 5000, "never ends") G.frameEnds() end return n end
-  local old = slow() C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "not in the frame of the click") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
+  local old = slow() C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "not in the frame of the click") eq(C.Planning(), true, "says so") eq(C.NextStep().run, nil, "waits")
   eq(finish() > 1, true, "over many frames") eq(OneButtonGoldCharDB.plan ~= old, true, "then the plan") eq(#C.Lines(), 1, "the same as at once")
   slow() C.MakePlan() G.frameEnds() C.MakePlan() finish() local plan = OneButtonGoldCharDB.plan for _ = 1, 500 do G.frameEnds() end eq(OneButtonGoldCharDB.plan, plan, "asked twice: only the last one counts") G.lag = 0
+end
+
+do -- While it is made, the button tells what the planner looks at.
+  C = S.two() G.lag = 6 C.MakePlan()
+  local seen = {}
+  for _ = 1, 5000 do if not C.Planning() then break end seen[#seen + 1] = text() G.frameEnds() end
+  has(table.concat(seen, "\n"), "Comparing 3 products...") eq(C.Planning(), false, "done") G.lag = 0
 end
 
 do -- a paid vendor stack can arrive between two frames of planning
@@ -132,15 +139,15 @@ awaited(5, "awaited mail too") eq(OneButtonGoldDB.vendor[2].price, 50, "vendors 
 eq(OneButtonGoldDB.sales["PvP Horde"].a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")
 
 -- Just after the game starts, items are not loaded: wait for them instead of blaming the prices.
-C = flip() local old = OneButtonGoldCharDB.plan G.bind = nil C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Making your plan...", "says so") eq(C.NextStep().run, nil, "waits")
-G.retry() G.bind = 0 G.retry() eq(text() ~= "Making your plan...", true, "done") eq(OneButtonGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
+C = flip() local old = OneButtonGoldCharDB.plan G.bind = nil C.MakePlan() eq(OneButtonGoldCharDB.plan, old, "keeps the plan while loading") eq(text(), "Loading your items...", "says so") eq(C.NextStep().run, nil, "waits")
+G.retry() G.bind = 0 G.retry() eq(not C.Planning(), true, "done") eq(OneButtonGoldCharDB.plan ~= old, true, "plans by itself once loaded") eq(#C.Lines(), 1, "with the goods")
 C = flip() G.learn() G.bind = nil C.MakePlan() for _ = 1, 21 do G.retry() end eq(#C.Lines(), 0, "gives up") eq(why("still loading"), true, "asks to try again")
 eq(why("Learning prices"), false, "does not blame the prices")
 do -- our own search of QuestieDB can take longer than all these looks, and always ends
   C = flip() local before, busy = OneButtonGoldCharDB.plan, true
   G.ns.QuestieBusy = function() return busy end
   G.bind = nil C.MakePlan() for _ = 1, 60 do G.retry() end
-  eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Making your plan...", "and says so")
+  eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Loading your items...", "and says so")
   busy, G.bind = false, 0 G.retry() eq(#C.Lines(), 1, "plans once it is done")
 end
 -- An empty plan gives its main reason and one next move, never more.

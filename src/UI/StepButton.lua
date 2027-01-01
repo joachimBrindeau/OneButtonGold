@@ -123,15 +123,30 @@ function ns.UI.OfferSpell(step)
 end
 
 -- The Auction House takes no click now. Most of these waits are too short to read: the label only tells after a moment.
-local BUSY = 0.5
+local READABLE = 0.5 -- seconds that a text needs to be read
 local busySince
 local function busyLabel(step)
   if not step.busy then busySince = nil return end
   if not busySince then
     busySince = GetTimePreciseSec()
-    C_Timer.After(BUSY, ns.RefreshStep)
+    C_Timer.After(READABLE, ns.RefreshStep)
   end
-  return GetTimePreciseSec() - busySince >= BUSY and "Busy, then: " .. step.text or nil
+  return GetTimePreciseSec() - busySince >= READABLE and "Busy, then: " .. step.text or nil
+end
+
+-- Our own work can go faster than anybody reads: each text stays for a moment, and the newest one follows. What the game does shows at once.
+local told -- the wait on the button: { step, at, due }. due: a timer will look again
+local function tooSoon(step)
+  if not step.ours then told = nil return false end
+  local last, now = told, GetTimePreciseSec()
+  if last and last.step.text == step.text and last.step.rate == step.rate then return false end
+  local left = last and last.step.phase == step.phase and READABLE - (now - last.at) or 0
+  if left <= 0 then told = { step = step, at = now } return false end
+  if not last.due then
+    last.due = true
+    C_Timer.After(left, function() last.due = nil ns.RefreshStep() end)
+  end
+  return true
 end
 
 local function show(step, waiting)
@@ -139,7 +154,10 @@ local function show(step, waiting)
   ns.UI.OfferSpell(step)
   if not waiting then ns.Core.Guide(step) end
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
-  ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or busyLabel(step) or step.text)
+  if not tooSoon(step) then
+    ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or busyLabel(step) or step.text)
+    if step.rate then ns.UI.ShowBestRate(step.rate) end
+  end
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   ns.UI.frame.skip:SetEnabled(step.skip ~= nil)
   -- The mouse stays there from step to step, including over the secure overlay.
@@ -153,7 +171,7 @@ end
 
 -- A craft to click waits until the bags are counted. The progress of one that runs stays.
 local function offersCraft(step) return step and step.phase == "craft" and (step.run or step.spell) end
-local function waitingForCraft() return show(ns.Waiting("craft", "Waiting for your bags...", nil, true), true) end
+local function waitingForCraft() return show(ns.Waiting("craft", "Waiting for your bags", nil, nil, true), true) end
 
 function ns.UI.PauseCraftOffer()
   if offersCraft(shown) and ns.UI.frame:IsShown() then waitingForCraft() end

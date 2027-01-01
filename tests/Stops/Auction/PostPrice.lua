@@ -65,7 +65,7 @@ do
   C.Run() G.fire("AUCTION_HOUSE_AUCTION_CREATED", 2) G.second() eq(#G.posted, 2, "one click each") eq(G.asked, asked + 1, "counted after the last")
   -- One price is slow: the other is posted meanwhile, and nothing is asked between the clicks.
   first, second = run({ 5, 6 }) G.results(second) has(text(), "1 of 2: Post 5 Item" .. second) searches = #G.searches C.Run()
-  eq(text(), "Checking prices (2 of 2)...", "only the slow one waits") G.results(first) has(text(), "2 of 2: Post 5 Item" .. first) eq(#G.searches, searches, "asked once")
+  eq(text(), "Checking price: Item" .. first .. " (2 of 2)", "only the slow one waits") G.results(first) has(text(), "2 of 2: Post 5 Item" .. first) eq(#G.searches, searches, "asked once")
   -- It never comes: that one stays in the bags.
   first, second = run({ 5, 6 }) G.results(second) text() C.Run() text() G.clock = G.clock + 10 has(text(), "No complete prices for Item" .. first) eq(#G.posted, 1, "only the other one")
   -- The player pauses until the price of the second is too old.
@@ -77,10 +77,10 @@ do
   G.clock = G.clock + G.ns.ANSWER G.second() eq(G.asked, asked + 1, "but not never")
   -- A late answer that gets too old is asked again.
   first, second = run({ 5, 6 }) G.results(first) text() G.clock = G.clock + 10 text() G.clock = G.clock + 10 has(text(), "Post 5 Item" .. first, "its price is still good")
-  G.results(second) text() G.results(first) has(text(), "Post 5 Item") G.clock = G.clock + 30 has(text(), "Checking prices")
+  G.results(second) text() G.results(first) has(text(), "Post 5 Item") G.clock = G.clock + 30 has(text(), "Checking price: ")
   -- Goods that come after all prices were known: theirs is asked for too, also when the first answer got lost.
   first, second = run({ 5, 6 }) local l = C.Lines()[2] G.bag[second], l.toPost = 0, 0 G.results(first) has(text(), "Post 5 Item" .. first)
-  C.Run() G.bag[second], l.toPost = 5, 5 G.clock = G.clock + 40 searches = #G.searches has(text(), "Checking prices") eq(#G.searches, searches + 1, "asked, not only waited for")
+  C.Run() G.bag[second], l.toPost = 5, 5 G.clock = G.clock + 40 searches = #G.searches has(text(), "Checking price: ") eq(#G.searches, searches + 1, "asked, not only waited for")
   G.results(second) has(text(), "Post 5 Item" .. second)
 end
 

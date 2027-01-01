@@ -133,7 +133,7 @@ for why, block in pairs({ ["Sold out"] = function() OneButtonGoldDB.vendor[5].st
 end
 
 for _, why in ipairs({ ERR_INV_FULL, ERR_BAG_FULL, ERR_NOT_ENOUGH_MONEY, ERR_ITEM_MAX_COUNT }) do -- the vendor would still sell it
-  ordered() has(text(), "Buying 0 of 100") says(why)
+  ordered() has(text(), "(0 of 100)") says(why)
   has(text(), "Buy 100 Item5", why) eq(next(OneButtonGoldCharDB.refused), nil, why .. ": not refused for good")
 end
 C = flip() click() -- goods that leave the bags are not a purchase
@@ -232,8 +232,8 @@ has(text(), "Buy 100 Item5, 5000c") click() eq(G.bag[5], 100, "the right goods")
 missing(offer(3, 50), offer(2, 56)) opens() text() -- materials have the same 10% limit
 eq(phase("changes")[1].why, "56c each; limit 55c", "too dear") eq(phase("vendor"), nil, "not asked for again")
 missing(offer(2, 55)) update() G.slow = true
-G.bag[2] = 30 opens() has(text(), "Buying 30 of 100 Item2", "existing materials count, even when buying automatically")
-G.add(2, 20) has(text(), "Buying 50 of 100 Item2", "the next stack keeps the same material target")
+G.bag[2] = 30 opens() has(text(), "Buying Item2 (30 of 100)", "existing materials count, even when buying automatically")
+G.add(2, 20) has(text(), "Buying Item2 (50 of 100)", "the next stack keeps the same material target")
 
 bothUses() -- small amounts for each
 find(3).left, find(2).left = 5, 5
@@ -337,20 +337,20 @@ do
 end
 
 ---------------------------------------------------------------- vendor goods that arrive late
-ordered() click() eq(G.gold, 999000, "paid once") has(text(), "Buying 0 of 100 Item5...") eq(C.NextStep().run, nil, "no click")
-G.add(5, 12) eq(text(), "Buying 12 of 100 Item5...", "partial receipt uses plan progress") eq(line().toPost, 12, "a part")
-G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying 20 of 100 Item5...") eq(G.gold, 998000, "the next stack, by itself")
+ordered() click() eq(G.gold, 999000, "paid once") has(text(), "Buying Item5 (0 of 100)") eq(C.NextStep().run, nil, "no click")
+G.add(5, 12) eq(text(), "Buying Item5 (12 of 100)", "partial receipt uses plan progress") eq(line().toPost, 12, "a part")
+G.add(5, 8) eq(line().left, 80, "all of it") has(text(), "Buying Item5 (20 of 100)") eq(G.gold, 998000, "the next stack, by itself")
 local row = phase("vendor")[1]
-eq(text(), ("Buying %d of %d Item5..."):format(row.bags, row.bags + row.qty), "button and list show the same count")
-ordered() G.clock = G.clock + 9 has(text(), "Buying 0 of 100 Item5...") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
-ordered() says(FAR) has(text(), "Buying 0 of 100") says(ERR_INV_FULL) has(text(), "Buy 100 Item5") -- the game says no
+eq(text(), ("Buying Item5 (%d of %d)"):format(row.bags, row.bags + row.qty), "button and list show the same count")
+ordered() G.clock = G.clock + 9 has(text(), "Buying Item5 (0 of 100)") G.clock = G.clock + 1 has(text(), "Buy 100 Item5") -- refused
+ordered() says(FAR) has(text(), "(0 of 100)") says(ERR_INV_FULL) has(text(), "Buy 100 Item5") -- the game says no
 ordered() C.MakePlan() arrives() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "counted in the new plan") eq(line().toPost, 20, "to post")
 ordered() G.scan = {} C.MakePlan() eq(#C.Lines(), 0, "no longer planned")
 arrives() eq(#C.Lines(), 1, "the paid goods return") eq(line().left, 0, "none to buy") eq(line().toPost, 20, "still to post") eq(line().profit, 0, "no profit promised")
 ordered() arrives() C.Skip(line()) eq(#C.Lines(), 0, "skipped") arrives() eq(line().toPost, 20, "only what arrived after the skip")
 ordered() arrives() eq(phase("vendor")[1].bags, 20, "the row tells what is already bought")
 G.start(true) G.goods = { offer(5, 50) } G.scan = { ["5"] = 1000 } G.market[5] = { { 1000, 50 } } -- the window offers a refused purchase again by itself
-plan() leaves() G.slow = true opens() eq(OneButtonGoldFrame.go.text, "Buying 0 of 100 Item5...", "waits")
+plan() leaves() G.slow = true opens() eq(OneButtonGoldFrame.go.text, "Buying Item5 (0 of 100)", "waits")
 G.clock = G.clock + 10 G.second() has(OneButtonGoldFrame.go.text, "Buy 100 Item5")
 
 C = flip() leaves() G.slow = true opens() -- reopening before paid goods arrive must not retry the unanswered stack
@@ -370,7 +370,7 @@ eq(line().toPost, 20, "an error away from the vendor cannot erase the purchase")
 eq(OneButtonGoldCharDB.paid[5], 50, "its cost stays with the goods")
 
 -- An unanswered stack should not stop other goods, even at the same merchant
-C = S.two() G.slow = true click() has(text(), "Buying 0 of 100 Item2")
+C = S.two() G.slow = true click() has(text(), "Buying Item2 (0 of 100)")
 leaves() G.clock = G.clock + G.ns.ANSWER G.slow = false opens()
 eq(G.bag[5], 100, "unrelated goods are still bought by themselves")
 eq(G.gold, 994000, "their stack chain did not retry Item2")
@@ -387,10 +387,10 @@ ordered() leaves() arrives() eq(G.gold, 999000, "gone: no second stack")
 ordered() C.MakePlan() arrives() eq(G.gold, 999000, "another plan needs another click") has(text(), "Buy 80 Item5")
 
 -- Goods of the plan bought by hand in Blizzard's window: counted, not bought again
-byHand() BuyMerchantItem(1, 20) has(text(), "Buying 0 of 100 Item5", "two clicks")
+byHand() BuyMerchantItem(1, 20) has(text(), "Buying Item5 (0 of 100)", "two clicks")
 arrives() arrives() eq(line().left, 60, "the rest is still to buy") eq(line().toPost, 40, "to post")
 eq(OneButtonGoldCharDB.paid[5], 50, "at what they cost") eq(G.gold, 998000, "no more stacks by themselves")
-flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying 0 of 100 Item5", "one pack")
+flip() G.slow, G.goods[1].stack = true, 5 BuyMerchantItem(1) has(text(), "Buying Item5 (0 of 100)", "one pack")
 flip() G.slow = true BuyMerchantItem(1, 150) G.add(5, 150) eq(line().toPost, 100, "more than planned is the player's own")
 byHand() leaves() G.clock = G.clock + 3600 G.add(5, 7)
 eq(line().toPost, 0, "found much later: not what was bought") eq(line().left, 100, "still to buy")
@@ -416,7 +416,7 @@ for _, order in ipairs({ { 5, 2 }, { 2, 5 } }) do -- two quick purchases by hand
     for n, id in ipairs(order) do
       if n ~= refused then
         G.add(id, 10) spent = spent + 500
-        if n == 1 and refused == 0 then has(text(), "Buying 0 of 100 Item" .. order[2], "still waits for the second") end
+        if n == 1 and refused == 0 then has(text(), "Buying Item" .. order[2] .. " (0 of 100)", "still waits for the second") end
       end
     end
     eq(G.ns.AtWork(), spent, ("Item%d first, refused %d: all that arrived counts"):format(order[1], refused))
@@ -449,7 +449,7 @@ do
   C = S.two() G.goods[1].forbidden, G.slow = true, true
   has(text(), "Buy 100 Item2") click() says(FAR)
   has(text(), "Buy 100 Item5") click() G.add(2, 20)
-  has(text(), "Buying 0 of 100 Item5") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
+  has(text(), "Buying Item5 (0 of 100)") eq(G.gold, 998000, "the older order cannot start a second stack of the newer one")
   red(ERR_INV_FULL) text() eq(line().left, 100, "full bags are no refusal")
   C = flip() G.goods[1].refused = "Another reason" click() text() eq(line().left, 100, "not red: any other error says nothing")
   missing({ id = 2, price = 50, stock = -1, forbidden = true, refused = LEVEL }) opens() text()

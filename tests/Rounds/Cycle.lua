@@ -17,8 +17,8 @@ G.fire("MERCHANT_CLOSED")
 has(text(), "Auction House to buy")
 
 G.fire("AUCTION_HOUSE_SHOW")
-has(C.NextStep().about, "Item3: ") has(C.NextStep().about, "Item3: ") eq(#G.searches, 1, "one lookup, not one per refresh")
-G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) has(C.NextStep().about, "Item1: ")
+has(text(), "Checking price: Item3") has(text(), "Checking price: Item3") eq(#G.searches, 1, "one lookup, not one per refresh")
+G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) has(text(), "Checking price: Item1")
 G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1)
 has(text(), "Buy 200 Item1, 20000c") C.Run()
 has(text(), "Getting final price") G.fire("COMMODITY_PRICE_UPDATED", 200, 40000)
@@ -52,7 +52,7 @@ eq(next(OneButtonGoldCharDB.listed), nil, "sold and expired goods are no longer 
 G.bag = {} C.Lines()[1].toPost = 0 C.MakePlan() G.bag[2] = 500 G.market[1] = { { 500, 5000 } }
 G.fire("AUCTION_HOUSE_SHOW") text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 3) text() G.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 1) text()
 eq(C.Lines()[1].left, 0, "plan shrank") eq(#G.inbox, 0, "nothing bought at a bad price")
-has(text(), "Making a new plan") C.Run() eq(#C.Lines(), 0, "the new plan knows that Item1 is too expensive")
+has(text(), "Make a new plan") C.Run() eq(#C.Lines(), 0, "the new plan knows that Item1 is too expensive")
 G.ns.Sources.live = {} -- a new scan replaces what the checks found
 -- a recipe with a long cooldown is planned once, whatever the market could take
 G.market[1] = { { 100, 5000 } } G.bag = {}

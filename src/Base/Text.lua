@@ -12,9 +12,13 @@ end
 
 -- An amount of an item, for the button and the chat. qty: a number, or a text such as "2 of 5".
 function ns.Goods(qty, id) return qty .. " " .. ns.Name(id) end
+-- How far something is: "2 of 5". The only way to word it.
+function ns.Of(done, all) return ("%d of %d"):format(done, all) end
+-- Which of several this is. Nil for the only one, as that tells nothing.
+function ns.Turn(at, all) return (all or 1) > 1 and ns.Of(at, all) or nil end
 function ns.ItemProgress(item)
   local done = item.done or item.bags and item.bags + item.mail
-  return done and ("%d of %d"):format(done, done + item.qty)
+  return done and ns.Of(done, done + item.qty)
 end
 -- A number of things: "1 item", "2 items".
 function ns.Many(n, what) return n .. " " .. what .. (n == 1 and "" or "s") end

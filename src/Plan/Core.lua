@@ -17,10 +17,10 @@ local function whyEmpty(opps, price, budget)
   end
   local poor = #opps - unseen - young
   if young > 0 and young >= math.max(unseen, poor) then
-    return { { ("Learning prices: day %d of %d"):format(days, P.MIN_DAYS) }, { "Visit the Auction House once a day" } }
+    return { { "Learning prices: day " .. ns.Of(days, P.MIN_DAYS) }, { "Visit the Auction House once a day" } }
   end
   local seen = poor >= unseen
-  return { { seen and "Not enough profit" or "Not in the last scan", ("%d of %d"):format(seen and poor or unseen, #opps) },
+  return { { seen and "Not enough profit" or "Not in the last scan", ns.Of(seen and poor or unseen, #opps) },
     { "Try again after a later scan" } }
 end
 
@@ -42,7 +42,28 @@ end
 
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
 local RESTARTS = 2 -- the number of times a plan may start again when stock keeps changing
-local making -- the plan being made, while it is
+-- The plan being made, while it is: { tries, restarts, ended, doing, count, rate }. doing, count: what the button tells, as ns.Waiting
+-- takes it. rate: the copper per hour of the best plan so far.
+local making
+
+-- The button follows on the next frame, outside the work itself.
+local tellSoon = ns.Once(function() if making then ns.RefreshStep() end end)
+local function tell(job, doing, count)
+  job.doing, job.count = doing, count
+  tellSoon()
+end
+-- What the planner looks at, in words.
+local STAGES = {
+  compare = function(job, n)
+    job.rate = nil
+    if n > 0 then tell(job, "Comparing " .. ns.Many(n, "product")) end
+  end,
+  without = function(job, line, at, all) tell(job, "Better without " .. ns.LineName(line) .. "?", ns.Turn(at, all)) end,
+  best = function(job, wage)
+    if wage > 0 then job.rate = math.max(job.rate or 0, wage * SECONDS_PER_HOUR) tellSoon() end
+  end,
+  skill = function(job) tell(job, "Choosing what gives skill") end,
+}
 
 -- Materials paid at the Auction House that the plan still has to use.
 function C.InUse()
@@ -58,7 +79,10 @@ local function loaded(job, look)
     local again = ns.Sources.loading
     if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
+    local doing, count = job.doing, job.count
+    tell(job, "Loading your items")
     repeat coroutine.yield(RETRY) until not ns.QuestieBusy()
+    tell(job, doing, count)
   end
 end
 
@@ -117,7 +141,11 @@ end
 local function material(id) return ns.Incoming(id, ns.Spare(id)) end
 
 function C.Planning() return making ~= nil end
-function C.PlanningStep() return ns.Waiting("plan", "Making your plan...", nil, true) end
+function C.PlanningStep()
+  local step = ns.Waiting("plan", making.doing, making.count, nil, true)
+  step.rate = making.rate
+  return step
+end
 -- True when another plan was asked for meanwhile, or the bags cannot be read: they are unavailable then, not empty.
 local function dropped(job) return making ~= job or C_Container.GetContainerNumSlots(0) == 0 end
 
@@ -198,7 +226,7 @@ local function planningEnv(job, recipes)
     seconds = cached(ns.Sources.CastTime), fills = function(id, n, more)
       local empty, stack = space(id)
       return math.ceil(n / stack) / (empty + (more or 0))
-    end, pause = ns.Pause,
+    end, pause = ns.Pause, tell = function(stage, ...) STAGES[stage](job, ...) end,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
@@ -264,6 +292,7 @@ local function make(job)
   local priced, unfinished
   if ns.Exchanges.Ready() and not goals then
     local options
+    tell(job, "Checking recipes worth learning")
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
@@ -296,7 +325,7 @@ local function make(job)
 end
 function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
-  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0 } or nil
+  local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0, doing = "Reading your recipes" } or nil
   making = job
   ns.Sliced(job and "plan", function() if job then make(job) end end, function(ok, why)
     if making == job then making = nil end

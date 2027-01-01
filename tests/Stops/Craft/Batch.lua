@@ -31,43 +31,43 @@ for _, first in ipairs({ "cast", "bags" }) do
   settled() eq(buy(), "100 of 200", "half of it")
   C_TradeSkillUI.CraftRecipe = function() end
   has(text(), "Craft 50 Item3") C.Run() casts(RECIPE, 77) G.fire("UNIT_SPELLCAST_START", "player")
-  eq(OneButtonGoldFrame.go.text, "Crafting 1 of 50 Item3...", "the first")
+  eq(OneButtonGoldFrame.go.text, "Crafting Item3 (1 of 50)", "the first")
   local function cast() casts() spell("SUCCEEDED") end
   local function bags() G.bag[1], G.bag[2] = 98, 49 G.add(3, 1) end
   local one, two = cast, bags if first == "bags" then one, two = bags, cast end
   one() G.fire("UNIT_SPELLCAST_STOP", "player") G.fire("PLAYER_MONEY") eq(buy(), "100 of 200", "steady, first: " .. first)
   two() eq(buy(), "100 of 200", "still steady, first: " .. first)
-  settled() eq(buy(), "98 of 198", "then right") eq(OneButtonGoldFrame.go.text, "Crafting 2 of 50 Item3...", "the second")
+  settled() eq(buy(), "98 of 198", "then right") eq(OneButtonGoldFrame.go.text, "Crafting Item3 (2 of 50)", "the second")
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
   G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again
-  C.Run() has(text(), "Crafting 1 of 49") G.clock = G.clock + 2 has(text(), "Crafting 1 of 49", "the server may be slow")
+  C.Run() has(text(), "(1 of 49)") G.clock = G.clock + 2 has(text(), "(1 of 49)", "the server may be slow")
   G.clock = G.clock + 1 has(text(), "Craft 49 Item3", "but an order that never begins is offered again soon") C.Run()
-  casts(RECIPE, 77) G.clock = G.clock + 60 has(text(), "Crafting 1 of 49", "however long a craft takes") casts() has(text(), "Crafting 1 of 49", "between two crafts")
-  G.clock = G.clock + 5 has(text(), "Craft 49 Item3", "the game dropped it without a word: offered again") C.Run() has(text(), "Crafting 1 of 49", "and asked again")
+  casts(RECIPE, 77) G.clock = G.clock + 60 has(text(), "(1 of 49)", "however long a craft takes") casts() has(text(), "(1 of 49)", "between two crafts")
+  G.clock = G.clock + 5 has(text(), "Craft 49 Item3", "the game dropped it without a word: offered again") C.Run() has(text(), "(1 of 49)", "and asked again")
   for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET" }) do
-    G.fire(event, "player", "g", 8690) has(text(), "Crafting 1 of 49") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
+    G.fire(event, "player", "g", 8690) has(text(), "(1 of 49)") G.fire(event, "player", "g", 77) has(text(), "Craft 49 Item3") C.Run() -- refused
   end
-  C.Run() casts(RECIPE, 77) G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 1 of 49", "an error during a craft is about something else")
+  C.Run() casts(RECIPE, 77) G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "(1 of 49)", "an error during a craft is about something else")
   casts() G.fire("UI_ERROR_MESSAGE", 1, "Requires Anvil") G.tick() has(text(), "Craft 49 Item3")
   C.Run() casts("Hearthstone", 8690) eq(text(), "Casting Hearthstone...", "not a craft") casts()
 end
 
 do -- an error about something else, between two crafts
   ordered(1, 10) firstOfTen()
-  G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "Crafting 2 of 10", "nothing is offered yet")
-  casts(RECIPE, 77) G.tick() has(text(), "Crafting 2 of 10", "the next craft began: the batch goes on")
+  G.fire("UI_ERROR_MESSAGE", 1, "Another error") has(text(), "(2 of 10)", "nothing is offered yet")
+  casts(RECIPE, 77) G.tick() has(text(), "(2 of 10)", "the next craft began: the batch goes on")
   casts()
 end
 
 -- The game can end a batch early without an interruption. While its next cast runs, the batch goes on.
 for _, goesOn in ipairs({ false, true }) do
-  ordered(1, 10) G.fire("UPDATE_TRADESKILL_CAST_STOPPED", false) G.tick() has(text(), "Crafting 1 of 10", "an earlier batch ended, not this one")
+  ordered(1, 10) G.fire("UPDATE_TRADESKILL_CAST_STOPPED", false) G.tick() has(text(), "(1 of 10)", "an earlier batch ended, not this one")
   firstOfTen()
-  G.fire("UPDATE_TRADESKILL_CAST_STOPPED", true) G.tick() has(text(), "Crafting 2 of 10", "scrapping is something else")
+  G.fire("UPDATE_TRADESKILL_CAST_STOPPED", true) G.tick() has(text(), "(2 of 10)", "scrapping is something else")
   G.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
   if goesOn then casts(RECIPE, 77) end
-  G.tick() has(text(), goesOn and "Crafting 2 of 10" or "Craft 9 Item3", "the rest is offered at once, unless it goes on")
+  G.tick() has(text(), goesOn and "(2 of 10)" or "Craft 9 Item3", "the rest is offered at once, unless it goes on")
   casts()
 end
 
@@ -105,7 +105,7 @@ for _, replace in ipairs({ false, true }) do
   eq(old.counted, true, "counts as work for the original round")
   casts(RECIPE, 77)
   G.closeProfession() G.clock = G.clock + 6
-  has(text(), "Crafting 10 of 100", "a cast still running past the wait for an answer")
+  has(text(), "(10 of 100)", "a cast still running past the wait for an answer")
   casts() craft(77, 1)
   eq(goods.toPost, 10, "the next cast of the batch counts too")
   spell("INTERRUPTED")

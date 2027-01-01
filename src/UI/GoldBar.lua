@@ -34,9 +34,14 @@ function ns.UI.EarnedText(earned)
   return earned and "Earned " .. ns.Signed(earned, ns.Rounded)
 end
 
+-- The best plan found so far, while the planner still looks for a better one. It counts trips roughly, so it is not yet what to expect.
+function ns.UI.ShowBestRate(rate) ns.UI.frame.gold.rate:SetText("Best so far " .. ns.Signed(rate, ns.Rounded) .. " per hour") end
+
 function ns.UI.ShowGoldBar(rate, left)
   local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
-  bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
+  if not (ns.UI.ShownStep() or {}).rate then -- else the button tells
+    bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
+  end
   local earned = ns.Ledger.Earned()
   bar.earned:SetText(ns.UI.EarnedText(earned) or "Nothing earned yet")
 end

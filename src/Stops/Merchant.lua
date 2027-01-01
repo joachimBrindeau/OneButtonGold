@@ -293,7 +293,7 @@ function M.Step(unasked)
         if s.id == buying.id and not s.delivery and (s.line ~= nil) == buying.resale then progress = ns.ItemProgress(s) break end
       end
     end
-    return ns.Buying("vendor", progress and ns.Goods(progress, buying.id) or ns.Name(buying.id))
+    return ns.Buying("vendor", ns.Name(buying.id), progress)
   end
   local rows, orders = ns.Purchases()
   local current = ns.Deliveries.Next()
@@ -320,7 +320,7 @@ function M.Step(unasked)
         function()
           going = not s.delivery and ns.char.plan or nil
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, s.line, red, s.delivery and current)
-        end, want < needed and ("Your bags have room for %d of %d"):format(want, needed) or nil,
+        end, want < needed and "Your bags have room for " .. ns.Of(want, needed) or nil,
         s.delivery and ns.Deliveries.SkipItem() or { goods = id })
       best.buys = not s.delivery and id or nil
     end

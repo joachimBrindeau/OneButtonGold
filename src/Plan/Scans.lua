@@ -152,14 +152,14 @@ function C.Scan() start() end
 function C.ScanStep()
   local done, all = C.Progress()
   if waiting() then
-    return ns.Waiting("plan", "Waiting for another addon to finish...", "It is searching the Auction House. Reading prices for your plan follows by itself")
+    return ns.Waiting("plan", "Waiting for another addon to finish", nil, "It is searching the Auction House. Reading prices for your plan follows by itself")
   end
   if sellDraft() then
-    return ns.Waiting("plan", "Waiting for the Sell form...", "Clear the selected item or switch tabs to resume reading prices.")
+    return ns.Waiting("plan", "Waiting for the Sell form", nil, "Clear the selected item or switch tabs to resume reading prices.")
   end
   local n = scan.note -- the game does not tell how much there is to read, so compare with the last complete scan
   local read = n.last > 0 and FormatPercentageRounded(math.min(n.found / n.last, 0.99)) or ("%d goods"):format(n.found)
-  return ns.Waiting("plan", ("Reading prices for your next plan (%s)..."):format(read),
+  return ns.Waiting("plan", "Reading prices", read,
     C.waiting and "Your plan follows by itself"
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "All goods on sale")
 end
@@ -264,9 +264,7 @@ end
 local function arriving() return C.arrived == "new" end
 function C.ArrivalStep()
   if not arriving() then return end
-  local step = C.PlanningStep()
-  step.ours = function() return not (ns.Auction.CountPending() or ns.Auction.HeldUp()) end
-  return step
+  return ns.Waiting("plan", "Counting your auctions", nil, nil, function() return not (ns.Auction.CountPending() or ns.Auction.HeldUp()) end)
 end
 
 -- At the Auction House, once per visit: post what can be posted here, count our auctions, then scan and plan. A plan that goes on stays.

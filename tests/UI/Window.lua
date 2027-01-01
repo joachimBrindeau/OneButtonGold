@@ -37,7 +37,7 @@ ns.Exchanges = { Missing = function() end }
 local timeLeft = ns.Time.Left
 local text = { On = ns.On, Once = function(fn) return fn end }
 G.load(text, function(f) return f == "src/Base/Text.lua" end)
-ns.ItemProgress, ns.Many, ns.Once, ns.Duration = text.ItemProgress, text.Many, text.Once, text.Duration
+ns.ItemProgress, ns.Of, ns.Many, ns.Once, ns.Duration = text.ItemProgress, text.Of, text.Many, text.Once, text.Duration
 local ways = { Sources = {} }
 G.load(ways, function(f) return f == "src/Data/Recipes/Ways.lua" end)
 ns.Sources.PriceUnknown = ways.Sources.PriceUnknown
@@ -374,7 +374,7 @@ do
   local again, buy, away = { phase = "plan", text = "Make a plan", run = go }, { phase = "ah", text = "Buy", here = true, run = go }, { phase = "vendor", text = "Go", run = go }
   eq(opens(true, true, false, again), true, "the next plan at the Auction House") eq(opens(nil, true, false, again), false, "not elsewhere") eq(opens(true, false, false, again), false, "nor before the first plan")
   eq(opens(nil, true, true, buy), true, "work here") eq(opens(nil, true, false, buy), false, "nothing in the plan") eq(opens(true, true, true, away), false, "work elsewhere")
-  local waits = { phase = "ah", text = "Checking prices", here = true }
+  local waits = { phase = "ah", text = "Checking price: ", here = true }
   eq(opens(true, true, true, waits), true, "price checks at the Auction House") eq(opens(nil, true, true, waits), false, "nothing to click at another stop")
   ns.at.ah, ns.char.plan = nil, plan
 end

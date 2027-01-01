@@ -39,6 +39,8 @@ local WORDS = {
   { '"i" *%.%.', { "Planner/Materials" }, "ns.Planner.ItemKey" },
   { '"sell" *%.%.', { "Base/Keys" }, "ns.SellKey" },
   { '%.key == "g"', { "Data/Exchanges/Balances" }, "ns.Sources.SplitCosts" },
+  { "%%d of %%d", { "Base/Text" }, "ns.Of or ns.Turn" },
+  { '%.%.%."', { "Base/Text", "Plan/Current" }, "ns.Waiting, which adds the dots" },
   { "Only the trainer tells", { "Data/Recipes/Ways" }, "ns.Sources.PriceUnknown" },
 }
 local function checkRules(rules, code, file)

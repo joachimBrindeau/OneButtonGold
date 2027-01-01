@@ -111,12 +111,12 @@ end
 -- Every price check says what it is for and what it found.
 do
   C = G.start() S.planCraft() G.fire("AUCTION_HOUSE_SHOW")
-  has(C.NextStep().about, ": Does it still sell for enough?", "the product") G.results(3) has(C.NextStep().about, ": Are enough on sale at a good price?", "the material")
+  has(C.NextStep().about, "Does it still sell for enough?", "the product") G.results(3) has(C.NextStep().about, "Are enough on sale at a good price?", "the material")
   G.clock = G.clock + 30 -- or the new plan would use the answers it has
   G.throttled = true C.MakePlan() text() local asked = #G.searches G.throttled = false G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") G.ns.Core.NextStep() eq(#G.searches, asked + 1, "asks when the game is ready")
   G.empty = true G.results(3) text() eq(#G.searches, asked + 2, "an empty answer is asked again") G.results(3) G.empty = nil eq(S.checking():find("Item3"), nil, "once")
   C = G.start() S.planCraft() G.bag[3], C.Lines()[1].toPost = 2, 2 G.items[3] = true
-  G.fire("AUCTION_HOUSE_SHOW") has(C.NextStep().about, ": Looking up what others ask for it now", "before posting, gear too")
+  G.fire("AUCTION_HOUSE_SHOW") has(C.NextStep().about, "Looking up what others ask for it now", "before posting, gear too")
   local result = C_AuctionHouse.GetItemSearchResultInfo
   C_AuctionHouse.GetItemSearchResultInfo = function(key, i)
     if key.itemLevel ~= 0 then return { buyoutAmount = 5000, quantity = 50 } end

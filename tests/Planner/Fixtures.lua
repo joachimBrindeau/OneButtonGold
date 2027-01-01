@@ -30,7 +30,7 @@ local function plan(w)
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end })
   env.profile = profile(w.profile or { point = w.points and (w.worth or 60) })
   env.rate, env.daily, env.fills, env.slots = w.rate, w.daily, w.fills, w.slots
-  env.paid, env.pays, env.pause = w.paid, w.pays, w.pause
+  env.paid, env.pays, env.pause, env.tell = w.paid, w.pays, w.pause, w.tell
   env.skill = w.points and { points = w.points, loss = w.loss or 0 }
   return P.Plan(opps, env, w.budget or 1000000)
 end

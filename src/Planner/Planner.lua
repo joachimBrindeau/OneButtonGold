@@ -13,6 +13,7 @@ P.SUPPLY_SHARE = 0.25 -- most of a material's listings we plan to buy
 local costOf
 -- What is in own, or else in base: another stock or other terms, without a copy.
 local function over(base, own) return setmetatable(own or {}, { __index = base }) end
+local function tell(env, ...) if env.tell then env.tell(...) end end
 local function profile(env) return env.profile or P.BASE end
 -- True when only runs that give skill may be planned. Not for the plan that tells what time is worth: it has no points.
 local function skillOnly(env) return env.points and profile(env).plain == 0 end
@@ -647,6 +648,8 @@ end
 --       daily(id) -> how many sell a day, asked only when there is a rate
 --       profile: one of P.PROFILES, P.BASE without. Optional
 --       skill: { points, loss }, for a profile where a skill point is worth something. See skilled(). Optional
+--       tell(stage, ...) -> what is looked at now. Optional: "compare" and how many products, "without" and the line left out, which
+--         one and of how many, "best" and what the best plan so far earns a second, "skill" when points decide the rest
 --       pause() -> called often, as a plan can take longer than a frame. Optional
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
@@ -732,6 +735,7 @@ local function earn(opps, env, budget, best)
   local plan = bestPlan(opps, best and paced(env, best.wage) or env, budget)
   plan.wage = wageOf(plan)
   if best and plan.wage <= best.wage then return best end
+  if profile(env).point <= 0 then tell(env, "best", plan.wage) end -- else skill decides, not this plan
   return earn(opps, env, budget, plan)
 end
 
@@ -741,9 +745,12 @@ end
 local function improve(opps, env, budget, best)
   if best.spend < budget * P.FILLED then return best end
   local terms = over(env, { unused = false, mostListed = env.mostListed or best.listed }) -- what is left out here needs no reason
-  local top, fewer = best, nil
+  local top, fewer, at, all = best, nil, 0, 0
+  for _, l in ipairs(best.lines) do if not l.part then all = all + 1 end end
   for _, l in ipairs(best.lines) do
     if not l.part then
+      at = at + 1
+      tell(env, "without", l, at, all)
       local rest = {}
       for _, o in ipairs(opps) do if o.key ~= l.key then rest[#rest + 1] = o end end
       local plan = earn(rest, terms, budget, best)
@@ -799,10 +806,17 @@ end
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
   env = over(env, { costs = {}, fits = noFits(), paces = {} }) -- in the terms too, so P.Learn shares them
+  local products, n = {}, 0 -- there can be several ways to make one
+  for _, o in ipairs(opps) do
+    local key = P.Product(o) or o.key
+    if not products[key] then products[key], n = true, n + 1 end
+  end
+  tell(env, "compare", n)
   local able = plannable(opps, env)
   local best = improve(able, env, budget, earn(able, env, budget))
   best.listed = nil -- only for the search, and plans are saved
   if not env.skill or profile(env).point <= 0 then return best, over(paced(env, best.wage), { pace = best.wage }) end
+  tell(env, "skill")
   local needs = lossNeeded(opps, env, budget)
   local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)

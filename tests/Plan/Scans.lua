@@ -8,7 +8,7 @@ local C
 do
   C = G.start() G.learn() G.meetMerchant() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan()
-  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Reading prices for your next plan (0 goods)...", "says so") eq(C.NextStep().run, nil, "waits")
+  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Reading prices (0 goods)", "says so") eq(C.NextStep().run, nil, "waits")
   G.finish() eq(#C.Lines(), 1, "planned by itself")
   local plan = OneButtonGoldCharDB.plan C.Fresh() eq(OneButtonGoldCharDB.plan, plan, "only when asked")
   C.Scan() has(text(), "Reading prices") C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
@@ -34,7 +34,7 @@ do
   local function newer() OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 end
   local function leave() G.fire("AUCTION_HOUSE_CLOSED") end
   ready(true) G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "never used: stays closed") G.second() eq(G.scans, 1, "scans by itself")
-  G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0 goods)...", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
+  G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices (0 goods)", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   newer() G.finish() eq(#C.Lines(), 1, "the first plan needs no click") eq(OneButtonGoldCharDB.plan.counted, nil, "and spends nothing")
   G.askSettings() G.invest(300000) eq(C.Budget(), 300000, "the amount") eq(OneButtonGoldCharDB.plan.budget, 300000, "planned with it")
   local made = OneButtonGoldCharDB.plan newer() C.Fresh() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.settings(), nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
@@ -109,7 +109,7 @@ do
   local function ask() C.NewPlan() end
   G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 0, "new prices: no scan") G.lastScan(true)
   S.drop() eq(text(), "Nothing to do now", "says so") C.Run() eq(G.scans, 1, "old prices: scans first") eq(#C.Lines(), 0, "no plan on old prices")
-  eq(text(), "Reading prices for your next plan (0 goods)...", "says what for") eq(C.NextStep().about, "Your plan follows by itself", "and what comes")
+  eq(text(), "Reading prices (0 goods)", "says what for") eq(C.NextStep().about, "Your plan follows by itself", "and what comes")
   G.finish() eq(#C.Lines(), 1, "planned") eq(G.scans, 1, "one scan")
   C.Scan() eq(C.NextStep().about, "All goods on sale", "work left: no word about leaving")
   C.Lines()[1].left = 0 has(C.NextStep().about, "You can leave") C.Lines()[1].toPost = 1 eq(C.NextStep().about:find("leave"), nil, "not with goods to post")
@@ -121,7 +121,7 @@ end
 -- A scan stops our own searches, which would spoil it, but not a purchase that waits for the player.
 do
   C = G.start() S.planCraft() G.scanner(false)
-  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking prices (1 of 2)...") C.Scan() eq(text(), "Reading prices for your next plan (0 goods)...", "not checking") eq(C.NextStep().run, nil, "waits")
+  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "(1 of 2)") C.Scan() eq(text(), "Reading prices (0 goods)", "not checking") eq(C.NextStep().run, nil, "waits")
   G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(S.said("could not check"), false, "a long scan skips no check") eq(S.said("in 60 seconds"), true, "says how long it took")
 end
 

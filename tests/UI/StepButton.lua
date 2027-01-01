@@ -191,7 +191,7 @@ for _, order in ipairs({ "CBI", "BCI", "CIB", "BIC" }) do
       eq(button.enabled, false, "soft interact cannot offer a craft from half-updated bags: " .. what)
       G.second()
       eq(button.enabled, false, "the ticker cannot offer a craft from half-updated bags: " .. what)
-      if order == "CBI" and event == "C" and not last then has(button.text, "Crafting 2 of 2") end -- a running batch still shows its progress
+      if order == "CBI" and event == "C" and not last then has(button.text, "(2 of 2)") end -- a running batch still shows its progress
     end
     G.tick()
     eq(button.enabled, not last, "the next step uses settled counts: " .. what)
@@ -248,11 +248,11 @@ do -- Mail has its own progress, even while a bag update keeps the lists steady.
   G.inbox = { { kind = "seller", id = 5, n = 1, cash = 100, bid = 100 }, { kind = "seller", id = 5, n = 2, cash = 200, bid = 200 } }
   G.openMail()
   local button = OneButtonGoldFrame.go
-  eq(button.text, "Collecting mail 1 of 2...", "collection begins")
+  eq(button.text, "Collecting mail: Item5 (1 of 2)", "collection begins")
   G.fire("BAG_UPDATE_DELAYED")
   table.remove(G.inbox, G.looted) G.looted = nil
   G.tick()
-  eq(button.text, "Collecting mail 2 of 2...", "the button advances after settlement")
+  eq(button.text, "Collecting mail: Item5 (2 of 2)", "the button advances after settlement")
   G.deliver()
   eq(button.text:find("Collecting", 1, true), nil, "then collection finishes")
 end
@@ -295,16 +295,33 @@ OneButtonGoldFrame.go.scripts.OnClick() eq(OneButtonGoldFrame.go.text, "Getting 
 -- Between the click and the plan, the window says what it waits for.
 do
   C = G.start(true) G.learn() G.meetMerchant() OneButtonGoldFrame:Show() S.drop() G.bind = nil
-  C.MakePlan() G.draw() eq(G.rows[1].text, "Loading your items...", "no empty window") eq(OneButtonGoldFrame.go.text, "Making your plan...", "the button too") eq(OneButtonGoldFrame.go.enabled, false, "waits")
-  G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(G.rows[1].text ~= "Loading your items...", true, "then the plan")
+  C.MakePlan() G.draw() for _, r in ipairs(G.rows) do eq((r.text or ""):find("Loading your items"), nil, "nothing said twice") end eq(OneButtonGoldFrame.go.text, "Loading your items...", "the button tells") eq(OneButtonGoldFrame.go.enabled, false, "waits")
+  G.bind = 0 G.retry() eq(#C.Lines() > 0, true, "planned") eq(#G.rows > 0, true, "then the plan")
+end
+
+do -- Our own work goes faster than anybody reads: a text stays for a moment, then the newest follows. What the game does shows at once.
+  C = G.start(true)
+  local ns, what, count, ours, rate = G.ns, "Comparing 84 products", nil, true, nil
+  C.NextStep = function() local s = ns.Waiting("plan", what, count, nil, ours) s.rate = rate return s end
+  OneButtonGoldFrame:Show()
+  local button, bar = OneButtonGoldFrame.go, OneButtonGoldFrame.gold.rate
+  eq(button.text, "Comparing 84 products...", "what happens")
+  what, count, rate = "Better without Item1?", ns.Turn(1, 3), 500 ns.RefreshStep() eq(button.text, "Comparing 84 products...", "too soon to read")
+  what, count, rate = "Better without Item2?", ns.Turn(2, 3), 700 ns.RefreshStep() G.ms = G.ms + 500 G.tick()
+  eq(button.text, "Better without Item2? (2 of 3)", "the newest one") has(bar.text, "Best so far") has(bar.text, "700c") has(bar.text, "per hour")
+  ns.UI.Refresh() has(bar.text, "700c", "a redraw keeps it")
+  ours, rate, what, count = nil, nil, "Collecting mail: Item1", ns.Turn(1, 2) ns.RefreshStep() count = ns.Turn(2, 2) ns.RefreshStep()
+  eq(button.text, "Collecting mail: Item1 (2 of 2)", "the game at once")
+  ns.UI.Refresh() eq(bar.text:find("Best so far"), nil, "gone with the planning")
+  eq(ns.Turn(1, 1), nil, "one of one tells nothing") eq(ns.Waiting("plan", "Better without Item1?").text, "Better without Item1?", "no dots after a question")
 end
 
 -- A scan loads thousands of items: only the button follows it, the list is not drawn again each time.
 do
   C = G.start(true) S.planCraft() OneButtonGoldFrame:Show() G.scanner(true)
-  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Making your plan...", "waiting for the auction count") G.throttled = false G.second() G.second() eq(C.Scanning(), true, "scans") local drawn = G.rows
+  G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Counting your auctions...", "waiting for the auction count") G.throttled = false G.second() G.second() eq(C.Scanning(), true, "scans") local drawn = G.rows
   for i = 11, 90 do G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
-  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0 goods)...", "the button follows")
+  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices (0 goods)", "the button follows")
   G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
 end
 

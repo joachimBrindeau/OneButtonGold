@@ -76,8 +76,8 @@ do
     costs[i], prices[100 + i] = cost, sale(math.ceil((cost + gain) / 0.95), 20)
   end
   local pauses, tried = 0, 0
-  local function plan(budget)
-    return F.plan({ recipes = recipes, prices = prices, vendor = costs, pause = function() pauses = pauses + 1 end, budget = budget,
+  local function plan(budget, tell)
+    return F.plan({ recipes = recipes, prices = prices, vendor = costs, pause = function() pauses = pauses + 1 end, budget = budget, tell = tell,
       seconds = function() tried = tried + 1 return 0 end })
   end
   local p = plan(10000)
@@ -85,6 +85,16 @@ do
   for _, l in ipairs(p.lines) do eq(l.output ~= 101, true, "without the one that gains the most alone") end
   eq(p.listed, nil, "nothing of the search is saved")
   assert(tried < 50, "what stays the same is not worked out again, tried " .. tried)
+  do -- It tells what it looks at, and that changes nothing.
+    local seen, rates = {}, {}
+    local told = plan(10000, function(stage, what, at, all)
+      if stage == "best" then rates[#rates + 1] = what end
+      seen[#seen + 1] = stage == "without" and ("without %d of %d"):format(at, all) or stage
+    end)
+    eq(seen[1], "compare", "first how many there are") G.has(table.concat(seen, ","), "without 1 of 5,") G.has(table.concat(seen, ","), "without 5 of 5")
+    eq(math.max(unpack(rates)), told.wage, "the best it told is the plan we get") eq(rates[1] < told.wage, true, "better than the first")
+    eq(told.profit, p.profit, "the same plan") eq(#told.lines, #p.lines, "with the same products")
+  end
   eq(#plan(100000).lines, 7, "all of them when there is gold for all")
   -- Batches that cost more than the gold are not tried one by one.
   recipes, pauses, prices[101] = { recipes[1] }, 0, sale(5000, 5000000)

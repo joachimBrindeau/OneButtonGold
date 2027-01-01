@@ -120,7 +120,8 @@ function A.HeldUp()
 end
 -- Several of the same: which one this is, first, as a long text is cut at its end.
 function A.InTurn(done, remaining, text)
-  return done + remaining > 1 and ("%d of %d: %s"):format(done + 1, done + remaining, text) or text
+  local turn = ns.Turn(done + 1, done + remaining)
+  return turn and turn .. ": " .. text or text
 end
 -- id: only the prices of this item, as we just bought some.
 function A.ForgetPrices(id)
@@ -141,10 +142,9 @@ function A.Settled(tiers)
   return true
 end
 
--- The button stays calm: which item it is goes in the tooltip.
 -- at, all: which of how many this is, told when there are several.
 function A.CheckingStep(phase, id, about, at, all)
-  return ns.Waiting(phase, "Checking prices" .. ((all or 1) > 1 and (" (%d of %d)"):format(at, all) or "") .. "...", ns.Name(id) .. ": " .. about)
+  return ns.Waiting(phase, "Checking price: " .. ns.Name(id), ns.Turn(at, all), about)
 end
 
 ---------------------------------------------------------------- events

@@ -114,7 +114,7 @@ end
 -- Plan only what we can make with this many more of a material.
 local function shrink(s, qty, commodity)
   ns.db.single[s.id] = not commodity or nil
-  ns.Changed(s.id, commodity and ("%d of %d at %s or less"):format(qty, s.qty, ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
+  ns.Changed(s.id, commodity and ("%s at %s or less"):format(ns.Of(qty, s.qty), ns.Money(ns.BuyLimit(s))) or "Not sold in bulk")
   local _, lines = buyable()
   ns.Planner.Shrink(lines, s.id, ns.Incoming(s.id) + math.max(0, qty - (s.delivery or 0)), ns.Incoming)
   ns.Sources.live[s.id], failed = { supply = qty }, true
@@ -185,7 +185,7 @@ local function checkStep()
   -- Plans again with what we found, by itself within a second. When no plan can be made, we go on with what is left of this one.
   replan = function() failed, replan = nil, nil ns.Core.NewPlan() end
   A.Look()
-  return ns.Step("plan", "Making a new plan...", replan, "Prices or stock changed. Uses your gold for what pays now")
+  return ns.Step("plan", "Make a new plan", replan, "Prices or stock changed. Uses your gold for what pays now")
 end
 -- Planning spends nothing, so it needs no click. Not once materials are paid, such as by hand meanwhile.
 function A.Replan() if replan and not ns.Core.InUse() then replan() end end

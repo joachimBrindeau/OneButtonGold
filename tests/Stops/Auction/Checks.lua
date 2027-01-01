@@ -36,14 +36,14 @@ do
   end
   do -- the last material is short: shrunk before the first is bought
     start() G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1)
-    has(text(), "Making a new plan") eq(left(), 2, "two crafts") eq(G.started, 0, "nothing bought") eq(G.ns.Sources.live[4].supply, 4, "what a new plan can get")
+    has(text(), "Make a new plan") eq(left(), 2, "two crafts") eq(G.started, 0, "nothing bought") eq(G.ns.Sources.live[4].supply, 4, "what a new plan can get")
     local c = phase("changes")[1] eq(c.why, "4 of 10 at 66c or less", "how many of how many, and our limit") eq(logged("changed", c.why), true, "logged")
     local old, make = OneButtonGoldCharDB.plan, C.MakePlan C.MakePlan = function() end C.Run() C.MakePlan = make -- it could not be made
     eq(OneButtonGoldCharDB.plan, old, "kept") has(text(), "Buy 4 Item1")
   end
   do -- a failed check plans again by itself, but never drops what is paid
     local made, make = 0, nil
-    local function fail() start() make, made = C.MakePlan, 0 C.MakePlan = function() made = made + 1 end G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1) has(text(), "Making a new plan") end
+    local function fail() start() make, made = C.MakePlan, 0 C.MakePlan = function() made = made + 1 end G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") end
     fail() G.second() eq(made, 1, "by itself") G.second() eq(made, 1, "once") C.MakePlan = make
     fail() OneButtonGoldCharDB.plan.bought = true G.second() eq(made, 0, "not after paying") C.MakePlan = make
     fail() OneButtonGoldCharDB.plan.profit = OneButtonGoldCharDB.plan.expected local goesOn = C.GoesOn C.GoesOn = function() return true end
@@ -54,7 +54,7 @@ do
     table.insert(C.Lines(), { key = "y", output = 6, yield = 1, prof = "X", recipe = 78, inputs = { { id = 1, qty = 2, unit = 100, source = "ah" } },
       left = 5, runs = 5, toPost = 0, unitCost = 320, price = 900, usual = 1000, profit = profit, spend = 0, share = 0 })
     G.market[6], G.market[3] = { { 900, 500 } }, { { 340, 500 } } answer(3) answer(6) answer(1)
-    has(text(), again and "Making a new plan" or "Buy 10 Item1")
+    has(text(), again and "Make a new plan" or "Buy 10 Item1")
   end
   do -- the last material is too expensive: nothing is bought
     start() G.market[4] = { { 67, 5000 } } answer(3) answer(4) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
@@ -225,9 +225,9 @@ do
   -- listings below our cost: no price to match at all
   start() G.market[3] = { { 300, 500 } } answer(3) text() eq(left(), 0, "dropped") eq(G.started, 0, "started")
   -- the material we buy first is short: the plan shrinks before it is bought
-  start() G.market[1] = { { 100, 4 } } answer(3) answer(4) answer(1) has(text(), "Making a new plan") eq(left(), 2, "two crafts")
+  start() G.market[1] = { { 100, 4 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") eq(left(), 2, "two crafts")
   -- both are short: the second is still checked after the first shrank the plan
-  start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Making a new plan") eq(left(), 1, "one craft") eq(G.started, 0, "nothing bought")
+  start() G.market[4], G.market[1] = { { 60, 4 } }, { { 100, 2 } } answer(3) answer(4) answer(1) has(text(), "Make a new plan") eq(left(), 1, "one craft") eq(G.started, 0, "nothing bought")
   -- prices for posting are not reused for buying: gear in the bags can have another key than the plain item
   start() G.items[3], G.market[3], C.Lines()[1].toPost = true, { { 900, 500 } }, 1 G.add(3, 1) answer(3) has(text(), "Post 1 Item3")
   G.bound[3] = true local asked = #G.searches has(S.checking(), "Checking Item3") eq(#G.searches, asked + 1, "asked again")

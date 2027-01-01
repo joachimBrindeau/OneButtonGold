@@ -224,7 +224,7 @@ do -- the window lists them in a section of their own, which the button opens
   end
   split({ { 800, 50 } }, true)
   eq(C.NextStep().phase, "cancel", "the section of the button") eq(listed(), "40 Repost at 800c, 60 Repost at 800c", "each auction, not the player's own goods")
-  C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling..., 60 Repost at 800c", "the first is on its way")
+  C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling, 60 Repost at 800c", "the first is on its way")
   G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
   G.clock = G.clock + 31 eq(listed(), "60 Repost at 800c", "stays while the price is asked again")
   G.fire("AUCTION_HOUSE_CLOSED") eq(listed(), "60 Repost at 800c", "listed anywhere") has(text(), "Collect your returned goods", "the first comes back before the next trip")
@@ -237,7 +237,7 @@ do -- the window lists them in a section of their own, which the button opens
   known.ends = nil eq(listed(), "60 Repost at 800c") G.clock = G.clock + 3 * 86400 eq(listed(), "", "prices too old to know")
   local results
   undercut({ { 800, 50 } }, function() results, G.results = G.results, function() end end) G.results = results
-  has(text(), "Checking prices") eq(listed(), "", "a scan alone is not enough") G.results(5) has(text(), "Cancel 100 Item5") eq(listed(), "100 Repost at 800c", "the listings confirm it")
+  has(text(), "Checking price: ") eq(listed(), "", "a scan alone is not enough") G.results(5) has(text(), "Cancel 100 Item5") eq(listed(), "100 Repost at 800c", "the listings confirm it")
   undercut({ { 40, 50 } }) eq(S.phase("cancel"), nil, "not below our cost")
   undercut({ { 800, 50 } }) local none = OneButtonGoldCharDB.undercut G.fire("AUCTION_HOUSE_CLOSED")
   eq(text(), "Go to the Auction House to cancel", "leads there, as every section does") eq(C.NextStep().phase, "cancel")
@@ -284,7 +284,7 @@ do -- a run: one click each, with nothing asked in between
   C.Run() has(text(), "Cancelling", "then waits for its answer") G.fire("AUCTION_HOUSE_AUCTION_CREATED", 1) G.second()
   G.fire("AUCTION_CANCELED", 71) has(text(), "2 of 2: Cancel 100 Item5", "the next at once")
   eq(#G.searches, searches, "no lookup in between") eq(G.asked, asked, "nor a count")
-  G.clock = G.clock + 30 has(text(), "Checking prices") eq(#G.searches, searches + 1, "an old price is asked again")
+  G.clock = G.clock + 30 has(text(), "Checking price: ") eq(#G.searches, searches + 1, "an old price is asked again")
   G.results(5) has(text(), "2 of 2: Cancel 100 Item5", "the run goes on") C.Run() eq(G.withdrawn, 70, "one click each")
   G.fire("AUCTION_CANCELED", 70) G.second() eq(G.asked, asked + 1, "counted after the last")
 end

@@ -176,10 +176,10 @@ function K.Rest()
   if not C.Collecting() then return ns.Step("plan", "Learn a crafting profession first") end
   if not current() then
     if broken then return ns.Step("plan", "No route. Click to try again", K.Refresh, "Something went wrong while planning it") end
-    return ns.Waiting("plan", "Planning your route...", nil, true)
+    return ns.Waiting("plan", "Planning your route", nil, nil, true)
   end
   if #route.locked + #route.stops == 0 then
-    if route.loading then return ns.Waiting("plan", "Planning your route...", nil, true) end
+    if route.loading then return ns.Waiting("plan", "Planning your route", nil, nil, true) end
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source"
       or next(missing(prof)) and "You refused every recipe that is left" or "You know every recipe")
   end

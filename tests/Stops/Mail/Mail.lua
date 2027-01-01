@@ -24,11 +24,11 @@ local function skipped(id) return said("The game did not hand over Item" .. id .
 ---------------------------------------------------------------- refusals and timeouts at the mailbox
 purchase()
 G.fire("MAIL_SHOW") has(text(), "Collect ") click()
-for _ = 1, 41 do G.tick() eq(text(), "Collecting mail 1 of 1...", "waiting for the same mail") end
+for _ = 1, 41 do G.tick() eq(text(), "Collecting mail: Item1...", "waiting for the same mail") end
 eq(said("did not hand over"), false, "patient until the 6.3-second timeout")
 G.tick() eq(skipped(1), true, "does not guess at the cause")
 eq(G.tick(), 0, "stops checking")
-click() G.pending = true ticks(80) has(text(), "Collecting mail 1 of 1") G.pending = nil -- the server is slow
+click() G.pending = true ticks(80) has(text(), "Collecting mail: ") G.pending = nil -- the server is slow
 G.said = {} G.looted = nil refuse()
 eq(skipped(1), true, "an unnamed refusal has no known cause")
 awaited(200, "still awaited") has(text(), "Collect ")
@@ -120,7 +120,7 @@ do -- a refusal report cannot override the inbox or leak to the next command
   collect({ back, back })
   G.fire("MAIL_FAILED", 5) leaves()
   G.tick() eq(G.looted, 1, "a mail that actually left does not exclude its item")
-  G.looted = nil G.tick() has(text(), "Collecting mail 2 of 2")
+  G.looted = nil G.tick() has(text(), "(2 of 2)")
   G.looted = 1 G.deliver() update()
   eq(line().toPost, 104, "both returns count once despite the event")
 end
@@ -368,7 +368,7 @@ for _, kind in ipairs({ "expired", "cancelled" }) do
   eq(OneButtonGoldCharDB.posted.Item5.qty, 4, "the posted record stays while the mail is unread")
   eq(OneButtonGoldCharDB.returning[5], kind == "cancelled" and 4 or nil, "the returning count stays")
   eq(sales(5), nil, "no expiry recorded yet")
-  has(text(), "Collecting mail 1 of 1")
+  has(text(), "Collecting mail: ")
   G.pending, back.loading = nil, nil update() G.tick()
   G.deliver() update() G.tick()
   eq(line().toPost, 104, "the " .. kind .. " goods count once when taken")
@@ -454,7 +454,7 @@ G.new() AUCTION_EXPIRED_MAIL_SUBJECT = "%s: expired" G.login() -- a language wit
 G.inbox = { mail("letter", 4, 1) } G.fire("MAIL_SHOW") nothing()
 G.inbox[2] = mail("expired", 5, 4) has(text(), "Collect ")
 purchase() G.inbox[1].stacks = 10 collect()
-G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: still awaited in full") has(text(), "Collecting mail ")
+G.inbox[1].stacks, G.inbox[1].n = 4, 80 G.tick() awaited(200, "partly emptied: still awaited in full") has(text(), "Collecting mail: ")
 G.deliver() awaited(nil, "every attachment counts")
 purchase() G.inbox[1].invoice, G.inbox[1].n = 200, 80 collect() G.deliver() awaited(120, "what is attached counts, not the invoice")
 

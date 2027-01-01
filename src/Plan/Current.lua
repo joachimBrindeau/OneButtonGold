@@ -5,15 +5,18 @@ local _, ns = ...
 -- about: one short line on what happens and why, shown in the tooltip of the button.
 -- skip: what the skip button leaves out, for Core.SkipItem. Nil while waiting, or when nothing else could be done instead.
 function ns.Step(phase, text, run, about, skip) return { phase = phase, text = text, run = run, about = about, skip = skip } end
--- A step that waits by itself: nothing for the player to do. ours: for our own code, not for the game. Can be a function, asked again.
-function ns.Waiting(phase, text, about, ours)
+-- A step that waits by itself: nothing for the player to do. The one way to word a wait: what happens, on which item, and how far it is.
+-- what: without dots, they come by themselves, but not after a question or a name that still loads. count: such as ns.Turn(3, 12), nil when nobody knows.
+-- ours: for our own code, not for the game. Can be a function, asked again.
+function ns.Waiting(phase, what, count, about, ours)
+  local text = count and ("%s (%s)"):format(what, count) or what:find("[?.]$") and what or what .. "..."
   local step = ns.Step(phase, text, nil, about)
   step.waits, step.ours = true, ours
   return step
 end
 -- The click that buys goods, and the wait for them. goods, price: in words.
 function ns.BuyStep(phase, goods, price, run, about, skip) return ns.Step(phase, ("Buy %s, %s"):format(goods, price), run, about, skip) end
-function ns.Buying(phase, goods) return ns.Waiting(phase, "Buying " .. goods .. "...") end
+function ns.Buying(phase, goods, count) return ns.Waiting(phase, "Buying " .. goods, count) end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end

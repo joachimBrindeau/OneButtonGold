@@ -9,7 +9,8 @@ function S.text() return G.ns.Core.NextStep().text end
 -- The same, with the item whose price is being checked, which only the tooltip tells: "Checking Item3: why".
 function S.checking()
   local step = G.ns.Core.NextStep()
-  return step.text:find("^Checking prices") and "Checking " .. step.about or step.text
+  local id = step.text:match("^Checking price: (Item%d+)")
+  return id and ("Checking %s: %s"):format(id, step.about) or step.text
 end
 function S.planned() G.ns.Core.MakePlan() return #G.ns.Core.Lines() end
 function S.line() return G.ns.Core.Lines()[1] end

@@ -73,14 +73,14 @@ end
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
-  if asks() then return ns.Waiting("craft", "Answer the question about your enchant", "The next one waits for it") end
+  if asks() then return ns.Waiting("craft", "Answer the question about your enchant", nil, "The next one waits for it") end
   if batch then
     local l = batch.line
-    return ns.Waiting("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Crafts(l, batch.total)))
+    return ns.Waiting("craft", "Crafting " .. ns.LineName(l), ns.Turn((batch.done + 1) * l.yield, batch.total * l.yield))
   end
   if not prof then return end
   local casting = UnitCastingInfo("player")
-  if casting then return ns.Waiting("craft", "Casting " .. casting .. "...") end
+  if casting then return ns.Waiting("craft", "Casting " .. casting) end
   for _, line in ipairs(M.Lines()) do
     local n = line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
@@ -89,7 +89,7 @@ function M.Step()
       local guid, loc
       if not line.output then guid, loc = ns.Sources.Target(ns.char.recipes[line.recipe] or line) end
       if not (line.output or guid) then
-        missing = missing or ns.Waiting("craft", "Looking for an item to enchant...", "The game has not told yet which of your items fit")
+        missing = missing or ns.Waiting("craft", "Looking for an item to enchant", nil, "The game has not told yet which of your items fit")
       elseif places then -- Blizzard's own button is disabled then too
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, skip)
       else

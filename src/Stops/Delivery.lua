@@ -166,7 +166,7 @@ function Stop.Step()
   if s.refused then progress = nil return end
   if r and r.by.vendor then return ns.Merchant.Delivery(s, r) end
   if asked and asked.step == s then
-    return ns.Waiting("delivery", asked.targets and "Waiting for the game to confirm the item use..." or "Waiting for the game's quest window...")
+    return ns.Waiting("delivery", asked.targets and "Waiting for the game to confirm the item use" or "Waiting for the game's quest window")
   end
   if r and r.by.use then
     local costs = counts(r.takes and r.takes[s.alt])

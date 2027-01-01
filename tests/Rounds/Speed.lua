@@ -55,7 +55,7 @@ local function round(how)
     { "from Trader Bob", function() G.leave() G.fire("MERCHANT_SHOW") end },
     { "Auction House", function() G.leave() G.fire("AUCTION_HOUSE_SHOW") end },
     { "at a mailbox", function() G.leave() G.openMail() end },
-    { "^Checking prices", function() answer("price", prices) end },
+    { "^Checking price: ", function() answer("price", prices) end },
     { "^No complete prices", function() answer("price", prices) end }, -- asked again until they come
     { "^Getting final price", function() answer("quote", function() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) end) end },
     { "^Buying ", function() answer("purchase", function() G.fire("COMMODITY_PURCHASE_SUCCEEDED") end) end },

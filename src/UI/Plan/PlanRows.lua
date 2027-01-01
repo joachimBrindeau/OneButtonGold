@@ -57,8 +57,8 @@ function ns.UI.PlanRows(active)
   end
   local rows, plan, totals, exchange = {}, ns.char.plan, ns.Collector.Totals(), ns.Exchanges.Missing()
   local function tell(text, note, stands) rows[#rows + 1] = ns.UI.Line(text, note, ns.UI.NOTE_ICON, { active = stands }) end
-  if totals then tell(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), true) end
-  local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
+  if totals then tell(totals.name .. " recipes", ns.Of(totals.known, totals.all), true) end
+  local why = #ns.Lines() == 0 and not ns.Core.Planning() and plan and plan.why or {}
   for i, w in ipairs(why) do tell(w[1], w[2], i == 1) end
   for prof, loss in pairs(plan and plan.needs and ns.Core.PaysForSkill() and plan.needs or {}) do
     if loss > (ns.char.loss or 0) then tell(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point") end
@@ -74,7 +74,7 @@ function ns.UI.PlanRows(active)
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
-  if #rows == 0 then tell("Nothing to do yet", nil, true) end
+  if #rows == 0 and not ns.Core.Planning() then tell("Nothing to do yet", nil, true) end
   local addons = ns.UI.AddonLines()
   if addons[1] then ns.UI.Section(rows, "addons", "Set up more addons", #addons .. " missing", addons) end
   return rows
