@@ -246,13 +246,16 @@ A module may read another module's table only inside functions, never while load
 `Profiles.lua` is the only file to tune. `P.BASE` has every setting, with its meaning and default. `P.PROFILES` lists the profiles: each has a `key`, a `label`, `about` for its tooltip, and only the settings that differ.
 - The core reads settings and never asks which profile it is: no `if` on a key. The planner gets the profile as `env.profile`, other files ask `C.Profile()`. `C.PaysForSkill()` tells whether skill points count towards the value of the current plan, `C.GivesSkill(recipe, points)` whether a recipe still gives any. `C.SetLeveling(id)` stores the profession's spell ID in `ns.char.level`, nil for all. `Sources.Points` reads that choice directly. A changed choice returns true from `C.SetLeveling` when the current profile pays for skill, so the caller can refresh the plan after saving the other settings.
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
+- No other file names a profile, which `tests/Base/Structure.lua` checks. Texts use `Planner.LabelWith(setting)`. `C.UsesPrices()` tells whether plans need prices of the Auction House.
+- No profile posts for less than a vendor pays: `Planner.Floor(line, vendor)` is the one lowest price.
+- The order of steps is the same in every profile: a recipe that changes a plan not yet begun, the plan, new auction mail, then other recipes. `Collector.Go` words the way to each of them.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 
 ## Selling what the character holds
 - A profile with `clean` above 0, as Cleaner, sells all goods it may. `C.Cleans()` tells. It plans only crafts that use held goods, for no more runs than those go into, and no resales.
 - `Plan/Clean.lua` alone decides what may go. `ns.PlanBags`, `ns.PlanBank`, `ns.PlanPostable` and `ns.PlanVendorable` count it. In other profiles they give the counts of the game. `ns.ForSale()` lists the items, `ns.Staying()` the rest with the reason.
 - `ns.char.banked` is how many of each item in the bank may go, read while it is open. Nil until then: `ns.BankUnread()`. `ns.char.brought` counts goods that came into the bags for the plan. With the bags off, only those may go, so whatever brings goods in must call `ns.Brought(id, qty)`.
-- Goods nobody paid for have `unitCost` 0. `line.least` is what a vendor pays for one, and no post brings less. It is never stored as cost.
+- Goods nobody paid for have `unitCost` 0. What a vendor pays for one is never stored as cost. `ns.WhyNoSale()` is the one reason why there is nothing to sell, for the button and the window.
 - `ns.ToVendor()` lists what a vendor should get. Only with `clean` is he worth a trip, or the bank a visit, for that.
 
 ## The route of a collector

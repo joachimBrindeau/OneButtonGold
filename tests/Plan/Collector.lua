@@ -94,6 +94,9 @@ start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation
 
 -- a vendor: led there, bought by a click at his real price, used, and gone
 eq(text(), "Buy the recipe for Recipe90 from Npc1", "the first stop") eq(C.NextStep().near.x, 0.3, "with its place")
+-- new auction mail can bring the gold for it, as in every profile
+OneButtonGoldCharDB.posted.Item9 = { id = 9, qty = 1, cost = 10 } G.fire("UPDATE_PENDING_MAIL") has(text(), "Collect your auction mail", "the mail comes first")
+OneButtonGoldCharDB.posted.Item9, OneButtonGoldCharDB.news = nil, nil eq(text(), "Buy the recipe for Recipe90 from Npc1", "then the recipe")
 local function counter(goods)
   UnitName = function(unit) return unit == "npc" and "Npc1" or "Me" end
   G.npc, G.goods = "Creature-0-0-0-0-1-0", goods

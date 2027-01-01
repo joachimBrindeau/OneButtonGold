@@ -100,11 +100,11 @@ local function stock(id)
   return ns.AfterDeliveries(id, ns.PlanAtHand(id) + ns.Mailed(id)) + ns.Unsold(id)
 end
 
--- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
+-- What one of the goods still to post must bring, at least what a vendor pays. Nil without any. Not those left over: the new plan looks at them again.
 local function least(id)
   local most
   for _, l in ipairs(ns.LinesToPost(id)) do if not l.spare then most = math.max(most or 0, P.Least(l)) end end
-  return most
+  return most and math.max(most, ns.Sources.VendorPays(id) or 0)
 end
 
 -- What a new plan may use as materials.
@@ -233,12 +233,6 @@ local function usableBy(recipes)
   for id, list in pairs(recipes) do out[id] = usable(list) end
   return out
 end
--- Why a plan that cleans has nothing to craft or post.
-local function whyClean()
-  if ns.char.keepBags and ns.char.keepBank then return { { "Bags and bank are both off" }, { "Turn one on in the gear" } } end
-  if next(ns.ForSale()) then return { { "Nothing to craft or post now" }, { "A vendor gets the rest, or it stays" } } end
-  return { { "Nothing left to sell" } }
-end
 
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
@@ -280,7 +274,7 @@ local function make(job)
     local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
-      or C.Cleans() and whyClean() or whyEmpty(fitting, env.price, budget)
+      or C.Cleans() and ns.WhyNoSale() or whyEmpty(fitting, env.price, budget)
   end
   local current = plan
   if not goals then

@@ -163,9 +163,10 @@ A.FEW = 0.05
 local ABSURD = 1.5 -- times the usual price: we never ask more
 
 -- The lowest listing worth matching. A few units below our cost do not count.
+-- vendor: what a vendor pays for one, when he can have them instead.
 -- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
-function A.MatchPrice(line, qty, tiers)
-  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line), 0, 0, nil, nil
+function A.MatchPrice(line, qty, tiers, vendor)
+  local floor, below, listed, lowest, cheapest = ns.Planner.Floor(line, vendor), 0, 0, nil, nil
   for _, t in ipairs(tiers) do
     listed = listed + t.qty
     if t.qty > 0 then cheapest = cheapest or t.price end
@@ -227,12 +228,13 @@ end
 
 -- What to ask for these goods. Nil when it would lose money: then they are put on hold.
 local function priceOf(g, tiers)
-  local unit, low = A.MatchPrice(g.line, g.line.toPost, tiers)
+  local vendor = ns.Sources.VendorPays(g.id) or 0
+  local unit, low = A.MatchPrice(g.line, g.line.toPost, tiers, vendor)
   g.unit, g.margin = unit, ns.Planner.Net(unit or low) - g.line.unitCost
   g.from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
   if unit then return true end
   -- A vendor pays more: no longer to post, so that he gets it.
-  if g.line.spare and ns.Planner.Least(g.line) > g.line.unitCost then
+  if vendor > ns.Planner.Least(g.line) then
     if low then ns.Sources.live[g.id] = { price = low } end
     return ns.Planner.Recheck(g.line, 0)
   end

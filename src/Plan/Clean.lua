@@ -120,6 +120,13 @@ function ns.Staying()
   return out
 end
 
+-- Why a plan that cleans has nothing to craft or post, and what to do, as two rows for the window. off: the player allows nothing.
+function ns.WhyNoSale()
+  if ns.char.keepBags and ns.char.keepBank then return { { "Bags and bank are both off" }, { "Turn one on in the gear" }, off = true } end
+  if next(ns.ForSale()) then return { { "Nothing to craft or post now" }, { "A vendor gets the rest, or it stays" } } end
+  return { { "Nothing left to sell" }, { "What stays is listed under Keep for later" } }
+end
+
 -- True for a recipe that takes or makes what must stay: what is bought or made for it could not be used.
 function ns.TouchesKept(r)
   local tools = look().tools

@@ -67,10 +67,29 @@ do
   local ns, char = setup({ price = 1000 })
   ns.Core.MakePlan()
   local l = ns.Line(5)
-  eq(l.toPost, 10, "all of it") eq(l.unitCost, 0, "nobody paid") eq(l.least, 25, "what a vendor pays") eq(ns.Planner.Least(l), 25, "the least to ask")
+  eq(l.toPost, 10, "all of it") eq(l.unitCost, 0, "nobody paid")
   eq(char.paid[5], nil, "what a vendor pays is no cost")
   ns.Core.SetProfile("earner")
   eq(ns.Line(5), nil, "leaving the profile drops what nobody paid for")
+end
+
+-- No profile posts for less than a vendor pays, whatever the goods cost.
+for _, p in ipairs(G.ns.Planner.PROFILES) do
+  local ns, char = setup({ price = 50, sells = 100 })
+  char.mode, char.paid[5] = p.key, 10
+  char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 10, 10) })
+  G.fire("AUCTION_HOUSE_SHOW") S.text() G.results(5) S.text()
+  eq(#G.posted, 0, p.key .. ": not posted") eq(S.text():find("^Post "), nil, p.key .. ": nor offered")
+  local line = { unitCost = 10, usual = 50 }
+  eq((ns.Auction.MatchPrice(line, 10, { { price = 50, qty = 100 } }, 100)), nil, p.key .. ": a vendor pays more")
+  eq((ns.Auction.MatchPrice(line, 10, { { price = 50, qty = 100 } }, 20)), 50, p.key .. ": he pays less")
+end
+
+-- The button and the window give one reason when nothing may be sold.
+do
+  local ns = setup({ price = 1000 })
+  ns.Core.SetCleaning(true, true) ns.Core.MakePlan()
+  eq(S.text(), ns.WhyNoSale()[1][1], "the same words") eq(ns.Core.NextStep().run, nil, "nothing to click")
 end
 
 -- The bank: read once, then counted without it.
@@ -195,12 +214,12 @@ do -- goods that come back while the game does not tell yet what a vendor pays w
   ns.Planner.Inherit(new, l)
   eq(ns.ReadyToPost(new), false, "nor by the line that takes them over")
   pays = 25
-  eq(ns.ReadyToPost(l), true, "known now") eq(ns.Planner.Least(l), 25, "and the least to ask")
-  eq(ns.ReadyToPost(new), true, "there too") eq(ns.Planner.Least(new), 25, "with the same floor")
+  eq(ns.ReadyToPost(l), true, "known now")
+  eq(ns.ReadyToPost(new), true, "there too")
   pays = nil
   char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 10, 5) })
   char.mode = "earner"
-  eq(ns.ReadyToPost(ns.Line(5)), true, "no other profile asks what a vendor pays")
+  eq(ns.ReadyToPost(ns.Line(5)), false, "the same in every profile")
 end
 
 do -- goods in the bank that the game has not loaded yet: the plan waits for them, but not for ever

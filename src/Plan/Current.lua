@@ -43,9 +43,8 @@ function ns.GoodsLine(id, qty, unit, loss)
   local _, _, brought, sales = ns.Sources.Sales(ns.Name(id))
   local price = seen and ns.Planner.Ask(seen, brought, sales) or usual -- as a plan expects, or its sales would look worse than planned
   local l = ns.Planner.NewLine({ key = ns.VendorKey(id), output = id, yield = 1 }, {}, unit,
-    { price = price, usual = usual, days = seen and seen.days, loss = loss, least = ns.Core.Cleans() and ns.Sources.VendorPays(id) or nil })
+    { price = price, usual = usual, days = seen and seen.days, loss = loss })
   ns.Planner.Retire(l, qty)
-  l.unread = ns.Core.Cleans() and not ns.Sources.VendorPays(id) or nil
   return l
 end
 ns.LOSS = "Would lose %s each"
@@ -77,16 +76,8 @@ function ns.Posted(id, n)
     n = n - part
   end
 end
--- Whether we know what a line must bring. unread: what a vendor pays was still loading, and only a profile that cleans asks for it.
-local function floorKnown(line)
-  if line.unread and ns.Core.Cleans() then
-    local pays = ns.Sources.VendorPays(line.output)
-    if not pays then return not ns.AskItem(line.output) end -- never known for an item the game does not have
-    line.least = math.max(line.least or 0, pays)
-  end
-  line.unread = nil
-  return true
-end
+-- Whether we know what a line must bring: what a vendor pays can still be loading, and is never known for an item the game does not have.
+local function floorKnown(line) return ns.Sources.VendorPays(line.output) ~= nil or not ns.AskItem(line.output) end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held and floorKnown(line) end
 -- Something a check changed in the plan: in the list of the window, and in the log. name: for what is no item.

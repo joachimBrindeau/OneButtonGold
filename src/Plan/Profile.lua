@@ -24,9 +24,11 @@ function C.GivesSkill(recipe, points)
 end
 -- True for a profile that collects recipes instead of making gold.
 function C.Collects() return C.Profile().collect > 0 end
+-- False when its plans need no prices of the Auction House: a route does not.
+function C.UsesPrices() return not C.Collects() end
 -- True for a profile that sells what the character holds.
 function C.Cleans() return C.Profile().clean > 0 end
--- Where Cleaner leaves everything alone. Returns true if the current plan should be refreshed.
+-- Where a profile that cleans leaves everything alone. Returns true if the current plan should be refreshed.
 function C.SetCleaning(keepBags, keepBank)
   local char = ns.char
   if (char.keepBags or false) == keepBags and (char.keepBank or false) == keepBank then return end

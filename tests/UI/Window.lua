@@ -31,7 +31,7 @@ C.Collects = function() return false end
 C.PaysForSkill = function() return false end -- so has the one that levels
 local earner = { key = "earner", label = "Earner" }
 C.Profile = function() return earner end
-ns.Planner.PROFILES = { earner }
+ns.Planner.PROFILES, ns.Planner.LabelWith = { earner }, function() return earner.label end
 ns.Collector = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
 local timeLeft = ns.Time.Left

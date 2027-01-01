@@ -81,6 +81,15 @@ for line in io.lines(G.path("docs/ARCHITECTURE.md")) do
   end
 end
 
+-- A profile is its settings: only its own file names it, so that no rule or text depends on which one it is.
+local function checkProfiles(line, file)
+  local code = line:gsub("%-%-.*", "")
+  for _, p in ipairs(G.ns.Planner.PROFILES) do
+    assert(not code:find("%f[%w]" .. p.label .. "%f[%W]") and not code:find('"' .. p.key .. '"', 1, true),
+      file .. " names a profile, which is the job of Planner/Profiles.lua: " .. line)
+  end
+end
+
 local listed = {}
 for _, file in ipairs(G.files()) do
   assert(not listed[file], file .. " is listed twice")
@@ -94,6 +103,7 @@ for _, file in ipairs(G.files()) do
       assert(not code:find("%f[%w_.]" .. name .. "%f[^%w_]"), file .. " reads another addon, which is the job of src/Addons: " .. line)
     end
     checkWrites(code, file)
+    if file ~= "src/Planner/Profiles.lua" then checkProfiles(line, file) end
     checkRules(RULES, code, file)
     checkRules(WORDS, (line:gsub("^%s*%-%-.*", "")), file)
     for name, owner in pairs(CALLS) do

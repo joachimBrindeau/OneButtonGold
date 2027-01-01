@@ -157,27 +157,26 @@ local function nextStep()
   if ns.BankUnread() and not C.Passed("bank") then
     return C.Go("bank", "Open your bank to see what can be sold", ns.Stop("Banker"), "Once is enough. The settings can leave your bank alone", { pass = "bank" })
   end
-  local collecting = C.Collects()
-  local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
+  local lesson = C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
   local blocked = away and (away.capped or away.poor or away.unpriced) and away -- said only when there is nothing else to do
   if blocked then away = nil end
   away = away or ns.Delivery.Away()
-  if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() and not C.Passed("mail") then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Stop("Mailbox"), "New mail: goods may have sold or expired", { pass = "mail" })
   end
   local silent = at.ah and ns.Auction.NoPricesStep()
-  if collecting then return blocked or ns.Lesson.Away() or silent or ns.Collector.Rest() end
+  local learn = not (blocked and blocked.poor) and ns.Lesson.Away() -- after the mail, which can bring the gold for it
+  if learn then return learn end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
   if silent then return silent end
-  if C.Cleans() then
-    if ns.char.keepBags and ns.char.keepBank then
-      return ns.Step("plan", "Turn on your bags or bank in the settings", nil, "Cleaner may sell from neither now")
-    end
+  if C.Collects() then return ns.Collector.Rest() end
+  local noSale = C.Cleans() and ns.WhyNoSale()
+  if noSale then
+    if noSale.off then return ns.Step("plan", noSale[1][1], nil, noSale[2][1]) end
     if C.Unsold() and not C.Passed("ah") then return auction("plan", "sell what you have", { pass = "ah" }) end
-    if not next(ns.ForSale()) then return ns.Step("plan", "Nothing left to sell", C.NewPlan, "What stays is listed under Keep for later. Click to look again") end
+    if not next(ns.ForSale()) then return ns.Step("plan", noSale[1][1], C.NewPlan, noSale[2][1] .. ". Click to look again") end
   end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
@@ -187,7 +186,7 @@ local function nextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
-  return ns.Step("plan", C.Cleans() and "Nothing left to sell" or "Nothing to do now", C.NewPlan,
+  return ns.Step("plan", noSale and noSale[1][1] or "Nothing to do now", C.NewPlan,
     "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 

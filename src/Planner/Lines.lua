@@ -5,7 +5,6 @@ local P = ns.Planner
 -- One recipe to make, or goods to resell. left: runs still to do. runs: those and the ones done. toPost: goods ready to sell.
 -- unitCost: the most one of them cost us. held: what one would lose now, while it waits for a better price.
 -- loss: how much less than that one may bring, for the skill it gives. Nil for none.
--- least: what one must bring whatever it cost, as a vendor pays that much. Nil for none.
 -- sale: how it sells. Without it the line is a part, a material we make ourselves: never posted.
 -- o: a craft or resale, or a line to take over.
 function P.NewLine(o, units, unitCost, sale)
@@ -14,7 +13,7 @@ function P.NewLine(o, units, unitCost, sale)
   sale = sale or {}
   return { key = o.key, output = o.output or P.Product(o), yield = o.yield or P.Yield(o), inputs = inputs, recipe = o.recipe, prof = o.prof, part = not sale.price or nil,
     left = 0, runs = 0, toPost = 0, unitCost = unitCost, spend = 0, profit = 0, exchange = o.exchange,
-    price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss, least = sale.least }
+    price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end
 
 -- Plans more runs. batch: what they cost and gain, nil for a part.
@@ -101,6 +100,4 @@ function P.Inherit(l, old)
   local least = math.max(l.unitCost - (l.loss or 0), old.unitCost - (old.loss or 0))
   l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost)
   l.loss = l.unitCost > least and l.unitCost - least or nil
-  l.least = (l.least or old.least) and math.max(l.least or 0, old.least or 0)
-  l.unread = l.unread or old.unread
 end

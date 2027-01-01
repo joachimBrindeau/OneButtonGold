@@ -4,9 +4,9 @@ local C = ns.Core
 
 -- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.
 function C.Setup()
-  local todo, scanned = ns.Sources.Professions(), ns.char.scanned ~= nil
-  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0 or C.Collects()) then return end
-  if not C.Collects() then todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned } end -- a route needs no prices
+  local todo, scanned, prices = ns.Sources.Professions(), ns.char.scanned ~= nil, C.UsesPrices()
+  if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0 or not prices) then return end
+  if prices then todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned } end
   return todo
 end
 

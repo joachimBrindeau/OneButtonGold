@@ -159,13 +159,15 @@ local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s fr
 local BAGS = { vendor = "Buy %s from %s", ah = "Buy %s at the %s" }
 -- What to do for a way, in words. seller: who stands nearest, when the way itself names nobody.
 function K.WayText(way, name, seller) return (way.slots and BAGS or TEXTS)[way.from]:format(name, seller or way.title) end
--- The step that leads to a way. go: who makes the step, when a stop has its own.
-function K.Go(way, name, go)
+-- The step that leads to a way, the same for every source and profile. near, seller: where, and who stands there.
+-- worth: why to go. go: who makes the step, when a stop has its own.
+function K.Go(way, name, near, seller, worth, go)
   local about = way.from == "drop" and K.Chance(way)
     or S.PriceUnknown(way)
     or way.about and "Price from AllTheThings, not seen yet" or nil
-  if not way.place then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
-  return (go or C.Go)("learn", K.WayText(way, name), way.place, about)
+  if worth then about = (about and about .. ". " or "") .. worth end
+  if not near and way.from ~= "ah" then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
+  return (go or C.Go)("learn", K.WayText(way, name, seller), near, about)
 end
 
 -- What the button says when nothing on the route can be done.
@@ -180,7 +182,7 @@ function K.Rest()
     return ns.Step("plan", route.unknown[1] and "You know every recipe with a known source"
       or next(missing(prof)) and "You refused every recipe that is left" or "You know every recipe")
   end
-  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe needs. Leveler raises your skill")
+  return ns.Step("plan", "Nothing to learn now", nil, "The list tells what each recipe needs. " .. ns.Planner.LabelWith("point") .. " raises your skill")
 end
 
 -- Known and all recipes of the profession, then the time and gold of the route, for the window. Nil in other profiles.

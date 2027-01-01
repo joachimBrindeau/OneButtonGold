@@ -128,8 +128,8 @@ function L.Here()
   return later
 end
 
--- Whether going there can work, as far as we know by now.
-local function possible(l)
+-- Whether going there can work, as far as we know by now. cost: what its seller asks, when he told since.
+local function possible(l, cost)
   if l.item and ns.Room(l.item) < 1 then return false end
   -- Its chain pays first, and more at its worst moment than it costs in the end.
   if l.chain and not ns.Deliveries.Earned(l) and ns.Planner.WayGold(l) > ns.Core.Budget() then return false end
@@ -139,7 +139,17 @@ local function possible(l)
     if t and ns.Sources.Lacks(t, l.prof, (ns.Sources.ProfessionRanks()))[1] then return false end
     return (t and t.cost or gold(l)) <= limit(l) and limit(l) > 0
   end
-  return gold(l) <= limit(l)
+  return (cost or gold(l)) <= limit(l)
+end
+
+-- Where to get one: its place, who stands there, and what he asks when he told since.
+local function source(l)
+  if l.from == "ah" then return l.place or ns.Nearest("Auctioneer"), "Auction House" end
+  if l.stop then return l.place, l.title end
+  local near, cost
+  if l.from == "trainer" then near = ns.NearestVendor(l.who or l.item)
+  elseif l.from == "vendor" and l.who then near, cost = ns.Sources.LessonVendor(l.item, l.who) end
+  return near, near and near.name, cost
 end
 
 -- The way to one of them, nil when there is none now.
@@ -149,35 +159,22 @@ local function wayTo(l, first)
     local bank = ns.Bank(l.item) > 0
     if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
-  elseif l.from == "bags" then return -- it just left them, and a new route follows
-  elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
-  elseif l.from == "ah" and not l.goal then
-    if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then
-      return ns.Core.Go("learn", ns.Collector.WayText(l, name, "Auction House"), ns.Nearest("Auctioneer"))
-    end
-  elseif l.stop then
-    if (l.place or l.goal) and possible(l) then -- without a known place it would only be in the way
-      return ns.Collector.Go(l, name, l.from == "vendor" and ns.Merchant.Go or nil)
-    end
-  elseif l.from == "vendor" and l.who then
-    local near, cost = ns.Sources.LessonVendor(l.item, l.who)
-    if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
-      return ns.Merchant.Go("learn", ns.Collector.WayText(l, name, near.name), near, "It should repay its cost")
-    end
-  elseif l.from == "trainer" then
-    local near = ns.NearestVendor(l.who or l.item)
-    if near and possible(l) then -- without a known place it would only be in the way
-      return ns.Core.Go("learn", ns.Collector.WayText(l, name, near.name), near,
-        l.ask and ns.Sources.PriceUnknown(l) .. ". " .. most(l) or "It should repay its cost")
-    end
   end
+  if l.from == "bags" or l.from == "craft" then return end -- it just left them, and a new route follows, or the plan makes it
+  if (l.chain or l.costs) and ns.Deliveries.Active() then return end
+  -- The Auction House can wait, unless the recipe is wanted for itself.
+  if l.from == "ah" and not l.goal and (first or ns.at.ah or ns.Core.Passed("ah")) then return end
+  local near, seller, cost = source(l)
+  if not (near or l.goal or l.from == "ah") or not possible(l, cost) then return end -- without a known place it would only be in the way
+  return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil,
+    l.from == "vendor" and ns.Merchant.Go or nil)
 end
 
--- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own. The Auction House can wait.
+-- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own and changes that plan.
 function L.Away(first)
   local old = ns.Core.Outdated() -- what it is worth may have changed: the next plan tells. A goal stays one
   for _, l in ipairs(open()) do
-    local step = (l.goal or not old) and wayTo(l, first)
+    local step = (l.goal and not first or not l.goal and not old) and wayTo(l, first)
     if step then
       step.skip = { learn = l }
       if l.chain and not ns.Worthwhile.Owned(l) then step.learnWay = l end

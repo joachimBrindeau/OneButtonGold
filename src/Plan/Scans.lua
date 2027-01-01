@@ -151,8 +151,8 @@ end
 local function tooOld() return not ns.Recent(ns.char.scanned, ns.Sources.OLD) end
 -- True when a new plan needs prices that only the Auction House has.
 function C.Outdated() return not ns.at.ah and tooOld() end
--- True when a new plan has to wait for them. A route needs no prices.
-local function needsPrices() return not C.Collects() and C.Outdated() end
+-- True when a new plan has to wait for them.
+local function needsPrices() return C.UsesPrices() and C.Outdated() end
 
 -- True when there are newer prices than those of this time.
 local function newer(at)

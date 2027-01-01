@@ -30,8 +30,8 @@ function ns.UI.ProfileMenu(parent, width, selected, pick)
 end
 
 local PROFESSIONS = {
-  level = { all = "All professions", about = "Leveler only counts skill in the selected profession." },
-  collect = { about = "Learner leads to every recipe you do not know for this profession." },
+  level = { all = "All professions", about = ns.Planner.LabelWith("point") .. " only counts skill in the selected profession." },
+  collect = { about = ns.Planner.LabelWith("collect") .. " leads to every recipe you do not know for this profession." },
 }
 -- The professions of one profile, also in both windows. field: where ns.char keeps the choice.
 -- staged: returns a choice that is not saved yet, nil without one. False is for all professions.
@@ -182,12 +182,12 @@ local function create()
   options.minimap = checkbox("Minimap button")
   options.cancel = checkbox("Cancel undercut auctions")
   options.limit = moneyRow("Most gold at work, empty for auto", "OneButtonGoldLimit", scroll)
-  heading("Leveler")
+  heading(ns.Planner.LabelWith("point"))
   options.level = professionRow("Profession to level", "level")
   options.loss = moneyRow("Most to lose for a skill point", "OneButtonGoldLoss", scroll)
-  heading("Learner")
+  heading(ns.Planner.LabelWith("collect"))
   options.collect = professionRow("Profession to collect for", "collect")
-  heading("Cleaner")
+  heading(ns.Planner.LabelWith("clean"))
   options.bags = checkbox("Sell from your bags")
   options.bank = checkbox("Sell from your bank")
   options:SetHeight(height + 8)

@@ -101,12 +101,11 @@ hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
   end
 end)
 
--- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know all of it.
+-- What one of these goods must bring back: its cost or what a vendor pays, and the deposit that a cancel loses. Nil when we do not know all of it.
 local function costOf(id)
   local unit, deposit = ns.Ledger.UnitCost(ns.Name(id)), ns.db.deposit[id]
-  local cleans = ns.Core.Cleans()
-  if unit == 0 and not cleans then return end -- loot that came back would only fill the bags
-  local least = cleans and ns.Sources.VendorPays(id) or not cleans and 0 -- what a vendor pays can still be loading
+  if unit == 0 and not ns.Core.Cleans() then return end -- loot that came back would only fill the bags
+  local least = ns.Sources.VendorPays(id) -- can still be loading
   return unit and deposit and least and math.max(unit, least) + deposit or nil
 end
 

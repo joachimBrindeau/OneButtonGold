@@ -19,8 +19,9 @@ function P.WayGold(way)
   return math.max(0, way.cost, way.chain and way.chain.peak or 0)
 end
 -- What one must bring at least. loss: what the player accepts to lose on each for the skill it gave.
-function P.Least(line) return math.max(line.unitCost - (line.loss or 0), line.least or 0) end
-function P.Floor(line) return math.max(1, math.ceil(P.Least(line) / (1 - AH_CUT))) end
+function P.Least(line) return line.unitCost - (line.loss or 0) end
+-- The lowest price to post at. vendor: what a vendor pays for one, as he gets what would bring less. Optional
+function P.Floor(line, vendor) return math.max(1, math.ceil(math.max(P.Least(line), vendor or 0) / (1 - AH_CUT))) end
 -- Whether a sale covers what the goods cost. toBuy: the part of that cost still to pay, which may get dearer.
 function P.Covers(income, cost, toBuy) return income >= cost + toBuy * (P.SLIPPAGE - 1) end
 -- What one of a material counts for in a craft: old and new ones look the same in the bags, so the highest price paid.

@@ -31,3 +31,8 @@ P.PROFILES = {
     clean = 1, craft = 0, payback = 0 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end
+
+-- The label of the first profile that turns this setting on, for texts about it. No other file names a profile.
+function P.LabelWith(setting)
+  for _, p in ipairs(P.PROFILES) do if p[setting] > P.BASE[setting] then return p.label end end
+end
