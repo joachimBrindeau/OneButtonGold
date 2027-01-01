@@ -6,6 +6,7 @@ ns.Mail = M
 local collecting -- while we empty the inbox: { done, total, mail }, in mails. mail: the one we are taking
 local unsettled -- the mail we were taking when the mailbox was opened again: its inbox tells whether it left
 local arrived -- the mailbox was just opened: collect by itself, once, so that full bags do not make it try for ever
+local loaded -- the inbox was read since the mailbox was opened
 local refill -- waiting for the game's inbox refresh after a take opened room: { shown, refused, done }
 local PACE, WAIT = 0.15, 6.3 -- Open All Mail uses the same pace, and waits for the current command to finish.
 
@@ -93,6 +94,8 @@ local function collect(refused, done, openedRoom)
 end
 
 function M.Collect() return collect({}, 0) end
+-- Counts what left the open inbox by now: goods can reach the bags before the game tells of the inbox.
+function M.CatchUp() if ns.at.mail and loaded then M.Track() end end
 
 function M.Step()
   if collecting then
@@ -124,7 +127,7 @@ hooksecurefunc("AutoLootMailItem", taking)
 hooksecurefunc("TakeInboxItem", taking)
 ns.On("MAIL_SHOW", function()
   unsettled = collecting and collecting.mail or unsettled
-  arrived, collecting, refill = true, nil, nil
+  arrived, loaded, collecting, refill = true, nil, nil, nil
   M.ResetInbox(unsettled)
   ns.Opened("mail", MailFrame)
 end)
@@ -135,6 +138,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
     unsettled = nil
     M.ResetInbox()
   end
+  loaded = true
   M.Track()
   if collecting then collecting.arrived() end
   if refill and not C_Mail.IsCommandPending() then

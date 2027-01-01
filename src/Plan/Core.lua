@@ -318,6 +318,7 @@ local function make(job)
   end
   plan.today = P.OnlyToday(wanted(opps, terms), terms) -- takes several frames, so before the checks below
   if dropped(job) then return end
+  ns.Mail.CatchUp() -- or goods that just came back would count in the bags and in the mail
   -- A delivery between frames can change what still needs to be bought.
   if C.Moved(held, stock) or C.Moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end

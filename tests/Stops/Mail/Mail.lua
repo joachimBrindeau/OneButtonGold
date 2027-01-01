@@ -515,3 +515,19 @@ G.start() G.inbox = { mail("expired", 5, 4) } -- a smaller mail with the same go
 G.openMail()
 table.insert(G.inbox, mail("expired", 5, 2)) update()
 G.deliver() eq(#G.inbox, 0, "both are collected") eq(G.bag[5], 6, "without a wait")
+
+do -- a plan is done after returned goods reached the bags, but before the game tells that their mail is empty: they count once
+  for _, loaded in ipairs({ true, false }) do
+    S.bought() G.fire("MERCHANT_CLOSED") G.bag[5] = 0
+    local char, C, trip, waits = OneButtonGoldCharDB, G.ns.Core, G.ns.Time.Trip, true
+    char.plan.lines, char.returning[5], char.posted.Item5 = {}, 60, { id = 5, qty = 60, cost = 3000, most = 50 }
+    G.ns.Time.Trip = function(id) if waits then G.ns.Sources.loading = true end return trip(id) end
+    G.inbox = { { kind = "cancelled", id = 5, n = 60 } }
+    G.fire("MAIL_SHOW") if loaded then G.fire("MAIL_INBOX_UPDATE") end
+    C.MakePlan() G.eq(C.Planning(), true, "it waits for a way")
+    if loaded then G.inbox, G.looted = {}, nil G.add(5, 60) else G.inbox = {} end
+    waits = false G.retry() G.frameEnds(3) G.eq(C.Planning(), false, "done")
+    if loaded then G.fire("MAIL_INBOX_UPDATE") G.eq(G.ns.ToPost(5), 60, "no more to post than we have")
+    else G.eq(char.returning[5], 60, "an inbox that did not load yet tells nothing") end
+  end
+end
