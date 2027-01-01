@@ -9,7 +9,7 @@ local SELLERS = 10 -- the sellers a plan may choose from: the route planner can 
 
 -- What a vendor asks at most: standing only makes it less. Nil when we know better: seen for gold, for something else, or not there.
 local function base(id)
-  if ns.db.vendor[id] or ns.db.special[id] or ns.db.never[ns.VendorKey(id)] or S.VendorBlocked(id) then return end
+  if ns.db.vendor[id] or ns.db.special[id] or S.VendorBlocked(id) then return end
   return ns.Published.prices and ns.Published.prices[id]
 end
 
@@ -27,7 +27,7 @@ function S.Unvisited()
   local sellers, list, out = {}, {}, {}
   local here, town = ns.Here(), ns.Nearest("Auctioneer")
   for id in pairs(ns.db.prices[ns.market]) do
-    local cost = base(id)
+    local cost = not ns.db.never[ns.VendorKey(id)] and base(id) -- one never to resell can still be a material
     local worth = cost and gain(id, cost)
     local near = worth and ns.NearestVendor(id)
     if near and not ODD[near.unit] and S.Sellable(id) then -- last, as the game has to load the item for it

@@ -140,6 +140,12 @@ do -- every vendor on the way counts
   local both = T.Left() first.left, first.toPost, G.bag[5] = 0, first.left, first.left
   eq(both - T.Left(), 45, "the purchase, and the way to its vendor")
 end
+do -- a vendor whose place nobody knows is not on the way: he costs the least there and on, however far the Auction House is
+  G.start() G.map = 11
+  OneButtonGoldCharDB.spots = { Auctioneer = { { name = "Auctioneer", continent = 1, map = 11, x = 1, y = 1, at = { x = 5000, y = 0 }, folk = {} } } }
+  eq(G.ns.Time.Trip(5).seconds, 80, "far from the Auction House") G.place = { 5000, 0, 0, 1 } eq(G.ns.Time.Trip(5).seconds, 80, "as beside it")
+  G.place = { 0, 0, 0, 1 }
+end
 do -- the vendor name alone does not identify a stop
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
   local ns, x = G.ns, 570

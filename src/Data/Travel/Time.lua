@@ -89,10 +89,10 @@ function T.VendorOf(id, from, near)
 end
 
 -- What a vendor adds to a plan, which goes to the Auction House anyway: the way there from where we stand and on to it,
--- less the way straight to it. The vendor is the one the steps lead to. id: anything ns.Nearest takes.
+-- less the way straight to it. Without a known place: the least, there and on. The vendor is the one the steps lead to. id: anything ns.Nearest takes.
 function T.Trip(id)
   local here, town = ns.Here(), ns.Nearest("Auctioneer") or false
   local name, spot = T.VendorOf(id)
-  local straight = here and town and not ns.SamePlace(here, town) and T.Way(nil, town) or 0
+  local straight = spot and here and town and not ns.SamePlace(here, town) and T.Way(nil, town) or 0
   return { stop = "at " .. name, seconds = math.max(0, T.Way(nil, spot) + T.Way(spot, town) - straight) }
 end
