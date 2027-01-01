@@ -29,6 +29,15 @@ local function note(ended)
   n.took, scan.began, n.ended = n.took + time() - scan.began, time(), ended
 end
 
+-- All prices are new, as of this time.
+local function priced(at)
+  ns.char.scanned = at
+  ns.Sources.Prune()
+  ns.Deliveries.Scanned()
+  C.Recheck()
+  C.Fresh()
+end
+
 local function stop()
   note("done")
   local n = scan.note
@@ -36,11 +45,7 @@ local function stop()
   if n.took > 0 then FlashClientIcon() end -- only when the game is in the background
   ns.Sources.Scanned(not scan.doubt and scan.found or nil)
   scan = nil
-  ns.char.scanned = time()
-  ns.Sources.Prune()
-  ns.Deliveries.Scanned()
-  C.Recheck()
-  C.Fresh()
+  priced(time())
 end
 
 local function fail(why)
@@ -273,6 +278,21 @@ end
 function C.Recheck()
   for _, l in ipairs(ns.Lines()) do if l.output then P.Recheck(l, ns.PlanAtHand(l.output)) end end
 end
+
+-- The program beside the game brings the list Blizzard publishes of this Auction House each hour: a scan without a visit.
+-- Not during our own scan, nor when ours is newer. Our own auctions are no market here either.
+ns.Link.On("prices", function(a)
+  if a.market ~= ns.market or scan or a.at <= (ns.char.scanned or 0) then return end
+  local found = {}
+  for id, p in pairs(a.prices) do
+    local others = p[2] - ns.Listed(id)
+    found[id] = { others = others }
+    if others > 0 then ns.Sources.Seen(id, p[1], others) end
+  end
+  ns.Sources.Scanned(found)
+  priced(a.at)
+end)
+ns.On("PLAYER_LOGIN", function() ns.Link.Ask("prices " .. ns.market) end)
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() answered() end)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", answered)

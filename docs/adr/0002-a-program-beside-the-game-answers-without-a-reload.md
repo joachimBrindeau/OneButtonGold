@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # A program beside the game answers the addon without a reload
@@ -49,3 +49,13 @@ After a `/reload`, on the same client on macOS, the same day:
 2. **Decide from that.** If the game reads the new file: the size of the bank, how long to wait, and whether the signal can be used on macOS. If it does not: this record is refused, and the program of #52 stays limited to what a login reads.
 3. **One question and one answer in the addon**, in a file of `src/Base/` that alone knows the link, as `Addons/` alone knows another addon. The first use is the one measured to earn the most.
 4. **The program runs the planner files** on what the addon told it, and #52's installer creates the bank.
+
+## Decided
+
+The three runs answered every question of step 1, so the record is accepted.
+
+- **The bank has 200 slots.** `tools/link.py install` creates them, each with its own sound file.
+- **The addon loads a slot only on its sound**, and looks once a second. At a login the program takes every sound file away when it hears the addon, so one of an earlier session tells nothing.
+- **`src/Base/Link.lua` alone knows the link.** Without the slots it tells nothing, and nothing in the addon waits for an answer.
+- **The first answer is the prices of the hour**, from the snapshots of `tools/snapshots.py`: they go through the same two calls as our own scan, so nothing else changes. They let a plan start at login instead of after a visit and a scan. What they earn is for #51 to measure.
+- **Travel times and the whole plan come later.** A route finder that runs outside the game does not exist yet, and a plan worked out by the program needs the game's state told through the log first.

@@ -84,6 +84,21 @@ python3 -m unittest discover -s tools                         # its tests
 - Start `record` twice an hour from your scheduler, such as launchd or cron. A run that finds nothing new downloads nothing.
   An hour that no run caught is lost, and `list` shows it.
 
+### Bring the prices of the hour into the running game
+
+`tools/link.py` answers the addon while the game runs ([ADR 0002](adr/0002-a-program-beside-the-game-answers-without-a-reload.md)).
+Its first answer is the newest saved snapshot: the addon then has prices at most an hour old without a visit to the Auction House,
+and plans with them. Each new hour follows by itself. Purchases still check the live price.
+
+```sh
+python3 tools/link.py install       # once, while the game is closed: 200 small addons that load on demand
+python3 tools/link.py serve eu 113  # while you play: your region and house, as for the snapshots
+```
+
+- Without the program, or before `install`, the addon asks nothing and works as before.
+- One answer uses one slot until the next `/reload`. The game's log grows by about 136 KB for each question until the game restarts.
+- Measured on macOS only.
+
 ### Build the data file
 
 `src/Data/Published.lua` holds what Blizzard's Game Data API says: IDs and numbers only, as the game gives the names itself. Each release

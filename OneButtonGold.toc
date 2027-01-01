@@ -22,6 +22,7 @@ src/Base/State.lua
 src/Base/Form.lua
 src/Base/Log.lua
 src/Base/Visits.lua
+src/Base/Link.lua
 src/Base/Items.lua
 src/Base/Text.lua
 src/Base/Keys.lua

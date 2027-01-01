@@ -235,3 +235,41 @@ do -- at the Auction House, goods in the bags are posted before anything else
   G.bag[5] = 0 has(text(), "Open Alchemy", "which comes next")
   goods() G.ns.at.mail, G.inbox = true, { { "Auction House", "Auction successful: Item5", 100 } } has(text(), "Post 100 Item5", "whatever other window did not tell that it closed")
 end
+
+---------------------------------------------------------------- the program beside the game brings the prices of the hour
+do
+  local said, raised, file, loads = {}, { true }, nil, 0
+  local function start(installed)
+    said, raised, file, loads = {}, { true }, nil, 0
+    C = G.start(nil, function()
+      C_Log = { LogMessage = function(text) if not text:find("^OBGPAD") then said[#said + 1] = text end end }
+      PlaySoundFile = function(path) return raised[tonumber(path:match("Link(%d+)\\ready.wav$"))] or false, 1 end
+      StopSound = function() end
+      C_AddOns.DoesAddOnExist = function(name) return installed and name:find("^OneButtonGoldLink%d+$") ~= nil end
+      C_AddOns.LoadAddOn = function() loads, OneButtonGoldAnswer = loads + 1, file end
+    end)
+    G.learn()
+    return (said[1] or ""):match("^OBG (%S+) hello$")
+  end
+  local function prices() return OneButtonGoldDB.prices["PvP Horde"] end
+  local function answer(n, a) file, raised[n] = a, true G.second() end
+
+  start() G.second() eq(#said, 0, "without its slots nothing is told") eq(loads, 0, "nor loaded")
+
+  local session = start(true)
+  eq(#said, 1, "hello, and the question waits") G.second() eq(loads, 0, "a sound file of an older session tells nothing")
+  raised[1] = false G.second() eq(said[2], ("OBG %s prices PvP Horde"):format(session), "it heard us: now we ask") eq(loads, 0, "nothing to load yet")
+  local char, at = OneButtonGoldCharDB, G.clock - 10
+  G.ns.Listed = function(id) return id == 7 and 3 or 0 end
+  answer(1, { session = "older", kind = "prices", market = "PvP Horde", at = at, prices = { [5] = { 1, 9 } } })
+  eq(loads, 1, "loaded on its sound") eq(char.scanned, 900, "an answer for another session is dropped")
+  answer(2, { session = session, kind = "prices", market = "PvE Alliance", at = at, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one for another market")
+  answer(3, { session = session, kind = "prices", market = "PvP Horde", at = 800, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one older than our scan")
+  prices()[6] = { now = 40, day = prices()[5] and prices()[5].day or 0, listed = 1, lows = {} }
+  answer(4, { session = session, kind = "prices", market = "PvP Horde", at = at, prices = { [5] = { 700, 50 }, [7] = { 90, 3 } } })
+  eq(loads, 4, "each slot once") eq(char.scanned, at, "prices as of the hour they were published")
+  eq(prices()[5].now, 700, "the price") eq(prices()[5].listed, 50, "and how many are listed") eq(prices()[5].gone, nil, "on sale")
+  eq(prices()[7], nil, "only we sell it: no market") eq(prices()[6].gone, true, "what the list leaves out is gone")
+  G.second() eq(loads, 4, "the next slot waits for its sound")
+  G.fire("PLAYER_LOGOUT") eq(said[#said], ("OBG %s bye"):format(session), "so that the sounds are back for the next start")
+end

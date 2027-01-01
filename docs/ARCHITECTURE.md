@@ -30,6 +30,7 @@ To change something, open the file of that job:
 | | `Base/Form.lua` | What older versions saved, brought to the form of today once at login. To save something in another form, add a step there |
 | | `Base/Log.lua` | What happened, and the results per product |
 | | `Base/Visits.lua` | Which windows are open, and when to draw again |
+| | `Base/Link.lua` | Asks the program beside the game, and takes its answers. The one file that knows how |
 | | `Base/Items.lua` | Which items the game still loads, and which it does not have |
 | | `Base/Text.lua` | Names, money and chat |
 | | `Base/Keys.lua` | How recipes, bags and goods are named in plans |
