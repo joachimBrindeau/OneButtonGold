@@ -4,7 +4,7 @@ local P, S = ns.Planner, ns.Sources
 
 -- Who asks something else than the base price, by what ForeverDB recorded: Mister Graphed, Fizzlefuse and Gelvas Grimegate.
 local ODD = { Creature263384 = true, Creature248200 = true, Creature14828 = true }
-local STOCK = 1 -- how many we count on before we saw the seller: no source tells who has only a few
+local STOCK = 1 -- how many we count on before we saw the seller: neither Blizzard nor QuestieDB tells who has only a few
 local SELLERS = 10 -- the sellers a plan may choose from: the route planner can take 40 ms for each way
 
 -- What a vendor asks at most: standing only makes it less. Nil when we know better: seen for gold, for something else, or not there.
