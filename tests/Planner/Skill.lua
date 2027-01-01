@@ -3,7 +3,7 @@ local G, P, F = ...
 local eq = G.eq
 local sale, recipe, plan, find, follow = F.sale, F.recipe, F.plan, F.find, F.follow
 
--- Item3 is quick and pays well. Item4 is slow and pays less, which keeps it out of no plan: only gold and points count.
+-- Item3 is quick and pays well. Item4 is too slow for what it earns: only points bring it in.
 local function world(points, w)
   w = w or {}
   w.recipes = w.recipes or { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }
@@ -18,12 +18,12 @@ local function gives(each, room, profs)
 end
 
 local gold = world()
-eq(find(gold, 4) ~= nil, true, "slow, but it earns gold") eq(gold.points, nil, "no points in the other modes")
+eq(find(gold, 4), nil, "too slow without points") eq(gold.points, nil, "no points in the other modes")
 local p = world(gives({ [4] = 1 }))
 eq(find(p, 4) ~= nil, true, "planned for its points") eq(find(p, 3) ~= nil, true, "what pays well stays") eq(p.points.X, find(p, 4).runs, "one for each craft")
-eq(p.profit, gold.profit, "for the same gold") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "what a second earns is real gold only")
+eq(p.wage < gold.wage, true, "for less gold per hour") eq(math.abs(p.wage - p.profit / (p.seconds + P.TRIPS)) < 0.001, true, "what a second earns is real gold only")
 
--- never too slow or too far, in any profile
+-- where a point is worth something: never too slow or too far
 local function patient(points, w) w = w or {} w.profile = { point = w.worth or 60, skillTime = 0 } return world(points, w) end
 local function ages(id) return id == 4 and 100000 or 3 end
 p = patient(gives({ [4] = 0.25 }), { seconds = ages })
@@ -142,8 +142,8 @@ local function viaPart(each, slow, part) -- Item4 is made from Item1, which we m
   return find(world(gives(each), { recipes = { recipe(3, { 7, 1 }), recipe(4, { 1, 1 }), recipe(1, { 6, 1 }) },
     prices = { [7] = sale(500), [3] = sale(2000), [4] = sale(1800), [6] = sale(500) }, seconds = function(id) return id == 4 and slow or id == 1 and part or 3 end }), 4)
 end
-eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the points of its part") eq(viaPart({}, 40, 3) ~= nil, true, "and for its gold")
-eq(viaPart({}, 1, 5) ~= nil, true, "a slow part keeps nothing out")
+eq(viaPart({ [1] = 1 }, 40, 3) ~= nil, true, "a slow product is worth it for the points of its part") eq(viaPart({}, 40, 3), nil, "not without them")
+eq(viaPart({}, 1, 1) ~= nil, true, "a quick product with a quick part") eq(viaPart({}, 1, 5), nil, "the time of a part counts")
 
 -- Random worlds: every plan can be followed within its limits, and each product pays without its points.
 local random = G.random(11)

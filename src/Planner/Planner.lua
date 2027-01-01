@@ -716,14 +716,23 @@ local function bestPlan(opps, env, budget)
   return plain.value > plan.value and plain or plan
 end
 
--- What a plan earns for each second it takes, trips included. Only prices the skill points of a leveler.
+-- What a plan earns for each second it takes, trips included.
 local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 
--- The plan that earns the most gold in all. Time costs nothing.
-local function earn(opps, env, budget)
-  local plan = bestPlan(opps, env, budget)
+-- The terms where a second costs this much. Fits at the same wage are shared, as improve() asks for the same one many times.
+local function paced(env, wage)
+  env.paces[wage] = env.paces[wage] or noFits()
+  return over(env, { wage = wage, fits = env.paces[wage] })
+end
+
+-- The plan that earns the most gold per hour, however long it takes: a second costs what the best plan so far earns with it,
+-- until that no longer rises.
+-- best: only a plan that earns more per hour than this one is of use, else it comes back.
+local function earn(opps, env, budget, best)
+  local plan = bestPlan(opps, best and paced(env, best.wage) or env, budget)
   plan.wage = wageOf(plan)
-  return plan
+  if best and plan.wage <= best.wage then return best end
+  return earn(opps, env, budget, plan)
 end
 
 -- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without
@@ -737,8 +746,8 @@ local function improve(opps, env, budget, best)
     if not l.part then
       local rest = {}
       for _, o in ipairs(opps) do if o.key ~= l.key then rest[#rest + 1] = o end end
-      local plan = earn(rest, terms, budget)
-      if plan.value > top.value then top, fewer = plan, rest end
+      local plan = earn(rest, terms, budget, best)
+      if plan.wage > top.wage then top, fewer = plan, rest end
     end
   end
   if not fewer then return best end
@@ -789,11 +798,11 @@ end
 -- for a profile that only wants skill.
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
-  env = over(env, { costs = {}, fits = noFits() }) -- in the terms too, so P.Learn shares them
+  env = over(env, { costs = {}, fits = noFits(), paces = {} }) -- in the terms too, so P.Learn shares them
   local able = plannable(opps, env)
   local best = improve(able, env, budget, earn(able, env, budget))
   best.listed = nil -- only for the search, and plans are saved
-  if not env.skill or profile(env).point <= 0 then return best, over(env, { wage = 0, pace = best.wage }) end -- only gold counts
+  if not env.skill or profile(env).point <= 0 then return best, over(paced(env, best.wage), { pace = best.wage }) end
   local needs = lossNeeded(opps, env, budget)
   local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
@@ -834,15 +843,15 @@ end
 -- Those the player has to farm (learn.farm) come after all others.
 -- learn.slots: a bag, worth what the same plan earns with so many slots more. Only the best one, as often as one more repays.
 -- The same for every profile: terms, from P.Plan, tell what counts.
--- learn.seconds: the trip to learn it. Only that of a hunt costs, once, at what a second of the plan earns.
+-- learn.seconds: the trip to learn it, paid once at what a second of the plan earns. Only a hunt costs that for a leveler too.
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
 -- Also returns { [profession] = the loss for a point to accept before its next rank is worth it }.
 function P.Learn(opps, lessons, terms, budget)
   if not terms.fits then terms = over(terms, { fits = noFits() }) end -- those of a saved plan
   local out, all, found, none, bag, poor, needs = {}, CopyTable(opps, true), {}, { value = 0 }, nil, {}, {}
   local before = bestPlan(opps, terms, budget)
-  -- Trips cost nothing. A hunt does: its kills have no end, so their time counts at what the plan earns with it.
-  local function score(l) return l.cost + (l.from == "drop" and (l.seconds or 0) * (terms.pace or 0) or 0) end
+  -- A trip costs the time it takes. So does a hunt, also where time costs nothing: its kills have no end.
+  local function score(l) return l.cost + (l.seconds or 0) * (l.from == "drop" and terms.pace or terms.wage or 0) end
   local ordered, ranks = {}, {}
   for i, o in ipairs(lessons) do
     local l = o.learn

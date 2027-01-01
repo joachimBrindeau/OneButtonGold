@@ -24,27 +24,26 @@ do
   env.seconds = function(id) return id == 3 and 500 or 1 end
   local known = { recipe(4, { 1, 1 }) }
   local learn = F.learn(known, { lessons[1], lessons[2] }, env)
-  eq(#learn, 2, "a slow one too: only its gold counts")
-  for _, l in ipairs(learn) do if l.recipe == 5 then learn[1] = l end end
+  eq(#learn, 1, "not one that earns less for its time than the plan") eq(learn[1].recipe, 5, "but the quick one")
   local gain = learn[1].gain
   for times, n in pairs({ [9] = 1, [11] = 0 }) do
     lessons[1].learn.cost = gain * times
     eq(#F.learn(known, { lessons[1] }, env), n, "repaid after " .. times .. " plans")
   end
-  -- The trip to learn it costs nothing.
+  -- The trip to learn it takes time that the plan would earn with.
   local _, terms = P.Plan(known, env, 1000000)
   local function far(seconds) lessons[1].learn.cost, lessons[1].learn.seconds = 100, seconds return P.Learn(known, { lessons[1] }, terms, 1000000)[1] end
   local near = far(0).worth
-  eq(far(1e6).worth, near, "however far")
-  -- Several ways to one recipe: the one that costs the least gold, whatever their order.
+  eq(math.abs(near - far(10).worth - 10 * terms.wage) < 0.01, true, "the trip costs time") eq(far(near / terms.wage + 1), nil, "too far to be worth it")
+  -- Several ways to one recipe: the one that takes the least, gold and time together, whatever their order.
   local function way(cost, seconds, more)
     local o = setmetatable({ learn = { recipe = 5, cost = cost, seconds = seconds } }, { __index = lessons[1] })
     for k, v in pairs(more or {}) do o.learn[k] = v end
     return o
   end
   local function chosen(...) local found = P.Learn(known, { ... }, terms, 1000000) eq(#found <= 1, true, "one way for a recipe") return found[1] end
-  local slow = 1e6
-  eq(chosen(way(100, slow), way(150, 0)).cost, 100, "cheaper, however slow") eq(chosen(way(150, 0), way(100, slow)).cost, 100, "in any order")
+  local slow = 200 / terms.wage -- seconds worth 200c
+  eq(chosen(way(100, slow), way(150, 0)).cost, 150, "dearer, but quicker by more than that") eq(chosen(way(150, 0), way(100, slow)).cost, 150, "in any order")
   eq(chosen(way(100, 0), way(150, 0)).cost, 100, "the cheaper of two that take as long")
   eq(chosen(way(1, 0, { skill = 999 }), way(150, 0)).cost, 150, "what we have the skill for comes first")
   eq(chosen(way(0, 0, { ask = true }), way(150, 0)).cost, 150, "then a price we know")
@@ -72,7 +71,7 @@ do
     return F.learn(known, { lesson }, env)[1]
   end
   local function level() return { point = 60, skillTime = 0 } end
-  local l = learn({}, 1) eq(l ~= nil, true, "worth it for its gold, however slow") eq(l.points, nil, "points do not count there") l = learn(level(), 1) eq(l ~= nil, true, "and for its skill")
+  eq(learn({}, 1), nil, "earns less for its time than the plan") local l = learn(level(), 1) eq(l ~= nil, true, "but worth it for its skill")
   eq(l.points, 10, "one for each craft") eq(l.worth > l.gain * P.BASE.payback, true, "its points count, apart from its gold")
   -- Points end where the recipe turns grey: ten plans do not each give them again.
   local most = l.worth room = 10 l = learn(level(), 1) eq(l.points, 10, "all of them in one plan") eq(l.worth < most / 2, true, "counted once")
@@ -128,5 +127,5 @@ do
   l = several(2) eq(#several(2, nil, l[2].worth + 101), 1, "not for more than it brings") eq(#several(100), 0, "none when all fits")
   l = best(7, { learn = { slots = 2, item = 9, cost = 100, total = 32, seconds = 880, from = "vendor" }, worn = { 8, 8, 8, 8 } })
   eq(l[1].total, 32, "skipping the trip must skip all bags that depend on it")
-  eq(l[2].total, 34, "the second counts on the first") eq(l[2].worth <= l[1].worth, true, "and adds no more, as the trip costs nothing")
+  eq(l[2].total, 34, "the second counts on the first") eq(l[2].worth > l[1].worth, true, "the second no longer pays for the trip")
 end
