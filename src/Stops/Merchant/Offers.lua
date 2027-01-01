@@ -55,6 +55,10 @@ function M.ScanOffers()
     offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who, at = time() }
     if stock ~= 0 then available[id] = unit end
   end)
+  -- What we came for and he does not sell for gold is gone, or every plan would lead back to him.
+  for id, price in pairs(complete and ns.Sources.Expected() or {}) do
+    if not offered[id] then changed, ns.db.vendor[id] = true, { price = price, stock = 0, gone = true, who = who, at = time() } end
+  end
   local special, specialChanged = scanSpecial(who)
   if complete then
     for id in pairs(offered) do

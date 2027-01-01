@@ -4,7 +4,13 @@ from pathlib import Path
 import data
 
 # What one call for static data answered on 2027-01-01, cut down to what the build reads.
-SAVED = {"/data/wow/profession/index": ("static-1.60.1_70399-forever-eu", {})}
+SAVED = {
+    "/data/wow/profession/index": ("static-1.60.1_70399-forever-eu", {}),
+    "/data/wow/search/item?orderby=id&_pageSize=1000&id=[1,]": ("static-1.60.1_70399-forever-eu", {"results": [
+        {"data": {"id": 159, "purchase_price": 25, "purchase_quantity": 5}},
+        {"data": {"id": 2589, "purchase_price": 0, "purchase_quantity": 1}},
+    ]}),
+}
 BUILT = Path(__file__).resolve().parent.parent / "tests/Game/Published.lua"
 
 

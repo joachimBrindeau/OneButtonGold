@@ -63,6 +63,7 @@ src/Addons/TomTom.lua
 src/Addons/RoutePlanner.lua
 src/Addons/Missing.lua
 src/Data/Travel/Places.lua
+src/Data/Market/Catalogue.lua
 src/Stops/Merchant.lua
 src/Stops/Merchant/Offers.lua
 src/Stops/Merchant/Sell.lua

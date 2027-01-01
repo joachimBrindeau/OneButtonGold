@@ -53,6 +53,7 @@ To change something, open the file of that job:
 | `ns.Published` | `Data/Published.lua` | What Blizzard's Game Data API says, as built at the release. Not kept in git |
 | `ns.Sources` | `Data/Market/Prices.lua` | Prices, and how old they are |
 | | `Data/Market/Vendors.lua` | What vendors sell and ask, as last seen |
+| | `Data/Market/Catalogue.lua` | Goods of vendors not visited yet, at Blizzard's base price, and which are worth a first visit |
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |
 | | `Data/Market/Sales.lua` | Demand: our own sales and the region's |
 | | `Data/Recipes/Professions.lua` | The professions of the character, read from the spell book, and what it lacks of a required skill, level, specialization or standing |
@@ -213,7 +214,7 @@ A module may read another module's table only inside functions, never while load
 - `SaleRate(id)`: that rate, or `UsualSales(listed)` without it: the part that usually sells of goods with so many listings, and how many a day, fitted to the region's figures. Nil only without a price.
 - `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API, or else from `UsualSales`. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in. Nil only without a price.
 - `Seen(id, price, listed)` keeps a scanned price, `listed` without our own auctions and nothing at all when only we sell it, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
-- Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
+- Prices come only from our own scans. A vendor price is what the player saw, or before the first visit Blizzard's base price (`ns.Published.prices`), which no vendor was seen to exceed. QuestieDB tells who sells it, but not how many he has, so a plan counts on one until the player saw him: in replays, counting on more planned hundreds of goods that a vendor has three of. `Unvisited()` lists what is worth such a visit: the goods of the ten sellers that bring the most for their way, kept in `ns.char.unseen`. `Expected()` tells what we came to the open seller for, and `Merchant/Offers.lua` marks what he does not sell for gold as gone. Three sellers known to ask something else are left out by name.
 - `Lacks(source, prof, ranks)`: what we lack for `{ skill, level, lacks }`, as a list of texts, empty when nothing. `LacksLevel(level)` and `LacksStanding(standing)`: one such text, or nil. Trainers, rank books, recipe items and quests all use these, and nothing else compares a requirement of a recipe or rank with ours. Exchanges share only the level, as they can also have a highest standing.
 - `ns.ItemAsks(recipe, item)`: the skill, specialization and standing a recipe item asks for before it teaches, from AllTheThings. They count for every way to get the item. `SkillFor(item, ranks, asked)` reads the tooltip, which also shows what the product asks for: the known skill decides, else the highest one.
 - `OpenProfession()`: name of the player's own open profession, or nil.

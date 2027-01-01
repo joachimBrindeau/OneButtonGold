@@ -86,6 +86,7 @@ function ns.Sources.VendorPrice(id)
   local seen = ns.db.vendor[id]
   if ns.Sources.VendorBlocked(id) then return end
   if seen then return seen.price, ns.Sources.StockLeft(id) end
+  return ns.Sources.UnseenPrice(id)
 end
 
 -- What any vendor pays for one, 0 for nothing. Nil while the item loads.

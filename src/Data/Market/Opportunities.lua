@@ -49,11 +49,11 @@ function ns.Sources.Opportunities(earn, have, skill)
   for id, recipes in pairs(ready) do
     if ns.Sources.Sellable(id) then tAppendAll(opps, recipes) end
   end
-  for id in pairs(ns.db.vendor) do
-    if not ns.Sources.VendorBlocked(id) and ns.Sources.Sellable(id) then
-      opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = S.StockLeft(id) }
-    end
+  local function resell(id, stock)
+    opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = stock }
   end
+  for id in pairs(ns.db.vendor) do if not S.VendorBlocked(id) and S.Sellable(id) then resell(id, S.StockLeft(id)) end end
+  for _, id in ipairs(S.Unvisited()) do resell(id, select(2, S.UnseenPrice(id))) end
   if earn and X.Ready() then
     X.Each(function(r)
       ns.Pause()

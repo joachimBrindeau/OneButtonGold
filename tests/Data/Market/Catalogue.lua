@@ -1,0 +1,44 @@
+-- Exercises goods of vendors nobody has visited yet.
+local G = ...
+local eq = G.eq
+local ns
+
+local sellers -- by item: the NPCs QuestieDB lists
+local function world(price)
+  G.start() ns = G.ns
+  OneButtonGoldDB.vendor = {}
+  sellers = { [5] = { 7 } }
+  GetLibQuestieDB = function() return { Support = G.zones(), Object = {},
+    Item = { vendors = function(id) return sellers[id] end },
+    Npc = { name = function(id) return "Npc " .. id end, friendlyToFaction = function() return "H" end,
+      spawns = function(id) return { [10] = { { id % 100, 10 } } } end } } end
+  ns.Published.prices = { [5] = price or 50 }
+  G.scan["5"], G.market[5] = 1000, { { 1000, 50 } }
+  OneButtonGoldDB.prices[ns.market][5] = { now = 1000, day = 0, listed = 50, lows = {} } -- a scan found it. G.scan tells its price
+end
+local function found() return table.concat(ns.Sources.Unvisited(), " ") end
+
+world() eq(found(), "5", "sold by a vendor, and worth more at the Auction House") eq(ns.Sources.VendorPrice(5), 50, "at Blizzard's base price")
+eq(select(2, ns.Sources.VendorPrice(5)), 1, "one of them, as he may have only a few")
+local offer
+for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) then offer = o end end
+eq(offer and offer.stock, 1, "a plan resells no more than that")
+OneButtonGoldDB.vendor[5] = { price = 45, who = "Npc 7", at = time() } eq(ns.Sources.VendorPrice(5), 45, "a price we saw counts more") eq(found(), "", "and needs no first visit")
+world() sellers[5] = nil eq(found(), "", "nobody is known to sell it") eq(ns.Sources.VendorPrice(5), nil, "so a base price alone is no offer")
+world(2000) eq(found(), "", "it costs more than it brings")
+world() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(found(), "", "never suggested") OneButtonGoldDB.never[ns.VendorKey(5)] = nil
+world() ns.char.refused[5] = 0 eq(found(), "", "a vendor refused it")
+world() OneButtonGoldDB.special[5] = { who = "Npc 7", price = 0, at = time() } eq(found(), "", "he asks something else than gold") OneButtonGoldDB.special[5] = nil
+world() sellers[5] = { 263384 } eq(found(), "", "a seller known to ask far more than the base price")
+world() ns.Published.prices = nil eq(found(), "", "without the data of the release")
+
+-- At the vendor: what he does not sell for gold is gone, and no plan leads back to him for it.
+local function visit(npc, goods)
+  world() found()
+  G.goods, G.npc = goods, "Creature-0-0-0-0-" .. npc .. "-0"
+  G.fire("MERCHANT_SHOW")
+end
+visit(7, { { id = 2, price = 50, stock = -1 } }) eq(OneButtonGoldDB.vendor[5].gone, true, "he does not list it") eq(found(), "", "no second visit")
+visit(7, { { id = 5, price = 45, stock = -1 } }) eq(ns.Sources.VendorPrice(5), 45, "he does: now at the price he asks") eq(select(2, ns.Sources.VendorPrice(5)), nil, "and as many as he has")
+visit(8, { { id = 2, price = 50, stock = -1 } }) eq(OneButtonGoldDB.vendor[5], nil, "another vendor tells nothing about it")
+GetLibQuestieDB = nil

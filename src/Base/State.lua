@@ -69,11 +69,12 @@ ns.On("PLAYER_LOGIN", function()
   -- own: how many of them the player bought for himself. char.own: the same of those not posted, by item.
   -- char.lessons: recipes we do not know yet. char.refused: goods a vendor refused to sell to this character:
   -- the level they need, or 0 when the game did not tell.
+  -- char.unseen: goods worth buying from a vendor nobody has visited yet, see Data/Market/Catalogue.lua.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
   -- char.enchanted: the enchants we put on an item, by its GUID and the recipe. Any other one is the player's.
   -- char.enchantCost: what the materials of enchants cost that made no item. It is part of char.earned.
   -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
-  for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut", "brought", "deliveries", "own", "enchanted" }) do char[k] = char[k] or {} end
+  for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "unseen", "log", "spots", "totals",
+    "sold",    "returning", "expired", "undercut", "brought", "deliveries", "own", "enchanted" }) do char[k] = char[k] or {} end
 end)
