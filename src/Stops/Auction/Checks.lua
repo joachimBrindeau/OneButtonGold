@@ -53,8 +53,7 @@ local function buyable()
   if not waiting[1] and not next(without) then return short, ns.Lines() end
   -- A part that only waiting lines use waits with them. From the end: a part comes before what needs it.
   for n = #lines, 1, -1 do
-    local made = { [lines[n].output] = true }
-    local function needed(list) for _, l in ipairs(list) do if uses(l, made) then return true end end end
+    local function needed(list) for _, l in ipairs(list) do if uses(l, { [lines[n].output] = true }) then return true end end end
     if lines[n].part and needed(waiting) and not needed(lines) then table.insert(waiting, table.remove(lines, n)) end
   end
   local qty, out = {}, {}
@@ -125,7 +124,7 @@ local function uncheckedProducts()
   local bought, out = ns.char.plan.bought, {}
   local lines = bought and select(2, buyable()) or ns.Lines()
   for _, l in ipairs(lines) do
-    if (not bought or l.late) and l.recipe and not l.part and l.left > 0 and not (checked[l] or silent[l]) then out[#out + 1] = l end
+    if (not bought or l.late) and l.recipe and l.output and not l.part and l.left > 0 and not (checked[l] or silent[l]) then out[#out + 1] = l end
   end
   return out
 end

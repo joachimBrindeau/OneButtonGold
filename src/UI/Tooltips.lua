@@ -76,7 +76,7 @@ end
 function ns.UI.RowTooltip(row)
   local d = row.data
   local item, e = d.item, d.item and d.item.logged
-  local details = d.id or e or item and item.learn
+  local details = d.id or e or item and (item.learn or item.craft)
   local labelCut, noteCut = row:GetFontString():IsTruncated(), row.note:IsTruncated()
   if not (details or labelCut or noteCut) then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -97,9 +97,11 @@ function ns.UI.RowTooltip(row)
   if l then
     addValue("Costs you", ns.Money(l.unitCost))
     if l.loss then addValue("You accept to lose", ns.Money(l.loss)) end
-    addValue("Planned asking price", ns.Money(l.price))
-    addValue(l.days and "Usual asking price" or "Lowest price without a loss", ns.Money(l.usual)) -- see ns.GoodsLine
-    if l.unitCost > 0 then
+    if l.output then
+      addValue("Planned asking price", ns.Money(l.price))
+      addValue(l.days and "Usual asking price" or "Lowest price without a loss", ns.Money(l.usual)) -- see ns.GoodsLine
+    end
+    if l.output and l.unitCost > 0 then
       GameTooltip_AddNormalLine(GameTooltip, ("A %s return after the auction cut."):format(FormatPercentageRounded(ns.Planner.Net(l.price) / l.unitCost - 1)))
     end
     earning(l.exchange)

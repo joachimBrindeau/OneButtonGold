@@ -61,9 +61,9 @@ function T.Left()
       craft(l.recipe, n)
       if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
-    local ready, inBags = ns.ReadyToPost(l), ns.PlanPostable(l.output) > 0
-    local banked = noBank and not inBags and ns.PlanBank(l.output) > 0
-    if not l.part and (n > 0 or ready and not banked) then post(l.output) end
+    local ready, inBags = ns.ReadyToPost(l), l.output and ns.PlanPostable(l.output) > 0
+    local banked = noBank and ready and not inBags and ns.PlanBank(l.output) > 0
+    if l.output and not l.part and (n > 0 or ready and not banked) then post(l.output) end
     if ready and inBags and not noAuction and mail[1] and mail[1].back then postFirst = true end
   end
   for _, m in ipairs(mail) do

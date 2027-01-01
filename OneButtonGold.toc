@@ -38,6 +38,7 @@ src/Data/Market/Market.lua
 src/Data/Market/History.lua
 src/Data/Market/Sales.lua
 src/Data/Recipes/Professions.lua
+src/Data/Recipes/Targets.lua
 src/Data/Recipes/Known.lua
 src/Data/Market/Opportunities.lua
 src/Data/Recipes/Lessons.lua

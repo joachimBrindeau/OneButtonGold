@@ -60,7 +60,7 @@ function C.Phases()
       local each = ns.Sources.CastTime(l.recipe)
       seconds = seconds and each and seconds + l.left * each -- nil once one is not known
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
-      craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
+      craft[#craft + 1] = { id = l.output, name = not l.output and ns.LineName(l) or nil, qty = l.left * l.yield, craft = l,
         done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,
         points = leveling and (ns.char.recipes[l.recipe] or {}).points or nil, -- the skill one craft gives
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
@@ -73,7 +73,10 @@ function C.Phases()
   local lessons, farm = { [false] = {}, [true] = {} }, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
     if not l.goal and ns.Sources.Open(l) then -- goals have the sections of their route
-      table.insert(l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil], { id = l.item or l.output, name = l.name, qty = 1, learn = l })
+      local id = l.item or l.output
+      local list = l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil]
+      table.insert(list, { id = id, name = l.name or not id and ns.Sources.RecipeName(l.recipe) or nil,
+        qty = 1, learn = l })
     end
   end
   -- Paid goods the plan does not use. Those to collect are in that section.

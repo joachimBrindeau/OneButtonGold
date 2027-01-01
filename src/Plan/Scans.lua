@@ -204,7 +204,7 @@ local function reprice()
   if not plan or not newer(plan.priced or plan.at) then return end
   plan.priced = time()
   for _, l in ipairs(plan.lines) do
-    local sale = not l.part and ns.Sources.Price(l.output)
+    local sale = l.output and not l.part and ns.Sources.Price(l.output)
     if sale then
       local _, _, unit, sales = ns.Sources.Sales(ns.Name(l.output))
       P.Reprice(l, P.Ask(sale, unit, sales))
@@ -271,7 +271,7 @@ end
 
 -- Prices may have changed, at a new visit or after a scan: goods on hold are looked at again.
 function C.Recheck()
-  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.PlanAtHand(l.output)) end
+  for _, l in ipairs(ns.Lines()) do if l.output then P.Recheck(l, ns.PlanAtHand(l.output)) end end
 end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() answered() end)

@@ -12,7 +12,7 @@ function W.Options(plan, trip, load, earn, have, claims)
   local kept = {}
   local lessons, loading = load(function()
     local by = {}
-    for _, l in ipairs(plan.lines) do by[l.output] = l end
+    for _, l in ipairs(plan.lines) do if l.output then by[l.output] = l end end
     local function line(id) return by[id] end
     local found, town, here = ns.Sources.Learnable(line, earn, payment, kept), ns.Nearest("Auctioneer") or false, ns.Here()
     for _, o in ipairs(found) do

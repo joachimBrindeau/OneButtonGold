@@ -17,10 +17,13 @@ function ns.Buying(phase, goods) return ns.Waiting(phase, "Buying " .. goods .. 
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
--- The line that sells an item. Not the one that makes it as a part: parts are never posted.
-function ns.Line(id)
-  for n, l in ipairs(ns.Lines()) do if l.output == id and not l.part then return l, n end end
+-- The line that sells an item. Not the one that makes it as a part: parts are never posted. key: for a line that makes no goods.
+function ns.Line(id, key)
+  for n, l in ipairs(ns.Lines()) do if l.output == id and (id or l.key == key) and not l.part then return l, n end end
 end
+-- What the window calls a line: its goods, or the recipe when it makes none. Then n crafts of it.
+function ns.LineName(line) return line.output and ns.Name(line.output) or ns.Sources.RecipeName(line.recipe) end
+function ns.Crafts(line, n) return n * line.yield .. " " .. ns.LineName(line) end
 -- The line that sells what was bought or made for this one. A new plan may have replaced it meanwhile, or dropped it:
 -- then a new line, as the old one may wait among the skipped goods.
 function ns.LineFor(old, unit)
@@ -86,15 +89,16 @@ local function floorKnown(line)
 end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
 function ns.ReadyToPost(line) return line.toPost > 0 and not line.held and floorKnown(line) end
--- Something a check changed in the plan: in the list of the window, and in the log.
-function ns.Changed(id, why)
+-- Something a check changed in the plan: in the list of the window, and in the log. name: for what is no item.
+function ns.Changed(id, why, name)
   local plan = ns.char.plan
   plan.changes = plan.changes or {}
-  table.insert(plan.changes, { id = id, qty = 0, why = why })
-  ns.Log("changed", { id = id, why = why })
+  table.insert(plan.changes, { id = id, name = name, qty = 0, why = why })
+  ns.Log("changed", { id = id, name = name, why = why })
 end
+function ns.ChangedLine(line, why) ns.Changed(line.output, why, not line.output and ns.LineName(line) or nil) end
 -- Takes what is left of a line off the plan, and says why.
-function ns.Drop(line, why) ns.Planner.Cut(line, 0) ns.Changed(line.output, why) end
+function ns.Drop(line, why) ns.Planner.Cut(line, 0) ns.ChangedLine(line, why) end
 -- The same for a craft that may be a part: then also for what cannot be made without it.
 function ns.CutCraft(line)
   ns.Planner.Cut(line, 0)

@@ -24,6 +24,7 @@ local stopsAfter -- crafts made before the next batch is interrupted, nil when i
 local refusals, stops = 0, 0 -- purchases a vendor refused, and batches that were interrupted
 local leveled, lossy = 0, 0 -- steps with a plan that gives skill points, and posts of Item3 for less than it cost
 local refusePost, refusing, refused = false, false, 0 -- the next post is refused, the game still has to say so, and how many were
+local enchants, questions = 0, 0 -- casts of an enchant that makes no item, and questions about one that were answered
 local checked, leveling = 0, 0 -- purchases by the button that were checked, and those of them while only leveling
 -- Why the button should not have bought this now, nil when it should. Counted here from the plan, the bags and the profile,
 -- not with what the addon buys by: a mistake there must not excuse itself.
@@ -90,10 +91,19 @@ local function openMarket()
     end
     if made < n then stops = stops + 1 G.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", id) end
   end
+  local enchant = C_TradeSkillUI.CraftEnchant
+  C_TradeSkillUI.CraftEnchant = function(id, n, reagents, loc) -- recipe 90 takes one Item1
+    local g = G.gear[loc.guid]
+    if not g.bound or g.his then dear = "enchanted what it must leave alone" end
+    enchants = enchants + 1
+    return enchant(id, n, reagents, loc)
+  end
   local confirm = C_AuctionHouse.ConfirmCommoditiesPurchase
   C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, n)
     local l = G.ns.Line(3) -- two Item1, bought here or made from one Item6 each, and Item2 at 50 from the vendor
     local pays = l and l.left > 0 and total / n * 2 + 50 <= (l.price * 0.95 + (l.loss or 0)) * l.yield + 0.001
+    local skill = G.ns.Line(nil, "r90")
+    pays = pays or skill and skill.left > 0 and total / n <= char().loss + 0.001
     if not pays and not byHand and not G.ns.Line(1) then dear = "bought materials for more than the product earns" end
     if not byHand then dear = dear or needless(id, n, total / n) end
     lastBought, G.gold = id, G.gold - total
@@ -425,7 +435,7 @@ end
 local handCrafts = 0
 local function craftByHand()
   local lines = {}
-  for _, l in ipairs(G.ns.Lines()) do if l.recipe and G.ns.Craft.Craftable(l) > 0 then lines[#lines + 1] = l end end
+  for _, l in ipairs(G.ns.Lines()) do if l.output and l.recipe and G.ns.Craft.Craftable(l) > 0 then lines[#lines + 1] = l end end
   if #lines == 0 then return end
   local l = lines[random(#lines)]
   leave() S.open(l.prof)
@@ -533,8 +543,14 @@ local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", funct
     if not S.text():find("^Buying ") then return end
     if G.ns.at.ah then answerPay() else wait(1) end -- some were used as they came: it gives up on those
   end }, { "^Cancelling ", answerCancels }, { "^Posting ", answerPost } }
+local agrees -- the player says yes to every question
+local function answerEnchant()
+  if G.question then questions = questions + 1 G.answerEnchant(agrees or random(3) > 1) end
+end
 local function follow()
   local step = G.ns.Core.NextStep()
+  if step.text:find("^Answer the question") then return answerEnchant() end
+  if step.text:find("^Craft ") and G.ns.Settling() then return wait(1) end -- the button waits for the last craft
   if step.text:find("^Craft ") and random(3) == 1 then return craftByHand() end -- materials rarely wait for long
   if step.run then return click() end
   local unread = step.text:match("^Open (%a+)$") -- the Leveler mode reads each profession again
@@ -572,7 +588,7 @@ local ACTS = {
   end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 4, "skip the step", function() G.ns.Core.SkipStep(G.ns.Core.NextStep()) end },
-  { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
+  { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output or l.key] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 3, "refresh", function() G.ns.Core.RefreshPlan() end }, -- the button in the settings
   { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "earner", "leveler", "learner", "cleaner" })[random(5)]) end },
@@ -587,6 +603,8 @@ local ACTS = {
   end },
   { 2, "vendor sells again", function() vendorChanges(function(g) g.refused = nil end) G.fire("PLAYER_LEVEL_UP") end },
   { 10, "craft stops", function() stopsAfter = random(6) - 1 end },
+  { 1, "his own enchant", function() local g = G.gear.b if g then g.enchant, g.his = 7, true end end },
+  { 2, "new gear", function() if G.gear.b then G.gear.b = { bound = random(3) > 1 } end end }, { 2, "answer", answerEnchant },
   { 2, "server busy", function() G.throttled = true end }, { 4, "server ready", serverReady },
   { 2, "ore price", function() price(6, 20 + random(120), 5000) end },
   { 3, "product near cost", function() price(3, 150 + random(250), 5000) end },
@@ -601,6 +619,8 @@ local ACTS = {
       for _ = 1, 50 do if S.text() ~= "Planning your route..." then break end G.frameEnds() G.retry() end
       return S.text()
     end
+    if G.question then G.answerEnchant(false) end -- a reload closes the question
+    if stepNow():find("^Crafting ") then wait(G.ns.ANSWER) end -- an order that was refused ends a moment later
     local before = stepNow()
     G.login() openMarket()
     G.eq(stepNow(), before, "the step after a reload")
@@ -608,7 +628,7 @@ local ACTS = {
   { 2, "reload at a stop", function() -- its window closes, but the game only tells that it saves
     G.looted, G.profession = nil, nil
     deliverGoods()
-    G.fire("PLAYER_LOGOUT")
+    G.fire("PLAYER_LOGOUT") G.question = nil
     G.login() openMarket()
   end },
 }
@@ -717,8 +737,9 @@ local function broken()
   local text = S.text() -- first: it can put goods on hold
   for _, l in ipairs(ns.Lines()) do
     if l.left < 0 or l.toPost < 0 or l.runs < l.left then return "the counts of a line" end
-    if not l.part and seen[l.output] then return "two lines for one product" end
-    seen[l.output] = seen[l.output] or not l.part
+    if not l.output and l.toPost > 0 then return "an enchant to post" end
+    if l.output and not l.part and seen[l.output] then return "two lines for one product" end
+    if l.output then seen[l.output] = seen[l.output] or not l.part end
     if ns.ReadyToPost(l) then ready, inBags = true, inBags or G.unbound(l.output) > 0 and not ns.Core.Passed("ah") end -- unless the player skipped that trip
   end
   if text:find("at a mailbox", 1, true) then
@@ -738,7 +759,7 @@ end
 -- From here on the player only follows the button: that must end, with nothing left to collect or to post.
 local function settles()
   local last, same = nil, 0
-  G.slow, jump, refusePost = false, 1, false
+  G.slow, jump, refusePost, agrees = false, 1, false, true
   stopsAfter = nil
   vendorChanges(function(g) g.stock, g.refused = -1, nil end)
   serverReady()
@@ -767,11 +788,15 @@ for run = 1, RUNS do
   if run % 6 == 0 then char().recipes[80] = { key = "r80", recipe = 80, prof = "Mining", takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } end
   leave() openMarket() openVendor() guardSales() G.stack, G.slots = 20, 60 G.scanner(false)
   if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
+  if run % 8 == 0 then -- an enchant for skill
+    G.enchants, G.gear = { [90] = { 1 } }, { a = { bound = true, enchant = 7, his = true }, b = { bound = true } }
+    char().recipes[90] = { key = "r90", recipe = 90, prof = "Leatherworking", points = 1, takes = { { { key = "i1", qty = 1 } } } }
+  end
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000, most = 50 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
   gone, swapped, refusePost, refusing, own, boughtAt = {}, {}, false, false, 0, nil
-  stopsAfter = nil
+  stopsAfter, agrees = nil, nil
   char().limit = run % 4 < 2 and LIMIT or nil
   if run % 4 == 0 then char().loss = 150 G.ns.Core.SetProfile("leveler") price(3, 207, 5000) end -- a loss for each skill point
   G.ns.Core.MakePlan() -- as when the player sets a limit
@@ -816,6 +841,7 @@ G.withdrawn = nil
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
 assert(checked > RUNS and leveling > RUNS / 10, ("too few purchases checked: %d, %d while leveling"):format(checked, leveling))
 assert(vendorSales > RUNS / 50, "too few sales to a vendor while cleaning: " .. vendorSales)
+assert(enchants > RUNS / 50 and questions > 0, ("too few enchants: %d, %d questions"):format(enchants, questions))
 assert(lossy > 0, "no post at the loss the player accepts")
 assert(unclear > 0, "no refusal while something else had no answer")
 assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)

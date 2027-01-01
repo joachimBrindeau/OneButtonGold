@@ -68,6 +68,13 @@ local function tally(id, sold, unsold, profit, gap)
   if id then ns.Total(id, sold, unsold, profit, gap) end
 end
 
+-- An enchant makes no goods to sell, so what its materials cost is lost at once.
+function L.Enchanted(name, spent)
+  tally(nil, 0, 0, -spent)
+  ns.char.enchantCost = (ns.char.enchantCost or 0) + spent
+  ns.Log("crafted", { name = name, qty = 1, copper = -spent, profit = -spent })
+end
+
 -- The most one of our unsold goods cost, by name: old and new ones look the same. Nil for goods we did not post.
 function L.UnitCost(name) return (ns.char.posted[name] or {}).most end
 

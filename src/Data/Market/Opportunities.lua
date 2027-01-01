@@ -18,11 +18,34 @@ function ns.Sources.Sellable(id)
   return bound == false
 end
 
+local told -- once is enough
+-- Enchants that have an item to go on, or their materials would be bought for nothing.
+local function targeted(enchants)
+  local out, without, waits = {}, 0, false
+  for _, r in ipairs(enchants) do
+    ns.Pause()
+    local guid, _, unknown = ns.Sources.Target(r)
+    if guid then out[#out + 1] = r
+    else
+      waits = waits or unknown
+      if r.points then without = without + 1 end
+    end
+  end
+  if waits and not out[1] then ns.Sources.loading = true -- one item found shows that the game has told
+  elseif without > 0 and not told then
+    told = true
+    ns.Log("skipped", { name = ns.Many(without, "enchant"), why = ns.Sources.NO_TARGET })
+  end
+  return out
+end
+
 -- Everything we could make or resell, for Planner.Plan, then the ready recipes by output.
-function ns.Sources.Opportunities(earn, have)
+-- skill: true where skill points count, so that enchants do too.
+function ns.Sources.Opportunities(earn, have, skill)
   local X, S = ns.Exchanges, ns.Sources
   S.CatchUp()
-  local opps, ready = {}, ns.Sources.Recipes()
+  local ready, enchants = ns.Sources.Recipes()
+  local opps = skill and targeted(enchants) or {}
   for id, recipes in pairs(ready) do
     if ns.Sources.Sellable(id) then tAppendAll(opps, recipes) end
   end

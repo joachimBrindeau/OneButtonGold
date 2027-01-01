@@ -74,7 +74,7 @@ function P.Made(l, unit)
   if l.part then
     l.runs = l.runs - 1
     l.left = math.min(l.left, l.runs) -- the next craft can come before the bags are counted again
-  else l.left, l.toPost, l.spare = l.left - 1, l.toPost + l.yield, nil end
+  else l.left, l.toPost, l.spare = l.left - 1, l.toPost + (l.output and l.yield or 0), nil end
   return (l.part and l.runs or l.left) == 0
 end
 

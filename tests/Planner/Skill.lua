@@ -148,3 +148,27 @@ for k = 1, 2000 do
   if p.points then leveled = leveled + 1 assert(p.points.X > 0 and p.points.X <= room, "more points than there are in skill world " .. k) end
 end
 assert(leveled > 100, "too few plans with points: " .. leveled)
+
+do -- an enchant makes no goods: a craft that brings nothing but skill, chosen by the same rule as the others
+  local function enchant(material, n) local r = recipe(9, { material, n }) r.key, r.recipe, r.gives = "r90", 90, nil return r end
+  local function line(p) for _, l in ipairs(p.lines) do if l.key == "r90" then return l end end end
+  local function each(r) return 1, "X", r.recipe == 90 and 20 or 30 end
+  local function enchants(loss, w, points)
+    w = w or {}
+    w.recipes, w.loss = w.recipes or { enchant(1, 1) }, loss
+    w.prices, w.points = w.prices or { [1] = sale(100), [4] = sale(400), [6] = sale(500) }, points or each
+    w.profile = w.profile or { point = 60, skillTime = 0, plain = 0, least = 0.5 }
+    p = plan(w) return line(p), p
+  end
+  eq(enchants(0), nil, "none without a loss") eq(enchants(109), nil, "nor above it") eq(p.needs.X, 200, "the plan tells which loss allows one")
+  local l = enchants(111) eq(l.runs, 20, "as many as give skill") eq(p.points.X, 20, "for their points") eq(p.profit, -2000, "the cost is told")
+  eq(l.output, nil, "no goods") eq(l.part, nil, "nor a part") eq(P.Shortages(p.lines, function() return 0 end)[1].limit, 100 * P.SLIPPAGE, "the usual limit for its materials")
+  P.Made(l, 100) eq(l.left, 19, "counted") eq(l.toPost, 0, "nothing to post")
+  eq(enchants(111, { budget = 500 }).runs, 1, "within its share of the gold")
+  eq(enchants(1000, { profile = { point = 0 } }), nil, "never where a point is worth nothing") eq(enchants(1000, nil, gives({})), nil, "nor when it gives none")
+  eq(enchants(0, { free = { [1] = 50 } }), nil, "nor of materials we own, without a loss")
+  -- Item4 sells for less than it costs: 380 after the cut. The cheaper point wins the room of the profession.
+  local function room(r) return 1, "X", 5 end
+  l = enchants(1000, { recipes = { enchant(1, 1), recipe(4, { 6, 1 }) } }, room) eq(l and l.runs, 5, "100 a point beats 120") eq(find(p, 4), nil, "alone")
+  l = enchants(1000, { recipes = { enchant(1, 2), recipe(4, { 6, 1 }) } }, room) eq(l, nil, "200 a point does not") eq(find(p, 4).runs, 5, "the item does")
+end

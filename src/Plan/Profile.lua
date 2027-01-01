@@ -90,6 +90,7 @@ function C.Useless(line)
   if C.Profile().plain > 0 then return false end
   if ns.Planner.FromVendor(line) then return "Gives no skill" end
   if not next((ns.Sources.ProfessionRanks())) then return false end -- as during a logout: the game tells of no profession
+  if not line.output and ns.Sources.Targetless(ns.char.recipes[line.recipe] or line) then return ns.Sources.NO_TARGET end
   local points = ns.Sources.Points()
   local function useful(l)
     for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end

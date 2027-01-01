@@ -237,7 +237,10 @@ function ns.Sources.Learnable(lineOf, earn, payment, kept)
   ns.Sources.EachLesson(function(id, r)
     ns.Pause()
     local made = ns.Planner.Product(r)
-    if made and ns.Sources.CastTime(id) and ns.Sources.Price(made) and ns.Sources.Sellable(made) then
+    local useful
+    if made then useful = ns.Sources.Price(made) and ns.Sources.Sellable(made)
+    else useful = r.takes and r.points and ns.Sources.Target(r) end -- an enchant, for its skill
+    if useful and ns.Sources.CastTime(id) then
       for _, way in ipairs(ns.Sources.Keep(kept, id, function() return ways(id, r, ranks, trainers[id], earn, payment) end)) do
         out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
       end

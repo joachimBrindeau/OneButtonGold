@@ -147,7 +147,8 @@ end
 local function crafting()
   local goods = {}
   for _, r in pairs(ns.char.recipes) do
-    goods[ns.Planner.Product(r)] = true
+    local made = ns.Planner.Product(r)
+    if made then goods[made] = true end
     for _, i in ipairs(r.takes[1]) do goods[ns.Planner.ItemOf(i.key)] = true end
   end
   return { tools = ns.ToolNames(), goods = goods }

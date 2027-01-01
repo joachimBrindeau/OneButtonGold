@@ -10,9 +10,10 @@ local function whyEmpty(opps, price, budget)
   if #opps == 0 then return { { "Nothing to make or resell yet" }, { "Learn a crafting profession or visit a vendor" } } end
   local unseen, young, days = 0, 0, 0
   for _, o in ipairs(opps) do
-    local sale = price(P.Product(o))
-    if not sale then unseen = unseen + 1
-    elseif sale.days < P.MIN_DAYS then young, days = young + 1, math.max(days, sale.days) end
+    local id = P.Product(o)
+    local sale = id and price(id)
+    if id and not sale then unseen = unseen + 1
+    elseif sale and sale.days < P.MIN_DAYS then young, days = young + 1, math.max(days, sale.days) end
   end
   local poor = #opps - unseen - young
   if young > 0 and young >= math.max(unseen, poor) then
@@ -119,7 +120,7 @@ local function begun()
   local out = {}
   for _, l in ipairs(ns.Lines()) do
     for _, i in ipairs(not l.part and P.Inputs(l) or {}) do
-      if ns.PaidFor(i.id) then out[#out + 1] = { id = l.output, material = i.id } break end
+      if ns.PaidFor(i.id) then out[#out + 1] = { line = l, material = i.id } break end
     end
   end
   return out
@@ -153,8 +154,8 @@ local function adopt(plan)
     end
   end
   for _, b in ipairs(paid) do
-    local new = ns.Line(b.id)
-    if not new or new.left == 0 then ns.Changed(b.id, plan.unused and plan.unused[b.material] or "Not in this plan") end
+    local new = ns.Line(b.line.output, b.line.key)
+    if not new or new.left == 0 then ns.ChangedLine(b.line, plan.unused and plan.unused[b.material] or "Not in this plan") end
   end
   ns.Deliveries.Adopted()
   ns.Auction.Reset()
@@ -209,7 +210,7 @@ function C.RefreshLessons()
   ns.Sliced("lessons again", function()
     local job = { tries = TRIES }
     local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming, C.Profile())
-    local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have) end)
+    local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have, C.PaysForSkill()) end)
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
     local env, trip = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
@@ -246,7 +247,7 @@ local function make(job)
     for id in pairs(C.Cleans() and ns.ForSale() or {}) do -- what a vendor pays decides where they go
       if not ns.Sources.VendorPays(id) then ns.Sources.RequestItem(id) end
     end
-    return ns.Sources.Opportunities(earn, balance)
+    return ns.Sources.Opportunities(earn, balance, C.PaysForSkill())
   end)
   if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames

@@ -77,7 +77,7 @@ local function directions(auctionCapped)
     local n, cramped = ns.Craft.Craftable(line)
     if n > 0 then -- the same click starts the craft
       local places = ns.Sources.Places(line.recipe)
-      return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
+      return openProfession(line.prof, "Craft " .. ns.Crafts(line, n),
         "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Stop(places[1]), ns.Craft.Skip(line))
     end
     if cramped then noRoom(line.output, line.yield) end

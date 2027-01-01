@@ -70,7 +70,9 @@ ns.On("PLAYER_LOGIN", function()
   -- the level they need, or 0 when the game did not tell.
   -- char.taught: what trainers teach, by the name of the recipe: { cost, skill, level, who }.
   -- False when he refuses to teach it to us.
+  -- char.enchanted: the enchants we put on an item, by its GUID and the recipe. Any other one is the player's.
+  -- char.enchantCost: what the materials of enchants cost that made no item. It is part of char.earned.
   -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut", "brought", "deliveries", "own" }) do char[k] = char[k] or {} end
+    "returning", "expired", "undercut", "brought", "deliveries", "own", "enchanted" }) do char[k] = char[k] or {} end
 end)

@@ -102,15 +102,32 @@ local function costFor(o, env)
   local costs = env.costs
   local c = costs and costs[o]
   if not c then
-    c = { costOf(o, env, { [P.Product(o)] = true }, P.MAX_DEPTH) }
+    c = { costOf(o, env, { [P.Product(o) or o.key] = true }, P.MAX_DEPTH) }
     if costs then costs[o] = c end
   end
   return c[1], c[2], c[3]
 end
 
+-- What is known of a product: 0 for an enchant, which makes none.
+local function about(read, id) return read and id and read(id) or 0 end
+
+-- An enchant brings nothing but its skill, so no more of them than give any. Nil where skill does not count.
+local function enchanting(o, env)
+  if env.skip[o.key] or not env.points then return end
+  local each, _, room = env.points(o)
+  local cost, safe, units = costFor(o, env)
+  if each <= 0 or room <= 0 or not cost or cost <= 0 then return end
+  local runs = math.min(o.stock or math.huge, math.ceil(room / each))
+  if each * (env.loss or 0) <= cost * P.SLIPPAGE then runs = math.min(runs, ownedRuns(units, env)) end
+  if runs <= 0 then return end
+  return { o = o, yield = 1, units = units, cost = cost, safe = (env.loss or 0) > 0 and cost or safe, income = 0,
+    part = function() return 1 end, lost = function() return 0 end, price = 0, usual = 0, runs = runs }
+end
+
 -- An opportunity worth planning, or nil when it is skipped, unproven or not profitable enough.
 local function candidate(o, env)
   local id, yield = P.Product(o), P.Yield(o)
+  if not id then return enchanting(o, env) end
   local sale = not env.skip[o.key] and env.price(id)
   if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
   local cost, safe, units = costFor(o, env)
@@ -326,13 +343,13 @@ local function try(c, n, stock, gold, env)
   end
   if spend == 0 then cost = paid end
   -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
-  local dearest = env.paid and env.paid(c.id) or 0
+  local dearest = about(env.paid, c.id)
   cost = math.max(cost, paid, recordedCost * n, dearest * c.yield * n)
   -- The live check adds buying headroom to the line's cost. At the minimum buy limit,
   -- the recorded cost may also rise for owned copies of a material we buy more of.
   -- Goods still to post join this line, which then keeps to the stricter limit of both, see P.Inherit.
-  local least = env.least and env.least(c.id) or 0
-  local tooLow = brings < worst * n or not P.Covers(brings, cost, spend) or not P.Covers(income, least * c.yield * n, spend)
+  local least = about(env.least, c.id)
+  local tooLow = brings < worst * n or not P.Covers(brings, cost, spend) or c.id and not P.Covers(income, least * c.yield * n, spend)
   if env.unused and spend == 0 and (tooLow or brings <= worth) then
     for u in pairs(after.used) do
       env.unused[u.id] = brings < paid and P.WAITS or env.unused[u.id] or "Selling it brings more"
@@ -357,8 +374,10 @@ local function try(c, n, stock, gold, env)
   end
   if skillOnly(env) and not useful then return end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
-  env.errand(after.todo, "post", c.id)
-  after.goods[c.id] = (after.goods[c.id] or 0) + n * c.yield
+  if c.id then
+    env.errand(after.todo, "post", c.id)
+    after.goods[c.id] = (after.goods[c.id] or 0) + n * c.yield
+  end
   local more = moreLoads(after, stock, env)
   local trips = newTrips(after.todo, stock) + more * P.TRIPS
   seconds = seconds + trips
@@ -403,7 +422,7 @@ local function refused(c, stock, gold, env)
     return spend <= math.max(0, gold) + 0.001 -- a hair more, as sums are rounded
   end
   most = P.Most(most, affordable)
-  if profile(env).skillTime < 1 and skilled then return most end -- its time may count for nothing
+  if not c.id or profile(env).skillTime < 1 and skilled then return most end -- its time may count for nothing
   env.errand(todo, "post", c.id)
   local wage, trips = env.wage or 0, newTrips(todo, stock)
   gain = gain * c.part(1) - crafting(c.o, 1, env) * wage -- no batch sells a larger part than one
@@ -427,7 +446,7 @@ local function fitBest(o, env, stock, left, share, swap)
     if env.pause then env.pause() end
     local c = candidate(o, known)
     -- What is left of the product's budget share after the goods we still have to sell, at today's cost.
-    local gold, short = c and math.min(left, share - env.have(c.id) * c.cost / c.yield), nil
+    local gold, short = c and math.min(left, share - about(env.have, c.id) * c.cost / c.yield), nil
     local most, no = 0, nil
     if c then most, no = refused(c, stock, gold, env) end
     for n = most, 1, -1 do
@@ -522,9 +541,10 @@ local function fill(opps, env, budget, swap)
     repeat
       best, still = nil, {}
       for _, o in ipairs(open) do
-        local line = lines[P.Product(o)]
+        local line = lines[P.Product(o) or o.key]
+        local spent = line and not line.output and line.spend or 0 -- an enchant has no goods that count against its share
         local fit, other
-        if not line or line.key == o.key then fit, other = fitBest(o, now, stock, left, budget * way.share, swap) end
+        if not line or line.key == o.key then fit, other = fitBest(o, now, stock, left, budget * way.share - spent, swap) end
         if fit then
           swapped = swapped or other
           still[#still + 1] = o -- what does not fit now will not fit later
@@ -538,7 +558,7 @@ local function fill(opps, env, budget, swap)
           P.Grow(lineOf(plan, parts, r.key, r, p.u.units, p.u.unit), p.runs)
         end
         local c = best.c
-        P.Grow(lineOf(plan, lines, c.id, c.o, c.units, 0, c), best.n, best)
+        P.Grow(lineOf(plan, lines, c.id or c.o.key, c.o, c.units, 0, c), best.n, best)
         left = left - best.cash -- its stock lies over ours: put it in, as Lua gives up on a hundred layers
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value

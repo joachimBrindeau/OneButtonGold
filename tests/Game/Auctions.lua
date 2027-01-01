@@ -14,7 +14,7 @@ return function()
   local function sellFrame(how)
     return how == "commodity" and AuctionHouseFrame.CommoditiesSellFrame or AuctionHouseFrame.ItemSellFrame
   end
-  StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or nil end
+  StaticPopup_FindVisible = function(which) return which == "AUCTION_HOUSE_POST_WARNING" and G.postWarning or G.question and G.question.which == which and G.question or nil end
   _G.StaticPopup_OnHide = none
   function G.warnPost()
     G.postWarning = { which = "AUCTION_HOUSE_POST_WARNING" } -- the native popup has timeout = 0

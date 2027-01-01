@@ -46,6 +46,7 @@ for _, name in ipairs({
   "Stops/Craft/Chains",
   "Stops/Craft/Batch",
   "Stops/Craft/Requirements",
+  "Stops/Craft/Enchants",
   "Plan/Core",
   "Plan/Setup",
   "Plan/Steps",

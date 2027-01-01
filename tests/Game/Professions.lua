@@ -1,6 +1,14 @@
 -- Simulates profession windows, recipes, crafting.
 local G = ...
 
+-- The player answers whether an enchant may replace another.
+function G.answerEnchant(yes)
+  local q = G.question
+  G.question = nil
+  _G.StaticPopup_OnHide(q)
+  if yes then q.accept() end
+end
+
 function G.closeProfession() G.profession = nil G.fire("TRADE_SKILL_CLOSE") end
 
 -- The player opens the profession once and closes it.
@@ -10,6 +18,7 @@ function G.learn(prof)
 end
 
 -- Recipe 77 makes Item3 from two Item1 and one Item2. Recipe 78 is not learned.
+-- Those in G.enchants take the same and make no item.
 return function()
   local spells = { [2259] = "Alchemy", [2018] = "Blacksmithing", [7411] = "Enchanting", [4036] = "Engineering", [2108] = "Leatherworking",
     [3908] = "Tailoring", [2550] = "Cooking", [3273] = "First Aid", [2575] = "Mining", [2656] = "Smelting", [2366] = "Herbalism" }
@@ -36,6 +45,8 @@ return function()
     end }
   C_TooltipInfo = { GetItemByID = function(id) return G.bags[id] and { lines = { { leftText = "Bag" }, { leftText = CONTAINER_SLOTS:format(G.bags[id], "Bag") } } } or { lines = { { leftText = "Recipe" }, { leftText = G.requires }, G.knownItem == id and { leftText = ITEM_SPELL_KNOWN } or nil } } end }
   G.skill, G.rank, G.cap = nil, nil, nil -- skill: { color, ups, grey } of every recipe, none by default
+  G.enchants, G.gear, G.casts, G.question, G.unlisted = {}, {}, {}, nil, nil -- by recipe
+  Enum.TradeskillRecipeType = { Item = 1, Salvage = 2, Enchant = 3, Gathering = 4 }
   G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags, or the place is G.near
   C_TradeSkillUI = { GetRecipeRequirements = function(id)
       local out = {}
@@ -47,9 +58,24 @@ return function()
     CanTradeSkillShowCraftingUI = function(spell) return spell % 2 == 0 end, -- the second of each, as in the book above
     GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,
     GetRecipeInfo = function(id) local s = G.skill or {} return { learned = G.learned[id], name = "Recipe" .. id, relativeDifficulty = s.color, canSkillUp = s.color ~= nil and s.color < 3, numSkillUps = s.ups or 1, maxTrivialLevel = s.grey or 0 } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
-    GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
+    GetRecipeSchematic = function(id) return { outputItemID = not G.enchants[id] and 3 or nil, recipeType = G.enchants[id] and 3 or 1, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {
       { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 1 } } }, { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } }, G.slot } } end,
     GetRecipeSourceText = function(id) return id == 92 and "Sold in Blizzard's text" or nil end,
+    -- Worn items: { [guid] = { bound, enchant } }. G.unlisted: the game tells none now, for this recipe or for all (true). An enchant on top of another one asks first.
+    GetEnchantItems = function(id) local out = {} for guid in pairs(G.enchants[id] and G.unlisted ~= true and G.unlisted ~= id and G.gear or {}) do out[#out + 1] = guid end table.sort(out) return out end,
+    CraftEnchant = function(id, n, _, loc)
+      assert(n == 1, "one at a time") local g = assert(G.gear[loc.guid], "no such item")
+      G.casts[#G.casts + 1] = loc.guid
+      local function cast()
+        G.fire("UNIT_SPELLCAST_START", "player", "g", id)
+        for item, used in pairs(type(G.enchants[id]) == "table" and G.enchants[id] or { 2, 1 }) do G.bag[item] = G.bag[item] - used end
+        g.enchant = id
+        if G.rank then G.rank = math.min(G.cap, G.rank + 1) end -- each gives a point
+        G.fire("BAG_UPDATE_DELAYED") G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
+      end
+      if not g.enchant then return cast() end
+      G.question = { which = "REPLACE_TRADESKILL_ENCHANT", accept = cast }
+    end,
     CraftRecipe = function(id, n)
       for _ = 1, n do
         G.bag[1], G.bag[2] = G.bag[1] - 2, G.bag[2] - 1

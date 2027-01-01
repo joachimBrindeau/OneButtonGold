@@ -24,7 +24,7 @@ end
 local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
-  for i, r in ipairs(w.recipes) do local id = P.Product(r) opps[i], recipes[id] = r, recipes[id] or {} table.insert(recipes[id], r) end
+  for i, r in ipairs(w.recipes) do local id = P.Product(r) opps[i] = r if id then recipes[id] = recipes[id] or {} table.insert(recipes[id], r) end end
   local env = G.env({ recipes = recipes, errand = w.errand, seconds = w.seconds, skip = w.skip, sales = w.sales, prices = w.prices,
     vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end })

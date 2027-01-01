@@ -66,7 +66,8 @@ end
 
 local function readRecipe(id, prof, info)
   local s = C_TradeSkillUI.GetRecipeSchematic(id, false)
-  if not s or not s.outputItemID or not s.reagentSlotSchematics then return end
+  local enchant = s and s.recipeType == Enum.TradeskillRecipeType.Enchant -- makes no item, only skill
+  if not s or not (s.outputItemID or enchant) or not s.reagentSlotSchematics then return end
   local inputs = {}
   for _, slot in ipairs(s.reagentSlotSchematics) do
     if slot.reagentType == Enum.CraftingReagentType.Basic then
@@ -84,7 +85,8 @@ local function readRecipe(id, prof, info)
   local once = (cooldown > 60000 or running > 60 or daily and running > 0) and 1 or nil
   local points, grey = pointsOf(info)
   return { key = ns.RecipeKey(id), points = points, grey = grey, stock = once, recipe = id, prof = prof,
-    ready = ready, takes = { inputs }, gives = ns.Planner.Balances(s.outputItemID, math.max(1, s.quantityMin or 1)),
+    ready = ready, takes = { inputs }, gives = s.outputItemID and ns.Planner.Balances(s.outputItemID, math.max(1, s.quantityMin or 1)) or nil,
+    target = not s.outputItemID and ns.Sources.Target(ns.Sources.Recipe(id) or { recipe = id }) or nil,
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
 
@@ -171,17 +173,17 @@ function ns.Sources.CastTime(recipe)
   return info and info.castTime / 1000
 end
 
--- The recipes of a known time that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }.
+-- The recipes of a known time that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }, then those that make no item.
 function ns.Sources.Recipes()
-  local out = {}
+  local out, enchants = {}, {}
   for id, r in pairs(ns.char.recipes) do
     if (r.ready or 0) <= time() and ns.Sources.CastTime(id) and hasTools(id) then
       local made = ns.Planner.Product(r)
-      out[made] = out[made] or {}
-      table.insert(out[made], r)
+      if made then out[made] = out[made] or {} end
+      table.insert(made and out[made] or enchants, r)
     end
   end
-  return out
+  return out, enchants
 end
 
 -- The name of a recipe, also while the game has not loaded its spell.

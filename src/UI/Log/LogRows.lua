@@ -65,7 +65,9 @@ local function addTotals(rows, tied)
     return x > y or x == y and a.id < b.id
   end)
   if tied > 0 then stats[#stats + 1] = ns.UI.Line("Gold at work", ns.Rounded(tied)) end
-  local before = (earned or 0) - fromItems -- earned before products were counted
+  local enchants = ns.char.enchantCost or 0
+  if enchants > 0 then stats[#stats + 1] = ns.UI.Line("Enchants for skill", ns.Signed(-enchants, ns.Rounded)) end
+  local before = (earned or 0) - fromItems + enchants -- earned before products were counted
   if math.abs(before) > 1 then stats[#stats + 1] = ns.UI.Line("Earlier sales", ns.Signed(before, ns.Rounded)) end
   addSection(rows, "logTotal", "Status", earned, stats)
   addSection(rows, "logItems", ITEMS, items[1] and fromItems, items)

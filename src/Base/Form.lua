@@ -26,6 +26,11 @@ local STEPS = {
       end
     end
   end,
+  -- From before enchants without goods were kept: every profession must be opened again.
+  function(_, char)
+    for id, r in pairs(char.recipes) do if not r.takes then char.recipes[id] = nil end end
+    for prof in pairs(char.read) do ns.Sources.ForgetRead(prof) end
+  end,
 }
 
 ns.On("PLAYER_LOGIN", function()

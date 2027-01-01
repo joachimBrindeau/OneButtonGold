@@ -31,6 +31,12 @@ return function()
     end,
     GetDetailedItemLevelInfo = function(id) if G.levels[id] == nil then return 1 end return G.levels[id] or nil end,
     GetItemInfo = function() return unpack({ [1] = "x", [2] = "link", [11] = G.sells, [14] = G.bind }, 1, 14) end }
+  C_Item.GetItemLocation = function(guid)
+    local g = G.gear[guid] -- bag: where it lies, when it is not worn
+    return g and { guid = guid, IsEquipmentSlot = function() return not g.bag end, GetBagAndSlot = function() return g.bag, 1 end } or nil
+  end
+  C_Item.IsBound = function(loc) return G.gear[loc.guid].bound end
+  C_Item.GetItemLink = function(loc) return ("|Hitem:50:%s:::|h[%s]|h"):format(G.gear[loc.guid].enchant or "", loc.guid) end
   NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
   CONTAINER_SLOTS, G.bags, G.worn = "%d Slot %s", {}, {} -- bags: slots by item. worn: slots of the bags for all goods, by place
   C_Item.EquipItemByName = none -- nothing in Blizzard's UI wears a bag with it

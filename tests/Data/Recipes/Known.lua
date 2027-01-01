@@ -18,6 +18,14 @@ do
   G.learned[78] = true G.fire("NEW_RECIPE_LEARNED", 78) eq(OneButtonGoldCharDB.lessons[78], nil, "gone once learned")
   eq(OneButtonGoldCharDB.recipes[78], nil, "and never planned") G.list = nil
 end
+do -- an enchant makes no item, and is kept with what it takes, known or not
+  G.start() G.skill, G.enchants, G.learned, G.list = { color = 0, grey = 90 }, { [90] = true, [91] = true }, { [90] = true }, { 90, 91 } G.learn("Enchanting")
+  for id, r in pairs({ [90] = OneButtonGoldCharDB.recipes[90], [91] = OneButtonGoldCharDB.lessons[91] }) do
+    eq(r.recipe, id, "kept") eq(r.takes[1][1].key, "i1", "with its materials") eq(r.grey, 90, "and where it turns grey")
+    eq(G.ns.Planner.Product(r), nil, "it makes nothing")
+  end
+  eq(S.planned(), 0, "nothing to sell") G.list = nil
+end
 for what, slot in pairs({ ["no item"] = { reagents = {}, quantityRequired = 1 }, ["no ID"] = { reagents = { {} }, quantityRequired = 1 }, ["no quantity"] = { reagents = { { itemID = 4 } }, quantityRequired = 0 } }) do
   G.start() slot.reagentType = 1 G.slot = slot G.learn() eq(known(), 0, "a reagent the game tells only in part: " .. what)
 end
@@ -145,18 +153,16 @@ do -- a long list is read over several frames, and only kept when it is complete
   G.lag, G.list = 0, nil
 end
 G.start() G.list = {} G.learn() eq(OneButtonGoldCharDB.read.Leatherworking, nil, "a list that is still empty was not read") G.list = nil
--- Recipes saved before they had takes and gives are dropped once, and their profession is read again. Others stay.
-do
-  G.start() G.learn() G.professions = { "Leatherworking", "Cooking" } G.learned[88], G.list = true, { 88 } G.learn("Cooking") G.list = nil
+do -- saved in an older form: every profession is asked for once, also when some recipes never get materials
+  G.start() G.professions = { "Leatherworking" } G.learn()
   local char = OneButtonGoldCharDB
-  char.recipes[77] = { recipe = 77, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
-  char.lessons[79] = { recipe = 79, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
-  char.form = nil G.fire("PLAYER_LOGIN")
-  eq(char.recipes[77], nil, "an old recipe is dropped") eq(char.lessons[79], nil, "also one we do not know")
-  eq(G.ns.Sources.UnreadProfession(), "Leatherworking", "and its profession is asked for")
-  eq(char.recipes[88] ~= nil, true, "the other profession stays") eq(char.read.Cooking ~= nil, true, "and counts as read")
-  G.learn() eq(char.recipes[77].takes[1][1].key, "i1", "read in the new form") eq(G.ns.Sources.UnreadProfession(), nil, "asked for once")
-  G.fire("PLAYER_LOGIN") eq(G.ns.Sources.UnreadProfession(), nil, "not at the next login")
+  char.form = nil
+  char.recipes[79] = { recipe = 79, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
+  char.lessons[80] = { recipe = 80, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
+  G.login() char = OneButtonGoldCharDB
+  eq(G.ns.Sources.UnreadProfession(), "Leatherworking", "asked for") eq(char.recipes[79], nil, "what cannot be used is gone") eq(char.lessons[80], nil, "also one we do not know") eq(char.recipes[77] ~= nil, true, "the rest stays")
+  G.slot = { reagentType = 2, required = true } G.learn() eq(G.ns.Sources.UnreadProfession(), nil, "once it was open")
+  G.login() eq(G.ns.Sources.UnreadProfession(), nil, "not again at the next login") G.slot = nil
 end
 -- A recipe whose time the game does not tell is not planned: it would count as free.
 do

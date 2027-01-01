@@ -30,8 +30,6 @@ local function start(mode, gold, loss, level)
     end
   end
   table.sort(G.professions)
-  char.read = {}
-  for _, prof in ipairs(G.professions) do char.read[prof] = level[1] .. "/" .. level[2] end
   G.rank, G.cap = level[1], level[2]
   local tip = C_TooltipInfo.GetItemByID
   C_TooltipInfo.GetItemByID = function(id)
@@ -40,6 +38,8 @@ local function start(mode, gold, loss, level)
   end
   local market = next(db.prices)
   local C = G.login()
+  char.read = {} -- after the login, which can ask to open all of them again
+  for _, prof in ipairs(G.professions) do char.read[prof] = level[1] .. "/" .. level[2] end
   db.prices[G.ns.market] = db.prices[market]
   G.ns.Sources.History = G.realHistory
   G.ns.Sources.UsualSales = G.usualSales

@@ -13,9 +13,10 @@ function P.ItemKey(id) return "i" .. id end
 -- The balance that the standing with a faction is.
 function P.StandingKey(faction) return "f" .. faction end
 function P.Balances(id, qty) return { { key = P.ItemKey(id), qty = qty } } end
--- What one run of a craft or resale makes, and how many. Nil for a recipe that cannot be planned.
+-- What one run of a craft or resale makes, and how many. Nil for an enchant, which makes no goods:
+-- its line has no output, and is only worth the skill it gives.
 function P.Product(o) return o.gives and P.ItemOf(o.gives[1].key) end
-function P.Yield(o) return o.gives[1].qty end
+function P.Yield(o) return o.gives and o.gives[1].qty or 1 end
 
 -- What a line still uses up: the materials of a craft that is not finished, for one craft each.
 function P.Inputs(l) return l.recipe and l.left > 0 and l.inputs or {} end

@@ -3,7 +3,7 @@ local G = ...
 G.new()
 local eq = G.eq
 
-local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
+local line = { output = 1, unitCost = 1, price = 2, usual = 3, days = 6 }
 local step, budget, ran, planned, skipped, skippedLine = { phase = "plan", text = "Make a plan" }, 20000, 0, 0, nil, nil
 local lines = {}
 local scanningNow = false
@@ -146,7 +146,7 @@ G.secondKey = nil on.UPDATE_BINDINGS()
 OneButtonGold_Toggle() eq(cast.shown, false, "closes with the window") eq(G.keys.F, nil, "key given back on close")
 OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Refresh() eq(cast.shown, false, "gone on the next step")
 -- Buy items: how far along each one is, and why a product was chosen.
-local item = { id = 1, qty = 7, line = { key = "r31", unitCost = 100, price = 200, usual = 300, days = 6 } }
+local item = { id = 1, qty = 7, line = { key = "r31", output = 1, unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
 local function hover() ns.UI.Refresh() return G.tip(G.rows[2].row) end
 G.has(hover(), "A 90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
@@ -192,7 +192,7 @@ eq(over.shown, false, "scrolling the hovered craft row out hides the secure butt
 eq(over.over, nil, "the overlay is no longer anchored to the recycled row")
 G.rows[2].row:Show() OneButtonGoldFrame.list.view.fill(G.rows[2].row, G.rows[2]) -- scroll back to the same item
 hover()
-local other = { id = 2, qty = 8, line = { key = "r33", unitCost = 100, price = 200, usual = 300 }, spell = "Cooking", craft = { recipe = 33 } }
+local other = { id = 2, qty = 8, line = { key = "r33", output = 2, unitCost = 100, price = 200, usual = 300 }, spell = "Cooking", craft = { recipe = 33 } }
 local owner = G.rows[2].row
 inserted = other
 ns.UI.Refresh() eq(G.rows[2].row, owner, "the menu owner now displays the inserted product")
@@ -333,7 +333,7 @@ do
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
   -- Goods on hold are red, and only among what is kept for later.
-  local sold = { id = 1, qty = 4, line = { held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
+  local sold = { id = 1, qty = 4, line = { output = 1, held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
   C.Phases = function() return { { key = "keep", label = "Keep for later", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
   at("keep") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4") click(3)
   sold.line.unitCost = 10 G.has(hover(), "Brings now, after the cut 6c") sold.line.unitCost = 1

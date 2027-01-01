@@ -22,19 +22,30 @@ function M.Craftable(line)
   -- A queued cast cannot be withdrawn when the delivery ends.
   local n = delivery and math.min(line.left, 1) or line.left
   for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(stock(i.id) / i.qty)) end
+  if not line.output then return math.min(n, 1) end -- an enchant: each cast has a target of its own
   local room = math.floor(ns.Room(line.output, true) / line.yield)
   return math.min(n, room), room < n
 end
 
+-- Blizzard asks whether an enchant may replace another or bind the item. Only the player answers.
+local function asks()
+  for _, which in ipairs({ "REPLACE_TRADESKILL_ENCHANT", "REPLACE_ENCHANT", "BIND_ENCHANT" }) do
+    if StaticPopup_FindVisible(which) then return true end
+  end
+end
+ns.On("REPLACE_TRADESKILL_ENCHANT REPLACE_ENCHANT BIND_ENCHANT", ns.Refresh)
+hooksecurefunc("StaticPopup_OnHide", function(dialog) if (dialog.which or ""):find("_ENCHANT$") then ns.Refresh() end end)
+
 local START = 3 -- seconds the first cast of an order gets to begin
-local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at, started }
+local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at, started, target, had }
+-- target: the item an enchant goes on, had: its link before.
 -- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
 local function dropped() return not ns.Recent(batch.at, batch.started and ns.ANSWER / 2 or START) end
 local function alive() batch.at, batch.started = time(), true end
 function M.Prepare()
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
   if batch then
-    if spell == batch.line.recipe then alive() end
+    if spell == batch.line.recipe then alive() elseif asks() then batch.at = time() end
     if casting and spell ~= batch.line.recipe or dropped() then batch = nil end
   end
   if batch or casting then return end
@@ -51,7 +62,7 @@ function M.Prepare()
     if line.prof == prof and M.Craftable(line) > 0 then
       if not D.IsCraft(line) and ns.Sources.Cooldown(line.recipe) > 0 then
         ns.CutCraft(line)
-        ns.Changed(line.output, "On cooldown")
+        ns.ChangedLine(line, "On cooldown")
       elseif not ns.Sources.Unmet(line.recipe, false) then
         return
       end
@@ -62,9 +73,10 @@ end
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
+  if asks() then return ns.Waiting("craft", "Answer the question about your enchant", "The next one waits for it") end
   if batch then
     local l = batch.line
-    return ns.Waiting("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
+    return ns.Waiting("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Crafts(l, batch.total)))
   end
   if not prof then return end
   local casting = UnitCastingInfo("player")
@@ -72,15 +84,21 @@ function M.Step()
   for _, line in ipairs(M.Lines()) do
     local n = line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
-      local places, what = ns.Sources.Unmet(line.recipe, false), ns.Goods(n * line.yield, line.output)
+      local places, what = ns.Sources.Unmet(line.recipe, false), ns.Crafts(line, n)
       local delivery, skip = ns.Deliveries.IsCraft(line), M.Skip(line)
-      if places then -- Blizzard's own button is disabled then too
+      local guid, loc
+      if not line.output then guid, loc = ns.Sources.Target(ns.char.recipes[line.recipe] or line) end
+      if not (line.output or guid) then
+        missing = missing or ns.Waiting("craft", "Looking for an item to enchant...", "The game has not told yet which of your items fit")
+      elseif places then -- Blizzard's own button is disabled then too
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, skip)
       else
-        return ns.Step("craft", "Craft " .. what, function()
-          batch = { line = line, plan = ns.char.plan, delivery = delivery, done = 0, total = n, at = time() }
-          C_TradeSkillUI.CraftRecipe(line.recipe, n)
-        end, nil, skip)
+        return ns.Step("craft", "Craft " .. what, function() -- C.Run looked for the target again at this click
+          batch = { line = line, plan = ns.char.plan, delivery = delivery, done = 0, total = n, at = time(),
+            target = guid, had = guid and C_Item.GetItemLink(loc) }
+          if guid then C_TradeSkillUI.CraftEnchant(line.recipe, 1, {}, loc)
+          else C_TradeSkillUI.CraftRecipe(line.recipe, n) end
+        end, guid and "Goes on your " .. C_Item.GetItemLink(loc), skip)
       end
     end
   end
@@ -146,7 +164,7 @@ ns.On("UNIT_SPELLCAST_START", function(unit, _, spell)
   if not line then return end
   local before = due and due.cast and due.recipe == spell and due -- the bags still have to show the last one
   due = { recipe = spell, least = {}, most = {} }
-  due.least[line.output] = (before and before.least[line.output] or ns.Bags(line.output)) + line.yield
+  if line.output then due.least[line.output] = (before and before.least[line.output] or ns.Bags(line.output)) + line.yield end
   for _, i in ipairs(line.inputs) do due.most[i.id] = (before and before.most[i.id] or ns.Bags(i.id)) - i.qty end
 end)
 ns.On("UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_FAILED", function(unit, _, spell)
@@ -173,14 +191,16 @@ local function made(l, order)
   if l then
     if ns.Planner.Made(l, unit) then M.Unfind(l) end
     if ns.Deliveries.IsCraft(l) then ns.Deliveries.SizeCrafts() end
-  elseif not recipe.part then
+  elseif recipe.output and not recipe.part then
     l = ns.LineFor(recipe, unit)
     ns.Planner.Returned(l, recipe.yield, recipe.yield)
     ns.Planner.Paid(l, unit)
   end
-  ns.Pay(recipe.output, spent / recipe.yield)
-  ns.Brought(recipe.output, recipe.yield)
-  ns.Log("crafted", { id = recipe.output, qty = recipe.yield })
+  if recipe.output then
+    ns.Pay(recipe.output, spent / recipe.yield)
+    ns.Brought(recipe.output, recipe.yield)
+    ns.Log("crafted", { id = recipe.output, qty = recipe.yield })
+  else ns.Ledger.Enchanted(ns.LineName(recipe), spent) end
   cooling = recipe.recipe
   ns.Refresh()
 end
@@ -190,6 +210,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   if unit ~= "player" then return end
   local order = batch and batch.line.recipe == spell and batch
   if order then countBatch() end
+  if order and order.target then ns.Sources.Enchanted(order.target, spell, order.had) end
   if order and order.delivery then return made(ns.Deliveries.IsCraft(order.line) and order.line or nil, order) end
   for _, l in ipairs(order and ns.Lines() or M.Lines()) do
     if l.recipe == spell and l.left > 0 and (not order or l.part == order.line.part) then return made(l, order) end

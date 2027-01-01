@@ -14,6 +14,8 @@ local function eachIn(bag, visit)
 end
 -- The native slot data of each stack in the bags.
 function ns.EachStack(visit) for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do eachIn(bag, visit) end end
+-- Whether an item is worn or in the bags, not in the bank.
+function ns.Carried(loc) return loc:IsEquipmentSlot() or loc:GetBagAndSlot() <= NUM_TOTAL_EQUIPPED_BAG_SLOTS end
 -- The same for the bank, which the game tells only while it is open.
 function ns.EachBankStack(visit)
   for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do eachIn(bag, visit) end
