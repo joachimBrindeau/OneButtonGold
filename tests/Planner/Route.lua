@@ -163,3 +163,24 @@ end
 local many, pauses = {}, 0
 for i = 1, 500 do many[i] = { id = i, ways = { way(i * 37 % 200, i, 1), way(i * 11 % 200, 500 - i, 1) } } end
 go(many, { pause = function() pauses = pauses + 1 end }) eq(pauses > 500, true, "can wait for the next frame")
+
+do -- a round of jobs: places on a line, one second for each step
+  local function round(jobs, wage, budget)
+    local env = { start = 0, finish = 0, wage = wage or 0, pause = function() end, far = function(a, b) return math.abs(a - b) end }
+    local out, rate = P.Round(jobs, env, budget or 1000)
+    local ids = {}
+    for i, job in ipairs(out or {}) do ids[i] = job.id end
+    table.sort(ids) -- on a line, the way there and the way back are as good
+    return table.concat(ids, ","), rate
+  end
+  local function job(id, place, gain, cost) return { id = id, place = place, gain = gain, cost = cost or 1, seconds = 10 } end
+  local near, far, beside = job("near", 10, 54), job("far", 100, 200), job("beside", 101, 200)
+  local ids, rate = round({ near })
+  eq(ids, "near", "the only job") eq(rate, 1.8, "its gain over the way there and back and its work")
+  eq(round({ near }, 1.8), "", "not when the plan earns as much")
+  eq(round({ near, far }), "near", "a far job that would lower the rate stays out")
+  eq(round({ near, far, beside }), "beside,far,near", "two far jobs side by side pay for the trip")
+  eq(round({ far, beside }, 1.7), "beside,far", "together, although neither pays alone")
+  eq(round({ near, far, beside }, 0, 1), "near", "no more than the gold allows")
+  eq(round({}), "", "no jobs")
+end
