@@ -95,7 +95,8 @@ python3 tools/link.py install       # once, while the game is closed: 200 small 
 python3 tools/link.py serve eu 113  # while you play: your region and house, as for the snapshots
 ```
 
-- Without the program, or before `install`, the addon asks nothing and works as before.
+- Without the program, or before `install`, the addon asks nothing and works as before. The program may start before or after the game.
+- To have it always there, let your scheduler keep `serve` running, such as a launchd agent with `KeepAlive`.
 - One answer uses one slot until the next `/reload`. The game's log grows by about 136 KB for each question until the game restarts.
 - Measured on macOS only.
 

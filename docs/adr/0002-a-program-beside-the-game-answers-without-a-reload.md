@@ -58,4 +58,6 @@ The three runs answered every question of step 1, so the record is accepted.
 - **The addon loads a slot only on its sound**, and looks once a second. At a login the program takes every sound file away when it hears the addon, so one of an earlier session tells nothing.
 - **`src/Base/Link.lua` alone knows the link.** Without the slots it tells nothing, and nothing in the addon waits for an answer.
 - **The first answer is the prices of the hour**, from the snapshots of `tools/snapshots.py`: they go through the same two calls as our own scan, so nothing else changes. They let a plan start at login instead of after a visit and a scan. What they earn is for #51 to measure.
-- **Travel times and the whole plan come later.** A route finder that runs outside the game does not exist yet, and a plan worked out by the program needs the game's state told through the log first.
+- **The program can start late, or again.** It puts every sound file back when it starts. The addon then finds an answer that is not for its session, and says hello again with the slot that is next.
+- **The whole plan stays in the game.** Refused: what a plan takes is mostly the game's own answers, such as cast times, deposits, vendor prices and what the bags hold, and a program cannot ask for them. The calculation alone took 1 to 5 seconds, spread over frames.
+- **So do travel times.** Refused: the route planners only run in the game. Places are chosen by the straight line and each way is asked once, which keeps a plan within seconds.
