@@ -1,0 +1,43 @@
+---
+status: proposed
+---
+
+# A program beside the game answers the addon without a reload
+
+An addon cannot ask the web, read a file or talk to another program. Until now the only exchange we counted on was the saved variables, written and read at a login or a `/reload`. So a program beside the game (#52) could bring figures that are as old as the session, and it could never answer a question about the bags, the gold or the skills as they are now: that takes one reload to tell it and a second one to hear the answer. We decided to try a link that needs neither, made only of documented calls, and to build on it only once it is measured on this client.
+
+## The link
+
+- **The game asks through its log.** `C_Log.LogMessage` writes a line to `Logs/General.log`, and the program reads that file. This is measured here: the development addon that reports errors has worked this way since December. The game keeps its last lines in memory, so a message is followed by about 136 KB of filler to reach the disk.
+- **The program answers through a load-on-demand addon.** It rewrites the one Lua file of a small addon marked `LoadOnDemand`, and our addon calls `C_AddOns.LoadAddOn` on it. The game reads the file from disk at that call, not at login. Other addon authors report that this works on this client. We have not measured it yet.
+- **A sound file tells that the answer is ready.** `PlaySoundFile` returns whether a file would play, so the addon can ask about a file without loading anything. Reported for this client on Windows only. On macOS it is unknown.
+
+## What it is bound by
+
+- **A slot answers once.** A load-on-demand addon loads once in a session, so the program keeps a bank of them, and a `/reload` gives them all back. The reported bank is 200.
+- **Only what was on disk when the game started exists.** The slots and the sound files are created while the game is closed. The addon package cannot bring them: the program installs them.
+- **A load that comes too early is lost.** Without the ready signal the addon waits a fixed time before it loads a slot, and a slot loaded before the answer is spent for nothing.
+- **The log grows** by the filler of each message until the game restarts.
+- **Blizzard has not said that this is allowed.** It reads no memory, injects nothing and presses no key, and each call is documented. That is not a permission.
+
+## What it is for
+
+The planner files never ask the game (`tests/Base/Structure.lua` checks it), so the program can run the same files. There is still one logic, run in two places.
+
+- **With the link**, the addon tells what it holds and the program answers with what is too slow for a frame: the worth of every recipe and product, and the time between places by a route finder that is not limited to 5 ms of a frame. Choosing places by that time inside the game took a plan from 8 to 17 seconds to 213.
+- **Without the link**, the game plans as it does today. The rules allow no second way to the same answer, so what only the program can tell counts as unknown, as #52 proposes for market figures.
+- **What protects gold stays in the game**: live price checks, the price limits, the cost floor and the two clicks of a purchase. The program never buys and never presses a key.
+
+## Considered options
+
+- **Two reloads.** It works today and needs nothing new. Refused as the only way: a plan changes after each purchase and sale, and two loading screens for each is worse than planning in the game.
+- **The clipboard**, pasted into a hidden box. Refused: the program must press the paste key, which is automated input.
+- **A strip of pixels that the program reads from the screen.** It works on this client, but it needs the right to record the screen and a strip that stays visible. The log tells the same with neither.
+- **Bytes in the widths of a font's letters.** It works on this client, at about 476 bytes every five seconds. Too slow for a plan.
+
+## Order
+
+1. **Measure the link on this client.** A development addon and a script, outside this repository, ask and answer six times with waits from 1 to 8 seconds, and once on the signal. It tells for each whether the game read the new file, and whether the signal was heard. Nothing in the addon changes.
+2. **Decide from that.** If the game reads the new file: the size of the bank, how long to wait, and whether the signal can be used on macOS. If it does not: this record is refused, and the program of #52 stays limited to what a login reads.
+3. **One question and one answer in the addon**, in a file of `src/Base/` that alone knows the link, as `Addons/` alone knows another addon. The first use is the one measured to earn the most.
+4. **The program runs the planner files** on what the addon told it, and #52's installer creates the bank.
