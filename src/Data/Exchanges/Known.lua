@@ -39,6 +39,10 @@ X.FILLS = {
   [248713] = { { 15994, 5 }, { 18631, 5 }, { 16000, 2 } },
 }
 
+-- The least copper in a pouch that a quest rewards. The game tells which pouch, but nobody gives its coins as data.
+-- Checked 2027-01-01: at most 1, 2.5 and 6 gold since the hotfixes of 2026-12-08, and 70% to 100% of that in 40 reported pouches.
+X.COINS = { [284584] = 7000, [284585] = 17500, [284586] = 42000 }
+
 -- What using an item takes, as in Store.lua: one of it, and one of its materials. Nil when nobody tells.
 function X.UseTakes(item)
   if not X.FILLS[item] then return end

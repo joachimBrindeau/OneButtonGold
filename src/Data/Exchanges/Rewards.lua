@@ -1,4 +1,4 @@
--- Reads quest copper and currency before acceptance without selecting a quest. Item rewards are not read.
+-- Reads quest copper and currency before acceptance without selecting a quest. Of the items, only pouches of coins count.
 local _, ns = ...
 local pending
 
@@ -11,6 +11,11 @@ local function rewards(id)
   if money and money > 0 then gives[1] = { key = "g", qty = money } end
   for _, currency in ipairs(C_QuestLog.GetQuestRewardCurrencies(id)) do
     gives[#gives + 1] = { key = "c" .. currency.currencyID, qty = currency.totalRewardAmount }
+  end
+  for i = 1, GetNumQuestLogRewards(id) do
+    local _, _, count, _, _, item = GetQuestLogRewardInfo(i, id)
+    local coins = ns.Exchanges.COINS[item]
+    if coins then gives[#gives + 1] = { key = "g", qty = coins * count } end
   end
   return gives
 end

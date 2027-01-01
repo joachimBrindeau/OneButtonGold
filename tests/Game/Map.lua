@@ -53,6 +53,7 @@ return function()
   QuestieLoader, ATTC, TomTom, Polestar, ShortestPathForever, ForeverDBAPI = nil, nil, nil, nil, nil, nil
   G.questLog, G.questDone, G.turns = {}, {}, 0
   G.questMoney, G.questPaid = 0, 0
+  GetNumQuestLogRewards = function() return 0 end
   G.questItems, G.questCurrencies = {}, {}
   G.progressError, G.refusal, G.onTurn = nil, nil, nil
   C_QuestLog = { IsQuestFlaggedCompleted = function(id) return G.questDone[id] or false end,
