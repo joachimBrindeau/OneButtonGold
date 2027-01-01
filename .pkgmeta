@@ -5,3 +5,4 @@ ignore:
   - docs
   - lefthook.yml
   - tests
+  - tools

@@ -5,3 +5,5 @@ pre-commit:
       run: luacheck -q .
     - name: test
       run: lua5.1 tests/run.lua
+    - name: tools
+      run: python3 -m unittest discover -s tools

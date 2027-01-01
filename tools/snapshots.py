@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Saves the Auction House snapshots that Blizzard publishes each hour. See docs/DEVELOPMENT.md."""
+import argparse
+import base64
+import calendar
+import email.utils
+import gzip
+import json
+import signal
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+KEEP = 30 * 86400  # Blizzard's terms allow no data older than 30 days
+LATE = 90 * 60  # a snapshot comes each hour, so a longer wait means that one was missed
+STAMP = "%Y%m%dT%H%M%SZ"
+KINDS = {"auctions": "", "commodities": "/commodities"}
+DATA = Path.home() / ".local/share/onebuttongold/snapshots"
+SECRET = Path.home() / ".config/battlenet/onebuttongold.env"
+API = "https://%s.api.blizzard.com/data/wow/ruleset/1/auctions/%s?namespace=dynamic-forever-%s"
+# Prints what the addon's own scan found in one market: item and lowest price.
+SCANNED = "dofile(arg[1]) for item, price in pairs(OneButtonGoldDB.prices[arg[2]] or {}) do print(item, price.now) end"
+
+
+def published(path):
+    """When Blizzard published the snapshot in this file."""
+    return calendar.timegm(time.strptime(path.name.split("-")[0], STAMP))
+
+
+def times(folder, kind):
+    """When each saved snapshot of this kind was published, oldest first."""
+    return sorted(published(path) for path in folder.glob("*-%s.json.gz" % kind))
+
+
+def gaps(moments):
+    """Each pair of snapshots that follow each other with at least one missed between them."""
+    return [(before, after) for before, after in zip(moments, moments[1:]) if after - before > LATE]
+
+
+def listings(packed):
+    """The listings of a snapshot. An empty house has none at all. A cut or broken answer fails here."""
+    return json.loads(gzip.decompress(packed)).get("auctions", [])
+
+
+def record(folder, get, now):
+    """Saves what is new of each kind, deletes what is too old, and returns what it saved.
+
+    get(kind, since) returns nothing when there is no snapshot newer than since, or when it was published and its gzipped text.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    new = []
+    for kind in KINDS:
+        seen = times(folder, kind)
+        answer = get(kind, seen[-1] if seen else None)
+        if answer and answer[0] not in seen:
+            at, packed = answer
+            count = len(listings(packed))  # a cut or broken answer fails here, and is not kept
+            path = folder / ("%s-%s.json.gz" % (time.strftime(STAMP, time.gmtime(at)), kind))
+            part = path.with_suffix(".part")
+            part.write_bytes(packed)
+            part.replace(path)
+            new.append((kind, at, count, seen[-1] if seen else None))
+    for path in folder.iterdir():
+        if now - published(path) > KEEP:
+            path.unlink()
+    return new
+
+
+def lows(listings):
+    """The lowest price of one of each item."""
+    low = {}
+    for listing in listings:
+        price = listing.get("unit_price") or listing.get("buyout")  # a few have a bid and no buyout
+        item = listing["item"]["id"]
+        if price and price < low.get(item, price + 1):
+            low[item] = price
+    return low
+
+
+def same(ours, theirs):
+    """How many items both know, and how many of those have the same lowest price."""
+    both = [item for item in ours if item in theirs]
+    return len(both), sum(ours[item] == theirs[item] for item in both)
+
+
+def ask(url, headers, data=None):
+    """The status, headers and body of one call. Status 304 means nothing new."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data, headers), timeout=60) as answer:
+            return answer.status, answer.headers, answer.read()
+    except urllib.error.HTTPError as error:
+        if error.code != 304:
+            raise
+        return 304, error.headers, b""
+
+
+def token(secret):
+    keys = dict(line.strip().split("=", 1) for line in secret.read_text().splitlines() if "=" in line)
+    basic = base64.b64encode(("%s:%s" % (keys["BNET_CLIENT_ID"], keys["BNET_CLIENT_SECRET"])).encode()).decode()
+    return json.loads(ask("https://oauth.battle.net/token", {"Authorization": "Basic " + basic}, b"grant_type=client_credentials")[2])["access_token"]
+
+
+def getter(region, house, bearer):
+    """The get of record(), for one house of Blizzard's API."""
+    def get(kind, since):
+        headers = {"Authorization": "Bearer " + bearer, "Accept-Encoding": "gzip"}
+        if since:
+            headers["If-Modified-Since"] = email.utils.formatdate(since, usegmt=True)
+        status, answered, body = ask(API % (region, "%s%s" % (house, KINDS[kind]), region), headers)
+        if status == 304:
+            return None
+        at = calendar.timegm(email.utils.parsedate(answered["Last-Modified"]))
+        return at, body if answered.get("Content-Encoding") == "gzip" else gzip.compress(body)
+    return get
+
+
+def when(at):
+    return time.strftime("%Y-%m-%d %H:%M GMT", time.gmtime(at))
+
+
+def match(region, saved, market, bearer):
+    """Prints, for each house of a region, how well its prices fit the addon's own scan of a market."""
+    out = subprocess.run(["lua5.1", "-", saved, market], input=SCANNED, capture_output=True, text=True, check=True).stdout
+    ours = {int(item): int(float(price)) for item, price in (line.split() for line in out.splitlines()) if price != "nil"}
+    print("%d items scanned in %s" % (len(ours), market))
+    for house in sorted(listings(getter(region, "", bearer)("auctions", None)[1]), key=lambda house: house["id"]):
+        get = getter(region, house["id"], bearer)
+        theirs = lows(listing for kind in KINDS for listing in listings(get(kind, None)[1]))
+        both, equal = same(ours, theirs)
+        print("%s %-40s %5d items in both, %5d at the same price (%d%%)" % (
+            house["id"], house["name"]["en_US"], both, equal, 100 * equal // max(both, 1)))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=DATA, help="where snapshots are kept (%(default)s)")
+    parser.add_argument("--secret", type=Path, default=SECRET, help="the file with BNET_CLIENT_ID and BNET_CLIENT_SECRET (%(default)s)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, about in (("record", "save the newest snapshot of a house"), ("list", "what is saved of a house, and what was missed")):
+        command = commands.add_parser(name, help=about)
+        command.add_argument("region")
+        command.add_argument("house")
+    command = commands.add_parser("match", help="find the house of a market by the addon's own scan")
+    command.add_argument("region")
+    command.add_argument("saved", help="the account's SavedVariables/OneButtonGold.lua")
+    command.add_argument("market", help='as the addon names it, such as "PvP Horde"')
+    args = parser.parse_args()
+
+    signal.alarm(600)  # a call that hangs, as when the computer sleeps, must not block the next hour
+    if args.command == "match":
+        return match(args.region, args.saved, args.market, token(args.secret))
+    folder = args.data / args.region / args.house
+    if args.command == "record":
+        for kind, at, count, before in record(folder, getter(args.region, args.house, token(args.secret)), time.time()):
+            missed = before and at - before > LATE
+            print("%s  %-11s %7d listings saved%s" % (when(at), kind, count, missed and ", missed since " + when(before) or ""))
+    else:
+        for kind in KINDS:
+            moments = times(folder, kind) if folder.is_dir() else []
+            print("%-11s %d snapshots%s" % (kind, len(moments), moments and ", %s to %s" % (when(moments[0]), when(moments[-1])) or ""))
+            for before, after in gaps(moments):
+                print("  missed between %s and %s" % (when(before), when(after)))
+
+
+if __name__ == "__main__":
+    main()

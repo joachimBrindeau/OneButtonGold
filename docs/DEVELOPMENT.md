@@ -64,6 +64,26 @@ lua5.1 tests/Rounds/Decisions.lua ACCOUNT_FILE CHARACTER_FILE
 The skill a recipe item needs is not saved, so the script derives one from the recipe. Do not read its
 output as advice.
 
+### Record Auction House snapshots
+
+Blizzard publishes every listing of each Auction House once an hour, and only the newest hour. `tools/snapshots.py` saves them,
+for replays and for figures of what sells (#46).
+
+```sh
+python3 tools/snapshots.py match eu ACCOUNT_FILE "PvP Horde"  # which house is this market: the one whose prices fit our own scan
+python3 tools/snapshots.py record eu 113                      # saves the newest snapshot, once
+python3 tools/snapshots.py list eu 113                        # what is saved, and which hours were missed
+python3 -m unittest discover -s tools                         # its tests
+```
+
+- It needs a client of [Blizzard's API](https://develop.battle.net). Put `BNET_CLIENT_ID=...` and `BNET_CLIENT_SECRET=...` in
+  `~/.config/battlenet/onebuttongold.env`, readable only by you. Never in this folder.
+- Snapshots go to `~/.local/share/onebuttongold/snapshots/REGION/HOUSE/`: one gzipped file for item auctions and one for commodities,
+  named by the time Blizzard published them. That is about 3.5 MB an hour for one house. Those older than 30 days are deleted at each run,
+  as Blizzard's terms ask. Never copy them into this folder or pass them on.
+- Start `record` twice an hour from your scheduler, such as launchd or cron. A run that finds nothing new downloads nothing.
+  An hour that no run caught is lost, and `list` shows it.
+
 ## Release
 
 ```sh
