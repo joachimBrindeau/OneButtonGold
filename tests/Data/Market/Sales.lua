@@ -112,6 +112,7 @@ do
     rate, OneButtonGoldCharDB.plan, OneButtonGoldDB.sales["PvP Horde"].Item3 = r, nil, sales C.MakePlan()
     local l = line() if l then return l.left, l.profit / l.left end
   end
+  C_AuctionHouse.CalculateCommodityDeposit = function() end -- the game does not tell
   local all, each = planned()
   TSM_API = { GetCustomPriceValue = api }
   local n, gain = planned() eq(n, all, "TradeSkillMaster without data changes nothing") eq(gain, each, "nor the gain") has(asked, "i:")

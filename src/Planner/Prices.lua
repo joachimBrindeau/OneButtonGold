@@ -83,4 +83,6 @@ function P.Profit(income, cost, share, lost)
   return (gain > 0 and gain * share or gain) - lost
 end
 -- What posting one that cost nothing should bring.
-function P.Expected(price, share, deposit) return P.Profit(P.Net(price), 0, share, (1 - share) * deposit) end
+function P.Expected(price, share, deposit) return P.Profit(P.Net(price), 0, share, P.LostDeposit(share, deposit)) end
+-- What one loses on deposits, as goods that expire cost theirs. An unknown deposit counts for nothing: only here.
+function P.LostDeposit(share, deposit) return deposit and (1 - share) * deposit or 0 end

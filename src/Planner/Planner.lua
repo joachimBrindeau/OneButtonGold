@@ -147,7 +147,7 @@ local function candidate(o, env)
   local function part(qty) return P.Share(sold, expired, rate, qty, daily) end
   local function share(n) return P.ShareOfMore(have, n * yield, part) end
   -- Goods that expire cost their deposit.
-  local function lost(n) local s = share(n) return s < 1 and (1 - s) * env.deposit(id) * yield * n or 0 end
+  local function lost(n) local s = share(n) return s < 1 and P.LostDeposit(s, env.deposit(id)) * yield * n or 0 end
   if cap <= 0 then return end
   local runs = math.min(o.stock or math.huge, math.max(1, math.floor(cap / yield)))
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
@@ -514,7 +514,7 @@ end
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post",
 --       fills(id, n, slots) -> the part of the free bags that n of an item fill, with so many slots more. Optional
---       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
+--       deposit(id) -> copper for one or nil, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional
 --       least(id) -> what one of the goods we still have to post must bring | nil. Optional
 --       pays(id) -> what a vendor pays for one we own, for a profile that cleans. Optional

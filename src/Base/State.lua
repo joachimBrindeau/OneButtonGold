@@ -30,6 +30,7 @@ function ns.Once(fn)
 end
 
 ns.DAY = SECONDS_PER_DAY
+ns.POST_FOR = 2 -- how long we post: the second choice in Blizzard's list. Not the player's last one there, as deposits would change with it.
 ns.ANSWER = 10 -- seconds the game gets to answer what we asked, such as a purchase or a post
 ns.PATIENCE = 300 -- the most seconds until we look again at what still loads, as some of it may never come
 -- True when that was less than these seconds ago, or without a limit: while the game may still answer what we asked then.

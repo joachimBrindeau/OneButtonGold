@@ -88,18 +88,16 @@ local function await(line, loc, qty, unit, item, bid)
   end, "post")
 end
 
--- The second choice in Blizzard's list of durations. Not the player's last one there: deposits would change with it.
-local DURATION = 2
 local function post(line, loc, qty, unit, status)
   await(line, loc, qty, unit, status ~= Enum.ItemCommodityStatus.Commodity)
   posting.run = true
   ours = true
   if status == Enum.ItemCommodityStatus.Commodity then
-    if C_AuctionHouse.PostCommodity(loc, DURATION, qty, unit) then
-      AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, DURATION, qty, unit)
+    if C_AuctionHouse.PostCommodity(loc, ns.POST_FOR, qty, unit) then
+      AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, ns.POST_FOR, qty, unit)
     end
-  elseif C_AuctionHouse.PostItem(loc, DURATION, qty, nil, unit) then
-    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, DURATION, qty, nil, unit)
+  elseif C_AuctionHouse.PostItem(loc, ns.POST_FOR, qty, nil, unit) then
+    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, ns.POST_FOR, qty, nil, unit)
   end
   ours = nil
 end

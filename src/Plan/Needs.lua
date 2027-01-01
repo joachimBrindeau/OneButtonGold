@@ -167,7 +167,7 @@ local function adviceForLoot(id)
   end
   local sold, expired = ns.Sources.Sales(ns.Name(id))
   local share = ns.Planner.Share(sold, expired, ns.Sources.SaleRate(id))
-  local function brings(price) return ns.Planner.Expected(price, share, ns.db.deposit[id] or 0) end
+  local function brings(price) return ns.Planner.Expected(price, share, ns.Sources.Deposit(id)) end
   local now = brings(sale.now)
   if now > vendor then return "Your next plan posts it, " .. ns.Signed(now, ns.Rounded) .. " each", "post" end
   if vendor == 0 or brings(sale.median) > vendor then return WAITS end

@@ -13,3 +13,11 @@ function ns.Sources.Price(id)
     supply = live.supply or ns.Sources.IsGone(id) and 0 or nil }
 end
 
+-- What posting one will cost, for as long as we post: the game's answer, which only bulk goods have, else the last one paid. Nil when unknown.
+-- Asked for many, as the game rounds the deposit of a batch to whole copper, and never below one: arrows cost far less each.
+-- db.deposit itself is what was paid: the player may have posted for another time.
+local MANY = 1000
+function ns.Sources.Deposit(id)
+  local all = C_AuctionHouse.CalculateCommodityDeposit(id, ns.POST_FOR, MANY)
+  return all and all / MANY or ns.db.deposit[id]
+end

@@ -197,7 +197,7 @@ A module may read another module's table only inside functions, never while load
 ## `ns.Sources`, what we know about the world
 - `EachRecipe(visit)`: every recipe of our professions, known or not. `Open(learn)`: neither learned nor refused by the player.
 - `Teacher(id, told)`: who teaches a recipe, what he said himself first. `TrainerWay(teacher)`: the way to learn from him.
-- `Price(id)`, `VendorPrice(id)`, `Sales(name)`, `Sellable(id)`
+- `Price(id)`, `VendorPrice(id)`, `Deposit(id)`, `Sales(name)`, `Sellable(id)`
 - `VendorBlocked(id)`: why no vendor sells it to us, nil when one may. `VendorPays(id)`: what any vendor pays for one.
 - `SoldOut(offer)`: whether a saved offer had none left, for a day, as vendors restock. An offer he no longer lists is `gone` until seen again. `StockLeft(id)`: how many he had, at least one once he may have restocked.
 - `Recipe(id)`: what we saved of a recipe, known or not. `Places(id)`: where a known one must be made.
