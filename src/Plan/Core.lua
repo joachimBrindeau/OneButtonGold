@@ -77,6 +77,7 @@ local function loaded(job, look)
     ns.Sources.loading = false -- the window asks too, between two frames
     local found, snapshot = look()
     local again = ns.Sources.loading
+    if again and job.tries == 0 then EventRegistry:TriggerEvent("OneButtonGold.GaveUp", ns.Sources.awaited or "unknown") end
     if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
     local doing, count = job.doing, job.count

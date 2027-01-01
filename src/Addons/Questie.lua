@@ -65,7 +65,7 @@ local function idsByName(list, name)
     search("names", quests[list].BuildNameIndexAsync, function() sorted[list] = true ns.Refresh() end)
   end
   if sorted[list] then return quests and quests[list].IdsByName(name) end
-  ns.Sources.loading = true
+  ns.Sources.loading, ns.Sources.awaited = true, "QuestieDB names"
 end
 
 -- "c" and a creature, or "o" and an object, that gives an item: the names ForeverDB uses. Returns the letter and the ID.
@@ -184,7 +184,7 @@ end
 -- does not know the spell. Some each frame, and saved with the recipe. True while that goes on: the caller should look again.
 function ns.FindRecipeItems(recipes)
   if not matching then matchRecipes(recipes) end
-  if matching then ns.Sources.loading = true end
+  if matching then ns.Sources.loading, ns.Sources.awaited = true, "QuestieDB recipe items" end
   return matching
 end
 

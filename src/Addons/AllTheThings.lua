@@ -29,7 +29,7 @@ local function database()
   if not ns.HasAllTheThings() then return end
   local att = ATTC
   if att.AddEventHandlerOnce and not cached or not att.GetRawFieldContainer("recipeID") then
-    ns.Sources.loading = true
+    ns.Sources.loading, ns.Sources.awaited = true, "AllTheThings"
     return nil, true
   end
   return att

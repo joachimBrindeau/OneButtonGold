@@ -4,7 +4,7 @@ local P = ns.Planner
 
 -- Tell planning to retry after requesting missing item data.
 function ns.Sources.RequestItem(id)
-  if ns.AskItem(id) then ns.Sources.loading = true end
+  if ns.AskItem(id) then ns.Sources.loading, ns.Sources.awaited = true, "item " .. id end
 end
 
 -- Bind on pickup and quest goods cannot be sold. Nil while the item still loads.
@@ -31,7 +31,7 @@ local function targeted(enchants)
       if r.points then without = without + 1 end
     end
   end
-  if waits and not out[1] then ns.Sources.loading = true -- one item found shows that the game has told
+  if waits and not out[1] then ns.Sources.loading, ns.Sources.awaited = true, "an item to enchant" -- one item found shows that the game has told
   elseif without > 0 and not told then
     told = true
     ns.Log("skipped", { name = ns.Many(without, "enchant"), why = ns.Sources.NO_TARGET })
