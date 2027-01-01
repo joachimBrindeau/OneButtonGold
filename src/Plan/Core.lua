@@ -153,6 +153,14 @@ local function adopt(plan)
   ns.Deliveries.Adopted()
   ns.Auction.Reset()
 end
+-- Drops the plan before the next one is made. Only goods to post stay. cleared: no plan has looked at the paid materials yet.
+function C.ClearPlan()
+  if not ns.char.plan then return end
+  local plan = P.NewPlan(unposted())
+  plan.cleared = true
+  ns.char.plan, ns.char.passed = plan, nil
+  ns.Auction.Reset()
+end
 -- Does the round that was set aside as not worth it. Planned again, as gold and stock may have changed since.
 function C.Anyway() C.MakePlan(true) end
 

@@ -19,7 +19,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   SkipItem = function(item) skipped, skippedLine = "once", item.line end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { Professions = function() return {} end, OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 ns.Settling, ns.Redrawing = function() return false end, function() return false end
@@ -27,6 +27,7 @@ ns.Refresh, ns.RefreshStep = function() ns.UI.Refresh() end, function() ns.UI.Sh
 local earned, tied = nil, 0
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
+C.Collects = function() return false end
 C.PaysForSkill = function() return false end -- so has the one that levels
 local earner = { key = "earner", label = "Earner" }
 C.Profile = function() return earner end
@@ -451,8 +452,7 @@ do -- All sections are available without switching profiles first.
   local window, char = OneButtonGoldFrame, OneButtonGoldCharDB
   window:Show()
   G.professions = { "Leatherworking", "Tailoring" }
-  eq(window.level, nil, "no Leveler profession menu in the window")
-  eq(window.collect, nil, "no Learner profession menu in the window")
+  eq(window.level:IsShown(), false, "no Leveler profession in Earner") eq(window.collect:IsShown(), false, "nor one of Learner")
   G.askSettings()
   local options = G.settings().options
   local headers = {}
@@ -496,7 +496,20 @@ do -- All sections are available without switching profiles first.
   stage("leveler", false, 2108) saved("learner", 2108, 3908)
   G.refreshPlan() saved("leveler", nil, 2108)
   eq(window.profile:GetText(), "Leveler", "refreshing also updates the closed shortcut text")
-  core.SetProfile("earner")
+  eq(window.level:IsShown(), true, "Leveler shows its profession beside the profile") eq(window.collect:IsShown(), false, "only its own")
+  eq(window.level:GetText(), "All professions", "what settings saved")
+  local refresh, refreshed = core.RefreshPlan, 0
+  core.RefreshPlan = function() refreshed = refreshed + 1 end
+  choose(window.level, 3908) eq(char.level, 3908, "saved at once") eq(refreshed, 1, "and planned with it")
+  choose(window.level, false) eq(char.level, nil, "all of them again") eq(refreshed, 2, "planned again")
+  core.RefreshPlan = refresh
+  core.SetProfile("learner") G.ns.UI.Refresh()
+  eq(window.collect:IsShown(), true, "Learner shows its own") eq(window.level:IsShown(), false, "in place of that of Leveler")
+  eq(window.collect:GetText(), "Leatherworking", "what settings saved")
+  choose(window.collect, 3908) eq(core.Collecting().name, "Tailoring", "another route at once")
+  choose(window.collect, 2108)
+  core.SetProfile("earner") G.ns.UI.Refresh()
+  eq(window.collect:IsShown(), false, "gone with the profile")
   core.RefreshPlan = function() error("an inactive Leveler preference must not force a refresh") end
   G.askSettings() choose(options.level, 2108) G.invest() saved("earner", 2108, 2108)
 end

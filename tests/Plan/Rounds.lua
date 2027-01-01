@@ -44,6 +44,14 @@ do -- choosing a profile plans with it, also in place of work in progress
   core = flip() char = OneButtonGoldCharDB plan = char.plan G.clock = G.clock + 3 * 24 * 3600
   core.RefreshPlan() eq(char.plan, plan, "old prices cannot make a plan, so it stays")
 end
+do -- with old prices the plan is cleared too: goods to post stay, and no vendor gets the paid materials before the next plan
+  local core = bought() local char = OneButtonGoldCharDB
+  char.scanned = G.clock - G.ns.Sources.OLD - 1 core.SetProfile("crafter")
+  eq(#core.Lines(), 1, "only the goods to post") eq(core.Lines()[1].toPost, 100, "all of them") eq(core.Lines()[1].left, 0, "nothing more to buy")
+  core = bought() char = OneButtonGoldCharDB char.scanned = G.clock - G.ns.Sources.OLD - 1
+  G.ns.Planner.Retire(core.Lines()[1], 0) core.SetProfile("crafter") eq(#core.Lines(), 0, "nothing to post: empty")
+  for _, i in ipairs(G.ns.LeftOver()) do eq(i.act ~= "vendor", true, "not sold before the next plan") end
+end
 do -- what the profile sets outside the planner
   local core, char = flip(), OneButtonGoldCharDB local base = G.ns.Planner.BASE
   local gold, worth = base.gold, base.worth

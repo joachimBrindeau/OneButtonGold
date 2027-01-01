@@ -28,6 +28,36 @@ function ns.UI.ProfileMenu(parent, width, selected, pick)
   return menu
 end
 
+local PROFESSIONS = {
+  level = { all = "All professions", about = "Leveler only counts skill in the selected profession." },
+  collect = { about = "Learner leads to every recipe you do not know for this profession." },
+}
+-- The professions of one profile, also in both windows. field: where ns.char keeps the choice.
+-- staged: returns a choice that is not saved yet, nil without one. False is for all professions.
+function ns.UI.ProfessionMenu(parent, width, field, staged, pick)
+  local texts = PROFESSIONS[field]
+  local menu = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+  menu:SetWidth(width)
+  menu:SetDefaultText(NONE)
+  menu:SetTooltip(function(tooltip)
+    GameTooltip_SetTitle(tooltip, menu:GetText())
+    GameTooltip_AddNormalLine(tooltip, texts.about)
+  end)
+  menu:SetupMenu(function(_, root)
+    local professions = ns.Sources.Professions()
+    local function chosen(id)
+      local wanted = staged()
+      if wanted == nil then wanted = ns.char[field] end
+      for _, p in ipairs(professions) do if p.id == wanted then return id == wanted end end
+      return id == (not texts.all and professions[1] and professions[1].id)
+    end
+    local function pickProfession(id) pick(id) end
+    if texts.all then root:CreateRadio(texts.all, chosen, pickProfession, false) end
+    for _, p in ipairs(professions) do root:CreateRadio(p.name, chosen, pickProfession, p.id) end
+  end)
+  return menu
+end
+
 local function heading(text)
   local header = CreateFrame("Frame", nil, options, "SettingsListSectionHeaderTemplate")
   header:SetPoint("TOPLEFT", 0, -height)
@@ -131,26 +161,8 @@ local function checkbox(text)
   return box
 end
 
-local function professionMenu(text, field, all, about)
-  local menu = row(text, CreateFrame("DropdownButton", nil, options, "WowStyle1DropdownTemplate"))
-  menu:SetWidth(160)
-  menu:SetDefaultText(NONE)
-  menu:SetTooltip(function(tooltip)
-    GameTooltip_SetTitle(tooltip, menu:GetText())
-    GameTooltip_AddNormalLine(tooltip, about)
-  end)
-  menu:SetupMenu(function(_, root)
-    local professions = ns.Sources.Professions()
-    local wanted, selected = choices[field], false
-    if wanted == nil then wanted = ns.char[field] end
-    for _, p in ipairs(professions) do if p.id == wanted then selected = wanted break end end
-    if not all and not selected and professions[1] then selected = professions[1].id end
-    local function chosen(id) return selected == id end
-    local function pick(id) choices[field], selected = id, id end
-    if all then root:CreateRadio(all, chosen, pick, false) end
-    for _, p in ipairs(professions) do root:CreateRadio(p.name, chosen, pick, p.id) end
-  end)
-  return menu
+local function professionRow(text, field)
+  return row(text, ns.UI.ProfessionMenu(options, 160, field, function() return choices[field] end, function(id) choices[field] = id end))
 end
 
 local function footer(text, width, x, click)
@@ -183,10 +195,10 @@ local function create()
   options.cancel = checkbox("Cancel undercut auctions")
   options.limit = moneyRow("Most gold at work, empty for auto", "OneButtonGoldLimit", scroll)
   heading("Leveler")
-  options.level = professionMenu("Profession to level", "level", "All professions", "Leveler only counts skill in the selected profession.")
+  options.level = professionRow("Profession to level", "level")
   options.loss = moneyRow("Most to lose for a skill point", "OneButtonGoldLoss", scroll)
   heading("Learner")
-  options.collect = professionMenu("Profession to collect for", "collect", nil, "Learner leads to every recipe you do not know for this profession.")
+  options.collect = professionRow("Profession to collect for", "collect")
   heading("Cleaner")
   options.bags = checkbox("Sell from your bags")
   options.bank = checkbox("Sell from your bank")

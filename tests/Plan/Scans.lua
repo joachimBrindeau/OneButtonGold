@@ -122,7 +122,8 @@ do -- a profile change deferred for old prices still replaces a begun vendor pla
   G.scanner(true)
   char.scanned = G.clock - G.ns.Sources.OLD - 1
   C.SetProfile("crafter")
-  eq(char.plan, old, "old prices: keep the begun plan for now")
+  eq(char.plan ~= old, true, "old prices: the plan is cleared all the same") eq(#C.Lines(), 0, "nothing of it is left to do")
+  old = char.plan
   G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish()
   eq(char.plan ~= old, true, "the requested refresh takes precedence over continuing the vendor round")
 end

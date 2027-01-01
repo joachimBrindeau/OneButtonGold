@@ -30,7 +30,7 @@ C.SetProfile("earner") G.cap = 150 C.SetProfile("leveler") eq(S.text(), "Open Le
 C.SetProfile("earner") G.rank = 49 G.learn() G.rank = 50 -- a point gained since it was open
 C.MakePlan() local old = char.plan eq(old.points, nil, "Earner counts no points")
 for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
-eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan, old, "the old plan stays until then")
+eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan ~= old, true, "the old plan is gone") eq(#C.Lines(), 0, "with all its lines") old = char.plan
 G.learn() eq(char.plan ~= old, true, "planned after the last one") eq(char.plan.points.Leatherworking, 25, "up to the cap")
 local plan = char.plan G.learn() eq(char.plan, plan, "only once")
 local told for _, l in ipairs(G.ns.UI.LogPlanStats(plan)) do if l.text == "Expect Leatherworking" then told = l.note end end

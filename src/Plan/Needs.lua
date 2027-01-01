@@ -192,6 +192,7 @@ end
 local function leftOver(lines, inMail)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
+  local cleared = ns.char.plan and ns.char.plan.cleared
   local cleans = ns.Core.Cleans()
   local ids = inMail and ns.char.mail or ns.char.paid
   if cleans and not inMail then
@@ -217,6 +218,7 @@ local function leftOver(lines, inMail)
   end
   for _, i in ipairs(out) do
     i.advice, i.act = advice(i.id, i.why, known, unbound)
+    if cleared and i.act == "vendor" then i.advice, i.act = "Your next plan may use it", nil end
     i.pass = cleans and "sell" .. i.id or nil
   end
   table.sort(out, function(a, b) return a.id < b.id end)

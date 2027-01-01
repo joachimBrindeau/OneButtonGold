@@ -45,7 +45,7 @@ function C.SetCollecting(id)
   ns.char.collect = id
   ns.Collector.Refresh()
 end
--- Plans with it at once. What a round usually earns was counted in the old profile, so that starts again.
+-- Clears the plan of the old profile and plans with the new one at once. What a round usually earns was counted in the old profile, so that starts again.
 function C.SetProfile(key)
   if key == C.Profile().key then return end
   local cleaned = C.Cleans()
@@ -55,6 +55,7 @@ function C.SetProfile(key)
   ns.Worthwhile.Forget()
   if C.PaysForSkill() then ns.Sources.ForgetOldColors() end -- opened again only when its recipes can have other colors now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
+  C.ClearPlan()
   C.RefreshPlan()
   return true
 end

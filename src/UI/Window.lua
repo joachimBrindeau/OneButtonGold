@@ -3,6 +3,19 @@ local _, ns = ...
 
 local NAME, ICON = "One Button Gold", "Interface\\AddOns\\OneButtonGold\\Icon"
 
+-- The profile, and beside it the profession when the profile has one. Made again when a choice or the professions changed.
+local function showMenus()
+  local frame, core = ns.UI.frame, ns.Core
+  frame.level:SetShown(core.PaysForSkill())
+  frame.collect:SetShown(core.Collects())
+  local now = { core.Profile().key, tostring(ns.char.level), tostring(ns.char.collect) }
+  for _, p in ipairs(ns.Sources.Professions()) do now[#now + 1] = p.name end
+  now = table.concat(now, " ")
+  if frame.choices == now then return end
+  frame.choices = now
+  for _, menu in ipairs({ frame.profile, frame.level, frame.collect }) do menu:GenerateMenu() end
+end
+
 -- The button first, then the lists. drawn: the button is up to date.
 function ns.UI.Refresh(drawn)
   if ns.UI.minimap then ns.UI.minimap:SetShown(not ns.db.hideMinimap) end
@@ -10,11 +23,7 @@ function ns.UI.Refresh(drawn)
     if ns.UI.frame and ns.char.marked and not ns.at.ah then ns.Core.Guide(ns.Core.NextStep()) end
     return
   end
-  local menu, profile = ns.UI.frame.profile, ns.Core.Profile().key
-  if menu.profile ~= profile then
-    menu.profile = profile
-    menu:SignalUpdate()
-  end
+  showMenus()
   if ns.Core.Continue() then drawn = false end -- a new plan began
   local step = drawn and ns.UI.ShownStep() or ns.UI.ShowStep()
   ns.UI.TimeWork() -- the lists hold up the button too
@@ -63,6 +72,16 @@ function ns.UI.Create()
   ns.UI.CreateGoldBar(ns.UI.frame)
   ns.UI.frame.profile = ns.UI.ProfileMenu(ns.UI.frame, 110, function() return ns.Core.Profile().key end, ns.Core.SetProfile)
   ns.UI.frame.profile:SetPoint("TOPLEFT", 14, -28)
+  local function saved() end -- nothing waits to be saved here
+  for field, pick in pairs({
+    level = function(id) if ns.Core.SetLeveling(id or nil) then ns.Core.RefreshPlan() end end,
+    collect = function(id) ns.Core.SetCollecting(id) end,
+  }) do
+    local menu = ns.UI.ProfessionMenu(ns.UI.frame, 160, field, saved, pick)
+    menu:SetPoint("LEFT", ns.UI.frame.profile, "RIGHT", 6, 0)
+    menu:Hide()
+    ns.UI.frame[field] = menu
+  end
   ns.UI.CreateHover()
   ns.UI.CreateLog(ns.UI.frame)
   ns.UI.frame:HookScript("OnShow", function() ns.UI.Refresh() ns.Core.Fresh() end)
