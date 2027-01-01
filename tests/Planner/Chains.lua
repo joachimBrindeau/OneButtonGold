@@ -12,6 +12,8 @@ p = chain(90, { vendor = { [1] = 80 } }) eq(#p.lines, 1, "a cheaper vendor") eq(
 p = chain(90, { vendor = { [6] = 10 } }) eq(find(p, 3).unitCost, 20, "the ore comes from a vendor too")
 p = chain(nil, { prices = { [3] = sale(1000), [6] = sale(50) } }) eq(find(p, 3).unitCost, 100, "only to be had by making it")
 eq(#chain(nil, { recipes = { recipe(3, { 1, 1, 8, 1 }) }, prices = { [1] = sale(100), [3] = sale(1000) } }).lines, 0, "one material nobody sells")
+p = chain(90, { recipes = { recipe(3, { 1, 1, 8, 1 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(100), [3] = sale(200), [6] = sale(90, nil, 500), [8] = sale(10) } })
+eq(#p.lines, 1, "cheap to make only today") eq(p.lines[1].inputs[1].made, nil, "so bought")
 p = chain(90, { skip = { r1 = true } }) eq(#p.lines, 1, "a recipe the player never wants")
 
 -- longer chains, circles and yields

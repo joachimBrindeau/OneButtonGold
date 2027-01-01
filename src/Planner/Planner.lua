@@ -621,11 +621,13 @@ local function improve(opps, env, budget, best)
 end
 
 -- Those that could be in a plan at all, with the largest part of the market it may list.
+-- Also with all materials bought, as fitBest() tries: making one can be cheap only today.
 local function plannable(opps, env)
   local out, most = {}, setmetatable({ listed = profile(env).maxListed }, { __index = env })
+  local bought = setmetatable({ recipes = false, costs = false }, { __index = most })
   for _, o in ipairs(opps) do
     if env.pause then env.pause() end
-    if candidate(o, most) then out[#out + 1] = o end
+    if candidate(o, most) or candidate(o, bought) then out[#out + 1] = o end
   end
   return out
 end
