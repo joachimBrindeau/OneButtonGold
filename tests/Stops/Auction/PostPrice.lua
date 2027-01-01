@@ -25,11 +25,23 @@ do
   goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 text() G.clock = G.clock + 10 local late = C.Lines()[1].output has(text(), "No complete prices for Item" .. late)
   C.SkipStep(C.NextStep()) has(text(), "No complete prices for Item" .. C.Lines()[1].output, "skipped: the next one")
   G.fire("AUCTION_HOUSE_CLOSED") has(text(), "Go to the Auction House to post", "the next visit tries again")
-  do -- a collector goes on with his route, and hears of it only when nothing else is left
+  for _, slots in ipairs({ 60, 2 }) do -- no other trip meanwhile: away from here, the button would lead straight back
+    goods() G.slots, OneButtonGoldCharDB.returning[7] = slots, 20 has(text(), "Go to the Auction House to post", "before the returned goods")
+    G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 text() G.clock = G.clock + 10
+    for _ = 1, 2 do has(text(), "No complete prices", "not to the mailbox") C.SkipStep(C.NextStep()) end
+    has(text(), "Collect your returned goods", "once he skipped them")
+  end
+  do
+    goods() G.ns.ToVendor = function() return { { id = 7, qty = 1, pass = "sell7" } } end G.ns.VendorStock = function() return 1 end
+    has(text(), "Go to the Auction House to post", "before the vendor")
+    G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 text() G.clock = G.clock + 10 has(text(), "No complete prices", "not to the vendor")
+  end
+  do -- a collector too: his route goes on once he skipped them, or it would lead him back and forth
     goods() G.fire("AUCTION_HOUSE_SHOW") text() G.clock = G.clock + 10 text() G.clock = G.clock + 10 has(text(), "No complete prices")
     local ns, away = G.ns, { phase = "learn", text = "Learn Robe from Ann" }
     C.Collects, ns.Lesson.Away = function() return true end, function() return away end
-    eq(text(), away.text, "the route goes on") away = nil has(text(), "No complete prices", "then it is said")
+    for _ = 1, 2 do has(text(), "No complete prices", "before the route") C.SkipStep(C.NextStep()) end
+    eq(text(), away.text, "the route goes on")
   end
   goods() G.thrown = C.Lines()[1].output arrive(G.thrown) S.lookUp(C.Lines()[2].output) has(text(), "Post 5 Item" .. G.thrown) G.thrown = nil -- the fake game refuses the search for gear
 end

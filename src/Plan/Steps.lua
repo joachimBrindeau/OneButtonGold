@@ -16,7 +16,9 @@ end
 -- Goods in the bank are fetched first. Those found nowhere were sold by hand: the Auction House tells.
 -- inBags: only when some of it is in the bags, so that posting makes room.
 -- Goods in the bags do not lead to the Auction House while we are there: it offered what the game lets us post.
+-- Those without a price go before any other trip: away from there, they would lead straight back.
 local function post(inBags)
+  if ns.at.ah and ns.Auction.SilentPost() then return ns.Auction.NoPricesStep() end
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
       local here = ns.PostingStock(line.output) > 0
@@ -60,11 +62,11 @@ local function directions(auctionCapped)
     noRoom(id, qty)
   end
   -- The first of these that fits. What does not all fit waits until the goods in the bags are posted. So do returned
-  -- goods, which nothing else needs: one trip for all of them. Not at the Auction House, where all that can be is posted.
+  -- goods, which nothing else needs: one trip for all of them.
   local function fetch(list, go, least)
     for _, g in ipairs(list) do
       local n = fits(g.id, g.qty, least and least(g.id))
-      if n then return (g.back and not ns.at.ah or not ns.FitAll(list)) and post(true) or go(g, n) end
+      if n then return (g.back or not ns.FitAll(list)) and post(true) or go(g, n) end
     end
   end
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
