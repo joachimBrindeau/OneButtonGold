@@ -3,6 +3,15 @@ local _, ns = ...
 
 ns.Sources.offers = {} -- gold prices of the in-stock items in the window that is open
 
+-- True when a saved offer had none left, for a day: vendors restock, and the game does not tell when.
+-- What he no longer lists (gone) stays so until we see it again, or it would send us back every day.
+function ns.Sources.SoldOut(offer)
+  if not offer or offer.stock ~= 0 then return false end
+  if offer.gone then return true end
+  offer.at = offer.at or time() -- saved without a time: count from now
+  return time() - offer.at < ns.DAY
+end
+
 -- What we last saw this seller ask. The other sellers keep their own prices and stock.
 function ns.Sources.SpecialOffer(item, who)
   local seen = ns.db.special[item]
@@ -27,7 +36,7 @@ function ns.Sources.SeenSpecial(item, who, price, costs, stock)
     others = others or {}
     seen.others, others[seen.who], others[who] = nil, seen, nil
   end
-  db[item] = { who = who, price = price, costs = costs, stock = stock, others = others }
+  db[item] = { who = who, price = price, costs = costs, stock = stock, at = time(), others = others }
   return changed
 end
 
@@ -53,23 +62,32 @@ function ns.Sources.AbsentSpecial(who, offered)
   local changed
   for item in pairs(ns.db.special) do
     local seen = ns.Sources.SpecialOffer(item, who)
-    if seen and not offered[item] and seen.stock ~= 0 then seen.stock, changed = 0, true end
+    if seen and not offered[item] then
+      changed = changed or seen.stock ~= 0
+      seen.stock, seen.gone = 0, true
+    end
   end
   return changed
 end
 
--- Why no vendor sells it to us: he refused, or had none left the last time we looked. Nil when one may.
+-- Why no vendor sells it to us: he refused, or had none left when we looked today. Nil when one may.
 -- The game tells only while his window is open.
 function ns.Sources.VendorBlocked(id)
   local level = ns.char.refused[id]
   if level then return level > 0 and "Needs level " .. level or "Vendor refused" end
-  return (ns.db.vendor[id] or {}).stock == 0 and "Sold out" or nil
+  return ns.Sources.SoldOut(ns.db.vendor[id]) and "Sold out" or nil
+end
+
+-- How many he had, nil for no limit. One when he was sold out and may have restocked.
+function ns.Sources.StockLeft(id)
+  local stock = (ns.db.vendor[id] or {}).stock
+  return stock and math.max(1, stock)
 end
 
 function ns.Sources.VendorPrice(id)
   local seen = ns.db.vendor[id]
   if ns.Sources.VendorBlocked(id) then return end
-  if seen then return seen.price, seen.stock end
+  if seen then return seen.price, ns.Sources.StockLeft(id) end
 end
 
 -- What any vendor pays for one. 0 for nothing, or while the item loads.

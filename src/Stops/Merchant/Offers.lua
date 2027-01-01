@@ -50,7 +50,7 @@ function M.ScanOffers()
   local loaded = M.EachOffer(function(_, id, unit, stock)
     local seen = ns.db.vendor[id]
     if stock == 0 and seen and seen.stock ~= 0 then changed = true end
-    offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who }
+    offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who, at = time() }
     if stock ~= 0 then available[id] = unit end
   end)
   local special, specialChanged, specialLoaded = scanSpecial(who)
@@ -61,7 +61,12 @@ function M.ScanOffers()
       if not special[id] and ns.Sources.ForgetSpecial(id, who) then changed = true end
     end
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
-    for id, v in pairs(ns.db.vendor) do if v.who == who and not offered[id] and v.stock ~= 0 then v.stock, changed = 0, true end end
+    for id, v in pairs(ns.db.vendor) do
+      if v.who == who and not offered[id] then
+        changed = changed or v.stock ~= 0
+        v.stock, v.gone = 0, true
+      end
+    end
   end
   changed = changed or differ(ns.Sources.offers, available) or differ(available, ns.Sources.offers)
   ns.Sources.offers = available

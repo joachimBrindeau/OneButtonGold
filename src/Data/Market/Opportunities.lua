@@ -33,9 +33,9 @@ function ns.Sources.Opportunities(earn, have)
   for id, recipes in pairs(ready) do
     if ns.Sources.Sellable(id) then tAppendAll(opps, recipes) end
   end
-  for id, v in pairs(ns.db.vendor) do
+  for id in pairs(ns.db.vendor) do
     if not ns.Sources.VendorBlocked(id) and ns.Sources.Sellable(id) then
-      opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = v.stock }
+      opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = S.StockLeft(id) }
     end
   end
   if earn and X.Ready() and not X.Missing() then

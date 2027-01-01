@@ -269,6 +269,15 @@ do -- Item costs must be in the bags for Blizzard to accept them at the counter.
   eq(quote().text, "Buy Item50, 2 Item9", "the same payment in the bags is spendable")
 end
 flip() G.goods[1].stock = 0 G.fire("MERCHANT_UPDATE") eq(S.planned(), 0, "sold out")
+do -- vendors restock: asked again after a day, but not for what he no longer lists
+  local S, db = G.ns.Sources, OneButtonGoldDB
+  db.vendor[5] = { price = 50, stock = 0, who = "Trader Bob", at = G.clock }
+  eq(S.VendorBlocked(5), "Sold out", "today") eq(S.VendorPrice(5), nil, "no price either")
+  db.vendor[5].at = G.clock - 24 * 3600
+  eq(S.VendorBlocked(5), nil, "a day later he may have more") eq(select(2, S.VendorPrice(5)), 1, "one, as nobody knows how many")
+  db.vendor[5].gone = true eq(S.VendorBlocked(5), "Sold out", "not what he stopped listing")
+  db.vendor[5] = { price = 50, stock = 0 } eq(S.VendorBlocked(5), "Sold out", "saved without a time") eq(db.vendor[5].at, G.clock, "counts from now")
+end
 -- Someone else bought the last one since the plan: it leaves the plan at the vendor, with the reason.
 C = flip(1) G.fire("MERCHANT_CLOSED") has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().about, "1 in stock when you last looked", "what we know from afar")
 G.goods[1].stock = 0 UnitName = function() return "Other Vendor" end G.goods, G.kept = {}, G.goods G.fire("MERCHANT_SHOW") text() eq(line().left, 1, "another vendor says nothing about it") G.fire("MERCHANT_CLOSED")

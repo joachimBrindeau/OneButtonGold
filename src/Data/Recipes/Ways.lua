@@ -103,8 +103,7 @@ local function vendor(out, item, source, needs)
   end
   if gold and gold.who ~= who then gold = nil end
   local special = S.SpecialOffer(item, who)
-  if special and special.stock == 0 then return end
-  if not special and gold and gold.stock == 0 then return end
+  if S.SoldOut(special or gold) then return end
   local price, costs, known = nil, nil, special and special.costs
   if known then price, costs = special.price, known
   elseif not special and not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
