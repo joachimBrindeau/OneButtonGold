@@ -86,6 +86,7 @@ function ns.UI.RowTooltip(row)
   if not (details and item) then GameTooltip:Show() return end
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   if item.bags then
+    if item.seller then addValue("Buy from", item.seller) end
     addValue("In bags", item.bags)
     addValue("In mail", item.mail)
     addValue("To buy", item.qty)

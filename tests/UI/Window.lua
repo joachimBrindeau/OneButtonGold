@@ -362,6 +362,12 @@ do
     C.Phases = function() return { { key = "keep", label = "Keep", items = { { id = 1, qty = 1, why = "Soulbound", kept = what } } } } end
     ns.UI.Refresh() eq(G.rows[2].lead, text, what)
   end
+  -- All there is to buy is one section, which tells where: also in the tooltip, as the column cuts a long name.
+  local function buying(source, seller) return { id = 1, qty = 1, source = source, seller = seller, bags = 0, mail = 0 } end
+  C.Phases = function() return { { key = "buy", label = "Buy", items = { buying("vendor", "Trader Bob"), buying("vendor"), buying("ah", "Auction House") } } } end
+  at("vendor") eq(G.rows[2].lead, "Trader Bob", "opens for a vendor, by name") G.has(hover(), "Buy from Trader Bob")
+  eq(G.rows[3].lead, "Vendor", "nobody knows who") eq(G.rows[4].lead, "AH", "the Auction House")
+  at("ah") eq(#G.rows, 4, "stays open for the Auction House")
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")

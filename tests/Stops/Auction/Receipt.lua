@@ -7,8 +7,7 @@ local C
 
 do -- The mail icon can report another letter before the purchase is delivered.
   local function buyRows()
-    for _, phase in ipairs(C.Phases()) do if phase.key == "ah" then return #phase.items end end
-    return 0
+    return #(S.phase("ah") or {})
   end
   C = confirmed() G.inbox = {}
   G.fire("COMMODITY_PURCHASE_SUCCEEDED")

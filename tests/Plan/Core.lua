@@ -95,7 +95,7 @@ end
 ---------------------------------------------------------------- making the plan
 C = craftAndFlip()
 local items, note = phase("vendor") local auctions, paid = phase("ah")
-eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 .. "c", "what the vendor costs") eq(#auctions, 1, "the other material") eq(paid, 200 * 100 .. "c", "what the Auction House costs") eq(phase("craft")[1].qty, 100, "to craft") eq(phase("craft")[1].line, find(3), "and can be skipped")
+eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 + 200 * 100 .. "c", "what all of it costs") eq(#auctions, 1, "the other material") eq(paid, note, "in one section") eq(phase("buy")[3].id, auctions[1].id, "the Auction House last") eq(phase("craft")[1].qty, 100, "to craft") eq(phase("craft")[1].line, find(3), "and can be skipped")
 OneButtonGoldCharDB.mail[1], find(5).toPost = 200, 8
 eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")

@@ -4,7 +4,17 @@ local S = {}
 local eq, has = G.eq, G.has
 
 -- The items of a step in the window, and its note. Nil when it is not shown.
-function S.phase(key) for _, p in ipairs(G.ns.Core.Phases()) do if p.key == key then return p.items, p.note end end end
+-- The items of a section and what its header tells. "vendor" and "ah": only what is bought there, of the section Buy.
+function S.phase(key)
+  local source = (key == "vendor" or key == "ah") and key
+  for _, p in ipairs(G.ns.Core.Phases()) do
+    if p.key == (source and "buy" or key) then
+      local items = {}
+      for _, i in ipairs(p.items) do if not source or i.source == source then items[#items + 1] = i end end
+      if items[1] then return items, p.note end
+    end
+  end
+end
 function S.text() return G.ns.Core.NextStep().text end
 -- The same, with the item whose price is being checked, which only the tooltip tells: "Checking Item3: why".
 function S.checking()

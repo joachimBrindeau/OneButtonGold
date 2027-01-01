@@ -38,8 +38,13 @@ local function noteOf(i)
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
--- What a kept item is kept for, in the first column of its section: the same column as what happened has in the log.
+-- The first column of a section, the same as what happened has in the log: what a kept item is kept for, or who sells one to buy.
 local KEPT = { sale = "Future sale", craft = "Future craft", tool = "Tool", own = "Own use" }
+local LEAD = {
+  keep = function(i) return KEPT[i.kept] or "" end,
+  buy = function(i) return i.source == "ah" and "AH" or i.seller or "Vendor" end,
+}
+local BUYING = { vendor = "buy", ah = "buy" } -- the steps whose goods share one section
 
 -- The optional addons that are missing, and what each would add. They never lock the plan.
 function ns.UI.AddonLines()
@@ -53,7 +58,7 @@ end
 -- One row per phase, and one per item under the phases that are open. An empty plan says why.
 function ns.UI.PlanRows(active)
   -- During a scan the list stays as it is: the main button tells how far.
-  active = ns.Core.Scanning() and current or active
+  active = ns.Core.Scanning() and current or BUYING[active] or active
   if active ~= current then
     if ns.UI.open[current] == "auto" then ns.UI.open[current] = nil end
     current = active
@@ -74,7 +79,7 @@ function ns.UI.PlanRows(active)
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i)
-      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = p.key == "keep" and (KEPT[i.kept] or "") or nil })
+      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = LEAD[p.key] and LEAD[p.key](i) })
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end

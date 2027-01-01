@@ -126,9 +126,9 @@ do
 end
 do
   C = G.start() G.stack = 20 S.planCraft()
-  local l, from = C.Lines()[1], nil
+  local l = C.Lines()[1]
   G.bag[2] = 1000 has(text(), "Auction House to buy")
-  for _, s in ipairs(C.Phases()) do if s.key == "ah" then from = s end end assert(from, "only the Auction House is left")
+  assert(S.phase("ah") and not S.phase("vendor"), "only the Auction House is left")
   G.slots = 1 has(text(), "Free ") eq(C.NextStep().run, nil, "no trip for what does not fit")
   l.toPost, G.bag[3] = 5, 5 has(text(), "Auction House to post")
   G.slots = 2 has(text(), "Auction House to post") l.held = 4 has(text(), "Auction House to buy") l.held = nil
@@ -159,7 +159,7 @@ end
 do -- a price we do not know is not counted as nothing
   local C = S.bought()
   local ns = G.ns
-  local function note() for _, p in ipairs(C.Phases()) do if p.key == "vendor" then return p.note end end end
+  local function note() for _, p in ipairs(C.Phases()) do if p.key == "buy" then return p.note end end end
   local rows = { { id = 1, qty = 2, unit = 50, limit = 50, source = "vendor", tool = true } }
   ns.Purchases = function() return rows, {} end
   eq(note(), ns.Money(100), "what they cost")

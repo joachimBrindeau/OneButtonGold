@@ -6,6 +6,7 @@ local replacingRows -- after a refresh, keep the offer if its row still offers t
 
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
+local LEAD_WIDTH = 82
 ns.UI.SKIP = "Skip this time"
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
@@ -107,6 +108,9 @@ local function build(row)
   row.note:SetWordWrap(false)
   row:SetScript("OnSizeChanged", sizeNote)
   row.lead = ns.UI.Text(row, "GameFontDisable", "LEFT", 20, 0) -- a column of its own, so that the names line up
+  row.lead:SetWidth(LEAD_WIDTH)
+  row.lead:SetJustifyH("LEFT")
+  row.lead:SetWordWrap(false) -- the name of a vendor can be long: the tooltip tells all of it
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
   row.bar:SetAtlas("common-button-list-collapseExpand")
@@ -178,7 +182,7 @@ local function fill(row, d)
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
   row:SetText((d.texture and CreateSimpleTextureMarkup(d.texture, 16) .. " " or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 24 + LEAD_WIDTH or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
   row.note:SetText(d.note or "")
   sizeNote(row, row:GetWidth()) -- the ScrollBox lays out the row before filling it

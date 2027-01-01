@@ -42,19 +42,27 @@ function C.Progress()
   return done, all
 end
 
--- The steps that have something in them, one for each place to buy. qty is what is left to do, done what is behind us.
--- Items to buy also tell what is already in the bags and in the mail.
+-- The steps that have something in them. qty is what is left to do, done what is behind us.
+-- Items to buy also tell what is already in the bags and in the mail, and who sells them (seller), nil when unknown.
+-- Those of one vendor come together, and the Auction House last, as the trip ends there.
+local function bySeller(a, b)
+  if a.source ~= b.source then return a.source == "vendor" end
+  if a.seller ~= b.seller then return (a.seller or "") < (b.seller or "") end
+  return a.at < b.at
+end
 function C.Phases()
-  local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
+  local buy, cost, craft, post, seconds = {}, 0, {}, {}, 0
   local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep. kept: what for, see advice() in Needs.lua
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
   local deliveries, owner = ns.Deliveries.Rows(), ns.char.deliveryOwner
-  for _, s in ipairs(ns.Purchases()) do
-    cost[s.source] = cost[s.source] and s.unit and cost[s.source] + s.qty * s.unit -- nil once one is not known
+  for at, s in ipairs(ns.Purchases()) do
+    cost = cost and s.unit and cost + s.qty * s.unit -- nil once one is not known
     s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
     s.shop = s.source == "ah" and ns.at.ah or nil
-    table.insert(buy[s.source], s)
+    s.at, s.seller = at, s.source == "ah" and "Auction House" or ns.SellerName(s.id, ns.NearestVendor(s.id))
+    buy[at] = s
   end
+  table.sort(buy, bySeller)
   for _, l in ipairs(ns.Lines()) do
     if l.left > 0 and l.recipe then
       local each = ns.Sources.CastTime(l.recipe)
@@ -95,8 +103,7 @@ function C.Phases()
   end
   local phases = {}
   for _, p in ipairs({
-    { key = "vendor", label = "Buy from vendor", items = buy.vendor },
-    { key = "ah", label = "Buy from Auction House", items = buy.ah },
+    { key = "buy", label = "Buy", items = buy, note = (cost or 0) > 0 and ns.Money(cost) or nil },
     { key = "cancel", label = "Cancel", items = ns.ToCancel() },
     { key = "collect", label = "Collect", items = ns.ToCollect() },
     { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
@@ -112,7 +119,6 @@ function C.Phases()
     { key = "farm", label = "Worth farming", items = farm },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
-    if cost[p.key] and cost[p.key] > 0 then p.note = ns.Money(cost[p.key]) end
     if #p.items > 0 then phases[#phases + 1] = p end
   end
   tAppendAll(phases, ns.Collector.Phases())
