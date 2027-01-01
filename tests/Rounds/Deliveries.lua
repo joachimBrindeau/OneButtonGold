@@ -889,3 +889,43 @@ do -- a round of writs: bought together, handed in one after the other
   eq(#writs(42000).steps, 2, "but into one of our level")
   boot = open
 end
+
+do -- one writ from the plan to the open pouch, each step by the main button
+  boot()
+  ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
+  local function place(name, x) return { name = name, continent = 1, at = { x = x, y = 0 }, map = 1, x = x / 1e4, y = 0, folk = {} } end
+  local near = { Auctioneer = place("Auctioneer", 0), Mailbox = place("Mailbox", 10), c31 = place("Client", 1000) }
+  ns.Nearest = function(id) return near[id] end
+  ns.Exchanges.Add({ id = "q31", by = { quest = 31, starter = 31 }, limits = { once = true }, place = "c31",
+    takes = { { { key = "i31", qty = 1 }, { key = "i8", qty = 1 } } }, gives = { { key = "g", qty = 42000 } } })
+  G.items[31], G.items[8] = true, true
+  G.scan["31"], G.scan["8"], G.market[31], G.market[8], G.gold = 100, 200, { { 100, 1 } }, { { 200, 1 } }, 100000
+  G.lastScan()
+  C.MakePlan()
+  G.frameEnds(6)
+  eq(ns.Deliveries.RoundGain(), 41700, "the plan has the writ, with what its goods cost taken off")
+  AuctionHouseFrame.StartItemBuyout = function(_, auction, copper)
+    C_AuctionHouse.PlaceBid(auction, copper)
+    G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", auction)
+  end
+  G.fire("AUCTION_HOUSE_SHOW")
+  G.frameEnds(6)
+  for _ = 1, 8 do
+    local s = C.NextStep()
+    if s.text:find("^Buy") and s.run then s.run() else G.results(31) G.results(8) end
+  end
+  eq(ns.char.mail[31], 1, "the writ is bought") eq(ns.char.mail[8], 1, "and what it asks for")
+  G.fire("AUCTION_HOUSE_CLOSED")
+  ns.char.mail[31], ns.char.mail[8], G.bag[31], G.bag[8] = nil, nil, 1, 1
+  G.fire("BAG_UPDATE_DELAYED")
+  eq(C.NextStep().item, 31, "the writ starts the quest")
+  G.questWindow(31, "detail") G.has(C.NextStep().text, "Accept") C.Run()
+  G.questPanel = nil
+  G.has(C.NextStep().text, "Client")
+  G.questItems = { { 31, 1 }, { 8, 1 } }
+  G.questWindow(31, "progress", 0) C.Run() C.Run()
+  G.bag[31], G.bag[8], G.bag[284586], G.questPanel = nil, nil, 1, nil
+  G.fire("BAG_UPDATE_DELAYED")
+  eq(ns.char.deliveryEnd, "done", "handed in")
+  eq(C.NextStep().item, 284586, "then the pouch is opened")
+end

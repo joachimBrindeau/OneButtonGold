@@ -119,21 +119,23 @@ function D.Round(earn, have, wage, budget)
   end
   local round = P.Round(ns.Exchanges.Jobs(earn, have), { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
   if not round then return end
-  local costs, byKey, from, gain, seconds = {}, {}, town, 0, 0
+  local costs, byKey, from, gain, seconds, cost = {}, {}, town, 0, 0, 0
   for _, job in ipairs(round) do
-    gain, seconds, from = gain + job.gain, seconds + job.seconds + T.Way(from, job.place), job.place
+    gain, cost, seconds, from = gain + job.gain, cost + job.cost, seconds + job.seconds + T.Way(from, job.place), job.place
     for _, c in ipairs(job.takes) do
       if not byKey[c.key] then byKey[c.key] = { key = c.key, qty = 0 } costs[#costs + 1] = byKey[c.key] end
       byKey[c.key].qty = byKey[c.key].qty + c.qty
     end
   end
   -- Priced again as one: together they may need more than is listed.
-  local way = gain / (seconds + T.Way(from, town)) > wage and P.PriceWay({ cost = 0, buy = true, costs = costs }, have, earn)
+  local way = P.PriceWay({ cost = 0, buy = true, costs = costs }, have, earn)
   if not way or P.WayGold(way) > budget then return end
+  gain, cost, seconds = gain - math.max(0, P.WayGold(way) - cost), P.WayGold(way), seconds + T.Way(from, town)
+  if gain / seconds <= wage then return end
   local chain = way.chain or { steps = {}, buys = {} }
   local steps = { unpack(chain.steps) }
   for _, job in ipairs(round) do steps[#steps + 1] = { id = job.id, alt = 1, runs = 1 } end
-  return { steps = steps, buys = chain.buys, makes = chain.makes, gain = gain }
+  return { steps = steps, buys = chain.buys, makes = chain.makes, gain = gain, cost = cost, seconds = seconds }
 end
 -- What the round of this plan should earn, also once it is done: the time of the plan has all of it.
 function D.RoundGain() return (ns.char.deliveryOwner or {}).round or 0 end

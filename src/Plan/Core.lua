@@ -271,6 +271,20 @@ local function usableBy(recipes)
   return out
 end
 
+-- The plan and the round of quests that earn the most a second together, as both want the same gold.
+-- Returns the plan, its terms, the round or nil, and the gold that is left for the plan.
+local function withRound(plan, terms, opps, env, budget, earn, balance)
+  local function find(gold) return ns.Deliveries.Round(earn, balance, plan.wage, gold) end
+  local function rate(p, r) return (p.gain + (r and r.gain or 0)) / (p.seconds + P.TRIPS + (r and r.seconds or 0)) end
+  local round = find(budget)
+  if round and plan.spend > budget - round.cost then
+    local small = find(budget - plan.spend)
+    local fewer, own = P.Plan(opps, env, budget - round.cost)
+    if rate(fewer, round) > rate(plan, small) then plan, terms = fewer, own else round = small end
+  end
+  return plan, terms, round, budget - (round and round.cost or 0)
+end
+
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
@@ -290,6 +304,10 @@ local function make(job)
   local env, trip, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
+  local round
+  if C.Profile().plain > 0 and not goals and not C.Cleans() then
+    plan, terms, round, budget = withRound(plan, terms, opps, env, budget, earn, balance)
+  end
   local priced, unfinished
   if ns.Exchanges.Ready() and not goals then
     local options
@@ -297,8 +315,6 @@ local function make(job)
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
-  local way = C.Profile()
-  local round = way.plain > 0 and not goals and not C.Cleans() and ns.Deliveries.Round(earn, balance, plan.wage or 0, budget - plan.spend)
   plan.today = P.OnlyToday(wanted(opps, terms), terms) -- takes several frames, so before the checks below
   if dropped(job) then return end
   -- A delivery between frames can change what still needs to be bought.

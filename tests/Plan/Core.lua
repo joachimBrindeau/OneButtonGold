@@ -340,3 +340,38 @@ do -- goods to post can have the key of the resale that a delivery is for
   ns.Deliveries.Adopted()
   eq(char.deliveryOwner, nil, "goods to post need none")
 end
+
+do -- a plan and a round of quests want the same gold
+  local seen
+  -- small: what a round for the gold the plan leaves earns. big: one that costs all but one copper.
+  local function share(small, big)
+    C = flip() seen = {}
+    local D, usual = G.ns.Deliveries, C.Budget()
+    D.Round = function(_, _, _, gold)
+      seen[#seen + 1] = gold
+      local gain = gold == usual and big or small
+      return gain and { steps = {}, buys = {}, gain = gain, cost = gold == usual and usual - 1 or 1, seconds = 60 }
+    end
+    local set
+    D.Set = function(chain, owner) set = owner.round eq(chain.gain, owner.round, "the plan shows what it earns") end
+    C.MakePlan()
+    return set, OneButtonGoldCharDB.plan, usual
+  end
+  local set, plan, usual = share(nil, nil)
+  eq(set, nil, "no round") eq(plan.budget, usual, "the plan has all the gold")
+  local alone = plan.spend
+  set, plan = share(nil, 1e9)
+  eq(set, 1e9, "a round that earns more goes first")
+  eq(plan.budget, 1, "the plan gets the rest")
+  eq(plan.spend <= plan.budget, true, "and spends no more")
+  set, plan = share(5, 6)
+  eq(set, 5, "else the round takes what the plan leaves") eq(plan.spend, alone, "and the plan stays")
+  eq(seen[2], usual - alone, "which is what it does not spend")
+  C = flip()
+  local asked
+  G.ns.Deliveries.Round = function() asked = true end
+  C.SetProfile("leveler")
+  eq(asked, nil, "not for a profile that only wants skill")
+  C.SetProfile("earner")
+  eq(asked, true, "but for one that wants gold")
+end
