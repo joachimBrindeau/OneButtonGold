@@ -35,10 +35,13 @@ The planner files never ask the game (`tests/Base/Structure.lua` checks it), so 
 - **A strip of pixels that the program reads from the screen.** It works on this client, but it needs the right to record the screen and a strip that stays visible. The log tells the same with neither.
 - **Bytes in the widths of a font's letters.** It works on this client, at about 476 bytes every five seconds. Too slow for a plan.
 
-## Still to measure
+## What a third run measured
 
-- Whether a slot loads again after a `/reload`, and what its signal tells then.
-- How long the game takes to load a large answer, and how much the log takes at once.
+After a `/reload`, on the same client on macOS, the same day:
+
+- **A slot loads again after a `/reload`**: all six gave the new content, and all six signals were lowered and heard again.
+- **A large answer loads fast**: 100 KB in 0.6 ms, 500 KB in 1.8 ms, 1 MB in 3.4 ms and 2 MB in 8.1 ms.
+- **The log takes a large question at once**: 100 lines of 800 bytes were written in 1.2 ms, and all 100 reached the program.
 
 ## Order
 
