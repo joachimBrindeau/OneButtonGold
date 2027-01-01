@@ -102,6 +102,24 @@ do -- the mailbox, the bank and a vendor have no order of their own: the one tha
   C.Pass("bank") has(C.NextStep().text, "from N1", "a skipped stop is no part of the way") at[2] = 9 has(C.NextStep().text, "at a mailbox", "nor is it led to")
   Polestar = nil G.clock = G.clock + 301
 end
+do -- the planner answers one way a frame: until it has told all, its answers are not compared with ways on foot
+  C = materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") G.bank[1], G.bag[2] = 200, 0
+  local at, asked = { Auctioneer = { -1213, 97 }, Banker = { -1256, 22 }, [2] = { -1161, 60 } }, nil
+  for id, p in pairs(at) do at[id] = { name = "N" .. id, map = 1, x = p[1], y = p[2], continent = 1, at = { x = p[1], y = p[2] } } end
+  G.ns.Nearest = function(id) return at[id] end
+  local slow = 1 -- how much longer the way from us to the vendor takes than it looks
+  Polestar = { Nav = { API = { version = 1, Estimate = function(_, x, y, _, tx, ty)
+    if asked == G.clock then return nil, "busy" end
+    asked = G.clock
+    return CalculateDistance(x or G.place[1], y or G.place[2], tx, ty) / 7 * (not x and tx == -1161 and slow or 1)
+  end } } }
+  local function look(part, what) for _ = 1, 12 do G.clock = G.clock + 1 eq(C.NextStep().text:find(part, 1, true) ~= nil, true, what) end end
+  G.place = { -1146, 80, 0, 1 } look("from N2", "the vendor beside us, from the first look on")
+  G.place = { -1156, 62, 0, 1 } look("from N2", "still while we walk to him, as each new place is asked again")
+  slow, G.clock = 20, G.clock + 301 for _ = 1, 12 do G.clock = G.clock + 1 C.NextStep() end
+  look("from your bank", "the planner knows that his way is long") G.place = { -1180, 62, 0, 1 } look("from your bank", "and we do not turn back while it is asked again")
+  Polestar = nil G.clock = G.clock + 301
+end
 do -- the way to an anvil, unless we stand beside it
   materials() G.fire("AUCTION_HOUSE_CLOSED") G.cast, G.bag[1], G.bag[2], G.place = 0, 200, 100, { 0, 0, 0, 1 }
   G.ns.Nearest = function(id) return id == "Anvil" and { name = id, continent = 1, at = { x = 560, y = 0 } } or nil end

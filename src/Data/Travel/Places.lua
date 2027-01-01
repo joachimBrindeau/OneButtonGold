@@ -94,22 +94,36 @@ function ns.Overseas(id)
   return here and near and here.continent ~= near.continent or false
 end
 
--- Seconds between places, for an order: ways that take as long are told apart by the straight line.
-local function far(a, b)
+-- Yards between places, for an order.
+local function straight(a, b)
   local from = a or ns.Here()
-  return ns.Time.Way(a, b) + (from and math.min(ns.Far(from, b), 1e5) or 0) / 1e6
+  return from and math.min(ns.Far(from, b), 1e5) or 0
 end
+-- Seconds between places, for an order: ways that take as long are told apart by the straight line.
+local function far(a, b) return ns.Time.Way(a, b) + straight(a, b) / 1e6 end
+local orders = {} -- the last order from where we stand with all ways known, by the stops in the list: { [id] = its turn }
 -- The stops of a plan that can come in any order, from a list of { id }: "Mailbox", "Banker", or an item for its vendor.
 -- As { place, item }, in the order that takes the least time on the way to the Auction House. Those with no known place
--- come last, in their order.
+-- come last, in their order. While the planner still owes a way, its times are not compared with ways on foot, or the next
+-- stop would jump back and forth: the last order stays, and without one the straight line tells.
 function ns.StopRun(list, from)
   from = from or nil
-  local stops, rest = {}, {}
-  for _, item in ipairs(list) do
+  local stops, rest, ids = {}, {}, {}
+  for i, item in ipairs(list) do
+    ids[i] = item.id
     local near = ns.NearestVendor(item.id, from)
     table.insert(near and stops or rest, { place = near or false, item = item })
   end
-  stops = ns.Planner.Order(stops, from, { far = far, pause = ns.Pause }, ns.Nearest("Auctioneer", from))
+  local waits, town, key = ns.Time.waits, ns.Nearest("Auctioneer", from), table.concat(ids, " ")
+  stops = ns.Planner.Order(stops, from, { far = far, pause = ns.Pause }, town)
+  local turns = not from and orders[key]
+  if ns.Time.waits == waits then
+    if not from then
+      orders[key] = {}
+      for i, s in ipairs(stops) do orders[key][s.item.id] = i end
+    end
+  elseif turns then table.sort(stops, function(a, b) return (turns[a.item.id] or 0) < (turns[b.item.id] or 0) end)
+  else stops = ns.Planner.Order(stops, from, { far = straight, pause = ns.Pause }, town) end
   tAppendAll(stops, rest)
   return stops
 end
