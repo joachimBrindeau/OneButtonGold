@@ -46,13 +46,17 @@ return function()
   AuctionHouseFrame = G.frame()
   AuctionHouseFrame.SetDisplayMode = function(_, mode) G.shown = assert(mode, "no such view") end
   local function cache(how) -- must be given exactly what was posted
-    return { CachePendingPost = function(frame, l, duration, n, a, b)
+    local frame = G.frame(AuctionHouseFrame)
+    frame:Hide()
+    frame.GetItem = function(self) return self.itemLocation end
+    frame.CachePendingPost = function(self, l, duration, n, a, b)
       local p, unit = G.posted[#G.posted], a
       if how == "item" then assert(a == nil, "no bid") unit = b end
       assert(p.how == how and p[1] == l.id and p[2] == n and p[3] == unit and duration == 2, "not the post that was asked")
-      frame.pendingPost = { l, duration, n, a, b }
+      self.pendingPost = { l, duration, n, a, b }
       G.cached[how] = G.cached[how] + 1
-    end }
+    end
+    return frame
   end
   AuctionHouseFrame.CommoditiesSellFrame, AuctionHouseFrame.ItemSellFrame = cache("commodity"), cache("item")
   local function post(how, l, duration, n, unit)

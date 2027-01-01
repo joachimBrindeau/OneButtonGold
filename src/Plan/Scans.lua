@@ -19,6 +19,14 @@ local asking -- true while we search ourselves
 local other
 local function waiting() return other and ns.Recent(other.at, other.full and 1) end -- a second to use what it read
 
+-- Blizzard checks the selected item's deposit on every request. It can compare nil with our gold.
+local function sellDraft()
+  local ah = AuctionHouseFrame
+  for _, frame in ipairs({ ah.CommoditiesSellFrame, ah.ItemSellFrame }) do
+    if frame:IsVisible() and frame:GetItem() then return true end
+  end
+end
+
 function C.Scanning() return ns.at.ah and scan ~= nil end
 -- True while the scan has something to ask, and no answer to wait for.
 function C.MustAsk() return scan ~= nil and not scan.sent end
@@ -58,7 +66,7 @@ end
 -- Asks what is next, when the game is ready for it. Names and icons are not needed, so we never wait for them.
 function C.ScanOn()
   if not C.Scanning() then return end
-  if waiting() or ns.Auction.BeforeScan() then scan.since, scan.began = time(), time() return end
+  if waiting() or sellDraft() or ns.Auction.BeforeScan() then scan.since, scan.began = time(), time() return end
   if ns.Recent(scan.sent) then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
     if not ns.Recent(scan.since, ns.ANSWER * TRIES) then fail("busy") end
@@ -145,6 +153,9 @@ function C.ScanStep()
   local done, all = C.Progress()
   if waiting() then
     return ns.Waiting("plan", "Waiting for another addon to finish...", "It is searching the Auction House. Reading prices for your plan follows by itself")
+  end
+  if sellDraft() then
+    return ns.Waiting("plan", "Waiting for the Sell form...", "Clear the selected item or switch tabs to resume reading prices.")
   end
   local n = scan.note -- the game does not tell how much there is to read, so compare with the last complete scan
   local read = n.last > 0 and FormatPercentageRounded(math.min(n.found / n.last, 0.99)) or ("%d goods"):format(n.found)

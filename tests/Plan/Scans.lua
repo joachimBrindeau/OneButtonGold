@@ -224,6 +224,29 @@ do -- an in-flight purchase comes before posting and scanning
   eq(G.scans, 1, "the scan resumes after posting")
 end
 
+do -- browse requests must not wake Blizzard's deposit check while a manual sell draft is visible
+  C = G.start() G.learn() G.fire("AUCTION_HOUSE_SHOW")
+  local sell = AuctionHouseFrame.CommoditiesSellFrame
+  local item = { id = 5 }
+  AuctionHouseFrame:Show() sell:Show() sell.itemLocation = item
+  C.Scan()
+  eq(G.scans, 0, "no browse request while preparing a sale")
+  has(text(), "Waiting for the Sell form")
+  sell.itemLocation = nil G.second()
+  eq(G.scans, 1, "an empty Sell form does not hold up the scan")
+  sell.itemLocation = item
+  G.answer(nil, true)
+  eq(G.pages, 0, "no page request while preparing a sale")
+  G.clock = G.clock + G.ns.ANSWER * 4 G.second()
+  eq(G.pages, 0, "the ticker waits too")
+  eq(sell:GetItem(), item, "the player keeps the selected item")
+  sell:Hide() G.second()
+  eq(G.pages, 1, "leaving the form resumes the next page, not a new scan")
+  G.finish()
+  eq(OneButtonGoldCharDB.scan.ended, "done", "the scan still completes")
+  eq(OneButtonGoldCharDB.scan.lost, 0, "waiting did not lose a request")
+end
+
 do -- at the Auction House, goods in the bags are posted before anything else
   local function goods() C = S.bought() G.scanner(false) G.market[5], G.scan["5"] = { { 1000, 50 } }, 1000 S.arrive(5) end
   goods() has(text(), "Post 100 Item5") local asked = G.scans C.Scan() S.lookUp(5)
