@@ -14,9 +14,9 @@ An addon cannot ask the web, read a file or talk to another program. Until now t
 
 ## What it is bound by
 
-- **A slot answers once.** A load-on-demand addon loads once in a session, so the program keeps a bank of them, and a `/reload` gives them all back. The reported bank is 200.
+- **A slot answers once.** A load-on-demand addon loads once in a session (measured: a second load in the same session says it loaded and reads nothing), so the program keeps a bank of them, and a `/reload` gives them all back. The reported bank is 200.
 - **Only what was on disk when the game started exists.** The slots and the sound files are created while the game is closed. The addon package cannot bring them: the program installs them.
-- **A load that comes too early is lost**, so the addon loads a slot only on its signal. A signal that was heard stays heard until the game restarts, as reported: so each signal tells once, like its slot.
+- **A load that comes too early is lost**, so the addon loads a slot only on its signal. A signal can be used again: measured on macOS, six signals that were heard read as lowered once their files were moved away, and were heard again when put back. On Windows it is reported that a signal stays heard until the game restarts.
 - **The log grows** by the filler of each message until the game restarts.
 - **Blizzard has not said that this is allowed.** It reads no memory, injects nothing and presses no key, and each call is documented. That is not a permission.
 
