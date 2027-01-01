@@ -46,7 +46,7 @@ do
     C.MakePlan() G.frameEnds(5)
     for _, l in ipairs(char.learn or {}) do if l.recipe == 91 then return l end end
   end
-  local l = lesson() eq(l ~= nil and l.gain > 0, true, "the same points for less") eq(S.phase("learn")[1].name, "Recipe 91", "shown by name")
+  local l = lesson() eq(l ~= nil and l.gain > 0, true, "the same points for less") eq(S.phase("learn")[1].name, "Recipe: Recipe 91", "shown by name")
   eq(lesson({}), nil, "not without an item for it") eq(lesson(nil, "earner"), nil, "nor where skill is worth nothing")
 end
 

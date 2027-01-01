@@ -271,7 +271,7 @@ do
     end)
   end
   l = train({ cost = 40, skill = 200 }) eq(l.from, "trainer", "cheaper than the vendor") eq(l.cost, 40, "his price") eq(l.who, "Trader Bob", "by name") eq(l.skill, nil, "we have the skill")
-  eq(G.filters.unavailable, true, "what we cannot learn yet is listed too") eq(phase("learn")[1].id, 8, "shows what it makes")
+  eq(G.filters.unavailable, true, "what we cannot learn yet is listed too") eq(phase("learn")[1].id, 8, "shows what it makes") eq(phase("learn")[1].name, "Recipe: Robe", "but says that it is the recipe")
   G.pin = nil C.PinLesson(l) eq(G.pin ~= nil, true, "marks the trainer")
   eq(train({ cost = 400, skill = 200 }).from, "vendor", "the vendor is cheaper")
   l = train({ cost = 400, skill = 200 }, function() G.requires = "Requires Tailoring (301)" end) eq(l.from, "trainer", "dearer, but we can learn it now")

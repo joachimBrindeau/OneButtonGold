@@ -75,7 +75,9 @@ function C.Phases()
     if not l.goal and ns.Sources.Open(l) then -- goals have the sections of their route
       local id = l.item or l.output
       local list = l.farm and not ns.Worthwhile.Owned(l) and farm or lessons[l.skill ~= nil]
-      table.insert(list, { id = id, name = l.name or not id and ns.Sources.RecipeName(l.recipe) or nil,
+      -- A trainer's recipe has no item of its own, so it shows what it makes: the name must tell that it is the recipe.
+      table.insert(list, { id = id, name = l.name or not l.item
+        and ("%s: %s"):format(C_Item.GetItemClassInfo(Enum.ItemClass.Recipe), ns.Sources.RecipeName(l.recipe)) or nil,
         qty = 1, learn = l })
     end
   end

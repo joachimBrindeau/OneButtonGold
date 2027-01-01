@@ -23,6 +23,7 @@ return function()
   end
   C_Item = { GetItemID = function(loc) return loc.id end, GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, GetItemQualityByID = quality, RequestLoadItemDataByID = none,
+    GetItemClassInfo = function(class) return class == Enum.ItemClass.Recipe and "Recipe" or "Class" .. class end,
     GetItemInfoInstant = function(item)
       local id = tonumber(item) or tonumber(item:match("^Item(%d+)$") or item:match("^item:(%d+)"))
       if not id then return end
