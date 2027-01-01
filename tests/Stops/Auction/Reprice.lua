@@ -271,6 +271,20 @@ do -- the chat line of the game answers a cancel too, before or after the event,
     eq(db.returning[5], 40, name .. ": counted once") answers[1]() eq(db.returning[5], 100, name .. ": both") eq(db.listed[5], nil, name)
   end
 end
+do -- the game names another auction: a count that no longer shows ours answers, also between two clicks of a run
+  split({ { 800, 50 } })
+  local db, asked = OneButtonGoldCharDB, G.asked
+  C.Run() eq(G.withdrawn, 70) G.fire("AUCTION_CANCELED", 999) has(text(), "Cancelling 40 Item5", "not known yet")
+  G.second() eq(G.asked, asked + 1, "counted at once") has(text(), "Cancelling 40 Item5", "a count from before the cancel settles nothing")
+  for _ = 1, 5 do G.frameEnds() end eq(G.asked, asked + 1, "not again at every answer")
+  table.remove(G.owned, 1) G.second() G.second() eq(G.asked, asked + 2, "but a second later")
+  has(text(), "Cancel 60 Item5", "the next, without the full wait") eq(db.returning[5], 40, "on its way back") eq(db.listed[5], 60, "the other is on sale")
+  C.Run() eq(G.withdrawn, 72) G.fire("AUCTION_CANCELED", 70) has(text(), "Cancelling 60 Item5", "a late answer to the first is not for the second")
+  eq(db.returning[5], 40, "nor counted twice") G.fire("AUCTION_CANCELED", 72) eq(db.returning[5], 100, "both")
+  -- A count that still shows it settles nothing.
+  split({ { 800, 50 } }) C.Run() G.fire("AUCTION_CANCELED", 999) G.second() G.second()
+  has(text(), "Cancelling 40 Item5", "still on sale: waits") eq(OneButtonGoldCharDB.returning[5], nil, "nothing comes back")
+end
 do -- the second of two quick cancels is refused, as it sold meanwhile
   split({ { 800, 50 } })
   local asked = G.asked

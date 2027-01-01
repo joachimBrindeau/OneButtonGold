@@ -24,6 +24,11 @@ local function oldest(requests, test)
 end
 -- The oldest cancel the game still has to answer, if any.
 function A.Cancelling() return cancelling[oldest(cancelling, waiting)] end
+-- True when the game named another auction while we wait: only a count tells whether ours is gone, so that one cannot wait.
+function A.CancelUnclear()
+  local c = A.Cancelling()
+  return c ~= nil and c.unclear == true
+end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
 local function cancelled(auctionID)
@@ -47,12 +52,18 @@ function A.UpdateCancels(owned, sold)
   end
   for _, a in ipairs(sold) do
     local c = cancelling[a.auctionID]
+    if c then c.unclear = nil end -- sold, so not cancelled
     if c and c.ambiguous then cancelling[a.auctionID] = nil end
   end
   for auctionID, c in pairs(cancelling) do
     if c.ambiguous then
       if c.gone then cancelled(auctionID)
       elseif not waiting(c) then c.ambiguous = nil end
+    elseif c.unclear and c.gone then
+      assumed[auctionID] = c -- its own answer can still come
+      cancelled(auctionID)
+    elseif c.unclear and waiting(c) then -- this count can be older than the cancel: look again, but not at every answer
+      C_Timer.After(1, function() if cancelling[auctionID] == c and waiting(c) then A.Recount() A.Look() end end)
     end
   end
 end
@@ -237,6 +248,8 @@ local function answered(auctionID)
   end
   if auctionID then assumed[auctionID] = nil end
   local c = cancelling[auctionID or 0]
+  local other = named and not c and A.Cancelling()
+  if other then other.unclear = true end
   -- We know what changed when it answers a cancel we wait for. Reading our auctions again would only hold up the next one.
   if not c or not (named or waiting(c)) then A.Recount() end
   if auctionID then cancelled(auctionID) end
