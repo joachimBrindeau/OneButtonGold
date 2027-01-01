@@ -78,6 +78,16 @@ do -- another addon can load for longer than one look at it waits: the route is 
     G.ns.FindRecipeItems = function(...) if ready then return find(...) end G.ns.Sources.loading = true return true end
   end)
   looks() eq(text(), "Planning your route...", "not that we know every recipe") ready = true later() eq(#section("Npc1"), 1, "found after the search")
+  -- One item that still loads: only its recipe is looked at again, and it is found once it is there.
+  local asked = {}
+  ready = false start(function()
+    att[90], att[91] = { vendor(50) }, { vendor(51) }
+    local tip, ways = C_TooltipInfo.GetItemByID, G.ns.Sources.Ways
+    C_TooltipInfo.GetItemByID = function(id) if id == 51 and not ready then return end return tip(id) end
+    G.ns.Sources.Ways = function(id, ...) asked[id] = (asked[id] or 0) + 1 return ways(id, ...) end
+  end)
+  looks() eq(asked[91] >= asked[90] + 10, true, "only what still loads is looked at again and again")
+  ready = true later() eq(#section("Npc1"), 2, "both, once it is there")
 end
 start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
 

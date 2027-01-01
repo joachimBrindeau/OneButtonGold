@@ -24,18 +24,24 @@ local function missing(p)
 end
 
 -- The recipes still to learn, by ID, each with its ways. A way that is too dear or did not work is not open.
-local function recipes(p)
+-- kept: the ways found by an earlier look, by recipe. Only recipes that still loaded are looked at again.
+local function recipes(p, kept)
   local out, budget = {}, C.Budget()
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, told = S.ProfessionRanks(), S.Told()
   for id, r in pairs(missing(p)) do
     if not ns.db.never[ns.RecipeKey(id)] then
       ns.Pause()
-      local ways = S.Ways(id, r, ranks, told[id])
-      for _, way in ipairs(ways) do
-        way.goal = true -- wanted for itself, whatever it earns
-        if way.cost > budget then S.AddNeed(way, "More gold: " .. ns.Rounded(way.cost)) end
-        way.worth = (way.ask or way.about) and budget or way.cost * (P.SLIPPAGE - 1) -- the most to pay above its cost
+      local ways = kept[id]
+      if not ways then
+        S.loading = S.loading and "before" -- still true for others, but not for this recipe
+        ways = S.Ways(id, r, ranks, told[id])
+        for _, way in ipairs(ways) do
+          way.goal = true -- wanted for itself, whatever it earns
+          if way.cost > budget then S.AddNeed(way, "More gold: " .. ns.Rounded(way.cost)) end
+          way.worth = (way.ask or way.about) and budget or way.cost * (P.SLIPPAGE - 1) -- the most to pay above its cost
+        end
+        if S.loading ~= true then kept[id] = ways end
       end
       out[#out + 1] = { id = id, ways = ways }
     end
@@ -61,7 +67,8 @@ local function paymentChanged(payments)
 end
 
 local function build(p)
-  local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p) end)
+  local kept = {}
+  local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p, kept) end)
   local start, payments = ns.Here(), {}
   local function bags(id)
     if not payments[id] then payments[id] = ns.PaymentStock(id) end
