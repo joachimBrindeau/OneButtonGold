@@ -152,7 +152,7 @@ do -- Goods for a vendor are fetched from the bank.
   char.banked[5] = 12
   ns.Core.MakePlan()
   local w = ns.ToWithdraw()
-  eq(#w, 1, "one item to fetch") eq(w[1].id, 5, "this one") eq(w[1].qty, 12, "all of it")
+  eq(#w, 1, "one item to fetch") eq(w[1].id, 5, "this one") eq(w[1].qty, 12, "all of it") eq(w[1].use, "vendor", "for a vendor")
 end
 
 do -- Full bags: a vendor makes room before the player is asked to. The rest of the bank follows in loads.

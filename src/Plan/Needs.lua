@@ -81,12 +81,13 @@ function ns.ToBuy(shortages)
   end
   return shops, ah, poor or capped, not poor and capped ~= nil, unpriced
 end
--- What the plan needs from one place. have: what counts as ours before going there. stock(id): how many are there.
+-- What the plan needs from one place, for a craft. have: what counts as ours before going there. stock(id): how many are there.
+-- Every item to fetch tells what for in use, as every one to buy does: see LEADS in PlanRows.lua.
 local function toFetch(have, stock)
   local out = {}
   for _, s in ipairs(ns.Shortages(have, ns.Lines())) do
     local qty = math.min(s.qty, stock(s.id))
-    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty } end
+    if qty > 0 then out[#out + 1] = { id = s.id, qty = qty, use = s.tool and "tool" or "craft" } end
   end
   return out
 end
@@ -97,7 +98,7 @@ local function fetchDeliveries(out, have, stock)
     for _, g in ipairs(out) do
       if g.id == s.id then g.qty, found = g.qty + s.qty, true break end
     end
-    if not found then out[#out + 1] = s end
+    if not found then s.use, out[#out + 1] = "delivery", s end
   end
 end
 
@@ -108,11 +109,11 @@ function ns.ToWithdraw()
   fetchDeliveries(out, function(id) return ns.Bags(id) + ns.Mailed(id) end, ns.Bank)
   for _, l in ipairs(ns.Lines()) do
     local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
-    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty } end
+    if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, use = "post" } end
   end
   for _, i in ipairs(ns.ToVendor()) do
     local qty = math.min(i.qty - ns.VendorStock(i.id), ns.BankedMaterials(i.id))
-    if qty > 0 then out[#out + 1] = { id = i.id, qty = qty } end
+    if qty > 0 then out[#out + 1] = { id = i.id, qty = qty, use = "vendor" } end
   end
   return out
 end
@@ -247,7 +248,7 @@ function ns.ToVendor()
 end
 
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
--- Then returned auctions (back). At the mailbox, only the visible inbox is used.
+-- Then returned auctions (use "back"). At the mailbox, only the visible inbox is used.
 function ns.ToCollect()
   if ns.Core.Passed("mail") then return {} end
   local out = toFetch(ns.Free, ns.ArrivingMail)
@@ -256,12 +257,12 @@ function ns.ToCollect()
   -- Only goods that are entirely in the mail can get the collect advice.
   if next(ns.char.mail) then
     for _, i in ipairs(leftOver(true)) do
-      if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, ns.Mailed(i.id)) } end
+      if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, ns.Mailed(i.id)), use = "left" } end
     end
   end
-  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), back = true } end
+  for id in pairs(ns.char.returning) do out[#out + 1] = { id = id, qty = ns.Returning(id), use = "back" } end
   for id, qty in pairs(ns.char.expired) do
-    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, back = true } end
+    if not ns.char.returning[id] then out[#out + 1] = { id = id, qty = qty, use = "back" } end
   end
   return out
 end

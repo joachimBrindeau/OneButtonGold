@@ -19,7 +19,7 @@ do
   start(true) eq(#C.Lines(), 1, "planned: the tool can be bought") G.bag[1], G.bag[2] = 200, 100
   has(crafting(), "Buy 1 Item9 from Ann") G.closeProfession()
   local item = phase("vendor")[1] eq(item.id, 9, "in the list") eq(item.tool, true, "as a tool")
-  G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") G.bank[9] = nil
+  G.bank[9] = 1 has(text(), "Get 1 Item9 from your bank") eq(phase("bank")[1].use, "tool", "fetched as a tool") G.bank[9] = nil
   do -- two recipes with the same tool
     local twin = {} for k, v in pairs(line()) do twin[k] = v end
     table.insert(C.Lines(), twin)

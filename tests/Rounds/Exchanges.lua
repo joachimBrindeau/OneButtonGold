@@ -395,6 +395,7 @@ do
   eq(C.NextStep().text, "Get 2 Item9 from your bank", "the resale asks for its payment before visiting the seller")
   local payment = ns.Deliveries.Fetch(ns.Bags, ns.Bank)[1]
   eq(payment and payment.id, 9, "the resale's own purchase is a delivery fetch")
+  eq(ns.ToWithdraw()[1].use, "delivery", "and the list says it is for a delivery")
   eq(payment.qty, 2, "it fetches the whole price")
   G.fire("BANKFRAME_OPENED")
   eq(ns.Bags(9), 2, "the bank stop retrieves the payment")

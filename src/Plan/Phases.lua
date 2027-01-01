@@ -45,6 +45,7 @@ end
 -- The steps that have something in them. qty is what is left to do, done what is behind us.
 -- Items to buy also tell what is already in the bags and in the mail, and who sells them (seller), nil when unknown.
 -- Those of one vendor come together, and the Auction House last, as the trip ends there.
+-- lead: what the first column of a section tells of each item, see LEAD in PlanRows.lua. None: no such column.
 local function bySeller(a, b)
   if a.source ~= b.source then return a.source == "vendor" end
   if a.seller ~= b.seller then return (a.seller or "") < (b.seller or "") end
@@ -103,20 +104,21 @@ function C.Phases()
   end
   local phases = {}
   for _, p in ipairs({
-    { key = "buy", label = "Buy", items = buy, note = (cost or 0) > 0 and ns.Money(cost) or nil },
-    { key = "cancel", label = "Cancel", items = ns.ToCancel() },
-    { key = "collect", label = "Collect", items = ns.ToCollect() },
-    { key = "bank", label = "Get from bank", items = ns.ToWithdraw() },
+    { key = "buy", label = "Buy", items = buy, note = (cost or 0) > 0 and ns.Money(cost) or nil, lead = "seller" },
+    { key = "cancel", label = "Cancel auctions", items = ns.ToCancel() },
+    { key = "collect", label = "Collect from mailbox", items = ns.ToCollect(), lead = "use" },
+    { key = "bank", label = "Get from bank", items = ns.ToWithdraw(), lead = "use" },
     { key = "delivery", label = "Deliveries", items = deliveries },
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
-    { key = "post", label = "Post", items = post },
+    { key = "post", label = "Post at Auction House", items = post },
     { key = "sell", label = "Sell to vendor", items = sell },
-    { key = "keep", label = "Keep", items = keep },
+    { key = "keep", label = "Keep", items = keep, lead = "kept" },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "today", label = "Pays only at today's price", items = today },
-    { key = "learn", label = "Worth getting", items = lessons[false] },
-    { key = "level", label = "Worth more skill", items = (leveling or C.Collects()) and {} or lessons[true] }, -- those who level or collect get there anyway
-    { key = "farm", label = "Worth farming", items = farm },
+    { key = "learn", label = "Worth getting", items = lessons[false], lead = "from" },
+    -- Those who level or collect get there anyway.
+    { key = "level", label = "Worth more skill", items = (leveling or C.Collects()) and {} or lessons[true], lead = "from" },
+    { key = "farm", label = "Worth farming", items = farm, lead = "from" },
     { key = "never", label = "Never suggested", items = refused() },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end

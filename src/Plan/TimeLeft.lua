@@ -64,11 +64,11 @@ function T.Left()
     local ready, inBags = ns.ReadyToPost(l), l.output and ns.PlanPostable(l.output) > 0
     local banked = noBank and ready and not inBags and ns.PlanBank(l.output) > 0
     if l.output and not l.part and (n > 0 or ready and not banked) then post(l.output) end
-    if ready and inBags and not noAuction and mail[1] and mail[1].back then postFirst = true end
+    if ready and inBags and not noAuction and mail[1] and mail[1].use == "back" then postFirst = true end
   end
   for _, m in ipairs(mail) do
     T.Add(todo, "collect", m.id)
-    if m.back then post(m.id) end -- returned goods are posted again
+    if m.use == "back" then post(m.id) end -- returned goods are posted again
   end
   if postFirst then go("Auctioneer") end
   local run = {} -- the stops that can come in any order, as the steps lead to them. Not the one whose window is open

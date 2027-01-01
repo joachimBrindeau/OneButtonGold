@@ -98,6 +98,13 @@ local items, note = phase("vendor") local auctions, paid = phase("ah")
 eq(#items, 2, "a material and a flip") eq(note, 100 * 50 + 100 * 50 + 200 * 100 .. "c", "what all of it costs") eq(#auctions, 1, "the other material") eq(paid, note, "in one section") eq(phase("buy")[3].id, auctions[1].id, "the Auction House last") eq(phase("craft")[1].qty, 100, "to craft") eq(phase("craft")[1].line, find(3), "and can be skipped")
 OneButtonGoldCharDB.mail[1], find(5).toPost = 200, 8
 eq(phase("ah"), nil, "awaited goods are not bought") eq(#phase("vendor"), 2, "the rest is") eq(phase("collect")[1].qty, 200, "to collect") eq(phase("post")[1].qty, 8, "to post")
+eq(phase("collect")[1].use, "craft", "collected for a craft")
+do -- Each section of a step names where it happens, and says which first column it has.
+  local label, lead = {}, {}
+  for _, p in ipairs(C.Phases()) do label[p.key], lead[p.key] = p.label, p.lead end
+  eq(label.collect, "Collect from mailbox", "as Get from bank") eq(label.post, "Post at Auction House", "where it is done")
+  eq(lead.collect, "use", "what it is collected for") eq(lead.buy, "seller", "who sells it") eq(lead.post, nil, "goods to post need no such column")
+end
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")

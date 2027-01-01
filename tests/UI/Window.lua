@@ -252,6 +252,26 @@ local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "ven
 C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
 G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+900c a plan", "what it adds") G.has(hover(), "1 plan")
 lesson.learn.cost, lesson.learn.skill, lesson.learn.prof, lesson.learn.needs = 2000, 150, "Tailoring", { "Tailoring 150", skill = 150 } G.has(hover(), "3 plans") G.has(hover(), "Tailoring 150") G.has(hover(), "raise your skill")
+eq(G.rows[2].row.note.text, "+900c a plan, needs skill 150", "the skill it waits for is in its line") eq(G.rows[2].lead, nil, "no first column unless the section has one")
+lesson.learn.points = 3 hover() eq(G.rows[2].row.note.text, "about +3 skill, needs skill 150", "for a leveler too, in the same words") lesson.learn.points = nil
+do -- A section can say where each recipe comes from, in a first column. The note does not say it again.
+  local function from(way) return { id = 50, qty = 1, learn = way } end
+  local ways = { from({ from = "vendor", cost = 1, gain = 2 }), from({ from = "trainer", cost = 1, gain = 2 }), from({ from = "ah", cost = 1, gain = 2 }),
+    from({ from = "quest", title = "Q", stop = "questQ", farm = true, cost = 0 }), from({ from = "drop", title = "Wolf", stop = "dropWolf", farm = true, cost = 0 }),
+    from({ from = "bags", cost = 1, gain = 2 }), from({ from = "craft", cost = 1, gain = 2 }), from({ cost = 1, gain = 2 }) }
+  C.Phases = function() return { { key = "buy", label = "Worth getting", lead = "from", items = ways } } end
+  ns.Collector.Chance = function() return "Drop chance unknown" end
+  ns.UI.Refresh()
+  for i, text in ipairs({ "Vendor", "Trainer", "AH", "Quest", "Drop", "In your bags", "Your plan", "" }) do
+    eq(G.rows[i + 1].lead, text, "where recipe " .. i .. " comes from, in the words of the goods to buy")
+  end
+  eq(G.rows[5].note, nil, "a quest is not named twice") eq(G.rows[6].note, "Drop chance unknown", "what the column does not say stays")
+  C.Phases = function() return { { key = "buy", label = "Worth farming", items = { ways[4] } } } end
+  ns.UI.Refresh() eq(G.rows[2].note, "Quest", "without the column, the line still says it is a quest")
+  ns.Collector.Chance = nil
+  C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
+  ns.UI.Refresh()
+end
 G.click(G.rows[2].row) eq(pinned, lesson.learn, "marks it")
 do -- The tooltip promises a click exactly when the click does something.
   for _, case in ipairs({
@@ -350,24 +370,30 @@ do
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
   -- Goods on hold are red, and only among what is kept. What each is kept for has a column of its own, there only.
   local sold = { id = 1, qty = 4, kept = "sale", line = { output = 1, held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
-  C.Phases = function() return { { key = "keep", label = "Keep", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
+  C.Phases = function() return { { key = "keep", label = "Keep", lead = "kept", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
   at("keep") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4")
   eq(G.rows[2].lead, "Future sale", "what it is kept for") eq(G.rows[4].lead, nil, "no such column in another section") click(3)
   sold.line.unitCost = 10 G.has(hover(), "Brings now, after the cut 6c") sold.line.unitCost = 1
   -- Products never suggested, and recipes the player does not want.
-  C.Phases = function() return { { key = "keep", label = "Keep", items = { { id = 1, qty = 10, why = "Not in this plan", kept = "craft" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
+  C.Phases = function() return { { key = "keep", label = "Keep", lead = "kept", items = { { id = 1, qty = 10, why = "Not in this plan", kept = "craft" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
   at("keep") eq(G.rows[2].note, "Not in this plan", "why") G.has(G.rows[2].text, " x10") eq(G.rows[3].text:find(" x"), nil, "no amount of nothing")
   eq(G.rows[2].lead, "Future craft", "for a craft") eq(G.rows[3].lead, "", "the names still line up while nobody knows what for")
   for what, text in pairs({ tool = "Tool", own = "Own use" }) do
-    C.Phases = function() return { { key = "keep", label = "Keep", items = { { id = 1, qty = 1, why = "Soulbound", kept = what } } } } end
+    C.Phases = function() return { { key = "keep", label = "Keep", lead = "kept", items = { { id = 1, qty = 1, why = "Soulbound", kept = what } } } } end
     ns.UI.Refresh() eq(G.rows[2].lead, text, what)
   end
   -- All there is to buy is one section, which tells where: also in the tooltip, as the column cuts a long name.
   local function buying(source, seller) return { id = 1, qty = 1, source = source, seller = seller, bags = 0, mail = 0 } end
-  C.Phases = function() return { { key = "buy", label = "Buy", items = { buying("vendor", "Trader Bob"), buying("vendor"), buying("ah", "Auction House") } } } end
+  local function bought(...) return { { key = "buy", label = "Buy", lead = "seller", items = { ... } } } end
+  C.Phases = function() return bought(buying("vendor", "Trader Bob"), buying("vendor"), buying("ah", "Auction House")) end
   at("vendor") eq(G.rows[2].lead, "Trader Bob", "opens for a vendor, by name") G.has(hover(), "Buy from Trader Bob")
   eq(G.rows[3].lead, "Vendor", "nobody knows who") eq(G.rows[4].lead, "AH", "the Auction House")
   at("ah") eq(#G.rows, 4, "stays open for the Auction House")
+  -- What is fetched says what it is for, in the same column.
+  for what, text in pairs({ craft = "For a craft", delivery = "For delivery", post = "To post", vendor = "To vendor", back = "Returned", left = "Left over", tool = "Tool" }) do
+    C.Phases = function() return { { key = "bank", label = "Get from bank", lead = "use", items = { { id = 1, qty = 3, use = what } } } } end
+    at("bank") eq(G.rows[2].lead, text, what) eq(G.rows[2].text, "Item1 x3", "its amount stays after the name")
+  end
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")

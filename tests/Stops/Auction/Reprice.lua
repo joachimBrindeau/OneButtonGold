@@ -229,6 +229,7 @@ do -- the window lists them in a section of their own, which the button opens
   end
   split({ { 800, 50 } }, true)
   eq(C.NextStep().phase, "cancel", "the section of the button") eq(listed(), "40 Repost at 800c, 60 Repost at 800c", "each auction, not the player's own goods")
+  for _, p in ipairs(C.Phases()) do if p.key == "cancel" then eq(p.label, "Cancel auctions", "named by what is cancelled") end end
   C.Run() eq(C.NextStep().phase, "cancel", "still there") eq(listed(), "40 Cancelling, 60 Repost at 800c", "the first is on its way")
   G.fire("AUCTION_CANCELED", 0) eq(listed(), "60 Repost at 800c", "gone once answered")
   G.clock = G.clock + 31 eq(listed(), "60 Repost at 800c", "stays while the price is asked again")

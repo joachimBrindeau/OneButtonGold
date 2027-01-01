@@ -213,7 +213,7 @@ do
   eq(scans, 0, "mail collection does not scan bag slots for leftovers")
   eq(#collect, 2, "only paid goods we can use and own nowhere else")
   eq(collect[1].id, 3, "leftovers remain sorted")
-  eq(collect[1].qty, 8, "the actual mail quantity")
+  eq(collect[1].qty, 8, "the actual mail quantity") eq(collect[1].use, "left", "left over, not for a craft")
   eq(collect[2].id, 6, "the other mail-only item")
   G.bag[3] = 1
   eq(#ns.ToCollect(), 1, "a newly bagged stack counts immediately")

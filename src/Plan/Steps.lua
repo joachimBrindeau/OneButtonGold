@@ -68,14 +68,14 @@ local function directions(auctionCapped)
     for _, g in ipairs(list) do
       local n = fits(g.id, g.qty, least and least(g.id))
       if n then
-        local first = (g.back or not ns.FitAll(list)) and post(true)
+        local first = (g.use == "back" or not ns.FitAll(list)) and post(true)
         if not first then run[#run + 1] = { id = stop, go = function() return go(g, n) end } end
         return first
       end
     end
   end
   local first = fetch(atMailbox and {} or ns.ToCollect(), "Mailbox", function(g)
-    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Stop("Mailbox"), nil, { pass = "mail" })
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.use == "back" and "returned goods" or "purchases"), ns.Stop("Mailbox"), nil, { pass = "mail" })
   end)
   local bank = not first and fetch(ns.ToWithdraw(), "Banker", function(g, n)
     return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Stop("Banker"), nil, { pass = "bank" })

@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- materials in the bank
 C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.bank[1] = 30
-has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click") eq(C.NextStep().phase, "bank") eq(phase("bank")[1].qty, 30, "in a section of its own")
+has(text(), "Get 30 Item1 from your bank") eq(C.NextStep().run, nil, "nothing to click") eq(C.NextStep().phase, "bank") eq(phase("bank")[1].qty, 30, "in a section of its own") eq(phase("bank")[1].use, "craft", "which says what it is for")
 G.locked[1] = true G.fire("BANKFRAME_OPENED") eq(text(), "Take 30 Item1 from your bank", "the bank is open")
 C.Run() eq(G.bank[1], 30, "on its way already") G.locked[1] = nil
 local shown = C.NextStep() C.Run(shown) eq(G.bag[1], 30, "a click takes it") eq(G.bank[1], nil, "out of the bank")
@@ -47,6 +47,7 @@ local item = phase("ah")[1]
 eq(item.id, 1, "to buy") eq(item.bags, 20, "in the bags") eq(item.mail, 80, "in the mail") eq(item.qty, 70, "still short, without what the bank has")
 G.bank[1] = 0 eq(phase("ah")[1].qty, 100, "an empty bank")
 S.bought() G.bag[5], G.bank[5] = 0, 100 has(text(), "Get 100 Item5 from your bank") -- goods to post that the player put there
+eq(phase("bank")[1].use, "post", "fetched to post")
 G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Get 100 Item5 from your bank") G.fire("AUCTION_HOUSE_CLOSED")
 G.bag[5], G.bank[5] = 100, 0 eq(text(), "Go to the Auction House to post")
 do -- goods to post are no materials, in the bank either

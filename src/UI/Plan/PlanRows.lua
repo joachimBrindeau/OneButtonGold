@@ -12,7 +12,8 @@ local function difficulty(points)
 end
 
 -- A recipe on the route of a collector, or one to farm: what it needs first, else how to get it.
-local function routeNote(l, short)
+-- named: its section already says where it comes from.
+local function routeNote(l, short, named)
   if type(short) == "string" then return short end
   if l.needs then
     return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") .. (l.farm and l.costs and ", " .. ns.UI.CostOf(l) or "")
@@ -20,29 +21,37 @@ local function routeNote(l, short)
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end
   if not l.from then return "" end -- no known source
-  return ns.UI.CostOf(l) or l.from == "quest" and "Quest" or "Free"
+  if l.from == "quest" then return ns.UI.CostOf(l) or not named and "Quest" or nil end
+  return ns.UI.CostOf(l) or "Free"
 end
 
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
-local function noteOf(i)
+local function noteOf(i, named)
   if i.note then return i.note, i.qty end
   if i.today then return ("Often %s, costs %s"):format(ns.Rounded(i.today.ask), ns.Rounded(i.today.cost)) end
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
-  if ns.UI.OnRoute(i.learn) then return routeNote(i.learn, i.short) end
+  if ns.UI.OnRoute(i.learn) then return routeNote(i.learn, i.short, named) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end
-  if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) .. (i.learn.skill and " from " .. i.learn.skill or "") end
-  if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" end
+  -- A recipe for later says the skill it waits for, whatever it is worth.
+  local needs = i.learn and i.learn.skill and ", needs skill " .. i.learn.skill or ""
+  if i.learn and i.learn.points then return ns.UI.Skill(i.learn.points) .. needs end
+  if i.learn then return ns.Signed(i.learn.gain, ns.Rounded) .. " a plan" .. needs end
   local progress = ns.ItemProgress(i)
   if i.points then return difficulty(i.points):WrapTextInColorCode(progress or "Gives skill"), not progress and i.qty or nil end
   if progress then return progress end
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
--- The first column of a section, the same as what happened has in the log: what a kept item is kept for, or who sells one to buy.
+-- The first column of a section, the same as what happened has in the log, by the lead of its phase: what a kept item is kept for,
+-- who sells one to buy, what one to fetch is for, or where a recipe comes from. Empty while nobody knows, so that the names line up.
 local KEPT = { sale = "Future sale", craft = "Future craft", tool = "Tool", own = "Own use" }
+local USE = { craft = "For a craft", tool = "Tool", delivery = "For delivery", post = "To post", vendor = "To vendor", back = "Returned", left = "Left over" }
+local FROM = { vendor = "Vendor", trainer = "Trainer", ah = "AH", quest = "Quest", drop = "Drop", bags = "In your bags", craft = "Your plan" }
 local LEAD = {
-  keep = function(i) return KEPT[i.kept] or "" end,
-  buy = function(i) return i.source == "ah" and "AH" or i.seller or "Vendor" end,
+  kept = function(i) return KEPT[i.kept] or "" end,
+  seller = function(i) return i.source == "ah" and FROM.ah or i.seller or FROM.vendor end,
+  use = function(i) return USE[i.use] or "" end,
+  from = function(i) return FROM[i.learn.from] or "" end,
 }
 local BUYING = { vendor = "buy", ah = "buy" } -- the steps whose goods share one section
 
@@ -78,8 +87,8 @@ function ns.UI.PlanRows(active)
     local note = p.note or ns.Many(n, "item") .. (seconds >= 60 and ", " .. ns.Duration(seconds, "rough") or "")
     local lines = {}
     for at, i in ipairs(p.items) do
-      local right, qty = noteOf(i)
-      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = LEAD[p.key] and LEAD[p.key](i) })
+      local right, qty = noteOf(i, p.lead == "from")
+      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = LEAD[p.lead] and LEAD[p.lead](i) })
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end

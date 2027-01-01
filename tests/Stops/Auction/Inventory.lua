@@ -94,6 +94,7 @@ do
     local cancelled, expired = { kind = "cancelled", id = 5, n = 30 }, { kind = "expired", id = 5, n = 30 }
     G.inbox = first == "cancelled" and { cancelled, expired } or { expired, cancelled }
     eq(G.ns.ToCollect()[1].qty, first == "unseen" and 30 or 60, "mail trip groups both return kinds by item")
+    eq(G.ns.ToCollect()[1].use, "back", "as goods that came back")
     G.slots = 0 G.openMail() -- track them without automatic loot
     G.slots, G.looted = 10, 1 G.deliver() G.fire("MAIL_INBOX_UPDATE")
     eq(char.returning[5], first ~= "cancelled" and 30 or nil, "expiry does not consume cancelled stock")
