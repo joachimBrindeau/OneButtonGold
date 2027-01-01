@@ -3,7 +3,8 @@ local _, ns = ...
 local A = ns.Auction
 
 local checked = {} -- when we looked at each auction during this visit
--- Auctions being cancelled, until the game answers: auctionID -> { id, qty, ours, sent, order, gone }. ours: goods we posted.
+-- Auctions being cancelled, until the game answers: auctionID -> { id, qty, ours, sent, order, gone, sold }. ours: goods we posted.
+-- sold: a count showed it sold, so the cancel can only be refused.
 -- sent: nil once refused, or when the Auction House closed long after. order: several can be sent in one second.
 local cancelling = {}
 local cancels = 0
@@ -24,10 +25,11 @@ local function oldest(requests, test)
 end
 -- The oldest cancel the game still has to answer, if any.
 function A.Cancelling() return cancelling[oldest(cancelling, waiting)] end
--- True when the game named another auction while we wait: only a count tells whether ours is gone, so that one cannot wait.
+-- True when the game named another auction while we wait, or its answer can be for an older cancel: only a count tells whether
+-- ours is gone, so that one cannot wait.
 function A.CancelUnclear()
   local c = A.Cancelling()
-  return c ~= nil and c.unclear == true
+  return c ~= nil and (c.unclear or c.ambiguous) == true
 end
 
 -- The goods come back by mail. char.returning: how many of each, until a visit to a mailbox that leaves none there.
@@ -52,17 +54,16 @@ function A.UpdateCancels(owned, sold)
   end
   for _, a in ipairs(sold) do
     local c = cancelling[a.auctionID]
-    if c then c.unclear = nil end -- sold, so not cancelled
+    if c then c.sold, c.unclear = true, nil end
     if c and c.ambiguous then cancelling[a.auctionID] = nil end
   end
   for auctionID, c in pairs(cancelling) do
-    if c.ambiguous then
-      if c.gone then cancelled(auctionID)
-      elseif not waiting(c) then c.ambiguous = nil end
-    elseif c.unclear and c.gone then
-      assumed[auctionID] = c -- its own answer can still come
+    local unsure = c.ambiguous or c.unclear
+    if unsure and c.gone then
+      if c.unclear then assumed[auctionID] = c end -- its own answer can still come
       cancelled(auctionID)
-    elseif c.unclear and waiting(c) then -- this count can be older than the cancel: look again, but not at every answer
+    elseif not waiting(c) then c.ambiguous = nil
+    elseif unsure then -- this count can be older than the cancel: look again, but not at every answer
       C_Timer.After(1, function() if cancelling[auctionID] == c and waiting(c) then A.Recount() A.Look() end end)
     end
   end
@@ -72,7 +73,8 @@ end
 -- Otherwise stop waiting, but the game can still confirm it later by ID.
 function A.FinishCancels()
   for auctionID, c in pairs(cancelling) do
-    if waiting(c) and not c.ambiguous then assumed[auctionID] = c cancelled(auctionID) else c.sent = nil end
+    if waiting(c) and not (c.ambiguous or c.sold) then assumed[auctionID] = c cancelled(auctionID)
+    else c.sent, c.unclear = nil, nil end -- by the next visit it can be gone because it sold
   end
   A.ForgetOwned()
   checked = {}
@@ -240,11 +242,11 @@ local function answered(auctionID)
   if auctionID == 0 then
     for id, c in pairs(assumed) do if not waiting(c) then assumed[id] = nil end end
     auctionID = oldest(assumed, waiting)
-    local nextID = oldest(cancelling, waiting)
+    local nextID = oldest(cancelling, function(c) return waiting(c) and not c.sold end)
     -- The older answer could be lost instead of late. Only a fresh count can settle the newer request without another reply.
     if auctionID and nextID then cancelling[nextID].ambiguous = true end
     -- Else one that got no answer in time, else one refused, as that error was about something else.
-    auctionID = auctionID or nextID or oldest(cancelling, function(c) return c.sent end) or oldest(cancelling, function() return true end)
+    auctionID = auctionID or nextID or oldest(cancelling, function(c) return c.sent and not c.sold end) or oldest(cancelling, function(c) return not c.sold end)
   end
   if auctionID then assumed[auctionID] = nil end
   local c = cancelling[auctionID or 0]

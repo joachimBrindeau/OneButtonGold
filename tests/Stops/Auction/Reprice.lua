@@ -286,6 +286,32 @@ do -- the game names another auction: a count that no longer shows ours answers,
   split({ { 800, 50 } }) C.Run() G.fire("AUCTION_CANCELED", 999) G.second() G.second()
   has(text(), "Cancelling 40 Item5", "still on sale: waits") eq(OneButtonGoldCharDB.returning[5], nil, "nothing comes back")
 end
+do -- an answer without a name after one settled by a count can be a late one to that: a count tells at once, also during the run
+  undercut({ { 800, 50 } }, function()
+    G.owned = {}
+    for i, qty in ipairs({ 30, 30, 40 }) do G.owned[i] = { 5, qty, total = 1000, auction = 68 + 2 * i } end
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000, most = 50 }
+  end)
+  C.Run() G.fire("AUCTION_CANCELED", 999) table.remove(G.owned, 1) G.second() G.second() has(text(), "2 of 3: Cancel 30 Item5")
+  C.Run() table.remove(G.owned, 1) G.fire("AUCTION_CANCELED", 0) G.second() G.second()
+  has(text(), "3 of 3: Cancel 40 Item5", "without the full wait") eq(OneButtonGoldCharDB.returning[5], 60, "two come back")
+end
+do -- a count shows that the auction sold, so its cancel can only be refused
+  local function count() text() G.ns.Auction.Recount() G.second() G.second() end -- drawn first: a click on offer would go before the count
+  local function sold(o) o.sold, o.total, o.wait = true, o.total * o[2], 3600 end
+  undercut({ { 800, 50 } }) C.Run() sold(G.owned[1]) count() G.fire("AUCTION_HOUSE_CLOSED")
+  eq(OneButtonGoldCharDB.returning[5], nil, "closed before the refusal: nothing comes back")
+  split({ { 800, 50 } }) C_AuctionHouse.CancelAuction(70) C_AuctionHouse.CancelAuction(72) sold(G.owned[1]) count()
+  G.fire("AUCTION_CANCELED", 0) eq(OneButtonGoldCharDB.returning[5], 60, "an answer without a name is for the other one")
+end
+do -- what was unclear when the game refused it, or when we left, can be gone at the next visit because it sold
+  for _, refused in ipairs({ true, false }) do
+    undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_CANCELED", 999)
+    if refused then G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) else G.clock = G.clock + G.ns.ANSWER end
+    G.fire("AUCTION_HOUSE_CLOSED") G.owned = {} G.fire("AUCTION_HOUSE_SHOW") G.second() G.second()
+    eq(OneButtonGoldCharDB.returning[5], nil, "nothing comes back")
+  end
+end
 do -- the second of two quick cancels is refused, as it sold meanwhile
   split({ { 800, 50 } })
   local asked = G.asked
