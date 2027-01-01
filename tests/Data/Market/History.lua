@@ -24,6 +24,17 @@ do -- the lowest price of all variants, and all that is listed
   eq(prices()[3].now, 700, "the cheapest") eq(prices()[3].listed, 3, "without those that only take bids") eq(prices()[1], nil, "none on sale")
 end
 
+do -- our own auctions are no market
+  local function mine(id, price, n) local r = row(id, price, n) r.containsOwnerItem = true return r end
+  begin() G.answer({ row(3, 900, 5) })
+  G.clock = G.clock + 3600 C.Scan() OneButtonGoldCharDB.listed[3] = 2 G.answer({ mine(3, 5000, 2) })
+  eq(prices()[3].now, 900, "what only we ask is no price") eq(G.ns.Sources.Price(3).supply, 0, "and we cannot buy from ourselves")
+  for _ = 1, 3 do G.clock = G.clock + G.ns.DAY C.Scan() G.answer({ mine(3, 5000, 2) }) end
+  eq((G.realHistory(3)), 900, "their last price holds while only we sell, to post ours again") eq(#select(3, G.realHistory(3)), 1, "but is no new day of prices")
+  G.clock = G.clock + G.ns.DAY C.Scan() G.answer({ mine(3, 800, 6) })
+  eq(prices()[3].now, 800, "others sell too") eq(prices()[3].listed, 4, "only theirs count") eq(G.ns.Sources.IsGone(3), false, "so there is some to buy")
+end
+
 do -- what a later scan does not find
   begin() G.answer({ row(1, 100, 50), row(3, 900, 5) })
   local function supply() return G.ns.Sources.Price(1).supply end

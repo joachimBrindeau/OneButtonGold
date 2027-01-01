@@ -68,7 +68,8 @@ function C.ScanOn()
   asking = false
 end
 
--- Keeps the lowest price and the quantity of each item, over all its variants and pages.
+-- Keeps the lowest price and the quantity of each item, over all its variants and pages. Our own auctions are no market:
+-- they do not count as listed, and a price that only we ask tells nothing.
 local function keep(rows)
   for _, row in ipairs(rows) do
     if row.totalQuantity > 0 and row.minPrice > 0 then
@@ -79,7 +80,9 @@ local function keep(rows)
         scan.found[id], scan.note.found = f, scan.note.found + 1
       end
       f.price, f.listed = math.min(f.price, row.minPrice), f.listed + row.totalQuantity
-      ns.Sources.Seen(id, f.price, f.listed)
+      f.ours = f.ours or row.containsOwnerItem
+      f.others = f.listed - (f.ours and ns.Listed(id) or 0)
+      if f.others > 0 then ns.Sources.Seen(id, f.price, f.others) end
     end
   end
   note()
