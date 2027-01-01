@@ -58,7 +58,7 @@ do
   busy = true eq(T.Left(), 0, "nothing to show before the planner has answered") busy = false
   eq(T.Left(), 433, "way by way") eq(table.concat(asked, " "), "me>9 9>1 1>2 2>1", "vendor, Auction House, mailbox, Auction House")
   T.Left() eq(#asked, 4, "asked once") G.place = { 500, 0, 0, 1 } T.Left() eq(asked[5], "me>9", "again from elsewhere") eq(#asked, 5, "only the first way")
-  local trip = T.Trip(2) eq(trip.seconds, 200, "a product pays for the way to its vendor and back") eq(asked[6], "1>9", "the way back is known") eq(#asked, 6, "so one question")
+  local trip = T.Trip(2) eq(trip.seconds, 100, "a product pays for what its vendor adds to the way to the Auction House") eq(asked[6], "me>1", "the ways by the vendor are known") eq(#asked, 6, "so one question")
   G.clock = G.clock + 301 Polestar.Nav.API.Estimate = function() return nil, "unknown" end local walk = T.Left() eq(walk > 193 and walk < 433, true, "no way known: on foot")
   Polestar = nil G.clock = G.clock + 301 eq(T.Left(), walk, "the same without a planner")
   local why = "loading" ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function(from) if why then return nil, why end return from == "player" and 50 or 100 end } }

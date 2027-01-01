@@ -2,6 +2,7 @@
 """Answers the addon while the game runs, with the prices of the newest saved snapshot. See docs/DEVELOPMENT.md."""
 import argparse
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -48,13 +49,16 @@ def figures(listings):
 
 
 def newest(folder):
-    """When the newest snapshot with both kinds was published, and its figures. Nothing without one."""
+    """When the newest snapshot with both kinds was published. 0 without one."""
     both = set(snapshots.times(folder, "auctions")) & set(snapshots.times(folder, "commodities")) if folder.is_dir() else set()
-    if not both:
-        return None
-    stamp = time.strftime(snapshots.STAMP, time.gmtime(max(both)))
+    return max(both, default=0)
+
+
+def read(folder, at):
+    """The figures of the snapshot published then."""
+    stamp = time.strftime(snapshots.STAMP, time.gmtime(at))
     packed = [(folder / ("%s-%s.json.gz" % (stamp, kind))).read_bytes() for kind in snapshots.KINDS]
-    return max(both), figures(listing for part in packed for listing in snapshots.listings(part))
+    return figures(listing for part in packed for listing in snapshots.listings(part))
 
 
 class Link:
@@ -75,30 +79,46 @@ class Link:
 
     def prices(self):
         """Answers with the newest snapshot, when the addon asked and does not have it yet."""
-        found = self.market and newest(self.folder)
-        if found and found[0] > self.sent:
-            self.sent, rows = found[0], "".join("[%d]={%d,%d}," % (item, low, listed) for item, (low, listed) in sorted(found[1].items()))
-            self.answer("prices", 'market = "%s", at = %d, prices = {%s}' % (self.market, self.sent, rows))
+        at = self.market and newest(self.folder)
+        if at and at > self.sent:
+            self.sent, rows = at, "".join("[%d]={%d,%d}," % (item, low, listed) for item, (low, listed) in sorted(read(self.folder, at).items()))
+            self.answer("prices", 'market = "%s", at = %d, prices = {%s}' % (self.market, at, rows))
+
+    def ready(self, ready):
+        for n in range(1, SLOTS + 1):
+            signal(self.addons, n, ready)
 
     def heard(self, text):
         """One line of the addon: its session, then what it tells."""
         told = re.fullmatch(r"(\d+-\d+) (hello|bye|prices)(?: ([\w ]+))?", text)
         if not told:
             return
-        session, word, market = told.groups()
-        if word == "hello":  # a login or a /reload: every slot loads again, and no sound file tells of before
-            self.session, self.market, self.next, self.sent = session, None, 1, 0
-        if word in ("hello", "bye"):  # bye: all back for the next start of the game
-            for n in range(1, SLOTS + 1):
-                signal(self.addons, n, word == "bye")
-        elif session == self.session and market:
-            self.market = market
+        session, word, more = told.groups()
+        if word == "hello" and (more or "").isdigit():  # with the slot its next answer comes in: no sound file tells of before
+            self.session, self.market, self.next, self.sent = session, None, int(more), 0
+            self.ready(False)
+        elif word == "bye":  # all back for the next start of the game
+            self.session = None
+            self.ready(True)
+        elif word == "prices" and session == self.session and more:
+            self.market = more
             self.prices()
 
 
-def serve(link, log):
-    position, rest = log.stat().st_size if log.exists() else 0, b""
+def running():
+    return subprocess.run(["pgrep", "-qf", "MacOS/World of Warcraft"]).returncode == 0
+
+
+def serve(link, log, running=running):
+    """Answers for ever. A game that runs already sees every sound file back, and says hello again."""
+    link.ready(True)
+    position, rest, looked = log.stat().st_size if log.exists() else 0, b"", 0
     while True:
+        if time.time() - looked > 5:  # a game that ended without a bye must find every sound file at its next start
+            looked = time.time()
+            if link.session and not running():
+                link.session = None
+                link.ready(True)
         size = log.stat().st_size if log.exists() else 0
         if size < position:  # the game started a new log
             position, rest = 0, b""

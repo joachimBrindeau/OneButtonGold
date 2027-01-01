@@ -249,7 +249,7 @@ do
       C_AddOns.LoadAddOn = function() loads, OneButtonGoldAnswer = loads + 1, file end
     end)
     G.learn()
-    return (said[1] or ""):match("^OBG (%S+) hello$")
+    return (said[1] or ""):match("^OBG (%S+) hello 1$")
   end
   local function prices() return OneButtonGoldDB.prices["PvP Horde"] end
   local function answer(n, a) file, raised[n] = a, true G.second() end
@@ -263,6 +263,9 @@ do
   G.ns.Listed = function(id) return id == 7 and 3 or 0 end
   answer(1, { session = "older", kind = "prices", market = "PvP Horde", at = at, prices = { [5] = { 1, 9 } } })
   eq(loads, 1, "loaded on its sound") eq(char.scanned, 900, "an answer for another session is dropped")
+  eq(said[#said], ("OBG %s hello 2"):format(session), "the program started again: hello, with the slot that is next")
+  raised[2] = true G.second() eq(#said, 3, "its sound files are all back, so we wait") eq(loads, 1, "and load nothing") raised[2] = false G.second()
+  eq(said[#said], ("OBG %s prices PvP Horde"):format(session), "and ask again once it heard us")
   answer(2, { session = session, kind = "prices", market = "PvE Alliance", at = at, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one for another market")
   answer(3, { session = session, kind = "prices", market = "PvP Horde", at = 800, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one older than our scan")
   prices()[6] = { now = 40, day = prices()[5] and prices()[5].day or 0, listed = 1, lows = {} }
