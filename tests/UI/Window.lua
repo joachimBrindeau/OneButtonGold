@@ -348,14 +348,20 @@ do
   window:SetSize(width, height)
   lines = had C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } } } end
   ns.UI.Refresh() eq(G.rows[1].text, "A", "the plan again") ns.char.plan = kept ns.UI.Refresh()
-  -- Goods on hold are red, and only among what is kept for later.
-  local sold = { id = 1, qty = 4, line = { output = 1, held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
-  C.Phases = function() return { { key = "keep", label = "Keep for later", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
-  at("keep") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4") click(3)
+  -- Goods on hold are red, and only among what is kept. What each is kept for has a column of its own, there only.
+  local sold = { id = 1, qty = 4, kept = "sale", line = { output = 1, held = 4, unitCost = 1, price = 2, usual = 3, days = 6 } }
+  C.Phases = function() return { { key = "keep", label = "Keep", items = { sold } }, { key = "craft", label = "Craft", items = { sold } } } end
+  at("keep") click(3) eq(G.rows[2].note, "<red>Would lose 4c each</red>", "held, and why") G.has(G.rows[4].text, " x4")
+  eq(G.rows[2].lead, "Future sale", "what it is kept for") eq(G.rows[4].lead, nil, "no such column in another section") click(3)
   sold.line.unitCost = 10 G.has(hover(), "Brings now, after the cut 6c") sold.line.unitCost = 1
   -- Products never suggested, and recipes the player does not want.
-  C.Phases = function() return { { key = "keep", label = "Keep for later", items = { { id = 1, qty = 10, why = "Not in this plan" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
+  C.Phases = function() return { { key = "keep", label = "Keep", items = { { id = 1, qty = 10, why = "Not in this plan", kept = "craft" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
   at("keep") eq(G.rows[2].note, "Not in this plan", "why") G.has(G.rows[2].text, " x10") eq(G.rows[3].text:find(" x"), nil, "no amount of nothing")
+  eq(G.rows[2].lead, "Future craft", "for a craft") eq(G.rows[3].lead, "", "the names still line up while nobody knows what for")
+  for what, text in pairs({ tool = "Tool", own = "Own use" }) do
+    C.Phases = function() return { { key = "keep", label = "Keep", items = { { id = 1, qty = 1, why = "Soulbound", kept = what } } } } end
+    ns.UI.Refresh() eq(G.rows[2].lead, text, what)
+  end
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")

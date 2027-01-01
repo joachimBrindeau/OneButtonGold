@@ -153,49 +153,51 @@ local function crafting()
   end
   return { tools = ns.ToolNames(), goods = goods }
 end
--- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
+-- What to do with something we paid for and the plan does not use, which step does it: "post", "vendor" or "collect",
+-- and what it is kept for when none does: "sale", "craft", "tool" or "own", the player's own use. Nil while nobody knows.
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
-local WAITS = "Keep it for a better price"
+local WAITS = ns.Planner.WAITS
 -- For goods nobody paid for: what brings the most, counting that posted goods may not sell. A vendor always buys.
 local function adviceForLoot(id)
   local vendor, sale = ns.Sources.VendorPays(id), ns.Loose(id) > 0 and ns.Sources.Price(id)
   if not vendor then return ns.LOADING end
   local toVendor = "Sell for " .. ns.Money(vendor) .. " each"
   if not sale then
-    if vendor > 0 and C_Item.GetItemQualityByID(id) == Enum.ItemQuality.Poor then return toVendor, "vendor" end
-    return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known"
+    if vendor > 0 and C_Item.GetItemQualityByID(id) == Enum.ItemQuality.Poor then return toVendor, "vendor", "sale" end
+    return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known", nil, "sale"
   end
   local sold, expired = ns.Sources.Sales(ns.Name(id))
   local share = ns.Planner.Share(sold, expired, ns.Sources.SaleRate(id))
   local function brings(price) return ns.Planner.Expected(price, share, ns.Sources.Deposit(id)) end
   local now = brings(sale.now)
-  if now > vendor then return "Your next plan posts it, " .. ns.Signed(now, ns.Rounded) .. " each", "post" end
-  if vendor == 0 or brings(sale.median) > vendor then return WAITS end
-  return toVendor, "vendor"
+  if now > vendor then return "Your next plan posts it, " .. ns.Signed(now, ns.Rounded) .. " each", "post", "sale" end
+  if vendor == 0 or brings(sale.median) > vendor then return WAITS, nil, "sale" end
+  return toVendor, "vendor", "sale"
 end
 local function advice(id, why, known, unbound)
   if not ns.char.paid[id] then return adviceForLoot(id) end
-  if known.tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
+  if known.tools[ns.Name(id)] then return ns.TOOL, nil, "tool" end
   local ours = (ns.Core.Cleans() or known.goods[id] or ns.db.vendor[id]) and not ns.db.never[ns.VendorKey(id)] or nil
   local owned = ns.Stored(id)
   if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
   local vendor, bags = ns.Sources.VendorPays(id), ns.Bags(id)
   if not vendor then return ns.LOADING end
   if (bags > 0 and unbound(id) or 0) + owned - bags <= ns.ToPost(id) then
-    return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it"
+    return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it", nil, "own"
   end
   local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
-  if not sale then return "Keep it, no price known now" end
+  if not sale then return "No price known now", nil, "sale" end
   local net = ns.Planner.Net(sale.now)
   local gain = net - ns.char.paid[id]
-  if net > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post" end
+  if net > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post", "sale" end
   -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
   -- A vendor who pays nothing, or whose price is not read yet, is no place to sell.
-  if vendor == 0 or why == ns.Planner.WAITS or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS end
-  return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor"
+  if why == WAITS then return WAITS, nil, "craft" end
+  if vendor == 0 or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS, nil, "sale" end
+  return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor", "sale"
 end
 
--- Paid materials that the plan does not use: { id, qty, why, advice, act } each.
+-- Paid materials that the plan does not use: { id, qty, why, advice, act, kept } each.
 -- Goods to post are not materials. act: the step that deals with it, nil when it stays.
 local function leftOver(inMail)
   local out, need = {}, ns.Planner.Needs(ns.Lines())
@@ -225,8 +227,8 @@ local function leftOver(inMail)
     return counts[id] or 0
   end
   for _, i in ipairs(out) do
-    i.advice, i.act = advice(i.id, i.why, known, unbound)
-    if cleared and i.act == "vendor" then i.advice, i.act = "Your next plan may use it", nil end
+    i.advice, i.act, i.kept = advice(i.id, i.why, known, unbound)
+    if cleared and i.act == "vendor" then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft" end
     i.pass = cleans and ns.SellKey(i.id) or nil
   end
   return ns.Planner.SortBy(out, "id")

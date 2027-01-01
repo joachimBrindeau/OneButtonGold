@@ -4,10 +4,12 @@ local _, ns = ...
 
 local function cleans() return ns.Core.Cleans() end
 
+ns.TOOL = "A tool to craft with" -- why it stays, here and among paid goods the plan does not use
+
 -- Why goods of this kind always stay, nil when they may go. tools: the names of what our recipes need.
 local function kindStays(id, tools)
   if ns.db.never[ns.VendorKey(id)] then return "Never suggested" end
-  return tools[ns.Name(id)] and "A tool to craft with" or nil
+  return tools[ns.Name(id)] and ns.TOOL or nil
 end
 -- Why this stack stays. The second result: goods like it may go once the plan itself brought them in.
 local function stackStays(info, bag, slot)
@@ -108,13 +110,16 @@ function ns.ForSale()
   for id in pairs(ns.char.banked or {}) do if ns.PlanBank(id) > 0 then out[id] = true end end
   return out
 end
--- What stays in the bags, and why: { id, qty, why } each. Not what the player refused, which has its own list.
+-- What stays in the bags, and why: { id, qty, why, kept } each. Not what the player refused, which has its own list.
+-- kept: what for, as ns.LeftOver tells it: "tool", or "own" for what only the player can use. Nil while it loads.
 function ns.Staying()
   local out = {}
   if ns.char.keepBags then return out end
   for id, reasons in pairs(look().stays) do
     for why, n in pairs(reasons) do
-      if why ~= "Never suggested" and not (ns.char.brought[id] and look().brought[id]) then out[#out + 1] = { id = id, qty = n, why = why, advice = why } end
+      if why ~= "Never suggested" and not (ns.char.brought[id] and look().brought[id]) then
+        out[#out + 1] = { id = id, qty = n, why = why, advice = why, kept = why == ns.TOOL and "tool" or why ~= ns.LOADING and "own" or nil }
+      end
     end
   end
   return out
@@ -124,7 +129,7 @@ end
 function ns.WhyNoSale()
   if ns.char.keepBags and ns.char.keepBank then return { { "Bags and bank are both off" }, { "Turn one on in the gear" }, off = true } end
   if next(ns.ForSale()) then return { { "Nothing to craft or post now" }, { "A vendor gets the rest, or it stays" } } end
-  return { { "Nothing left to sell" }, { "What stays is listed under Keep for later" } }
+  return { { "Nothing left to sell" }, { "What stays is listed under Keep" } }
 end
 
 -- True for a recipe that takes or makes what must stay: what is bought or made for it could not be used.

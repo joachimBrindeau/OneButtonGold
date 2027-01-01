@@ -16,7 +16,7 @@ end
 local function left() for _, i in ipairs(G.ns.LeftOver()) do if i.id == 5 then return i end end end
 local function act() return (left() or {}).act end
 local function stays(why)
-  for _, i in ipairs(G.ns.Staying()) do if i.id == 5 and i.why == why then return i.qty end end
+  for _, i in ipairs(G.ns.Staying()) do if i.id == 5 and i.why == why then return i.qty, i.kept end end
 end
 
 -- What brings the most.
@@ -27,17 +27,18 @@ setup({}) G.quality[5] = 0 eq(act(), "vendor", "poor goods need no price")
 setup({ price = 1000, sells = 0 }) eq(act(), "post", "a vendor wants none")
 
 -- What must stay.
-local function kept(why, change)
+local function kept(why, change, what)
   local ns, char = setup({ price = 1000 })
   change(ns, char)
   ns.LookAgain()
   eq(ns.PlanVendorable(5), 0, why) eq(left(), nil, why) eq(stays(why), 10, why)
+  eq(select(2, stays(why)), what or "own", "what it stays for")
 end
 kept("Quest item", function() G.quest[5] = true end)
 kept("In an equipment set", function() G.sets[5] = true end)
 kept("Soulbound", function() G.bound[5] = true end)
 kept("Has a random suffix", function() G.suffix[5] = " of the Bear" end)
-kept("A tool to craft with", function(_, char) char.recipes[77] = { tools = { "Item5" } } end)
+kept("A tool to craft with", function(_, char) char.recipes[77] = { tools = { "Item5" } } end, "tool")
 do
   local ns = setup({ price = 1000 })
   ns.Core.Never(ns.VendorKey(5), true)

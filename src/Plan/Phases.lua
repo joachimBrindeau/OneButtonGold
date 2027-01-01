@@ -46,7 +46,7 @@ end
 -- Items to buy also tell what is already in the bags and in the mail.
 function C.Phases()
   local buy, cost, craft, post, seconds = { vendor = {}, ah = {} }, { vendor = 0, ah = 0 }, {}, {}, 0
-  local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep
+  local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep. kept: what for, see advice() in Needs.lua
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
   local deliveries, owner = ns.Deliveries.Rows(), ns.char.deliveryOwner
   for _, s in ipairs(ns.Purchases()) do
@@ -67,7 +67,10 @@ function C.Phases()
     elseif l.left > 0 and l.exchange and not (owner and owner.line == l.key) then -- the steps of a chosen one are listed already
       deliveries[#deliveries + 1] = { id = l.output, qty = l.left * l.yield, line = l, note = ns.Sources.CostText(l.exchange.cost, l.exchange.costs) }
     end
-    if l.toPost > 0 then table.insert(ns.ReadyToPost(l) and post or keep, { id = l.output, qty = l.toPost, line = l }) end
+    if l.toPost > 0 then
+      local ready = ns.ReadyToPost(l)
+      table.insert(ready and post or keep, { id = l.output, qty = l.toPost, line = l, kept = not ready and "sale" or nil })
+    end
   end
   -- Recipes and bags worth getting that the player neither knows nor refused, grouped by the skill they need.
   local lessons, farm = { [false] = {}, [true] = {} }, {}
@@ -97,7 +100,7 @@ function C.Phases()
     { key = "craft", label = "Craft", items = craft, seconds = seconds },
     { key = "post", label = "Post", items = post },
     { key = "sell", label = "Sell to vendor", items = sell },
-    { key = "keep", label = "Keep for later", items = keep },
+    { key = "keep", label = "Keep", items = keep },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
     { key = "learn", label = "Worth getting", items = lessons[false] },
     { key = "level", label = "Worth more skill", items = lessons[true] },

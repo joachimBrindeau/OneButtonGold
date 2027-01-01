@@ -70,7 +70,7 @@ The refresh icon beside the gear makes a new plan at any time. Away from the Auc
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.
 - It does not post goods below what they cost you, less the loss you accept for skill. They wait, and the window says how much you would lose.
-- It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. What is left over is posted when it sells for more than it cost, or sold at the next vendor you visit when he pays more than the Auction House. The rest is listed under "Keep for later", with the reason.
+- It finishes crafts you paid the materials for, unless selling the materials brings more or the price no longer covers their cost. What is left over is posted when it sells for more than it cost, or sold at the next vendor you visit when he pays more than the Auction House. The rest is listed under "Keep", with what it is kept for (a future sale, a future craft, a tool, or your own use) and the reason.
 - The more of a product it offers at once, the smaller the part it expects to sell. What sold well before gets no larger batch than something new, so it spreads over more products.
 
 These are estimates from listings and from your own sales, so goods can still stay unsold.

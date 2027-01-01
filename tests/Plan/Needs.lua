@@ -38,17 +38,17 @@ local function advice(w)
   G.ns.Sources.Price = function() return w.price and { now = w.price, median = w.usual or w.price } or nil end
   local left = G.ns.LeftOver()
   eq(#left, 1, "left over") eq(left[1].id, 1, "this one")
-  return left[1].advice, left[1].act
+  return left[1].advice, left[1].act, left[1].kept
 end
 
 eq(advice({ price = 1000, sells = 20 }), "Your next plan posts it, +850c each", "after the cut and what it cost")
-eq(advice({ price = 100, sells = 20 }), "Keep it for a better price", "the cut makes it a loss")
+eq(advice({ price = 100, sells = 20 }), "Waits for a better price", "the cut makes it a loss")
 eq(advice({ price = 20, sells = 25 }), "Sell for 25c each", "who pays more")
-eq(advice({ sells = 25 }), "Keep it, no price known now", "not sold for little when it may bring more")
+eq(advice({ sells = 25 }), "No price known now", "not sold for little when it may bring more")
 eq(advice({ price = 1000, sells = 25, bound = true }), "Soulbound, use it or sell it to a vendor", "the player may wear it")
 eq(advice({ price = 1000, bound = true }), "Soulbound, use it or drop it", "and worth nothing")
-eq(advice({ price = 1000, tool = true }), "Keep it, a tool to craft with", "needed again")
-eq(advice({ price = 20, sells = 25, unused = "Waits for a better price" }), "Keep it for a better price", "its craft waits") eq(advice({ price = 1000, unused = "Waits for a better price" }), "Your next plan posts it, +850c each", "a gain now is better than waiting")
+eq(advice({ price = 1000, tool = true }), "A tool to craft with", "needed again")
+eq(advice({ price = 20, sells = 25, unused = "Waits for a better price" }), "Waits for a better price", "its craft waits") eq(advice({ price = 1000, unused = "Waits for a better price" }), "Your next plan posts it, +850c each", "a gain now is better than waiting")
 eq(advice({ price = 1000, unused = "Selling it brings more" }), "Your next plan posts it, +850c each", "more than its craft")
 eq(advice({ price = 1000, bags = 0, mail = 5 }), "Collect it at a mailbox", "still in the mail")
 
@@ -56,6 +56,12 @@ eq(advice({ price = 1000, bags = 0, mail = 5 }), "Collect it at a mailbox", "sti
 local function act(w) return (select(2, advice(w))) end
 eq(act({ price = 1000 }), "post", "sells for more than it cost") eq(act({ price = 20, sells = 25 }), "vendor", "he pays more") eq(act({ price = 1000, bags = 0, mail = 5 }), "collect", "first")
 eq(act({ price = 20, usual = 500, sells = 25 }), nil, "only cheap today: no vendor") eq(act({ price = 100, sells = 20 }), nil, "never at a loss") eq(act({ price = 1000, tool = true }), nil, "a tool stays") eq(act({ price = 20, sells = 25, bound = true }), nil, "nor what is worn")
+
+-- What it is kept for, which the window tells in a column of its own.
+local function kept(w) return (select(3, advice(w))) end
+eq(kept({ price = 1000 }), "sale", "the next plan posts it") eq(kept({ price = 100, sells = 20 }), "sale", "waits for its price") eq(kept({ sells = 25 }), "sale", "until a price is known")
+eq(kept({ price = 20, sells = 25, unused = "Waits for a better price" }), "craft", "its craft waits") eq(kept({ price = 1000, unused = "Waits for a better price" }), "sale", "sold instead")
+eq(kept({ price = 1000, tool = true }), "tool", "to craft with") eq(kept({ price = 1000, sells = 25, bound = true }), "own", "only the player can use it")
 
 -- The button does it. Item5 is no material: we only know it from a vendor.
 local function setup(price, sells)
@@ -220,5 +226,5 @@ do -- what a vendor pays is not known while the item loads
   G.ns.Sources.Price = function() return { now = 1000, median = 1000 } end
   G.ns.Sources.VendorPays = function() end
   local left = G.ns.LeftOver()[1]
-  eq(left.advice, G.ns.LOADING, "says so") eq(left.act, nil, "and waits")
+  eq(left.advice, G.ns.LOADING, "says so") eq(left.act, nil, "and waits") eq(left.kept, nil, "nobody knows what for yet")
 end

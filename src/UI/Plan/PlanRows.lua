@@ -37,6 +37,9 @@ local function noteOf(i)
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
+-- What a kept item is kept for, in the first column of its section: the same column as what happened has in the log.
+local KEPT = { sale = "Future sale", craft = "Future craft", tool = "Tool", own = "Own use" }
+
 -- The optional addons that are missing, and what each would add. They never lock the plan.
 function ns.UI.AddonLines()
   local lines = {}
@@ -70,7 +73,7 @@ function ns.UI.PlanRows(active)
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i)
-      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty })
+      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = p.key == "keep" and (KEPT[i.kept] or "") or nil })
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
