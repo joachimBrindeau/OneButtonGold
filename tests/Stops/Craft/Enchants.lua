@@ -118,3 +118,12 @@ local told for _, r in ipairs(G.ns.UI.LogRows({}, 0)) do if r.text:find("Recipe 
 eq(told, G.ns.Signed(expected, G.ns.Rounded), "by its name")
 
 _G.StaticPopup_OnHide({}) -- another popup of the game, without a name: no error
+
+do -- the materials were used up before the player says yes: the game refuses the cast, and nothing is counted
+  local line = atWork({ worn = { bound = true } })
+  C.Run() G.ns.Settled() local left, before = line.left, made()
+  C.Run() eq(G.question ~= nil, true, "asks to replace ours")
+  G.bag[1] = 0 G.answerEnchant(true)
+  eq(G.bag[1], 0, "none is taken that is not there") eq(line.left, left, "still to do") eq(made(), before, "not made")
+  eq(S.text():find("Answer the question", 1, true), nil, "no longer waits for an answer")
+end

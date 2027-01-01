@@ -67,8 +67,12 @@ return function()
       assert(n == 1, "one at a time") local g = assert(G.gear[loc.guid], "no such item")
       G.casts[#G.casts + 1] = loc.guid
       local function cast()
+        local uses = type(G.enchants[id]) == "table" and G.enchants[id] or { 2, 1 }
+        for item, used in pairs(uses) do -- the player can use them up before he answers the question
+          if (G.bag[item] or 0) < used then return G.fire("UNIT_SPELLCAST_FAILED", "player", "g", id) end
+        end
         G.fire("UNIT_SPELLCAST_START", "player", "g", id)
-        for item, used in pairs(type(G.enchants[id]) == "table" and G.enchants[id] or { 2, 1 }) do G.bag[item] = G.bag[item] - used end
+        for item, used in pairs(uses) do G.bag[item] = G.bag[item] - used end
         g.enchant = id
         if G.rank then G.rank = math.min(G.cap, G.rank + 1) end -- each gives a point
         G.fire("BAG_UPDATE_DELAYED") G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
