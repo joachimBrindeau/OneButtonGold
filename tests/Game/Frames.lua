@@ -303,6 +303,9 @@ return function(reload)
   ClearOverrideBindings = function() assert(not G.combat, "protected in combat") G.keys = {} end
   SetOverrideBinding = function(_, _, key, action) assert(not G.combat, "protected in combat") G.keys[key] = action end
   G.reach = nil -- the GUID of who the interact key would pick
+  G.pings = false -- whether the player has pings on
+  C_Ping = { IsPingSystemEnabled = function() return true end }
+  GetCVarBool = function(name) assert(name == "enablePings") return G.pings end
   UnitGUID = function(unit) if unit == "npc" then return G.npc end assert(unit == "softinteract") return G.reach end
   issecretvalue = function(v) return v == "secret" end
   strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end

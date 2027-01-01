@@ -1,11 +1,18 @@
 -- Presents the next action on the main button.
 local _, ns = ...
 
-local cast -- lies over the main button when the step casts a spell or uses an item, which addon code may not do
+local cast -- lies over the main button when the step casts a spell, uses an item or pings someone, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered, offeredKeys = nil, {} -- the offered spell, item or interact action, and the player's keys by then
+local offered, offeredKeys = nil, {} -- the offered spell, item, ping or interact action, and the player's keys by then
 local function ourKeys() return { GetBindingKey(ns.UI.NEXT_BINDING) } end -- there can be more than two
 local shown -- the step on the button
+
+-- Targets and pings who the step leads to. Too far away to target: no ping, and never one of the former target.
+-- Only an NPC that QuestieDB names: a mailbox cannot be a target.
+local function pingOf(near)
+  if not (near and near.unit and near.unit:find("^Creature") and C_Ping.IsPingSystemEnabled() and GetCVarBool("enablePings")) then return end
+  return ("/cleartarget\n/targetexact %s\n/ping [@target,exists,nodead]"):format(near.name)
+end
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
@@ -66,7 +73,7 @@ function ns.UI.CreateStepButton(frame)
   -- Say goodbye before crafting, but not at the Auction House or when an item may open a quest window.
   local used
   cast:SetScript("PreClick", function(_, _, down)
-    if down then return end
+    if down or cast:GetAttribute("type") == "macro" then return end
     if shown then ns.UI.TimeClick(shown) end
     used = shown and shown.used
     if not (used or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end
@@ -75,6 +82,7 @@ function ns.UI.CreateStepButton(frame)
   -- Craft first to clear the offer before announcing that Blizzard's profession window is open.
   cast:SetScript("PostClick", function(_, _, down)
     if down then return end
+    if cast:GetAttribute("type") == "macro" then return ns.UI.RunStep() end
     if used then local after = used used = nil return after() end
     if not ns.Sources.OpenProfession() then return end
     ns.Core.Run(nil, "craft")
@@ -88,22 +96,25 @@ end
 function ns.UI.OfferSpell(step)
   local item = step and step.item and "item:" .. step.item
   local spell = item or step and step.spell
-  local offer = spell or step and not (ns.at.bank or ns.at.merchant or ns.at.trainer) and ns.InReach(step.near) and INTERACT or nil
+  local interact = not spell and step and not (ns.at.bank or ns.at.merchant or ns.at.trainer) and ns.InReach(step.near) and INTERACT
+  local ping = not spell and not interact and step and pingOf(step.near)
+  local secure = spell or ping
+  local offer = secure or interact or nil
   local keys = ourKeys()
   if InCombatLockdown() then return end
-  if spell then cast:SetText(step.text) end
+  if secure then cast:SetText(step.text) end
   if offer == offered and tCompare(keys, offeredKeys) then return end
   offered, offeredKeys = offer, keys
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
-  cast:SetShown(spell ~= nil)
-  if spell then
-    cast:SetAttribute("type", item and "item" or "spell")
-    cast:SetAttribute(item and "item" or "spell", spell)
+  cast:SetShown(secure and true or false)
+  if secure then
+    cast:SetAttribute("type", item and "item" or spell and "spell" or "macro")
+    cast:SetAttribute(item and "item" or spell and "spell" or "macrotext", secure)
     cast:SetAllPoints(ns.UI.frame.go)
   end
   for _, key in ipairs(offer and keys or {}) do
-    if spell then SetOverrideBindingClick(cast, true, key, "OneButtonGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
+    if secure then SetOverrideBindingClick(cast, true, key, "OneButtonGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
   end
 end
 

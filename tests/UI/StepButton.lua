@@ -110,6 +110,35 @@ do -- The key still works when the game handles interaction instead of a click.
   eq(#GameTooltip.lines, 1, "walking away removes the key hint")
 end
 
+do -- A click on a step that leads to an NPC also targets and pings him, without ending a talk or casting.
+  C = G.start(true)
+  local runs, goodbyes, step = 0, 0, nil
+  C_PlayerInteractionManager = { ClearInteraction = function() goodbyes = goodbyes + 1 end }
+  local function lead(unit)
+    step = G.ns.Step("vendor", "Buy from Ann", function() runs = runs + 1 end)
+    step.near = { name = "Ann", map = 11, x = 0.5, y = 0.5, continent = 1, at = { x = 0, y = 0 }, folk = { Creature7 = true }, unit = unit }
+    G.ns.UI.ShowStep()
+  end
+  C.NextStep = function() return step or G.ns.Step("plan", "Nothing") end
+  OneButtonGoldFrame:Show()
+  local cast = OneButtonGoldCastButton
+  lead("Creature7") eq(cast.shown, false, "not with pings off in the game's options")
+  G.pings = true
+  lead("GameObject7") eq(cast.shown, false, "an object cannot be a target")
+  lead(nil) eq(cast.shown, false, "nor can a place known only by its service")
+  lead("Creature7") eq(cast.shown, true, "the NPC can") eq(cast.text, "Buy from Ann", "the button reads the same")
+  eq(cast.attributes.type, "macro", "by a macro of the game")
+  eq(cast.attributes.macrotext, "/cleartarget\n/targetexact Ann\n/ping [@target,exists,nodead]", "never pings the former target")
+  eq(G.keys.F, "OneButtonGoldCastButton", "the key pings too")
+  cast.scripts.PreClick(cast, "LeftButton", true) cast.scripts.PostClick(cast, "LeftButton", true) eq(runs, 0, "not on the press")
+  cast.scripts.PreClick(cast, "LeftButton", false) cast.scripts.PostClick(cast, "LeftButton", false)
+  eq(runs, 1, "the step still runs, once") eq(goodbyes, 0, "an open window stays open")
+  G.reach = "Creature-0-1-1-1-7-00AB" G.fire("PLAYER_SOFT_INTERACT_CHANGED")
+  eq(cast.shown, false, "in reach there is nothing left to find") eq(G.keys.F, "INTERACTTARGET", "the key talks to him")
+  G.reach = nil G.fire("PLAYER_SOFT_INTERACT_CHANGED") eq(cast.shown, true, "again when walking away")
+  G.fire("PLAYER_REGEN_DISABLED") eq(cast.shown, false, "lets go before a fight") eq(G.keys.F, nil, "the key too")
+end
+
 -- One click opens the profession and starts the whole batch. The spell opens it before PostClick runs.
 do
   G.start(true) S.planCraft("Mining")
