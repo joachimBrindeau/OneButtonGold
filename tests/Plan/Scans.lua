@@ -272,7 +272,7 @@ do
       C_AddOns.LoadAddOn = function() loads, OneButtonGoldAnswer = loads + 1, file end
     end)
     G.learn()
-    return (said[1] or ""):match("^OBG (%S+) hello 1$")
+    return (said[1] or ""):match("^OBG (%S+) 1 hello$")
   end
   local function prices() return OneButtonGoldDB.prices["PvP Horde"] end
   local function answer(n, a) file, raised[n] = a, true G.second() end
@@ -281,14 +281,14 @@ do
 
   local session = start(true)
   eq(#said, 1, "hello, and the question waits") G.second() eq(loads, 0, "a sound file of an older session tells nothing")
-  raised[1] = false G.second() eq(said[2], ("OBG %s prices PvP Horde"):format(session), "it heard us: now we ask") eq(loads, 0, "nothing to load yet")
+  raised[1] = false G.second() eq(said[2], ("OBG %s 1 prices PvP Horde"):format(session), "it heard us: now we ask, and tell which slot is next") eq(loads, 0, "nothing to load yet")
   local char, at = OneButtonGoldCharDB, G.clock - 10
   G.ns.Listed = function(id) return id == 7 and 3 or 0 end
   answer(1, { session = "older", kind = "prices", market = "PvP Horde", at = at, prices = { [5] = { 1, 9 } } })
   eq(loads, 1, "loaded on its sound") eq(char.scanned, 900, "an answer for another session is dropped")
-  eq(said[#said], ("OBG %s hello 2"):format(session), "the program started again: hello, with the slot that is next")
+  eq(said[#said], ("OBG %s 2 hello"):format(session), "the program started again: hello, with the slot that is next")
   raised[2] = true G.second() eq(#said, 3, "its sound files are all back, so we wait") eq(loads, 1, "and load nothing") raised[2] = false G.second()
-  eq(said[#said], ("OBG %s prices PvP Horde"):format(session), "and ask again once it heard us")
+  eq(said[#said], ("OBG %s 2 prices PvP Horde"):format(session), "and ask again once it heard us")
   answer(2, { session = session, kind = "prices", market = "PvE Alliance", at = at, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one for another market")
   answer(3, { session = session, kind = "prices", market = "PvP Horde", at = 800, prices = { [5] = { 1, 9 } } }) eq(char.scanned, 900, "and one older than our scan")
   prices()[6] = { now = 40, day = prices()[5] and prices()[5].day or 0, listed = 1, lows = {} }
@@ -297,5 +297,5 @@ do
   eq(prices()[5].now, 700, "the price") eq(prices()[5].listed, 50, "and how many are listed") eq(prices()[5].gone, nil, "on sale")
   eq(prices()[7], nil, "only we sell it: no market") eq(prices()[6].gone, true, "what the list leaves out is gone")
   G.second() eq(loads, 4, "the next slot waits for its sound")
-  G.fire("PLAYER_LOGOUT") eq(said[#said], ("OBG %s bye"):format(session), "so that the sounds are back for the next start")
+  G.fire("PLAYER_LOGOUT") eq(said[#said], ("OBG %s 5 bye"):format(session), "so that the sounds are back for the next start")
 end

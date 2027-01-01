@@ -13,7 +13,7 @@ local armed -- the program heard us: until then a sound file tells nothing
 local asked, takers = {}, {} -- what we ask each time it hears us, and who takes each kind of answer
 
 local function tell(text)
-  C_Log.LogMessage(("OBG %s %s"):format(session, text))
+  C_Log.LogMessage(("OBG %s %d %s"):format(session, slot, text))
   for i = 1, LINES do C_Log.LogMessage("OBGPAD " .. i .. " " .. FILLER) end
 end
 
@@ -24,10 +24,10 @@ local function ready(n)
   return plays
 end
 
--- Tells which slot is next. The program takes every sound file away when it hears that.
+-- The program takes every sound file away when it hears this, or when it starts and hears nothing.
 local function hello()
   armed = false
-  tell("hello " .. slot)
+  tell("hello")
 end
 
 local function listen()

@@ -10,6 +10,7 @@ import snapshots
 
 GAME = Path("/Applications/World of Warcraft/_forever_")
 SLOTS = 200  # answers between two reloads: each slot loads once
+WAIT = 4  # seconds a game that runs already gets to say hello, when the program starts
 MARK = b"[Lua] OBG "
 TOC = "## Interface: 16001\n## Title: One Button Gold link %d\n## Notes: An answer of the program beside the game.\n## LoadOnDemand: 1\n\nAnswer.lua\n"
 
@@ -83,24 +84,28 @@ class Link:
         if at and at > self.sent:
             self.sent, rows = at, "".join("[%d]={%d,%d}," % (item, low, listed) for item, (low, listed) in sorted(read(self.folder, at).items()))
             self.answer("prices", 'market = "%s", at = %d, prices = {%s}' % (self.market, at, rows))
+            say("prices of %s for %s in slot %d" % (snapshots.when(at), self.market, self.next - 1))
 
     def ready(self, ready):
+        self.raised = ready
         for n in range(1, SLOTS + 1):
             signal(self.addons, n, ready)
 
     def heard(self, text):
-        """One line of the addon: its session, then what it tells."""
-        told = re.fullmatch(r"(\d+-\d+) (hello|bye|prices)(?: ([\w ]+))?", text)
+        """One line of the addon: its session, the slot its next answer comes in, then what it tells."""
+        told = re.fullmatch(r"(\d+-\d+) (\d+) (hello|bye|prices)(?: ([\w ]+))?", text)
         if not told:
             return
-        session, word, more = told.groups()
-        if word == "hello" and (more or "").isdigit():  # with the slot its next answer comes in: no sound file tells of before
-            self.session, self.market, self.next, self.sent = session, None, int(more), 0
-            self.ready(False)
-        elif word == "bye":  # all back for the next start of the game
+        session, slot, word, more = told.groups()
+        say("the game says %s" % text)
+        if word == "bye":  # all back for the next start of the game
             self.session = None
-            self.ready(True)
-        elif word == "prices" and session == self.session and more:
+            return self.ready(True)
+        if session != self.session or word == "hello":
+            self.session, self.market, self.next, self.sent = session, None, int(slot), 0
+        if word == "hello":  # no sound file tells of before
+            self.ready(False)
+        elif more:
             self.market = more
             self.prices()
 
@@ -109,16 +114,27 @@ def running():
     return subprocess.run(["pgrep", "-qf", "MacOS/World of Warcraft"]).returncode == 0
 
 
+def say(text):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), text, flush=True)
+
+
 def serve(link, log, running=running):
-    """Answers for ever. A game that runs already sees every sound file back, and says hello again."""
+    """Answers for ever. A game that runs already and waits for an answer finds every sound file back, and says hello again.
+    One that still waits to be heard says nothing: for it they are taken away a moment later, and it asks."""
     link.ready(True)
-    position, rest, looked = log.stat().st_size if log.exists() else 0, b"", 0
+    position, rest, looked, began = log.stat().st_size if log.exists() else 0, b"", time.time(), time.time()
+    say("reading %s, %s. The game %s" % (log, "%d bytes so far" % position if log.exists() else "which is not there", "runs" if running() else "does not run"))
     while True:
         if time.time() - looked > 5:  # a game that ended without a bye must find every sound file at its next start
             looked = time.time()
-            if link.session and not running():
+            if not link.raised and not running():
+                say("the game ended")
                 link.session = None
                 link.ready(True)
+        if began and time.time() - began > WAIT:
+            began = None
+            if not link.session and running():
+                link.ready(False)
         size = log.stat().st_size if log.exists() else 0
         if size < position:  # the game started a new log
             position, rest = 0, b""
