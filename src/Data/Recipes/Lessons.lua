@@ -12,6 +12,9 @@ end
 -- The tooltip also shows what the recipe makes, which can ask for another skill to use. asked: the skill to learn it, as
 -- ns.ItemAsks knows it. Without it the highest counts, so that we never come too early.
 function ns.Sources.SkillFor(item, ranks, asked)
+  local told = (ns.Published.recipes or {})[item] -- Blizzard's data needs no tooltip, which can take seconds to load
+  local ours = told and told[4] > 0 and ranks[ns.Sources.ProfessionName(told[3])]
+  if ours then return told[4], told[4] <= ours end
   local lines = tipLines(item)
   if not lines then
     ns.Sources.RequestItem(item)
@@ -223,7 +226,6 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 function ns.Sources.Learnable(lineOf, earn, payment, kept)
   local out = {}
   kept = kept or {}
-  if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps, earn, payment)

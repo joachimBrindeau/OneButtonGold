@@ -20,22 +20,15 @@ local function start(mode, gold, loss, level)
   time = function(t) return t and os.time(t) or G.clock end
   char.mode, char.loss, char.plan, char.learn, char.limit = mode, loss, nil, nil, nil
   char.deliveries, char.deliveryBuys = nil, nil
-  local profs, teaches = {}, {}
+  local profs = {}
   G.professions = {}
   for _, recipes in ipairs({ char.recipes, char.lessons }) do
     for _, r in pairs(recipes) do
       if not profs[r.prof] then profs[r.prof] = true table.insert(G.professions, r.prof) end
-      -- The game's tooltip tells the skill. The save does not, so take one that follows from the recipe.
-      for _, item in ipairs(r.items or {}) do teaches[item] = { r.prof, math.max(1, (r.grey or 100) - 60) } end
     end
   end
   table.sort(G.professions)
   G.rank, G.cap = level[1], level[2]
-  local tip = C_TooltipInfo.GetItemByID
-  C_TooltipInfo.GetItemByID = function(id)
-    local t = teaches[id]
-    return t and { lines = { { leftText = "Recipe" }, { leftText = ("Requires %s (%d)"):format(t[1], t[2]) } } } or tip(id)
-  end
   local market = next(db.prices)
   local C = G.login()
   char.read = {} -- after the login, which can ask to open all of them again
@@ -44,7 +37,7 @@ local function start(mode, gold, loss, level)
   G.ns.Sources.History = G.realHistory
   G.ns.Sources.UsualSales = G.usualSales
   G.ns.Planner.BASE.maxListed = 0.05 -- the real one: G.login sets another for the tests
-  G.ns.FindRecipeItems = function() return false end -- saved with each recipe
+  assert(loadfile("src/Data/Published.lua"))("OneButtonGold", G.ns) -- the real one: it tells what teaches each recipe
   return C, char
 end
 

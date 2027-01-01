@@ -27,7 +27,6 @@ end
 -- kept: for S.Keep. bags: counts an item that we have, when its way is found.
 local function recipes(p, kept, bags)
   local out, budget = {}, C.Budget()
-  if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, told = S.ProfessionRanks(), S.Told()
   for id, r in pairs(missing(p)) do
     if not ns.db.never[ns.RecipeKey(id)] then

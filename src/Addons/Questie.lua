@@ -154,38 +154,10 @@ local function eachItem(class, visit)
   end
 end
 
-local matching = false -- true while recipes are matched to their items
 -- True while our own work that a plan waits for goes on: it ends by itself, so looking again before that finds nothing new.
 function ns.QuestieBusy()
   for _, done in pairs(sorted) do if not done then return true end end
-  return matching
-end
-
-local function matchRecipes(recipes)
-  local wanted, locale = {}, GetLocale()
-  if locale == "zhCN" or locale == "zhTW" then locale = locale .. ":：" end -- retry misses from before full-width colons
-  for spell, r in pairs(recipes) do
-    local name = r.itemsLocale ~= locale and C_Spell.GetSpellName(spell)
-    if name then wanted[name] = { recipe = r, items = {} } end
-  end
-  if not next(wanted) or not library() then return end
-  matching = true
-  search("recipe items", function()
-    local item = quests.Item.Get
-    eachItem(Enum.ItemClass.Recipe, function(id)
-      local name = item(id, "name") or ""
-      local match = wanted[name:match(":%s*(.+)$")] or wanted[name:match("：%s*(.+)$")]
-      if match then table.insert(match.items, id) end
-    end)
-    for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
-  end, function() matching = false end)
-end
--- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
--- does not know the spell. Some each frame, and saved with the recipe. True while that goes on: the caller should look again.
-function ns.FindRecipeItems(recipes)
-  if not matching then matchRecipes(recipes) end
-  if matching then ns.Sources.loading, ns.Sources.awaited = true, "QuestieDB recipe items" end
-  return matching
+  return false
 end
 
 -- The bags that QuestieDB knows. Looked up once per session, some each frame. Until then, those of the last time.

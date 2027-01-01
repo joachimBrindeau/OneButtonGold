@@ -37,11 +37,10 @@ local function start(change, window)
   C = G.login(window) char, G.list = OneButtonGoldCharDB, { 77, 90, 91, 92 }
   local name = C_Spell.GetSpellName
   C_Spell.GetSpellName = function(id) return id >= 90 and id <= 92 and "Recipe" .. id or name(id) end
-  local items = { [50] = "Pattern: Recipe90", [51] = "Pattern: Recipe91", [52] = "Pattern: Recipe92" }
+  G.ns.Published.recipes = { [50] = { 0, 90, 0, 0, 0, 0 }, [51] = { 0, 91, 0, 0, 0, 0 }, [52] = { 0, 92, 0, 0, 0, 0 } }
   GetLibQuestieDB = function() return {
     Support = G.zones(),
-    Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
-      vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
+    Item = { GetAllIds = function() return {} end, vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
     Enum = { raceMaskById = {} }, Object = {},
     Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredSkill = function() end, requiredMinRep = function() end,
@@ -73,12 +72,6 @@ do -- another addon can load for longer than one look at it waits: the route is 
   local function later() for _ = 1, 60 do G.clock = G.clock + 1 G.second() G.retry() G.frameEnds() end end
   ready = false start(function() att[90] = { vendor(50) } ATTC.GetRawFieldContainer = function() return ready and {} or nil end end)
   looks() eq(section("Npc1"), nil, "AllTheThings still loads") ready = true later() eq(#section("Npc1"), 1, "its vendor, once it is ready")
-  ready = false start(function()
-    att[90] = { vendor(50) }
-    local find = G.ns.FindRecipeItems
-    G.ns.FindRecipeItems = function(...) if ready then return find(...) end G.ns.Sources.loading = true return true end
-  end)
-  looks() eq(text(), "Planning your route...", "not that we know every recipe") ready = true later() eq(#section("Npc1"), 1, "found after the search")
   -- One item that still loads: only its recipe is looked at again, and it is found once it is there.
   local asked = {}
   ready = false start(function()
@@ -217,7 +210,7 @@ eq(#section("Npc1"), 1, "withdrawing the payment opens the route")
 G.add(9, -1) settle()
 eq(section("Not yet")[1].short, true, "spending part of the payment locks the route again")
 
-start(function() GetLibQuestieDB, ATTC = nil, nil end) do
+start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end) do
   local learn = section("No known source")[1].learn G.ns.Worthwhile.Skip(learn)
   eq(char.passed[G.ns.RecipeKey(learn.recipe)], 1, "a goal takes its turn on the route, also without a known source")
 end
@@ -289,8 +282,8 @@ C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().
 
 -- nothing to do, and missing addons
 start(function() att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end) eq(text(), "Nothing to learn now", "says so") has(C.NextStep().about, "Leveler") GetLibQuestieDB, ATTC = nil, nil
-start(function() GetLibQuestieDB, ATTC = nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "You know every recipe with a known source", "and no error")
-start(function() GetLibQuestieDB, ATTC = nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
+start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "You know every recipe with a known source", "and no error")
+start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe92" then row.row.scripts.OnEnter(row.row) end end
 has(table.concat(GameTooltip.lines, " "), "Blizzard's text")
 G.new() C = G.login() C.SetProfile("learner") settle() eq(text(), "Learn a crafting profession first", "no profession")

@@ -68,6 +68,8 @@ end
 
 -- What an item asks before it teaches a recipe or a rank, however we get it: { skill, level, lacks, standing }, each nil when unknown or not asked.
 -- lacks: the spell of a specialization we do not have. standing: { faction, value }.
+-- AllTheThings tells it, or else Blizzard's data tells the standing.
+local STANDING = { [4] = 3000, [5] = 9000, [6] = 21000, [7] = 42000 } -- where friendly, honored, revered and exalted begin
 function ns.ItemAsks(recipe, item)
   local out, special = {}, ATTC and ATTC.SkillDB and ATTC.SkillDB.SpecializationSpells or {}
   for _, r in ipairs(entries(recipe) or {}) do
@@ -77,6 +79,8 @@ function ns.ItemAsks(recipe, item)
       out.skill, out.level, out.standing = out.skill or r.learnedAt, out.level or r.lvl, out.standing or r.minReputation
     end
   end
+  local told = (ns.Published.recipes or {})[item]
+  if told and STANDING[told[6]] then out.standing = out.standing or { told[5], STANDING[told[6]] } end
   return out
 end
 

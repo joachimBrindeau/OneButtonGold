@@ -119,8 +119,6 @@ local function readRecipes()
     ns.char.known[prof] = any
     -- Only what is listed changes: a list that belongs to another profession must never erase this one.
     for id, r in pairs(unlearned) do
-      local before = lessons[id]
-      if before then r.items, r.itemsLocale = before.items, before.itemsLocale end
       ns.char.recipes[id], lessons[id] = nil, r
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r or nil, nil end
@@ -148,7 +146,7 @@ function ns.Sources.RecordLearned(id)
   local r = ns.char.lessons[id]
   if not r then return end
   ns.char.known[r.prof] = (ns.char.known[r.prof] or 0) + 1
-  ns.char.recipes[id], ns.char.lessons[id], r.items, r.itemsLocale = r.takes and r or nil, nil, nil, nil
+  ns.char.recipes[id], ns.char.lessons[id] = r.takes and r or nil, nil
   return r
 end
 

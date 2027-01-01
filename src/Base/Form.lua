@@ -31,6 +31,10 @@ local STEPS = {
     for id, r in pairs(char.recipes) do if not r.takes then char.recipes[id] = nil end end
     for prof in pairs(char.read) do ns.Sources.ForgetRead(prof) end
   end,
+  -- From before Blizzard's data told what teaches a recipe: items found by name, which two recipes can share.
+  function(_, char)
+    for _, r in pairs(char.lessons) do r.items, r.itemsLocale = nil, nil end
+  end,
 }
 
 ns.On("PLAYER_LOGIN", function()

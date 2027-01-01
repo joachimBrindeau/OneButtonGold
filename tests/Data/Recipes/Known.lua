@@ -56,44 +56,6 @@ do
   eq(S.planned(), 1, "can plan again when the tool is back")
 end
 
--- The spell name and QuestieDB's composed name are localized, but the raw name is English.
-for _, names in ipairs({ { "frFR", "Brassards barbares", "Patron : Brassards barbares" },
-  { "zhCN", "优质皮靴", "图样：优质皮靴" }, { "zhTW", "優質皮靴", "圖樣：優質皮靴" } }) do
-  local locale, spell, pattern = unpack(names)
-  G.start() G.learned, G.list = { [77] = true }, { 77, 78 }
-  GetLocale = function() return locale end
-  local spellName = C_Spell.GetSpellName
-  C_Spell.GetSpellName = function(id) return id == 78 and spell or spellName(id) end
-  local ids = { 12 }
-  GetLibQuestieDB = function() return {
-    Support = G.zones("{}"),
-    Item = { GetAllIds = function() return ids end,
-      GetRaw = function(_, key) return key == "name" and "Pattern: Barbaric Bracers" or Enum.ItemClass.Recipe end,
-      Get = function(_, key) return key == "name" and pattern or Enum.ItemClass.Recipe end },
-  } end
-  G.learn()
-  local recipes = OneButtonGoldCharDB.lessons
-  recipes[78].items = {} -- the first scan with the old lookup already cached a miss
-  recipes[78].itemsLocale = locale ~= "frFR" and locale or nil -- it knew the locale but not its recipe separator
-  local ns = G.ns
-  if locale == "frFR" then
-    for i = 2, 250 do ids[i] = i + 12 end
-    for _, when in ipairs({ "started", "already searching" }) do
-      ns.Sources.loading = false
-      eq(ns.FindRecipeItems(recipes), true, when)
-      eq(ns.Sources.loading, true, when .. ": the caller should retry")
-    end
-    G.frameEnds()
-  else
-    ns.Sources.loading = false
-    eq(ns.FindRecipeItems(recipes), false, "one item can be matched immediately")
-    eq(ns.Sources.loading, false, "no retry is needed")
-  end
-  eq(recipes[78].items[1], 12, "finds a recipe item on " .. locale .. " even after a cached miss")
-  local cache = recipes[78].itemsLocale
-  G.learn()
-  eq(recipes[78].itemsLocale, cache, "keeps the language of cached matches when rereading the profession")
-end
 do
   C = G.start() G.bag[10], G.bag[1], G.bag[2], G.needs = 1, 200, 100, { { "Item9", 1 } }
   local requirements = C_TradeSkillUI.GetRecipeRequirements

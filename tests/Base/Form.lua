@@ -11,6 +11,7 @@ local function old()
   G.start()
   local char, db = OneButtonGoldCharDB, OneButtonGoldDB
   char.form, char.earned = nil, 1000
+  char.lessons[78] = { key = "r78", recipe = 78, prof = "Tailoring", items = { 12, 13 }, itemsLocale = "enUS" }
   char.posted = { Item3 = { id = 3, qty = 10, cost = 2000 }, Item5 = { qty = 4, cost = 400 } }
   char.sold = { { key = "7:4:2000", name = "Item3", left = 4, due = G.clock + 60 } }
   char.cash = { copper = 0, at = G.clock - 60, sold = { Item3 = 4 } }
@@ -25,6 +26,7 @@ local function mail(name, n, bid) G.ns.Ledger.Paid({ kind = "seller", item = nam
 do
   local char, db = old()
   local L, sale = G.ns.Ledger, db.sales["PvP Horde"].Item3
+  eq(char.lessons[78].items, nil, "items found by name are forgotten")
   eq(char.form, form, "done") eq(L.UnitCost("Item3"), 200, "what one cost on average") eq(char.posted.Item5, nil, "goods without an ID are left out")
   eq(sale.since, sale.at, "since the first day we know of") eq(sale.sold, 4, "no sale is lost") eq(sale.unit, 500, "nor its price")
   eq(db.sales.Item4.sold, 2, "nor one of no market") eq(G.ns.Sources.SoldOut(db.vendor[5]), false, "sold out, but nobody knows when")

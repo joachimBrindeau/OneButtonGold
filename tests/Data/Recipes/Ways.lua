@@ -269,3 +269,23 @@ do -- whether an item can be on sale is unknown while it loads
   G.bind = 0 eq(from(ways(), "ah").needs[1], "Not on sale now", "once it is known")
 end
 start() eq(#ways(nil, {}), 0, "no known source") ATTC, GetLibQuestieDB = nil, nil
+
+do -- Blizzard's data tells what teaches a recipe: by its ID, or else by what it makes. Two items can share one name.
+  start()
+  ns.Published.recipes = { [50] = { 8, 0, 197, 250, 0, 0 }, [60] = { 9, 0, 197, 310, 609, 4 }, [61] = { 0, 92, 197, 300, 0, 0 }, [62] = { 9, 93, 197, 300, 0, 0 } }
+  G.scan["50"], G.scan["60"], G.scan["61"], G.scan["62"] = 10, 10, 10, 10
+  local ranks = { Tailoring = 300 }
+  local function items(id, makes)
+    local out = {}
+    for _, w in ipairs(ns.Sources.Ways(id, { prof = "Tailoring", gives = makes and { { key = "i" .. makes, qty = 1 } } }, ranks)) do out[#out + 1] = w.item end
+    return table.concat(out, " ")
+  end
+  eq(items(90, 8), "50", "by what it makes") eq(items(91, 9), "60", "not the item of another recipe for the same goods")
+  eq(items(92), "61", "an enchant by its ID") eq(items(93, 9), "62", "by its ID first") eq(items(94), "", "nothing teaches it")
+  C_TooltipInfo.GetItemByID = function() end
+  ns.Sources.loading = false
+  eq(ns.Sources.SkillFor(50, ranks), 250, "its skill") eq(select(2, ns.Sources.SkillFor(60, ranks)), false, "which we can lack")
+  eq(ns.Sources.loading, false, "without a wait for its tooltip")
+  standing = 0 eq(ns.ItemAsks(91, 60).standing[2], 3000, "friendly, also without AllTheThings")
+  ATTC, GetLibQuestieDB = nil, nil
+end

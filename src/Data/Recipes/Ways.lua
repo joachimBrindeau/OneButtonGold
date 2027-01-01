@@ -147,10 +147,24 @@ local function ofItem(out, id, item, r, ranks, sources)
   end
 end
 
+local teaching -- the recipe items of Blizzard's data, by the spell they teach and by the item they make
+-- The items that teach a recipe, by Blizzard's data: by its ID, or else by what it makes, unless the item names another recipe.
+local function taughtBy(id, r)
+  if not teaching then
+    teaching = { {}, {} }
+    for item, t in pairs(ns.Published.recipes or {}) do
+      local by, key = teaching[t[2] > 0 and 1 or 2], t[2] > 0 and t[2] or t[1]
+      by[key] = by[key] or {}
+      table.insert(by[key], item)
+    end
+  end
+  return teaching[1][id] or teaching[2][ns.Planner.Product(r)] or {}
+end
+
 -- The items that teach a recipe, from both databases, once each. Also returns the AllTheThings sources.
 local function recipeItems(id, r)
   local sources, items = ns.RecipeSources(id), {}
-  for _, item in ipairs(r.items or {}) do items[item] = true end
+  for _, item in ipairs(r.items or taughtBy(id, r)) do items[item] = true end
   for _, s in ipairs(sources) do if s.item then items[s.item] = true end end
   local list = {}
   for item in pairs(items) do if not ns.Absent(item) then list[#list + 1] = item end end
@@ -158,7 +172,7 @@ local function recipeItems(id, r)
   return list, sources
 end
 
--- r: the recipe as saved, or the profession and books of a rank. ranks: our professions. told: what a trainer said himself, false when he refused.
+-- r: the recipe as saved, or the profession and books (items) of a rank. ranks: our professions. told: what a trainer said himself, false when he refused.
 function S.Ways(id, r, ranks, told)
   local list, sources = recipeItems(id, r)
   local out = {}

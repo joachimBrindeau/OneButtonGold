@@ -5,7 +5,7 @@ local _, ns = ...
 local function hasForeverDB() return ForeverDBAPI ~= nil or C_AddOns.IsAddOnLoadable("ForeverDB", nil, true) end
 
 local ADDONS = { -- folder: when it is not the name
-  { name = "QuestieDB", about = "Vendors and recipes", has = ns.HasQuestie },
+  { name = "QuestieDB", about = "Vendors and what they sell", has = ns.HasQuestie },
   { name = "Questie", about = "Mailboxes and auctioneers", has = function() return (select(2, ns.HasQuestie())) end },
   { name = "AllTheThings", about = "Where recipes come from", has = ns.HasAllTheThings },
   { name = "ForeverDB", about = "Drop chances", has = hasForeverDB },
