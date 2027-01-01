@@ -75,7 +75,13 @@ return function()
       assert(#keys > 0 and #keys <= 100, "the game takes 1 to 100 items") assert(sorts, "sorts are required") assert(not G.throttled, "not ready")
       G.wanted, G.scans, G.more = keys, G.scans + 1, false
     end,
-    SendBrowseQuery = none, SearchForFavorites = none, ReplicateItems = none,
+    SendBrowseQuery = function(query) -- {}: the search of another addon
+      if not query.searchString then return end
+      assert(query.sorts and query.filters and query.itemClassFilters, "the whole query is required") assert(not G.throttled, "not ready")
+      G.wanted, G.scans, G.more = {}, G.scans + 1, false
+      for id in pairs(G.scan) do G.wanted[#G.wanted + 1] = C_AuctionHouse.MakeItemKey(tonumber(id)) end
+    end,
+    SearchForFavorites = none, ReplicateItems = none,
     RequestMoreBrowseResults = function() assert(G.more, "there is no more") G.pages = G.pages + 1 end,
     GetBrowseResults = function() return G.found end, HasFullBrowseResults = function() return not G.more end,
     IsThrottledMessageSystemReady = function() return not G.throttled end,

@@ -268,7 +268,7 @@ do
   C = G.start(true) S.planCraft() OneButtonGoldFrame:Show() G.scanner(true)
   G.throttled = true G.fire("AUCTION_HOUSE_SHOW") G.second() eq(OneButtonGoldFrame.go.text, "Making your plan...", "waiting for the auction count") G.throttled = false G.second() G.second() eq(C.Scanning(), true, "scans") local drawn = G.rows
   for i = 11, 90 do G.fire("ITEM_KEY_ITEM_INFO_RECEIVED", i) G.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") end G.second()
-  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "the button follows")
+  eq(G.rows, drawn, "drawn once") eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0 goods)...", "the button follows")
   G.finish() eq(G.rows ~= drawn, true, "drawn again when done") G.second() has(OneButtonGoldFrame.go.text, "Checking")
 end
 

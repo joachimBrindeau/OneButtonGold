@@ -15,10 +15,11 @@ function ns.Sources.Seen(id, price, listed)
   for old in pairs(seen.lows) do if old <= day - KEEP then seen.lows[old] = nil end end
 end
 
--- A scan found none on sale. Its last price still tells what it sells for, but there is none to buy.
-function ns.Sources.Gone(id)
-  local seen = ns.db.prices[ns.market][id]
-  if seen then seen.gone = true end
+-- A complete scan found these, by item. The last price of other goods still tells what they sell for, but there is none to buy.
+-- What price checks found before it no longer counts.
+function ns.Sources.Scanned(found)
+  for id, seen in pairs(ns.db.prices[ns.market]) do if not found[id] then seen.gone = true end end
+  ns.Sources.live = {}
 end
 function ns.Sources.IsGone(id) return (ns.db.prices[ns.market][id] or {}).gone or false end
 

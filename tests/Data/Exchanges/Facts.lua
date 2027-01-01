@@ -72,7 +72,6 @@ eq(X.OfQuest(93862), nil, "a provider alone does not establish a consumed input"
 eq(X.OfQuest(4), nil, "QuestieDB must know the quest")
 eq(X.OfUse(248683), nil, "local fill inputs cannot prove the result without ATT")
 eq(X.OfUse(80), nil, "an ATT result alone is not a known exchange")
-for _, id in ipairs(G.ns.Sources.Wanted({})) do assert(id ~= 81, "do not scan results of uses with unknown inputs") end
 local fill = X.OfUse(248682)
 eq(fill.takes[1][2].qty, 20, "local data supplies input counts")
 eq(fill.gives[1].key, "i248765", "ATT supplies the result")

@@ -8,7 +8,7 @@ local C
 do
   C = G.start() G.learn() G.meetMerchant() G.fire("AUCTION_HOUSE_SHOW")
   C.Scan()
-  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Reading prices for your next plan (0%)...", "says so") eq(C.NextStep().run, nil, "waits")
+  C.MakePlan() eq(#C.Lines(), 0, "no plan on old prices") eq(text(), "Reading prices for your next plan (0 goods)...", "says so") eq(C.NextStep().run, nil, "waits")
   G.finish() eq(#C.Lines(), 1, "planned by itself")
   local plan = OneButtonGoldCharDB.plan C.Fresh() eq(OneButtonGoldCharDB.plan, plan, "only when asked")
   C.Scan() has(text(), "Reading prices") C.MakePlan() G.fire("AUCTION_HOUSE_CLOSED")
@@ -25,43 +25,6 @@ do
   OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(OneButtonGoldCharDB.plan ~= plan, true, "newer prices: a new plan by itself")
 end
 
--- The scan prices lessons before the planner has a price for them.
-do
-  C = G.start() G.professions, G.rank, G.cap, G.skill = { "Tailoring" }, 60, 75, { grey = 150 }
-  G.list = { 77, 78, 79 } G.learn("Tailoring")
-  local lessons = OneButtonGoldCharDB.lessons
-  lessons[78].items, lessons[79].prof = { 51, 52 }, "Cooking"
-  G.learned[80] = true lessons[80] = { recipe = 80, prof = "Tailoring", items = { 55 } }
-  local entries = {
-    [78] = { { itemID = 50, cr = 12 }, { itemID = 51, cr = 12 }, { itemID = 53, cr = 12 } },
-    [79] = { { itemID = 54, cr = 12 } },
-    [3909] = { { itemID = 56, learnedAt = 50 }, { itemID = 57, learnedAt = 65 }, { itemID = 58, learnedAt = 50, lvl = 61 } },
-    [3910] = { { itemID = 59, learnedAt = 50 } },
-  }
-  ATTC = { GetRawFieldContainer = function() return entries end, GetRawField = function(_, id) return entries[id] end }
-  local tip = C_TooltipInfo.GetItemByID
-  C_TooltipInfo.GetItemByID = function(id)
-    if id < 50 or id > 55 then return tip(id) end
-    if id == 51 then return end -- still loads
-    local prof = id == 52 and "Cooking" or "Tailoring"
-    local skill = id == 53 and 76 or 70
-    return { lines = { {}, { leftText = ("Requires %s (%d)"):format(prof, skill) } } }
-  end
-  for id = 50, 59 do G.scan[tostring(id)] = 100 end
-  G.fire("AUCTION_HOUSE_SHOW") C.Scan()
-  local asked = {} for _, key in ipairs(G.wanted) do asked[key.itemID] = (asked[key.itemID] or 0) + 1 end
-  G.finish()
-  local done = OneButtonGoldCharDB.scan.done
-  eq(done[50], true, "scans a recipe item only AllTheThings knows, before we have its skill")
-  eq(done[56], true, "scans a book for the next usable rank")
-  eq(asked[51], 1, "scans a recipe item whose tooltip still loads, once though both databases know it")
-  for id, why in pairs({ [52] = "wrong profession", [53] = "above the cap", [54] = "forgotten profession",
-    [55] = "already known", [57] = "rank needs more skill", [58] = "rank needs more levels", [59] = "later rank" }) do
-    eq(done[id], nil, "does not scan a lesson we cannot use: " .. why)
-  end
-  G.list = nil
-end
-
 -- Opening the Auction House scans old prices, plans and opens the window. Work in progress is left alone.
 do
   local function ready(old)
@@ -71,7 +34,7 @@ do
   local function newer() OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 end
   local function leave() G.fire("AUCTION_HOUSE_CLOSED") end
   ready(true) G.fire("AUCTION_HOUSE_SHOW") eq(OneButtonGoldFrame:IsShown(), false, "never used: stays closed") G.second() eq(G.scans, 1, "scans by itself")
-  G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0%)...", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
+  G.second() eq(G.scans, 1, "once") OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.go.text, "Reading prices for your next plan (0 goods)...", "says so") eq(OneButtonGoldFrame.go.enabled, false, "waits")
   newer() G.finish() eq(#C.Lines(), 1, "the first plan needs no click") eq(OneButtonGoldCharDB.plan.counted, nil, "and spends nothing")
   G.askSettings() G.invest(300000) eq(C.Budget(), 300000, "the amount") eq(OneButtonGoldCharDB.plan.budget, 300000, "planned with it")
   local made = OneButtonGoldCharDB.plan newer() C.Fresh() eq(OneButtonGoldCharDB.plan ~= made, true, "newer prices: planned again") eq(G.settings(), nil, "with the same limit, without asking") eq(C.Budget(), 300000, "the same")
@@ -146,9 +109,9 @@ do
   local function ask() C.NewPlan() end
   G.fire("AUCTION_HOUSE_SHOW") G.second() eq(G.scans, 0, "new prices: no scan") G.lastScan(true)
   S.drop() eq(text(), "Nothing to do now", "says so") C.Run() eq(G.scans, 1, "old prices: scans first") eq(#C.Lines(), 0, "no plan on old prices")
-  eq(text(), "Reading prices for your next plan (0%)...", "says what for") eq(C.NextStep().about, "Your plan follows by itself", "and what comes")
+  eq(text(), "Reading prices for your next plan (0 goods)...", "says what for") eq(C.NextStep().about, "Your plan follows by itself", "and what comes")
   G.finish() eq(#C.Lines(), 1, "planned") eq(G.scans, 1, "one scan")
-  C.Scan() eq(C.NextStep().about, "Only what you can make, buy or resell", "work left: no word about leaving")
+  C.Scan() eq(C.NextStep().about, "All goods on sale", "work left: no word about leaving")
   C.Lines()[1].left = 0 has(C.NextStep().about, "You can leave") C.Lines()[1].toPost = 1 eq(C.NextStep().about:find("leave"), nil, "not with goods to post")
   C.Lines()[1].toPost = 0 G.finish() eq(G.scans, 2, "by hand") ask() eq(G.scans, 2, "new prices: plans at once") eq(#C.Lines(), 1, "planned again")
   C.Lines()[1].left, OneButtonGoldCharDB.scanned, OneButtonGoldCharDB.scan.at = 0, G.clock - 90000, G.clock - 90000 ask() eq(G.scans, 3, "over a day old: scans, always")
@@ -158,7 +121,7 @@ end
 -- A scan stops our own searches, which would spoil it, but not a purchase that waits for the player.
 do
   C = G.start() S.planCraft() G.scanner(false)
-  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking prices (1 of 2)...") C.Scan() eq(text(), "Reading prices for your next plan (0%)...", "not checking") eq(C.NextStep().run, nil, "waits")
+  G.fire("AUCTION_HOUSE_SHOW") G.second() has(text(), "Checking prices (1 of 2)...") C.Scan() eq(text(), "Reading prices for your next plan (0 goods)...", "not checking") eq(C.NextStep().run, nil, "waits")
   G.clock = G.clock + 60 has(text(), "Reading prices") G.finish() has(text(), "Checking") eq(S.said("could not check"), false, "a long scan skips no check") eq(S.said("in 60 seconds"), true, "says how long it took")
 end
 

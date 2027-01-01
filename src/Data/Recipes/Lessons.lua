@@ -136,11 +136,6 @@ local function eachRankBook(id, prof, ranks, visit)
   for item, book in pairs(ns.RankBooks(id)) do if not ns.Sources.Lacks(book, prof, ranks)[1] then visit(item) end end
 end
 
--- Books that can raise a profession's cap now, whether we know a price for them or not.
-function ns.Sources.EachRankBook(ranks, caps, visit)
-  eachRank(ranks, caps, function(id, prof) eachRankBook(id, prof, ranks, visit) end)
-end
-
 -- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
 -- learn.room: the skill points it makes possible, as far as a recipe gives any.
 local function addRanks(out, ranks, caps)
