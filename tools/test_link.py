@@ -36,10 +36,10 @@ class LinkTest(unittest.TestCase):
             self.assertFalse((one / "ready.wav").exists(), "taken away, so that putting it back tells")
             served.heard('1-2 1 prices x" } os.exit() --')
             served.heard("9-9 x prices PvP Horde")
-            self.assertFalse((one / "Answer.lua").read_text(), "neither odd text nor another session is answered")
+            self.assertEqual((one / "Answer.lua").read_text(), link.EMPTY, "neither odd text nor another session is answered")
 
             served.heard("1-2 1 prices PvE Alliance")
-            self.assertFalse((one / "Answer.lua").read_text(), "a character of another market gets no prices of this one")
+            self.assertEqual((one / "Answer.lua").read_text(), link.EMPTY, "a character of another market gets no prices of this one")
 
             served.heard("1-2 1 prices PvP Horde")
             self.assertEqual((one / "Answer.lua").read_text(), 'OneButtonGoldAnswer = { session = "1-2", kind = "prices", '

@@ -12,6 +12,7 @@ GAME = Path("/Applications/World of Warcraft/_forever_")
 SLOTS = 200  # answers between two reloads: each slot loads once
 WAIT = 4  # seconds a game that runs already gets to say hello, when the program starts
 MARK = b"[Lua] OBG "
+EMPTY = "OneButtonGoldAnswer = nil\n"  # the game warns about a file with nothing in it
 TOC = "## Interface: 16001\n## Title: One Button Gold link %d\n## Notes: An answer of the program beside the game.\n## LoadOnDemand: 1\n\nAnswer.lua\n"
 
 
@@ -33,7 +34,7 @@ def install(addons):
     for n in range(1, SLOTS + 1):
         slot(addons, n).mkdir(exist_ok=True)
         (slot(addons, n) / ("OneButtonGoldLink%d.toc" % n)).write_text(TOC % n)
-        (slot(addons, n) / "Answer.lua").write_text("")
+        (slot(addons, n) / "Answer.lua").write_text(EMPTY)
         if not (slot(addons, n) / "ready.off").exists():
             (slot(addons, n) / "ready.wav").touch()
 
