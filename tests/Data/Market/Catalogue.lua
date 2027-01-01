@@ -34,6 +34,16 @@ world() OneButtonGoldDB.special[5] = { who = "Npc 7", price = 0, at = time() } e
 world() sellers[5] = { 263384 } eq(found(), "", "a seller known to ask far more than the base price")
 world() ns.Published.prices = nil eq(found(), "", "without the data of the release")
 
+do -- looking again while the game still loads does not search all vendors again, unless the player moved
+  world()
+  local kept, looks, nearest = {}, 0, ns.NearestVendor
+  ns.NearestVendor = function(...) looks = looks + 1 return nearest(...) end
+  local function again() looks = 0 return table.concat(ns.Sources.Unvisited(kept), " ") end
+  eq(again(), "5", "found") eq(looks, 1, "searched once") eq(again(), "5", "the same") eq(looks, 0, "without a search")
+  G.place[1] = G.place[1] + 50 eq(again(), "5", "from elsewhere") eq(looks, 1, "searched from there")
+  ns.char.refused[5] = 0 eq(again(), "", "refused meanwhile")
+end
+
 -- At the vendor: what he does not sell for gold is gone, and no plan leads back to him for it.
 local function visit(npc, goods)
   world() found()

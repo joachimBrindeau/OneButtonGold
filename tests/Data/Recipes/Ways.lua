@@ -289,3 +289,22 @@ do -- Blizzard's data tells what teaches a recipe: by its ID, or else by what it
   standing = 0 eq(ns.ItemAsks(91, 60).standing[2], 3000, "friendly, also without AllTheThings")
   ATTC, GetLibQuestieDB = nil, nil
 end
+
+do -- a world drop has hundreds of places: the game is asked once where we stand
+  start() drops = {}
+  for i = 1, 300 do drops[i] = 1000 + i end
+  local asked, position = 0, UnitPosition
+  UnitPosition = function(...) asked = asked + 1 return position(...) end
+  eq(#ways() >= 300, true, "a way for each") eq(asked, 1, "asked once")
+  UnitPosition = position
+end
+do -- nor is the spell book read for each recipe item
+  start()
+  local read, list = 0, GetProfessions
+  GetProfessions = function(...) read = read + 1 return list(...) end
+  ns.Sources.ProfessionName(100) read = 0
+  local line = select(7, GetProfessionInfo(1))
+  ns.Sources.ProfessionName(line) read = 0
+  eq(ns.Sources.ProfessionName(line), "Tailoring", "its name") eq(read, 0, "kept")
+  GetProfessions = list
+end

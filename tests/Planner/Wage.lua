@@ -57,3 +57,12 @@ do -- many slow goods that earn a little: the search starts from what the plan e
   eq(#p.lines, 1, "only what is worth its time") eq(p.lines[1].key, "r101", "the quick one")
   eq(looks < 3000, true, "without a plan of all the slow ones on the way: " .. looks .. " looks")
 end
+
+-- A part that runs out, or costs more gold than there is, limits the batch at once: counting down one by one made planning slow.
+for what, w in pairs({ supply = { ore = 400, budget = 1e9 }, gold = { ore = 1e6, budget = 30000 } }) do
+  local looks = 0
+  local p = plan({ recipes = { recipe(3, { 1, 1 }), recipe(1, { 6, 1 }) }, prices = { [1] = sale(900, 40), [3] = sale(2000, 1e5), [6] = sale(100, w.ore) },
+    budget = w.budget, pause = function() looks = looks + 1 end })
+  eq(F.find(p, 3) ~= nil and F.find(p, 1, true) ~= nil, true, "made with its part: " .. what)
+  eq(looks < 1000, true, "without trying each batch: " .. looks .. " looks, short of " .. what)
+end

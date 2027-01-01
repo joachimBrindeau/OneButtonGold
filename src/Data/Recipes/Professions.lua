@@ -35,9 +35,11 @@ function ns.Sources.OpeningSpell(prof)
   return prof
 end
 
--- The name of our profession with this skill line. Nil when we do not have it.
+local names = {} -- by skill line: it never changes, and planning asks for each recipe item
+-- The name of our profession with this skill line. Nil when we never had it.
 function ns.Sources.ProfessionName(id)
-  for _, p in ipairs(professions()) do if p.id == id then return p.name end end
+  for _, p in ipairs(names[id] and {} or professions()) do names[p.id] = p.name end
+  return names[id]
 end
 
 -- The rank of each profession, and the cap it can reach before a trainer raises it. Also by the name of the spell that opens it.

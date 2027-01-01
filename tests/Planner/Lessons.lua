@@ -57,6 +57,12 @@ do
   local chain = way(100, 0, { from = "vendor", chain = { peak = 1500 } })
   eq((P.Learn(known, { chain, drop }, terms, 1000)[1] or {}).from, "drop", "an affordable route beats a chain needing more cash")
   eq((P.Learn(known, { chain }, terms, 1000)[1] or {}).from, "vendor", "a worthwhile chain stays listed to save up for")
+  -- Lessons are priced more than once for a plan: another cost makes no new plans, another skill to wait for does.
+  local looks = 0
+  terms.pause = function() looks = looks + 1 end
+  P.Learn(known, { way(100, 0) }, terms, 1000000) looks = 0
+  local again = P.Learn(known, { way(120, 0) }, terms, 1000000)[1] eq(again.cost, 120, "at its new cost") eq(looks, 0, "without planning again")
+  P.Learn({ recipe(4, { 1, 1 }) }, { way(120, 0) }, terms, 1000000) eq(looks > 0, true, "but not for other products")
 end
 
 -- The same rule for every profile: a recipe counts for what the profile counts, its skill points too.

@@ -23,14 +23,27 @@ end
 
 -- The goods worth a first visit, as a list of IDs: those of the sellers that bring the most for the way there, by the straight line.
 -- They are kept in ns.char.unseen, as the plan outlives a reload.
-function S.Unvisited()
+-- kept: for S.Keep, the same table for each look while the game still loads. Nil for a single look. What sells is looked at again
+-- each time, and only a scan can add to it, which a new plan follows.
+function S.Unvisited(kept)
   local sellers, list, out = {}, {}, {}
+  local function wanted(id) return not ns.db.never[ns.VendorKey(id)] and base(id) end -- one never to resell can still be a material
   local here, town = ns.Here(), ns.Nearest("Auctioneer")
-  for id in pairs(ns.db.prices[ns.market]) do
-    local cost = not ns.db.never[ns.VendorKey(id)] and base(id) -- one never to resell can still be a material
+  local way = here and table.concat({ here.continent, here.at.x, here.at.y, town and town.at.x or "", town and town.at.y or "" }, ":") or ""
+  local sold = S.Keep(kept or {}, way, function() -- where each is sold, on this way: most of the work
+    local found = {}
+    for id in pairs(ns.db.prices[ns.market]) do
+      local cost = wanted(id)
+      local near = cost and gain(id, cost) and ns.NearestVendor(id, here)
+      if near and not ODD[near.unit] then found[#found + 1] = { id = id, near = near } end
+      ns.Pause()
+    end
+    return found
+  end)
+  for _, s in ipairs(sold) do
+    local id, near, cost = s.id, s.near, wanted(s.id)
     local worth = cost and gain(id, cost)
-    local near = worth and ns.NearestVendor(id)
-    if near and not ODD[near.unit] and S.Sellable(id) then -- last, as the game has to load the item for it
+    if worth and S.Sellable(id) then -- last, as the game has to load the item for it
       local seller = sellers[near.unit or near.name]
       if not seller then
         seller = { worth = 0, goods = {}, seconds = ns.Time.Rough(here, near) + ns.Time.Rough(near, town) }

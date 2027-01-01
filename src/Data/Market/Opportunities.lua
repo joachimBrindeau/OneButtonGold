@@ -41,8 +41,8 @@ local function targeted(enchants)
 end
 
 -- Everything we could make or resell, for Planner.Plan, then the ready recipes by output.
--- skill: true where skill points count, so that enchants do too.
-function ns.Sources.Opportunities(earn, have, skill)
+-- skill: true where skill points count, so that enchants do too. kept: as in ns.Sources.Unvisited.
+function ns.Sources.Opportunities(earn, have, skill, kept)
   local X, S = ns.Exchanges, ns.Sources
   S.CatchUp()
   local ready, enchants = ns.Sources.Recipes()
@@ -54,7 +54,7 @@ function ns.Sources.Opportunities(earn, have, skill)
     opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = stock }
   end
   for id in pairs(ns.db.vendor) do if not S.VendorBlocked(id) and S.Sellable(id) then resell(id, S.StockLeft(id)) end end
-  for _, id in ipairs(S.Unvisited()) do resell(id, select(2, S.UnseenPrice(id))) end
+  for _, id in ipairs(S.Unvisited(kept)) do resell(id, select(2, S.UnseenPrice(id))) end
   if earn and X.Ready() then
     X.Each(function(r)
       ns.Pause()

@@ -55,11 +55,13 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
         end
       end
       local lessons, loading = initial, unfinished
+      local own = setmetatable({}, { __index = terms }) -- what P.Learn adds to saved terms holds for this look only
       if not lessons then
+        if terms.fits then terms.fits.plans = nil end -- what we paid or refused since can change them
         lessons, loading = W.Options(plan, trip, load, earn, have, claims)
-        lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
+        lessons = ns.Core.ShareLessons(opps, lessons, own, budget, earn, have, claims)
       end
-      local learn, needs = P.Learn(opps, lessons, terms, budget)
+      local learn, needs = P.Learn(opps, lessons, own, budget)
       ns.char.learn = learn
       for prof, loss in pairs(needs) do P.NoteLoss(plan, prof, loss) end
       loading = loading or not (ns.Exchanges.Ready() or ns.Exchanges.Missing())

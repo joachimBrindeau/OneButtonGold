@@ -31,7 +31,7 @@ end
 local TITLES = { bags = "You have these", ah = "Auction House" }
 local function add(out, way, where, needs, near)
   ns.Pause() -- a world drop has hundreds of places
-  near = near or where and ns.Nearest(where)
+  near = near or where and ns.Nearest(where, out.from)
   way.place, way.title = near, way.title or TITLES[way.from] or near and near.name or type(where) == "string" and where or "Unknown place"
   way.stop = way.from .. way.title
   way.needs = needs[1] and { skill = needs.skill, standing = needs.standing, unpack(needs) } or nil
@@ -67,7 +67,7 @@ end
 local function vendor(out, item, source, needs)
   if ns.char.refused[item] then return end
   local where = source.vendor or item
-  local near = ns.Nearest(where)
+  local near = ns.Nearest(where, out.from)
   local gold = ns.db.vendor[item]
   local who = near and near.name or not source.vendor and gold and gold.who or nil
   if gold and gold.who ~= who then gold = nil end
@@ -175,7 +175,7 @@ end
 -- r: the recipe as saved, or the profession and books (items) of a rank. ranks: our professions. told: what a trainer said himself, false when he refused.
 function S.Ways(id, r, ranks, told)
   local list, sources = recipeItems(id, r)
-  local out = {}
+  local out = { from = ns.Here() } -- once: a world drop has hundreds of places
   for _, s in ipairs(sources) do
     if not s.item and s.quest then quest(out, nil, s.quest, s, {}, r.prof, ranks) end -- it teaches the recipe itself
   end

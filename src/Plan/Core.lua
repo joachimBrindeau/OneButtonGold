@@ -250,7 +250,8 @@ function C.RefreshLessons()
   ns.Sliced("lessons again", function()
     local job = { tries = TRIES }
     local earn, have = ns.Exchanges.Quote(saved.wage, ns.Incoming, C.Profile())
-    local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have, C.PaysForSkill()) end)
+    local kept = {}
+    local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have, C.PaysForSkill(), kept) end)
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
     local env, trip = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
@@ -292,11 +293,12 @@ end
 local function make(job)
   local scanned = ns.char.scanned -- newer prices can come while we plan
   local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
+  local kept = {}
   local opps, loading, recipes = loaded(job, function()
     for id in pairs(C.Cleans() and ns.ForSale() or {}) do -- what a vendor pays decides where they go
       if not ns.Sources.VendorPays(id) then ns.Sources.RequestItem(id) end
     end
-    return ns.Sources.Opportunities(earn, balance, C.PaysForSkill())
+    return ns.Sources.Opportunities(earn, balance, C.PaysForSkill(), kept)
   end)
   if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames

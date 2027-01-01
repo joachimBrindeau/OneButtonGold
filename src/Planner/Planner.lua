@@ -122,7 +122,7 @@ local function enchanting(o, env)
   if each * (env.loss or 0) <= cost * P.SLIPPAGE then runs = math.min(runs, ownedRuns(units, env)) end
   if runs <= 0 then return end
   return { o = o, yield = 1, units = units, cost = cost, safe = (env.loss or 0) > 0 and cost or safe, income = 0,
-    part = function() return 1 end, lost = function() return 0 end, price = 0, usual = 0, runs = runs }
+    part = function() return 1 end, lost = function() return 0 end, price = 0, usual = 0, runs = runs, pays = true }
 end
 
 -- The price to plan the sale of this product at.
@@ -159,7 +159,7 @@ local function candidate(o, env)
   if not pays then runs = math.min(runs, ownedRuns(units, env)) end -- only paid materials may be used up: try() refuses the rest too, but slower
   if runs <= 0 then return end
   return { o = o, id = id, yield = yield, units = units, cost = cost, safe = safe, income = income,
-    daily = daily, part = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs }
+    daily = daily, part = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs, pays = pays }
 end
 
 -- False when a recipe on cooldown has fewer casts left than this.
@@ -321,9 +321,9 @@ local function watched(stock)
   return view
 end
 -- Whether the gold allows this. left: of the whole plan. share: of the product.
-local function allows(stock, left, share, spend, hair)
+local function allows(stock, left, share, spend)
   local seen = stock.seen
-  if spend <= math.max(0, math.min(left, share)) + (hair or 0) then seen.need = math.max(seen.need, spend) return true end
+  if spend <= math.max(0, math.min(left, share)) then seen.need = math.max(seen.need, spend) return true end
   if spend <= math.max(0, share) + HAIR then seen.lack = math.min(seen.lack, spend) end
   return false
 end
@@ -375,9 +375,9 @@ local function claim(o, stock, env)
   return cost, safe
 end
 
--- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
--- Also nil when something runs out, with the key of the recipe that needed it.
-local function try(c, n, stock, left, share, env)
+-- What is left of this stock after the materials of n runs, the parts to make, and the gold for it, now and at usual prices.
+-- Nil when something runs out, with the key of the recipe that needed it. Then more runs never fit either.
+local function supplied(c, n, stock)
   local casts = over(stock.casts)
   if not reserveCasts(casts, c.o, n) then return end
   if c.o.exchange and not reserveCasts(casts, { key = "exchange", stock = 1 }, n) then return end -- one in each plan
@@ -387,6 +387,14 @@ local function try(c, n, stock, left, share, env)
   if resold then after.owned[resold] = 0 end
   local spend, short = take(c.units, n, after, parts)
   if not spend then return nil, short end
+  return after, parts, spend, resold
+end
+
+-- What n runs take from this stock, or nil when they do not fit in the gold or do not pay enough.
+-- Also nil when something runs out, as above.
+local function try(c, n, stock, left, share, env)
+  local after, parts, spend, resold = supplied(c, n, stock)
+  if not after then return nil, parts end
   local again, againSafe = claim(c.o, after, env)
   if not again then return end
   local gold1, seconds1, most = fixed(c.o)
@@ -483,14 +491,18 @@ local function mostRuns(c, stock, env)
   return c.o.recipe and math.min(c.runs, heldRuns(c.units, stock.owned)) or 0
 end
 
--- What try() surely refuses, without the work of trying it. Returns the most runs that the gold allows, up to mostRuns(), and a function
--- that tells of a number of runs whether it at best does not pay for its trips and the loads of its goods, then whether no
--- smaller one does either. Without that function when we cannot tell: a part can be made for several runs at once, and what
--- we own may need a reason why it stays unused, which try() gives.
+-- What try() surely refuses, without the work of trying it. Returns the most runs that gold and supply allow, up to mostRuns(), or one
+-- more where a part is made, as try() tells which recipe runs out. Then a function that tells of a number of runs whether it at best
+-- does not pay for its time, trips and the loads of its goods, then whether no smaller one does either. Without that function when we
+-- cannot tell: a part can be made for several runs at once, and what we own may need a reason why it stays unused, which try() gives.
 local function refused(c, stock, left, share, env)
   local most, resold, todo, gain, buys = mostRuns(c, stock, env), P.FromVendor(c.o) and c.id, {}, c.income, false
+  local function affordable(n)
+    local after, _, spend = supplied(c, n, stock)
+    return after and (c.pays or spend == 0) and allows(stock, left, share, spend)
+  end
   for _, u in ipairs(c.units) do
-    if u.recipe then return most end
+    if u.recipe then return math.min(most, 1 + P.Most(most, affordable)) end
     if u.id == resold or stock.owned[u.id] <= 0 then
       gain, buys = gain - u.qty * u.unit, true
       env.errand(todo, u.source, u.id)
@@ -499,24 +511,21 @@ local function refused(c, stock, left, share, env)
   local skilled = skill(c.o, 1, over(stock.gained), env) > 0
   if skillOnly(env) and not skilled then return 0 end
   if not buys then return most end
-  local function affordable(n)
-    local spend = 0
-    for _, u in ipairs(c.units) do spend = spend + math.max(0, u.qty * n - (u.id == resold and 0 or stock.owned[u.id])) * u.unit end
-    return allows(stock, left, share, spend, 0.001) -- a hair more, as sums are rounded
-  end
   most = P.Most(most, affordable)
   if not c.id or profile(env).skillTime < 1 and skilled then return most end -- its time may count for nothing
   env.errand(todo, "post", c.id)
-  local wage, trips = env.wage or 0, newTrips(todo, stock)
-  gain = gain * c.part(1) - crafting(c.o, 1, env) * wage -- no batch sells a larger part than one
-  if env.points and c.o.recipe then gain = gain + env.points(c.o) * env.point end
+  local wage, trips, each, work = env.wage or 0, newTrips(todo, stock), gain, 0
+  if env.points and c.o.recipe then work = env.points(c.o) * env.point end
+  work = work - crafting(c.o, 1, env) * (env.wage or 0)
+  gain = gain * c.part(1) + work -- no batch sells a larger part than one
   local id, had = c.id, stock.goods[c.id] or 0
   local before = wage > 0 and env.fills and loads(stock.full) - (stock.full.goods or 0) + env.fills(id, had, env.slots)
   if before then stock.seen.loads(stock.full, true) end
   return most, function(n)
     local more = before and math.max(0, env.fills(id, had + n * c.yield, env.slots) - before) or 0
-    local no = gain * n - (trips + more * P.TRIPS) * wage < -0.001
-    return no, no and (more == 0 and gain >= 0 or gain < -0.001)
+    local away = (trips + more * P.TRIPS) * wage
+    if gain * n - away < -0.001 then return true, more == 0 and gain >= 0 or gain < -0.001 end
+    return P.Profit(each * n, 0, c.part(n), c.lost(n)) + work * n - waiting(c, n, (c.income - each) * n, env) - away < -0.001
   end
 end
 
@@ -896,9 +905,25 @@ end
 -- learn.worth: what is left of that after its cost and trip. learn.gain, learn.points: what it adds to each plan.
 -- Also returns { [profession] = the loss for a point to accept before its next rank is worth it }.
 function P.Learn(opps, lessons, terms, budget)
-  if not terms.fits then terms = over(terms, { fits = noFits() }) end -- those of a saved plan
+  if not terms.fits then terms.fits, terms.costs = noFits(), {} end -- those of a saved plan
+  -- Lessons are priced more than once, which changes no plan: only what a recipe takes and the skill it waits for do.
+  local plans = terms.fits.plans
+  if not plans or plans.opps ~= opps or plans.budget ~= budget then
+    plans = { opps = opps, budget = budget, alone = {}, with = {} }
+    terms.fits.plans = plans
+  end
+  local function planned(kind, o, list)
+    local known, from = plans[kind][o.takes] or {}, o.learn.skill or 0
+    plans[kind][o.takes] = known
+    if not known[from] then
+      local plan = bestPlan(list, terms, budget)
+      known[from] = { value = plan.value, points = plan.points } -- the rest would fill the memory
+    end
+    return known[from]
+  end
   local out, all, found, none, bag, poor, needs = {}, CopyTable(opps, true), {}, { value = 0 }, nil, {}, {}
-  local before = bestPlan(opps, terms, budget)
+  plans.before = plans.before or bestPlan(opps, terms, budget)
+  local before = plans.before
   -- A trip costs the time it takes. So does a hunt, also where time costs nothing: its kills have no end.
   local function score(l) return l.cost + (l.seconds or 0) * (l.from == "drop" and terms.pace or terms.wage or 0) end
   local ordered, ranks = {}, {}
@@ -945,9 +970,9 @@ function P.Learn(opps, lessons, terms, budget)
     -- Nor for a way that takes more than one that did not repay, at the same skill.
     elseif not found[l.recipe] and cost < (poor[l.recipe .. ":" .. (l.skill or 0)] or math.huge) then
       local repays = false -- never what an earlier look left in l.worth
-      if worthOf(o, bestPlan({ o }, terms, budget), none, terms) > cost then
+      if worthOf(o, planned("alone", o, { o }), none, terms) > cost then
         all[#opps + 1] = o
-        repays, l.output = weigh(l, o, bestPlan(all, terms, budget), before, terms, cost), P.Product(o)
+        repays, l.output = weigh(l, o, planned("with", o, all), before, terms, cost), P.Product(o)
       end
       if repays then out[#out + 1], found[l.recipe] = l, true else poor[l.recipe .. ":" .. (l.skill or 0)] = cost end
     end

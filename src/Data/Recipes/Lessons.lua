@@ -42,6 +42,7 @@ function ns.Sources.Keep(kept, id, look)
   ns.Sources.loading = ns.Sources.loading and "before" -- still true for others, but not for this recipe
   local found = look()
   if ns.Sources.loading ~= true then kept[id] = found end
+  ns.Sources.loading = ns.Sources.loading and true
   return found
 end
 
