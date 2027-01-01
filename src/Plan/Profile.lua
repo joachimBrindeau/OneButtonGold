@@ -69,9 +69,17 @@ function C.ReadAgain(prof)
   ns.Sources.ForgetRead(prof)
   ns.char.reading = true
 end
--- A profession was read. After the last one, the plan with the new profile follows.
-local function read()
-  if not ns.char.reading or ns.Sources.UnreadProfession() then return end
+local open -- the profession whose opening was followed already: the game sends its list again while it is open
+ns.On("TRADE_SKILL_CLOSE", function() open = nil end)
+-- A profession was read. After the last one, the plan with the new profile follows. Else each opening brings the plan up to date.
+local function read(prof, learned, recolored)
+  local opened = open ~= prof
+  open = prof
+  if ns.Sources.UnreadProfession() then return end
+  if not ns.char.reading then
+    local counts = recolored and C.PaysForSkill() and ns.Sources.Points()({ prof = prof, points = 1 }) > 0
+    return C.RecipesRead(opened, learned and "You learned a recipe" or counts and "Your recipes give other skill now" or nil)
+  end
   ns.char.reading = nil
   if ns.char.plan and ns.char.plan.cleared then return C.RefreshPlan() end -- for the new profile
   C.Replan("You learned a new rank")

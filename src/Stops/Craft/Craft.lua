@@ -70,6 +70,9 @@ function M.Prepare()
   end
 end
 
+-- True while crafts that the player asked for are made, or anything is cast.
+function M.Busy() return batch ~= nil or UnitCastingInfo("player") ~= nil end
+
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil

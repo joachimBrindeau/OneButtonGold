@@ -186,6 +186,32 @@ do -- away from the Auction House a plan with work left is never replaced by its
   char.scanned = G.clock S.line().left = 0 eq(C.Suggestion(), nil, "nor when the next plan follows anyway")
 end
 
+do -- opening a profession brings the plan up to date, also one that was begun
+  local char, plan
+  local function begun()
+    C = S.flip() G.fire("MERCHANT_CLOSED") G.learn() char = OneButtonGoldCharDB
+    plan = char.plan plan.counted = true
+  end
+  begun() G.learn() eq(char.plan, plan, "nothing changed: it stays")
+  C.Replan("You learned Item3") eq(char.plan, plan, "begun: it stays until then")
+  G.learn() eq(char.plan ~= plan, true, "opened: a new plan with what was learned") eq(char.plan.news, nil, "which knows it")
+
+  begun() G.learned[78] = true G.learn() eq(char.plan ~= plan, true, "learned while the addon did not see it")
+  G.learned[78] = nil
+
+  begun() S.open("Leatherworking") G.frameEnds() C.Replan("You learned Item3")
+  G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds() eq(char.plan, plan, "the list comes again while it is open: not an opening")
+  G.closeProfession() S.open("Leatherworking") G.frameEnds() eq(char.plan ~= plan, true, "the next opening is") G.closeProfession()
+
+  begun() C.Replan("You learned Item3") G.ns.Craft.Busy = function() return true end
+  G.learn() eq(char.plan, plan, "never during a craft") eq(char.plan.news, "You learned Item3", "the news waits")
+
+  begun() C.Replan("You learned Item3") char.scanned = G.clock - 90000
+  G.learn() eq(char.plan, plan, "nor with prices that are too old")
+
+  C = G.start(true) G.learn() eq(OneButtonGoldCharDB.plan, nil, "never used: no plan by itself")
+end
+
 do -- goods to post hold up the plan of a visit only when they are in the bags
   for _, where in ipairs({ "bag", "bank" }) do
     S.bought() G.scanner(false) G.bag[5] = 0 G[where][5] = 100

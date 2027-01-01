@@ -254,6 +254,17 @@ function C.Replan(why)
   ns.Collector.Refresh()
   ns.Refresh()
 end
+-- A profession was read. why: what changed in its recipes, nil for nothing. opened: the player just opened it. Then a plan that
+-- does not know all news is made again, also when it was begun: goods and paid materials come along. Never during a craft,
+-- a delivery or an arrival: the news waits for the next opening. Without a plan there is nothing to update: the window asks for the first.
+function C.RecipesRead(opened, why)
+  local plan = ns.char.plan
+  if not plan then return end
+  plan.news = plan.news or why
+  if not opened or C.arrived or C.Planning() or C.Scanning() or needsPrices() or ns.Deliveries.HoldsPlan() or ns.Craft.Busy() then return end
+  if plan.news then return C.NewPlan() end
+  C.Fresh()
+end
 -- The player asks for a new plan: also in place of one that was begun. Goods and paid materials come along.
 -- Old prices would only empty it, so then it stays until the next visit to the Auction House.
 function C.RefreshPlan()

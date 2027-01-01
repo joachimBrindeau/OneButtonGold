@@ -90,7 +90,7 @@ local function readRecipe(id, prof, info)
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
 
-local whenRead -- what follows once a profession was read
+local whenRead -- what follows once a profession was read: whenRead(prof, learned, recolored), the last two when that changed since it was saved
 function ns.Sources.WhenRead(fn) whenRead = fn end
 
 -- Over several frames: a profession can have 600 recipes, and the game sends its list again during crafting.
@@ -108,6 +108,12 @@ local function readRecipes()
     elseif info then unlearned[id] = readRecipe(id, prof, info) or { key = ns.RecipeKey(id), recipe = id, prof = prof } end
   end
   if any == 0 and not next(unlearned) then return end -- the list is not loaded yet
+  local learned, recolored = false, false
+  for id, r in pairs(any > 0 and found or {}) do
+    local before = ns.char.recipes[id]
+    learned = learned or r and not before or false
+    recolored = recolored or r and before and r.points ~= before.points or false
+  end
   ns.Sources.MarkRead(prof) -- even without a usable recipe, or we would ask for ever
   if any > 0 then -- else what we know is not loaded yet
     ns.char.known[prof] = any
@@ -119,7 +125,7 @@ local function readRecipes()
     end
     for id, r in pairs(found) do ns.char.recipes[id], lessons[id] = r or nil, nil end
   end
-  whenRead()
+  whenRead(prof, learned, recolored)
   ns.Refresh()
 end
 local reading, changed -- changed: the list came again meanwhile, so read it once more
