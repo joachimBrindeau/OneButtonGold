@@ -149,6 +149,7 @@ A module may read another module's table only inside functions, never while load
   how much of the change was its own, and the next is told the rest. `ns.Watch(id, nil, kind)` ends one, `ns.Watch(nil)` ends all. Bag updates always refresh.
 - `ns.Log(kind, e)`: adds what really happened to `ns.char.log`, never a click. The kinds and fields are listed above it.
   The same thing again on the same day adds to its entry, which moves to the end. Trimmed to 14 days at login. `ns.logged` tells `LogWindow.lua` to redraw.
+- `ns.Unlog(kind, id)`: forgets entries that came to nothing, and a total of nothing. Only `Log.lua` writes the log and the totals.
 - `ns.Total(id, sold, unsold, profit, gap)`: adds to the results of one product. `ns.char.totals` keeps them for good,
   `{ [itemID] = { sold, unsold, profit, gap } }`, for Items in the log window. `Ledger.lua` adds to it whenever it adds to Earned.
   `gap`: how much more its sales earned than the plan expected. Unsold goods are not in it. Goods that come back are expected to bring what a plan would (`Planner.Ask`), not their usual price.
@@ -208,7 +209,7 @@ A module may read another module's table only inside functions, never while load
   that price comes from. `AddSales(name, sold, expired, unit)` adds to it.
 - `ns.RegionSaleRate(id)`: the part of what is listed that sells in the region, from TradeSkillMaster's public API. Nil without it.
 - `SaleRate(id)`: that rate, or `UsualSales(listed)` without it: the part that usually sells of goods with so many listings, and how many a day, fitted to the region's figures. Nil only without a price.
-- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API, or else from `UsualSales`. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in.
+- `SoldPerDay(id)`: how many sell a day in one Auction House of the region, on average, from the same API, or else from `UsualSales`. Or how many we sell a day here ourselves, when that is more: `since` in a record of `ns.db.sales` is when its first sale came in. Nil only without a price.
 - `Seen(id, price, listed)` keeps a scanned price, `listed` without our own auctions and nothing at all when only we sell it, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
 - Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
 - `Lacks(source, prof, ranks)`: what we lack for `{ skill, level, lacks }`, as a list of texts, empty when nothing. `LacksLevel(level)` and `LacksStanding(standing)`: one such text, or nil. Trainers, rank books, recipe items and quests all use these, and nothing else compares a requirement of a recipe or rank with ours. Exchanges share only the level, as they can also have a highest standing.

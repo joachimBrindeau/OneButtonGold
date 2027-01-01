@@ -28,6 +28,13 @@ function ns.Total(id, sold, unsold, profit, gap)
   totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0),
     gap = gap and (t.gap or 0) + gap or t.gap }
 end
+-- Forgets what came to nothing, as goods sold to a vendor and bought back: its entries of this kind, and its total.
+function ns.Unlog(kind, id)
+  local log, t = ns.char.log, ns.char.totals[id]
+  for i = #log, 1, -1 do if log[i].kind == kind and log[i].id == id and log[i].qty == 0 then table.remove(log, i) end end
+  if t and t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
+  ns.logged = ns.logged + 1
+end
 
 ns.On("PLAYER_LOGIN", function()
   local all = ns.char.log

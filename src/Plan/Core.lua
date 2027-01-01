@@ -131,6 +131,8 @@ function C.HavePlan()
   ns.char.plan = ns.char.plan or P.NewPlan()
   return ns.char.plan
 end
+-- Adds goods still to post to the plan.
+function C.AddLine(line) table.insert(C.HavePlan().lines, line) end
 
 -- Makes this the current plan. Goods still to post come along.
 local function adopt(plan)

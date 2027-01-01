@@ -46,8 +46,8 @@ end
 function ns.Sources.SaleRate(id) return ns.RegionSaleRate(id) or (usual(id)) end
 
 -- How many sell a day: in an Auction House of the region, on average, or here by us alone when that is more.
--- What is usual for so many listings when the region is unknown.
+-- What is usual for so many listings when the region is unknown. Nil without a price, as SaleRate.
 function ns.Sources.SoldPerDay(id)
-  local daily = ns.RegionSaleRate(id) and ns.RegionSoldPerDay(id) or select(2, usual(id)) or 0
-  return math.max(daily, ownPerDay(ns.Name(id)))
+  local daily = ns.RegionSaleRate(id) and ns.RegionSoldPerDay(id) or select(2, usual(id))
+  return daily and math.max(daily, ownPerDay(ns.Name(id)))
 end

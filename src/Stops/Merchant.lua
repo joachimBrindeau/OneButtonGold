@@ -242,7 +242,7 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     slot = i
   end, true)
   if not slot then
-    if not (found or unknown) and complete then refuse("The merchant's offer changed", lists(id)) end
+    if not (found or unknown) and complete then refuse("The vendor's offer changed", lists(id)) end
     if found then return ns.Step(phase, "Cannot buy " .. ns.Name(id) .. " now", nil, nil, skip) end
     return
   end

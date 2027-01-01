@@ -62,14 +62,43 @@ local function write(field, file)
   assert((writers[field] or file) == file, field .. " is written by " .. file .. " and by " .. tostring(writers[field]))
   writers[field] = file
 end
--- Finds fields by their full name: what a file writes through a local name is not seen.
+-- Finds fields by their full name, also when a file writes them through a local name of the same function.
+local names = {} -- local name -> the field it stands for
 local function checkWrites(code, file)
+  if code:find("^%S") and not code:find("^end") then names = {} end -- a new function
+  local whole = code
+  code = code:gsub("%f[%w_.:]([%a_][%w_]*)()", function(name, after) return not whole:find("^%s*=[^=]", after) and names[name] or nil end) -- not a key, nor the name itself
+  local left, right = code:match("%f[%w_]local ([%w_, ]-) = (.*)")
+  if left then
+    local values = {}
+    for value in (right:gsub("%b()", "()"):gsub("%b{}", "{}"):gsub("%b[]", "[]") .. ","):gmatch("%s*(.-)%s*,") do values[#values + 1] = value end
+    for name in left:gmatch("[%w_]+") do
+      local field = table.remove(values, 1)
+      names[name] = field and (field:match("^(ns%.char[%w_.%[%]]*)$") or field:match("^(ns%.db[%w_.%[%]]*)$") or field:match("^(ns%.%a+%.[%w_.%[%]]+) or {}$")) or nil
+    end
+    return
+  end
   local plain = code:gsub("%b[]", ""):gsub("[=~<>]=", "?"):gsub("=%s*[%w_.]+", "= ?"):gsub(",%s+", ",")
   for targets in plain:gmatch("([%w_.,]+)%s*=") do
     for field in targets:gmatch("%f[%w_]ns%.(char%.[%w.]+)") do write(field, file) end
     for field in targets:gmatch("%f[%w_]ns%.(db%.[%w.]+)") do write(field, file) end
   end
   for field in plain:gmatch("table%.%w+%(ns%.(char%.[%w.]+)") do write(field, file) end
+end
+
+do -- each way to write a field is seen, and reading one is not
+  local function second(...) -- whether these lines of another file write a field that Log.lua owns
+    writers = { ["char.log"] = "src/Base/Log.lua" }
+    local ok = true
+    for _, line in ipairs({ "local function other()", ... }) do ok = pcall(checkWrites, line, "src/Any.lua") and ok end
+    writers, names = {}, {}
+    return not ok
+  end
+  for _, lines in ipairs({ { "  ns.char.log = {}" }, { "  ns.char.log[1] = e" }, { "  table.insert(ns.char.log, e)" }, { "  local log = ns.char.log", "  log[#log + 1] = e" },
+    { "  local a, log = 1, ns.char.log", "  table.remove(log, i)" }, { "  local char = ns.char", "  char.log = nil" } }) do G.eq(second(unpack(lines)), true, table.concat(lines)) end
+  for _, lines in ipairs({ { "  local e = ns.char.log[1]" }, { "  local log = ns.char.log", "  if log[1] == e then return #log end" },
+    { "  local log = ns.char.log", "end", "local function next()", "  log = nil" },
+    { "  local log = ns.char.log", "  return { log = 1 }" } }) do G.eq(second(unpack(lines)), false, table.concat(lines)) end
 end
 
 -- Every file has one row in the module table of the contract.

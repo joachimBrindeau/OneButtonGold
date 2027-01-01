@@ -83,7 +83,7 @@ C_AuctionHouse.StartCommoditiesPurchase(1, 150) C_AuctionHouse.ConfirmCommoditie
 G.wanted = nil G.fire("AUCTION_HOUSE_CLOSED") G.ns.Auction.Shop() eq(G.wanted, nil, "not elsewhere") eq(phase("ah"), nil, "all bought")
 for price, warned in pairs({ [110] = false, [111] = true }) do -- the list knows no limits, so we say which cost too much
   materials() G.bag[1] = 0 local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) local p = seen(id) if p and id == 1 then p.now = price end return p end
-  G.ns.Auction.Shop() eq(S.said("in the last scan, above my limit"), warned, "a price of " .. price)
+  G.ns.Auction.Shop() eq(S.said("in the last scan, above your limit"), warned, "a price of " .. price)
 end
 do -- the list is not opened during a scan, which it would disturb, and a material without a known price is no problem
   C = materials() G.bag[1], G.wanted = 0, nil local scanning = C.Scanning

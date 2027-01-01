@@ -157,7 +157,7 @@ local function nextStep()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   if ns.BankUnread() and not C.Passed("bank") then
-    return C.Go("bank", "Open your bank to see what can be sold", ns.Stop("Banker"), "Once is enough. The settings can leave your bank alone", { pass = "bank" })
+    return C.Go("bank", "Open your bank to see what can be sold", ns.Stop("Banker"), "Once is enough. The gear can leave your bank alone", { pass = "bank" })
   end
   local lesson = C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)

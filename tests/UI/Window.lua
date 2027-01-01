@@ -341,8 +341,8 @@ do
   C.Phases = function() return { { key = "keep", label = "Keep for later", items = { { id = 1, qty = 10, why = "Not in this plan" }, { id = 2, qty = 0, why = "Sells too low" } } } } end
   at("keep") eq(G.rows[2].note, "Not in this plan", "why") G.has(G.rows[2].text, " x10") eq(G.rows[3].text:find(" x"), nil, "no amount of nothing")
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
-  at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
-  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
+  at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
+  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn = { item = 60, slots = 10, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Bag slots +10") G.has(hover(), "More room saves trips")
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")
@@ -451,7 +451,7 @@ do
   local function open() G.click(gear) return G.settings().options end
   local function tip() return G.tip(gear) end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
-  G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
+  G.has(tip(), "Click for settings") G.has(tip(), "refresh the plan")
   G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold in all")
   local all = G.choices() eq(#all, 5, "every profile") eq(all[1].chosen, true, "the current one is marked")

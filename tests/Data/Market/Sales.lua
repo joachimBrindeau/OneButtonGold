@@ -130,7 +130,7 @@ do
   S.UsualSales = G.usualSales
   local few, fewDaily = S.UsualSales(1) local many, manyDaily = S.UsualSales(5000)
   assert(few < 0.2 and fewDaily < 0.1, "goods with one listing hardly sell") assert(many > few and many < 1 and manyDaily > 500, "goods with many do")
-  eq(S.SaleRate(3), many, "from our own scan") eq(S.SoldPerDay(3), manyDaily, "how many a day too") eq(S.SaleRate(999), nil, "unknown without a price")
+  eq(S.SaleRate(3), many, "from our own scan") eq(S.SoldPerDay(3), manyDaily, "how many a day too") eq(S.SaleRate(999), nil, "unknown without a price") eq(S.SoldPerDay(999), nil, "not none a day")
   TSM_API = { GetCustomPriceValue = api } rate, daily = 0.5, 200
   eq(S.SaleRate(3), 0.5, "the region's rate comes first") eq(S.SoldPerDay(3), 200, "and its daily sales")
   TSM_API = nil

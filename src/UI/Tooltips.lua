@@ -1,7 +1,7 @@
 -- Describes the contents of a row under the mouse.
 local _, ns = ...
 
-local LEAVE_OUT = "Click the gear or right-click to leave it out"
+local LEAVE_OUT = "Right-click or click its gear to skip it or never suggest it"
 
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, HIGHLIGHT_FONT_COLOR:GetRGB()) end
 ns.UI.TooltipValue = addValue

@@ -60,9 +60,9 @@ end
 function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true })
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, SETTINGS,
-    "Click for general settings, profile settings, or to refresh the plan", function()
+    "Click for settings, or to refresh the plan", function()
     local plan = ns.char.plan or {}
-    return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."
+    return plan.budget and "Your plan could spend up to " .. ns.Money(plan.budget) .. "."
   end)
   ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
   ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")

@@ -208,10 +208,9 @@ function L.Returned(m, count)
   end
   if not unit or unit == 0 and not ns.Core.Cleans() then return end -- loot is the player's own again
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
-  local plan = ns.Core.HavePlan()
   local new = ns.GoodsLine(m.id, n, unit, loss)
   if unit == 0 then ns.Planner.Spare(new) end
-  table.insert(plan.lines, new)
+  ns.Core.AddLine(new)
 end
 
 -- own: how many of them the player bought for himself. Less than zero for goods that came back.
@@ -233,8 +232,6 @@ end
 function L.BoughtBack(id, qty, own, unit, cost)
   vendored(id, -qty, -own, unit, cost)
   ns.Count("own", id, own)
-  local log, t = ns.char.log, ns.char.totals[id]
-  for i = #log, math.max(1, #log - 1), -1 do if log[i].kind == "vendored" and log[i].qty == 0 then table.remove(log, i) end end
-  if t and t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
+  ns.Unlog("vendored", id)
   if cost > 0 then ns.Pay(id, cost) end -- a new plan may have forgotten it. Loot stays unpaid
 end

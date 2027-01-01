@@ -160,7 +160,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)
     local s = A.Shortages(asked.id)
     local limit = s and ns.BuyLimit(s) * asked.qty
     if limit and total > limit then
-      ns.Say(("Careful: %s for %s is above my limit of %s."):format(ns.Money(total), ns.Goods(asked.qty, s.id), ns.Money(limit)))
+      ns.Say(("Careful: %s for %s is above your limit of %s."):format(ns.Money(total), ns.Goods(asked.qty, s.id), ns.Money(limit)))
     end
   end
   ns.Refresh()

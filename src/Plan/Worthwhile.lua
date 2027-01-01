@@ -61,10 +61,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
       end
       local learn, needs = P.Learn(opps, lessons, terms, budget)
       ns.char.learn = learn
-      for prof, loss in pairs(needs) do
-        plan.needs = plan.needs or {}
-        plan.needs[prof] = loss
-      end
+      for prof, loss in pairs(needs) do P.NoteLoss(plan, prof, loss) end
       loading = loading or not (ns.Exchanges.Ready() or ns.Exchanges.Missing())
       if not loading then ns.Deliveries.Adopted(learn) end -- else its lesson may only be loading
       local function again()

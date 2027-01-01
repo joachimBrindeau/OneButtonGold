@@ -31,6 +31,12 @@ end
 -- A plan that costs and gains nothing yet. lines: goods still to post, if any.
 function P.NewPlan(lines) return { lines = lines or {}, spend = 0, profit = 0 } end
 
+-- Notes which loss for a point to accept before this profession gives any: plan.needs, nil when there is none.
+function P.NoteLoss(plan, prof, loss)
+  plan.needs = plan.needs or {}
+  plan.needs[prof] = loss
+end
+
 -- What a plan costs and gains: the sum of its lines.
 function P.Total(plan)
   plan.spend, plan.profit = 0, 0

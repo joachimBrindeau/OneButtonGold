@@ -669,8 +669,7 @@ function P.Plan(opps, env, budget)
   plan.listed = nil
   for prof, loss in pairs(needs) do
     if loss > terms.loss and not (plan.points and plan.points[prof]) then
-      plan.needs = plan.needs or {}
-      plan.needs[prof] = wholeSilver(loss)
+      P.NoteLoss(plan, prof, wholeSilver(loss))
     end
   end
   if not plan.points and not skillOnly(terms) then return best, terms end
