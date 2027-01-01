@@ -46,6 +46,16 @@ do
   has(skill or "", "about +25 skill")
 end
 
+do -- a product whose part gives the skill is planned at the low end of its prices, and stays there when prices are read again
+  leveler() G.skill.color = color.grey G.learn()
+  char.recipes[80] = { key = "r80", recipe = 80, prof = "Leatherworking", points = 1, takes = { { { key = "i6", qty = 1 } } }, gives = { { key = "i1", qty = 1 } } }
+  G.scan["6"], G.market[6] = 20, { { 20, 5000 } }
+  local price = G.ns.Sources.Price
+  G.ns.Sources.Price = function(id) local p = price(id) if id == 3 and p then p.low, p.median, p.now = 600, 900, 1000 end return p end
+  C.MakePlan() local l = S.find(3) eq(l.price, 600, "the low end")
+  char.scanned = G.clock + 5 G.clock = G.clock + 10 C.Fresh() eq(l.price, 600, "the same prices change nothing")
+end
+
 do -- one profession, chosen in settings
   leveler() G.professions = { "Leatherworking", "Tailoring" } char.read.Tailoring = "50/75" C.MakePlan()
   local function choices() return G.choices(G.settings().options.level) end

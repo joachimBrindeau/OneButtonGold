@@ -287,6 +287,7 @@ end
 
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
+  local scanned = ns.char.scanned -- newer prices can come while we plan
   local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
   local opps, loading, recipes = loaded(job, function()
     for id in pairs(C.Cleans() and ns.ForSale() or {}) do -- what a vendor pays decides where they go
@@ -325,7 +326,7 @@ local function make(job)
     return ns.Say("Your bags kept changing, so I kept the current plan.")
   end
   making, job.ended = nil, true -- from here on it is the plan, so nothing may stop it halfway
-  plan.at, plan.budget = time(), budget
+  plan.at, plan.scanned, plan.budget = time(), scanned, budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 and not goals then
     local fitting = wanted(opps, terms)
@@ -343,6 +344,7 @@ local function make(job)
   ns.Refresh()
   if goals then return ns.Collector.Refresh() end
   ns.Worthwhile.Score(current, opps, terms, budget, trip, C.Loaded, priced, unfinished)
+  if C.Stale() then C.Fresh() end
 end
 function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically

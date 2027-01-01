@@ -176,7 +176,7 @@ local function newer(at)
   return at and scanned and not C.Scanning() and scanned > at or false
 end
 -- True when there are newer prices than the plan was made with.
-function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
+function C.Stale() return newer(ns.char.plan and (ns.char.plan.scanned or ns.char.plan.at)) end
 
 -- True when the Auction House has work that no plan knows of yet: goods to sell before any scan, or that the next plan posts.
 function C.Unsold()
@@ -223,15 +223,16 @@ end
 -- A plan in progress stays, at the new prices. Once per scan: what we look up later is newer.
 local function reprice()
   local plan = ns.char and ns.char.plan
-  if not plan or not newer(plan.priced or plan.at) then return end
-  plan.priced = time()
+  if not plan or not newer(plan.priced or plan.scanned or plan.at) then return end
+  plan.priced = ns.char.scanned
   P.Total(plan)
-  local before = plan.profit
+  local before, points = plan.profit, C.Points()
   for _, l in ipairs(plan.lines) do
     local sale = l.output and not l.part and ns.Sources.Price(l.output)
     if sale then
       local _, _, unit, sales = ns.Sources.Sales(ns.Name(l.output))
-      P.Reprice(l, P.Ask(sale, unit, sales, l.recipe and C.Profile()))
+      local skilled = l.recipe and points(ns.char.recipes[l.recipe] or l) > 0 -- as the planner asks: not when only a part gives skill
+      P.Reprice(l, P.Ask(sale, unit, sales, skilled and C.Profile()))
     end
   end
   P.Total(plan)
@@ -257,7 +258,9 @@ end
 -- A profession was read. why: what changed in its recipes, nil for nothing. opened: the player just opened it. Then a plan that
 -- does not know all news is made again, also when it was begun: goods and paid materials come along. Never during a craft,
 -- a delivery or an arrival: the news waits for the next opening. Without a plan there is nothing to update: the window asks for the first.
+-- One that is being made may have read the recipes before: it starts again.
 function C.RecipesRead(opened, why)
+  if why and C.Planning() then return C.MakePlan() end
   local plan = ns.char.plan
   if not plan then return end
   plan.news = plan.news or why

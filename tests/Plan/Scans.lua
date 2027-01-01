@@ -186,6 +186,30 @@ do -- away from the Auction House a plan with work left is never replaced by its
   char.scanned = G.clock S.line().left = 0 eq(C.Suggestion(), nil, "nor when the next plan follows anyway")
 end
 
+do -- prices can be older than the plan, yet newer than those it was made with: the program beside the game tells when they were published
+  C = S.flip() G.fire("MERCHANT_CLOSED") local char = OneButtonGoldCharDB
+  char.scanned = G.clock - 3600 C.MakePlan() local plan = char.plan
+  G.clock = G.clock + 10 G.scan["5"], char.scanned = 400, G.clock - 300 C.Fresh()
+  eq(char.plan, plan, "the plan stays") has(C.Suggestion() or "", "less now", "at the new prices")
+
+  C = S.flip() G.fire("MERCHANT_CLOSED") char = OneButtonGoldCharDB
+  local trip, waits = G.ns.Time.Trip, true
+  G.ns.Time.Trip = function(id) if waits then G.ns.Sources.loading = true end return trip(id) end
+  C.MakePlan() G.clock = G.clock + 10 G.scan["5"], char.scanned = 400, G.clock C.Fresh()
+  waits = false G.settle(10) eq(C.Planning(), false, "done") eq(S.line().price, 400, "prices that came while it was made count too")
+end
+
+do -- a recipe learned unseen, and read while a plan is being made that looked at our recipes before
+  C = S.flip() G.fire("MERCHANT_CLOSED") G.learn()
+  local char, trip, waits = OneButtonGoldCharDB, G.ns.Time.Trip, true
+  G.ns.Time.Trip = function(id) if waits then G.ns.Sources.loading = true end return trip(id) end
+  C.MakePlan() eq(C.Planning(), true, "it waits for a way")
+  local known, plan = false, G.ns.Planner.Plan
+  G.ns.Planner.Plan = function(opps, ...) for _, o in ipairs(opps) do known = known or o.recipe == 78 end return plan(opps, ...) end
+  G.learned[78] = true S.open("Leatherworking") G.frameEnds(3) waits = false G.settle(10)
+  eq(C.Planning(), false, "done") eq(char.recipes[78] ~= nil, true, "read") eq(known, true, "planned with it") G.learned[78] = nil
+end
+
 do -- opening a profession brings the plan up to date, also one that was begun
   local char, plan
   local function begun()
