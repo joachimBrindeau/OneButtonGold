@@ -275,6 +275,7 @@ return function(reload)
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
   InCombatLockdown = function() return G.combat end
+  IsPlayerMoving = function() return not G.still end -- most tests are about the smaller share of a frame
   GetBindingKey = function() return G.key, G.secondKey end
   NOT_BOUND, G.chord, G.taken, G.badKey, G.savedKeys = "Not bound", "", {}, nil, 0 -- chord: like "SHIFT-". taken: actions of other keys
   GetConvertedKeyOrButton = function(k) return k == "MiddleButton" and "BUTTON3" or k end

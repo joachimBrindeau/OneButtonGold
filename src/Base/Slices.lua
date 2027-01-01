@@ -5,9 +5,11 @@ local _, ns = ...
 -- kind: a name for its time, which is announced at the end as OneButtonGold.Run. Nil when there is nothing to do.
 -- In seconds: work, loading (the waits it asked for), frames (waiting for the next one), and longest, its longest part.
 -- stale: optional, tells that nobody needs the work any more. It then stops, without done.
-local SHARE = 5 -- ms of a frame for all work together, so that the game never freezes
-local frame, began -- the frame that last did some work, and when it began to
-local function usedUp() return debugprofilestop() - began > SHARE end
+-- ms of a frame for all work together, so that the game never freezes. More while the player stands still out of a fight:
+-- a frame that takes longer shows less then, and a plan is there much sooner.
+local SHARE, STILL = 5, 15
+local frame, began, share -- the frame that last did some work, when it began to, and what it may take
+local function usedUp() return debugprofilestop() - began > share end
 function ns.Sliced(kind, run, done, stale)
   local work = coroutine.create(run)
   local time = { kind = kind, work = 0, loading = 0, frames = 0, parts = 0, longest = 0 }
@@ -21,7 +23,8 @@ function ns.Sliced(kind, run, done, stale)
   local function part()
     if stale and stale() then return end
     count(waits)
-    if frame ~= GetTime() then frame, began = GetTime(), debugprofilestop()
+    if frame ~= GetTime() then
+      frame, began, share = GetTime(), debugprofilestop(), (IsPlayerMoving() or InCombatLockdown()) and SHARE or STILL
     elseif usedUp() then -- by other work: it is our turn in a later frame
       waits = "frames"
       return C_Timer.After(0, part)

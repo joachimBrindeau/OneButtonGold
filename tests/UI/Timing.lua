@@ -160,6 +160,17 @@ do -- All work in the background shares the time of a frame, and what was replac
   eq(worked <= 6, true, "it stopped") eq(#ended, 0, "without an end")
 end
 
+do -- Standing still out of a fight, a frame may take longer. It is looked at again in each frame.
+  local ns = quiet()
+  local worked = 0
+  ns.Sliced("job", function() for _ = 1, 100 do worked, G.spent = worked + 2, G.spent + 2 ns.Pause() end end, function() end)
+  local function most() local top = 0 for _ = 1, 3 do worked = 0 G.frameEnds() top = math.max(top, worked) end return top end
+  eq(most() <= 6, true, "little while moving")
+  G.still = true local more = most() eq(more > 10 and more <= 16, true, "more while standing still: " .. more .. " ms")
+  G.combat = true eq(most() <= 6, true, "little in a fight") G.combat, G.still = false, nil
+  eq(most() <= 6, true, "and little again on the way")
+end
+
 do -- A plan that is asked for again takes the place of the one being made.
   local ns = quiet() local seen = runs()
   G.lag = 6

@@ -30,7 +30,7 @@ read_globals = {
   "ForeverDBAPI", "GetBuybackItemInfo", "GetMerchantFilter", "GetMerchantItemCostItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "MAX_ITEM_COST",
   "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
   "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GetTrainerServiceStepIndex", "GREEN_FONT_COLOR", "HandleModifiedItemClick",
-  "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "DONE", "SETTINGS", "SECONDS_PER_HOUR", "SECONDS_PER_DAY", "hooksecurefunc", "InCombatLockdown", "IsModifiedClick", "IsShiftKeyDown",
+  "HasNewMail", "HONOR_TODAY", "HONOR_YESTERDAY", "DONE", "SETTINGS", "SECONDS_PER_HOUR", "SECONDS_PER_DAY", "hooksecurefunc", "InCombatLockdown", "IsPlayerMoving", "IsModifiedClick", "IsShiftKeyDown",
   "issecretvalue", "ItemLocation", "ITEM_SPELL_KNOWN", "ITEMS", "LE_LOOT_FILTER_ALL", "MailFrame", "MenuUtil", "MerchantFrame", "Minimap", "MoneyFrame_SetType", "MoneyInputFrame_GetCopper",
   "MoneyInputFrame_ResetMoney", "MoneyInputFrame_SetCopper", "MoneyInputFrame_SetNextFocus", "MoneyInputFrame_SetPreviousFocus", "NORMAL_FONT_COLOR", "NUM_BAG_SLOTS",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "PlaySoundFile", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
