@@ -98,6 +98,22 @@ python3 -m unittest discover -s tools                         # its tests
 - Start `record` twice an hour from your scheduler, such as launchd or cron. A run that finds nothing new downloads nothing.
   An hour that no run caught is lost, and `list` shows it.
 
+### Check what snapshots can tell about sales
+
+Snapshots have no sales: a listing that is gone was sold, cancelled or ran out. `tools/sales.py` tries simple rules that tell
+these apart on our own auctions, and prints how often each is wrong, with exact 95% limits (#48). No rule held up so far, so
+nothing uses one. Run it again when more days are saved.
+
+```sh
+python3 tools/sales.py AUCTIONS_FILE eu 113
+```
+
+- `AUCTIONS_FILE` is a Lua file that sets `LiveBugAuctions`, written by a development addon that is not in this folder:
+  `{ [auctionID] = { id = itemID, seen = T, sold = T, cancel = T, expired = T } }`. `seen` is when our own list last had the auction,
+  `cancel` when a cancel was asked for, and the others when that end was noticed. All but `id` and `seen` can be missing.
+- Goods in bulk can leave the snapshots while they are still on sale, most often after a part was sold. The check counts those as `on sale`.
+- Our cancels are made by this addon, which takes back only what was undercut. Errors on them say little about how other sellers cancel.
+
 ### Bring the prices of the hour into the running game
 
 `tools/link.py` answers the addon while the game runs ([ADR 0002](adr/0002-a-program-beside-the-game-answers-without-a-reload.md)).
