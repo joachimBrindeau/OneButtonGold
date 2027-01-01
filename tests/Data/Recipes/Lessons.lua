@@ -50,6 +50,9 @@ do
   l = advise(function() G.ns.Published.recipes[100] = TEACHES G.goods[2] = nil G.scan["50"], G.scan["100"] = 300, 200 end) eq(l.cost, 200, "the cheaper of two items that teach it")
   eq(advise(function() G.goods[2] = nil G.scan["50"] = 1e8 end), nil, "does not repay its cost")
   l = advise(function() G.requires = "Requires Tailoring (301)" end) eq(l.skill, 301, "worth more skill") eq(l.prof, "Tailoring", "of this profession") eq(phase("learn"), nil, "not to learn yet")
+  for _, mode in ipairs({ "leveler", "learner" }) do
+    OneButtonGoldCharDB.mode = mode eq(phase("level"), nil, "not listed for a " .. mode)
+  end
   eq(advise(function() G.requires = "Requires Cooking (1)" end), nil, "not our profession")
   eq(advise(function() G.ns.Published.recipes[50] = nil end), nil, "not a recipe item")
   eq(advise(function() OneButtonGoldDB.never.r90 = true end), nil, "never suggest")
@@ -443,7 +446,7 @@ do
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
   -- One that waits for more skill can be learned as soon as we have it, while the plan stays.
-  eq(leveler(210, 100000).skill, 210, "listed before we have the skill") eq(phase("learn"), nil, "apart from what can be learned now") eq(G.ns.Worthwhile.Found()[1].skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+  eq(leveler(210, 100000), nil, "not listed before we have the skill") eq(G.ns.Worthwhile.Found()[1].skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
   G.rank = 209 G.fire("SKILL_LINES_CHANGED") eq(phase("learn"), nil, "one point short") eq(text():find("Robe"), nil, "so no trip yet")
   local kept = OneButtonGoldCharDB.plan G.rank = 210 G.fire("SKILL_LINES_CHANGED")
   eq(OneButtonGoldCharDB.plan, kept, "the same plan") eq(phase("learn")[1].learn.recipe, 90, "now it can be learned") G.has(text(), "Learn Robe from Trader Bob")
