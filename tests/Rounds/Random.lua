@@ -28,7 +28,7 @@ local checked, leveling = 0, 0 -- purchases by the button that were checked, and
 -- Why the button should not have bought this now, nil when it should. Counted here from the plan, the bags and the profile,
 -- not with what the addon buys by: a mistake there must not excuse itself.
 local function needless(id, n, unit)
-  local need, toPost, useful = 0, 0, char().mode ~= "leveler"
+  local need, toPost, useful, held = 0, 0, char().mode ~= "leveler", char().mode ~= "cleaner"
   checked = checked + 1
   if char().mode == "leveler" then leveling = leveling + 1 end
   for _, l in ipairs(char().plan and char().plan.lines or {}) do
@@ -36,16 +36,22 @@ local function needless(id, n, unit)
     for _, i in ipairs(l.left > 0 and l.inputs or {}) do
       if i.id == id and G.ns.Planner.FromVendor(l) then
         if char().mode == "leveler" then return ("bought %d Item%d to resell while only leveling"):format(n, id) end
+        if char().mode == "cleaner" then return ("bought %d Item%d to resell while cleaning"):format(n, id) end
         if n > l.left then return ("bought %d Item%d to resell, planned %d"):format(n, id, l.left) end
         return unit > i.unit * 1.1 + 0.001 and ("bought Item%d at %s, planned at %s"):format(id, unit, i.unit) or nil
       elseif i.id == id then
         need = need + i.qty * l.left
+        for _, other in ipairs(l.inputs) do -- Item1 can be made from Item6
+          for _, of in ipairs({ other.id, other.id == 1 and 6 or nil }) do held = held or (G.bag[of] or 0) + (G.bank[of] or 0) + (char().mail[of] or 0) > 0 end
+        end
+        held = held or l.part
         useful = useful or l.part or (char().recipes[l.recipe].points or 0) > 0
         for _, other in ipairs(l.inputs) do useful = useful or (char().paid[other.id] or 0) > 0 end -- it was begun
       end
     end
   end
   if not useful then return ("bought %d Item%d for a craft without skill while only leveling"):format(n, id) end
+  if not held then return ("bought %d Item%d for a craft that uses nothing we have"):format(n, id) end
   local have = math.max(0, (G.bag[id] or 0) + (G.bank[id] or 0) - toPost)
   for _, m in ipairs(G.inbox) do if m.kind == "buyer" and m.id == id then have = have + m.n end end
   if n > need - have then return ("bought %d Item%d, needed %d and had %d"):format(n, id, need, have) end
@@ -104,6 +110,7 @@ local function openMarket()
       return
     end
     lastAuction = lastAuction + 1
+    if G.quest[loc.id] then dear = "posted a quest item" end
     if loc.id == 5 and unit * 0.95 < cheapest - 0.001 then loss = ("posted at %d what cost %d"):format(unit, cheapest) end
     local under = loc.id == 3 and (char().paid[3] or 0) - unit * 0.95 or 0 -- each gives one skill point
     if under > 0.001 then lossy = lossy + 1 end
@@ -197,6 +204,19 @@ local function takeMail()
   if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end
 end
 local function mailbox() leave() G.openMail() takeMail() end
+local vendorSales = 0 -- goods that the button sold to a vendor while cleaning
+-- Nothing that must stay is sold: the game sells a stack when it is used at a vendor.
+local function guardSales()
+  local use = C_Container.UseContainerItem
+  C_Container.UseContainerItem = function(b, s)
+    local info = b ~= 6 and C_Container.GetContainerItemInfo(b, s)
+    if info and char().mode == "cleaner" then
+      vendorSales = vendorSales + 1
+      if info.isBound or G.quest[info.itemID] or G.ns.db.never["v" .. info.itemID] then dear = "sold Item" .. info.itemID .. ", which must stay" end
+    end
+    return use(b, s)
+  end
+end
 local function vendor() leave() G.fire("MERCHANT_SHOW") end
 local function profession() leave() S.open("Leatherworking") end
 local function wait(seconds)
@@ -238,6 +258,7 @@ local function fromBank()
   for id = 1, 5 do G.bag[id], G.bank[id] = (G.bag[id] or 0) + (G.bank[id] or 0), 0 end
   G.fire("BAG_UPDATE_DELAYED")
 end
+local function openBank() leave() G.fire("BANKFRAME_OPENED") G.fire("BANKFRAME_CLOSED") end
 local function click() G.ns.Core.Run() end
 local function someFromBank()
   local id = random(5)
@@ -502,7 +523,7 @@ end
 -- Does what the button says.
 local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
   { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
-  { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
+  { "^Open your bank", openBank }, { "^Sell .+ to ", vendor }, { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
   { "^Buying ", function()
     if late[1] then return deliverGoods() end
     if G.ns.at.ah and random(5) == 1 then refuse() end -- when it did, the button no longer waits
@@ -531,7 +552,7 @@ local ACTS = {
     if o then G.market[o[1]] = { { math.max(60, o.total - random(50)), 50 } } G.scan[tostring(o[1])] = G.market[o[1]][1][1] end
   end },
   { 4, "cancel by hand", function() local o = running() if G.ns.at.ah and o then C_AuctionHouse.CancelAuction(o.auction) end end },
-  { 2, "to the bank", function() leave() toBank(random(5)) end }, { 1, "from the bank", function() leave() fromBank() end }, { 2, "some from the bank", function() leave() someFromBank() end },
+  { 2, "to the bank", function() leave() G.fire("BANKFRAME_OPENED") toBank(random(5)) G.fire("BANKFRAME_CLOSED") end }, { 1, "from the bank", function() leave() fromBank() end }, { 2, "some from the bank", function() leave() someFromBank() end },
   { 3, "slow vendor", function() G.slow = not G.slow end }, { 4, "purchase refused", refuse },
   { 2, "another addon searches", function() if G.ns.at.ah then C_AuctionHouse.SendBrowseQuery({}) G.wanted = nil end end },
   { 2, "scan answer lost", function() if G.ns.Core.Scanning() then G.wanted = nil end end },
@@ -542,12 +563,16 @@ local ACTS = {
   { 3, "buy by hand", buyByHand }, { 8, "post by hand", postByHand }, { 6, "post twice", postTwice }, { 6, "vendor by hand", vendorByHand }, { 14, "vendor twice", vendorTwice }, { 3, "buy back", buyBack }, { 12, "mail by hand", mailByHand }, { 3, "mail reopened", reopenMail }, { 3, "mail fails", mailFails }, { 2, "scan fails", scanFails },
   { 2, "no quote", function() if S.text():find("^Getting final price") then quotes = math.max(0, quotes - 1) G.fire("COMMODITY_PRICE_UNAVAILABLE") end end },
   { 2, "lookup dropped", function() if G.ns.at.ah then G.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end end },
+  { 3, "loot", function() -- Item4 is worth more at a vendor or at the Auction House, Item7 is for a quest
+    G.quest[7] = true price(4, random(2) == 1 and 20 or 300, 500) price(7, 1000, 50)
+    G.add(4, random(30)) G.add(7, 1)
+  end },
   { 3, "skip", function() local l = G.ns.Lines()[1] if l then G.ns.Core.Skip(l) end end },
   { 4, "skip the step", function() G.ns.Core.SkipStep(G.ns.Core.NextStep()) end },
   { 1, "never", function() local l = G.ns.Lines()[1] if l and not l.part then unwanted[l.output] = true G.ns.Core.Skip(l, true) end end },
   { 2, "allow again", function() for key in pairs(G.ns.db.never) do G.ns.Core.Never(key) end end },
   { 3, "refresh", function() G.ns.Core.RefreshPlan() end }, -- the button in the settings
-  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "earner", "leveler", "learner" })[random(4)]) end },
+  { 3, "mode", function() G.ns.Core.SetProfile(({ "crafter", "earner", "leveler", "learner", "cleaner" })[random(5)]) end },
   { 2, "recipes turn grey", function() if G.skill then G.skill.color = 3 end end }, { 2, "recipes give skill", function() if G.skill then G.skill.color = 0 end end },
   { 1, "plan", function() G.ns.Core.MakePlan() end },
   { 3, "vendor price", function() vendorChanges(function(g) g.price = 40 + random(30) end) end },
@@ -651,7 +676,10 @@ local function miscounted(id)
   local have = ns.Bags(id) + ns.Bank(id) - worn
   local toPost = line and line.toPost or 0
   if toPost > have + worn + (gone[id] or 0) then return "more to post than we have" end -- what was worn or used since is only seen at the next visit
-  if have > toPost + skipped + (swapped[id] or 0) and not unwanted[id] then return "goods that nobody posts" end
+  -- While cleaning, a bank that was never read is not counted, and what the plan does not post yet is listed as left over.
+  local listedLeft = ns.BankUnread()
+  for _, i in ipairs(ns.Core.Cleans() and ns.LeftOver() or {}) do listedLeft = listedLeft or i.id == id end
+  if have > toPost + skipped + (swapped[id] or 0) and not (unwanted[id] or listedLeft) then return "goods that nobody posts" end
   if ns.Incoming(id) > math.max(0, have + worn - toPost - skipped) + (char().mail[id] or 0) then return "goods to post count as materials" end
 end
 
@@ -732,7 +760,7 @@ for run = 1, RUNS do
   if run % 2 == 0 then S.two() else S.bought() end
   price(6, 90, 5000) -- a miner makes Item1 from it, in some of the runs
   if run % 6 == 0 then char().recipes[80] = { key = "r80", recipe = 80, prof = "Mining", takes = { { { key = "i" .. 6, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } end
-  leave() openMarket() openVendor() G.stack, G.slots = 20, 60 G.scanner(false)
+  leave() openMarket() openVendor() guardSales() G.stack, G.slots = 20, 60 G.scanner(false)
   if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
   char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
@@ -782,6 +810,7 @@ G.withdrawn = nil
 -- Or the rules above were checked on nothing.
 assert(quickPosts > RUNS / 50, "too few quick posts: " .. quickPosts)
 assert(checked > RUNS and leveling > RUNS / 10, ("too few purchases checked: %d, %d while leveling"):format(checked, leveling))
+assert(vendorSales > RUNS / 50, "too few sales to a vendor while cleaning: " .. vendorSales)
 assert(lossy > 0, "no post at the loss the player accepts")
 assert(unclear > 0, "no refusal while something else had no answer")
 assert(reopened > RUNS / 10, "too few mailboxes opened again: " .. reopened)

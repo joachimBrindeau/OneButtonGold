@@ -19,6 +19,7 @@ P.BASE = {
   worth = 0.5, -- the part of the usual gold per hour that a round must earn
   collect = 0, -- 1: makes no plan for gold, but leads to every recipe of one profession
   payback = 10, -- plans within which a new recipe must repay its cost
+  clean = 0, -- 1: sells what the character holds, and only crafts what uses some of it
 }
 
 -- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
@@ -28,5 +29,7 @@ P.PROFILES = {
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0, least = 0.5 },
   { key = "learner", label = "Learner", about = "Leads to every recipe of the profession you choose. Makes no new plans for gold.", collect = 1 },
+  { key = "cleaner", label = "Cleaner", about = "Sells what is in your bags and bank for the most gold. Crafts it first when that pays more.",
+    clean = 1, craft = 0, worth = 0, payback = 0 },
 }
 for _, p in ipairs(P.PROFILES) do setmetatable(p, { __index = P.BASE }) end

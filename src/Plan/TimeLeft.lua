@@ -56,8 +56,8 @@ function T.Left()
       total = total + n * ns.Sources.CastTime(l.recipe)
       if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
-    local ready, inBags = ns.ReadyToPost(l), ns.Postable(l.output) > 0
-    local banked = noBank and not inBags and ns.Bank(l.output) > 0
+    local ready, inBags = ns.ReadyToPost(l), ns.PlanPostable(l.output) > 0
+    local banked = noBank and not inBags and ns.PlanBank(l.output) > 0
     if not l.part and (n > 0 or ready and not banked) then post(l.output) end
     if ready and inBags and not noAuction and mail[1] and mail[1].back then postFirst = true end
   end
@@ -99,6 +99,10 @@ function T.Left()
     posts = true
   end
   if posts then go("Auctioneer") end
+  for _, i in ipairs(ns.ToVendor()) do
+    T.Add(todo, "vendor", i.id)
+    go(at.merchant and place or ns.ANY_VENDOR)
+  end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
   if T.busy then C_Timer.After(0, ns.Refresh) else last, plan.time = total, plan.time or total end

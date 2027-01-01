@@ -64,5 +64,5 @@ _Avoid_: Reservation, kept goods
 An exchange that gives a lasting balance.
 _Avoid_: Recipe worth learning
 
-**Leveler**, **Learner**, **Earner**, **Crafter**:
-The profiles. Leveler gives worth to skill, Learner has every recipe of a profession as its goal, Earner and Crafter give worth to gold alone.
+**Leveler**, **Learner**, **Earner**, **Crafter**, **Cleaner**:
+The profiles. Leveler gives worth to skill, Learner has every recipe of a profession as its goal, Earner and Crafter give worth to gold alone. Cleaner too, but only starts from goods the character already holds.

@@ -34,6 +34,7 @@ To change something, open the file of that job:
 | | `Plan/Current.lua` | The current plan and its lines, for every other file |
 | | `Data/Stock/Inventory.lua` | Bags, bank and awaited mail: how many we have, and how many more fit |
 | | `Data/Stock/Costs.lua` | What we paid for goods, and the gold at work |
+| | `Plan/Clean.lua` | What a profile that cleans may use or sell, and why the rest stays |
 | | `Plan/Usable.lua` | Which of our goods the plan may use as materials |
 | | `Plan/Needs.lua` | What the plan still needs, where to get it, and what it leaves over |
 | | `Base/Slices.lua` | Long work, spread over many frames and timed |
@@ -221,6 +222,13 @@ A module may read another module's table only inside functions, never while load
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 
+## Selling what the character holds
+- A profile with `clean` above 0, as Cleaner, sells all goods it may. `C.Cleans()` tells. It plans only crafts that use held goods, for no more runs than those go into, and no resales.
+- `Plan/Clean.lua` alone decides what may go. `ns.PlanBags`, `ns.PlanBank`, `ns.PlanPostable` and `ns.PlanVendorable` count it. In other profiles they give the counts of the game. `ns.ForSale()` lists the items, `ns.Staying()` the rest with the reason.
+- `ns.char.banked` is how many of each item in the bank may go, read while it is open. Nil until then: `ns.BankUnread()`. `ns.char.brought` counts goods that came into the bags for the plan. With the bags off, only those may go, so whatever brings goods in must call `ns.Brought(id, qty)`.
+- Goods nobody paid for have `unitCost` 0. `line.least` is what a vendor pays for one, and no post brings less. It is never stored as cost.
+- `ns.ToVendor()` lists what a vendor should get. Only with `clean` is he worth a trip, or the bank a visit, for that.
+
 ## The route of a collector
 - A profile with `collect` above 0, as Learner, makes no plan for gold. `C.Collects()` tells, `C.Collecting()` is the profession, kept in `ns.char.collect` by the ID of its spell.
 - `ns.char.lessons` has every recipe not known. One that cannot be planned for gold has no `inputs`, and the planner never sees it. `ns.char.known` counts the known ones by profession.
@@ -347,11 +355,12 @@ While a crafting profession was never opened, `NextStep()` only opens those, aft
 
 ## Settings and profile shortcut
 
-The main window gear opens and closes the settings window through `ns.UI.ToggleSettings()`, even during setup. It is a `ns.UI.NewWindow()` like the log. `UI/Settings.lua` uses Blizzard's `SettingsListSectionHeaderTemplate` for its three sections:
+The main window gear opens and closes the settings window through `ns.UI.ToggleSettings()`, even during setup. It is a `ns.UI.NewWindow()` like the log. `UI/Settings.lua` uses Blizzard's `SettingsListSectionHeaderTemplate` for its four sections:
 
 - General: profile, next-step key, minimap button (`ns.db.hideMinimap`), cancelling undercut auctions (`ns.db.keepUndercut` turns it off), and the gold-at-work limit (`ns.char.limit`, empty for the profile's share).
 - Leveler: profession to level (or all professions) and accepted loss per skill point (`ns.char.loss`).
 - Learner: profession whose recipes to collect (`ns.char.collect`).
+- Cleaner: whether it may sell from the bags and the bank. Saved as what is off (`ns.char.keepBags`, `ns.char.keepBank`) by `C.SetCleaning`.
 
 The window stages all edits together until Save. Cancel, Escape and closing it discard them. Refresh plan also saves them. The game refuses binding changes during combat. Save uses `C.Replan()` unless Refresh plan was pressed, the profile changed, or `C.SetLeveling(id)` reported a profession change while Leveler was active. Those cases use `C.RefreshPlan()`, via `C.SetProfile(key)` when switching profiles. `UI.ProfileMenu(parent, width, selected, pick)` builds both profile dropdowns. The main window shortcut calls `C.SetProfile(key)` right away and has no profession menus.
 

@@ -72,7 +72,7 @@ local function unposted()
   for _, l in ipairs(ns.Lines()) do keep(l) end
   for _, l in ipairs(ns.Skipped()) do -- some may be sold by hand since
     local other = by[l.output]
-    P.Recheck(l, math.max(0, ns.AtHand(l.output) - (other and other.toPost or 0)))
+    P.Recheck(l, math.max(0, ns.PlanAtHand(l.output) - (other and other.toPost or 0)))
     keep(l)
   end
   return kept
@@ -91,6 +91,7 @@ end
 local function owned(id) return ns.Owned(id) + ns.Unsold(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id)
+  if C.Cleans() then return ns.AfterDeliveries(id, ns.PlanAtHand(id) + ns.Mailed(id)) + ns.Unsold(id) end
   return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + ns.Unsold(id)
 end
 
@@ -135,10 +136,14 @@ local function adopt(plan)
   end
   -- What it leaves over and sells for more than it cost is posted too.
   for _, i in ipairs(ns.LeftOver()) do
-    if i.act == "post" and not ns.Line(i.id) then
-      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.Loose(i.id)), ns.char.paid[i.id])
-      P.Spare(l)
-      table.insert(plan.lines, l)
+    local line = ns.Line(i.id)
+    if i.act == "post" and (not line or C.Cleans()) then
+      local l = ns.GoodsLine(i.id, math.min(i.qty, ns.Loose(i.id)), ns.char.paid[i.id] or 0)
+      if line then P.Inherit(line, l) -- the plan makes more of what we hold
+      else
+        P.Spare(l)
+        table.insert(plan.lines, l)
+      end
     end
   end
   for _, b in ipairs(paid) do
@@ -248,7 +253,7 @@ local function planningEnv(job, recipes)
     recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
-    unused = {},
+    unused = {}, pays = C.Cleans() and cached(ns.Sources.VendorPays) or nil,
     deposit = function(id) return ns.db.deposit[id] or 0 end, price = price, rate = cached(ns.RegionSaleRate), daily = cached(ns.Sources.SoldPerDay),
     seconds = cached(ns.Sources.CastTime), fills = function(id, n, more)
       local empty, stack = space(id)
@@ -285,6 +290,24 @@ function C.RefreshLessons()
   end)
 end
 
+-- The recipes that touch nothing the player keeps.
+local function usable(opps)
+  local out = {}
+  for _, o in ipairs(opps) do if o.recipe and not ns.TouchesKept(o) then out[#out + 1] = o end end
+  return out
+end
+local function usableBy(recipes)
+  local out = {}
+  for id, list in pairs(recipes) do out[id] = usable(list) end
+  return out
+end
+-- Why a plan that cleans has nothing to craft or post.
+local function whyClean()
+  if ns.char.keepBags and ns.char.keepBank then return { { "Bags and bank are both off" }, { "Turn one on in the gear" } } end
+  if next(ns.ForSale()) then return { { "Nothing to craft or post now" }, { "A vendor gets the rest, or it stays" } } end
+  return { { "Nothing left to sell" } }
+end
+
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local earn, balance = ns.Exchanges.Quote(C.Wage(), ns.Incoming, C.Profile())
@@ -292,6 +315,7 @@ local function make(job)
   if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames
   if goals then opps = {} end -- only what is already made or left over stays
+  if C.Cleans() then opps, recipes = usable(opps), usableBy(recipes) end
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
   for id in pairs(ns.char.own) do ns.CountAtMost("own", id, ns.Owned(id)) end
@@ -344,7 +368,7 @@ local function make(job)
     local fitting = wanted(opps, env)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
-      or whyEmpty(fitting, env.price, budget)
+      or C.Cleans() and whyClean() or whyEmpty(fitting, env.price, budget)
   end
   local current = plan
   if not job.anyway and C.Poor(plan) then
@@ -391,7 +415,9 @@ function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
 function C.Skip(line, forever)
   ns.Deliveries.Skip({ line = line })
   local plan = ns.char.plan
-  if forever then ns.db.never[line.key] = true
+  if forever then
+    ns.db.never[line.key] = true
+    ns.LookAgain()
   else
     keepSkipped()
     if line.toPost > 0 then table.insert(plan.skipped, line) end
@@ -421,5 +447,6 @@ end
 -- never: true to leave this out of all plans, nil to allow it again.
 function C.Never(key, never)
   ns.db.never[key] = never
+  ns.LookAgain()
   C.Fresh()
 end

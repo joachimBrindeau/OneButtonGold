@@ -11,7 +11,7 @@ local function await(id, bag, slot, qty, unit)
   local sale = selling[id]
   local new = not (sale and next(sale.stacks) and ns.Awaiting(sale.at))
   if new then sale = { stacks = {} } selling[id] = sale end
-  sale.at, sale.stacks[bag .. ":" .. slot] = time(), { bag = bag, slot = slot, qty = qty, cost = ns.char.paid[id] }
+  sale.at, sale.stacks[bag .. ":" .. slot] = time(), { bag = bag, slot = slot, qty = qty, cost = ns.char.paid[id] or 0 }
   if not new then return end
   ns.Watch(id, function(change)
     if not ns.Awaiting(sale.at) then return ns.Watch(id, nil, "sell") end -- refused: these went elsewhere
@@ -56,10 +56,25 @@ end)
 -- The first stack of an item that is not in use and has no more than this many: its bag, slot and size.
 local function wholeStack(id, most)
   local bag, slot, n
-  ns.EachPostable(function(info, b, s)
-    if not n and info.itemID == id and not info.isLocked and info.stackCount <= most then bag, slot, n = b, s, info.stackCount end
+  ns.EachVendorable(id, function(info, b, s)
+    if not n and not info.isLocked and info.stackCount <= most then bag, slot, n = b, s, info.stackCount end
   end)
   return bag, slot, n
+end
+
+-- Goods from the bank can join a stack that the player keeps: puts them in an empty slot of their own, to be sold by the next click.
+local function splitStep(id, n)
+  local from, to
+  ns.EachVendorable(id, function(info, b, s) if not from and not info.isLocked and info.stackCount > n then from = { b, s } end end)
+  for slot = 1, C_Container.GetContainerNumSlots(0) do
+    if not to and not C_Container.GetContainerItemInfo(0, slot) then to = slot end
+  end
+  if not (from and to) then return end
+  return ns.Step("sell", ("Separate %s from your own"):format(ns.Goods(n, id)), function()
+    ClearCursor()
+    C_Container.SplitContainerItem(from[1], from[2], n)
+    C_Container.PickupContainerItem(0, to)
+  end, "They came from your bank. The next click sells them", { pass = "sell" .. id })
 end
 
 -- Left over goods that the Auction House pays less for than a vendor: one stack for each click, at any vendor we visit.
@@ -67,15 +82,18 @@ end
 function M.SellStep()
   for _, i in ipairs(ns.LeftOver()) do
     if i.act == "vendor" and not ns.Core.Passed("sell" .. i.id) then
-      local bag, slot, n = wholeStack(i.id, math.min(i.qty, ns.PostingStock(i.id), ns.Loose(i.id)))
+      local most = math.min(i.qty, ns.VendorStock(i.id))
+      local bag, slot, n = wholeStack(i.id, most)
       if n then
-        local unit = ns.Sources.VendorPays(i.id)
+        local unit, paid = ns.Sources.VendorPays(i.id), ns.char.paid[i.id]
         return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
           if not ns.at.merchant then return end -- elsewhere the same call would use the item
           await(i.id, bag, slot, n, unit)
           C_Container.UseContainerItem(bag, slot)
-        end, ("Not in your plan. The Auction House pays less. They cost you %s"):format(ns.Money(n * ns.char.paid[i.id])), { pass = "sell" .. i.id })
+        end, "Not in your plan. The Auction House pays less." .. (paid and " They cost you " .. ns.Money(n * paid) or ""), { pass = "sell" .. i.id })
       end
+      local split = most > 0 and ns.char.keepBags and ns.Core.Cleans() and splitStep(i.id, most)
+      if split then return split end
     end
   end
 end

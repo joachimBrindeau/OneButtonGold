@@ -106,7 +106,9 @@ end)
 -- What one of these goods must bring back: its cost, and the deposit that a cancel loses. Nil when we do not know both.
 local function costOf(id)
   local unit, deposit = ns.Ledger.UnitCost(ns.Name(id)), ns.db.deposit[id]
-  return unit and deposit and unit + deposit
+  local cleans = ns.Core.Cleans()
+  if unit == 0 and not cleans then return end -- loot that came back would only fill the bags
+  return unit and deposit and math.max(unit, cleans and ns.Sources.VendorPays(id) or 0) + deposit
 end
 
 -- The price to ask instead. Nil when too few are cheaper to matter, or when it would not pay, or not be free to cancel.

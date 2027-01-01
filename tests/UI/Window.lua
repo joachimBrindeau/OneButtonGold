@@ -395,7 +395,7 @@ do
   G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
   G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
   eq(menu.point, "TOPLEFT", "at the top left") G.has(about(menu), "most gold per hour")
-  local all = G.choices() eq(#all, 4, "every profile") eq(all[1].chosen, true, "the current one is marked")
+  local all = G.choices() eq(#all, 5, "every profile") eq(all[1].chosen, true, "the current one is marked")
   G.has(about(all[3]), "Leveler") G.has(about(all[3]), "profession skill")
   all[2].pick() eq(core.Profile().key, "crafter", "chosen") eq(G.choices()[2].chosen, true, "marked") G.has(about(menu), "More AFK", "the closed menu follows")
   local check = open().minimap eq(check.checked, true, "the minimap button is on")
@@ -446,7 +446,7 @@ do
   eq(G.settings(), nil, "ordinary Escape closes settings through UISpecialFrames") eq(G.ns.db.hideMinimap, nil, "Escape discards edits")
 end
 
-do -- All three sections are available without switching profiles first.
+do -- All sections are available without switching profiles first.
   local core = G.start(true)
   local window, char = OneButtonGoldFrame, OneButtonGoldCharDB
   window:Show()
@@ -459,8 +459,8 @@ do -- All three sections are available without switching profiles first.
   for _, frame in ipairs(G.made) do
     if frame.parent == options and frame.Title and frame:IsShown() then headers[#headers + 1] = frame.Title:GetText() end
   end
-  eq(table.concat(headers, ", "), "General, Leveler, Learner", "the native section headers in order")
-  for _, field in ipairs({ "profile", "key", "minimap", "cancel", "limit", "level", "loss", "collect" }) do
+  eq(table.concat(headers, ", "), "General, Leveler, Learner, Cleaner", "the native section headers in order")
+  for _, field in ipairs({ "profile", "key", "minimap", "cancel", "limit", "level", "loss", "collect", "bags", "bank" }) do
     eq(options[field]:IsShown(), true, field .. " is visible in Earner")
   end
   eq(#G.choices(options.collect), 2, "Learner offers each profession without an All option")

@@ -79,6 +79,7 @@ function C.Phases()
   for _, i in ipairs(ns.LeftOver()) do
     if i.act ~= "collect" then table.insert(i.act == "vendor" and sell or keep, i) end
   end
+  if C.Cleans() then tAppendAll(keep, ns.Staying()) end
   local phases = {}
   for _, p in ipairs({
     { key = "vendor", label = "Buy from vendor", items = buy.vendor },

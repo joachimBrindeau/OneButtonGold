@@ -24,23 +24,31 @@ function ns.PaymentView(way, incoming, claims, items)
 end
 
 -- Loose to sell or use, including goods not yet in the bags.
-function ns.Loose(id) return math.max(0, ns.AfterDeliveries(id, ns.AtHand(id)) - ns.ToPost(id)) end
+function ns.Loose(id) return math.max(0, ns.AfterDeliveries(id, ns.PlanAtHand(id)) - ns.ToPost(id)) end
 -- In the bags and free for the plan's other work.
-function ns.Free(id) return math.max(0, ns.AfterDeliveries(id, ns.Bags(id)) - ns.ToPost(id)) end
+function ns.Free(id) return math.max(0, ns.AfterDeliveries(id, ns.PlanBags(id)) - ns.ToPost(id)) end
 
 -- Mail not needed for deliveries after those in the bags, before bank stock.
-function ns.ArrivingMail(id) return math.min(ns.Mailed(id), ns.AfterDeliveries(id, ns.Bags(id) + ns.Mailed(id))) end
+function ns.ArrivingMail(id) return math.min(ns.Mailed(id), ns.AfterDeliveries(id, ns.PlanBags(id) + ns.Mailed(id))) end
 -- Materials we can use now or after taking the mail.
 function ns.Arriving(id) return ns.Free(id) + ns.ArrivingMail(id) end
 -- Tradable bag stock not held back for deliveries, with its first stack location.
 function ns.PostingStock(id)
-  local n, loc = ns.Postable(id)
+  local n, loc = ns.PlanPostable(id)
   return ns.AfterDeliveries(id, n), loc
 end
+-- What can be posted without waiting for mail.
+function ns.PlanAtHand(id) return ns.PlanPostable(id) + ns.PlanBank(id) end
+-- What a vendor may have of what is in the bags.
+function ns.VendorStock(id)
+  if ns.Core.Cleans() then return ns.AfterDeliveries(id, ns.PlanVendorable(id)) end
+  return math.min(ns.PostingStock(id), ns.Loose(id))
+end
+local function owned(id) return ns.PlanBags(id) + ns.PlanBank(id) + ns.Mailed(id) end
 
 -- Goods to post that the player put in the bank, and what else is there: only that is material.
 local function bankAfterDeliveries(id)
-  return math.min(ns.Bank(id), ns.AfterDeliveries(id, ns.Owned(id)))
+  return math.min(ns.PlanBank(id), ns.AfterDeliveries(id, owned(id)))
 end
 function ns.BankedGoods(id, toPost)
   if toPost <= 0 then return 0 end
@@ -53,7 +61,7 @@ function ns.BankedMaterials(id) return bankAfterDeliveries(id) - ns.BankedGoods(
 -- Materials we own, optionally including up to spare copies set aside for posting.
 function ns.Incoming(id, spare)
   local n = ns.Arriving(id) + ns.BankedMaterials(id)
-  return spare and math.min(n + spare, ns.AfterDeliveries(id, ns.Owned(id))) or n
+  return spare and math.min(n + spare, ns.AfterDeliveries(id, owned(id))) or n
 end
 -- True for a material that we paid for and still have, or wait for.
 function ns.PaidFor(id) return ns.char.paid[id] ~= nil and ns.Incoming(id) > 0 end

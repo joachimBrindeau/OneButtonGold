@@ -223,6 +223,11 @@ local function priceOf(g, tiers)
   g.from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
   if not tiers then g.from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
   if unit then return true end
+  -- A vendor pays more: no longer to post, so that he gets it.
+  if g.line.spare and ns.Planner.Least(g.line) > g.line.unitCost then
+    if low then ns.Sources.live[g.id] = { price = low } end
+    return ns.Planner.Recheck(g.line, 0)
+  end
   ns.Planner.Hold(g.line, -g.margin)
   ns.Log("held", { id = g.id, why = ns.LOSS:format(ns.Money(-g.margin)) })
 end

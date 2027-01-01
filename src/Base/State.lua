@@ -48,6 +48,9 @@ ns.On("PLAYER_LOGIN", function()
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.
   -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
   -- char.level: the spell of the only profession to level, nil for all.
+  -- char.keepBags, char.keepBank: true when Cleaner may not sell from there.
+  -- char.banked: how many of each item in the bank Cleaner may sell, as last seen. Nil until it was open once.
+  -- char.brought: goods in the bags that came there for the plan of Cleaner, by item.
   -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.
   -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.
@@ -66,5 +69,5 @@ ns.On("PLAYER_LOGIN", function()
   -- False when he refuses to teach it to us.
   -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "log", "spots", "totals", "sold",
-    "returning", "expired", "undercut", "deliveries", "own" }) do char[k] = char[k] or {} end
+    "returning", "expired", "undercut", "brought", "deliveries", "own" }) do char[k] = char[k] or {} end
 end)

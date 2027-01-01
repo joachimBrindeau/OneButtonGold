@@ -18,7 +18,7 @@ function P.WayGold(way)
   return math.max(0, way.cost, way.chain and way.chain.peak or 0)
 end
 -- What one must bring at least. loss: what the player accepts to lose on each for the skill it gave.
-function P.Least(line) return line.unitCost - (line.loss or 0) end
+function P.Least(line) return math.max(line.unitCost - (line.loss or 0), line.least or 0) end
 function P.Floor(line) return math.max(1, math.ceil(P.Least(line) / (1 - AH_CUT))) end
 -- Whether a sale covers what the goods cost. toBuy: the part of that cost still to pay, which may get dearer.
 function P.Covers(income, cost, toBuy) return income >= cost + toBuy * (P.SLIPPAGE - 1) end
@@ -50,3 +50,5 @@ function P.Share(sold, expired, rate)
   local weight = rate and P.PROVEN or 1
   return (sold + (rate or 1) * weight) / (sold + expired + weight)
 end
+-- What posting one should bring: its price after the cut when it sells, less the deposit when it does not.
+function P.Expected(price, share, deposit) return P.Net(price) * share - (1 - share) * deposit end

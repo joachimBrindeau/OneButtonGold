@@ -36,6 +36,7 @@ local automatic -- the next purchase that needs no click
 
 local function received(id, qty, unit, resale)
   ns.Pay(id, resale and math.max(unit, resale.unitCost) or unit)
+  ns.Brought(id, qty)
   if not ns.Worthwhile.Teaches(id) then ns.Core.Began() end
   ns.char.refused[id] = nil
   ns.Log("bought", { id = id, qty = qty, copper = -qty * unit })
@@ -115,7 +116,10 @@ end)
 -- arrive: they may be the last ones he had. So does what the profile has no use for.
 function M.DropBlocked()
   if arriving() then return end
-  for _, l in ipairs(ns.Lines()) do if ns.Core.Useless(l) then ns.Drop(l, "Gives no skill") end end
+  for _, l in ipairs(ns.Lines()) do
+    local why = ns.Core.Useless(l)
+    if why then ns.Drop(l, why) end
+  end
   -- A delivery ends with the resale it was for. A refused one still tells why, and a paid one still waits for its goods.
   local step = ns.Deliveries.Next()
   if step and not step.refused and not ns.char.merchantOrder then ns.Deliveries.Adopted() end

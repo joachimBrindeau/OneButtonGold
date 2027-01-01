@@ -15,7 +15,7 @@ for i, p in ipairs(P.PROFILES) do
   for _, name in ipairs({ "gold", "share", "maxListed" }) do assert(p[name] > 0 and p[name] <= 1, p.key .. "." .. name .. " is a part of a whole") end
   assert(p.listed <= p.maxListed, p.key .. " starts with more than its most")
 end
-eq(P.PROFILES[1].key, "earner", "the default") for _, key in ipairs({ "earner", "crafter", "leveler", "learner" }) do eq(seen[key], true, key .. " is saved by players") end
+eq(P.PROFILES[1].key, "earner", "the default") for _, key in ipairs({ "earner", "crafter", "leveler", "learner", "cleaner" }) do eq(seen[key], true, key .. " is saved by players") end
 
 -- One setting at a time, against the same world.
 local function runs(profile, w)
@@ -39,6 +39,19 @@ local function proven(profile) return runs(profile, { rate = function() return 1
 eq(proven({}), 100, "our own sales raise it to what sells in a day") eq(proven({ demand = 0.5 }), 50, "demand")
 local function waits(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 0.5 end }) end
 eq(waits({}), 1, "two days for one is fine when it pays well") eq(waits({ hold = 3 }), 0, "hold")
+do -- clean: only what uses something we hold, and no more of it than that goes into
+  local function world(free, vendor) return { recipes = { recipe(3, { 1, 2, 6, 1 }) }, prices = { [1] = sale(100), [6] = sale(100), [3] = sale(2000) }, free = free, vendor = vendor } end
+  eq(runs({}, world()) > 0, true, "others buy everything") eq(runs({ clean = 1 }, world()), 0, "clean")
+  eq(runs({ clean = 1 }, world({ [1] = 10 })), 5, "buys the rest for what we hold") eq(runs({ clean = 1 }, world({ [1] = 9 })), 5, "the last one needs one more bought")
+  local w = world({ [1] = 10 }) w.prices[3] = sale(250)
+  eq(runs({ clean = 1 }, w), 0, "selling the goods brings more")
+  local pays = function(id) return id == 1 and 1500 or 0 end
+  local r = recipe(3, { 1, 2 })
+  local env = G.env({ recipes = { [3] = { r } }, prices = { [1] = sale(100), [3] = sale(2000) }, free = function(id) return id == 1 and 10 or 0 end, have = function(id) return id == 1 and 10 or 0 end })
+  env.profile = setmetatable({ clean = 1 }, { __index = P.BASE })
+  eq(#P.Plan({ r }, env, 1000000).lines, 1, "crafted without a better price") env.pays = pays
+  eq(#P.Plan({ r }, env, 1000000).lines, 0, "a vendor pays more for the goods than the craft brings")
+end
 do -- payback
   local prices = { [1] = sale(100), [3] = sale(1000) }
   local env = G.env({ prices = prices })

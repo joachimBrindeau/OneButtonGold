@@ -22,6 +22,8 @@ src/Base/Visits.lua
 src/Base/Text.lua
 src/Base/Keys.lua
 src/Plan/Current.lua
+# Before the inventory: its bag watches need the counts of now.
+src/Plan/Clean.lua
 src/Data/Stock/Inventory.lua
 src/Data/Stock/Costs.lua
 src/Plan/Usable.lua

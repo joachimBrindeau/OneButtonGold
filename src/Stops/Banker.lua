@@ -11,7 +11,7 @@ local function fitting(id, qty)
   for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = total < qty and C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == id and info.stackCount <= room - total then
+      if info and info.itemID == id and info.stackCount <= room - total and ns.MayTake(info, bag, slot) then
         total = total + info.stackCount
         if not info.isLocked then stacks[#stacks + 1], asked = { bag, slot }, asked + info.stackCount end
       end

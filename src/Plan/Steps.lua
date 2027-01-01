@@ -20,7 +20,7 @@ local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
       local here = ns.PostingStock(line.output) > 0
-      if here and not ns.at.ah or not here and not inBags and ns.KeptAside(line.output) == 0 and ns.Bank(line.output) == 0 then
+      if here and not ns.at.ah or not here and not inBags and ns.KeptAside(line.output) == 0 and ns.PlanBank(line.output) == 0 then
         return auctionTrip("post", "post")
       end
     end
@@ -32,6 +32,18 @@ local function buy(id, qty)
   local near = ns.NearestVendor(id)
   return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
+end
+
+-- To a vendor with what only he should get. Not while we are at one: he was offered what he can have.
+local function vendorTrip()
+  if ns.at.merchant then return end
+  for _, i in ipairs(ns.ToVendor()) do
+    local n = math.min(i.qty, ns.VendorStock(i.id))
+    if n > 0 then
+      local near = ns.Nearest(ns.ANY_VENDOR)
+      return C.Go("sell", ("Sell %s to %s"):format(ns.Goods(n, i.id), near and near.name or "any vendor"), near, "The Auction House pays less", { pass = i.pass })
+    end
+  end
 end
 
 -- Nothing to do right here: say where to go. What does not fit in the bags is passed over, because crafting and
@@ -90,6 +102,7 @@ local function directions(auctionCapped)
   if makeRoom then return makeRoom end
   local buying = ah[1] and (ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auctionTrip("ah", "buy"))
   local trip = buying or post() or not ns.at.ah and ns.ToCancel()[1] and auctionTrip("cancel", "cancel")
+  trip = trip or vendorTrip()
   if trip then return trip end
   if not tight then
     if capped then return C.CapStep("plan", poor) end
@@ -141,6 +154,9 @@ local function nextStep()
   end
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
+  if ns.BankUnread() and not C.Passed("bank") then
+    return C.Go("bank", "Open your bank to see what can be sold", ns.Nearest("Banker"), "Once is enough. The settings can leave your bank alone", { pass = "bank" })
+  end
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
@@ -154,6 +170,13 @@ local function nextStep()
   end
   if collecting then return blocked or ns.Lesson.Away() or ns.Collector.Rest() end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
+  if C.Cleans() then
+    if ns.char.keepBags and ns.char.keepBank then
+      return ns.Step("plan", "Turn on your bags or bank in the settings", nil, "Cleaner may sell from neither now")
+    end
+    if C.Unsold() and not C.Passed("ah") then return auction("plan", "sell what you have", { pass = "ah" }) end
+    if not next(ns.ForSale()) then return ns.Step("plan", "Nothing left to sell", C.NewPlan, "What stays is listed under Keep for later. Click to look again") end
+  end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
   if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
@@ -165,7 +188,8 @@ local function nextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
-  return ns.Step("plan", "Nothing to do now", C.NewPlan, "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
+  return ns.Step("plan", C.Cleans() and "Nothing left to sell" or "Nothing to do now", C.NewPlan,
+    "The next plan follows by itself, at the latest when you visit the Auction House. Click to look again now")
 end
 
 function C.NextStep()

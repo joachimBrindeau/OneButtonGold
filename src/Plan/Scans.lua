@@ -131,7 +131,7 @@ end
 -- missing: after a complete scan too, ask only for what it did not read, if anything.
 local function start(missing)
   if ns.at.ah and not scan then
-    local n, ids, wanted, bound = ns.char.scan, {}, ns.Sources.Wanted(ns.Lines())
+    local n, ids, wanted, bound = ns.char.scan, {}, ns.Sources.Wanted(ns.Lines(), C.Cleans() and ns.ForSale())
     if not (n and n.done and time() - n.at < ns.Sources.NEW and (missing or n.ended ~= "done")) then n = { at = time(), found = 0, lost = 0, took = 0, done = {} } end
     for _, id in ipairs(bound) do n.done[id] = true end -- after a reload the game may not know that yet
     for _, id in ipairs(wanted) do if not n.done[id] then ids[#ids + 1] = id end end
@@ -172,6 +172,15 @@ local function newer(at)
 end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
+
+-- True when the Auction House has work that no plan knows of yet: goods to sell that no scan read, or that the next plan posts.
+function C.Unsold()
+  if not C.Cleans() or ns.at.ah then return false end
+  local read = (ns.char.scan or {}).done or {}
+  for id in pairs(ns.ForSale()) do if not (read[id] or C.Passed("sell" .. id)) then return true end end
+  for _, i in ipairs(ns.LeftOver()) do if i.act == "post" and not C.Passed(i.pass) then return true end end
+  return false
+end
 
 -- True while a plan that was begun still leads to a vendor. It stays then, for a day at most: posting a full load is no
 -- reason to change it. What the Auction House sells needs a new plan at each visit, with its price checks.
@@ -272,7 +281,7 @@ end
 
 -- Prices may have changed, at a new visit or after a scan: goods on hold are looked at again.
 function C.Recheck()
-  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.AtHand(l.output)) end
+  for _, l in ipairs(ns.Lines()) do P.Recheck(l, ns.PlanAtHand(l.output)) end
 end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() answered() end)

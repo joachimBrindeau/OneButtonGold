@@ -43,6 +43,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
    - Leveler: only levels your professions, all of them or the one you choose under Leveler in settings. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you set an allowed loss there. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
    - Learner: leads to every recipe of the profession you choose under Learner in settings. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
+   - Cleaner: sells what is in your bags and bank for the most gold. It crafts your goods first when that pays more, and buys missing materials for it, then uses the Auction House or a vendor, whichever brings more. Quest items, equipment sets, crafting tools, soulbound goods that are not grey, and goods without a known price stay. Right-click a row and choose "Never suggest" for what you want to keep, such as potions.
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
@@ -54,6 +55,7 @@ Click the gear in the main window to open settings, whichever profile you use.
 - **General:** Choose a profile, set the key for the next step, show or hide the minimap button, choose whether to offer to cancel undercut auctions, and set the most gold to have at work. Leave the limit empty for automatic budgeting.
 - **Leveler:** Choose one profession or all of them, and set the most gold to lose for a skill point.
 - **Learner:** Choose the profession whose recipes you want to collect.
+- **Cleaner:** Choose whether it may sell from your bags, your bank or both.
 
 Changes in the settings window take effect together when you click **Save**. **Cancel**, Escape or closing the window discards them. **Refresh plan** also saves them and asks for a new plan even if you have already begun one. Changing the profile, or changing the profession while using Leveler, also refreshes the plan. If prices are too old, the new plan waits for your next Auction House visit.
 

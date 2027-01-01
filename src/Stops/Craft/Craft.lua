@@ -180,6 +180,7 @@ local function made(l, order)
     ns.Planner.Paid(l, unit)
   end
   ns.Pay(recipe.output, spent / recipe.yield)
+  ns.Brought(recipe.output, recipe.yield)
   ns.Log("crafted", { id = recipe.output, qty = recipe.yield })
   cooling = recipe.recipe
   ns.Refresh()

@@ -12,8 +12,17 @@ end
 function G.unbound(id) return G.bound[id] == true and 0 or math.max(0, (G.bag[id] or 0) - (G.bound[id] or 0)) end
 
 return function()
+  -- By item. quality: 0 is poor. suffix: of random gear. quest, sets: true for a quest item, or one in an equipment set.
+  -- bankBound: true when what lies in the bank is soulbound.
+  G.quality, G.suffix, G.quest, G.sets, G.bankBound = {}, {}, {}, {}, {}
+  Enum.ItemQuality = Enum.ItemQuality or { Poor = 0 }
+  Enum.ItemBind = Enum.ItemBind or { Quest = 4 }
+  local function quality(id) return G.quality[id] or id == 3 and 3 or 1 end
+  local function stack(id, n, bound)
+    return { itemID = id, stackCount = n, isBound = bound, isLocked = G.locked[id], quality = quality(id), hyperlink = "|h[Item" .. id .. (G.suffix[id] or "") .. "]|h" }
+  end
   C_Item = { GetItemID = function(loc) return loc.id end, GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
-    GetItemIconByID = function() return 1 end, GetItemQualityByID = function(id) return id == 3 and 3 or 1 end, RequestLoadItemDataByID = none,
+    GetItemIconByID = function() return 1 end, GetItemQualityByID = quality, RequestLoadItemDataByID = none,
     GetItemInfoInstant = function(item)
       local id = tonumber(item) or tonumber(item:match("^Item(%d+)$"))
       if G.bags[id] then return id, nil, "Bag", nil, nil, 1, 0 end
@@ -67,10 +76,12 @@ return function()
     GetContainerNumFreeSlots = function(b) return b == 0 and G.slots or G.worn[b] and 0 or 9, (b == 0 or G.worn[b]) and 0 or 32 end, GetContainerNumSlots = function(b) return b == 6 and 98 or G.worn[b] or 30 end, -- item N lies in slot N
     -- Soulbound ones lie ten slots further.
     GetContainerItemInfo = function(b, s)
-      if b == 6 then return (G.bank[s] or 0) > 0 and { itemID = s, stackCount = G.bank[s], isLocked = G.locked[s] } or nil end
+      if b == 6 then return (G.bank[s] or 0) > 0 and stack(s, G.bank[s], G.bankBound[s] or false) or nil end
       local id = s > 10 and s - 10 or s
       local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
-      if n > 0 and (G.lies[id] or 0) == b then return { itemID = id, stackCount = n, isBound = s > 10, isLocked = G.locked[id] } end
-    end }
+      if n > 0 and (G.lies[id] or 0) == b then return stack(id, n, s > 10) end
+    end,
+    GetContainerItemQuestInfo = function(b, s) return { isQuestItem = G.quest[b ~= 6 and s > 10 and s - 10 or s] or false } end,
+    GetContainerItemEquipmentSetInfo = function(b, s) return G.sets[b ~= 6 and s > 10 and s - 10 or s] or false end }
   ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { id = s, GetBagAndSlot = function() return b, s end } end }
 end

@@ -110,6 +110,10 @@ function ns.ToWithdraw()
     local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
     if qty > 0 then out[#out + 1] = { id = l.output, qty = qty } end
   end
+  for _, i in ipairs(ns.ToVendor()) do
+    local qty = math.min(i.qty - ns.VendorStock(i.id), ns.BankedMaterials(i.id))
+    if qty > 0 then out[#out + 1] = { id = i.id, qty = qty } end
+  end
   return out
 end
 
@@ -146,9 +150,26 @@ end
 -- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
 local WAITS = "Keep it for a better price"
+-- For goods nobody paid for: what brings the most, counting that posted goods may not sell. A vendor always buys.
+local function adviceForLoot(id)
+  local vendor, sale = ns.Sources.VendorPays(id), ns.Loose(id) > 0 and ns.Sources.Price(id)
+  local toVendor = "Sell for " .. ns.Money(vendor) .. " each"
+  if not sale then
+    if vendor > 0 and C_Item.GetItemQualityByID(id) == Enum.ItemQuality.Poor then return toVendor, "vendor" end
+    return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known"
+  end
+  local sold, expired = ns.Sources.Sales(ns.Name(id))
+  local share = ns.Planner.Share(sold, expired, ns.RegionSaleRate(id))
+  local function brings(price) return ns.Planner.Expected(price, share, ns.db.deposit[id] or 0) end
+  local now = brings(sale.now)
+  if now > vendor then return "Your next plan posts it, " .. ns.Signed(now, ns.Rounded) .. " each", "post" end
+  if vendor == 0 or brings(sale.median) > vendor then return WAITS end
+  return toVendor, "vendor"
+end
 local function advice(id, why, known, unbound)
+  if not ns.char.paid[id] then return adviceForLoot(id) end
   if known.tools[ns.Name(id)] then return "Keep it, a tool to craft with" end
-  local ours = (known.goods[id] or ns.db.vendor[id]) and not ns.db.never[ns.VendorKey(id)] or nil
+  local ours = (ns.Core.Cleans() or known.goods[id] or ns.db.vendor[id]) and not ns.db.never[ns.VendorKey(id)] or nil
   local owned = ns.Stored(id)
   if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
   local vendor, bags = ns.Sources.VendorPays(id), ns.Bags(id)
@@ -171,8 +192,14 @@ end
 local function leftOver(lines, inMail)
   local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
-  for id in pairs(inMail and ns.char.mail or ns.char.paid) do
-    local owned = ns.char.paid[id] and ns.Stored(id)
+  local cleans = ns.Core.Cleans()
+  local ids = inMail and ns.char.mail or ns.char.paid
+  if cleans and not inMail then
+    ids = ns.ForSale()
+    for id in pairs(ns.char.paid) do if ns.Mailed(id) > 0 then ids[id] = true end end
+  end
+  for id in pairs(ids) do
+    local owned = (cleans or ns.char.paid[id]) and (cleans and ns.PlanVendorable(id) + ns.PlanBank(id) or ns.Stored(id))
     if owned and (not inMail or owned == 0) then
       local qty = ns.AfterDeliveries(id, owned + ns.Mailed(id)) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
       if qty > 0 and not ns.Worthwhile.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
@@ -188,12 +215,25 @@ local function leftOver(lines, inMail)
     end
     return counts[id] or 0
   end
-  for _, i in ipairs(out) do i.advice, i.act = advice(i.id, i.why, known, unbound) end
+  for _, i in ipairs(out) do
+    i.advice, i.act = advice(i.id, i.why, known, unbound)
+    i.pass = cleans and "sell" .. i.id or nil
+  end
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
 end
 
 function ns.LeftOver(lines) return leftOver(lines) end
+
+-- Goods that a vendor should get and the player did not skip. Only a profile that cleans goes there, or to the bank, for them.
+ns.ANY_VENDOR = "Repair" -- as Questie names those who repair: all of them trade
+function ns.ToVendor()
+  local out = {}
+  for _, i in ipairs(ns.Core.Cleans() and leftOver() or {}) do
+    if i.act == "vendor" and not ns.Core.Passed(i.pass) then out[#out + 1] = i end
+  end
+  return out
+end
 
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
 -- Then returned auctions (back). At the mailbox, only the visible inbox is used.

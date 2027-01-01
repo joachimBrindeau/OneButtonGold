@@ -778,7 +778,7 @@ eq(part.runs, 0, "a manual craft still counts when the delivery needed the outpu
 
 craftDelivery()
 G.cast = 3000
-C.Profile = function() return { craft = 2 } end
+C.Profile = function() return { craft = 2, clean = 0 } end
 local withCraft = ns.Time.Left()
 G.bag[1] = 1
 ns.Deliveries.SizeCrafts()

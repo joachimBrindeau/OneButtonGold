@@ -101,6 +101,7 @@ local function save(refresh)
   saveKey()
   if choices.collect then ns.Core.SetCollecting(choices.collect) end
   if choices.level ~= nil and ns.Core.SetLeveling(choices.level or nil) then refresh = true end
+  if ns.Core.SetCleaning(not options.bags:GetChecked(), not options.bank:GetChecked()) then refresh = true end
   if choices.profile and ns.Core.SetProfile(choices.profile) then return end
   if refresh then ns.Core.RefreshPlan() else ns.Core.Replan() end
 end
@@ -186,6 +187,9 @@ local function create()
   options.loss = moneyRow("Most to lose for a skill point", "OneButtonGoldLoss", scroll)
   heading("Learner")
   options.collect = professionMenu("Profession to collect for", "collect", nil, "Learner leads to every recipe you do not know for this profession.")
+  heading("Cleaner")
+  options.bags = checkbox("Sell from your bags")
+  options.bank = checkbox("Sell from your bank")
   options:SetHeight(height + 8)
   MoneyInputFrame_SetNextFocus(options.limit, options.loss.gold)
   MoneyInputFrame_SetPreviousFocus(options.loss, options.limit.copper)
@@ -205,6 +209,8 @@ local function create()
     end
     options.minimap:SetChecked(not ns.db.hideMinimap)
     options.cancel:SetChecked(not ns.db.keepUndercut)
+    options.bags:SetChecked(not ns.char.keepBags)
+    options.bank:SetChecked(not ns.char.keepBank)
     key = GetBindingKey(ns.UI.NEXT_BINDING) or false
     drawKey()
     scroll:ScrollToBegin(true)

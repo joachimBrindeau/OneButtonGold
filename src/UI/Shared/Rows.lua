@@ -26,11 +26,11 @@ function ns.UI.OnRoute(learn) return learn ~= nil and learn.stop ~= nil and (lea
 
 -- Whether the row has a gear and right-click menu, and which menu is offered.
 local function menuOf(item)
-  return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson"))
+  return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson") or item.pass and "goods")
 end
 
 local function menuKey(item)
-  return item.line and item.line.key or item.learn and ns.LessonKey(item.learn)
+  return item.line and item.line.key or item.learn and ns.LessonKey(item.learn) or item.pass
 end
 
 local function clicked(row, button)
@@ -58,7 +58,8 @@ local function clicked(row, button)
       menu:CreateButton("Never suggest", function()
         local live = target()
         if not live then return end
-        if live.line then ns.Core.Skip(live.line, true) else ns.Core.Never(ns.LessonKey(live.learn), true) end
+        if live.line then return ns.Core.Skip(live.line, true) end
+        ns.Core.Never(live.pass and ns.VendorKey(live.id) or ns.LessonKey(live.learn), true)
       end)
     end)
   end

@@ -81,11 +81,11 @@ function ns.UI.RowTooltip(row)
     if l.days then GameTooltip_AddDisabledLine(GameTooltip, ("From %d days of listings, not sales."):format(l.days)) end -- nil: never seen in a scan
     if l.held then
       addValue("Brings now, after the cut", ns.Money(l.unitCost - l.held))
-      GameTooltip_AddErrorLine(GameTooltip, "On hold: others ask less than it cost you.")
+      GameTooltip_AddErrorLine(GameTooltip, l.unitCost > 0 and "On hold: others ask less than it cost you." or "On hold: a vendor pays more.")
     end
   end
   if item.advice then
-    addValue("Costs you", ns.Money(ns.char.paid[d.id]))
+    if ns.char.paid[d.id] then addValue("Costs you", ns.Money(ns.char.paid[d.id])) end
     addValue("Not used because", item.why)
   end
   if item.craft then
@@ -118,7 +118,7 @@ function ns.UI.RowTooltip(row)
       GameTooltip_AddInstructionLine(GameTooltip, "Click to mark the nearest " .. learn.from .. " on your map")
     end
   end
-  if l or learn then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
+  if l or learn or item.pass then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
   if e then
     local at, t = e.at and date("*t", e.at), e.total
     if at or e.qty then addValue(d.lead, at and GameTime_GetFormattedTime(at.hour, at.min, true) or e.qty) end

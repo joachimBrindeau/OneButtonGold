@@ -187,6 +187,7 @@ function L.Returned(m, count)
   local before = ns.Unsold(m.id)
   if m.kind == "cancelled" then ns.Auction.CollectedCancel(m.id, count) end
   ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
+  ns.Brought(m.id, count)
   local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
   local n, _, _, own = settle(m.item, count)
   ns.Count("own", m.id, own)
@@ -198,16 +199,18 @@ function L.Returned(m, count)
     ns.Log(m.kind, { id = m.id, qty = ours, copper = lost, profit = lost })
   end
   if m.kind == "expired" then ns.Sources.AddSales(m.item, 0, count) end -- a cancel says nothing about demand
-  if unit then ns.Pay(m.id, unit) end
+  if unit and unit > 0 then ns.Pay(m.id, unit) end
   local l = ns.Line(m.id)
   if l then
     if unit then ns.Planner.Inherit(l, { toPost = 0, unitCost = unit, loss = loss }) end -- they may allow less of a loss
     return ns.Planner.Returned(l, count, count - (before - ns.Unsold(m.id)))
   end
-  if not unit then return end
+  if not unit or unit == 0 and not ns.Core.Cleans() then return end -- loot is the player's own again
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
   ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
-  table.insert(ns.char.plan.lines, ns.GoodsLine(m.id, n, unit, loss))
+  local new = ns.GoodsLine(m.id, n, unit, loss)
+  if unit == 0 then ns.Planner.Spare(new) end
+  table.insert(ns.char.plan.lines, new)
 end
 
 -- own: how many of them the player bought for himself. Less than zero for goods that came back.
@@ -232,5 +235,5 @@ function L.BoughtBack(id, qty, own, unit, cost)
   local log, t = ns.char.log, ns.char.totals[id]
   for i = #log, math.max(1, #log - 1), -1 do if log[i].kind == "vendored" and log[i].qty == 0 then table.remove(log, i) end end
   if t and t.sold == 0 and t.unsold == 0 and math.abs(t.profit) < 1 then ns.char.totals[id] = nil end
-  ns.Pay(id, cost) -- a new plan may have forgotten it
+  if cost > 0 then ns.Pay(id, cost) end -- a new plan may have forgotten it. Loot stays unpaid
 end

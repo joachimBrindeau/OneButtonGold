@@ -7,7 +7,7 @@ function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
 function ns.Stored(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
 function ns.Bank(id) return ns.Stored(id) - ns.Bags(id) end
 -- The native slot data of each stack in the bags.
-local function eachStack(visit)
+function ns.EachStack(visit)
   for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -17,7 +17,7 @@ local function eachStack(visit)
 end
 -- Only those that are not bound, which nothing else tells.
 function ns.EachPostable(visit)
-  eachStack(function(info, bag, slot) if not info.isBound then visit(info, bag, slot) end end)
+  ns.EachStack(function(info, bag, slot) if not info.isBound then visit(info, bag, slot) end end)
 end
 -- How many in the bags can be posted, and where the first of them lies that is not in use. Not what is bound.
 function ns.Postable(id)
@@ -65,7 +65,7 @@ local function inStacks(id, stack)
   if stack == math.huge then return stack end
   local n = 0
   if ns.Bags(id) == 0 then return n end -- planning asks for many items
-  eachStack(function(info) if info.itemID == id then n = n + -info.stackCount % stack end end)
+  ns.EachStack(function(info) if info.itemID == id then n = n + -info.stackCount % stack end end)
   return n
 end
 function ns.InStacks(id) return inStacks(id, stackSize(id)) end

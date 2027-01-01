@@ -117,6 +117,7 @@ function M.Track(collected)
     elseif taken and gone > 0 and (not only or key == only) then
       if m.kind == "buyer" then
         ns.Count("mail", m.id, -gone)
+        ns.Brought(m.id, gone)
         if only and ns.char.inbox then ns.Count("inbox", m.id, -gone) end
       elseif M.HasGoods(m) then ns.Ledger.Returned(m, gone) else for _ = 1, gone do ns.Ledger.Paid(m) end end
     end

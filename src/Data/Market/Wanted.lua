@@ -10,8 +10,8 @@ local function keyLevel(id)
 end
 
 -- Ready items with our own listings come first. Other gear comes last so its item levels have time to load.
--- The second result lists those that cannot be sold. lines: those of the plan, whose goods count too.
-function ns.Sources.Wanted(lines)
+-- The second result lists those that cannot be sold. lines: those of the plan, whose goods count too. more: other items, by ID.
+function ns.Sources.Wanted(lines, more)
   local found, first, out, gear, bound = {}, {}, {}, {}, {}
   local function want(id)
     if not id or found[id] then return end
@@ -53,6 +53,7 @@ function ns.Sources.Wanted(lines)
   for id in pairs(ns.Sources.BagItems()) do want(id) end
   for _, p in pairs(ns.char.posted) do want(p.id) end
   for _, l in ipairs(lines) do want(l.output) end
+  for id in pairs(more or {}) do want(id) end
   tAppendAll(first, out)
   tAppendAll(first, gear)
   return first, bound

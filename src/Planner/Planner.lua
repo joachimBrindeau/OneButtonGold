@@ -75,9 +75,25 @@ local function expectedProfit(income, cost, share, lost)
 end
 
 -- What selling one of a material we own would bring, never more than getting it costs. Nothing without a price.
+-- Where all we hold is for sale, no less than a vendor pays.
 local function resale(u, env)
   local sale = env.price(u.id)
-  return sale and math.min(u.unit, P.Net(P.Ask(sale))) or 0
+  return math.max(sale and math.min(u.unit, P.Net(P.Ask(sale))) or 0, env.pays and env.pays(u.id) or 0)
+end
+
+-- How many runs use something we hold, themselves or through a part. The last one may need more of it bought.
+local function heldRuns(units, owned)
+  local most = 0
+  for _, u in ipairs(units) do
+    local held = owned[u.id] + (u.recipe and heldRuns(u.units, owned) * P.Yield(u.recipe) or 0)
+    most = math.max(most, math.ceil(held / u.qty))
+  end
+  return most
+end
+-- The most runs to try: a profile that cleans buys nothing for more than what we hold can go into.
+local function mostRuns(c, stock, env)
+  if profile(env).clean == 0 then return c.runs end
+  return c.o.recipe and math.min(c.runs, heldRuns(c.units, stock.owned)) or 0
 end
 
 -- How many runs the materials we own allow. What we could make ourselves is no limit here: try() finds out.
@@ -416,7 +432,7 @@ local function fitBest(o, env, stock, left, share, swap)
     local gold, short = c and math.min(left, share - env.have(c.id) * c.cost / c.yield), nil
     local most, no = 0, nil
     if c then most, no = refused(c, stock, gold, env) end
-    for n = most, 1, -1 do
+    for n = math.min(most, c and mostRuns(c, stock, env) or 0), 1, -1 do
       if env.pause then env.pause() end
       local fit, by, skip, rest
       if no then skip, rest = no(n) end
@@ -483,6 +499,7 @@ end
 --       deposit(id) -> copper for one, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional
 --       least(id) -> what one of the goods we still have to post must bring | nil. Optional
+--       pays(id) -> what a vendor pays for one we own, for a profile that cleans. Optional
 --       unused: gets { [material] = why a craft we have all materials for was left out }. Optional
 --       rate(id) -> the part of what is listed that sells in the region, from 0 to 1 | nil. Optional
 --       daily(id) -> how many sell a day, asked only when there is a rate
