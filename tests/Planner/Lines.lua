@@ -19,6 +19,13 @@ local part = P.NewLine(craft, {}, 30) P.Grow(part, 3) eq(part.part, true, "a par
 local begun = P.NewLine(craft, {}, 30, sale) P.Grow(begun, 3, { cost = 90, spend = 90, profit = 9 }) P.Returned(begun, 2, 2) eq(begun.left, 3, "goods that come back replace no crafts: their materials may be paid")
 eq(P.Made(part, 30), false, "one of three") eq(part.runs, 2, "counted") eq(part.toPost, 0, "never posted")
 
+do -- a new price gives the profit that planning at that price would: a loss counts in full, a gain for the part that sells
+  local function at(price) return P.Profit(P.Net(price), 80, 0.5, 0) * 10 end
+  local r = P.NewLine(goods, {}, 0, sale) P.Grow(r, 10, { cost = 800, spend = 800, profit = at(100) })
+  for _, price in ipairs({ 60, 200, 40, 100 }) do P.Reprice(r, price) eq(math.abs(r.profit - at(price)) < 0.001, true, "profit at " .. price) end
+  P.Retire(r, 5) P.Reprice(r, 10) eq(r.profit, 0, "a retired line promises nothing")
+end
+
 for _, file in ipairs(G.files()) do
   for text in file:find("Lines%.lua$") and function() end or io.lines(G.path(file)) do
     for statement in (text:gsub("%f[%w]then%f[%W]", "\n"):gsub("%f[%w]do%f[%W]", "\n"):gsub("%f[%w]else%f[%W]", "\n")):gmatch("[^\n]+") do

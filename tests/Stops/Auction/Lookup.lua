@@ -127,7 +127,7 @@ do
   has(S.checking(), "Checking Item3")
   G.results(3) has(C.NextStep().about, "Cheapest now: ")
   local l = C.Lines()[1] local each = G.ns.Planner.Net(999) - l.unitCost has(text(), "Post 2 Item3 at 999c")
-  has(C.NextStep().about, ("Estimated profit: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))
+  has(C.NextStep().about, ("Profit if all sell: %s (%s each)"):format(G.ns.Signed(2 * each, G.ns.Rounded), G.ns.Signed(each, G.ns.Rounded)))
 end
 
 do -- an empty answer is asked again on each visit, also when the last one ended before the second answer

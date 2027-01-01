@@ -70,8 +70,10 @@ do -- materials we own count at what selling them would bring
     local p = using({ 1, 1 }, { [1] = material, [3] = price }, paid, 0)
     return p.lines[1] and p.lines[1].left or 0, p
   end
-  local n, p = owned(200, 100, 100) eq(n, 10, "only what we own, without gold") eq(p.spend, 0, "nothing bought") eq(math.floor(p.profit + 0.5), 950, "the gain over selling them")
+  local n, p = owned(200, 100, 100) eq(n, 10, "only what we own, without gold") eq(p.spend, 0, "nothing bought") eq(math.floor(p.profit + 0.5), 900, "what Earned will count: the price after the cut, less what they cost")
   eq(p.lines[1].unitCost, 100, "at what they cost")
+  local _, cheap = owned(200, 100, 40) eq(math.floor(cheap.profit + 0.5), 1500, "bought cheaper than today: what was paid counts, as in Earned")
+  eq(cheap.wage, p.wage, "what was paid does not change which plan is best")
   eq(owned(106, 100, 100), 10, "finished with a small gain") eq(owned(200, 220, 100), 0, "selling them brings more")
   eq(owned(150, 100, 180), 0, "paused below what they cost") eq(owned(200, 100, 180), 10, "until the price covers it")
   local function mixed(paid) return using({ 1, 1, 6, 1 }, { [1] = 50, [3] = 200, [6] = 50 }, paid, 1000).lines end -- Item6 must be bought

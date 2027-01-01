@@ -63,12 +63,15 @@ local function leave(id, n)
   return n
 end
 
+-- What one of these goods cost us, as Earned counts it. The line can hold more: its floor is never below the plan.
+local function bookedCost(line) return ns.char.paid[line.output] or line.unitCost end
+
 -- Waits until posted goods leave the bags, and counts them then.
 local function await(line, loc, qty, unit, item, bid)
   local id = line.output
   forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
-  local cost, gain = ns.char.paid[id] or line.unitCost, line.price and ns.Planner.Net(line.price) - line.unitCost
+  local cost, gain = bookedCost(line), line.price and ns.Planner.Net(line.price) - line.unitCost
   posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id) .. "...", left = qty, qty = qty, item = item,
     unit = unit, bid = bid, cost = cost, gain = gain, loss = line.loss, answer = A.TakePostPrice(id) }
   awaited[#awaited + 1] = posting
@@ -234,13 +237,14 @@ end
 
 local function offer(g, remaining)
   local line = g.line
+  local each = ns.Planner.Net(g.unit) - bookedCost(line)
   local count = g.qty < line.toPost and ("%d of %d"):format(g.qty, line.toPost) or g.qty
   return ns.Step("post", A.InTurn(done, remaining, ("Post %s at %s"):format(ns.Goods(count, g.id), ns.Money(g.unit))),
     function()
       A.Clicked(remaining)
       post(line, g.loc, g.qty, g.unit, g.status)
     end,
-    ("Estimated profit: %s (%s each)\n%s"):format(ns.Signed(g.margin * g.qty, ns.Rounded), ns.Signed(g.margin, ns.Rounded), g.from), { line = line })
+    ("Profit if all sell: %s (%s each)\n%s"):format(ns.Signed(each * g.qty, ns.Rounded), ns.Signed(each, ns.Rounded), g.from), { line = line })
 end
 
 local function postStep()

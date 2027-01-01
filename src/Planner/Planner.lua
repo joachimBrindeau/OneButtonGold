@@ -68,12 +68,6 @@ function costOf(o, env, busy, depth)
   return cost, safe, units
 end
 
--- A loss counts in full: goods that do not sell bring nothing back.
-local function expectedProfit(income, cost, share, lost)
-  local gain = income - cost
-  return (gain > 0 and gain * share or gain) - lost
-end
-
 -- What selling one of a material we own would bring, never more than getting it costs. Nothing without a price.
 -- Where all we hold is for sale, no less than a vendor pays.
 local function resale(u, env)
@@ -221,17 +215,20 @@ local function unlimited()
     from = setmetatable({}, { __newindex = nothing.__index }) }
 end
 
--- The cost that crafting will record, now and when what we still buy gets dearer.
+-- The cost that crafting will record for the floor, now and when what we still buy gets dearer.
+-- Then the cost that Earned will count, as Craft.lua books it: what we paid, or today's price of what we never paid for.
 local function recorded(units, env, made, bought)
-  local cost, worst = 0, 0
+  local cost, worst, booked = 0, 0, 0
   for _, u in ipairs(units) do
     local paid = env.paid and env.paid(u.id)
     local part = made[u.id]
     local dearer = bought[u.id] and u.unit * P.SLIPPAGE or u.unit
     cost = cost + u.qty * math.max(P.MaterialCost(u.unit, paid), part and part.cost or 0)
     worst = worst + u.qty * math.max(P.MaterialCost(dearer, paid), part and part.worst or 0)
+    local buys = bought[u.id] and P.MaterialCost(u.unit, paid)
+    booked = booked + u.qty * (part and math.max(part.booked, paid or 0) or buys or paid or u.unit)
   end
-  return cost, worst
+  return cost, worst, booked
 end
 
 -- How often the bags are filled: once for all that is bought, or for all that is made, as crafting turns one into the other.
@@ -317,14 +314,15 @@ local function try(c, n, stock, gold, env)
   for u, qty in pairs(after.used) do
     worth, paid = worth + qty * resale(u, env), paid + qty * (env.paid and env.paid(u.id) or 0)
   end
-  local recordedCost, worst = 0, 0
+  local recordedCost, worst, booked = 0, 0, nil
   if c.o.recipe then
     -- take() adds the parts of each part before that part, so their recorded costs are ready here.
     for _, p in ipairs(parts) do
-      local costNow, costWorst = recorded(p.u.units, env, after.made, after.bought)
-      after.made[p.u.id] = { cost = costNow / P.Yield(p.u.recipe), worst = costWorst / P.Yield(p.u.recipe) }
+      local costNow, costWorst, costBooked = recorded(p.u.units, env, after.made, after.bought)
+      after.made[p.u.id] = { cost = costNow / P.Yield(p.u.recipe), worst = costWorst / P.Yield(p.u.recipe),
+        booked = costBooked / P.Yield(p.u.recipe) }
     end
-    recordedCost, worst = recorded(c.units, env, after.made, after.bought)
+    recordedCost, worst, booked = recorded(c.units, env, after.made, after.bought)
   end
   if spend == 0 then cost = paid end
   -- Those of the product we already have look the same in the bags: none is sold for less than the dearest cost us.
@@ -341,8 +339,10 @@ local function try(c, n, stock, gold, env)
     end
   end
   if tooLow then return end
-  local profit = expectedProfit(income, worth, c.share, c.lost * n)
-  if profit + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
+  -- To choose, what we own counts at what selling it would bring. What the plan shows is what Earned will count.
+  local gain = P.Profit(income, worth, c.share, c.lost * n)
+  local profit = P.Profit(income, math.max(booked and booked * n or cost, dearest * c.yield * n), c.share, c.lost * n)
+  if gain + accepted <= 0 then return end -- skill points only make up for the loss that the player accepts
   local seconds = crafting(c.o, n, env) + seconds1 * n
   local skilled = points > 0 and crafting(c.o, enough or n, env) or 0 -- the part of it in runs that give skill
   local hard = points > 0 and (env.points(c.o)) or 0 -- the most skill one craft in it gives
@@ -363,13 +363,13 @@ local function try(c, n, stock, gold, env)
   local trips = newTrips(after.todo, stock, env) + more * P.TRIPS
   seconds = seconds + trips
   local counted, waits = seconds, waiting(c, n, worth, env)
-  if points > 0 and profit >= 0 then
+  if points > 0 and gain >= 0 then
     local free = 1 - profile(env).skillTime
     counted, waits = seconds - skilled * free, waits * (1 - free * (enough or n) / n)
   end
-  local value = profit + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
+  local value = gain + points * (env.point or 0) - counted * (env.wage or 0) - waits -- what is left once our time is paid
   if value <= 0 then return end
-  return { c = c, n = n, spend = spend, cash = cash, cost = cost, parts = parts, stock = after, profit = profit, value = value, seconds = seconds,
+  return { c = c, n = n, spend = spend, cash = cash, cost = cost, parts = parts, stock = after, profit = profit, gain = gain, value = value, seconds = seconds,
     enough = enough, oneLoad = more > 0 and math.floor(n * (1 - more / (loads(after.full) - math.max(stock.full.carried or 0, stock.full.goods or 0)))) or nil,
     loss = accepted, hard = skillOnly(env) and hard or 0 }
 end
@@ -511,7 +511,7 @@ end
 -- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
 local function fill(opps, env, budget, swap)
   local swapped = false
-  local plan, lines, parts, left = { lines = {}, seconds = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
+  local plan, lines, parts, left = { lines = {}, seconds = 0, gain = 0, value = 0, wage = env.wage }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
   local users = {} -- the first product that needs each errand
@@ -551,6 +551,7 @@ local function fill(opps, env, budget, swap)
         end
         for what, own in pairs(stock) do for id, n in pairs(best.stock[what]) do own[id] = n end end
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
+        plan.gain = plan.gain + best.gain
       end
     until not best
   end
@@ -571,7 +572,7 @@ local function bestPlan(opps, env, budget)
 end
 
 -- What a plan earns for each second it takes, trips included.
-local function wageOf(plan) return plan.profit / (plan.seconds + P.TRIPS) end
+local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 
 -- The plan that earns the most for its time. A second costs what the best plan so far earns with it, until that no longer rises.
 local function earn(opps, env, budget, best)

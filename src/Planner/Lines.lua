@@ -47,9 +47,10 @@ end
 -- Replaces the resale quote when its allocation changes but the plan's cost stays the same.
 function P.Requote(l, way) l.exchange = way end
 
--- A product now sells for another price.
+-- A product now sells for another price. A retired line promises nothing at any price.
 function P.Reprice(l, price)
-  l.profit = l.profit + P.Net(price - l.price) * l.yield * l.runs * l.share
+  local function each(at) return P.Profit(P.Net(at), l.unitCost, l.share, 0) end
+  if l.share > 0 then l.profit = l.profit + (each(price) - each(l.price)) * l.yield * l.runs end
   l.price = price
 end
 

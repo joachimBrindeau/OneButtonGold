@@ -50,5 +50,11 @@ function P.Share(sold, expired, rate)
   local weight = rate and P.PROVEN or 1
   return (sold + (rate or 1) * weight) / (sold + expired + weight)
 end
--- What posting one should bring: its price after the cut when it sells, less the deposit when it does not.
-function P.Expected(price, share, deposit) return P.Net(price) * share - (1 - share) * deposit end
+-- The one rule for expected profit. Goods that do not sell keep their cost, but a loss counts in full.
+-- income: after the cut, if all sell. lost: the deposits of those that do not.
+function P.Profit(income, cost, share, lost)
+  local gain = income - cost
+  return (gain > 0 and gain * share or gain) - lost
+end
+-- What posting one that cost nothing should bring.
+function P.Expected(price, share, deposit) return P.Profit(P.Net(price), 0, share, (1 - share) * deposit) end
