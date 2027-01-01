@@ -245,6 +245,8 @@ function A.BuyStep()
     return A.OrderStep(s.id, qty, total, limit)
   end
   shrink(s, qty, commodity)
-  if s.delivery then return ns.Step("ah", "No goods within your limit for " .. ns.Name(s.id), nil, "Check again after the next scan") end
+  if s.delivery and not ns.Deliveries.Without(s.id, "Costs too much now") then
+    return ns.Step("ah", "No goods within your limit for " .. ns.Name(s.id), nil, "Check again after the next scan")
+  end
   return A.BuyStep()
 end

@@ -76,7 +76,7 @@ function X.Quote(wage, owned, profile)
     end
     available = available or have
     local keys = {}
-    for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. (t.held or 0) end
+    for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. (t.held or 0) .. (t.buy and "b" or "") end
     local key = table.concat(keys, ",")
     local saved = cache[key]
     if saved then
@@ -91,4 +91,26 @@ function X.Quote(wage, owned, profile)
     cache[key] = { balances = balances, chain = chain, why = why }
     return chain, why
   end, have
+end
+
+-- The quests that bring more coins than what they take costs today, for P.Round. Only those we can start with an item or are on.
+function X.Jobs(earn, have)
+  local out, T = {}, ns.Time
+  X.Each(function(r)
+    ns.Pause()
+    local quest, coins = r.by.quest, ns.Sources.SplitCosts(r.gives)
+    if not quest or (coins or 0) <= 0 or not r.takes or not (r.by.starter or C_QuestLog.IsOnQuest(quest)) or X.Left(r) < 1 or not X.Open(r) then return end
+    local place = r.place and ns.Nearest(r.place)
+    local way = place and P.PriceWay({ cost = 0, buy = true, costs = r.takes[1], seconds = T.Pace("delivery") }, have, earn)
+    if not way then return end
+    local gain = coins - way.cost
+    for _, c in ipairs(r.takes[1]) do -- what we hold could be sold instead
+      local id = P.ItemOf(c.key)
+      local sale = id and ns.Sources.Price(id)
+      if sale then gain = gain - P.Net(P.Ask(sale)) * math.min(c.qty, have(c.key) or 0) end
+    end
+    local errands = #(way.earns or {}) * (T.Pace("ah") + T.Pace("collect"))
+    if gain > 0 then out[#out + 1] = { id = r.id, place = place, gain = gain, cost = P.WayGold(way), seconds = way.seconds + errands, takes = r.takes[1] } end
+  end)
+  return P.SortBy(out, "id")
 end

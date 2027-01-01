@@ -297,6 +297,8 @@ local function make(job)
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
+  local way = C.Profile()
+  local round = way.plain > 0 and not goals and not C.Cleans() and ns.Deliveries.Round(earn, balance, plan.wage or 0, budget - plan.spend)
   plan.today = P.OnlyToday(wanted(opps, terms), terms) -- takes several frames, so before the checks below
   if dropped(job) then return end
   -- A delivery between frames can change what still needs to be bought.
@@ -320,6 +322,7 @@ local function make(job)
     current.lessonTerms = { profile = env.profile.key, wage = terms.wage, pace = terms.pace, point = terms.point, loss = terms.loss, harder = terms.harder }
   end
   adopt(current)
+  if round then ns.Deliveries.Set(round, { round = true }) end
   arrived()
   ns.Refresh()
   if goals then return ns.Collector.Refresh() end

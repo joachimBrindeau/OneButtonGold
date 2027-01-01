@@ -311,7 +311,7 @@ function P.Earn(wants, env)
     if wanted > 0 then
       local why
       retries = math.ceil(wanted) * env.depth
-      state, why = earn(state, key, wanted, env.depth)
+      state, why = earn(state, key, wanted, env.depth, want.buy) -- buy: an item that may be bought, not only earned
       if not state then return nil, why end
     end
     state.reserved[key] = state.reserved[key] + want.qty

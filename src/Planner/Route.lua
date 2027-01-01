@@ -11,7 +11,7 @@ function P.BalanceWay(way)
   return way.costs or way.needs and way.needs.standing
 end
 
--- Adds only what we still need to earn. A standing opens a way but is not spent.
+-- Adds only what we still need to earn. A standing opens a way but is not spent. way.buy: the items it costs may be bought too.
 function P.PriceWay(way, have, earn, name)
   if P.BalanceWay(way) and (way.cost == nil or way.ask) then return nil, "Unknown gold price" end
   local missing, targets, wants = {}, {}, { unpack(way.costs or {}) }
@@ -21,7 +21,7 @@ function P.PriceWay(way, have, earn, name)
     local key, qty, held = want.key, want.qty, have(want.key)
     if qty == nil then return nil, "Unknown price for " .. (name and name(key) or key) end
     if held == nil then return nil, "Unknown balance for " .. (name and name(key) or key) end
-    local t = { key = key, qty = math.max(0, qty - held), held = math.min(held, qty) }
+    local t = { key = key, qty = math.max(0, qty - held), held = math.min(held, qty), buy = way.buy }
     targets[#targets + 1] = t
     if t.qty > 0 then missing[#missing + 1] = t end
   end

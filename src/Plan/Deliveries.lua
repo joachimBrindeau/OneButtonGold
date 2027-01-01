@@ -106,6 +106,46 @@ function D.Choose(way, line)
   end
 end
 
+-- The round of paying quests from the Auction House and back that earns more a second than this wage, as a chain for D.Set.
+-- Chosen by the straight line, as the route planner is too slow to ask for every pair. Its own times then decide.
+function D.Round(earn, have, wage, budget)
+  local town, T = ns.Nearest("Auctioneer"), ns.Time
+  if D.Active() or not town or not ns.Exchanges.Ready() then return end
+  local known = {}
+  local function far(a, b)
+    known[a] = known[a] or {}
+    known[a][b] = known[a][b] or T.Rough(a, b)
+    return known[a][b]
+  end
+  local round = P.Round(ns.Exchanges.Jobs(earn, have), { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
+  if not round then return end
+  local costs, byKey, from, gain, seconds = {}, {}, town, 0, 0
+  for _, job in ipairs(round) do
+    gain, seconds, from = gain + job.gain, seconds + job.seconds + T.Way(from, job.place), job.place
+    for _, c in ipairs(job.takes) do
+      if not byKey[c.key] then byKey[c.key] = { key = c.key, qty = 0 } costs[#costs + 1] = byKey[c.key] end
+      byKey[c.key].qty = byKey[c.key].qty + c.qty
+    end
+  end
+  -- Priced again as one: together they may need more than is listed.
+  local way = gain / (seconds + T.Way(from, town)) > wage and P.PriceWay({ cost = 0, buy = true, costs = costs }, have, earn)
+  if not way or P.WayGold(way) > budget then return end
+  local chain = way.chain or { steps = {}, buys = {} }
+  local steps = { unpack(chain.steps) }
+  for _, job in ipairs(round) do steps[#steps + 1] = { id = job.id, alt = 1, runs = 1 } end
+  return { steps = steps, buys = chain.buys, makes = chain.makes }
+end
+
+-- A round goes on without the quests that need this item. Nil for another chain.
+local function drop(test, why)
+  if not (ns.char.deliveryOwner or {}).round then return end
+  for _, s in ipairs(D.List()) do if D.Remaining(s) > 0 and test(s) then s.closed = why end end
+  if not D.Next() then ended("done") end
+  ns.Refresh()
+  return true
+end
+function D.Without(id, why) return drop(function(s) return s.kept[P.ItemKey(id)] end, why) end
+
 -- True when the chain was chosen for this line of the plan, or this way to a recipe. A bag has neither.
 local function owns(o)
   local owner = ns.char.deliveryOwner
@@ -123,7 +163,7 @@ end
 -- The new plan is installed. Lessons can be checked once their fresh list is available.
 function D.Adopted(ways)
   local owner = ns.char.deliveryOwner
-  if not owner then return end
+  if not owner or owner.round then return end
   local among = owner.line and ns.Lines() or ways
   if not among or owned(among) then return end
   if not ns.char.deliveryEnd then ended("skipped") end
@@ -133,6 +173,7 @@ end
 function D.SkipItem()
   local owner = ns.char.deliveryOwner
   if not owner or ns.char.deliveryEnd then return end
+  if owner.round then return { pass = "round" } end
   if not owner.line then return { learn = owned(ns.Worthwhile.All()) or owner } end
   local line = owned(ns.Lines())
   return line and { line = line }
@@ -144,7 +185,8 @@ function D.OnSkip(fn) skipped[#skipped + 1] = fn end
 function D.Skip(item)
   for _, fn in ipairs(skipped) do fn(item) end
   local l = item.learn
-  if item.line and owns(item.line) or l and owns(l) then
+  local round = item.pass == "round" and (ns.char.deliveryOwner or {}).round
+  if round or item.line and owns(item.line) or l and owns(l) then
     ended("skipped")
     if l then ns.Sources.Close(l, "Skipped") end
   end
@@ -437,7 +479,7 @@ function D.TurnedIn(id, _, copper)
 end
 
 function D.Refuse(s, reason)
-  if D.Next() ~= s then return end
+  if D.Next() ~= s or drop(function(step) return step == s end, reason) then return end
   s.refused = reason
   ns.Refresh()
 end
