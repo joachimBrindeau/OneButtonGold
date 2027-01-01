@@ -131,7 +131,14 @@ do -- A click on a step that leads to an NPC also targets and pings him, without
   eq(cast.attributes.macrotext, "/cleartarget\n/targetexact Ann\n/ping [@target,exists,nodead]", "never pings the former target")
   eq(G.keys.F, "OneButtonGoldCastButton", "the key pings too")
   cast.scripts.PreClick(cast, "LeftButton", true) cast.scripts.PostClick(cast, "LeftButton", true) eq(runs, 0, "not on the press")
-  cast.scripts.PreClick(cast, "LeftButton", false) cast.scripts.PostClick(cast, "LeftButton", false)
+  local exists, target = UnitExists, true
+  UnitExists = function(unit) eq(unit, "target", "asks for the target") return target end
+  local ping = "/cleartarget\n/targetexact Ann\n/ping [@target,exists,nodead]"
+  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping .. "\n/targetlasttarget", "gives the player's target back")
+  target = false
+  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping .. "\n/cleartarget", "or leaves him none, as before")
+  UnitExists = exists
+  cast.scripts.PostClick(cast, "LeftButton", false)
   eq(runs, 1, "the step still runs, once") eq(goodbyes, 0, "an open window stays open")
   G.reach = "Creature-0-1-1-1-7-00AB" G.fire("PLAYER_SOFT_INTERACT_CHANGED")
   eq(cast.shown, false, "in reach there is nothing left to find") eq(G.keys.F, "INTERACTTARGET", "the key talks to him")

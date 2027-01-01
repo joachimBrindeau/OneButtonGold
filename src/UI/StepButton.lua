@@ -7,11 +7,12 @@ local offered, offeredKeys = nil, {} -- the offered spell, item, ping or interac
 local function ourKeys() return { GetBindingKey(ns.UI.NEXT_BINDING) } end -- there can be more than two
 local shown -- the step on the button
 
--- Targets and pings who the step leads to. Too far away to target: no ping, and never one of the former target.
+-- Pings who the step leads to, as a target for a moment: only a unit can be pinged, and his nameplate is often hidden.
+-- Too far away to target: no ping, and never one of the former target. The ping command has another name in each language.
 -- Only an NPC that QuestieDB names: a mailbox cannot be a target.
 local function pingOf(near)
   if not (near and near.unit and near.unit:find("^Creature") and C_Ping.IsPingSystemEnabled() and GetCVarBool("enablePings")) then return end
-  return ("/cleartarget\n/targetexact %s\n/ping [@target,exists,nodead]"):format(near.name)
+  return ("/cleartarget\n/targetexact %s\n%s [@target,exists,nodead]"):format(near.name, SLASH_PING1)
 end
 
 local function keyHint()
@@ -73,7 +74,10 @@ function ns.UI.CreateStepButton(frame)
   -- Say goodbye before crafting, but not at the Auction House or when an item may open a quest window.
   local used
   cast:SetScript("PreClick", function(_, _, down)
-    if down or cast:GetAttribute("type") == "macro" then return end
+    if down then return end
+    if cast:GetAttribute("type") == "macro" then -- the player keeps the target he has now, or none
+      return cast:SetAttribute("macrotext", offered .. (UnitExists("target") and "\n/targetlasttarget" or "\n/cleartarget"))
+    end
     if shown then ns.UI.TimeClick(shown) end
     used = shown and shown.used
     if not (used or ns.at.ah) then C_PlayerInteractionManager.ClearInteraction() end
