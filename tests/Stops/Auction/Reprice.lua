@@ -21,7 +21,7 @@ end
 local function split(market, others)
   return undercut(market, function()
     G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, others and { 3, 1, total = 100, auction = 71 } or nil }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000, most = 50 }
   end)
 end
 local function kept(what, ...) eq(undercut(...):find("Cancel", 1, true), nil, what) eq(G.withdrawn, nil, what) end
@@ -63,6 +63,7 @@ for _, seen in ipairs({ true, false }) do -- goods that come back without a line
   OneButtonGoldFrame.list.view.fill(row, G.ns.UI.Item({ id = 5, item = { id = 5, qty = 100, line = line() } }))
   GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
   local tip = table.concat(GameTooltip.lines, "\n") has(tip, "Costs you") eq(tip:find("days of listings", 1, true) ~= nil, seen, "days only when known")
+  has(tip, seen and "Usual asking price" or "Lowest price without a loss") eq(tip:find("Usual", 1, true) ~= nil, seen, "nothing is usual without a price")
 end
 kept("someone bid on it", { { 800, 50 } }, function() G.owned[1].bidder = "Someone" end)
 undercut({ { 800, 50 } })
@@ -100,6 +101,9 @@ do -- every cancel of our goods counts, whoever asked for it
   eq(returning(5), 100, "closed before the answer") eq(OneButtonGoldCharDB.listed[5], nil, "no longer on sale") has(text(), "Collect your returned goods")
   G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "a late answer does not count twice")
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand")
+  -- Why a cancel reads the live list: our own copy has nothing before the first complete count of a visit.
+  undercut({ { 1000, 50 } }, function() G.partial = true end) eq(#G.ns.Auction.OwnedAuctions(), 0, "not counted yet")
+  C_AuctionHouse.CancelAuction(70) G.fire("AUCTION_CANCELED", 70) eq(returning(5), 100, "cancelled by hand before the count") G.partial = nil
   undercut({ { 1000, 50 } }) C_AuctionHouse.CancelAuction(71) G.fire("AUCTION_CANCELED", 71) eq(returning(3), nil, "the player's own goods")
   undercut({ { 800, 50 } }) C.Run() G.fire("AUCTION_HOUSE_SHOW_ERROR", 4) G.fire("AUCTION_HOUSE_CLOSED") -- ItemNotFound
   eq(returning(5), nil, "refused: still on sale") eq(OneButtonGoldCharDB.listed[5], 100, "still counted there")
@@ -107,7 +111,7 @@ do -- every cancel of our goods counts, whoever asked for it
   local function pair()
     undercut({ { 1000, 50 } }, function()
       G.owned = { { 5, 100, total = 1000, auction = 70 }, { 5, 100, total = 1000, auction = 72 } }
-      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 200, cost = 10000 }
+      OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 200, cost = 10000, most = 50 }
     end)
     eq(OneButtonGoldCharDB.listed[5], 200, "both on sale")
     C_AuctionHouse.CancelAuction(70)
@@ -173,7 +177,7 @@ do -- a new scan during the visit finds what was undercut since
 end
 do -- the prices of all auctions that may be undercut are asked together
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10, most = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
   end)
   local asked = {}
@@ -182,7 +186,7 @@ do -- the prices of all auctions that may be undercut are asked together
 end
 do -- missing prices hold up only their own auctions, and are waited for once
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 2, cost = 20 }, 1
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 2, cost = 20, most = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned[#G.owned + 1] = { 3, 1, total = 100, auction = 72 }
   end)
@@ -271,7 +275,7 @@ do -- the second of two quick cancels is refused, as it sold meanwhile
 end
 do -- a run: one click each, with nothing asked in between
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10 }, 1
+    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10, most = 10 }, 1
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
   end)
@@ -298,7 +302,7 @@ for _, order in ipairs({ "after closing mail", "while mail is open", "before mai
     G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 } }
   end)
   local db = OneButtonGoldCharDB
-  db.posted.Item5 = { id = 5, qty = 100, cost = 5000 }
+  db.posted.Item5 = { id = 5, qty = 100, cost = 5000, most = 50 }
   G.unanswered = true G.ns.Auction.Recount() G.second()
   local asked = G.asked
   G.clock = G.clock + G.ns.ANSWER - 1
@@ -359,4 +363,15 @@ for _, result in ipairs({ "second reply", "returned", "sold", "still listed" }) 
     G.fire("AUCTION_HOUSE_CLOSED") eq(db.returning[5], expected, result .. ": returns survive closing")
     eq(db.listed[5], result == "still listed" and 60 or nil, result .. ": listed stock")
   end
+end
+
+do -- what a vendor pays sets the least that Cleaner asks: while it loads, nothing is cancelled
+  local function cleaner(pays)
+    return function()
+      OneButtonGoldCharDB.mode = "cleaner"
+      G.ns.Sources.VendorPays = function() return pays end
+    end
+  end
+  has(undercut({ { 800, 50 } }, cleaner(0)), "Cancel 100 Item5 to repost at 800c", "vendors pay nothing for it")
+  kept("not known yet", { { 800, 50 } }, cleaner(nil))
 end

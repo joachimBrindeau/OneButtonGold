@@ -6,7 +6,7 @@ ns.Time = T
 
 -- Seconds for one of each. ah: one purchase. trip: the least from one stop to the next. sea: to another continent, when no planner tells.
 local PACE = { ah = 15, vendor = 5, collect = 3, bank = 10, post = 10, cancel = 5, delivery = 10, trip = 40, sea = 600 }
-local RUN = 7 / 1.25 -- yards a second on foot, as roads are longer than the straight line
+local RUN = BASE_MOVEMENT_SPEED / 1.25 -- yards a second on foot, as roads are longer than the straight line
 
 T.KILL = 30 -- for one creature, with the way to the next
 function T.Pace(kind) return PACE[kind] end
@@ -49,15 +49,15 @@ end
 -- by the flights we know, by boat, and with the Hearthstone. Without one: on foot.
 -- Without a known place: the least.
 T.waits = 0 -- how many ways were told on foot while the planner still owed its answer: all is drawn again for them
-local ways, born = {}, 0 -- the planner's answers, for five minutes: one can take 40 ms
+local ways, born = {}, nil -- the planner's answers, for five minutes: one can take 40 ms
 local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME, s.at.y / ns.SAME) end
-local function way(from, to)
+function T.Way(from, to)
   local start = from or from == nil and ns.Here()
   if not (start and to) then return PACE.trip end
   local walk = T.Rough(start, to)
   local nav, here = ns.RoutePlanner()
   if not (nav and to.map and (not from or from.map)) then return walk end
-  if time() - born > 300 then ways, born = {}, time() end
+  if not ns.Recent(born, 300) then ways, born = {}, time() end
   local key = (from and "" or "me ") .. cell(start) .. ">" .. cell(to)
   if ways[key] == nil then
     local seconds, why = ask(nav, from or { map = here }, to)
@@ -72,15 +72,14 @@ local function way(from, to)
   return ways[key] or walk
 end
 
-T.Way = way
 -- The way there and back.
-function T.Return(from, to) return way(from, to) + way(to, from) end
+function T.Return(from, to) return T.Way(from, to) + T.Way(to, from) end
 
 -- How far a place is, for the player. from: as above. Nil when it is near or unknown.
 function T.Away(to, from)
   local start = from or ns.Here()
   if not (start and to) or ns.SamePlace(start, to) then return end
-  return ns.Duration(way(from, to), true) .. " away"
+  return ns.Duration(T.Way(from, to), "rough") .. " away"
 end
 
 -- The vendor of an item: name, and place when known. from: as above.

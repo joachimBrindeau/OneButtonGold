@@ -5,7 +5,7 @@ local eq, sale = G.eq, F.sale
 -- a big budget takes a hundred products and more: each is added to the plan, however many came before
 do
   local opps = {}
-  for i = 1, 150 do opps[i] = { key = "v" .. i, takes = { { { key = "i" .. i, qty = 1 } } }, gives = { { key = "i" .. i, qty = 1 } }, stock = 1 } end
+  for i = 1, 150 do opps[i] = F.resale(i, 1) end
   local env = G.env({ price = function() return sale(1000) end, vendor = function() return 100, 1 end })
   eq(#P.Plan(opps, env, 100000000).lines, 150, "all of them")
 end

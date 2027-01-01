@@ -4,11 +4,12 @@ local A = ns.Auction
 
 local MOST = 100 -- items in one search by key. More can disconnect the player
 
--- The Auction House lists gear by item level. Other goods have none.
+-- The Auction House lists gear by item level. Other goods have none. Nil while the level of gear is loading.
 local function itemKey(id)
   local class = select(6, C_Item.GetItemInfoInstant(id))
   local gear = class == Enum.ItemClass.Weapon or class == Enum.ItemClass.Armor
-  return C_AuctionHouse.MakeItemKey(id, gear and C_Item.GetDetailedItemLevelInfo(id) or 0)
+  local level = not gear and 0 or C_Item.GetDetailedItemLevelInfo(id)
+  return level and C_AuctionHouse.MakeItemKey(id, level)
 end
 
 -- The materials still to buy, in Blizzard's own list, which knows no price limits: we say which cost too much.
@@ -26,7 +27,9 @@ function A.Shop()
       ns.Say(("The list shows the first %d materials. Click again when you have bought some."):format(MOST))
       break
     end
-    keys[#keys + 1] = itemKey(s.id)
+    local key = itemKey(s.id)
+    if key then keys[#keys + 1] = key
+    else ns.Say(ns.Name(s.id) .. " is not in the list yet, as the game is still loading it. Click again in a moment.") end
   end
   if #keys == 0 then return end
   AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)

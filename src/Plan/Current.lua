@@ -11,6 +11,9 @@ function ns.Waiting(phase, text, about, ours)
   step.waits, step.ours = true, ours
   return step
 end
+-- The click that buys goods, and the wait for them. goods, price: in words.
+function ns.BuyStep(phase, goods, price, run, about, skip) return ns.Step(phase, ("Buy %s, %s"):format(goods, price), run, about, skip) end
+function ns.Buying(phase, goods) return ns.Waiting(phase, "Buying " .. goods .. "...") end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
@@ -29,7 +32,8 @@ function ns.LineFor(old, unit)
   end
   return l
 end
--- A line only to post goods we have. unit: what one cost. loss: what one may lose, nil for nothing.
+-- A line only to post goods we have. Without a known price, the lowest one without a loss takes its place, or they would
+-- never be posted. unit: what one cost. loss: what one may lose, nil for nothing.
 function ns.GoodsLine(id, qty, unit, loss)
   local seen = ns.Sources.Price(id)
   local usual = seen and seen.median or ns.Planner.Floor({ unitCost = unit })
@@ -38,6 +42,7 @@ function ns.GoodsLine(id, qty, unit, loss)
   local l = ns.Planner.NewLine({ key = ns.VendorKey(id), output = id, yield = 1 }, {}, unit,
     { price = price, usual = usual, days = seen and seen.days, loss = loss, least = ns.Core.Cleans() and ns.Sources.VendorPays(id) or nil })
   ns.Planner.Retire(l, qty)
+  l.unread = ns.Core.Cleans() and not ns.Sources.VendorPays(id) or nil
   return l
 end
 ns.LOSS = "Would lose %s each"
@@ -69,8 +74,18 @@ function ns.Posted(id, n)
     n = n - part
   end
 end
+-- Whether we know what a line must bring. unread: what a vendor pays was still loading, and only a profile that cleans asks for it.
+local function floorKnown(line)
+  if line.unread and ns.Core.Cleans() then
+    local pays = ns.Sources.VendorPays(line.output)
+    if not pays then return not ns.AskItem(line.output) end -- never known for an item the game does not have
+    line.least = math.max(line.least or 0, pays)
+  end
+  line.unread = nil
+  return true
+end
 -- Goods to post now. Held ones wait for a better price: held is what one would lose now.
-function ns.ReadyToPost(line) return line.toPost > 0 and not line.held end
+function ns.ReadyToPost(line) return line.toPost > 0 and not line.held and floorKnown(line) end
 -- Something a check changed in the plan: in the list of the window, and in the log.
 function ns.Changed(id, why)
   local plan = ns.char.plan

@@ -29,6 +29,15 @@ local function earn(key, qty, records, prices, change)
   return P.Earn(type(key) == "table" and key or { amount(key, qty) }, env)
 end
 
+-- No chain, for a reason that names all of this. what, tells: what each of the two checks is about.
+local function refuses(what, parts, tells, ...)
+  local chain, why = earn(...)
+  eq(chain, nil, what)
+  local named = why ~= nil
+  for _, part in ipairs(parts) do named = named and why:find(part, 1, true) ~= nil end
+  assert(named, tells)
+end
+
 local delivery = { id = "q1", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5) } }
 
 local unknown, reason = earn("c1", 5, { delivery }, { [1] = 7 }, {
@@ -49,7 +58,7 @@ eq(chain.buys[1].qty, 6, "six goods to buy")
 eq(chain.buys[1].unit, 7, "preserves the quoted unit price")
 
 do
-  local recipe = { key = "r40", recipe = 40, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 2 } } }
+  local recipe = { key = "r40", recipe = 40, takes = { { amount("i2", 1) } }, gives = { amount("i1", 2) } }
   local reads = {}
   local function quote(product, material, skip, held, terms)
     reads = {}
@@ -179,16 +188,15 @@ eq(chain.buys[2].unit, 8, "preserves the first step's quoted unit price")
 eq(chain.buys[1], nil, "the first step gives the item to deliver")
 
 -- The same fill and delivery take two links, so one is not enough.
-local why
-chain, why = earn("c1", 5, { delivery, fill }, { [2] = 8 }, { depth = 1, have = function(key) return key == "i3" and 1 or 0 end })
-eq(chain, nil, "cannot fill and deliver within one link")
-assert(why and why:find("depth", 1, true), "explains the depth limit")
+refuses("cannot fill and deliver within one link", { "depth" }, "explains the depth limit",
+  "c1", 5, { delivery, fill }, { [2] = 8 }, { depth = 1, have = function(key) return key == "i3" and 1 or 0 end })
 
 local closed = { open = function(r) if r == choice then return false, "Standing too low" end return true end }
 -- The 16-copper exchange is closed, so one delivery at 21 copper is the only way.
 chain = assert(earn("c1", 5, { choice, delivery }, { [1] = 7, [2] = 8 }, closed))
 eq(chain.steps[1].id, "q1", "skips the closed exchange")
 eq(chain.gold, 21, "pays for the open exchange")
+local why
 chain, why = earn("c1", 5, { choice }, { [1] = 7, [2] = 8 }, closed)
 eq(chain, nil, "no other way when the gate is closed")
 eq(why, "Standing too low", "reports the gate reason")
@@ -225,9 +233,7 @@ local nearCap = { room = function(key) return key == "f1" and 3 or math.huge end
 chain = assert(earn("f1", 3, { large, small }, { [1] = 7 }, nearCap))
 eq(chain.steps[1].id, "q5", "skips the reward that would be discarded")
 eq(chain.gold, 7, "buys only what fits")
-chain, why = earn("f1", 3, { large }, {}, nearCap)
-eq(chain, nil, "no partial payment of the larger reward")
-assert(why and why:find("room", 1, true), "explains the cap")
+refuses("no partial payment of the larger reward", { "room" }, "explains the cap", "f1", 3, { large }, {}, nearCap)
 
 -- Neither two rewards of 5 nor three of 3 fit in 8 slots. One of each costs 7 copper and fits exactly.
 chain = assert(earn("f1", 8, { large, small }, { [1] = 7 }, { room = function(key) return key == "f1" and 8 or math.huge end }))
@@ -249,12 +255,16 @@ eq(chain.steps[2].id, "q14", "earlier rewards can close a capped source")
 local joint = { id = "q10", takes = { { amount("c2", 1), amount("i1", 1) } }, gives = { amount("c1", 5) } }
 local side = { id = "q11", takes = { {} }, gives = { amount("i1", 1), amount("c2", 1) } }
 -- The first step pays into a full currency balance. The second step would spend it, but that is too late.
-chain, why = earn("c1", 5, { joint, side }, {}, {
+refuses("a later step cannot make room for an earlier reward", { "room" }, "explains the earlier reward would overflow", "c1", 5, { joint, side }, {}, {
   have = function(key) return key == "c2" and 1 or 0 end,
   room = function(key) return key == "c2" and 0 or math.huge end,
 })
-eq(chain, nil, "a later step cannot make room for an earlier reward")
-assert(why and why:find("room", 1, true), "explains the earlier reward would overflow")
+
+-- Both steps give c3. Each reward fits alone, but not the second after the first.
+local opener = { id = "q18", takes = { {} }, gives = { amount("c2", 1), amount("c3", 4) } }
+local payer = { id = "q19", takes = { { amount("c2", 1) } }, gives = { amount("c1", 5), amount("c3", 4) } }
+refuses("an earlier step can fill the room of a later reward", { "room", "c3" }, "names the balance that is full",
+  "c1", 5, { payer, opener }, {}, { room = function(key) return key == "c3" and 6 or math.huge end })
 
 do
   local swap = { id = "q16", takes = { { amount("c1", 2) } }, gives = { amount("c1", 2), amount("c2", 1) } }
@@ -279,9 +289,7 @@ end
 
 local unknownReward = { id = "q6", takes = { {} }, gives = { amount("c1", 5), amount("f1") } }
 -- Five currency are certain, but the standing payment is unknown, so there is no usable chain.
-chain, why = earn("c1", 5, { unknownReward }, {})
-eq(chain, nil, "does not use an exchange with an unknown reward")
-assert(why and why:find("reward", 1, true) and why:find("f1", 1, true), "names the unknown reward")
+refuses("does not use an exchange with an unknown reward", { "reward", "f1" }, "names the unknown reward", "c1", 5, { unknownReward }, {})
 
 local unknownCost = { id = "q7", gives = { amount("c1", 5) } }
 -- The five currency are known, but their price in goods is not, so nothing can be planned.
@@ -290,15 +298,11 @@ eq(chain, nil, "missing inputs are not free")
 eq(why, "Unknown exchange inputs", "identifies missing inputs without exposing the exchange key")
 
 -- Three goods are needed, none are held, and there is no price or exchange for them.
-chain, why = earn("c1", 5, { delivery }, {})
-eq(chain, nil, "goods without a price cannot be bought")
-assert(why and why:find("price", 1, true) and why:find("i1", 1, true), "names the missing item price")
+refuses("goods without a price cannot be bought", { "price", "i1" }, "names the missing item price", "c1", 5, { delivery }, {})
 
 local unknownCount = { id = "q9", takes = { { amount("i1") } }, gives = { amount("c1", 5) } }
 -- Even at 7 copper each, the total cannot be known without the number of goods.
-chain, why = earn("c1", 5, { unknownCount }, { [1] = 7 })
-eq(chain, nil, "missing input counts are not zero")
-assert(why and why:find("input", 1, true) and why:find("i1", 1, true), "names the input with an unknown count")
+refuses("missing input counts are not zero", { "input", "i1" }, "names the input with an unknown count", "c1", 5, { unknownCount }, { [1] = 7 })
 
 local rebate = { id = "q8", takes = delivery.takes, gives = { amount("c1", 5), amount("g", 10) } }
 -- Six points require two whole runs for ten points. Six goods cost 42 and two 10-copper rewards leave 22.
@@ -308,6 +312,11 @@ eq(chain.buys[1].qty, 6, "the reward does not reduce required goods")
 eq(chain.buys[1].unit, 7, "the reward does not reduce the unit price")
 eq(chain.seconds, 20, "both runs take time")
 eq(chain.gold, 22, "net copper after the rebates")
+
+-- Each run takes 10 copper and gives 4 back: the second starts 6 short, so 16 are needed at one time.
+local fee = { id = "q22", takes = { { amount("g", 10) } }, gives = { amount("c1", 5), amount("g", 4) } }
+chain = assert(earn("c1", 10, { fee }, {}, { have = function(key) return key == "g" and 100 or 0 end }))
+eq(chain.gold, 12, "what both runs cost") eq(chain.peak, 16, "but more is needed before the last reward")
 
 -- The 21 copper for three goods is known, but the trip duration is not.
 chain, why = earn("c1", 5, { delivery }, { [1] = 7 }, { exchangeTime = function() end })
@@ -330,6 +339,4 @@ eq(chain.seconds, 30, "three trips")
 eq(#chain.steps, 3, "three once-only exchanges")
 
 -- One permitted delivery pays five points, which cannot fill a six-point request.
-chain, why = earn("c1", 6, { delivery }, { [1] = 7 }, { left = function() return 1 end })
-eq(chain, nil, "does not return a partial plan")
-assert(why and why:find("c1", 1, true), "names the balance that cannot be earned")
+refuses("does not return a partial plan", { "c1" }, "names the balance that cannot be earned", "c1", 6, { delivery }, { [1] = 7 }, { left = function() return 1 end })

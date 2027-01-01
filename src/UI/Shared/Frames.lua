@@ -1,10 +1,12 @@
 -- Creates the shared window and docks its side windows.
 local _, ns = ...
 
-ns.UI = { WIDTH = 440, NEXT_BINDING = "ONEBUTTONGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting", NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01" }
+ns.UI = { NEXT_BINDING = "ONEBUTTONGOLD_NEXT", GEAR_ATLAS = "questlog-icon-setting",
+  NOTE_ICON = "Interface\\Icons\\INV_Misc_Note_01", TO_DO_ICON = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
 
 local sides = {}
 local GAP = 4
+local WIDTH = 440 -- the smallest, and the first
 
 local function placeSides(main)
   if not main:IsShown() then return end
@@ -39,8 +41,8 @@ function ns.UI.NewWindow(name, title, sizeKey, options)
   local main = options.main
   local window = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate,ClickToDragTemplate")
   window:Hide()
-  local size = ns.db[sizeKey] or { ns.UI.WIDTH, main and main:GetHeight() or 344 }
-  window:SetSize(math.max(ns.UI.WIDTH, size[1]), size[2])
+  local size = ns.db[sizeKey] or { WIDTH, main and main:GetHeight() or 344 }
+  window:SetSize(math.max(WIDTH, size[1]), size[2])
   window:SetResizable(true)
   window:EnableMouse(true)
   window:SetFrameStrata("HIGH")
@@ -55,7 +57,7 @@ function ns.UI.NewWindow(name, title, sizeKey, options)
   tinsert(UISpecialFrames, name)
   window.grip = CreateFrame("Button", nil, window, "PanelResizeButtonTemplate")
   window.grip:SetPoint("BOTTOMRIGHT", -4, 4)
-  window.grip:Init(window, ns.UI.WIDTH, 240) -- the smallest size
+  window.grip:Init(window, WIDTH, 240) -- the smallest size
 
   local side
   if main then
@@ -92,6 +94,17 @@ function ns.UI.NewWindow(name, title, sizeKey, options)
   end)
   if options.list then ns.UI.CreateList(window) end
   return window
+end
+
+-- What scrolls inside a window, and its bar. room: what stays free at the right for the bar, gap: the space before it.
+function ns.UI.ScrollArea(window, template, room, gap)
+  local area = CreateFrame("Frame", nil, window, template)
+  area:SetPoint("TOPLEFT", window.Inset, 6, -5)
+  area:SetPoint("BOTTOMRIGHT", window.Inset, -room, 5)
+  local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
+  bar:SetPoint("TOPLEFT", area, "TOPRIGHT", gap, 0)
+  bar:SetPoint("BOTTOMLEFT", area, "BOTTOMRIGHT", gap, 0)
+  return area, bar
 end
 
 function ns.UI.Text(owner, font, ...)

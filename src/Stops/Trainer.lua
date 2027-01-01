@@ -66,16 +66,14 @@ end
 
 local bought = {} -- what we asked for, by recipe: { cost, at }
 function T.Waiting(recipe)
-  local order = bought[recipe]
-  return order and ns.Awaiting(order.at)
+  return bought[recipe] and ns.Recent(bought[recipe].at)
 end
 function T.Buy(l)
   if T.Waiting(l.recipe) then return end
   local i, cost = T.Offer(l)
   if not i then return end
-  bought[l.recipe] = { cost = cost, at = time() }
+  bought[l.recipe] = { cost = cost, at = ns.Asked() }
   BuyTrainerService(i)
-  C_Timer.After(ns.ANSWER, ns.Refresh)
 end
 -- What a recipe just learned cost here, negative as in the log. Nil when it was not from him.
 function T.Paid(recipe)

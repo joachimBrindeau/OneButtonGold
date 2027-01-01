@@ -9,15 +9,19 @@ local ROW_HEIGHT = 22
 ns.UI.SKIP = "Skip this time"
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
--- What a left click on an item calls, with its argument. Nil for nothing.
-local function actionOf(item)
+-- What a left click on an item calls, its argument, and how the tooltip tells of it. Nil for nothing.
+function ns.UI.ActionOf(item)
   if not item then return end
   local l = item.learn
-  if item.shop then return ns.Auction.Shop
-  elseif item.craft then return ns.Craft.Find, item.craft
+  if item.shop then return ns.Auction.Shop, nil, "Click to show all materials in the Auction House"
+  elseif item.craft then
+    return ns.Craft.Find, item.craft, item.spell and "Click to open " .. item.spell .. " and find it" or "Click to find it in the recipe list"
   elseif l then
-    if l.place or not l.stop and (l.from == "vendor" or l.from == "trainer") then return ns.Core.PinLesson, l end
-  elseif item.never then return ns.Core.Never, item.never
+    if l.place then return ns.Core.PinLesson, l, "Click to mark it on your map" end
+    if not l.stop and (l.from == "vendor" or l.from == "trainer") then
+      return ns.Core.PinLesson, l, "Click to mark the nearest " .. l.from .. " on your map"
+    end
+  elseif item.never then return ns.Core.Never, item.never, "Click to allow it in your next plan"
   elseif item.setKey then return ns.UI.AskSettings end
 end
 
@@ -29,8 +33,9 @@ local function menuOf(item)
   return item and (item.line ~= nil and "line" or item.learn and (item.learn.cap and "rank" or "lesson") or item.pass and "goods")
 end
 
-local function menuKey(item)
-  return item.line and item.line.key or item.learn and ns.LessonKey(item.learn) or item.pass
+-- How the item of a menu is named in ns.db.never.
+local function keyOf(item)
+  return item.line and item.line.key or item.learn and ns.LessonKey(item.learn) or item.pass and ns.VendorKey(item.id)
 end
 
 local function clicked(row, button)
@@ -42,13 +47,13 @@ local function clicked(row, button)
     ns.UI.log.drawn = nil -- it may be a section of the log
     ns.UI.Refresh()
   elseif item and button == "LeftButton" then
-    local act, target = actionOf(item)
+    local act, target = ns.UI.ActionOf(item)
     if act then act(target) end
   elseif button == "RightButton" and menuOf(item) then
-    local window, kind, key = row.window, menuOf(item), menuKey(item)
+    local window, kind, key = row.window, menuOf(item), keyOf(item)
     local function target()
       for _, now in ipairs(window.drawnRows) do
-        if menuOf(now.item) == kind and menuKey(now.item) == key then return now.item end
+        if menuOf(now.item) == kind and keyOf(now.item) == key then return now.item end
       end
     end
     MenuUtil.CreateContextMenu(row, function(_, menu)
@@ -59,7 +64,7 @@ local function clicked(row, button)
         local live = target()
         if not live then return end
         if live.line then return ns.Core.Skip(live.line, true) end
-        ns.Core.Never(live.pass and ns.VendorKey(live.id) or ns.LessonKey(live.learn), true)
+        ns.Core.Never(key, true)
       end)
     end)
   end
@@ -126,12 +131,12 @@ end
 
 local function display(d)
   d.texture = d.icon or d.id and C_Item.GetItemIconByID(d.id)
-  d.quality = d.id and (C_Item.GetItemQualityByID(d.id) or 1)
+  d.quality = d.id and C_Item.GetItemQualityByID(d.id) -- nil until it is loaded
   d.expanded = d.phase and not not ns.UI.open[d.phase]
   local item = d.item
   d.spell = item and item.spell
   d.menu = menuOf(item)
-  d.clickable = d.phase ~= nil or actionOf(item) ~= nil
+  d.clickable = d.phase ~= nil or ns.UI.ActionOf(item) ~= nil
 end
 
 local function sameDisplay(a, b)
@@ -142,8 +147,7 @@ end
 
 -- Keep the provider's element tables when nothing changes on screen or on the secure button.
 -- The item itself can be new: the same rows must use it for the next click and tooltip.
-function ns.UI.ShowRows(window, rows, empty)
-  if #rows == 0 then rows[1] = ns.UI.Line(empty, nil, ns.UI.NOTE_ICON, { active = true }) end
+function ns.UI.ShowRows(window, rows)
   local drawn = window.drawnRows
   local same = drawn and #drawn == #rows
   for i, d in ipairs(rows) do
@@ -171,7 +175,7 @@ local function fill(row, d)
   local color = d.quality and ColorManager.GetColorDataForItemQuality(d.quality)
   row.data = d
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
-  row:SetText((d.texture and ("|T%s:16|t "):format(d.texture) or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
+  row:SetText((d.texture and CreateSimpleTextureMarkup(d.texture, 16) .. " " or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
   row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 106 or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
@@ -199,7 +203,8 @@ end
 -- d: { id or name, qty, lead, note, item }. item: what its tooltip and clicks are about. The game may know the ID of a name.
 function ns.UI.Item(d)
   d.id = d.id or C_Item.GetItemInfoInstant(d.name)
-  d.text = (d.name or ns.Name(d.id)) .. (d.qty and " x" .. d.qty or "")
+  local name = d.id and ns.Name(d.id) -- also asks for an item that still loads: its quality comes with it
+  d.text = (d.name or name) .. (d.qty and " x" .. d.qty or "")
   d.icon = not d.id and ns.UI.NOTE_ICON or nil
   return d
 end
@@ -211,12 +216,8 @@ function ns.UI.Section(rows, key, text, note, lines, active)
 end
 
 function ns.UI.CreateList(window)
-  window.list = CreateFrame("Frame", nil, window, "WowScrollBoxList")
-  window.list:SetPoint("TOPLEFT", window.Inset, 6, -5)
-  window.list:SetPoint("BOTTOMRIGHT", window.Inset, -22, 5)
-  local bar = CreateFrame("EventFrame", nil, window, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", window.list, "TOPRIGHT", 6, 0)
-  bar:SetPoint("BOTTOMLEFT", window.list, "BOTTOMRIGHT", 6, 0)
+  local bar
+  window.list, bar = ns.UI.ScrollArea(window, "WowScrollBoxList", 22, 6)
   local view = CreateScrollBoxListLinearView()
   view:SetElementExtent(ROW_HEIGHT)
   view:SetElementInitializer("Button", function(row, data)

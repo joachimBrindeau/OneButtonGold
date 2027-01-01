@@ -16,7 +16,7 @@ return function()
   -- bankBound: true when what lies in the bank is soulbound.
   G.quality, G.suffix, G.quest, G.sets, G.bankBound = {}, {}, {}, {}, {}
   Enum.ItemQuality = Enum.ItemQuality or { Poor = 0 }
-  Enum.ItemBind = Enum.ItemBind or { Quest = 4 }
+  Enum.ItemBind = Enum.ItemBind or { OnAcquire = 1, Quest = 4 }
   local function quality(id) return G.quality[id] or id == 3 and 3 or 1 end
   local function stack(id, n, bound)
     return { itemID = id, stackCount = n, isBound = bound, isLocked = G.locked[id], quality = quality(id), hyperlink = "|h[Item" .. id .. (G.suffix[id] or "") .. "]|h" }
@@ -24,7 +24,8 @@ return function()
   C_Item = { GetItemID = function(loc) return loc.id end, GetItemNameByID = function(id) return "Item" .. id end, GetItemCount = function(id, bank) id = tonumber(id) or tonumber(id:match("%d+$")) return (G.bag[id] or 0) + (bank and G.bank[id] or 0) end,
     GetItemIconByID = function() return 1 end, GetItemQualityByID = quality, RequestLoadItemDataByID = none,
     GetItemInfoInstant = function(item)
-      local id = tonumber(item) or tonumber(item:match("^Item(%d+)$"))
+      local id = tonumber(item) or tonumber(item:match("^Item(%d+)$") or item:match("^item:(%d+)"))
+      if not id then return end
       if G.bags[id] then return id, nil, "Bag", nil, nil, 1, 0 end
       return id, nil, nil, nil, nil, G.items[id] and 4 or 7
     end,
@@ -78,6 +79,7 @@ return function()
     GetContainerItemInfo = function(b, s)
       if b == 6 then return (G.bank[s] or 0) > 0 and stack(s, G.bank[s], G.bankBound[s] or false) or nil end
       local id = s > 10 and s - 10 or s
+      if (G.bag[id] or 0) == 0 then return end -- asked for every slot, all the time
       local n = s > 10 and (G.bag[id] or 0) - G.unbound(id) or s <= 10 and G.unbound(id) or 0
       if n > 0 and (G.lies[id] or 0) == b then return stack(id, n, s > 10) end
     end,

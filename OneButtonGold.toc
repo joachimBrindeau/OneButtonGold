@@ -17,8 +17,10 @@ src/Planner/Materials.lua
 src/Planner/Route.lua
 src/Planner/Earning.lua
 src/Base/State.lua
+src/Base/Form.lua
 src/Base/Log.lua
 src/Base/Visits.lua
+src/Base/Items.lua
 src/Base/Text.lua
 src/Base/Keys.lua
 src/Plan/Current.lua
@@ -40,6 +42,7 @@ src/Data/Recipes/Known.lua
 src/Data/Market/Opportunities.lua
 src/Data/Recipes/Lessons.lua
 src/Data/Recipes/Ways.lua
+src/Data/Exchanges/Balances.lua
 src/Data/Exchanges/Store.lua
 src/Data/Exchanges/Known.lua
 src/Data/Travel/Time.lua
@@ -78,6 +81,7 @@ src/Stops/Mail/Mail.lua
 src/Stops/Ledger.lua
 src/Stops/Mail/Inbox.lua
 src/Plan/Core.lua
+src/Plan/Sharing.lua
 src/Plan/Budget.lua
 src/Plan/Scans.lua
 src/Plan/Rounds.lua

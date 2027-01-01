@@ -14,27 +14,19 @@ end
 -- Adds only what we still need to earn. A standing opens a way but is not spent.
 function P.PriceWay(way, have, earn, name)
   if P.BalanceWay(way) and (way.cost == nil or way.ask) then return nil, "Unknown gold price" end
-  local missing, targets = {}, {}
-  local function need(key, qty)
-    local held = have(key)
-    if qty == nil then return "Unknown price for " .. (name and name(key) or key) end
-    if held == nil then return "Unknown balance for " .. (name and name(key) or key) end
+  local missing, targets, wants = {}, {}, { unpack(way.costs or {}) }
+  local standing = way.needs and way.needs.standing
+  if standing then wants[#wants + 1] = { key = P.StandingKey(standing[1]), qty = standing[2] } end
+  for _, want in ipairs(wants) do
+    local key, qty, held = want.key, want.qty, have(want.key)
+    if qty == nil then return nil, "Unknown price for " .. (name and name(key) or key) end
+    if held == nil then return nil, "Unknown balance for " .. (name and name(key) or key) end
     local t = { key = key, qty = math.max(0, qty - held), held = math.min(held, qty) }
     targets[#targets + 1] = t
     if t.qty > 0 then missing[#missing + 1] = t end
   end
-  for _, cost in ipairs(way.costs or {}) do
-    local why = need(cost.key, cost.qty)
-    if why then return nil, why end
-  end
-  local standing = way.needs and way.needs.standing
-  if standing then
-    local why = need("f" .. standing[1], standing[2])
-    if why then return nil, why end
-  end
   if not missing[1] and not standing then return way end
-  local priced = {}
-  for k, v in pairs(way) do priced[k] = v end
+  local priced = CopyTable(way, true)
   if standing then
     local needs = { skill = way.needs.skill }
     local at = needs.skill and 2 or 1
@@ -44,7 +36,7 @@ function P.PriceWay(way, have, earn, name)
   end
   if not missing[1] then return priced end
   if not earn then return nil, true end
-  table.sort(targets, function(a, b) return a.key < b.key end)
+  P.SortBy(targets, "key")
   local chain, why = earn(targets, have)
   if not chain then return nil, why end
   priced.chain, priced.cost, priced.baseCost = chain, way.cost + chain.gold, way.cost
@@ -57,12 +49,18 @@ end
 local SURE, HUNT, GUESS = 1, 2, 3
 local function groupOf(way) return not way.seconds and GUESS or way.chance and HUNT or SURE end
 
--- What a way takes, to compare: the first number that differs decides. extra: the seconds to get there.
+-- What a way takes, for P.Before. extra: the seconds to get there.
 local function rank(way, extra, wage)
   local seconds = (way.seconds or 0) + extra
   return { way.seconds and 0 or 1, wage > 0 and seconds + way.cost / wage or way.cost, seconds }
 end
-local function before(a, b)
+-- Sorts a list by one field of its entries, and returns it.
+function P.SortBy(list, field)
+  table.sort(list, function(a, b) return a[field] < b[field] end)
+  return list
+end
+-- Compares two lists: the first number that differs decides.
+function P.Before(a, b)
   for i, n in ipairs(a) do if n ~= b[i] then return n < b[i] end end
   return false
 end
@@ -92,8 +90,8 @@ local function best(recipe, ways, stops, env)
   local choice, first, second = { recipe = recipe }, nil, nil
   for _, way in ipairs(ways) do
     local r = rank(way, detour(stops, way, env), env.wage)
-    if not first or before(r, first) then choice.way, choice.other, first, second = way, choice.way, r, first
-    elseif not second or before(r, second) then choice.other, second = way, r end
+    if not first or P.Before(r, first) then choice.way, choice.other, first, second = way, choice.way, r, first
+    elseif not second or P.Before(r, second) then choice.other, second = way, r end
   end
   choice.gap = second and second[2] - first[2]
   return choice
@@ -147,16 +145,10 @@ function P.ShareBalances(choices, env, price)
     if costs and (not c.benefit or c.benefit > 0) then
       local points = 0
       for _, cost in ipairs(costs) do points = points + (cost.qty or math.huge) end
-      paying[#paying + 1] = { choice = c, value = (c.benefit or c.way.benefit or 1) / points, points = points,
-        id = c.id or c.recipe.id, order = #paying + 1 }
+      paying[#paying + 1] = { -(c.benefit or 1) / points, points, c.id or c.recipe.id, #paying + 1, choice = c }
     end
   end
-  table.sort(paying, function(a, b)
-    if a.value ~= b.value then return a.value > b.value end
-    if a.points ~= b.points then return a.points < b.points end
-    if a.id ~= b.id then return a.id < b.id end
-    return a.order < b.order
-  end)
+  table.sort(paying, P.Before)
   for _, entry in ipairs(paying) do
     local c = entry.choice
     local have = P.BalancesLeft(env.payment and env.payment(c.way, c) or env.have, used)
@@ -180,7 +172,7 @@ local function share(choices, closed, priced, original, env)
     local way = original[c.way] or c.way
     local value, why = routePrice(way, have, env)
     if value then
-      if c.other and before(rank(c.way, 0, env.wage), rank(value, 0, env.wage)) then
+      if c.other and P.Before(rank(c.way, 0, env.wage), rank(value, 0, env.wage)) then
         priced[way], original[value], changed = value, way, true
       end
       c.way = value
@@ -240,7 +232,7 @@ local function locked(recipe, closed, env)
   for _, way in ipairs(recipe.ways) do
     local r = rank(way, 0, env.wage)
     table.insert(r, 1, way.needs and #way.needs or 1)
-    if not least or before(r, least) then choice, least = { recipe = recipe, way = way, short = closed[way] }, r end
+    if not least or P.Before(r, least) then choice, least = { recipe = recipe, way = way, short = closed[way] }, r end
   end
   return choice
 end

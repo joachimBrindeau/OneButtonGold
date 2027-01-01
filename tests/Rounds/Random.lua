@@ -144,7 +144,12 @@ local function send(mail)
   if G.ns.at.mail then G.fire("MAIL_INBOX_UPDATE") end -- an open inbox shows it
 end
 local function answerPost() if refusing then refusing = false G.fire("AUCTION_HOUSE_POST_ERROR") end end
-local function answerLookup() local id = G.ns.Auction.LookupItem() if id and G.market[id] then G.results(id) end end
+local function answerLookup() -- in the order they were asked
+  while G.searches[1] do
+    local id = table.remove(G.searches, 1)
+    if G.market[id] then G.results(id) end
+  end
+end
 local function answerQuote()
   local unit = math.floor(G.market[G.quote[1]][1][1] * jump)
   total = unit * G.quote[2]
@@ -187,14 +192,11 @@ end
 
 ---------------------------------------------------------------- the player
 
-local CLOSED = { ah = "AUCTION_HOUSE_CLOSED", merchant = "MERCHANT_CLOSED" }
 local function leave()
   answerPost()
   G.looted = nil -- no mail is taken once the mailbox is closed
   quotes, payments = 0, {}
-  for where, event in pairs(CLOSED) do if G.ns.at[where] then G.fire(event) end end
-  if G.ns.at.mail then G.closeMail() end
-  if G.profession then G.closeProfession() end
+  G.leave()
   deliverGoods() -- they are faster than the way to the next place
 end
 local function auctionHouse() leave() G.fire("AUCTION_HOUSE_SHOW") G.second() G.finish() end
@@ -289,9 +291,10 @@ local function buyByHand()
 end
 -- The player posts some goods in Blizzard's own window: of the plan, skipped, or others we paid for.
 local handPosts = 0
+local function postable(id) return math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id)) end
 local function postByHand()
   local id = ({ 1, 3, 5 })[random(3)]
-  local n = math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id))
+  local n = postable(id)
   if n == 0 or not G.ns.at.ah or refusePost or S.text():find("^Posting ") then return end
   local worked, p = G.ns.AtWork(), char().posted["Item" .. id]
   -- Some ended, and only their mail will tell: until then the average cost is over those too.
@@ -312,7 +315,7 @@ local function postTwice()
   if S.text():find("^Posting ") then return end
   local sent = {}
   for _, id in ipairs({ 1, 3, 5 }) do
-    local n = math.min(char().paid[id] and math.huge or G.ns.ToPost(id), G.unbound(id))
+    local n = postable(id)
     if n > 0 and #sent < 2 then sent[#sent + 1] = { id = id, n = random(n) } end
   end
   if #sent == 1 and sent[1].n > 1 then -- the same goods, in two parts
@@ -345,6 +348,27 @@ local function wanted(id)
   for _, s in ipairs(G.ns.Shortages()) do if s.id == id then return s.qty end end
   return 0
 end
+-- How many of these goods the player buys by hand.
+local function handful(g)
+  local stock = g.stock or -1
+  return math.min(wanted(g.id), random(20), stock < 0 and 20 or stock) -- nothing left when it became too dear
+end
+-- He buys these by hand: { i = place at the vendor, g = goods, n } each. The goods reach the bags a moment later.
+-- refused: the one the vendor then refuses, without saying which.
+local function buysByHand(goods, refused)
+  local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
+  G.slow, byHand = true, true
+  for _, b in ipairs(goods) do BuyMerchantItem(b.i, b.n) end
+  byHand, G.slow = false, slow
+  if refused then
+    for i, l in ipairs(late) do if l[1] == refused.g.id then table.remove(late, i) break end end
+    G.gold = G.gold + refused.n * refused.g.price
+    G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+  end
+  deliverGoods()
+  atWork(worked, gold - G.gold)
+  own = own + math.max(0, G.ns.AtWork() - worked)
+end
 -- The player buys some of the planned Item5 or Item2 in the vendor's own window: the bags were full on arrival, so we could not.
 local vendorBuys = 0
 local function vendorByHand()
@@ -353,17 +377,10 @@ local function vendorByHand()
   for i, g in ipairs(G.goods) do
     if g.id == id and not g.refused then
       g.refused = ERR_INV_FULL vendor() g.refused = nil
-      local stock = g.stock or -1
-      local n = math.min(wanted(id), random(20), stock < 0 and 20 or stock) -- nothing left when it became too dear
+      local n = handful(g)
       if n <= 0 or n * g.price > G.gold or S.text():find("^Buying ") then return end
-      local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
-      vendorBuys, G.slow = vendorBuys + 1, true -- they reach the bags a moment later
-      byHand = true BuyMerchantItem(i, n) byHand = false
-      G.slow = slow
-      deliverGoods()
-      atWork(worked, gold - G.gold)
-      own = own + math.max(0, G.ns.AtWork() - worked)
-      return
+      vendorBuys = vendorBuys + 1
+      return buysByHand({ { i = i, g = g, n = n } })
     end
   end
 end
@@ -379,28 +396,14 @@ local function vendorTwice()
   for _, b in ipairs(goods) do b.g.refused = nil end
   local cost = 0
   for _, b in ipairs(goods) do
-    local stock = b.g.stock or -1
-    b.n = math.min(wanted(b.g.id), random(20), stock < 0 and 20 or stock)
+    b.n = handful(b.g)
     if b.n <= 0 then return end
     cost = cost + b.n * b.g.price
   end
   if cost > G.gold or late[1] or S.text():find("^Buying ") then return end
   if random(2) == 1 then goods[1], goods[2] = goods[2], goods[1] end
-  local slow, worked, gold = G.slow, G.ns.AtWork(), G.gold
-  quickBuys, G.slow = quickBuys + 1, true
-  byHand = true
-  for _, b in ipairs(goods) do BuyMerchantItem(b.i, b.n) end
-  byHand = false
-  G.slow = slow
-  local fails = goods[random(3)] -- the third: none
-  if fails then
-    for i, l in ipairs(late) do if l[1] == fails.g.id then table.remove(late, i) break end end
-    G.gold = G.gold + fails.n * fails.g.price
-    G.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
-  end
-  deliverGoods()
-  atWork(worked, gold - G.gold)
-  own = own + math.max(0, G.ns.AtWork() - worked)
+  quickBuys = quickBuys + 1
+  buysByHand(goods, goods[random(3)]) -- the third: none
 end
 -- The player sells some goods to the vendor by hand, and buys them back at once.
 local buybacks = 0
@@ -522,7 +525,7 @@ end
 
 -- Does what the button says.
 local PLACES = { { "^No answer yet", auctionHouse }, { "^Collecting mail", function() takeMail() wait(1) end }, { "^Reading prices", answerScan },
-  { "^Go to the Auction House", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
+  { "^Go to the Auction House", auctionHouse }, { "at the Auction House$", auctionHouse }, { "at a mailbox$", mailbox }, { "from your bank$", fromBank },
   { "^Open your bank", openBank }, { "^Sell .+ to ", vendor }, { "^Buy ", vendor }, { "^Free ", function() G.slots = 60 end }, { "^Getting final price", answerQuote },
   { "^Buying ", function()
     if late[1] then return deliverGoods() end
@@ -617,8 +620,10 @@ for _, act in ipairs(ACTS) do for _ = 1, act[1] do deck[#deck + 1] = act end end
 -- Every step belongs to a section of the window, which lists what it is about. Not planning, nor making room in the bags.
 -- Mail with only money has no goods to list.
 local NO_SECTION = { plan = true, room = true }
+local phase -- of the step that was looked at last
 local function unlisted()
   local step = G.ns.Core.NextStep()
+  phase = step.phase
   local acts = step.run or step.near or step.text:find("^Go to ") or step.text:find("^Get ")
   if acts and not NO_SECTION[step.phase] and not S.phase(step.phase) and not step.text:find("auction mail") then
     return "not in the window under " .. step.phase .. ": " .. step.text
@@ -648,8 +653,8 @@ local function hoverAll(step)
     row = G.frame()
   end
   view.UI.GoldTooltip({})
-  local lists = { view.UI.PlanRows(G.ns.Core.NextStep().phase) }
-  if step % 10 == 0 then lists[2] = view.UI.LogRows(view.UI.LogPlanStats(char().plan), G.ns.AtWork()) end -- it can be long
+  local lists = { view.UI.PlanRows(phase) }
+  if step % 10 == 0 then lists[2] = view.UI.LogRows(view.UI.LogPlanStats(char().plan, G.ns.Time.PerHour(char().plan)), G.ns.AtWork()) end -- it can be long
   for _, rows in ipairs(lists) do
     for _, d in ipairs(rows) do
       assert(d.text, "a row without a text")
@@ -763,7 +768,7 @@ for run = 1, RUNS do
   leave() openMarket() openVendor() guardSales() G.stack, G.slots = 20, 60 G.scanner(false)
   if run % 4 == 0 then G.professions, G.skill, G.rank, G.cap = { "Leatherworking" }, { color = 0 }, 50, 75 end -- for the Leveler mode
   -- Some goods are on sale already, so that they can come back while others wait in the bags.
-  char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000 }, { { 5, 60, total = 1000, auction = lastAuction } }
+  char().listed[5], char().posted.Item5, G.owned = 60, { id = 5, qty = 60, cost = 3000, most = 50 }, { { 5, 60, total = 1000, auction = lastAuction } }
   cheapest, loss, dear, jump, unwanted = 50, nil, nil, 1, {}
   gone, swapped, refusePost, refusing, own, boughtAt = {}, {}, false, false, 0, nil
   stopsAfter = nil

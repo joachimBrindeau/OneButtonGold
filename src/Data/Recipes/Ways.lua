@@ -2,40 +2,6 @@
 local _, ns = ...
 local S = ns.Sources
 
--- The kind and ID of a balance key.
-function S.CostOf(key) return key:sub(1, 1), tonumber(key:sub(2)) end
--- What we hold: "c" and a currency, "i" and an item in the bags, "f" and a faction, or "g" for copper.
-function S.Have(key)
-  local kind, id = S.CostOf(key)
-  if key == "g" then return GetMoney() end
-  if kind == "i" then return ns.Bags(id) end
-  if kind == "f" then
-    local data = C_Reputation.GetFactionDataByID(id)
-    return data and data.currentStanding
-  end
-  local info = C_CurrencyInfo.GetCurrencyInfo(id)
-  if info then return info.quantity end
-end
-
-function S.BalanceName(key)
-  if key == "g" then return "gold" end
-  local kind, id = S.CostOf(key)
-  if kind == "i" then return ns.Name(id) end
-  local info = kind == "c" and C_CurrencyInfo.GetCurrencyInfo(id) or kind == "f" and C_Reputation.GetFactionDataByID(id)
-  return info and info.name or (kind == "c" and "currency " or "faction ") .. id
-end
-
--- What a way costs, gold and all. have: also what we have of it.
-function S.CostText(price, costs, have)
-  local out = { (price > 0 or not costs) and ns.Money(price) or nil }
-  for _, c in ipairs(costs or {}) do
-    local name = S.BalanceName(c.key)
-    local held = have and S.Have(c.key)
-    out[#out + 1] = (held and ("%d of "):format(held) or "") .. (c.qty or "Unknown") .. " " .. name
-  end
-  return table.concat(out, ", ")
-end
-
 -- Who teaches a recipe or a rank. told: what a trainer said himself, which counts more, false when he refused.
 function S.Teacher(id, told)
   if told == nil then return ns.TaughtBy(id) end
@@ -43,6 +9,9 @@ function S.Teacher(id, told)
 end
 -- The way to learn from him. ask: the cost is not known, only he tells.
 function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
+
+-- Why the price of a way is unknown, in words. Nil when it is known.
+function S.PriceUnknown(way) return way.ask and (way.from == "trainer" and "Only the trainer tells his price" or "Unknown until you visit") or nil end
 
 -- Something more that a way needs before it is open.
 function S.AddNeed(way, need)
@@ -87,6 +56,12 @@ local function itemNeeds(id, item, prof, ranks)
   return more(S.Lacks({ skill = need, lacks = asks.lacks }, prof, ranks), asks)
 end
 
+-- What AllTheThings says a source asks: its gold, nil when it does not tell how much, and the other costs, nil when there are none.
+local function priceOf(source)
+  local gold, costs = S.SplitCosts(source.costs)
+  return gold, costs[1] and costs or nil
+end
+
 -- source: what AllTheThings tells of this vendor. What we saw ourselves counts more.
 -- ask: nobody knows the price. about: only AllTheThings does.
 local function vendor(out, item, source, needs)
@@ -94,13 +69,7 @@ local function vendor(out, item, source, needs)
   local where = source.vendor or item
   local near = ns.Nearest(where)
   local gold = ns.db.vendor[item]
-  local who = near and near.name
-  if not who and gold and gold.who then
-    for _, spot in ipairs(ns.char.spots[gold.who] or {}) do
-      if spot == near then who = gold.who break end
-    end
-    if not who and not source.vendor then who = gold.who end
-  end
+  local who = near and near.name or not source.vendor and gold and gold.who or nil
   if gold and gold.who ~= who then gold = nil end
   local special = S.SpecialOffer(item, who)
   if S.SoldOut(special or gold) then return end
@@ -108,15 +77,21 @@ local function vendor(out, item, source, needs)
   if known then price, costs = special.price, known
   elseif not special and not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
   elseif not special and gold then price = gold.price
-  else
-    if source.costs then price = 0 end
-    for _, c in ipairs(source.costs or {}) do
-      if c.key == "g" then price = c.qty else costs = costs or {} costs[#costs + 1] = c end
-    end
-  end
+  elseif source.costs then price, costs = priceOf(source) end
   add(out, { from = "vendor", item = item, title = who, cost = price or 0, costs = costs,
     ask = price == nil or nil, about = costs and not known or nil,
     seconds = ns.Time.Pace("vendor") }, where, more(needs, source), near)
+end
+
+-- The first quest still to do before another. q: with before and any, as in ns.Quest. Nil when nothing is missing.
+function S.MissingQuest(q)
+  local missing
+  for _, before in ipairs(q.before or {}) do
+    local done = C_QuestLog.IsQuestFlaggedCompleted(before)
+    if done and q.any then return end
+    if not done then missing = missing or before end
+  end
+  return missing
 end
 
 local function quest(out, item, id, source, needs)
@@ -124,15 +99,13 @@ local function quest(out, item, id, source, needs)
   if not q or C_QuestLog.IsQuestFlaggedCompleted(id) and not q.again then return end
   needs = more(needs, { standing = q.standing or source.standing, event = source.event })
   needs[#needs + 1] = S.LacksLevel(q.level)
-  local missing, done
-  for _, before in ipairs(q.before) do
-    if C_QuestLog.IsQuestFlaggedCompleted(before) then done = true else missing = missing or before end
-  end
-  if missing and not (q.any and done) then
+  local missing = S.MissingQuest(q)
+  if missing then
     local first = ns.Quest(missing)
     needs[#needs + 1] = "The quest " .. (first and first.name or missing)
   end
-  add(out, { from = "quest", item = item, title = q.name, cost = 0, costs = source.costs }, q.from[1], needs)
+  local gold, costs = priceOf(source)
+  add(out, { from = "quest", item = item, title = q.name, cost = gold or 0, costs = costs, ask = gold == nil or nil }, q.from[1], needs)
 end
 
 local function drop(out, item, key, known, needs)
@@ -162,26 +135,26 @@ local function ofItem(out, id, item, r, ranks, sources)
   for _, q in ipairs(known.quests) do if once("q" .. q) then quest(out, item, q, {}, needs) end end
   for _, key in ipairs(known.drops) do if once(key) then drop(out, item, key, chances[key], needs) end end
   for key, d in pairs(chances) do if once(key) then drop(out, item, key, d, needs) end end
-  if #out == first and not S.Bound(item) then
+  if #out == first and S.Sellable(item) then
     needs[#needs + 1] = "Not on sale now"
     add(out, { from = "ah", item = item, cost = 0 }, "Auctioneer", needs)
   end
 end
 
 -- The items that teach a recipe, from both databases, once each. Also returns the AllTheThings sources.
-function S.RecipeItems(id, r)
+local function recipeItems(id, r)
   local sources, items = ns.RecipeSources(id), {}
   for _, item in ipairs(r.items or {}) do items[item] = true end
   for _, s in ipairs(sources) do if s.item then items[s.item] = true end end
   local list = {}
-  for item in pairs(items) do if not S.Absent(item) then list[#list + 1] = item end end
+  for item in pairs(items) do if not ns.Absent(item) then list[#list + 1] = item end end
   table.sort(list) -- the same facts give the same route
   return list, sources
 end
 
 -- r: the recipe as saved. ranks: our professions. told: what a trainer said himself, false when he refused.
 function S.Ways(id, r, ranks, told)
-  local list, sources = S.RecipeItems(id, r)
+  local list, sources = recipeItems(id, r)
   local out = {}
   for _, s in ipairs(sources) do
     if not s.item and s.quest then quest(out, nil, s.quest, s, {}) end -- it teaches the recipe itself

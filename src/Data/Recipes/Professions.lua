@@ -1,31 +1,56 @@
 -- Identifies the character's crafting professions, and what it lacks for something that asks for skill, level or standing.
 local _, ns = ...
 
+-- Every profession of this character: { id, name, rank, cap, opens }. id: its skill line, the same at every rank.
+-- opens: the spell of its crafting window, nil for one that only gathers.
+local function professions()
+  local out, slots = {}, { GetProfessions() }
+  for i = 1, select("#", GetProfessions()) do -- an empty slot is nil
+    if slots[i] then
+      local name, _, rank, cap, spells, offset, id = GetProfessionInfo(slots[i])
+      local p = { id = id, name = name, rank = rank, cap = cap }
+      for n = offset + 1, offset + spells do
+        local spell = C_SpellBook.GetSpellBookItemInfo(n, Enum.SpellBookSpellBank.Player)
+        if not p.opens and spell and spell.spellID and C_TradeSkillUI.CanTradeSkillShowCraftingUI(spell.spellID) then p.opens = spell.name end
+      end
+      out[#out + 1] = p
+    end
+  end
+  return out
+end
+
+-- The player's own open profession, by its own name also when the window has that of its spell.
 function ns.Sources.OpenProfession()
   local T = C_TradeSkillUI
   if not T.IsTradeSkillReady() or T.IsTradeSkillLinked() or T.IsTradeSkillGuild() or T.IsNPCCrafting() then return end
   local info = T.GetBaseProfessionInfo()
-  return info and info.professionName
+  local name = info and info.professionName
+  for _, p in ipairs(professions()) do if name and p.opens == name then return p.name end end
+  return name
 end
 
--- The spells of all crafting professions. Gathering ones are left out: they make nothing to sell.
-local MINING, SMELTING = 2575, 2656
-local CRAFTS = { 2259, 2018, 7411, 4036, 2108, 3908, 2550, 3273, MINING }
-
--- The spell that opens a profession has its name, except that Mining opens with Smelting.
+-- The spell that opens a profession, which can have another name: Mining opens with Smelting.
 function ns.Sources.OpeningSpell(prof)
-  return prof == C_Spell.GetSpellName(MINING) and C_Spell.GetSpellName(SMELTING) or prof
+  for _, p in ipairs(professions()) do if p.name == prof and p.opens then return p.opens end end
+  return prof
 end
 
--- The rank of each profession, and the cap it can reach before a trainer raises it. Mining also by the name of its spell.
+-- The rank of each profession, and the cap it can reach before a trainer raises it. Also by the name of the spell that opens it.
 function ns.Sources.ProfessionRanks()
   local ranks, caps = {}, {}
-  for _, index in pairs({ GetProfessions() }) do -- not ipairs: an empty slot is nil
-    local prof, _, rank, cap = GetProfessionInfo(index)
-    for _, name in ipairs({ prof, ns.Sources.OpeningSpell(prof) }) do ranks[name], caps[name] = rank, cap end
+  for _, p in ipairs(professions()) do
+    for _, name in ipairs({ p.name, p.opens }) do ranks[name], caps[name] = p.rank, p.cap end
   end
   return ranks, caps
 end
+
+-- Choices saved as the spell of a profession, from before they were saved as its skill line.
+ns.On("PLAYER_LOGIN", function()
+  for _, field in ipairs({ "level", "collect" }) do
+    local name = ns.char[field] and C_Spell.GetSpellName(ns.char[field])
+    for _, p in ipairs(name and professions() or {}) do if p.name == name then ns.char[field] = p.id end end
+  end
+end)
 
 -- For env.skill of the planner: the skill points one craft of a recipe should give, its profession, and how many it can still give:
 -- up to the cap, or until it turns grey. One that needs more skill first gives none of the points before that.
@@ -34,10 +59,9 @@ end
 function ns.Sources.Points(prof, from, cap)
   local ranks, caps = ns.Sources.ProfessionRanks()
   if prof then ranks[prof], caps[prof] = from, cap end
-  local only = ns.char.level and C_Spell.GetSpellName(ns.char.level)
-  if only and ranks[only] then
-    for name in pairs(ranks) do if ns.Sources.OpeningSpell(name) ~= ns.Sources.OpeningSpell(only) then ranks[name] = nil end end
-  end
+  local only
+  for _, p in ipairs(professions()) do if p.id == ns.char.level then only = p end end
+  for name in pairs(only and ranks or {}) do if name ~= only.name and name ~= only.opens then ranks[name] = nil end end
   return function(r)
     local rank = ranks[r.prof]
     -- A profession read at its cap has no points saved: what turns grey above it gives some again.
@@ -53,20 +77,20 @@ local function level(prof)
   return ranks[prof] and ranks[prof] .. "/" .. caps[prof] or true
 end
 function ns.Sources.MarkRead(prof) ns.char.read[prof] = level(prof) end
+-- Its recipes changed: it counts as unread until it is open again.
+function ns.Sources.ForgetRead(prof) ns.char.read[prof] = nil end
 -- Professions whose skill or cap changed since they were open count as unread.
 function ns.Sources.ForgetOldColors()
-  for prof, at in pairs(ns.char.read) do if at ~= level(prof) then ns.char.read[prof] = nil end end
+  for prof, at in pairs(ns.char.read) do if at ~= level(prof) then ns.Sources.ForgetRead(prof) end end
 end
 
 -- The crafting professions of this character. read: was open once, so its recipes are known.
 function ns.Sources.Professions()
-  local ranks, out, read = ns.Sources.ProfessionRanks(), {}, ns.char.read
-  for _, spell in ipairs(CRAFTS) do
-    local prof = C_Spell.GetSpellName(spell)
-    if prof and ranks[prof] then
-      local opens = ns.Sources.OpeningSpell(prof)
+  local out, read = {}, ns.char.read
+  for _, p in ipairs(professions()) do
+    if p.opens then
       -- Its window may go by the name of its spell. Nothing works before all are read, so accept both.
-      out[#out + 1] = { id = spell, name = prof, spell = opens, read = read[prof] or read[opens] or false }
+      out[#out + 1] = { id = p.id, name = p.name, spell = p.opens, read = read[p.name] or read[p.opens] or false }
     end
   end
   return out

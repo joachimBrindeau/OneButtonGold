@@ -6,14 +6,12 @@ ns.Collector = K
 
 local WAIT = 1 -- seconds in which several changes lead to one new route
 local ASK = 10 -- the stops for which the route planner is asked: one answer can take 40 ms
-local TRIES = 20 -- looks at what the game still loads
 local SHOWN = 3 -- the stops with a section of their own
 
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
-local PATIENCE = 300 -- the most seconds until we look again at what still loads
-local patience = ns.ANSWER -- how long now. Doubles, as some of it may never come
+local patience -- seconds until we look again at what still loads, nil when nothing does
 local look -- the timer of that look: each new route replaces it
 -- When the player skipped a recipe, counted: that puts it last. Nil for not.
 local function later(recipe) return C.Passed(ns.RecipeKey(recipe)) end
@@ -21,13 +19,13 @@ local function later(recipe) return C.Passed(ns.RecipeKey(recipe)) end
 -- The recipes of a profession that we do not know, by ID.
 local function missing(p)
   local out = {}
-  for id, r in pairs(ns.char.lessons) do if (r.prof == p.name or r.prof == p.spell) and not S.Knows(id) then out[id] = r end end
+  S.EachLesson(function(id, r) if r.prof == p.name or r.prof == p.spell then out[id] = r end end)
   return out
 end
 
 -- The recipes still to learn, by ID, each with its ways. A way that is too dear or did not work is not open.
--- kept: for S.Keep.
-local function recipes(p, kept)
+-- kept: for S.Keep. bags: counts an item that we have, when its way is found.
+local function recipes(p, kept, bags)
   local out, budget = {}, C.Budget()
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, told = S.ProfessionRanks(), S.Told()
@@ -37,6 +35,7 @@ local function recipes(p, kept)
       local ways = S.Keep(kept, id, function()
         local found = S.Ways(id, r, ranks, told[id])
         for _, way in ipairs(found) do
+          if way.from == "bags" then bags(way.item) end -- a new route when it leaves them
           way.goal = true -- wanted for itself, whatever it earns
           if way.cost > budget then S.AddNeed(way, "More gold: " .. ns.Rounded(way.cost)) end
           way.worth = (way.ask or way.about) and budget or way.cost * (P.SLIPPAGE - 1) -- the most to pay above its cost
@@ -46,8 +45,7 @@ local function recipes(p, kept)
       out[#out + 1] = { id = id, ways = ways }
     end
   end
-  table.sort(out, function(a, b) return a.id < b.id end)
-  return out
+  return P.SortBy(out, "id")
 end
 
 -- Straight lines are good enough to choose by. The time we tell uses the route planner for the first stops.
@@ -62,24 +60,16 @@ local function refine(found, start)
   end
 end
 
-local function paymentChanged(payments)
-  for id, count in pairs(payments) do if ns.PaymentStock(id) ~= count then return true end end
-end
+local function paymentChanged(found) return C.Moved(found.payments, ns.PaymentStock) end
 
 local function build(p)
   local kept = {}
-  local list, loading = C.Loaded({ tries = TRIES }, function() return recipes(p, kept) end)
-  local start, payments = ns.Here(), {}
-  local function bags(id)
-    if not payments[id] then payments[id] = ns.PaymentStock(id) end
-    return payments[id]
-  end
-  for _, r in ipairs(list) do
-    for _, way in ipairs(r.ways) do if way.from == "bags" then bags(way.item) end end -- a new route when it leaves them
-  end
+  local bags, payments = C.Cached(ns.PaymentStock)
+  local list, loading = C.Loaded(function() return recipes(p, kept, bags) end)
+  local start = ns.Here()
   local wage = 0 -- time costs nothing: the cheapest way, then the quickest
   local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming, C.Profile())
-  if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
+  if not ns.Exchanges.Ready() then earn = nil end
   local function paymentView(way) return ns.PaymentView(way, incoming, nil, bags) end
   local found = P.Route(list, { wage = wage, budget = C.Budget(), start = start, far = ns.Time.Rough, have = incoming, earn = earn,
     payment = paymentView,
@@ -87,12 +77,12 @@ local function build(p)
   refine(found, start)
   found.loading, found.payments = loading, payments
   if look then look:Cancel() end
+  patience = loading and ns.NextLook(patience) or nil
   look = loading and C_Timer.NewTimer(patience, K.Refresh) or nil
-  patience = loading and math.min(PATIENCE, patience * 2) or ns.ANSWER
   local now = C.Collecting()
   if now and now.id == p.id then
     route, prof = found, p
-    if paymentChanged(payments) then K.Refresh() end
+    if paymentChanged(found) then K.Refresh() end
   end
 end
 
@@ -111,13 +101,8 @@ local function run()
 end
 
 -- Something changed that the route depends on.
-local watching
 function K.Refresh()
   if pending or not C.Collecting() then return end
-  if not watching then
-    ns.Exchanges.OnChange(K.Refresh)
-    watching = true
-  end
   pending = true
   C_Timer.After(route and WAIT or 0, run)
 end
@@ -169,15 +154,18 @@ function K.Chance(way)
   return way.looted and ("%s, from only %d looted"):format(text, way.looted) or text
 end
 
-local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s from %s", ah = "Buy the recipe for %s at the %s",
-  quest = "Get %s from the quest %s", drop = "Get %s from %s" }
+local TEXTS = { vendor = "Buy the recipe for %s from %s", trainer = "Learn %s from %s",
+  ah = "Buy the recipe for %s at the %s", quest = "Get %s from the quest %s", drop = "Get %s from %s" }
+local BAGS = { vendor = "Buy %s from %s", ah = "Buy %s at the %s" }
+-- What to do for a way, in words. seller: who stands nearest, when the way itself names nobody.
+function K.WayText(way, name, seller) return (way.slots and BAGS or TEXTS)[way.from]:format(name, seller or way.title) end
 -- The step that leads to a way. go: who makes the step, when a stop has its own.
 function K.Go(way, name, go)
   local about = way.from == "drop" and K.Chance(way)
-    or way.ask and (way.from == "trainer" and "Only the trainer tells his price" or "The price is unknown until you visit")
+    or S.PriceUnknown(way)
     or way.about and "Price from AllTheThings, not seen yet" or nil
   if not way.place then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
-  return (go or C.Go)("learn", TEXTS[way.from]:format(name, way.title), way.place, about)
+  return (go or C.Go)("learn", K.WayText(way, name), way.place, about)
 end
 
 -- What the button says when nothing on the route can be done.
@@ -243,8 +231,9 @@ function K.Phases()
   return out
 end
 
+ns.On("PLAYER_LOGIN", function() ns.Exchanges.OnChange(K.Refresh) end)
 ns.On("PLAYER_LEVEL_UP SKILL_LINES_CHANGED UPDATE_FACTION CURRENCY_DISPLAY_UPDATE QUEST_TURNED_IN", K.Refresh)
 ns.On("BAG_UPDATE_DELAYED", function()
   local p = C.Collecting()
-  if p and route and prof.id == p.id and paymentChanged(route.payments) then K.Refresh() end
+  if p and route and prof.id == p.id and paymentChanged(route) then K.Refresh() end
 end)

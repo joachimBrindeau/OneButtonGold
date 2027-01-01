@@ -3,7 +3,7 @@ local _, ns = ...
 local P = {}
 ns.Planner = P
 
-local AH_CUT = 0.05
+local AH_CUT = 0.05 -- the game tells the cut only on the invoice of a sale, too late for a plan
 P.SLIPPAGE = 1.10 -- what we may always pay for a material, relative to the planned price. A product must still profit then
 P.MAX_SLIPPAGE = 2 -- and the most, when the products that need it earn enough
 P.MIN_DAYS = 5 -- days of price history needed before we trust a product
@@ -64,6 +64,16 @@ function P.ShareOfMore(have, qty, share)
   if qty <= 0 then return 0 end
   local before = have > 0 and have * share(have) or 0
   return math.max(0, (have + qty) * share(have + qty) - before) / qty
+end
+-- The most, up to this many, for which fits(n) is true. When some do not fit, more never do, so it halves the range.
+function P.Most(most, fits)
+  if most <= 0 or fits(most) then return most end
+  local n, beyond = 0, most
+  while beyond - n > 1 do
+    local middle = math.floor((n + beyond) / 2)
+    if fits(middle) then n = middle else beyond = middle end
+  end
+  return n
 end
 -- The one rule for expected profit. Goods that do not sell keep their cost, but a loss counts in full.
 -- income: after the cut, if all sell. lost: the deposits of those that do not.

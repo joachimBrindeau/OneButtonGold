@@ -1,7 +1,7 @@
 -- Manages the main window.
-local _, ns = ...
+local addon, ns = ...
 
-local NAME, ICON = "One Button Gold", "Interface\\AddOns\\OneButtonGold\\Icon"
+local NAME, ICON = "One Button Gold", C_AddOns.GetAddOnMetadata(addon, "IconTexture")
 
 -- The profile, and beside it the profession when the profile has one. Made again when a choice or the professions changed.
 local function showMenus()
@@ -28,7 +28,7 @@ function ns.UI.Refresh(drawn)
   local step = drawn and ns.UI.ShownStep() or ns.UI.ShowStep()
   ns.UI.TimeWork() -- the lists hold up the button too
   local locked = ns.Core.Setup()
-  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase), ns.UI.EMPTY)
+  ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase))
   local rate, left = ns.Time.PerHour(ns.char.plan)
   ns.UI.ShowGoldBar(rate, left)
   local done, all = ns.Core.Progress()
@@ -59,7 +59,7 @@ end
 
 function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true })
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, "Settings",
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, SETTINGS,
     "Click for general settings, profile settings, or to refresh the plan", function()
     local plan = ns.char.plan or {}
     return plan.budget and "You invest up to " .. ns.Money(plan.budget) .. "."
@@ -111,7 +111,7 @@ function OneButtonGold_Next()
   if ns.UI.frame:IsShown() then ns.UI.RunStep() else ns.UI.frame:Show() end
 end
 
-BINDING_NAME_ONEBUTTONGOLD_TOGGLE = "One Button Gold: open or close"
-BINDING_NAME_ONEBUTTONGOLD_NEXT = "One Button Gold: do the next step"
+BINDING_NAME_ONEBUTTONGOLD_TOGGLE = NAME .. ": open or close"
+BINDING_NAME_ONEBUTTONGOLD_NEXT = NAME .. ": do the next step"
 SLASH_ONEBUTTONGOLD1, SLASH_ONEBUTTONGOLD2 = "/gold", "/onebuttongold"
 SlashCmdList.ONEBUTTONGOLD = function(text) if text == "times" then ns.UI.SayTimes() else OneButtonGold_Toggle() end end

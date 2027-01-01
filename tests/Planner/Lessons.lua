@@ -13,21 +13,23 @@ do
     lessons[i] = recipe(output, { 1, 1 })
     lessons[i].learn = { recipe = output, cost = 100 }
   end
-  local order = {}
-  for i, l in ipairs(P.Learn({}, lessons, select(2, P.Plan({}, env, 1000000)), 1000000)) do order[i] = l.recipe end
-  eq(table.concat(order, " "), "4 3 5", "best first")
-  lessons[2].learn.cost, order = 5000, {} -- Item3 and Item5 gain the same
-  for i, l in ipairs(P.Learn({}, lessons, select(2, P.Plan({}, env, 1000000)), 1000000)) do order[i] = l.recipe end
-  eq(table.concat(order, " "), "4 5 3", "at the same gain, the cheaper one first") lessons[2].learn.cost = 100
+  local function order()
+    local out = {}
+    for i, l in ipairs(F.learn({}, lessons, env)) do out[i] = l.recipe end
+    return table.concat(out, " ")
+  end
+  eq(order(), "4 3 5", "best first")
+  lessons[2].learn.cost = 5000 -- Item3 and Item5 gain the same
+  eq(order(), "4 5 3", "at the same gain, the cheaper one first") lessons[2].learn.cost = 100
   env.seconds = function(id) return id == 3 and 500 or 1 end
   local known = { recipe(4, { 1, 1 }) }
-  local learn = P.Learn(known, { lessons[1], lessons[2] }, select(2, P.Plan(known, env, 1000000)), 1000000)
+  local learn = F.learn(known, { lessons[1], lessons[2] }, env)
   eq(#learn, 2, "a slow one too: only its gold counts")
   for _, l in ipairs(learn) do if l.recipe == 5 then learn[1] = l end end
   local gain = learn[1].gain
   for times, n in pairs({ [9] = 1, [11] = 0 }) do
     lessons[1].learn.cost = gain * times
-    eq(#P.Learn(known, { lessons[1] }, select(2, P.Plan(known, env, 1000000)), 1000000), n, "repaid after " .. times .. " plans")
+    eq(#F.learn(known, { lessons[1] }, env), n, "repaid after " .. times .. " plans")
   end
   -- The trip to learn it costs nothing.
   local _, terms = P.Plan(known, env, 1000000)
@@ -65,10 +67,9 @@ do
   local room, known = 1000, { recipe(4, { 1, 1 }) }
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3 }
   local function learn(profile, cost, loss)
-    env.profile = setmetatable(profile, { __index = P.BASE }) lesson.learn.cost = cost
+    env.profile = F.profile(profile) lesson.learn.cost = cost
     env.skill = { loss = loss or 0, points = function(r) return P.Product(r) == 3 and 1 or 0, "X", P.Product(r) == 3 and room or 0 end }
-    local _, terms = P.Plan(known, env, 1000000)
-    return P.Learn(known, { lesson }, terms, 1000000)[1]
+    return F.learn(known, { lesson }, env)[1]
   end
   local function level() return { point = 60, skillTime = 0 } end
   local l = learn({}, 1) eq(l ~= nil, true, "worth it for its gold, however slow") eq(l.points, nil, "points do not count there") l = learn(level(), 1) eq(l ~= nil, true, "and for its skill")
@@ -84,14 +85,13 @@ end
 -- A rank is worth the best recipe that gives points above its cap, less what learning that one costs.
 do
   local prices = { [1] = sale(500), [3] = sale(400) }
-  local env = { recipes = {}, skip = {}, price = function(id) return prices[id] end, vendor = function() end, errand = function() end, seconds = function() return 10 end,
-    have = function() return 0 end, free = function() return 0 end, sales = function() return 0, 0 end,
-    profile = setmetatable({ point = 60, skillTime = 0, plain = 0, least = 0.5 }, { __index = P.BASE }) }
+  local env = G.env({ prices = prices, seconds = function() return 10 end,
+    profile = F.profile({ point = 60, skillTime = 0, plain = 0, least = 0.5 }) })
   local rank = { learn = { recipe = 99, prof = "X", cap = 75, room = 75, cost = 100 }, after = function() return 1, "X", 75 end }
   local made = recipe(3, { 1, 1 }) made.prof = "X"
   local function ranks(opps, loss, ...)
     env.skill = { loss = loss, points = function() return 0, "X", 0 end } -- at the cap
-    local learn, needs = P.Learn(opps, { rank, ... }, select(2, P.Plan(opps, env, 1000000)), 1000000)
+    local learn, needs = F.learn(opps, { rank, ... }, env)
     for _, l in ipairs(learn) do if l == rank.learn then return l, needs.X end end
     return nil, needs.X
   end
@@ -113,8 +113,7 @@ do
   local function bag(slots, cost) return { learn = { slots = slots, item = slots, cost = cost } } end
   local function best(free, ...)
     w.free = free
-    local _, terms = P.Plan(opps, env, 1000000)
-    return P.Learn(opps, { ... }, terms, 1000000)
+    return F.learn(opps, { ... }, env)
   end
   local l = best(2, bag(4, 100)) eq(#l, 1, "fewer trips") eq(l[1].gain > 0, true, "add to each plan") eq(math.abs(l[1].worth - l[1].gain * P.BASE.payback + 100) < 0.01, true, "less its cost")
   eq(#best(2, bag(4, l[1].worth + 101)), 0, "not for more than it brings") eq(#best(100, bag(4, 1)), 0, "nor when all fits already")

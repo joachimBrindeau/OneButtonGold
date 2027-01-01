@@ -7,25 +7,26 @@ local height = 0
 local key -- the key on its button, false for none
 local choices = {} -- choices made since the window opened
 
--- The same profile choices in the settings and in the shortcut on the main window.
-function ns.UI.ProfileMenu(parent, width, selected, pick)
-  local function about(tooltip, p)
-    GameTooltip_SetTitle(tooltip, p.label)
-    GameTooltip_AddNormalLine(tooltip, p.about)
-  end
+-- describe(tooltip): what its tooltip tells. fill(root, picked): adds the choices, which call picked.
+local function dropdown(parent, width, pick, describe, fill)
   local menu = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
   menu:SetWidth(width)
+  menu:SetTooltip(describe)
+  local function picked(id) pick(id) end -- returns nothing: the menu would take it as what to do next
+  menu:SetupMenu(function(_, root) fill(root, picked) end)
+  return menu
+end
+
+-- The same profile choices in the settings and in the shortcut on the main window.
+function ns.UI.ProfileMenu(parent, width, selected, pick)
   local function chosen(id) return id == selected() end
-  menu:SetTooltip(function(tooltip)
-    for _, p in ipairs(ns.Planner.PROFILES) do if chosen(p.key) then return about(tooltip, p) end end
-  end)
-  local function pickProfile(id) pick(id) end
-  menu:SetupMenu(function(_, root)
+  return dropdown(parent, width, pick, function(tooltip)
+    for _, p in ipairs(ns.Planner.PROFILES) do if chosen(p.key) then return ns.UI.Describe(tooltip, p.label, p.about) end end
+  end, function(root, picked)
     for _, p in ipairs(ns.Planner.PROFILES) do
-      root:CreateRadio(p.label, chosen, pickProfile, p.key):SetTooltip(function(tooltip) about(tooltip, p) end)
+      root:CreateRadio(p.label, chosen, picked, p.key):SetTooltip(function(tooltip) ns.UI.Describe(tooltip, p.label, p.about) end)
     end
   end)
-  return menu
 end
 
 local PROFESSIONS = {
@@ -35,15 +36,8 @@ local PROFESSIONS = {
 -- The professions of one profile, also in both windows. field: where ns.char keeps the choice.
 -- staged: returns a choice that is not saved yet, nil without one. False is for all professions.
 function ns.UI.ProfessionMenu(parent, width, field, staged, pick)
-  local texts = PROFESSIONS[field]
-  local menu = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-  menu:SetWidth(width)
-  menu:SetDefaultText(NONE)
-  menu:SetTooltip(function(tooltip)
-    GameTooltip_SetTitle(tooltip, menu:GetText())
-    GameTooltip_AddNormalLine(tooltip, texts.about)
-  end)
-  menu:SetupMenu(function(_, root)
+  local texts, menu = PROFESSIONS[field], nil
+  menu = dropdown(parent, width, pick, function(tooltip) ns.UI.Describe(tooltip, menu:GetText(), texts.about) end, function(root, picked)
     local professions = ns.Sources.Professions()
     local function chosen(id)
       local wanted = staged()
@@ -51,10 +45,10 @@ function ns.UI.ProfessionMenu(parent, width, field, staged, pick)
       for _, p in ipairs(professions) do if p.id == wanted then return id == wanted end end
       return id == (not texts.all and professions[1] and professions[1].id)
     end
-    local function pickProfession(id) pick(id) end
-    if texts.all then root:CreateRadio(texts.all, chosen, pickProfession, false) end
-    for _, p in ipairs(professions) do root:CreateRadio(p.name, chosen, pickProfession, p.id) end
+    if texts.all then root:CreateRadio(texts.all, chosen, picked, false) end
+    for _, p in ipairs(professions) do root:CreateRadio(p.name, chosen, picked, p.id) end
   end)
+  menu:SetDefaultText(NONE)
   return menu
 end
 
@@ -70,9 +64,7 @@ end
 local function row(text, control, inset)
   local y = -height - HEIGHT / 2
   height = height + HEIGHT
-  local label = options:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  label:SetPoint("LEFT", options, "TOPLEFT", 0, y)
-  label:SetText(text)
+  ns.UI.Text(options, "GameFontHighlight", "LEFT", options, "TOPLEFT", 0, y):SetText(text)
   control:SetPoint("LEFT", options, "TOPLEFT", COLUMN + (inset or 0), y)
   return control
 end
@@ -175,22 +167,18 @@ local function footer(text, width, x, click)
 end
 
 local function create()
-  frame = ns.UI.NewWindow("OneButtonGoldSettingsFrame", "Settings", "settingsSize", { main = ns.UI.frame, insetTop = 28 })
-  local scroll = CreateFrame("Frame", nil, frame, "WowScrollBox")
-  scroll:SetPoint("TOPLEFT", frame.Inset, 6, -5)
-  scroll:SetPoint("BOTTOMRIGHT", frame.Inset, -15, 5)
-  local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-  bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 4, 0)
-  bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 4, 0)
+  frame = ns.UI.NewWindow("OneButtonGoldSettingsFrame", SETTINGS, "settingsSize", { main = ns.UI.frame, insetTop = 28 })
+  local scroll, bar = ns.UI.ScrollArea(frame, "WowScrollBox", 15, 4)
   options = CreateFrame("Frame", nil, scroll)
   options.scrollable, frame.options = true, options
   heading(GENERAL)
   options.profile = row("Profile", ns.UI.ProfileMenu(options, 160, function() return choices.profile or ns.Core.Profile().key end,
     function(id) choices.profile = id end))
-  options.key = row("Key for the next step", CreateFrame("Button", nil, options, "KeyBindingFrameBindingButtonTemplate"))
+  local keyName = "Key for the next step"
+  options.key = row(keyName, CreateFrame("Button", nil, options, "KeyBindingFrameBindingButtonTemplate"))
   options.key:SetSize(160, 22) -- as in the game's options
   options.key:SetScript("OnClick", clickKey)
-  ns.UI.Explain(options.key, "Key for the next step", "Click, then press a key\nRight-click for no key")
+  ns.UI.Explain(options.key, keyName, "Click, then press a key\nRight-click for no key")
   options.minimap = checkbox("Minimap button")
   options.cancel = checkbox("Cancel undercut auctions")
   options.limit = moneyRow("Most gold at work, empty for auto", "OneButtonGoldLimit", scroll)

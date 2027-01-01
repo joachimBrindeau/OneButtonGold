@@ -1,9 +1,6 @@
 -- Adapts the Questie database for One Button Gold.
 local _, ns = ...
 
--- Whether its database is there, and whether Questie itself is, with its lists of services.
-function ns.HasQuestie() return GetLibQuestieDB ~= nil, QuestieLoader ~= nil end
-
 local quests, zones -- the library, and its tables from area to map. False when it is missing or has changed
 local places = {} -- item, or the name of a service -> list of map and world positions
 
@@ -12,15 +9,35 @@ local function decode(text)
   return setfenv(assert(loadstring(text)), {})()
 end
 
+-- An error while we read the library means that it has changed: it is shown, and the library counts as missing from then on.
+local function changed(why)
+  quests = false
+  CallErrorHandler(why)
+end
+-- Runs a look in the library, which gives up to two answers. Nil when it has changed.
+local function guarded(look, ...)
+  local ok, found, more = pcall(look, ...)
+  if ok then return found, more end
+  changed(found)
+end
+
 local function library()
   if quests ~= nil or not GetLibQuestieDB then return quests end
   quests = GetLibQuestieDB(6, "OneButtonGold") or false
-  if quests and not pcall(function()
-    local z = quests.Support.Get("ZoneDB").private
-    zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }
-  end) then quests = false end
+  if quests then
+    guarded(function()
+      local z = quests.Support.Get("ZoneDB").private
+      zones = { decode(z.areaIdToUiMapIdOverride), decode(z.areaIdToUiMapId) }
+    end)
+  end
   return quests
 end
+-- The same for a library that may not be there.
+local function ask(look, ...) if library() then return guarded(look, ...) end end
+
+-- Whether its database can be asked, and whether Questie itself is there, with its lists of services.
+-- The database is not there when it is missing, has changed or refused our version. It never loads later than we do.
+function ns.HasQuestie() return library() and true or false, QuestieLoader ~= nil end
 
 -- Questie's own lists for its map icons. Nil until Questie has started, or without it.
 local function service(name)
@@ -30,18 +47,23 @@ local function service(name)
   return faction and faction.Mailbox
 end
 
+-- Searches the library, some each frame.
+local function search(kind, run, done)
+  ns.Sliced(kind, run, function(ok, why)
+    done(ok)
+    if not ok then changed(why) end
+  end)
+end
+
 -- Everything with this name, in the language of the game. list: "Item", "Object" or "Npc". Nil without any, or while QuestieDB still sorts its names.
-local named = {} -- by list: "busy" or "ready"
+local sorted = {} -- by list: false while QuestieDB sorts its names, then true
 local function idsByName(list, name)
   if not library() or not quests[list].BuildNameIndexAsync then return end
-  if not named[list] then
-    named[list] = "busy"
-    ns.Sliced("names", quests[list].BuildNameIndexAsync, function(ok)
-      named[list], quests = "ready", ok and quests -- false: it has changed
-      ns.Refresh()
-    end)
+  if sorted[list] == nil then
+    sorted[list] = false
+    search("names", quests[list].BuildNameIndexAsync, function() sorted[list] = true ns.Refresh() end)
   end
-  if named[list] == "ready" then return quests and quests[list].IdsByName(name) end
+  if sorted[list] then return quests and quests[list].IdsByName(name) end
   ns.Sources.loading = true
 end
 
@@ -51,25 +73,40 @@ function ns.SourceOf(key)
   return kind, tonumber(id)
 end
 
-local function spotsOf(id)
-  local ids, isObject = type(id) == "string" and service(id) or nil, id == "Mailbox"
-  local listed = ids ~= nil -- Questie's own list of a service: its side alone decides
+local SERVICES = { Mailbox = true, Auctioneer = true, Banker = true } -- only Questie lists who serves there
+-- Who or what is meant: their IDs, whether they are objects, and whose side counts: "listed" when Questie lists them for a service,
+-- so that QuestieDB alone decides, "any" when it does not matter. id: as ns.Vendors takes it.
+local function meant(id)
+  if type(id) == "table" then return id, false end -- the NPCs themselves
+  if type(id) == "number" then return quests.Item.vendors(id) or {}, false end
   local kind, source = ns.SourceOf(id)
-  if source then ids, isObject = { source }, kind == "o" end
-  if type(id) == "table" then ids = id -- the NPCs themselves
-  elseif type(id) == "number" then ids = quests.Item.vendors(id) or {} end
-  if not ids and not isObject then ids, isObject = idsByName("Object", id), true end -- a place to craft at, like an anvil
-  if not ids and id ~= "Mailbox" then ids, isObject = idsByName("Npc", id), false end -- or a vendor
+  if source then return { source }, kind == "o", "any" end
+  local listed = service(id)
+  if listed or SERVICES[id] then return listed, id == "Mailbox", "listed" end
+  local objects = idsByName("Object", id) -- a place to craft at, like an anvil
+  if objects then return objects, true end
+  return idsByName("Npc", id), false -- or a vendor
+end
+
+-- Whether an NPC serves our side. Nil while AllTheThings still loads, which may know it when QuestieDB does not.
+local function serves(who, id, listed)
+  local friend = quests.Npc.friendlyToFaction(who)
+  if friend == (UnitFactionGroup("player") == "Horde" and "H" or "A") then return true end
+  -- An auctioneer who serves both sides has the neutral Auction House, see Auction/Visit.lua.
+  if friend == "AH" then return id ~= "Auctioneer" end
+  if listed or friend and friend ~= "" then return false end
+  return ns.ATTSellerFriendly(who)
+end
+
+local function spotsOf(id)
+  local ids, isObject, whose = meant(id)
   if not ids then return end
-  local out, folk, side = {}, {}, UnitFactionGroup("player") == "Horde" and "H" or "A"
+  local out, folk, pending = {}, {}, false
   local from = isObject and quests.Object or quests.Npc
-  local pending
   for _, who in ipairs(ids) do
-    local friend = not isObject and not source and from.friendlyToFaction(who)
-    -- An auctioneer who serves both sides has the neutral Auction House, see Auction/Visit.lua.
-    local allowed = isObject or source or friend == side or id ~= "Auctioneer" and friend == "AH"
-    if not allowed and not listed and (not friend or friend == "") then
-      allowed = ns.ATTSellerFriendly(who)
+    local allowed = isObject or whose == "any"
+    if not allowed then
+      allowed = serves(who, id, whose == "listed")
       pending = pending or allowed == nil
     end
     if allowed then
@@ -92,19 +129,13 @@ end
 -- All friendly vendors of an item, places of a service, or NPCs of a list of IDs, that stand on a map.
 function ns.Vendors(id)
   if not library() then return {} end
-  if not places[id] then
-    local ok, found, pending = pcall(spotsOf, id)
-    -- The lists may still be loading.
-    if not ok or found and not pending then places[id] = ok and found or {} end
-    if ok then return found or {} end
-  end
-  return places[id] or {}
+  if places[id] then return places[id] end
+  local found, pending = ask(spotsOf, id)
+  if found and not pending then places[id] = found end -- else the lists are still loading
+  return found or {}
 end
 
--- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
--- does not know the spell. Some each frame, and saved with the recipe.
-local searching
--- Visits every item of a class. Runs in ns.Sliced, some each frame.
+-- Visits every item of a class. Runs in search, some each frame.
 local function eachItem(class, visit)
   local get = quests.Item.Get
   for i, id in ipairs(quests.Item.GetAllIds()) do
@@ -112,19 +143,15 @@ local function eachItem(class, visit)
     if i % 250 == 0 then coroutine.yield() end
   end
 end
--- True while the search is busy, so the caller can stop and try again.
-local function searchPending()
-  if searching then ns.Sources.loading = true end
-  return searching
-end
--- True while our own work on the library goes on: it ends by itself, so looking again before that finds nothing new.
+
+local matching = false -- true while recipes are matched to their items
+-- True while our own work that a plan waits for goes on: it ends by itself, so looking again before that finds nothing new.
 function ns.QuestieBusy()
-  if searching then return true end
-  for _, state in pairs(named) do if state == "busy" then return true end end
-  return false
+  for _, done in pairs(sorted) do if not done then return true end end
+  return matching
 end
-function ns.FindRecipeItems(recipes)
-  if searching then return searchPending() end
+
+local function matchRecipes(recipes)
   local wanted, locale = {}, GetLocale()
   if locale == "zhCN" or locale == "zhTW" then locale = locale .. ":：" end -- retry misses from before full-width colons
   for spell, r in pairs(recipes) do
@@ -132,8 +159,8 @@ function ns.FindRecipeItems(recipes)
     if name then wanted[name] = { recipe = r, items = {} } end
   end
   if not next(wanted) or not library() then return end
-  searching = true
-  ns.Sliced("recipe items", function()
+  matching = true
+  search("recipe items", function()
     local item = quests.Item.Get
     eachItem(Enum.ItemClass.Recipe, function(id)
       local name = item(id, "name") or ""
@@ -141,8 +168,14 @@ function ns.FindRecipeItems(recipes)
       if match then table.insert(match.items, id) end
     end)
     for _, match in pairs(wanted) do match.recipe.items, match.recipe.itemsLocale = match.items, locale end
-  end, function(ok) searching, quests = false, ok and quests end)
-  return searchPending()
+  end, function() matching = false end)
+end
+-- Gives each recipe its items, those that teach it. By name, as in "Pattern: Barbaric Bracers", because QuestieDB
+-- does not know the spell. Some each frame, and saved with the recipe. True while that goes on: the caller should look again.
+function ns.FindRecipeItems(recipes)
+  if not matching then matchRecipes(recipes) end
+  if matching then ns.Sources.loading = true end
+  return matching
 end
 
 -- The bags that QuestieDB knows. Looked up once per session, some each frame. Until then, those of the last time.
@@ -151,19 +184,13 @@ function ns.FindBags()
   if not lookedForBags and library() then
     lookedForBags = true
     local found = {}
-    ns.Sliced("bags", function()
+    search("bags", function()
       eachItem(Enum.ItemClass.Container, function(id) found[#found + 1] = id end)
-    end, function(ok) if ok then ns.db.bags = found else quests = false end end)
+    end, function(ok) if ok then ns.db.bags = found end end)
   end
   return ns.db.bags
 end
 
--- Runs a look in the library. Nil without it, or when it has changed.
-local function ask(look, ...)
-  if not library() then return end
-  local ok, found = pcall(look, ...)
-  return ok and found or nil
-end
 local function keyed(out, kind, ids)
   for _, id in ipairs(ids or {}) do out[#out + 1] = kind .. id end
   return out
@@ -199,11 +226,6 @@ function ns.Quest(id)
   end)
 end
 
--- The corrected database is ready when the library publishes its getter.
-function ns.QuestieExchangesReady()
-  return library() and quests.Quest and quests.Quest.finishedBy and quests.Quest.reputationReward and true or false
-end
-
 local DAILY, WEEKLY = 4096, 32768 -- questFlags, not specialFlags
 function ns.QuestieExchange(id)
   local info = ns.Quest(id)
@@ -211,10 +233,9 @@ function ns.QuestieExchange(id)
   return ask(function()
     local q = quests.Quest
     local ends, flags, gives = q.finishedBy(id) or {}, q.questFlags(id), {}
-    local place = ends[1] and ends[1][1] and "c" .. ends[1][1] or ends[2] and ends[2][1] and "o" .. ends[2][1] or nil
-    for _, rep in ipairs(q.reputationReward(id) or {}) do gives[#gives + 1] = { key = "f" .. rep[1], qty = rep[2] } end
+    for _, rep in ipairs(q.reputationReward(id) or {}) do gives[#gives + 1] = { key = ns.Planner.StandingKey(rep[1]), qty = rep[2] } end
     local daily, weekly = hasBit(flags, DAILY), hasBit(flags, WEEKLY)
-    return { id = "q" .. id, by = { quest = id }, place = place, gives = gives[1] and gives or nil,
+    return { place = keyed(keyed({}, "c", ends[1]), "o", ends[2])[1], gives = gives[1] and gives or nil,
       limits = { level = info.level, before = info.before, any = info.any, daily = daily or nil, weekly = weekly or nil,
         once = not (daily or weekly or info.again) or nil } }
   end)
@@ -222,5 +243,5 @@ end
 
 -- The item with this name that a friendly vendor sells.
 function ns.VendorItem(name)
-  for _, id in ipairs(idsByName("Item", name) or {}) do if #ns.Vendors(id) > 0 then return id end end
+  for _, id in ipairs(ask(idsByName, "Item", name) or {}) do if #ns.Vendors(id) > 0 then return id end end
 end

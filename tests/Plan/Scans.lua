@@ -137,7 +137,7 @@ do -- the plan of a visit waits for a cancel to be answered: its goods are neith
   S.bought() G.scanner(false) G.bag[5] = 0
   local char = OneButtonGoldCharDB
   local old = char.plan
-  char.posted.Item5, G.owned = { id = 5, qty = 100, cost = 5000 }, { { 5, 100, total = 1000, auction = 70 } }
+  char.posted.Item5, G.owned = { id = 5, qty = 100, cost = 5000, most = 50 }, { { 5, 100, total = 1000, auction = 70 } }
   G.fire("AUCTION_HOUSE_SHOW") C_AuctionHouse.CancelAuction(70)
   G.owned = {} G.second() G.fire("OWNED_AUCTIONS_UPDATED") G.second()
   eq(char.plan, old, "waits for the cancel") eq(text(), "Cancelling 100 Item5...", "and says so")

@@ -3,10 +3,16 @@ local G, map, clock, bags = ...
 
 return function()
   securecallfunction = function(fn, ...) return fn(...) end -- the game shows an error and goes on. Here it must fail the test
+  CallErrorHandler = function(why) error(why, 0) end -- the same
   CopyTable = function(source, shallow)
     local copy = {}
     for key, value in pairs(source) do copy[key] = type(value) == "table" and not shallow and CopyTable(value) or value end
     return copy
+  end
+  tCompare = function(a, b) -- one level deep, as the game does by default
+    for k, v in pairs(a) do if v ~= b[k] then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
   end
   G.bank = {}
   G.bag, G.bound, G.gold, G.clock, G.tickers, G.said = {}, {}, 1000000, 1000, {}, {}
@@ -32,7 +38,8 @@ return function()
   G.profession, G.casting, G.cooldown, G.viewing = nil, nil, nil, nil -- viewing: "linked", "guild" or "npc"
   G.professions = {} -- names of the professions this character has, false for an empty slot
   G.learned, G.yield, G.slot = { [77] = true }, 1, nil -- slot: one more reagent slot in every recipe
-  OneButtonGoldDB, OneButtonGoldCharDB, GetSpellBaseCooldown = nil, { scanned = 900, scan = G.scannedAll(900) }, nil
+  OneButtonGoldDB, OneButtonGoldCharDB = nil, { scanned = 900, scan = G.scannedAll(900) }
+  GetSpellBaseCooldown = function() return 0 end
   TSM_API, C_PlayerInteractionManager = nil, nil
 
   print = function(t) G.said[#G.said + 1] = t end
@@ -40,6 +47,7 @@ return function()
   date = os.date
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
+  GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end
   GetLocale = function() return "enUS" end
   GetMoneyString = function(c) return c .. "c" end
@@ -59,7 +67,7 @@ return function()
   GetTrainerServiceNumAbilityReq = function(i) return G.services[i].ability and 1 or 0 end GetTrainerServiceAbilityReq = function(i) return G.services[i].ability, false end
   map()
   clock()
-  Enum = { AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, PeakTime = 4,
+  Enum = { SpellBookSpellBank = { Player = 0 }, AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, PeakTime = 4,
     CountTimeOver50Ms = 8, CountTimeOver100Ms = 9, CountTimeOver500Ms = 10 }, BankType = { Character = 0 }, TrainerType = { General = 0, Tradeskills = 2 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Container = 1, Recipe = 9 }, ItemContainerSubclass = { Bag = 0 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   bags()
 end

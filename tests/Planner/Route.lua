@@ -51,6 +51,11 @@ eq(told(go(recipes({ way(50, 10, 1), way(5, 10, 1) }), { wage = 0 })), "5:1", "t
 local item = go(dear, { wage = 100 }).stops[1].items[1]
 eq(item.other, dear[1].ways[2], "tells the next best way") eq(item.gap > 0, true, "and what it takes more")
 
+do -- in the game any way takes at least one trip, also to where we stand: only a stop we go to anyway costs none
+  local function trip(a, b) return math.max(10, math.abs((a or 0) - (b or 0))) end
+  eq(told(go(recipes({ way(50, 0, 1) }, { way(50, 5, 1), way(45, 0, 1) }), { far = trip })), "50:1,2", "a little gold saves a stop")
+end
+
 -- hunts: 2% is 50 kills of 30 seconds
 eq(told(go(recipes({ hunt(5, 0.02), way(9, 1000, 1) }))), "9:1", "a listing for less than the time of the hunt")
 eq(told(go(recipes({ hunt(5, 0.02), way(9, 2000, 1) }))), "5:1", "a listing for more")
@@ -102,10 +107,10 @@ r = go(recipes({ token(5, 5) }, { token(6, 5), way(6, 10, 1) }), {
   wage = 0, have = function() return 5 end, earn = function() return { gold = 100, seconds = 1 } end,
 })
 eq(r.gold, 10, "a dearer shared quote gives way to the cheaper alternative")
-local modest, better = token(5, 3), token(6, 4)
-modest.benefit, better.benefit = 9, 20
-r = go(recipes({ modest }, { better }), purse(4))
-eq(told(r), "6:2", "five per point wins over three per point")
+local function wants(id, qty, benefit) return { id = id, way = token(5, qty), benefit = benefit } end
+local served
+P.ShareBalances({ wants(1, 3, 9), wants(2, 4, 20) }, purse(4), function(c) served = served or c.id end)
+eq(served, 2, "five per point wins over three per point")
 
 -- totals
 r = go(recipes({ way(10, 5, 2) }, { way(30, 7, 3) }, { way(40, 0, nil) }, { way(30, 0, 1, { ask = true }) }))

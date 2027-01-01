@@ -11,7 +11,7 @@ function ns.Sources.Sales(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0, 0, nil, 0 end
   local fade = ns.Fade(s.at)
-  return s.sold * fade, s.expired * fade, s.unit, (s.priced or 0) * fade
+  return s.sold * fade, s.expired * fade, s.unit, s.priced * fade
 end
 
 function ns.Sources.AddSales(name, sold, expired, unit)
@@ -19,14 +19,14 @@ function ns.Sources.AddSales(name, sold, expired, unit)
   if unit then average, priced = ((average or 0) * priced + unit * sold) / (priced + sold), priced + sold end
   local old = ns.db.sales[ns.market][name]
   ns.db.sales[ns.market][name] = { sold = s + sold, expired = e + expired, unit = average, priced = priced, at = time(),
-    since = old and (old.since or old.at) or time() }
+    since = old and old.since or time() }
 end
 
 -- How many of it we sold a day ourselves. Old sales fade, so the days they came from count for less in the same way.
 local function ownPerDay(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0 end
-  local days = HALF_LIFE / ns.DAY / math.log(2) * (1 - ns.Fade(s.since or s.at))
+  local days = HALF_LIFE / ns.DAY / math.log(2) * (1 - ns.Fade(s.since))
   return s.sold * ns.Fade(s.at) / math.max(1, days)
 end
 

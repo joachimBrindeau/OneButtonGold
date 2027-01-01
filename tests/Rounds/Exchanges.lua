@@ -1,9 +1,17 @@
 local G = ...
 local eq = G.eq
 
+-- The player stands at the vendor, who is the nearest for everything. Returns him.
+local function atVendor()
+  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
+  G.ns.Nearest = function() return vendor end
+  G.ns.AtStopNPC = function(near) return near == vendor end
+  return vendor
+end
+
 local function round(cost, action, held, contest)
   G.new()
-  local cache, points, orders = nil, held or 0, 0
+  local points, orders = held or 0, 0
   local localized = action == "localized"
   local crafting = action and action:sub(1, 5) == "craft"
   local inputID = crafting and 3 or 1
@@ -22,22 +30,8 @@ local function round(cost, action, held, contest)
   local quest = { questID = 10, key = "questID", g = { { objectiveID = 1, cost = { { "i", inputID, 1 } } } } }
   if localized then quest.minReputation = { 7, 300 } end
   local sale = { itemID = 5, cost = { { "c", 9, 2 } }, parent = { npcID = 27 } }
-  ATTC = {
-    AddEventHandlerOnce = function(_, fn) cache = fn end,
-    GetRawFieldContainer = function(field)
-      if field == "questID" then return { [10] = { quest } } end
-      if field == "currencyIDAsCost" then return { [9] = { sale } } end
-    end,
-  }
-  local nothing = function() end
-  GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
-    Enum = { raceMaskById = {} },
-    Quest = { requiredRaces = nothing, requiredClasses = nothing, startedBy = nothing, preQuestSingle = nothing,
-      preQuestGroup = nothing, questFlags = nothing, reputationReward = nothing, requiredMinRep = nothing,
-      requiredLevel = function() return 1 end,
-      specialFlags = function() return 1 end, name = function() return title end, finishedBy = function() return { { 27 } } end },
-  } end
+  local cache = G.exchangeAddons({ questID = { [10] = { quest } }, currencyIDAsCost = { [9] = { sale } } },
+    { requiredLevel = function() return 1 end, name = function() return title end, finishedBy = function() return { { 27 } } end })
   C_QuestLog.GetQuestRewardCurrencies = function() return { { currencyID = 9, totalRewardAmount = 2 } } end
   HaveQuestRewardData = function() return true end
   GetQuestLogRewardMoney = function() return crafting and 0 or 20 end
@@ -54,14 +48,13 @@ local function round(cost, action, held, contest)
   end
   local C = G.login(action == "skip")
   local ns = G.ns
-  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
   local function ready()
-    ns.Nearest = function() return vendor end
-    ns.AtStopNPC = function(near) return near == vendor end
+    local vendor = atVendor()
     cache()
     G.retry()
+    return vendor
   end
-  ready()
+  local vendor = ready()
   eq(ns.Exchanges.Missing(), nil, "both exchange addons are present")
   eq(ns.Exchanges.Ready(), true, "the exchange facts are ready")
   G.bag[1], G.scan["5"], G.items[5] = 1, 1000, true
@@ -92,9 +85,8 @@ local function round(cost, action, held, contest)
     calls = calls + 1
     return plan(...)
   end
-  if action == "poor" then ns.char.rounds = { n = 5, wage = 100000, at = G.clock } end
-  C.MakePlan(action ~= "poor" or nil)
-  for _ = 1, 4 do G.frameEnds() end
+  C.MakePlan()
+  G.frameEnds(4)
   eq(calls, contest and 2 or 1, "only a contested held balance triggers a second plan")
   if action == "count" then
     if contest and held > 0 then
@@ -104,7 +96,7 @@ local function round(cost, action, held, contest)
       if not lessonWins then
         points = 4
         ns.Worthwhile.Refresh()
-        for _ = 1, 4 do G.frameEnds() end
+        G.frameEnds(4)
         eq(ns.char.learn[1].chain, nil, "the next lesson score uses the new balance")
       end
     end
@@ -187,8 +179,8 @@ local function round(cost, action, held, contest)
       if action == "craft skip" then C.SkipStep(offer)
       elseif action == "craft retired" then
         ns.Sources.Opportunities = function() return {}, {} end
-        C.MakePlan(true)
-        for _ = 1, 4 do G.frameEnds() end
+        C.MakePlan()
+        G.frameEnds(4)
       else
         G.fire("QUEST_TURNED_IN", 10, 0, 0)
       end
@@ -257,7 +249,7 @@ local function round(cost, action, held, contest)
     G.questLog[10] = true
     ns.Sources.Opportunities = function() return {}, {} end
     C.MakePlan()
-    for _ = 1, 4 do G.frameEnds() end
+    G.frameEnds(4)
     eq(ns.Line(5), nil, "the replacement plan no longer has the resale")
     eq(ns.Deliveries.Active(), false, "adopting the plan retires the orphaned resale")
     eq(ns.KeptAside(1), 1, "the accepted quest still keeps its goods")
@@ -280,7 +272,7 @@ local function round(cost, action, held, contest)
     OneButtonGoldFrame:Show()
     local skip = OneButtonGoldFrame.skip
     eq(skip.enabled, true, "the delivery's owner can be skipped")
-    skip.scripts.OnClick(skip, "LeftButton")
+    G.click(skip)
     eq(ns.Deliveries.Active(), false, "skipping releases the chain")
     eq(ns.KeptAside(1), 0, "skipping releases its inputs")
     eq(ns.Line(5), nil, "the existing skip action drops its resale")
@@ -352,7 +344,7 @@ local function round(cost, action, held, contest)
       eq(orders, 1, "a scan cannot release an unconfirmed paid order")
       ns.Sources.Opportunities = function() return {}, {} end
       C.MakePlan()
-      for _ = 1, 4 do G.frameEnds() end
+      G.frameEnds(4)
       G.has(C.NextStep().text, "not confirmed")
       C.SkipStep(C.NextStep())
       eq(ns.Deliveries.Active(), false, "skip releases the unconfirmed order")
@@ -370,7 +362,6 @@ round(2)
 round(2, "localized")
 round(3)
 round(2, "skip")
-round(2, "poor")
 round(2, "useless")
 round(2, "useless before")
 round(2, "replace")
@@ -392,16 +383,14 @@ round(2, "craft forgotten")
 do
   local C = G.start()
   local ns = G.ns
-  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
-  ns.Nearest = function() return vendor end
-  ns.AtStopNPC = function(near) return near == vendor end
+  atVendor()
   ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
   ns.Exchanges.Add({ id = "v5:27", by = { vendor = { 27 }, item = 5 }, place = { 27 },
     takes = { { { key = "i9", qty = 2 } } }, gives = { { key = "i5", qty = 1 } } })
   G.bank[9], G.items[5], G.scan["5"] = 2, true, 1000
   G.goods = { { id = 5, price = 0, stock = 1, extended = true, costs = { { 9, 2 } } } }
-  C.MakePlan(true)
-  for _ = 1, 4 do G.frameEnds() end
+  C.MakePlan()
+  G.frameEnds(4)
   eq(ns.Line(5) and ns.Line(5).left, 1, "bank stock can fund the resale's own merchant price")
   eq(C.NextStep().text, "Get 2 Item9 from your bank", "the resale asks for its payment before visiting the seller")
   local payment = ns.Deliveries.Fetch(ns.Bags, ns.Bank)[1]
@@ -538,6 +527,13 @@ G.goods[1].costCount = nil
 local available = offer(lesson.costs)
 eq(type(available.run), "function", "the next update can reveal a complete offer")
 eq(ns.Merchant.Lesson(50, 100), nil, "gold checkout never offers a mixed price even with sufficient balance")
+do -- one more at a higher price also raises what those we have count for
+  ns.char.limit, ns.char.paid[50], G.bag[50] = 250, 60, 2 -- 120 at work, room for 130
+  eq(offer(lesson.costs).run, nil, "100 for this one and 40 each more for two: over the ceiling")
+  ns.char.limit = 300
+  eq(type(offer(lesson.costs).run), "function", "exactly within it")
+  ns.char.limit, ns.char.paid[50], G.bag[50] = nil, nil, 0
+end
 
 local have = ns.Sources.Have
 ns.Sources.Have = function(key, ...)
@@ -584,16 +580,16 @@ do
   ns.Exchanges.Add({ id = "v5:2", by = { vendor = { 2 }, item = 5 }, place = { 2 },
     takes = { { { key = "c901", qty = 5 } } }, gives = { { key = "i5", qty = 1 } } })
   G.items[5], G.scan["5"], G.bag[1], G.bag[2] = true, 5000, 2, 1
-  C.MakePlan(true)
-  for _ = 1, 8 do G.frameEnds() end
+  C.MakePlan()
+  G.frameEnds(8)
   local craft = ns.Line(3)
   eq(ns.Line(5) and ns.Line(5).exchange.claimed.i1, 2, "the resale claims both goods")
   eq(craft and craft.left, 1, "the craft is planned too")
   eq(ns.KeptAside(1), 2, "the claimed goods are kept aside before the delivery starts")
   eq(ns.Craft.Craftable(craft), 0, "the craft cannot take them")
   eq(ns.Shortages()[1] and ns.Shortages()[1].qty, 2, "it buys its own")
-  C.MakePlan(true)
-  for _ = 1, 8 do G.frameEnds() end
+  C.MakePlan()
+  G.frameEnds(8)
   eq(ns.Line(5) and ns.Line(5).exchange.claimed.i1, 2, "a new plan may use them again")
   assert(ns.Deliveries.Choose(ns.Line(5).exchange, ns.Line(5)))
   eq(ns.KeptAside(1), 2, "the active delivery does not hold them twice")

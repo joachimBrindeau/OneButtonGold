@@ -39,6 +39,7 @@ local function proven(profile) return runs(profile, { rate = function() return 1
 eq(proven({}), runs({}, { rate = function() return 1 end, daily = function() return 100 end }), "our own sales give it no larger batch than new goods")
 local function waits(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 0.5 end }) end
 eq(waits({}), 1, "two days for one is fine when it pays well") eq(waits({ hold = 3 }), 0, "hold")
+eq(proven({ hold = 1000 }), proven({}), "what sells within a day does not wait")
 do -- clean: only what uses something we hold, and no more of it than that goes into
   local function world(free, vendor) return { recipes = { recipe(3, { 1, 2, 6, 1 }) }, prices = { [1] = sale(100), [6] = sale(100), [3] = sale(2000) }, free = free, vendor = vendor } end
   eq(runs({}, world()) > 0, true, "others buy everything") eq(runs({ clean = 1 }, world()), 0, "clean")
@@ -46,19 +47,27 @@ do -- clean: only what uses something we hold, and no more of it than that goes 
   local w = world({ [1] = 10 }) w.prices[3] = sale(250)
   eq(runs({ clean = 1 }, w), 0, "selling the goods brings more")
   local pays = function(id) return id == 1 and 1500 or 0 end
-  local r = recipe(3, { 1, 2 })
-  local env = G.env({ recipes = { [3] = { r } }, prices = { [1] = sale(100), [3] = sale(2000) }, free = function(id) return id == 1 and 10 or 0 end, have = function(id) return id == 1 and 10 or 0 end })
-  env.profile = setmetatable({ clean = 1 }, { __index = P.BASE })
-  eq(#P.Plan({ r }, env, 1000000).lines, 1, "crafted without a better price") env.pays = pays
-  eq(#P.Plan({ r }, env, 1000000).lines, 0, "a vendor pays more for the goods than the craft brings")
+  w = { recipes = { recipe(3, { 1, 2 }) }, prices = { [1] = sale(100), [3] = sale(2000) }, free = { [1] = 10 }, profile = { clean = 1 } }
+  eq(#F.plan(w).lines, 1, "crafted without a better price") w.pays = pays
+  eq(#F.plan(w).lines, 0, "a vendor pays more for the goods than the craft brings")
+end
+do -- with the same goods in the bags: how many runs use some of them, need nothing bought, or can be paid for
+  local function world(price, budget) return { recipes = { recipe(3, { 1, 2, 6, 1 }) }, prices = { [1] = sale(100), [6] = sale(100), [3] = sale(price) },
+    free = { [1] = 10, [6] = 3 }, budget = budget } end
+  eq(runs({ clean = 1 }, world(2000)), 5, "the rest is bought for what we hold")
+  eq(runs({ share = 1 }, world(330)), 3, "nothing is bought when it only pays with what we own")
+  eq(runs({ share = 1 }, world(2000, 900)), 7, "as many as the gold pays for")
+end
+do -- what we can make is not what we can buy
+  local env = G.env({ recipes = { [1] = { recipe(1, { 6, 1 }) } }, prices = { [6] = sale(80) }, vendor = function(id) if id == 1 then return 50 end end })
+  eq(P.BuyQuote(1, env).unit, 50, "from a vendor") eq(P.MakeQuote(1, env).unit, 80, "made, also when that costs more")
 end
 do -- payback
   local prices = { [1] = sale(100), [3] = sale(1000) }
   local env = G.env({ prices = prices })
   local lesson = recipe(3, { 1, 1 }) lesson.learn = { recipe = 3, cost = 1 }
-  local function learn() return P.Learn({}, { lesson }, select(2, P.Plan({}, env, 1000000)), 1000000) end
-  local cost = learn()[1].gain * 5 lesson.learn.cost = cost
-  local function learns(payback) env.profile = setmetatable({ payback = payback }, { __index = P.BASE }) return #learn() end
+  local cost = F.learn({}, { lesson }, env)[1].gain * 5 lesson.learn.cost = cost
+  local function learns(payback) env.profile = F.profile({ payback = payback }) return #F.learn({}, { lesson }, env) end
   eq(learns(6), 1, "payback") eq(learns(4), 0, "not repaid in time")
 end
 P.BASE.maxListed = most

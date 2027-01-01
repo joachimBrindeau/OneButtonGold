@@ -19,9 +19,21 @@ return function()
     for i, p in ipairs(G.professions) do t[i] = p and i or nil end
     return unpack(t, 1, #G.professions)
   end
-  GetProfessionInfo = function(i) return G.professions[assert(i, "no profession")], 1, G.rank or 300, G.cap or 300, 0, 0, 100 + i end
+  -- Each profession has two spells in the book: one without a window, then the one that opens it. Gathering ones have only the first.
+  local lines = { Alchemy = 171, Blacksmithing = 164, Enchanting = 333, Engineering = 202, Leatherworking = 165, Tailoring = 197,
+    Cooking = 185, ["First Aid"] = 129, Mining = 186, Herbalism = 182, Fishing = 356 }
+  local gathers = { Herbalism = true, Fishing = true }
+  GetProfessionInfo = function(i)
+    local name = G.professions[assert(i, "no profession")]
+    return name, 1, G.rank or 300, G.cap or 300, gathers[name] and 1 or 2, 2 * i, lines[name]
+  end
   G.knownItem, ITEM_SPELL_KNOWN = nil, "Already known"
-  C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end }
+  C_SpellBook = { IsSpellKnown = function(id) return G.learned[id] or false end,
+    GetSpellBookItemInfo = function(slot, bank)
+      assert(bank == Enum.SpellBookSpellBank.Player, "no spell bank")
+      local prof = G.professions[math.floor((slot - 1) / 2)]
+      return prof and { spellID = slot, name = slot % 2 == 1 and "Find " .. prof or prof == "Mining" and "Smelting" or prof }
+    end }
   C_TooltipInfo = { GetItemByID = function(id) return G.bags[id] and { lines = { { leftText = "Bag" }, { leftText = CONTAINER_SLOTS:format(G.bags[id], "Bag") } } } or { lines = { { leftText = "Recipe" }, { leftText = G.requires }, G.knownItem == id and { leftText = ITEM_SPELL_KNOWN } or nil } } end }
   G.skill, G.rank, G.cap = nil, nil, nil -- skill: { color, ups, grey } of every recipe, none by default
   G.needs = {} -- what recipe 77 requires: { name, type }, met when the tool is in the bags, or the place is G.near
@@ -32,6 +44,7 @@ return function()
     end, IsTradeSkillReady = function() return G.profession ~= nil end,
     IsTradeSkillLinked = function() return G.viewing == "linked" end, IsTradeSkillGuild = function() return G.viewing == "guild" end,
     IsNPCCrafting = function() return G.viewing == "npc" end,
+    CanTradeSkillShowCraftingUI = function(spell) return spell % 2 == 0 end, -- the second of each, as in the book above
     GetBaseProfessionInfo = function() return { professionName = G.profession } end, GetAllRecipeIDs = function() return G.list or { 77, 78 } end,
     GetRecipeInfo = function(id) local s = G.skill or {} return { learned = G.learned[id], name = "Recipe" .. id, relativeDifficulty = s.color, canSkillUp = s.color ~= nil and s.color < 3, numSkillUps = s.ups or 1, maxTrivialLevel = s.grey or 0 } end, GetRecipeCooldown = function() return G.cooldown, true, G.charges or 0, 1 end,
     GetRecipeSchematic = function() return { outputItemID = 3, quantityMin = G.yield, quantityMax = G.yield + 4, reagentSlotSchematics = {

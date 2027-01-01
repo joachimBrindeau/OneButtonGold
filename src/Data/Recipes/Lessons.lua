@@ -15,7 +15,7 @@ function ns.Sources.SkillFor(item, ranks, asked)
   local lines = tipLines(item)
   if not lines then
     ns.Sources.RequestItem(item)
-    if ns.Sources.Absent(item) then return nil, false end
+    if ns.Absent(item) then return nil, false end
     return
   end
   local most, enough = nil, false
@@ -45,15 +45,21 @@ function ns.Sources.AlreadyKnown(item)
   return false
 end
 
+-- What a vendor asks for the item of a lesson: the one in front of us, else one we saw before, and then where he is.
+local function vendorCost(item)
+  local here = ns.Sources.LessonPrice(item)
+  if here then return here end
+  local near, cost = ns.Sources.LessonVendor(item)
+  return cost, near
+end
+
 -- What a recipe item or a bag costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
 local function lesson(item, owned)
   if (owned or ns.Owned(item)) > 0 then -- it costs what selling it would bring
     local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
     return sale and ns.Planner.Net(sale.now) or 0, "bags"
   end
-  local cost = ns.Sources.LessonPrice(item)
-  local near
-  if not cost then near, cost = ns.Sources.LessonVendor(item) end
+  local cost, near = vendorCost(item)
   local ah = ns.Sources.Price(item)
   if ah and ah.supply == 0 then ah = nil end -- none on sale
   if cost and (not ah or cost <= ah.now) then return cost, "vendor", near and near.name end
@@ -75,15 +81,14 @@ local function ways(id, r, ranks, told, earn, payment)
     local farmed = FARMED[way.from] and (way.place or way.from == "drop")
     local sure = way.seconds and way.from ~= "quest" and (way.place or way.from ~= "drop") and ns.Planner.OnlyBalanceNeeds(way, true)
     if sure and ns.Planner.BalanceWay(way) then
-      sure = (way.from ~= "vendor" or way.place) and not ns.Sources.Closed(way)
+      sure = way.from ~= "vendor" or way.place
     elseif sure and way.from == "vendor" then
-      local here = ns.Sources.LessonPrice(way.item)
-      local near = not here and ns.Sources.LessonVendor(way.item)
-      sure = not way.ask and (here or near)
-      if here or near then way.place, farmed = near or nil, farmed and needs end
+      local cost, near = vendorCost(way.item)
+      sure = not way.ask and cost
+      if cost then way.place, farmed = near, farmed and needs end
       if near then
         way.title, way.stop = near.name, "vendor" .. near.name
-        sure = sure and not ns.Sources.Closed(way)
+        sure = sure and not ns.Sources.Closed(way) -- Ways() asked about the stop it had before
       end
     end
     if (sure or farmed) and (not way.item or fits(way.item)) then
@@ -106,31 +111,26 @@ end
 -- What trainers told us, by recipe. A name that two recipes share tells nothing.
 function ns.Sources.Told()
   local byName, out = {}, {}
-  for id in pairs(ns.char.lessons) do
+  ns.Sources.EachLesson(function(id)
     local name = C_Spell.GetSpellName(id)
     if name and ns.char.taught[name] ~= nil then byName[name] = byName[name] == nil and id or false end
-  end
+  end)
   for name, id in pairs(byName) do if id then out[id] = ns.char.taught[name] end end
   return out
 end
 
--- The spells of the ranks after the first, by the spell of the profession. Each raises the cap by as much.
-local RANK = 75
-local RANKS = {
-  [2259] = { 3101, 3464, 11611 }, [2018] = { 3100, 3538, 9785 }, [7411] = { 7412, 7413, 13920 }, [4036] = { 4037, 4038, 12656 },
-  [2108] = { 3104, 3811, 10662 }, [3908] = { 3909, 3910, 12180 }, [2550] = { 3102, 3413, 18260 }, [3273] = { 3274, 7924, 10846 },
-}
+local RANK = 75 -- what each rank adds to the cap
 -- How we call the rank after this cap: the game may give all ranks one name.
 function ns.RankName(prof, cap) return ("%s up to %d"):format(prof, cap + RANK) end
 
 -- The next rank of each profession that makes more skill points possible.
-local function eachRank(ranks, caps, visit)
+local function eachRank(caps, visit)
   local grey = {}
   ns.Sources.EachRecipe(function(r) grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end)
-  for first, spells in pairs(RANKS) do
-    local prof = C_Spell.GetSpellName(first)
-    local rank, cap = ranks[prof], caps[prof]
-    local id = rank and spells[cap / RANK]
+  for _, p in ipairs(ns.Sources.Professions()) do
+    local prof = p.name
+    local cap = caps[prof]
+    local id = ns.RankSpell(p.id, cap / RANK + 1)
     local room = id and math.min(RANK, (grey[prof] or 0) - cap) or 0
     if room > 0 then visit(id, prof, cap, room) end
   end
@@ -143,7 +143,7 @@ end
 -- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
 -- learn.room: the skill points it makes possible, as far as a recipe gives any.
 local function addRanks(out, ranks, caps)
-  eachRank(ranks, caps, function(id, prof, cap, room)
+  eachRank(caps, function(id, prof, cap, room)
     local name = ns.RankName(prof, cap)
     local function add(way)
       way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, name
@@ -234,13 +234,14 @@ function ns.Sources.Learnable(lineOf, earn, payment, kept)
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps)
   addBags(out, lineOf)
-  for id, r in pairs(ns.char.lessons) do
+  ns.Sources.EachLesson(function(id, r)
     ns.Pause()
-    if r.takes and not ns.Sources.Knows(id) and ns.Sources.Price(ns.Planner.Product(r)) and ns.Sources.Sellable(ns.Planner.Product(r)) then
+    local made = ns.Planner.Product(r)
+    if made and ns.Sources.CastTime(id) and ns.Sources.Price(made) and ns.Sources.Sellable(made) then
       for _, way in ipairs(ns.Sources.Keep(kept, id, function() return ways(id, r, ranks, trainers[id], earn, payment) end)) do
         out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
       end
     end
-  end
+  end)
   return out
 end

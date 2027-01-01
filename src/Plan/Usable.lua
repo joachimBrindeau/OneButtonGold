@@ -10,7 +10,7 @@ function ns.PaymentStock(id, paying) return ns.AfterDeliveries(id, ns.Bags(id), 
 function ns.PaymentView(way, incoming, claims, items)
   local direct = {}
   for _, cost in ipairs(way.costs or {}) do
-    local id = tonumber(cost.key:match("^i(%d+)$"))
+    local id = ns.Planner.ItemOf(cost.key)
     if id then direct[cost.key] = id end
   end
   items = items or ns.PaymentStock

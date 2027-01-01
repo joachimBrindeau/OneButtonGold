@@ -24,7 +24,7 @@ function ns.ReadQuestRewards(ids, answer, done)
       pending[id] = time()
       if not HaveQuestRewardData(id) then
         C_QuestLog.RequestLoadQuestByID(id)
-        pcall(C_TaskQuest.RequestPreloadRewardData, id) -- some quests are not tasks
+        securecallfunction(C_TaskQuest.RequestPreloadRewardData, id) -- most quests are not tasks: an error must not end the reading
       end
       index = i + 1
     end
@@ -32,7 +32,7 @@ function ns.ReadQuestRewards(ids, answer, done)
       if HaveQuestRewardData(id) then
         pending[id] = nil
         answer(id, rewards(id))
-      elseif not at or not ns.Awaiting(at) then pending[id] = nil end
+      elseif not ns.Recent(at) then pending[id] = nil end
     end
     if index <= #ids then C_Timer.After(0, read)
     elseif next(pending) then C_Timer.After(0.25, read)

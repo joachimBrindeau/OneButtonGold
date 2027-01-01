@@ -18,13 +18,14 @@ do
     C_TradeSkillUI.GetRecipeSchematic = function(id, ...)
       return id == 90 and { outputItemID = 8, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2 } } } } } or schematic(id, ...)
     end
-    GetLibQuestieDB = function() return { Support = G.zones(),
-      Item = { GetAllIds = function() return ids end, Get = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end },
+    GetLibQuestieDB = function() return { Support = G.zones(), Object = {},
+      Item = { GetAllIds = function() return ids end, Get = function(id, key) return items[id][key == "name" and 1 or 2] end, vendors = function(id) return id == 50 and { 1 } or nil end,
+        npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
       Npc = { name = function() return "Ann" end, friendlyToFaction = function() return side end, spawns = function() return { [10] = { { 30, 40 } } } end } } end
     G.list = { 77, 90 }
     offer()
     if change then change() end
-    G.learn("Tailoring") plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+    G.learn(G.professions[1] == "Mining" and "Smelting" or "Tailoring") plan() G.frameEnds(3) C.MakePlan() G.frameEnds(3)
     local learn = phase("learn") or phase("level")
     return learn and learn[1].learn
   end
@@ -33,7 +34,7 @@ do
   C.PinLesson(l) eq(G.pin, nil, "no trip to a merchant we already have open")
   items[50][1] = "Changed" G.learn("Tailoring") C.MakePlan() G.frameEnds() eq(#phase("learn"), 1, "searched once, also when the profession is opened again")
   G.learned[90] = true eq(phase("learn"), nil, "gone once learned") G.learn("Tailoring") eq(OneButtonGoldCharDB.lessons[90], nil, "forgotten") eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[90]), 8, "and known")
-  advise() G.learned[90] = true C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  advise() G.learned[90] = true C.MakePlan() G.frameEnds(3)
   eq(OneButtonGoldCharDB.lessons[90], nil, "each plan first asks the game what we know, also when it told of no new recipe")
   eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[90]), 8, "and can make it")
   eq(advise(function() G.knownItem = 50 end), nil, "not when the item says that we know it")
@@ -82,7 +83,11 @@ do
     count(51) eq(looks, once, "nor again for a recipe that is read, while something else still loads")
     count(50) eq(looks > once, true, "but again for one that still loads itself")
   end
-  eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
+  do -- QuestieDB has changed: shown, and the plan still works
+    local errors = 0
+    eq(advise(function() items[200] = nil CallErrorHandler = function() errors = errors + 1 end end), nil, "no lesson from it")
+    eq(#C.Lines() > 0, true, "the plan still works") eq(errors, 1, "the error is shown once")
+  end
   local function currencyLesson(held)
     G.goods[2] = nil
     C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = held or 0, maxQuantity = 0 } end
@@ -98,8 +103,65 @@ do
       gives = { { key = "c12", qty = 5 } } })
     G.scan["51"] = 30
   end
+  do -- AllTheThings can take longer to load than a plan looks
+    local ready
+    advise(function()
+      G.goods[2].id = 50
+      local npc = { npcID = 1, parent = { headerID = -1 } }
+      GetLibQuestieDB = nil
+      ATTC = { HeaderConstants = { VENDORS = -1 }, GetRawFieldContainer = function() return {} end, GetRelativeField = function() end,
+        AddEventHandlerOnce = function(_, fn) ready = fn end,
+        GetRawField = function(field, id) return field == "recipeID" and id == 90 and { { itemID = 50, parent = npc } } or nil end }
+      assert(loadfile(G.path("src/Addons/AllTheThings.lua")))("OneButtonGold", G.ns) -- it listens from its start
+    end)
+    for _ = 1, 40 do G.retry() G.frameEnds() end
+    eq(phase("learn"), nil, "nothing is known while it loads")
+    local made = G.ns.char.plan
+    ready() G.second() for _ = 1, 4 do G.frameEnds() end
+    eq(phase("learn") and phase("learn")[1].learn.from, "vendor", "the lessons follow once it has loaded")
+    eq(G.ns.char.plan, made, "without a new plan")
+    ATTC = nil
+  end
+  do -- something else that loads for long, here the tooltip of the recipe item
+    local there, looks
+    local function wait(change)
+      there = false
+      advise(function()
+        if change then change() else G.goods[2] = nil G.scan["50"] = 300 end
+        local tip, learnable = C_TooltipInfo.GetItemByID, G.ns.Sources.Learnable
+        C_TooltipInfo.GetItemByID = function(id) if id ~= 50 or there then return tip(id) end end
+        G.ns.Sources.Learnable = function(...) looks = looks + 1 return learnable(...) end
+        looks = 0
+      end)
+      for _ = 1, 50 do G.retry() G.frameEnds() end
+      eq(phase("learn"), nil, "not known yet") looks = 0
+    end
+    local function later() G.second() for _ = 1, 4 do G.frameEnds() end end
+    wait() there = true later() eq(phase("learn") ~= nil, true, "found later") looks = 0 later() eq(looks, 0, "then it stops looking")
+    wait(currencyLesson) there = true later() eq(phase("learn") ~= nil, true, "also when exchange facts are ready")
+    wait() there = true C.MakePlan() for _ = 1, 4 do G.frameEnds() end looks = 0 later() eq(looks, 0, "the look of an old plan ends with it")
+    wait() there = true
+    local planning = C.Planning
+    C.Planning = function() return true end later() eq(looks, 0, "not while a plan is made")
+    C.Planning = planning later() eq(phase("learn") ~= nil, true, "but after it")
+    wait() for _ = 1, 20 do C.RefreshLessons() for _ = 1, 30 do G.retry() G.frameEnds() end end
+    local longest = 0
+    for _, timer in ipairs(G.tickers) do if not timer.dead then longest = math.max(longest, timer.every) end end
+    eq(longest <= 300, true, "it waits for minutes at most, not " .. longest)
+  end
   l = advise(currencyLesson)
   eq(l and l.cost, 30, "a currency recipe costs the gold needed to earn its price")
+  for _, what in ipairs({ "tooltip", "facts" }) do -- what loads again, as after a reload, says nothing about the delivery we chose
+    l = advise(currencyLesson)
+    local ns, tip, loads = G.ns, C_TooltipInfo.GetItemByID, true
+    ns.Deliveries.Choose(l) eq(ns.KeptAside(51), 1, "its goods are kept aside")
+    if what == "facts" then ns.Exchanges.Ready = function() return not loads end
+    else C_TooltipInfo.GetItemByID = function(id) if id ~= 50 or not loads then return tip(id) end end end
+    C.RefreshLessons() for _ = 1, 30 do G.retry() G.frameEnds() end
+    eq(ns.KeptAside(51), 1, "also while this loads: " .. what) eq(ns.char.deliveryEnd, nil, "and it is not skipped")
+    loads = false G.second() for _ = 1, 4 do G.frameEnds() end
+    eq(phase("learn") and phase("learn")[1].learn.chain ~= nil, true, "the lesson is back by itself") eq(ns.KeptAside(51), 1, "with its delivery")
+  end
   l = advise(function()
     currencyLesson()
     local get = ATTC.GetRawField
@@ -114,12 +176,12 @@ do
   eq(G.ns.Lesson.Away(), nil, "bank-only payment does not prompt a merchant trip")
   G.bank[51], G.ns.char.mail[51] = nil, 1
   C.RefreshLessons()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(phase("learn"), nil, "a Market lesson cannot pay directly from the mail either")
   eq(G.ns.Lesson.Away(), nil, "mail-only payment does not prompt a merchant trip")
   G.ns.char.mail[51], G.bag[51] = nil, 1
   C.RefreshLessons()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(phase("learn")[1].learn.cost, 0, "moving the payment into bags opens the same lesson")
   l = advise(function() currencyLesson() G.bank[51] = 1 end)
   eq(l and l.chain and l.chain.gold, 0, "bank stock still supplies a delivery chain input")
@@ -253,7 +315,7 @@ do
   ATTC = nil
   -- The button leads there, learns by a click, and plans with it. The same for every source and profile.
   local text = S.text
-  local function replanned() G.frameEnds() G.frameEnds() for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
+  local function replanned() G.frameEnds(2) for _, line in ipairs(C.Lines()) do if line.output == 8 then return true end end return false end
   for _, mode in ipairs({ "earner", "crafter", "leveler" }) do
     train({ cost = 40, skill = 200, recipe = 90 }, function()
       OneButtonGoldCharDB.mode = mode
@@ -291,7 +353,7 @@ do
   vendor(100) local gold = G.gold eq(text(), "Buy Item50, 100c", "his recipe") C.Run() eq(G.gold, gold - 100, "one click") eq(G.bag[50], 1, "bought once")
   eq(G.ns.LeftOver()[1], nil, "not left over") G.has(text(), "Close this window") eq(C.NextStep().item, nil, "a vendor would buy it") eq(OneButtonGoldCharDB.plan.counted, nil, "the plan is not begun by it")
   G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it") eq(text(), "Learn Robe", "by name")
-  C.MakePlan() for _ = 1, 3 do G.frameEnds() end eq(C.NextStep().item, 50, "a new plan still wants it")
+  C.MakePlan() G.frameEnds(3) eq(C.NextStep().item, 50, "a new plan still wants it")
   G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) eq(replanned(), true, "planned with it")
   vendor(1e8) eq(text():find("Robe") or text():find("Item50"), nil, "too dear") G.fire("MERCHANT_CLOSED") eq(text():find("Robe"), nil, "nor back to him")
   advise(function() G.map, G.npc, G.scan["50"] = 1, "Creature-0-0-0-0-9-0", 300 end)
@@ -366,6 +428,9 @@ do
       eq(step and step.text:find("Buying Item50", 1, true), nil, "reopening does not bring back the pending bid")
     end
   end
+  auction(300) C.Run() button = nil G.ns.UI = { Refresh = function() button = text() end }
+  G.clock = G.clock + G.ns.ANSWER for _, t in ipairs({ unpack(G.tickers) }) do if not t.dead and t.every == G.ns.ANSWER then t.f(t) end end G.frameEnds()
+  eq(button and button:find("Buying Item50", 1, true), nil, "no answer: the button moves on") eq(button ~= nil, true, "by itself") G.ns.UI = nil
   auction(1e8) eq(text():find("Item50"), nil, "too dear now")
   -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
   local function leveler(skill, cap)
@@ -422,12 +487,13 @@ do
   local function ranked(mode, cost, change)
     known(function(_, list, fields)
       G.rank, G.cap, G.skill = 75, 75, { color = 0, grey = 300 } OneButtonGoldCharDB.mode = mode
-      fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, lvl = 10, parent = list } }
+      fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, lvl = 10, requireSkill = 197, parent = list } }
       G.services = { { name = "Tailoring", cost = cost, skill = 50, cap = 150 } } if change then change(fields) end
     end) G.fire("MERCHANT_CLOSED")
     for _, r in ipairs(OneButtonGoldCharDB.learn or {}) do if r.cap then return r end end
   end
   eq(ranked("earner", 40), nil, "no use without skill points")
+  eq(ranked("leveler", 40, function(fields) fields.recipeID[3909][1].requireSkill = 186 end), nil, "the rank of another profession")
   eq(ranked("leveler", 40, function() G.rank = 40 end), nil, "not before he teaches it")
   eq(ranked("leveler", 40, function() G.skill.grey = 75 end), nil, "no recipe gives skill after it")
   eq(ranked("leveler", 40, function() UnitLevel = function() return 9 end end), nil, "not at our level")
@@ -442,8 +508,12 @@ do
   G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150, "), nil, "a later rank is not ours yet") G.fire("TRAINER_CLOSED") G.has(text(), "up to 150 from Ann")
   ranked("leveler", 1e8) G.fire("TRAINER_SHOW") G.frameEnds() eq(text():find("up to 150"), nil, "not at any price") G.fire("TRAINER_CLOSED") eq(text():find("up to 150"), nil, "nor back to him")
   l = ranked("leveler", 40, function(fields)
-    fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, itemID = 50, parent = {} } } G.scan["50"] = 70
+    fields.recipeID[3909] = { { recipeID = 3909, rank = 2, learnedAt = 50, requireSkill = 197, itemID = 50, parent = {} } } G.scan["50"] = 70
   end) eq(l and l.item, 50, "or from a book") eq(l.cost, 70, "at its price")
+  l = ranked("leveler", 40, function(fields)
+    G.professions = { "Mining" }
+    fields.recipeID[2576] = { { recipeID = 2576, rank = 2, learnedAt = 50, lvl = 10, requireSkill = 186, parent = fields.recipeID[3909][1].parent } }
+  end) eq(l and l.recipe, 2576, "Mining has ranks too, also when its window goes by Smelting")
   ATTC = nil
   eq(advise(function() GetLibQuestieDB = nil end), nil, "not installed") eq(#C.Lines() > 0, true, "nor needed")
 end

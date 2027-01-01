@@ -22,7 +22,7 @@ function ns.Shortages(have, lines)
     for _, t in ipairs(ns.ToolsFor(l)) do
       if t.id and not seen[t.id] and have(t.id) <= 0 then
         seen[t.id] = true
-        out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id) or 0, limit = ns.char.plan.profit, source = "vendor", tool = true }
+        out[#out + 1] = { id = t.id, qty = 1, unit = ns.Sources.VendorPrice(t.id), limit = ns.char.plan.profit, source = "vendor", tool = true }
       end
     end
   end
@@ -64,7 +64,6 @@ end
 -- Then the first item we cannot afford, whether the ceiling prevents it, and an item without a current vendor price.
 function ns.ToBuy(shortages)
   local shops, ah, poor, capped, unpriced = {}, {}
-  local money, room = ns.Core.Spendable()
   local passed = ns.Core.Passed("ah")
   for _, s in ipairs(ns.Purchases(shortages)) do
     local vendor = s.source == "vendor"
@@ -73,8 +72,9 @@ function ns.ToBuy(shortages)
       if vendor then unit = ns.Sources.VendorPrice(s.id) end
       if not unit then unpriced = unpriced or s.id
       elseif unit <= s.limit then
-        if unit > money then poor = poor or s.id
-        elseif room and ns.PurchaseCost(s.id, 1, unit) > room then capped = capped or s.id
+        local short = ns.Core.Short(s.id, 1, unit)
+        if short == "gold" then poor = poor or s.id
+        elseif short then capped = capped or s.id
         else table.insert(vendor and shops or ah, s) end
       end
     end
@@ -137,15 +137,20 @@ function ns.Rank(id, count)
   return index and #lines + index or math.huge
 end
 
--- What our recipes need and make: { tools = { [name] = true }, goods = { [id] = true } }.
+-- The tools our recipes need: { [name] = true }.
+function ns.ToolNames()
+  local tools = {}
+  for _, r in pairs(ns.char.recipes) do for _, name in ipairs(r.tools or {}) do tools[name] = true end end
+  return tools
+end
+-- What our recipes need and make: { tools, goods = { [id] = true } }.
 local function crafting()
-  local tools, goods = {}, {}
+  local goods = {}
   for _, r in pairs(ns.char.recipes) do
     goods[ns.Planner.Product(r)] = true
     for _, i in ipairs(r.takes[1]) do goods[ns.Planner.ItemOf(i.key)] = true end
-    for _, name in ipairs(r.tools or {}) do tools[name] = true end
   end
-  return { tools = tools, goods = goods }
+  return { tools = ns.ToolNames(), goods = goods }
 end
 -- What to do with something we paid for and the plan does not use, and which step does it: "post", "vendor" or "collect".
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
@@ -153,6 +158,7 @@ local WAITS = "Keep it for a better price"
 -- For goods nobody paid for: what brings the most, counting that posted goods may not sell. A vendor always buys.
 local function adviceForLoot(id)
   local vendor, sale = ns.Sources.VendorPays(id), ns.Loose(id) > 0 and ns.Sources.Price(id)
+  if not vendor then return ns.LOADING end
   local toVendor = "Sell for " .. ns.Money(vendor) .. " each"
   if not sale then
     if vendor > 0 and C_Item.GetItemQualityByID(id) == Enum.ItemQuality.Poor then return toVendor, "vendor" end
@@ -173,6 +179,7 @@ local function advice(id, why, known, unbound)
   local owned = ns.Stored(id)
   if owned == 0 then return "Collect it at a mailbox", ours and "collect" end
   local vendor, bags = ns.Sources.VendorPays(id), ns.Bags(id)
+  if not vendor then return ns.LOADING end
   if (bags > 0 and unbound(id) or 0) + owned - bags <= ns.ToPost(id) then
     return vendor > 0 and "Soulbound, use it or sell it to a vendor" or "Soulbound, use it or drop it"
   end
@@ -187,10 +194,10 @@ local function advice(id, why, known, unbound)
   return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor"
 end
 
--- Paid materials that these lines do not use, by default those of the plan: { id, qty, why, advice, act } each.
+-- Paid materials that the plan does not use: { id, qty, why, advice, act } each.
 -- Goods to post are not materials. act: the step that deals with it, nil when it stays.
-local function leftOver(lines, inMail)
-  local out, need = {}, ns.Planner.Needs(lines or ns.Lines())
+local function leftOver(inMail)
+  local out, need = {}, ns.Planner.Needs(ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
   local cleared = ns.char.plan and ns.char.plan.cleared
   local cleans = ns.Core.Cleans()
@@ -219,13 +226,12 @@ local function leftOver(lines, inMail)
   for _, i in ipairs(out) do
     i.advice, i.act = advice(i.id, i.why, known, unbound)
     if cleared and i.act == "vendor" then i.advice, i.act = "Your next plan may use it", nil end
-    i.pass = cleans and "sell" .. i.id or nil
+    i.pass = cleans and ns.SellKey(i.id) or nil
   end
-  table.sort(out, function(a, b) return a.id < b.id end)
-  return out
+  return ns.Planner.SortBy(out, "id")
 end
 
-function ns.LeftOver(lines) return leftOver(lines) end
+function ns.LeftOver() return leftOver() end
 
 -- Goods that a vendor should get and the player did not skip. Only a profile that cleans goes there, or to the bank, for them.
 ns.ANY_VENDOR = "Repair" -- as Questie names those who repair: all of them trade
@@ -246,7 +252,7 @@ function ns.ToCollect()
   if ns.at.mail then return out end
   -- Only goods that are entirely in the mail can get the collect advice.
   if next(ns.char.mail) then
-    for _, i in ipairs(leftOver(nil, true)) do
+    for _, i in ipairs(leftOver(true)) do
       if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, ns.Mailed(i.id)) } end
     end
   end
@@ -264,7 +270,7 @@ function ns.ToCancel()
   for auctionID, u in pairs((ns.db.keepUndercut or ns.Core.Outdated() or ns.Core.Passed("ah")) and {} or ns.char.undercut) do
     if not u.ends or time() < u.ends then
       out[#out + 1] = { id = u.id, qty = u.qty, asked = u.asked, auction = auctionID,
-        why = u.sent and ns.Awaiting(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }
+        why = ns.Recent(u.sent) and "Cancelling..." or "Repost at " .. ns.Money(u.unit) }
     end
   end
   table.sort(out, function(a, b) return a.auction < b.auction end)

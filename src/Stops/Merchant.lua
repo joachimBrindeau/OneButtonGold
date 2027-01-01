@@ -24,7 +24,7 @@ end)
 
 local buying -- the newest stack the button waits for, until the goods arrive
 local awaited = {} -- the stacks on their way, by item: the player can buy several goods by hand before the first arrive
-local function fresh(stack) return stack and not stack.uncertain and ns.Awaiting(stack.at) end
+local function fresh(stack) return stack and not stack.uncertain and ns.Recent(stack.at) end
 -- One of the stacks still on their way, and how many there are.
 local function onTheWay()
   local one, n = nil, 0
@@ -46,13 +46,13 @@ end
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
 local function await(id, want, unit, resale, red, delivery, forDelivery)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, resale = resale ~= nil, due = want, at = time(), red = red,
+  local stack = { id = id, resale = resale ~= nil, due = want, at = ns.Asked(), red = red,
     delivery = delivery, forDelivery = delivery ~= nil or forDelivery }
   buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
     -- Too late, and away from him: these came from elsewhere.
-    if not ns.at.merchant and not ns.Awaiting(stack.at) then return ns.Watch(id) end
+    if not ns.at.merchant and not ns.Recent(stack.at) then return ns.Watch(id) end
     net = net + change
     if net <= 0 then return end
     net = math.min(net, stack.due) -- the player may have bought more than the plan needs
@@ -70,7 +70,6 @@ local function await(id, want, unit, resale, red, delivery, forDelivery)
     local step = going and going == ns.char.plan and ns.at.merchant and automatic()
     if step then step.run() else going = nil end
   end)
-  C_Timer.After(ns.ANSWER, ns.Refresh)
 end
 
 local ours = 0 -- purchases we are asking for right now: those made by hand go through the same function
@@ -85,17 +84,23 @@ local function buy(slot, id, want, unit, resale, red, delivery)
   order(slot, want)
 end
 
--- Why no vendor sells it to us for this much, as last seen. Nil when one may.
-local function obstacle(id, limit)
-  local seen = ns.db.vendor[id]
-  return ns.Sources.VendorBlocked(id) or seen and seen.price > limit
-    and ("%s each; limit %s"):format(ns.Money(seen.price), ns.Money(math.floor(limit))) or nil
+-- Why this price is not paid: above what we may pay for one of these. Nil when it is not.
+local function tooDear(s, unit)
+  return unit > s.limit and ("%s each; limit %s"):format(ns.Money(unit), ns.Money(ns.BuyLimit(s))) or nil
+end
+-- Why no vendor sells us what we still need, as last seen. Nil when one may.
+local function obstacle(s)
+  local seen = ns.db.vendor[s.id]
+  return ns.Sources.VendorBlocked(s.id) or seen and tooDear(s, seen.price)
 end
 
 local function arriving() return fresh(buying) end
 
+-- How many a purchase asks for. qty: nil for one pack.
+function M.Ordered(slot, qty) return qty or C_MerchantFrame.GetItemInfo(slot).stackCount end
+
 -- Bought by hand: goods of the plan count as when we buy them, or we would buy them again. More than it needs is the player's own.
--- qty: nil for one pack. Several clicks can come before the first goods do.
+-- Several clicks can come before the first goods do.
 hooksecurefunc("BuyMerchantItem", function(slot, qty)
   if ours > 0 or not ns.char or not ns.at.merchant then return end
   M.EachOffer(function(i, id, unit, _, red)
@@ -104,7 +109,7 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
     local _, orders = ns.Purchases()
     local s = orders[id]
     if not s then return end
-    local want = math.min(s.qty, (qty or C_MerchantFrame.GetItemInfo(slot).stackCount) + (coming and coming.due or 0))
+    local want = math.min(s.qty, M.Ordered(slot, qty) + (coming and coming.due or 0))
     if want > 0 then
       await(id, want, unit, s.line, red, nil, s.delivery ~= nil)
       buying.several = coming ~= nil
@@ -124,45 +129,29 @@ function M.DropBlocked()
   local step = ns.Deliveries.Next()
   if step and not step.refused and not ns.char.merchantOrder then ns.Deliveries.Adopted() end
   for _, s in ipairs(ns.Purchases()) do
-    local why = s.source == "vendor" and not s.delivery and obstacle(s.id, s.limit)
+    local why = s.source == "vendor" and not s.delivery and obstacle(s)
     if why then if s.line then ns.Drop(s.line, why) else ns.Without(s.id, why) end end
   end
 end
 
-local function sameCosts(a, b)
-  if not (a and b) or #a ~= #b then return false end
-  local by = {}
-  for _, c in ipairs(a) do
-    if not c.qty or by[c.key] then return false end
-    by[c.key] = c.qty
-  end
-  for _, c in ipairs(b) do
-    if not c.qty or by[c.key] ~= c.qty then return false end
-    by[c.key] = nil
-  end
-  return true
-end
-
-local function balance(key)
-  local id = tonumber(key:match("^i(%d+)$"))
-  if id then return ns.Bags(id), id end
-  return ns.Sources.Have(key)
-end
-
 local function canPay(costs, paying)
+  local total = {}
   for _, c in ipairs(costs or {}) do
-    local amount, id = balance(c.key)
-    if id then amount = ns.PaymentStock(id, paying) end
-    if amount == nil or c.qty == nil or amount < c.qty then return false end
+    local id = ns.Planner.ItemOf(c.key)
+    local amount = id and ns.PaymentStock(id, paying) or ns.Sources.Have(c.key)
+    if amount == nil or c.qty == nil then return false end
+    total[c.key] = (total[c.key] or 0) + c.qty
+    if amount < total[c.key] then return false end
   end
   return true
 end
 
 local checkout -- the live receipt; the saved lock remains if the answer is lost on reload
+local function endCheckout() checkout, ns.char.merchantOrder = nil, nil end
 local function payment(before)
   local unknown, unpaid
   for key, target in pairs(before) do
-    local amount = balance(key)
+    local amount = ns.Sources.Have(key)
     if amount == nil then unknown = true elseif amount > target then unpaid = true end
   end
   if unknown then return end
@@ -175,13 +164,13 @@ local function checkCheckout(expired)
   local paid = payment(c.before)
   local arrived = ns.Bags(c.id) > c.stock
   if paid and arrived then
-    checkout, ns.char.merchantOrder = nil, nil
+    endCheckout()
     received(c.id, 1, c.gold, c.resale)
     if c.confirmed then c.confirmed() end
   elseif expired then
     checkout = nil
     if paid == false then
-      ns.char.merchantOrder = nil
+      endCheckout()
       if c.refuse then c.refuse(c.reason or "The game did not confirm the purchase") end
     end
   else return end
@@ -193,7 +182,7 @@ local function buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale
   local before = {}
   if gold > 0 then before.g = GetMoney() - gold end
   for _, c in ipairs(costs) do
-    local amount = balance(c.key)
+    local amount = ns.Sources.Have(c.key)
     if amount == nil then return end
     before[c.key] = (before[c.key] or amount) - c.qty
   end
@@ -202,13 +191,13 @@ local function buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale
   going, checkout = nil, c
   order(slot, 1)
   checkCheckout()
-  C_Timer.After(ns.ANSWER, function() if checkout == c then checkCheckout(true) end end)
+  ns.Asked(function() if checkout == c then checkCheckout(true) end end)
 end
 
 function M.Checkout(phase, id, skip)
   local pending = ns.char.merchantOrder
   if not pending or pending.id ~= id then return end
-  if checkout then return ns.Waiting(phase, "Buying " .. ns.Name(id) .. "...") end
+  if checkout then return ns.Buying(phase, ns.Name(id)) end
   return ns.Step(phase, "Purchase of " .. ns.Name(id) .. " not confirmed", nil, nil, skip)
 end
 
@@ -220,12 +209,21 @@ end
 local function skipCheckout(item)
   local pending = ns.char.merchantOrder
   if pending and (item.pass == "merchantOrder" or item.line and item.line.key == pending.line or item.learn and item.learn.item == pending.item) then
-    checkout, ns.char.merchantOrder = nil, nil
+    endCheckout()
   end
 end
 
 ns.On("PLAYER_LOGIN", function() ns.Deliveries.OnSkip(skipCheckout) end)
 ns.On("BAG_UPDATE_DELAYED CURRENCY_DISPLAY_UPDATE PLAYER_MONEY", function() checkCheckout() end)
+
+-- Whether he has it at any price, in gold or not.
+local function lists(id)
+  local found = false
+  local function look(_, item) found = found or item == id end
+  M.EachOffer(look)
+  M.EachOffer(look, true)
+  return found
+end
 
 function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resale, paying)
   local pending = M.Checkout(phase, id, skip)
@@ -233,41 +231,29 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
   if not (ns.at.merchant and ns.AtStopNPC(near)) then return end
   if ns.char.merchantOrder then return end
   if arriving() then return M.Step() end
-  local found, listed, unknown, slot
-  local loaded = M.EachOffer(function(i, item, unit, stock, red)
+  local found, unknown, slot
+  local _, complete = M.EachOffer(function(i, item, unit, stock, red)
     if item ~= id then return end
-    listed = true
     local live = M.OfferCosts(i)
     unknown = unknown or live == nil
-    if not (unit == gold and sameCosts(costs, live) and C_MerchantFrame.GetItemInfo(i).stackCount == 1) then return end
+    if not (unit == gold and ns.Sources.SameCosts(costs, live) and C_MerchantFrame.GetItemInfo(i).stackCount == 1) then return end
     found = true
-    local money, room = ns.Core.Spendable()
-    if red or stock == 0 or ns.Room(id) < 1 or gold > math.min(money, room or money) then return end
-    if not canPay(costs, paying) then return end
+    if red or stock == 0 or ns.Room(id) < 1 or ns.Core.Short(id, 1, gold) or not canPay(costs, paying) then return end
     slot = i
   end, true)
   if not slot then
-    if not (found or unknown) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
-      -- A listing can still be here at a gold-only price.
-      if not listed then
-        M.EachOffer(function(_, item) if item == id then listed = true end end)
-      end
-      refuse("The merchant's offer changed", listed)
-    end
+    if not (found or unknown) and complete then refuse("The merchant's offer changed", lists(id)) end
     if found then return ns.Step(phase, "Cannot buy " .. ns.Name(id) .. " now", nil, nil, skip) end
     return
   end
-  return ns.Step(phase, ("Buy %s, %s"):format(ns.Name(id), ns.Sources.CostText(gold, costs)), function()
+  return ns.BuyStep(phase, ns.Name(id), ns.Sources.CostText(gold, costs), function()
     buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale)
   end, nil, skip)
 end
 
 function M.Delivery(s, r)
-  local D, gold, costs, resale = ns.Deliveries, 0, {}, nil
-  for key, qty in pairs(s.kept) do
-    if key == "g" then gold = qty else costs[#costs + 1] = { key = key, qty = qty } end
-  end
-  table.sort(costs, function(a, b) return a.key < b.key end)
+  local D, resale = ns.Deliveries, nil
+  local gold, costs = ns.Sources.SplitCosts(ns.Sources.CostList(s.kept))
   local skip = D.SkipItem()
   if s.resale then
     resale = skip and skip.line
@@ -280,26 +266,22 @@ function M.Delivery(s, r)
   end, function() if D.Next() == s then D.Finish(s) end end, resale, s)
 end
 
--- Buys a gold-only lesson for at most its limit. A special offer still counts as listed.
+-- Buys a gold-only lesson for at most its limit. Also returns whether he lists it at any price, and whether his whole list is known.
 function M.Lesson(item, limit)
   local pending = M.Checkout("learn", item)
   if pending then return pending end
   if arriving() then return M.Step() end
-  local step, listed
-  local loaded = M.EachOffer(function(slot, id, unit, stock, red)
+  local step
+  local _, complete = M.EachOffer(function(slot, id, unit, stock, red)
     if id ~= item then return end
-    listed = true
     if step or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
-    step = ns.Step("learn", ("Buy %s, %s"):format(ns.Name(id), ns.Money(unit)), function()
+    step = ns.BuyStep("learn", ns.Name(id), ns.Money(unit), function()
       going = ns.char.plan
       buy(slot, id, 1, unit, nil, red)
     end)
     step.buys = id
   end)
-  if not listed then
-    M.EachOffer(function(_, id) if id == item then listed = true end end, true)
-  end
-  return step, listed, loaded
+  return step, step ~= nil or lists(item), complete
 end
 
 -- unasked: without a click.
@@ -311,14 +293,13 @@ function M.Step(unasked)
         if s.id == buying.id and not s.delivery and (s.line ~= nil) == buying.resale then progress = ns.ItemProgress(s) break end
       end
     end
-    return ns.Waiting("vendor", "Buying " .. (progress and ns.Goods(progress, buying.id) or ns.Name(buying.id)) .. "...")
+    return ns.Buying("vendor", progress and ns.Goods(progress, buying.id) or ns.Name(buying.id))
   end
   local rows, orders = ns.Purchases()
-  local money, room = ns.Core.Spendable()
   local current = ns.Deliveries.Next()
   local prices = {}
   local best, first -- the bags may not hold everything
-  local loaded = M.EachOffer(function(slot, id, unit, stock, red)
+  local _, complete = M.EachOffer(function(slot, id, unit, stock, red)
     if ns.char.merchantOrder and ns.char.merchantOrder.id == id then return end
     -- The wait may have expired, but without an answer we cannot buy these goods again by ourselves.
     if unasked and awaited[id] then return end
@@ -329,17 +310,13 @@ function M.Step(unasked)
       prices[id] = math.min(prices[id] or unit, unit)
       if unasked then return end
     end
-    local needed = math.min(s.qty, stock or math.huge, math.floor(money / unit))
-    if room then
-      local firstCost, cost = ns.PurchaseCost(id, 1, unit)
-      needed = math.min(needed, 1 + math.floor((room - firstCost) / cost))
-    end
+    local needed = ns.Core.Affordable(id, math.min(s.qty, stock or math.huge), unit)
     local want = unit <= s.limit and math.min(needed, ns.Room(id)) or 0
     if want <= 0 then return end
     local rank = ns.Rank(id, needed)
     if not first or rank < first then
       first = rank
-      best = ns.Step("vendor", ("Buy %s, %s"):format(ns.Goods(want, id), ns.Money(want * unit)),
+      best = ns.BuyStep("vendor", ns.Goods(want, id), ns.Money(want * unit),
         function()
           going = not s.delivery and ns.char.plan or nil
           buy(slot, id, math.min(want, math.max(1, GetMerchantItemMaxStack(slot) or 1)), unit, s.line, red, s.delivery and current)
@@ -348,11 +325,11 @@ function M.Step(unasked)
       best.buys = not s.delivery and id or nil
     end
   end)
-  if current and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+  if current and complete then
     for _, s in ipairs(rows) do
-      local unit = s.delivery and prices[s.id]
-      if unit and unit > s.limit then
-        ns.Deliveries.Refuse(current, ("%s each; limit %s"):format(ns.Money(unit), ns.Money(ns.BuyLimit(s))))
+      local why = s.delivery and prices[s.id] and tooDear(s, prices[s.id])
+      if why then
+        ns.Deliveries.Refuse(current, why)
         return M.Step(unasked)
       end
     end
@@ -382,7 +359,7 @@ end
 
 ns.On("MERCHANT_SHOW", function()
   SetMerchantFilter(LE_LOOT_FILTER_ALL) -- Blizzard's filter would hide goods from us too
-  local loaded, changed = M.ScanOffers()
+  local loaded, changed = M.ScanOffers() -- before the button is drawn: what he had last time could take goods off the plan
   arrived = ns.char.plan
   ns.Opened("merchant", MerchantFrame)
   buyOnArrival(loaded)
@@ -419,8 +396,8 @@ ns.On("UI_ERROR_MESSAGE", function(_, message)
   end
   local delivery = buying.delivery
   buying = nil
-  if delivery and (blocked or level) and ns.Deliveries.Next() == delivery then ns.Deliveries.Refuse(delivery, message)
-  else ns.Refresh() end
+  if delivery and (blocked or level) then ns.Deliveries.Refuse(delivery, message) end
+  ns.Refresh()
 end)
 ns.On("PLAYER_LEVEL_UP", function() ns.char.refused = {} end) -- worth another try
 ns.On("MERCHANT_CLOSED", function()

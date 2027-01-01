@@ -29,25 +29,28 @@ function ns.Once(fn)
   end
 end
 
-ns.DAY = 86400 -- seconds
+ns.DAY = SECONDS_PER_DAY
 ns.ANSWER = 10 -- seconds the game gets to answer what we asked, such as a purchase or a post
--- True while an answer to what we asked then may still come.
-function ns.Awaiting(at) return time() - at < ns.ANSWER end
+ns.PATIENCE = 300 -- the most seconds until we look again at what still loads, as some of it may never come
+-- True when that was less than these seconds ago, or without a limit: while the game may still answer what we asked then.
+-- False without a time: it never was, or nobody knows when.
+function ns.Recent(at, seconds) return at and time() - at < (seconds or ns.ANSWER) or false end
+-- The seconds until the next look at what still loads: less and less often. last: what this gave before, nil for the first look.
+function ns.NextLook(last) return last and math.min(ns.PATIENCE, last * 2) or ns.ANSWER end
 
 ns.On("PLAYER_LOGIN", function()
   local db, char = OneButtonGoldDB or {}, OneButtonGoldCharDB or {}
   ns.db, ns.char, OneButtonGoldDB, OneButtonGoldCharDB = db, char, db, char
-  char.budget = nil -- an amount for one plan, from before char.limit: the most gold at work
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   -- db.keepUndercut: true when the player turned cancelling off in the settings.
   -- db.bags: the bags that QuestieDB knows, see Questie.lua.
   -- db.special: what vendors sell for more than gold: { price, costs, stock, who, others }, see Vendors.lua.
   -- who: the seller seen last. others: the same of each seller seen before, by name.
   for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices", "bags" }) do db[k] = db[k] or {} end
-  db.scans, db.asks = nil, nil -- scan times and vendor prices of Auctionator, from before we kept only our own
+  -- char.form: how many steps of Form.lua were done.
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.
-  -- char.mode: the key of the profile. char.collect: the spell of the profession to collect recipes of.
-  -- char.level: the spell of the only profession to level, nil for all.
+  -- char.mode: the key of the profile. char.collect: the skill line of the profession to collect recipes of.
+  -- char.level: the skill line of the only profession to level, nil for all.
   -- char.keepBags, char.keepBank: true when Cleaner may not sell from there.
   -- char.banked: how many of each item in the bank Cleaner may sell, as last seen. Nil until it was open once.
   -- char.brought: goods in the bags that came there for the plan of Cleaner, by item.
@@ -56,7 +59,7 @@ ns.On("PLAYER_LOGIN", function()
   -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
   -- char.asked: what one of them brings after the cut, by item.
-  -- char.cash: { copper, at, sold }, the money in the mailbox when last seen. sold: units by name and unit price.
+  -- char.cash: { copper, at, units }, the money in the mailbox when last seen. units: how many sold, by name and unit price.
   -- char.sold: sales counted before their mail came, see Stops/Ledger.lua.
   -- char.returning, char.expired: goods of cancelled and expired auctions that wait in the mail.
   -- char.undercut: our auctions that current listings showed to be worth taking back, by auction: { id, qty, asked, unit, ends, sent }.

@@ -9,24 +9,13 @@ do
 end
 
 local C, ns, cache, facts, rewards
+local function title(id) return "Auftrag " .. id end
 local function boot(reload, window)
   if not reload then G.new() end
   facts, rewards = {}, false
-  ATTC = {
-    AddEventHandlerOnce = function(_, fn) cache = fn end,
-    GetRawFieldContainer = function(field) if field == "questID" then return facts end end,
-  }
-  local none = function() end
-  local function title(id) return "Auftrag " .. id end
-  GetLibQuestieDB = function() return {
-    Support = { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return {}" } } end },
-    Enum = { raceMaskById = {} },
-    Quest = { requiredRaces = none, requiredClasses = none, startedBy = none, requiredLevel = none, requiredMinRep = none,
-      preQuestSingle = none, preQuestGroup = none, questFlags = none, reputationReward = none, finishedBy = none,
-      specialFlags = function() return 1 end, name = title },
-  } end
-  C_QuestLog.RequestLoadQuestByID = none
-  C_TaskQuest = { RequestPreloadRewardData = none }
+  cache = G.exchangeAddons({ questID = facts }, { name = title })
+  C_QuestLog.RequestLoadQuestByID = function() end
+  C_TaskQuest = { RequestPreloadRewardData = function() end }
   C_QuestLog.GetQuestRewardCurrencies = function() return {} end
   HaveQuestRewardData = function() return rewards end
   GetQuestLogRewardMoney = function() return 100 end
@@ -52,13 +41,29 @@ local function answerRewards()
   rewards = true
   G.retry()
 end
+-- A /reload after which quest 10 still asks for as many.
+local function reload(qty)
+  boot(true)
+  quest(10, qty)
+  cache()
+  answerRewards()
+end
+-- A new game in which quest 10 asks for so many Item1.
+local function bootQuest(qty)
+  boot()
+  quest(10, qty)
+end
+-- Starts a delivery of one step. buys: what may be bought for it.
+local function deliver(id, buys, runs)
+  return ns.Deliveries.Set({ steps = { { id = id, alt = 1, runs = runs or 1 } }, buys = buys or {} })
+end
 
 quest(10, 3)
 quest(11, 5)
 G.questLog[10], G.questLog[11] = true, true
 G.bag[1] = 8
 eq(ns.KeptAside(1), 8, "two accepted quests keep their own copies even when the objectives are ready")
-C_QuestLog.GetTitleForQuestID = function(id) return "Auftrag " .. id end
+C_QuestLog.GetTitleForQuestID = title
 local rows = ns.Deliveries.Rows()
 eq(#rows, 2, "accepted quests outside the chain each explain their reserve")
 G.has(rows[1].name, "Auftrag 10")
@@ -66,7 +71,7 @@ G.has(rows[1].note, "3 Item1")
 G.questLog[10] = nil
 G.fire("QUEST_LOG_UPDATE")
 eq(ns.KeptAside(1), 5, "abandoning a quest releases only its own copies")
-ns.Deliveries.Set({ steps = { { id = "q11", alt = 1, runs = 2 } }, buys = {} })
+deliver("q11", nil, 2)
 G.fire("QUEST_LOG_UPDATE")
 eq(windowRefreshes, 0, "quest log updates do not redraw the whole plan")
 eq(stepRefreshes, 1, "quest log updates redraw the active delivery button")
@@ -107,14 +112,13 @@ C.Replan()
 eq(ns.char.plan == heldPlan, false, "an old delivery no longer prevents a fresh plan")
 eq(ns.KeptAside(1), 10, "the new plan still carries the old delivery's reservations")
 
-ns.Deliveries.Set({ steps = { { id = "q11", alt = 1, runs = 1 } }, buys = {} })
+deliver("q11")
 G.bag[1], G.bank[1], ns.char.mail[1] = 5, nil, nil
 eq(ns.Time.Left(), 50, "a turn-in takes ten seconds plus a forty-second trip")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 ns.db.vendor[1] = { price = 100 }
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 3, unit = 100 } } })
+deliver("q10", { [1] = { qty = 3, unit = 100 } })
 G.clock = G.clock + ns.Sources.OLD + 1
 G.lastScan()
 local regularPlan = ns.char.plan
@@ -124,22 +128,22 @@ C.Replan()
 eq(ns.char.plan == regularPlan, false, "an expired vendor errand cannot hold a newer plan")
 eq(ns.KeptAside(1), 3, "replanning still leaves the vendor delivery reserved")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.bag[1] = 1
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 2, unit = 100 } } })
+deliver("q10", { [1] = { qty = 2, unit = 100 } })
 local _, ah = ns.ToBuy()
 eq(ah[1] and ah[1].qty, 2, "the delivery buys just the missing copies")
 eq(ns.BuyLimit(ns.Shortages()[1]), 110, "delivery goods use the same ten-percent minimum margin")
 boot(true)
-local questie = GetLibQuestieDB
 eq(ns.Exchanges.Ready(), false, "the store waits for the addon cache after a reload")
 eq(#ns.Shortages(), 0, "loading records do not authorize a purchase")
 eq(ns.KeptAside(1), 3, "loading records do not release commitments")
 GetLibQuestieDB = nil
+C = G.login()
+ns = G.ns
 eq(ns.Exchanges.Missing(), "QuestieDB", "the store names the missing addon")
 eq(#ns.Shortages(), 0, "an absent addon does not authorize a purchase")
-GetLibQuestieDB = questie
+boot(true)
 quest(10, 3)
 cache()
 answerRewards()
@@ -153,7 +157,7 @@ answerRewards()
 eq(#ns.Shortages(), 0, "a changed record cannot authorize a purchase")
 eq(ns.KeptAside(1), 0, "closing a changed delivery frees its saved costs")
 eq(ns.Deliveries.List()[1].closed, "Delivery q10 changed", "the reason for closing is saved")
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+deliver("q10")
 boot(true)
 cache()
 eq(ns.Deliveries.Active(), false, "a missing record closes the delivery")
@@ -164,17 +168,13 @@ C.Replan()
 eq(ns.char.plan == closedPlan, false, "a closed delivery permits a fresh plan")
 
 quest(10, 4)
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
-boot(true)
-quest(10, 4)
-cache()
-answerRewards()
+deliver("q10")
+reload(4)
 eq(ns.Exchanges.OfQuest(10).gives[1].qty, 100, "the native reward arrived for the unchanged quest")
 eq(ns.KeptAside(1), 4, "a different reward answer does not close an unchanged delivery")
 eq(ns.Deliveries.List()[1].record, nil, "only the selected costs are saved, not the exchange record")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 local way = { recipe = 6, stop = "v", chain = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} } }
 eq(ns.Deliveries.Choose(way), true, "the lesson starts its delivery")
 boot(true)
@@ -190,8 +190,7 @@ eq(ns.Deliveries.Earned(way), true, "the completed outcome is saved across reloa
 ns.Deliveries.Skip({ learn = way })
 eq(not not ns.Deliveries.Earned(way), false, "skipping forgets the earned chain")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 eq(ns.Deliveries.Choose(way), true, "there is a lesson delivery to keep or retire")
 ns.Deliveries.Adopted({ way })
 eq(ns.Deliveries.Active(), true, "a new plan still offering the same lesson keeps its chain")
@@ -203,11 +202,19 @@ ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass .. " second" e
 ns.Deliveries.Skip({ pass = "test" })
 eq(table.concat(skips, ","), "test,test second", "skip notifies every listener in registration order")
 
-local function accepted()
+do -- costs that name one item twice, and gold nobody knows the amount of
   boot()
-  quest(10, 3)
+  quest(10, 1)
+  ns.Exchanges.Add({ id = "q12", by = { quest = 12 }, takes = { { { key = "i1", qty = 2 }, { key = "i1", qty = 3 }, { key = "g" } } } })
+  deliver("q12")
+  eq(ns.KeptAside(1), 5, "both amounts are kept aside")
+  G.has(ns.Deliveries.Rows()[1].note, "Unknown gold")
+end
+
+local function accepted()
+  bootQuest(3)
   G.questLog[10] = true
-  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 2 } }, buys = {} })
+  deliver("q10", nil, 2)
   G.questLog[10] = nil
 end
 
@@ -247,18 +254,27 @@ G.questLog[10] = nil
 G.fire("QUEST_TURNED_IN", 10, 0, 0)
 eq(ns.Deliveries.List()[1].done, 2, "the next accepted run is counted normally")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.questDone[10], G.questLog[10] = true, true
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 2 } }, buys = {} })
+deliver("q10", nil, 2)
 G.questLog[10] = nil
 G.fire("QUEST_REMOVED", 10, false)
 G.second()
 eq(ns.Deliveries.List()[1].done, 0, "an old completion flag does not confirm this abandoned run")
 G.has(ns.Deliveries.List()[1].closed, "was abandoned")
 
-boot()
-quest(10, 3)
+do -- two steps with the same quest: what the game tells of it is about the first that is not done
+  bootQuest(3)
+  G.questLog[10] = true
+  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 2 }, { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  G.questLog[10] = nil
+  G.fire("QUEST_TURNED_IN", 10, 0, 0)
+  G.fire("QUEST_REMOVED", 10, false)
+  G.second()
+  eq(ns.Deliveries.List()[1].done, 1, "one run of the first") eq(ns.Deliveries.List()[2].closed, nil, "the second was not abandoned")
+end
+
+bootQuest(3)
 quest(11, 5)
 ns.Exchanges.Add({ id = "v5:1", by = { vendor = { 1 }, item = 5 }, takes = { { { key = "c1", qty = 2 } } },
   gives = { { key = "i5", qty = 1 } } })
@@ -272,10 +288,9 @@ eq(ns.Deliveries.List()[3].done, 0, "an unrelated turn-in cannot advance behind 
 ns.Deliveries.Finish(ns.Deliveries.Next())
 eq(C.NextStep().phase, "delivery", "a confirmed vendor step hands control back to the next quest")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.bag[1], G.questLog[10] = 4, true
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+deliver("q10")
 G.questItems = { { 1, 3 } }
 G.questWindow(10, "progress", 2)
 boot(true)
@@ -323,10 +338,9 @@ C.Run()
 eq(G.turns, 1, "the same reward is not taken again")
 
 local function rewardWithoutProof(progress, reopen)
-  boot()
-  quest(10, 3)
+  bootQuest(3)
   G.questLog[10], G.bag[1] = true, 5
-  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  deliver("q10")
   if progress then
     G.questItems = { { 1, progress } }
     G.questWindow(10, "progress", 0)
@@ -359,7 +373,7 @@ local function limitedReward(limits, complete, currency, panel, standing, rise)
     return currency
   end
   C_Reputation.GetFactionDataByID = function() return { currentStanding = standing } end
-  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  deliver("q10")
   G.questDone[10] = complete
   G.questWindow(10, panel, 0)
   C.Run()
@@ -395,7 +409,7 @@ local function currencyPayment(currency)
     takes = { { { key = "c9", qty = 2 } } }, gives = { { key = "c9", qty = 2 } } })
   G.questLog[10], G.questCurrencies = true, { { currencyID = 9, requiredAmount = 2 } }
   C_CurrencyInfo.GetCurrencyInfo = function() return currency end
-  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+  deliver("q10")
   G.questWindow(10, "reward", 0)
   C.Run()
   return G.turns, ns.Deliveries.List()[1].refused
@@ -410,20 +424,18 @@ turns, reason = currencyPayment({ quantity = 4, maxQuantity = 10, useTotalEarned
 eq(turns, 0, "an unreadable earned total cannot make room for a reward")
 G.has(reason, "Unknown cap")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.questLog[10], G.bag[1], G.questItems = true, 3, { { 1, 3 } }
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+deliver("q10")
 G.questWindow(10, "progress", 0)
 G.questItems = {}
 G.questWindow(10, "reward", 0)
 C.Run()
 eq(G.turns, 1, "manually continuing also preserves the validated progress costs")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.questLog[10], G.bag[1], G.questItems = true, 4, { { 1, 3 } }
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = {} })
+deliver("q10")
 G.questWindow(10, "progress", 0)
 local continue = QuestProgressCompleteButton_OnClick
 QuestProgressCompleteButton_OnClick = function()
@@ -438,14 +450,13 @@ eq(G.turns, 0, "a second click cannot use the older proof to pay the new price")
 G.questItems, G.questMoney = {}, 20
 eq(C.NextStep().run, nil, "readable gold overrides proof even when item costs disappear")
 
-boot()
-quest(10, 1)
+bootQuest(1)
 quest(11, 1)
 G.questLog[10], G.questLog[11], G.bag[1] = true, true, 2
 ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = { { { key = "i1", qty = 1 } } }, gives = { { key = "i2", qty = 1 } } })
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, takes = { { { key = "i1", qty = 1 } } } })
 for _, id in ipairs({ "u1", "q12" }) do
-  ns.Deliveries.Set({ steps = { { id = id, alt = 1, runs = 1 } }, buys = {} })
+  deliver(id)
   eq(ns.Delivery.Step(), nil, "neither starter nor use can take the accepted quests' stock")
   eq(ns.Deliveries.CraftStock(1), 0, "delivery craft stock also protects the accepted quests' shares")
   G.bag[1] = 3
@@ -459,7 +470,7 @@ ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = {
 },
   gives = { { key = "i3", qty = 1 } } })
 G.bag[1], G.bag[2], G.bag[4] = 2, 6, 1
-ns.Deliveries.Set({ steps = { { id = "u1", alt = 1, runs = 1 } }, buys = {} })
+deliver("u1")
 OneButtonGoldFrame:Show()
 local cast = OneButtonGoldCastButton
 eq(cast:IsShown(), false, "the secure click cannot choose between two usable alternatives")
@@ -476,10 +487,9 @@ G.fire("BAG_UPDATE_DELAYED")
 G.tick()
 eq(ns.Deliveries.List()[1].done, 1, "the result confirms the use even before input counts change")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.bag[1], G.questLog[10] = 3, true
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+deliver("q10", { [1] = { qty = 1, unit = 100 } })
 G.questItems = { { 1, 3 } }
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
@@ -487,10 +497,7 @@ C.Run()
 eq(ns.Deliveries.List()[1].refused, nil, "an error alone does not close the request")
 G.second()
 eq(C.NextStep().text, G.refusal, "the game's refusal is shown verbatim")
-boot(true)
-quest(10, 3)
-cache()
-answerRewards()
+reload(3)
 G.refusal = nil
 C.Run()
 eq(G.turns, 0, "reloading does not retry a refused turn-in")
@@ -503,16 +510,15 @@ C.Replan()
 eq(ns.char.plan == refusedPlan, false, "a fresh plan can be made while delivery retries wait")
 G.bag[5], G.sells, G.goods = 3, 25, {}
 ns.char.paid[5], G.scan["5"], G.market[5] = 100, 20, { { 20, 50 } }
-ns.db.vendor[5] = { price = 100, stock = 0, who = "Vendor" }
+ns.db.vendor[5] = { price = 100, stock = 0, who = "Vendor", at = G.clock }
 G.fire("MERCHANT_SHOW")
 eq(C.NextStep().phase, "sell", "a refused delivery does not hide other work on the button")
 C.Run()
 eq(#G.vendored, 1, "unrelated work still proceeds while the delivery waits")
 
-boot()
-quest(10, 3)
+bootQuest(3)
 G.bag[1], G.market[1] = 1, { { 100, 50 } }
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 2, unit = 100 } } })
+deliver("q10", { [1] = { qty = 2, unit = 100 } })
 G.fire("AUCTION_HOUSE_SHOW")
 for _ = 1, 3 do C.NextStep() G.results(1) end
 G.has(C.NextStep().text, "Buy 2 Item1")
@@ -523,10 +529,7 @@ C.Run()
 eq(G.confirmed, 1, "the second click confirms at the approved limit")
 G.fire("COMMODITY_PURCHASE_SUCCEEDED")
 G.fire("AUCTION_HOUSE_CLOSED")
-boot(true)
-quest(10, 3)
-cache()
-answerRewards()
+reload(3)
 eq(#ns.Shortages(), 0, "the same goods still in transit are not bought after reload")
 eq(ns.ToCollect()[1].qty, 2, "the next destination is the mailbox for those goods")
 -- Even if the bought stock disappears, this plan already used all of its approval.
@@ -536,7 +539,7 @@ eq(#ns.Shortages(), 0, "lost stock does not restore the spent purchase allowance
 boot()
 ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 1 } } } })
 G.scan["8"] = 100
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [8] = { qty = 1, unit = 100 } } })
+deliver("q10", { [8] = { qty = 1, unit = 100 } })
 C_AuctionHouse.PlaceBid(9, 100)
 eq(ns.char.deliveryBuys[8].qty, 1, "placing a bid does not spend the allowance")
 G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
@@ -607,7 +610,7 @@ G.learn()
 ns.Exchanges.Add({ id = "q20", by = { quest = 20 }, takes = { { { key = "i5", qty = 3 } } } })
 G.questLog[20], G.bag[5], G.sells, G.goods = true, 5, 25, {}
 ns.char.paid[5], G.scan["5"], G.market[5] = 100, 20, { { 20, 50 } }
-ns.db.vendor[5] = { price = 100, stock = 0, who = "Vendor" }
+ns.db.vendor[5] = { price = 100, stock = 0, who = "Vendor", at = G.clock }
 C.MakePlan()
 G.fire("MERCHANT_SHOW")
 eq(C.NextStep().phase == "sell", false, "a vendor does not take a stack that would cross the reserve")
@@ -619,10 +622,9 @@ eq(C.NextStep().phase, "sell", "abandoning the quest makes the stack eligible fo
 C.Run()
 eq(#G.vendored, 1, "the merchant sale happens on the button")
 
-boot()
-quest(10, 1)
+bootQuest(1)
 ns.db.vendor[1] = { price = 100 }
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+deliver("q10", { [1] = { qty = 1, unit = 100 } })
 ns.Planner.Shortages = function() return { { id = 1, qty = 3, unit = 100, limit = 110, source = "ah" } } end
 G.goods = { { id = 1, price = 100, stock = 3 } }
 G.fire("MERCHANT_SHOW")
@@ -633,17 +635,21 @@ eq(G.bag[1], 1, "one click covers only the delivery quantity at its own limit")
 G.bag[1] = nil
 eq(ns.Deliveries.Shortages(ns.Owned)[1], nil, "vendor receipts also use the delivery purchase allowance")
 
-do
-  boot()
-  quest(10, 1)
-  ns.db.vendor[1] = { price = 100 }
-  ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } })
+-- A line of Item7, made from three Item1, which can all be bought and sold.
+local function product(key, source)
   local P = ns.Planner
-  local product = P.NewLine({ key = "r7", recipe = 7, gives = P.Balances(7, 1) },
-    { { id = 1, qty = 3, unit = 100, source = "ah" } }, 300, { price = 1000, usual = 1000 })
-  P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
-  table.insert(ns.Lines(), product)
+  local line = P.NewLine({ key = key, recipe = 7, gives = P.Balances(7, 1) },
+    { { id = 1, qty = 3, unit = 100, source = source } }, 300, { price = 1000, usual = 1000 })
+  P.Grow(line, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
   G.scan["1"], G.market[1], G.market[7] = 100, { { 100, 50 } }, { { 1000, 50 } }
+  return line
+end
+
+do
+  bootQuest(1)
+  ns.db.vendor[1] = { price = 100 }
+  deliver("q10", { [1] = { qty = 1, unit = 100 } })
+  table.insert(ns.Lines(), product("r7", "ah"))
   G.fire("AUCTION_HOUSE_SHOW")
   local shops, auction = ns.ToBuy()
   eq(shops[1].delivery, 1, "the delivery still has its own vendor order")
@@ -669,28 +675,21 @@ do
 end
 
 do
-  boot()
-  quest(10, 5)
+  bootQuest(5)
   G.questLog[10] = true
   ns.db.vendor[1] = { price = 100 }
-  local P = ns.Planner
-  ns.char.plan = ns.char.plan or P.NewPlan()
+  ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
   for key, source in pairs({ r7 = "ah", r8 = "vendor" }) do
-    local product = P.NewLine({ key = key, recipe = 7, gives = P.Balances(7, 1) },
-      { { id = 1, qty = 3, unit = 100, source = source } }, 300, { price = 1000, usual = 1000 })
-    P.Grow(product, 1, { loss = 0, cost = 300, spend = 300, profit = 700 })
-    ns.char.plan.lines = { product }
-    G.scan["1"], G.market[1], G.market[7] = 100, { { 100, 50 } }, { { 1000, 50 } }
+    ns.char.plan.lines = { product(key, source) }
     eq(ns.KeptAside(1), 5, "the quest accepted by the player keeps what it needs aside")
     local shops, auction = ns.ToBuy()
     eq(#shops + #auction, 1, "a quest the player accepted himself does not stop the plan's own purchases: " .. source)
   end
 end
 
-boot()
-quest(10, 3)
+bootQuest(3)
 quest(11, 2)
-ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 2, unit = 100 } } })
+deliver("q10", { [1] = { qty = 2, unit = 100 } })
 G.bag[1], G.questLog[11] = 3, true
 eq(#ns.Shortages(), 0, "an unrelated accepted quest cannot authorize another purchase")
 eq(ns.KeptAside(1), 5, "the unrelated quest still reserves its own goods")
@@ -733,14 +732,14 @@ end
 G.profession = "Leatherworking"
 G.sells, G.goods = 25, {}
 ns.char.paid[2], G.scan["2"], G.market[2] = 100, 20, { { 20, 50 } }
-ns.db.vendor[2] = { price = 100, stock = 0, who = "Vendor" }
+ns.db.vendor[2] = { price = 100, stock = 0, who = "Vendor", at = G.clock }
 eq(ns.PostingStock(2), 0, "a saved craft keeps its bought reagent aside")
 do
-  local missing = ns.Exchanges.Missing
-  ns.Exchanges.Missing = function() return true end
+  local ready = ns.Exchanges.Ready
+  ns.Exchanges.Ready = function() return false end
   eq(#ns.Deliveries.CraftParts(), 0, "no craft is offered while the exchange facts are missing")
   eq(ns.PostingStock(2), 0, "the reagent stays aside while the exchange facts are missing")
-  ns.Exchanges.Missing = missing
+  ns.Exchanges.Ready = ready
 end
 G.cooldown = 120
 C.NextStep()
@@ -776,13 +775,15 @@ G.add(1, 1)
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
 eq(part.runs, 0, "a manual craft still counts when the delivery needed the output")
 
-craftDelivery()
-G.cast = 3000
-C.Profile = function() return { craft = 2, clean = 0 } end
-local withCraft = ns.Time.Left()
-G.bag[1] = 1
-ns.Deliveries.SizeCrafts()
-eq(withCraft - ns.Time.Left(), 6, "the ETA adds the profile-weighted cast time only while the output is needed")
+for _, craft in ipairs({ 0, 2 }) do -- what a second of crafting counts for when a plan is chosen
+  craftDelivery()
+  G.cast = 3000
+  C.Profile = function() return { craft = craft, clean = 0 } end
+  local withCraft = ns.Time.Left()
+  G.bag[1] = 1
+  ns.Deliveries.SizeCrafts()
+  eq(withCraft - ns.Time.Left(), 3, "the time left has the real cast time in every profile, only while the output is needed")
+end
 
 boot()
 G.learn()

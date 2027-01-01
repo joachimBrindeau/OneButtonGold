@@ -87,7 +87,7 @@ return function()
     IsThrottledMessageSystemReady = function() return not G.throttled end,
     MakeItemKey = function(id, level, suffix, species) return { itemID = id, itemLevel = level or G.items[id] and 15 or 0, -- the game may add one
       itemSuffix = suffix or 0, battlePetSpeciesID = species or 0 } end,
-    GetItemKeyFromItem = function(l) return C_AuctionHouse.MakeItemKey(l.id) end, GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or k.itemID == G.thrown, isCommodity = not G.items[k.itemID] } or nil end,
+    GetItemKeyInfo = function(k) return not G.loading and { isEquipment = G.items[k.itemID] or k.itemID == G.thrown, isCommodity = not G.items[k.itemID] } or nil end,
     SendSearchQuery = function(k, sorts) assert(not G.items[k.itemID], "gear needs the other search") assert(sorts[1].sortOrder == 0, "sold in bulk: by unit price") G.searches[#G.searches + 1] = k.itemID end,
     SendSellSearchQuery = function(k, sorts) assert(G.items[k.itemID], "only for gear") assert(k.itemLevel == 0, "all item levels") assert(sorts[1].sortOrder == 4, "sold one by one: by buyout") G.searches[#G.searches + 1] = k.itemID end,
     HasSearchResults = function() return true end, HasFullCommoditySearchResults = function() return not G.empty end, HasFullItemSearchResults = function() return not G.empty end,

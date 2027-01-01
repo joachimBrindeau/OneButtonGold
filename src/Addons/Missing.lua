@@ -5,12 +5,12 @@ local _, ns = ...
 local function hasForeverDB() return ForeverDBAPI ~= nil or C_AddOns.IsAddOnLoadable("ForeverDB", nil, true) end
 
 local ADDONS = { -- folder: when it is not the name
-  { name = "QuestieDB", about = "Vendors and recipes", has = function() return (ns.HasQuestie()) end },
+  { name = "QuestieDB", about = "Vendors and recipes", has = ns.HasQuestie },
   { name = "Questie", about = "Mailboxes and auctioneers", has = function() return (select(2, ns.HasQuestie())) end },
   { name = "AllTheThings", about = "Where recipes come from", has = ns.HasAllTheThings },
   { name = "ForeverDB", about = "Drop chances", has = hasForeverDB },
   { name = "TradeSkillMaster", about = "What sells in your region", has = ns.HasTradeSkillMaster },
-  { name = "Polestar or Shortest Path Forever", folder = "Polestar", about = "Travel times", has = function() return ns.RoutePlanner() ~= nil end },
+  { name = "Polestar or Shortest Path Forever", folder = "Polestar", about = "Travel times", has = ns.RoutePlanner },
   { name = "TomTom", about = "An arrow to the next stop", has = ns.HasTomTom },
 }
 

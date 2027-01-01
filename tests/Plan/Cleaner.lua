@@ -49,7 +49,9 @@ do -- Soulbound goods of poor quality go to a vendor, never to the Auction House
   local ns = setup({ price = 1000 })
   G.bound[5], G.quality[5] = true, 0
   ns.LookAgain()
-  eq(ns.PlanPostable(5), 0, "cannot be posted") eq(ns.PlanVendorable(5), 10, "can be sold") eq(act(), "vendor", "so a vendor")
+  eq(ns.PlanPostable(5), 0, "cannot be posted") eq(ns.PlanVendorable(5), 10, "can be sold")
+  local n = 0 ns.EachVendorable(5, function(info) n = n + info.stackCount end) eq(n, 10, "and its stacks are found for him")
+  eq(act(), "vendor", "so a vendor")
 end
 
 -- In every other profile the counts are those of the game.
@@ -180,4 +182,42 @@ do -- Loot that was sold and bought back is still nobody's purchase.
   ns.Core.MakePlan()
   ns.Ledger.BoughtBack(5, 10, ns.Ledger.Vendored(5, 10, 25, 0), 25, 0)
   eq(char.paid[5], nil, "no price paid")
+end
+
+do -- goods that come back while the game does not tell yet what a vendor pays wait for it
+  local ns, char = setup({ price = 10 })
+  local pays
+  ns.Sources.VendorPays = function() return pays end
+  char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 10, 5) })
+  local l = ns.Line(5)
+  eq(ns.ReadyToPost(l), false, "not posted for less than a vendor may pay")
+  local new = ns.Planner.NewLine({ key = "v5", output = 5, yield = 1 }, {}, 5, { price = 10, usual = 10 })
+  ns.Planner.Inherit(new, l)
+  eq(ns.ReadyToPost(new), false, "nor by the line that takes them over")
+  pays = 25
+  eq(ns.ReadyToPost(l), true, "known now") eq(ns.Planner.Least(l), 25, "and the least to ask")
+  eq(ns.ReadyToPost(new), true, "there too") eq(ns.Planner.Least(new), 25, "with the same floor")
+  pays = nil
+  char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 10, 5) })
+  char.mode = "earner"
+  eq(ns.ReadyToPost(ns.Line(5)), true, "no other profile asks what a vendor pays")
+end
+
+do -- goods in the bank that the game has not loaded yet: the plan waits for them, but not for ever
+  local function plan(answers)
+    local ns = setup({ price = 1000, bags = 0, bank = 20 })
+    OneButtonGoldCharDB.banked[5] = 20
+    local info, asked = C_Item.GetItemInfo, 0
+    C_Item.GetItemInfo = function(id) if id ~= 5 then return info(id) end end
+    C_Item.RequestLoadItemDataByID = function(id)
+      if id ~= 5 then return end
+      asked = asked + 1
+      if answers then C_Item.GetItemInfo = info end
+    end
+    ns.Core.MakePlan()
+    for _ = 1, 100 do G.retry() end
+    eq(asked > 0, true, "asked for") eq(ns.Core.Planning(), false, "the plan is made")
+    return (ns.Line(5) or {}).toPost
+  end
+  eq(plan(true), 20, "posted once they are known") eq(plan(false), nil, "left out when no answer comes")
 end

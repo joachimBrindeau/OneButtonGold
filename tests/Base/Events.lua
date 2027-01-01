@@ -34,3 +34,23 @@ eq(came, true, "the visit goes on when our auctions cannot be counted") shown(1,
 ns.Auction.CountListed, ns.Core.Arrive, ns.at.ah = count, arrive, nil
 
 securecallfunction = real
+
+do -- one rule for how long ago something was
+  G.start() local A, now = G.ns.Recent, G.clock
+  eq(A(nil), false, "nothing was asked") eq(A(nil, math.huge), false, "whatever the limit") eq(A(now), true, "just asked")
+  eq(A(now - G.ns.ANSWER), false, "too long ago") eq(A(now - 4, 5), true, "within its own limit") eq(A(now - 5, 5), false, "and past it")
+end
+
+do -- what still loads is looked at less and less often
+  local next = G.ns.NextLook
+  eq(next(), G.ns.ANSWER, "the first look") eq(next(G.ns.ANSWER), 2 * G.ns.ANSWER, "then later") eq(next(G.ns.PATIENCE - 1), G.ns.PATIENCE, "up to a limit")
+end
+
+do -- what we ask of the game is drawn again once it is too late for an answer
+  G.start() local after, wait, fn = C_Timer.After, nil, nil
+  C_Timer.After = function(seconds, run) wait, fn = seconds, run end
+  eq(G.ns.Asked(), G.clock, "when it was asked") eq(wait, G.ns.ANSWER, "looks again after the wait") eq(fn, G.ns.Refresh, "and draws all")
+  local function late() end
+  eq(G.ns.Asked(late, 5), G.clock, "with something else to do then") eq(wait, 5 + G.ns.ANSWER, "counted from when the game begins") eq(fn, late, "and does that instead")
+  C_Timer.After = after
+end

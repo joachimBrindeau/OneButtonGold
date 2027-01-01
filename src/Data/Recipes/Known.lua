@@ -5,6 +5,10 @@ local _, ns = ...
 function ns.Sources.EachRecipe(visit)
   for _, recipes in ipairs({ ns.char.recipes, ns.char.lessons }) do for _, r in pairs(recipes) do visit(r) end end
 end
+-- Visits every recipe of our professions that we do not know: visit(id, r).
+function ns.Sources.EachLesson(visit)
+  for id, r in pairs(ns.char.lessons) do if not ns.Sources.Knows(id) then visit(id, r) end end
+end
 
 -- What we saved of a recipe, known or not. Nil when we never saw it.
 function ns.Sources.Recipe(id) return ns.char.recipes[id] or ns.char.lessons[id] end
@@ -68,14 +72,14 @@ local function readRecipe(id, prof, info)
     if slot.reagentType == Enum.CraftingReagentType.Basic then
       local first = slot.reagents and slot.reagents[1]
       if not first or not first.itemID or (slot.quantityRequired or 0) < 1 then return end
-      inputs[#inputs + 1] = { key = "i" .. first.itemID, qty = slot.quantityRequired }
+      inputs[#inputs + 1] = { key = ns.Planner.ItemKey(first.itemID), qty = slot.quantityRequired }
     elseif slot.required then
       return
     end
   end
   if #inputs == 0 then return end
   -- A recipe with a cooldown can be made once per plan: never buy materials for more.
-  local cooldown = GetSpellBaseCooldown and GetSpellBaseCooldown(id) or 0
+  local cooldown = GetSpellBaseCooldown(id) or 0
   local ready, running, daily = readyAt(id)
   local once = (cooldown > 60000 or running > 60 or daily and running > 0) and 1 or nil
   local points, grey = pointsOf(info)
@@ -83,17 +87,6 @@ local function readRecipe(id, prof, info)
     ready = ready, takes = { inputs }, gives = ns.Planner.Balances(s.outputItemID, math.max(1, s.quantityMin or 1)),
     tools = ns.Sources.Unmet(id, true, true), places = ns.Sources.Unmet(id, false, true) }
 end
-
--- Recipes saved before they had takes and gives.
-ns.On("PLAYER_LOGIN", function()
-  ns.Sources.EachRecipe(function(r)
-    if not r.inputs then return end
-    local takes = {}
-    for i, input in ipairs(r.inputs) do takes[i] = { key = "i" .. input[1], qty = input[2] } end
-    r.takes, r.gives = { takes }, ns.Planner.Balances(r.output, r.yield)
-    r.inputs, r.output, r.yield = nil, nil, nil
-  end)
-end)
 
 local whenRead -- what follows once a profession was read
 function ns.Sources.WhenRead(fn) whenRead = fn end
@@ -128,19 +121,18 @@ local function readRecipes()
   ns.Refresh()
 end
 local reading, changed -- changed: the list came again meanwhile, so read it once more
-local function scanRecipes()
-  changed = nil
-  ns.Sliced("recipes", readRecipes, function(ok, why)
-    reading = nil
-    if changed then ns.Sources.ReadRecipes() end
-    if not ok then error(why) end
-  end)
-end
 -- On the next frame: while the player switches professions, the name and the list can be of different ones.
-function ns.Sources.ReadRecipes()
+local function readSoon()
   if reading then changed = true return end
   reading = true
-  C_Timer.After(0, scanRecipes)
+  C_Timer.After(0, function()
+    changed = nil
+    ns.Sliced("recipes", readRecipes, function(ok, why)
+      reading = nil
+      if changed then readSoon() end
+      if not ok then error(why) end
+    end)
+  end)
 end
 
 -- Keep what we already know of a newly learned recipe until its profession is opened again.
@@ -152,7 +144,8 @@ function ns.Sources.RecordLearned(id)
   return r
 end
 
--- Before each plan: what the game says we know, in case it was learned without telling us.
+-- Before each plan: what the game says we know. The player can turn the addon off for a character, and what he learns
+-- meanwhile sends us no event.
 function ns.Sources.CatchUp()
   for id in pairs(ns.char.lessons) do if C_SpellBook.IsSpellKnown(id) then ns.Sources.RecordLearned(id) end end
 end
@@ -172,17 +165,17 @@ local function hasTools(recipe)
   return true
 end
 
--- Seconds one craft takes.
+-- Seconds one craft takes. Nil when the game does not tell.
 function ns.Sources.CastTime(recipe)
   local info = C_Spell.GetSpellInfo(recipe)
-  return info and info.castTime / 1000 or 0
+  return info and info.castTime / 1000
 end
 
--- The recipes that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }.
+-- The recipes of a known time that are not on cooldown, or materials would wait too: { [item] = { recipe, ... } }.
 function ns.Sources.Recipes()
   local out = {}
   for id, r in pairs(ns.char.recipes) do
-    if (r.ready or 0) <= time() and hasTools(id) then
+    if (r.ready or 0) <= time() and ns.Sources.CastTime(id) and hasTools(id) then
       local made = ns.Planner.Product(r)
       out[made] = out[made] or {}
       table.insert(out[made], r)
@@ -201,4 +194,4 @@ end
 function ns.Sources.Knows(id) return ns.char.recipes[id] ~= nil or C_SpellBook.IsSpellKnown(id) end
 
 -- This file loads before the window modules, so these run before the window docks.
-ns.On("TRADE_SKILL_LIST_UPDATE", ns.Sources.ReadRecipes)
+ns.On("TRADE_SKILL_LIST_UPDATE", readSoon)

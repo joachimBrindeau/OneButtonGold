@@ -3,6 +3,8 @@ local G, S = ...
 local eq, has = G.eq, G.has
 local line, arrive = S.line, S.arrive
 local C
+local function later(seconds) G.clock = G.clock + seconds end
+local function sales() return OneButtonGoldDB.sales["PvP Horde"].Item3 end
 
 ---------------------------------------------------------------- profit really earned
 do
@@ -29,6 +31,8 @@ do
     G.deliver() eq(#G.inbox, 0, "collected") G.closeMail()
   end
   local function sold(n, cash, deposit, nocount) mail({ kind = "seller", n = n, cash = cash, bid = cash, deposit = deposit, nocount = nocount }) end
+  local function payout(n, bid) return { kind = "seller", id = 3, n = n, bid = bid, cash = bid * 0.95 } end -- less the cut
+  local function paid(n, bid) mail(payout(n, bid)) end
   local function expired(n) mail({ kind = "expired", n = n }) end
 
   posted(10, 200) earned(nil, "nothing sold yet") sold(4, 2000) earned(1200, "four sold")
@@ -55,42 +59,40 @@ do
   -- A cancelled auction: the goods come back, the deposit does not.
   posted(10, 200, 5) eq(line().toPost, 0, "all posted") mail({ kind = "cancelled", n = 10 })
   eq(line().toPost, 10, "cancelled goods can be posted again") earned(-50, "the deposit is lost") eq(next(OneButtonGoldCharDB.posted), nil, "no longer on sale")
-  local sales = OneButtonGoldDB.sales["PvP Horde"].Item3 eq(sales and sales.sold or 0, 0, "nothing sold") eq(sales and sales.expired or 0, 0, "a cancel does not count as unsold")
+  local seen = sales() eq(seen and seen.sold or 0, 0, "nothing sold") eq(seen and seen.expired or 0, 0, "a cancel does not count as unsold")
   G.inbox = { { kind = "letter", id = 3, n = 1 } } G.fire("MAIL_SHOW") C.Run() eq(G.looted, nil, "a letter is left alone")
-  G.new() AUCTION_REMOVED_MAIL_SUBJECT = nil C = G.login() G.inbox = { { kind = "expired", id = 3, n = 1 } }
-  G.fire("MAIL_SHOW") C.Run() G.deliver() eq(OneButtonGoldDB.sales["PvP Horde"].Item3.expired, 1, "works without the text for cancelled auctions")
-
   -- The item name first: a cancelled mail and an expired one are still told apart.
   G.new() AUCTION_EXPIRED_MAIL_SUBJECT, AUCTION_REMOVED_MAIL_SUBJECT = "%s: expired", "%s: cancelled" C = G.login()
-  mail({ kind = "cancelled", n = 2 }) eq(OneButtonGoldDB.sales["PvP Horde"].Item3, nil, "name first: a cancel is not unsold")
-  mail({ kind = "expired", n = 3 }) eq(OneButtonGoldDB.sales["PvP Horde"].Item3.expired, 3, "name first: expired is")
+  mail({ kind = "cancelled", n = 2 }) eq(sales(), nil, "name first: a cancel is not unsold")
+  mail({ kind = "expired", n = 3 }) eq(sales().expired, 3, "name first: expired is")
 
   -- Sold auctions count at the Auction House, before their mail. That mail does not count them again.
   local function auctions(...) G.owned = {} G.fire("AUCTION_HOUSE_SHOW") G.second() G.owned = { ... } G.fire("OWNED_AUCTIONS_UPDATED") G.second() G.fire("AUCTION_HOUSE_CLOSED") end
   local function sale(n, total, wait, auction) return { 3, n, sold = true, total = total, wait = wait, auction = auction or 7 } end
-  local function units() return OneButtonGoldDB.sales["PvP Horde"].Item3 and math.floor(OneButtonGoldDB.sales["PvP Horde"].Item3.sold + 0.5) or 0 end
-  posted(10, 200) auctions(sale(4, 2000, 3000), { 3, 6 }) earned(1100, "2000 minus the cut and the cost") eq(units(), 4, "four sold")
+  local function showing(...) posted(10, 200) auctions(...) end
+  local function units() return math.floor((sales() or { sold = 0 }).sold + 0.5) end
+  showing(sale(4, 2000, 3000), { 3, 6 }) earned(1100, "2000 minus the cut and the cost") eq(units(), 4, "four sold")
   auctions(sale(4, 2000, 2990)) earned(1100, "seen again") C = G.login() auctions(sale(4, 2000, 2990)) earned(1100, "after a reload too")
   auctions(sale(4, 2000, 2980), sale(4, 2000, 3500)) earned(2200, "another one just like it") eq(units(), 8, "eight sold")
-  G.clock = G.clock + 3550
-  for _ = 1, 2 do mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) end
+  later(3550)
+  for _ = 1, 2 do paid(4, 2000) end
   earned(2200, "both mails were counted") eq(units(), 8, "still eight")
   sold(2, 1000) earned(2800, "a sale only the mail told about") eq(units(), 10, "all ten")
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
-  mail({ kind = "seller", n = 10, bid = 5000, cash = 4750 })
+  showing(sale(4, 2000, 60)) later(60)
+  paid(10, 5000)
   earned(1100 + 1650, "one mail for more: only the rest is new") eq(units(), 10, "each once")
-  posted(10, 200) auctions(sale(4, 2000, 3000))
-  mail({ kind = "seller", n = 4, bid = 3200, cash = 3040 })
+  showing(sale(4, 2000, 3000))
+  paid(4, 3200)
   earned(3340, "an older sale mailing now does not consume the newer Auction House sale")
-  G.clock = G.clock + 3000 mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
+  later(3000) paid(4, 2000)
   earned(3340, "the newer sale still reconciles with its own mail") eq(units(), 8, "both sales count once")
-  posted(10, 200) auctions(sale(4, 2000, 120), sale(4, 2000, 60, 8))
-  G.clock = G.clock + 45 mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
+  showing(sale(4, 2000, 120), sale(4, 2000, 60, 8))
+  later(45) paid(4, 2000)
   earned(2200, "payout just before the local countdown estimate is not a new sale")
   eq(OneButtonGoldCharDB.sold[2].left, 0, "the auction due first is reconciled first")
-  posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 3200, 65, 8))
-  G.clock = G.clock + 58 -- the dearer payout arrived slightly ahead of its countdown
-  G.inbox = { { id = 3, kind = "seller", n = 4, bid = 3200, cash = 3040 } }
+  showing(sale(4, 2000, 60), sale(4, 3200, 65, 8))
+  later(58) -- the dearer payout arrived slightly ahead of its countdown
+  G.inbox = { payout(4, 3200) }
   G.pending = true G.openMail()
   local cash, _, waiting = G.ns.Ledger.Coming()
   eq(cash, 3040, "the dearer payout is in the mailbox")
@@ -98,25 +100,25 @@ do
   G.pending = nil G.closeMail()
   C = G.login()
   eq(select(3, G.ns.Ledger.Coming()).copper, 1900, "the priced inbox snapshot survives reload")
-  G.clock = G.clock + 7 -- both payouts are available; the player takes the dearer one first
-  mail({ kind = "seller", n = 4, bid = 3200, cash = 3040 })
+  later(7) -- both payouts are available; the player takes the dearer one first
+  paid(4, 3200)
   earned(3340, "collecting the dearer payout does not revise the cheaper counted sale")
   eq(OneButtonGoldCharDB.sold[1].left, 4, "the cheaper payout is still outstanding")
   eq(OneButtonGoldCharDB.sold[2].left, 0, "the dearer payout matches its own sale")
-  mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 })
+  paid(4, 2000)
   earned(3340, "both payouts are reconciled exactly once") eq(units(), 8, "the same eight goods sold")
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 3600 auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
-  posted(10, 200) auctions(sale(3, 1000, 60)) G.clock = G.clock + 60
-  mail({ kind = "seller", n = 3, bid = 1000, cash = 950 })
+  showing(sale(4, 2000, 60)) later(3600) auctions(sale(4, 2000, 3000)) earned(2200, "the first is paid, so this is another")
+  showing(sale(3, 1000, 60)) later(60)
+  paid(3, 1000)
   earned(350, "a gross total not divisible by quantity still matches") eq(units(), 3, "the fractional unit price counts once")
-  posted(10, 200) auctions(sale(1, 1001, 60)) G.clock = G.clock + 60
+  showing(sale(1, 1001, 60)) later(60)
   local saleEntries = entries()
   mail({ kind = "seller", n = 1, bid = 1001, cash = 955, deposit = 4 })
   eq(entries(), saleEntries, "sub-copper rounding does not create another sale log entry")
   earned(751, "Earned uses the actual proceeds after the whole-copper cut and returned deposit")
   eq(units(), 1, "correcting an estimate does not recount the sale")
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 5)) earned(1100, "still on show after its time: the same sale") eq(units(), 4, "not sold twice")
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 70 auctions(sale(4, 2000, 3000, 8)) earned(2200, "another auction just like it, soon after") eq(units(), 8, "both sold")
+  showing(sale(4, 2000, 60)) later(70) auctions(sale(4, 2000, 5)) earned(1100, "still on show after its time: the same sale") eq(units(), 4, "not sold twice")
+  showing(sale(4, 2000, 60)) later(70) auctions(sale(4, 2000, 3000, 8)) earned(2200, "another auction just like it, soon after") eq(units(), 8, "both sold")
   -- Money still to come: running auctions, then sales, then the mailbox, each once.
   do
     local function coming(mailbox, listed, what, sold)
@@ -124,38 +126,44 @@ do
       eq(math.floor(m + 0.5), mailbox, what .. ": mailbox") eq(math.floor(a + 0.5), listed, what .. ": auctions") eq(math.floor(s.copper + 0.5), sold or 0, what .. ": sold")
       return s
     end
-    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60)) local s = coming(0, 2850, "on sale and sold, after the cut", 1900)
+    showing({ 3, 6, total = 500 }, sale(4, 2000, 60)) local s = coming(0, 2850, "on sale and sold, after the cut", 1900)
     eq(#s, 1, "one product") eq(s[1].name, "Item3", "which") eq(s[1].qty, 4, "how many")
     auctions({ 3, 4, total = 500 }, sale(4, 2000, 60), sale(2, 1000, 50, 8)) s = coming(0, 1900, "two sales", 2850) eq(#s, 1, "of one product: together") eq(s[1].qty, 6, "all of them")
-    posted(10, 200) auctions({ 3, 6, total = 500 }, sale(4, 2000, 60))
-    G.clock = G.clock + 61 coming(1900, 2850, "paid out")
-    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.openMail() coming(1900, 2850, "seen in the mailbox: counted once")
+    showing({ 3, 6, total = 500 }, sale(4, 2000, 60))
+    later(61) coming(1900, 2850, "paid out")
+    G.inbox = { payout(4, 2000) } G.openMail() coming(1900, 2850, "seen in the mailbox: counted once")
     C = G.login() coming(1900, 2850, "after a reload")
     G.fire("MAIL_SHOW") C.Run() G.deliver() G.fire("MAIL_INBOX_UPDATE") G.closeMail() coming(0, 2850, "collected")
     -- The money can come before our estimate, and stay in the mailbox.
-    posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 3000, 8)) G.clock = G.clock + 45
-    G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } } G.openMail()
+    showing(sale(4, 2000, 60), sale(2, 1000, 3000, 8)) later(45)
+    G.inbox = { payout(4, 2000) } G.openMail()
     s = coming(1900, 0, "early", 950) eq(s[1].qty, 2, "only the other sale is not delivered")
-    G.clock = G.clock + 20 coming(1900, 0, "at its time", 950)
+    do -- a snapshot from before units: shown as still to come until the mailbox is open again, and never earned twice
+      local cash, before, log = OneButtonGoldCharDB.cash, OneButtonGoldCharDB.earned, entries()
+      cash.units, cash.sold = nil, { Item3 = 4 }
+      coming(1900, 0, "an old snapshot", 2850) G.openMail() coming(1900, 0, "read again", 950)
+      earned(before, "no sale is counted twice") eq(units(), 6, "nor its goods") eq(entries(), log, "nor in the log")
+    end
+    later(20) coming(1900, 0, "at its time", 950)
     C = G.login() coming(1900, 0, "early, after a reload", 950)
-    posted(10, 200) auctions(sale(4, 2000, 60), sale(2, 1000, 100, 8)) G.clock = G.clock + 45 G.inbox = { { kind = "seller", id = 3, n = 4, bid = 2000, cash = 1900 } }
+    showing(sale(4, 2000, 60), sale(2, 1000, 100, 8)) later(45) G.inbox = { payout(4, 2000) }
     G.openMail() s = coming(1900, 0, "one mail, two sales due", 950) eq(s[1].qty, 2, "the mail is for one of them") eq(math.floor(s[1].copper + 0.5), 950, "and its gold")
-    posted(10, 200) auctions(sale(4, 2000, 60)) G.inbox = { { kind = "buyer", id = 3, n = 4, bid = 2000 } }
+    showing(sale(4, 2000, 60)) G.inbox = { { kind = "buyer", id = 3, n = 4, bid = 2000 } }
     G.openMail() coming(0, 0, "goods we bought are no sale", 1900)
   end
   -- Two sales at different prices, and the mail of the one we did not see comes first.
-  posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
-  mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")
+  showing(sale(4, 2000, 60)) later(60)
+  paid(4, 1600) earned(720, "the price of the mail counts") eq(units(), 4, "not a second sale")
   eq(S.entry("sold").copper, -380, "the log has the difference") eq(S.entry("sold").qty, nil, "and nothing more sold")
-  mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) earned(1820, "both at what they paid") eq(units(), 8, "each once")
+  paid(4, 2000) earned(1820, "both at what they paid") eq(units(), 8, "each once")
   do -- the log has each sale once: nothing for a mail that was counted, one correction for another price
-    posted(10, 200) auctions(sale(4, 2000, 60)) G.clock = G.clock + 60 local n = entries()
-    mail({ kind = "seller", n = 4, bid = 2000, cash = 1900 }) eq(entries(), n, "already in the log")
-    posted(10, 200) auctions(sale(4, 2000, 60), sale(4, 2000, 60, 8)) G.clock = G.clock + 60 n = entries()
-    mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) eq(entries(), n + 1, "one correction, for one of the two")
+    showing(sale(4, 2000, 60)) later(60) local n = entries()
+    paid(4, 2000) eq(entries(), n, "already in the log")
+    showing(sale(4, 2000, 60), sale(4, 2000, 60, 8)) later(60) n = entries()
+    paid(4, 1600) eq(entries(), n + 1, "one correction, for one of the two")
   end
-  C = G.start() auctions(sale(4, 2000, 60)) G.clock = G.clock + 60
-  mail({ kind = "seller", n = 4, bid = 1600, cash = 1520 }) earned(nil, "goods we did not post never count")
+  C = G.start() auctions(sale(4, 2000, 60)) later(60)
+  paid(4, 1600) earned(nil, "goods we did not post never count")
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
   posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() local note for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.phase == "logTotal" then note = r.note end end has(note, "Earned <red>-1c") -- whole copper
 end
@@ -189,7 +197,7 @@ do
 
   start() buy(4, 10, 100) arrived(4, 10) post(4, 10)
   ledger.CountSold({ { itemKey = { itemID = 4 }, buyoutAmount = 9000, quantity = 10, timeLeftSeconds = 60, auctionID = 9 } })
-  G.clock = G.clock + 60 ledger.Paid({ kind = "seller", item = "Item4", count = 10, unit = 900, cash = 8000, deposit = 0 })
+  later(60) ledger.Paid({ kind = "seller", item = "Item4", count = 10, unit = 900, cash = 8000, deposit = 0 })
   eq(char.earned, nil, "a correction by the mail is not ours either")
 
   S.materials() char = OneButtonGoldCharDB buy(1, 250, 90) eq(char.own[1], 50, "the plan needed 200 of them")

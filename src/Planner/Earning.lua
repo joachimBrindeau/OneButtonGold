@@ -2,6 +2,7 @@
 local _, ns = ...
 local P = ns.Planner
 
+-- Reads each key once, for one value. Apart from cached() in Plan/Core.lua, which keeps several: with that one P.Earn took 3% more work.
 local function memo(read)
   local cache = {}
   return function(key)
@@ -11,16 +12,11 @@ local function memo(read)
   end
 end
 
-local function copy(from)
-  local to = {}
-  for k, v in pairs(from) do to[k] = v end
-  return to
-end
-
+-- The same state, to change without the other. What is in its tables is replaced, never changed.
 local function fork(s)
-  return { held = copy(s.held), reserved = copy(s.reserved), used = copy(s.used), buys = copy(s.buys),
-    makes = copy(s.makes), claimed = copy(s.claimed), earned = copy(s.earned),
-    gold = s.gold, seconds = s.seconds, last = s.last }
+  local to = {}
+  for k, v in pairs(s) do to[k] = type(v) == "table" and k ~= "last" and CopyTable(v, true) or v end
+  return to
 end
 
 local function amounts(list, label, name)
@@ -124,7 +120,7 @@ function P.Earn(wants, env)
     if not seconds or prior and prior.recipe ~= r.recipe or runs * P.Yield(r) > fit(s, k) then return end
     local cost = 0
     for _, u in ipairs(offer.units) do
-      local input, need = "i" .. u.id, runs * u.qty
+      local input, need = P.ItemKey(u.id), runs * u.qty
       if not have(input) then return end
       local missing = math.max(0, need - free(s, input))
       cost = cost + (need - missing) * u.unit
@@ -209,7 +205,7 @@ function P.Earn(wants, env)
     if left < 1 then return nil, "Exchange run limit reached for " .. name(k) end
     local runs = math.min(left, math.ceil(qty / gain))
     local cap = r.limits and r.limits.max
-    local standing = cap and "f" .. cap[1]
+    local standing = cap and P.StandingKey(cap[1])
     local ceiling = cap and cap[2]
     if standing and not ceiling then return nil, "Unknown standing ceiling for " .. name(standing) end
     local rise = standing and (f.gives[standing] or 0) - (takes[standing] or 0)
@@ -256,7 +252,7 @@ function P.Earn(wants, env)
 
   earn = function(s, k, qty, depth, input)
     env.pause()
-    local id = input and tonumber(k:match("^i(%d+)$"))
+    local id = input and P.ItemOf(k)
     local bought, why, smaller, offer
     if id then bought, why, offer = supplied(s, k, qty, id) end
     local records = giving(k)
@@ -313,19 +309,18 @@ function P.Earn(wants, env)
     end
     state.reserved[key] = state.reserved[key] + want.qty
   end
-  local steps, saved, spent = {}, {}, 0
+  local steps, spent = {}, 0
   for _, b in pairs(state.buys) do spent = spent + b.qty * b.unit end
   local peak = spent
-  local last = state.last
-  while last do saved[#saved + 1], last = last, last.before end
   -- The inputs are bought first. Each run pays before its own reward comes back.
-  for i = #saved, 1, -1 do
-    local entry = saved[i]
+  local function follow(entry)
+    if entry.before then follow(entry.before) end
     local net = entry.payment - entry.rebate
     peak = math.max(peak, spent + entry.payment + math.max(0, net * (entry.step.runs - 1)))
     spent = spent + net * entry.step.runs
     steps[#steps + 1] = entry.step
   end
+  if state.last then follow(state.last) end
   return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes,
     claimed = state.claimed }
 end

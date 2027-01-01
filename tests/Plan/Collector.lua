@@ -3,13 +3,14 @@ local G, S = ...
 local eq, has, text = G.eq, G.has, S.text
 
 do
-  local listener, subscriptions, scheduled, refreshes = nil, 0, nil, 0
-  local ns = { On = function() end, Core = { Collecting = function() return true end } }
+  local listener, subscriptions, scheduled, refreshes, login = nil, 0, nil, 0, nil
+  local ns = { On = function(events, fn) if events == "PLAYER_LOGIN" then login = fn end end, Core = { Collecting = function() return true end } }
   assert(loadfile(G.path("src/Plan/Collector.lua")))("OneButtonGold", ns)
   ns.Exchanges = { OnChange = function(fn) listener, subscriptions = fn, subscriptions + 1 end }
   local timer = C_Timer
   ns.Sliced = function() end
   C_Timer = { After = function(_, fn) scheduled, refreshes = fn, refreshes + 1 end }
+  login()
   ns.Collector.Refresh()
   scheduled()
   assert(listener, "the collector subscribes after exchange facts can be loaded")
@@ -42,7 +43,7 @@ local function start(change, window)
     Item = { GetAllIds = function() return { 50, 51, 52 } end, Get = function(id, key) return key == "name" and items[id] or 9 end,
       vendors = function() end, npcDrops = function() end, objectDrops = function() end, questRewards = function() end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function(id) return spots[id] and { [10] = { spots[id] } } end },
-    Enum = { raceMaskById = {} },
+    Enum = { raceMaskById = {} }, Object = {},
     Quest = { requiredRaces = function() end, requiredClasses = function() end, name = function() return "Errand" end, startedBy = function() return { { 2 } } end, requiredLevel = function() return 0 end, requiredMinRep = function() end,
       preQuestSingle = function() end, preQuestGroup = function() end, specialFlags = function() return 0 end },
   } end
@@ -55,8 +56,8 @@ local function labels() local out = {} for i, p in ipairs(C.Phases()) do out[i] 
 local function section(label) for _, p in ipairs(C.Phases()) do if p.label == label then return p.items end end end
 
 -- the setting
-start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(2550) eq(C.Collecting().name, "Cooking", "the one we chose")
-eq(char.collect, 2550, "kept by its spell") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")
+start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(185) eq(C.Collecting().name, "Cooking", "the one we chose")
+eq(char.collect, 185, "kept by its skill line") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")
 C.SetProfile("earner") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Collector.List(), nil, "nor a route")
 
 -- what is listed
@@ -128,6 +129,18 @@ do -- a recipe that left the bags or the mail a moment ago: the old route still 
   G.fire("BAG_UPDATE_DELAYED") settle() eq(text(), "Buy the recipe for Recipe90 from Npc1", "then the way to another one")
 end
 
+do -- it leaves them while the first route still waits for another recipe
+  local there = false
+  start(function()
+    att[90], att[91], G.bag[50] = { vendor(50) }, { vendor(51) }, 1
+    local tip = C_TooltipInfo.GetItemByID
+    C_TooltipInfo.GetItemByID = function(id) if id ~= 51 or there then return tip(id) end end
+  end)
+  G.bag[50] = nil G.fire("BAG_UPDATE_DELAYED") there = true
+  for _ = 1, 3 do G.retry() settle() end
+  eq(#(section("Npc1") or {}), 2, "both are bought")
+end
+
 do -- an item that never loads: one look waits at a time, and never for too long, however often the route is made again
   start(function()
     att[90] = { vendor(50) }
@@ -152,7 +165,7 @@ eq(text(), "Buy Item50, 10 Token", "all that it costs") eq(G.bag[50], nil, "neve
 G.ns.UI.GoldTooltip({}) has(table.concat(GameTooltip.lines, " "), "10 of 10 Token") C.Run() eq(G.bag[50], 1, "bought by a click")
 
 -- without AllTheThings nobody knows that it takes a currency, until we see it there
-held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about, "unknown until you visit")
+held = 0 tokens(function() att[90] = { vendor(50) } end) has(C.NextStep().about, "Unknown until you visit")
 counter({ { id = 50, price = 0, stock = -1, extended = true, costs = { { 3402, 10, "Token" } } } }) text() settle()
 eq(section("Npc1"), nil, "not enough of it") eq(section("Not yet")[1].short, true, "waits for its currency, not for a scan") eq(section("Not yet")[1].learn.costs[1].qty, 10, "with its real cost")
 
@@ -208,6 +221,11 @@ end
 
 -- a quest and a creature
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end) eq(text(), "Get Recipe90 from the quest Errand", "a quest") eq(C.NextStep().near.x, 0.6, "who starts it")
+do -- a quest that asks gold
+  local function asks(gold) start(function() att[90] = { { itemID = 50, parent = { questID = 600, cost = { { "g", gold } } } } } end) return text() end
+  has(asks(C.Budget()), "Get Recipe90 from the quest Errand", "one we can pay")
+  eq(asks(C.Budget() + 1):find("Errand"), nil, "one above the budget is no stop")
+end
 start(function()
   att[90], att[91] = { { itemID = 50, cr = 12, parent = {} } }, { vendor(51) }
   ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = 0.02, looted = 500 } } or {} end }
@@ -291,7 +309,7 @@ do
   local route, tries, fails = nil, 0, true
   start(function() att[90] = { vendor(50) } end, true) OneButtonGold_Toggle() settle()
   route, G.ns.Planner.Route = G.ns.Planner.Route, function(...) tries = tries + 1 if fails then error("broken") end return route(...) end
-  C.SetCollecting(2550) for _ = 1, 20 do pcall(settle) end
+  C.SetCollecting(185) for _ = 1, 20 do pcall(settle) end
   eq(tries, 1, "tried once") has(text(), "Click to try again")
   fails = false C.Run() settle() eq(tries, 2, "by a click") eq(text(), "You know every recipe", "and it goes on")
   ATTC, GetLibQuestieDB = nil, nil
@@ -304,4 +322,12 @@ do
   local before = looks assert(before > 0, "looked up")
   G.ns.Collector.Refresh() settle() eq(looks, before, "kept for the next route")
   ATTC, GetLibQuestieDB = nil, nil
+end
+
+do -- one way has one text, wherever it is shown
+  local text = G.ns.Collector.WayText
+  eq(text({ from = "ah", title = "Auction House" }, "Cloak"), "Buy the recipe for Cloak at the Auction House", "a recipe on sale")
+  eq(text({ from = "trainer" }, "Cloak", "Ann"), "Learn Cloak from Ann", "who stands nearest")
+  eq(text({ from = "vendor", slots = 4 }, "Sack", "Bob"), "Buy Sack from Bob", "a bag is no recipe")
+  eq(text({ from = "ah", slots = 4 }, "Sack", "Auction House"), "Buy Sack at the Auction House", "a bag on sale")
 end

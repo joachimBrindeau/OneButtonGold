@@ -13,7 +13,7 @@ do
     local function get(field) return function(id) return npcs[id][field] end end
     GetLibQuestieDB = function(_, who) eq(who, "OneButtonGold", "says who asks")
       return { Item = { vendors = function(id) return id == 2 and { 1, 2, 3, 4, 5, 6, 7 } or nil end },
-        Npc = { name = get(1), friendlyToFaction = get(2), spawns = get(3) },
+        Npc = { name = get(1), friendlyToFaction = get(2), spawns = get(3) }, Object = {},
         Support = { Get = function() return zones or { private = { areaIdToUiMapIdOverride = "return { [30] = 0 }", areaIdToUiMapId = "return { [10] = 11, [20] = 120, [30] = 11 }" } } end } }
     end
   end
@@ -34,8 +34,12 @@ do
   coroutine.resume(waited) eq(coroutine.status(waited), "suspended", "long work waits for the planner")
   busy = false local _, seconds = coroutine.resume(waited) eq(seconds, 10, "and goes on with its answer")
   Polestar = nil G.clock = G.clock + 301
-  away() questie({}) has(text(), "from Trader Bob") -- its data changed shape
-  away() questie() npcs[2][3] = 5 has(text(), "from Trader Bob") -- a broken entry
+  for what, broken in pairs({ ["its data changed shape"] = function() questie({}) end, ["a broken entry"] = function() questie() npcs[2][3] = 5 end }) do
+    local errors = 0
+    away() CallErrorHandler = function() errors = errors + 1 end
+    broken() has(text(), "from Trader Bob") text()
+    eq(errors, 1, what .. ": shown once") eq(G.ns.HasQuestie(), false, what .. ": counts as missing")
+  end
   away() GetLibQuestieDB = function() end has(text(), "from Trader Bob") -- it refused our version
 end
 
@@ -73,6 +77,17 @@ do
   eq(G.ns.Nearest("Mailbox"), nil, "no Questie mailbox during boot")
   town.factionSpecificTownsfolk = { Horde = { Mailbox = { 5 } } }
   eq((G.ns.Nearest("Mailbox") or {}).map, 11, "Questie mailbox appears after boot")
+end
+
+-- The places of a service come from Questie alone: a creature that is called like it is not one.
+do
+  G.start() local named = function(name) return name == "Auctioneer" and { 5 } or nil end
+  GetLibQuestieDB = function() return { Support = G.zones(), Object = { IdsByName = function() end, BuildNameIndexAsync = function() end },
+    Npc = { IdsByName = named, BuildNameIndexAsync = function() end, name = function() return "Auctioneer" end, friendlyToFaction = function() return "H" end,
+      spawns = function() return { [10] = { { 30, 40 } } } end } } end
+  G.ns.Nearest("Auctioneer") G.frameEnds() eq(G.ns.Nearest("Auctioneer"), nil, "waits for Questie")
+  QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 5 } } } end }
+  eq((G.ns.Nearest("Auctioneer") or {}).map, 11, "which tells it later")
 end
 
 -- A vendor on another continent that only another character has met: found by his name, and visited after posting.

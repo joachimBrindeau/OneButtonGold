@@ -4,30 +4,23 @@ local _, ns = ...
 local current
 
 -- prof: the profession, when it must be named.
-function ns.UI.Skill(points, prof) return ("about +%d %s"):format(math.max(1, math.floor(points + 0.5)), prof or "skill") end
+function ns.UI.Skill(points, prof) return ("about +%d %s"):format(math.max(1, Round(points)), prof or "skill") end
 
 -- The colour that Blizzard's recipe list gives to the skill of one craft, see pointsOf() in Recipes/Known.lua.
 local function difficulty(points)
   return points >= 1 and DIFFICULT_DIFFICULTY_COLOR or points > 0.5 and FAIR_DIFFICULTY_COLOR or EASY_DIFFICULTY_COLOR
 end
 
--- The same for a recipe on the route of a collector: what it needs first, else how to get it.
+-- A recipe on the route of a collector, or one to farm: what it needs first, else how to get it.
 local function routeNote(l, short)
   if type(short) == "string" then return short end
   if l.needs then
-    local need = l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "")
-    if l.farm and l.costs then need = need .. ", " .. ns.Sources.CostText(0, l.costs) end
-    return need
+    return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") .. (l.farm and l.costs and ", " .. ns.UI.CostOf(l) or "")
   end
   if short then return "Not enough of its currency" end
   if l.from == "drop" then return ns.Collector.Chance(l) end
-  if l.ask then
-    local price = l.from == "trainer" and "Ask the trainer" or "Price unknown"
-    return l.farm and l.costs and price .. ", " .. ns.Sources.CostText(0, l.costs) or price
-  end
-  if not l.cost then return "" end -- no known source
-  if l.cost + #(l.costs or {}) == 0 then return l.from == "quest" and "Quest" or "Free" end
-  return ns.Sources.CostText(l.cost, l.costs)
+  if not l.from then return "" end -- no known source
+  return ns.UI.CostOf(l) or l.from == "quest" and "Quest" or "Free"
 end
 
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
@@ -44,12 +37,11 @@ local function noteOf(i)
   return i.line and i.line.held and RED_FONT_COLOR:WrapTextInColorCode(ns.LOSS:format(ns.Money(i.line.held))) or nil, i.qty
 end
 
-ns.UI.EMPTY = "Nothing to do yet"
 -- The optional addons that are missing, and what each would add. They never lock the plan.
 function ns.UI.AddonLines()
   local lines = {}
   for i, a in ipairs(ns.MissingAddons()) do
-    lines[i] = ns.UI.Line((a.off and "Turn on or update " or "Optional addon: ") .. a.name, a.about, "Interface\\RaidFrame\\ReadyCheck-Waiting")
+    lines[i] = ns.UI.Line((a.off and "Turn on or update " or "Optional addon: ") .. a.name, a.about, ns.UI.TO_DO_ICON)
   end
   return lines
 end
@@ -63,23 +55,18 @@ function ns.UI.PlanRows(active)
     current = active
     if active and not ns.UI.open[active] then ns.UI.open[active] = "auto" end
   end
-  local rows, phases, plan = {}, ns.Core.Phases(), ns.char.plan
+  local rows, plan, totals, exchange = {}, ns.char.plan, ns.Collector.Totals(), ns.Exchanges.Missing()
+  local function tell(text, note, stands) rows[#rows + 1] = ns.UI.Line(text, note, ns.UI.NOTE_ICON, { active = stands }) end
+  if totals then tell(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), true) end
   local why = #ns.Lines() == 0 and (ns.Core.Planning() and { { "Loading your items..." } } or plan and plan.why) or {}
-  for i, w in ipairs(why) do rows[i] = ns.UI.Line(w[1], w[2], ns.UI.NOTE_ICON, { active = i == 1 }) end
+  for i, w in ipairs(why) do tell(w[1], w[2], i == 1) end
   for prof, loss in pairs(plan and plan.needs and ns.Core.PaysForSkill() and plan.needs or {}) do
-    if loss > (ns.char.loss or 0) then
-      rows[#rows + 1] = ns.UI.Line(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point", ns.UI.NOTE_ICON)
-    end
+    if loss > (ns.char.loss or 0) then tell(prof .. ": accept a higher loss in the gear", ns.Money(loss) .. " a point") end
   end
-  local totals = ns.Collector.Totals()
-  local exchange = ns.Exchanges.Missing()
-  if totals then
-    table.insert(rows, 1, ns.UI.Line(totals.name .. " recipes", ("%d of %d"):format(totals.known, totals.all), ns.UI.NOTE_ICON, { active = true }))
-  end
-  if exchange then rows[#rows + 1] = ns.UI.Line("Deliveries need", exchange, ns.UI.NOTE_ICON) end
-  for _, p in ipairs(phases) do
+  if exchange then tell("Deliveries need", exchange) end
+  for _, p in ipairs(ns.Core.Phases()) do
     local n, seconds = #p.items, p.seconds or 0
-    local note = p.note or ns.Many(n, "item") .. (seconds >= 60 and ", " .. ns.Duration(seconds, true) or "")
+    local note = p.note or ns.Many(n, "item") .. (seconds >= 60 and ", " .. ns.Duration(seconds, "rough") or "")
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i)
@@ -87,10 +74,8 @@ function ns.UI.PlanRows(active)
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end
+  if #rows == 0 then tell("Nothing to do yet", nil, true) end
   local addons = ns.UI.AddonLines()
-  if addons[1] then
-    if #rows == 0 then rows[1] = ns.UI.Line(ns.UI.EMPTY, nil, ns.UI.NOTE_ICON, { active = true }) end
-    ns.UI.Section(rows, "addons", "Set up more addons", #addons .. " missing", addons)
-  end
+  if addons[1] then ns.UI.Section(rows, "addons", "Set up more addons", #addons .. " missing", addons) end
   return rows
 end

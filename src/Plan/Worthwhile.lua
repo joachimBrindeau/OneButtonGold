@@ -6,11 +6,11 @@ ns.Worthwhile = W
 local rescore -- uses the terms of the current plan
 function W.Refresh() if rescore then return rescore() end end
 
--- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
+-- What is worth learning besides this plan. It may take longer to load, so it follows the plan. Also returns whether some still loads.
 function W.Options(plan, trip, load, earn, have, claims)
   local function payment(way) return ns.PaymentView(way, have, claims) end
   local kept = {}
-  local lessons = load(function()
+  local lessons, loading = load(function()
     local by = {}
     for _, l in ipairs(plan.lines) do by[l.output] = l end
     local function line(id) return by[id] end
@@ -28,16 +28,16 @@ function W.Options(plan, trip, load, earn, have, claims)
     local l = o.learn
     if l.who and not l.stop then o.travel = trip(l.who).seconds end
     if o.travel then
-      local copy = {}
-      for k, v in pairs(l) do copy[k] = v end
-      copy.seconds, o.learn = (l.seconds or 0) + o.travel, copy
+      o.learn = CopyTable(l, true)
+      o.learn.seconds = (l.seconds or 0) + o.travel
     end
   end
-  return lessons
+  return lessons, loading
 end
 
-function W.Score(plan, opps, terms, budget, trip, load, allocated)
-  local latest
+-- allocated: the recipes when the plan already priced them, unfinished: whether some still loaded then.
+function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
+  local latest, patience
   rescore = function()
     if ns.char.plan ~= plan then return end
     local check = {}
@@ -54,20 +54,26 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated)
           if not P.ItemOf(key) then claims[key] = (claims[key] or 0) + qty end
         end
       end
-      local lessons = initial
+      local lessons, loading = initial, unfinished
       if not lessons then
-        lessons = W.Options(plan, trip, load, earn, have, claims)
+        lessons, loading = W.Options(plan, trip, load, earn, have, claims)
         lessons = ns.Core.ShareLessons(opps, lessons, terms, budget, earn, have, claims)
       end
-      if stale() then return end
-      local learn, needs = ns.Planner.Learn(opps, lessons, terms, budget)
-      if stale() then return end
+      local learn, needs = P.Learn(opps, lessons, terms, budget)
       ns.char.learn = learn
       for prof, loss in pairs(needs) do
         plan.needs = plan.needs or {}
         plan.needs[prof] = loss
       end
-      ns.Deliveries.Adopted(learn)
+      loading = loading or not (ns.Exchanges.Ready() or ns.Exchanges.Missing())
+      if not loading then ns.Deliveries.Adopted(learn) end -- else its lesson may only be loading
+      local function again()
+        if stale() then return end
+        if ns.Core.Planning() then return C_Timer.After(ns.ANSWER, again) end -- a new plan looks by itself
+        rescore()
+      end
+      patience = loading and ns.NextLook(patience) or nil -- less and less often
+      if loading then C_Timer.After(patience, again) end
     end, function(ok, why)
       ns.Refresh()
       if not ok then error(why) end

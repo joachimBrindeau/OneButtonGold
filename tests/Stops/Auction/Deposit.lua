@@ -27,7 +27,7 @@ do
     C = G.start() G.learn() asked = nil
     C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, n) asked = ("commodity %d %d %d"):format(id, duration, n) return answer end
     C_AuctionHouse.CalculateItemDeposit = function(l, duration, n) asked = ("item %d %d %d"):format(l.id, duration, n) return answer end
-    G.items[3] = single or nil OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 49, expired = 50, at = G.clock }
+    G.items[3] = single or nil OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 49, expired = 50, priced = 0, at = G.clock, since = G.clock }
     G.meetMerchant() C.MakePlan()
     local before = line().profit / line().left
     G.bag[3], line().left, line().toPost = 10, 0, 10 arrive(3) C.Run()

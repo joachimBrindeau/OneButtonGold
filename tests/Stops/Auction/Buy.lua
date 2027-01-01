@@ -90,6 +90,8 @@ do -- the list is not opened during a scan, which it would disturb, and a materi
   C.Scanning = function() return true end G.ns.Auction.Shop() eq(G.wanted, nil, "not during a scan") C.Scanning = scanning
   local seen = G.ns.Sources.Price G.ns.Sources.Price = function(id) if id ~= 1 then return seen(id) end end
   G.ns.Auction.Shop() eq(G.wanted and #G.wanted, 1, "listed without a known price") eq(S.said("in the last scan"), false, "nothing to warn about")
+  G.wanted, G.items[1], G.levels[1] = nil, true, false
+  G.ns.Auction.Shop() eq(G.wanted, nil, "gear whose level still loads is not searched for under another key") eq(S.said("still loading it"), true, "and it says so")
 end
 do -- a refused purchase leaves no trace in what our goods cost
   S.materials() G.bag[1] = 10 G.ns.Pay(1, 100)

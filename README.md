@@ -113,7 +113,7 @@ All of these are optional:
 | Addon | What it adds |
 |---|---|
 | [Questie](https://github.com/Questie/Questie) | The way to vendors, mailboxes and auctioneers, and recipes worth learning |
-| [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) | Which trainers teach a recipe, before you visit them. For Learner also vendors, quests, creatures and special costs |
+| [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) | Which trainers teach a recipe, before you visit them, and the next rank of each profession. For Learner also vendors, quests, creatures and special costs |
 | [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances, so that a recipe from a creature counts with the time its kills take. It loads when a plan looks for recipes, and takes about 100 MB of memory |
 | TomTom | An arrow to the next stop |
 | [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |

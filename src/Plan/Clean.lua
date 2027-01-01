@@ -25,7 +25,7 @@ local function stackStays(info, bag, slot)
   if info.hyperlink:match("%[(.-)%]") ~= name then return "Has a random suffix", true end
 end
 
-local seen -- the bags in this frame: { at, free, bound, brought, slots, stays }, see look()
+local seen -- the bags in this frame: { at, free, bound, brought, slots, stays, tools }, see look()
 local function forget() seen = nil end
 ns.LookAgain = forget
 
@@ -33,8 +33,7 @@ ns.LookAgain = forget
 -- when the plan brought them in. slots: where they lie. stays: { [id] = { [why] = count } }.
 local function look()
   if seen and seen.at == GetTime() then return seen end
-  seen = { at = GetTime(), free = {}, bound = {}, brought = {}, slots = {}, stays = {}, tools = {} }
-  for _, r in pairs(ns.char.recipes) do for _, name in ipairs(r.tools or {}) do seen.tools[name] = true end end
+  seen = { at = GetTime(), free = {}, bound = {}, brought = {}, slots = {}, stays = {}, tools = ns.ToolNames() }
   local now = seen
   ns.EachStack(function(info, bag, slot)
     local id, n = info.itemID, info.stackCount
@@ -143,14 +142,11 @@ local function readBank()
   if not (ns.at.bank and cleans()) then return end
   local first, waits, banked = ns.BankUnread(), false, {}
   for id, n in pairs(held) do ns.Brought(id, n - ns.Bank(id)) end
-  for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      local why = info and stackStays(info, bag, slot)
-      if info and not why then banked[info.itemID] = (banked[info.itemID] or 0) + info.stackCount end
-      waits = waits or why == ns.LOADING
-    end
-  end
+  ns.EachBankStack(function(info, bag, slot)
+    local why = stackStays(info, bag, slot)
+    if not why then banked[info.itemID] = (banked[info.itemID] or 0) + info.stackCount end
+    waits = waits or why == ns.LOADING
+  end)
   ns.char.banked, held = banked, {}
   for id in pairs(banked) do held[id] = ns.Bank(id) end
   if waits then C_Timer.After(1, readBank) end

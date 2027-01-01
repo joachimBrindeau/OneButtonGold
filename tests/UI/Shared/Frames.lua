@@ -26,7 +26,7 @@ for _, window in ipairs({ main, log, settings }) do
   if window ~= main then main:Show() end
   window:Show()
   eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_OPEN, "plays the same open sound")
-  window.CloseButton.scripts.OnClick(window.CloseButton)
+  G.click(window.CloseButton)
   eq(window.shown, false, "native close button hides the window")
   eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_CLOSE, "plays the same close sound")
 end

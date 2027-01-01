@@ -12,8 +12,9 @@ local others = {} -- lookups of other items, by ID: asked ahead, or answered and
 local early, more = {}, false -- items asked ahead in this visit, and whether the button waits for the game to be ready
 local queued -- more to ask ahead, once the game is ready
 
+local FRESH = 30 -- seconds that live listings count as those of now
 -- False once an answer is too old, or a request got lost.
-local function fresh(l) return l and not l.dropped and time() - l.sent < (l.tiers and 30 or ns.ANSWER / 2) end
+local function fresh(l) return l and not l.dropped and ns.Recent(l.sent, l.tiers and FRESH or ns.ANSWER / 2) end
 
 -- Asks for the listings of an item. Nil when the game is not ready. lost: the request before, when it got no answer.
 local function ask(phase, id, lost)
@@ -42,7 +43,7 @@ end
 function A.TakePostPrice(id)
   local l = lookupOf(id)
   if not (l and l.phase == "post" and l.tiers) then return end
-  if l == live then live, checkingSince = nil, nil else others[id] = nil end
+  A.ForgetPrices(id)
   return function()
     if not lookupOf(id) then others[id] = l end
   end
@@ -59,13 +60,12 @@ function A.Lookup(phase, id)
   -- Asked ahead twice without an answer: that wait counts, or each item would add its own.
   if live and not live.tiers and live.since then checkingSince = checkingSince or live.since end
   if fresh(live) then blocked = nil return live.tiers, live.commodity end
-  if live and live.tiers then live = nil end -- too old. A late answer to a lost request still counts
+  if live and live.tiers then live, checkingSince = nil, nil end -- too old: a new wait. A late answer to a lost request still counts
   local asked = ask(phase, id)
   blocked = not asked and id or nil
   live = asked or live
 end
 
-function A.LookupItem() return live and live.id end
 function A.HasListings() return live and live.tiers ~= nil end
 -- Starting or dropping an order gives up the focused lookup, not the wait or prices of other items.
 function A.DropLookup() live = nil end
@@ -92,11 +92,14 @@ end
 local offered -- whether the button has something to click, now or as soon as the game is ready
 local clicked -- when the last click of a run was, while more follow
 function A.Clicked(remaining) clicked, offered = remaining > 1 and time() or nil, nil end
-function A.InRun() return clicked ~= nil and ns.Awaiting(clicked) end
+function A.InRun() return ns.Recent(clicked) end
 -- The prices of the rest got too old: they may be asked ahead once more, together.
 function A.AskAgain(ids)
   clicked = nil
-  for _, id in ipairs(ids) do early[id] = nil end
+  for _, id in ipairs(ids) do
+    early[id] = nil
+    if live and live.id == id and not fresh(live) then others[id], live = live, nil end -- A.Ahead leaves the current lookup alone
+  end
 end
 function A.Offer(step) offered = step ~= nil and step.run ~= nil return step end
 -- A click goes before what can wait.
@@ -133,7 +136,7 @@ end
 -- False while an answer may still come. True when it is there, or has taken too long: nothing may block the rest.
 function A.Settled(tiers)
   checkingSince = checkingSince or time()
-  if not tiers and ns.Awaiting(checkingSince) then return false end
+  if not tiers and ns.Recent(checkingSince) then return false end
   checkingSince = nil
   return true
 end

@@ -14,7 +14,7 @@ local function start(change)
     Support = G.zones(),
     Item = { vendors = function() return vendors end, npcDrops = function() return drops end, objectDrops = function() end, questRewards = function() return {} end },
     Npc = { name = function(id) return "Npc" .. id end, friendlyToFaction = function(id) return id < 10 and "H" or nil end, spawns = function() return { [10] = { { 30, 40 } } } end },
-    Enum = { raceMaskById = { [2] = 2 } },
+    Enum = { raceMaskById = { [2] = 2 } }, Object = {},
     Quest = { requiredRaces = function(id) return quests[id].races end, requiredClasses = function(id) return quests[id].classes end,
       name = function(id) return "Quest" .. id end, startedBy = function() return { { 3 } } end, requiredLevel = function(id) return quests[id].level or 0 end,
       requiredMinRep = function() end, preQuestSingle = function(id) return quests[id].any end, preQuestGroup = function(id) return quests[id].all end,
@@ -46,14 +46,13 @@ start(function(vendors) vendors[1] = 1 end)
 local w = from(ways(), "vendor") eq(w.ask, true, "a price nobody knows is unknown") eq(w.cost, 0, "and never guessed") eq(w.title, "Npc1", "who") eq(w.place.x, 0.3, "where") eq(w.needs, nil, "open")
 OneButtonGoldDB.vendor[50] = { price = 70, who = "Npc1" } w = from(ways(), "vendor") eq(w.cost, 70, "his real price") eq(w.ask, nil, "is known")
 do
-  local nearest, place = ns.Nearest, { x = 0.3 }
+  local nearest, place = ns.Nearest, { name = "Npc1", x = 0.3 }
   sold()
   local seller = ns.RecipeSources(90)[1].vendor
   assert(seller, "AllTheThings supplied a seller list")
-  ns.char.spots.Npc1 = { place }
   ns.Nearest = function(where) if where == seller then return place end return nearest(where) end
-  eq(from(ways(), "vendor").cost, 70, "an unnamed observed place keeps the seller's gold price")
-  OneButtonGoldDB.vendor[50].stock = 0
+  eq(from(ways(), "vendor").cost, 70, "the place names the seller of the gold price")
+  OneButtonGoldDB.vendor[50].stock, OneButtonGoldDB.vendor[50].at = 0, G.clock
   eq(from(ways(), "vendor"), nil, "the nearest ATT seller sold out of its gold offer")
   ns.Nearest = function(where) if where == seller then return { name = "Npc2" } end return nearest(where) end
   eq(from(ways(), "vendor").ask, true, "another seller's gold price is not used")
@@ -67,7 +66,7 @@ w = from(ways(), "vendor") eq(w.cost, 60, "the listed copper part") eq(w.costs[1
 standing = 9000 eq(from(ways(), "vendor").needs, nil, "enough standing")
 OneButtonGoldDB.special[50] = { price = 5, costs = { { key = "c3402", qty = 100 } }, who = "Npc1" }
 w = from(ways(), "vendor") eq(w.costs[1].qty, 100, "what we saw there counts more") eq(w.cost, 5, "with its gold")
-OneButtonGoldDB.special[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out too")
+OneButtonGoldDB.special[50].stock, OneButtonGoldDB.special[50].at = 0, G.clock eq(from(ways(), "vendor"), nil, "sold out too")
 OneButtonGoldDB.special[50].who = "Npc2"
 w = from(ways(), "vendor") eq(w.cost, 60, "another seller's stock and price do not apply") eq(w.costs[1].qty, 240, "keep this seller's own terms")
 att[1].cost = { { "c", 3402, 240 } }
@@ -77,8 +76,21 @@ eq(priced and priced.cost, 0, "a currency-only list has no copper cost")
 eq(w.about, true, "the listed price is still unverified")
 ns.Sources.SeenSpecial(50, "Npc1", 5, { token }, 1)
 ns.Sources.SeenSpecial(50, "Npc2", 17, { token }, 2)
+do -- seen again: new only when what he asks is
+  local other, seen = { key = "i50", qty = 1 }, ns.Sources.SeenSpecial
+  eq(seen(51, "Npc1", 5, { token, other }, 1), true, "a new offer") eq(seen(51, "Npc1", 5, { other, token }, 1), false, "the same costs in another order")
+  eq(seen(51, "Npc1", 5, nil, 1), false, "while its costs load") eq(seen(51, "Npc1", 5, { token }, 1), true, "one cost less") eq(seen(51, "Npc1", 5, { token }, 2), true, "another stock")
+end
 ns.Sources.AbsentSpecial("Npc2", {})
 eq(ns.Sources.SpecialOffer(50, "Npc2").stock, 0, "only that seller is sold out")
+do -- what counts as a change of an offer: the same rule for costs as a purchase, but what still loads is no change
+  local seen, other = ns.Sources.SeenSpecial, { key = "i77", qty = 4 }
+  eq(seen(51, "Npc1", 5, nil, 1), true, "never seen") eq(seen(51, "Npc1", 5, nil, 1), false, "its costs still load")
+  eq(seen(51, "Npc1", 5, { token, other }, 1), true, "now known") eq(seen(51, "Npc1", 5, { other, token }, 1), false, "in another order")
+  eq(seen(51, "Npc1", 5, nil, 1), false, "loading again: what we knew stays") eq(#ns.db.special[51].costs, 2, "both costs kept")
+  eq(seen(51, "Npc1", 5, { token }, 1), true, "one cost less") eq(seen(51, "Npc1", 5, { { key = token.key, qty = token.qty + 1 } }, 1), true, "another amount")
+  ns.db.special[51] = nil
+end
 w = from(ways(), "vendor") eq(w.cost, 5, "the visited seller's copper is exact") eq(w.costs[1].qty, 10, "the seller's own currency amount")
 
 do
@@ -221,4 +233,37 @@ ns.TaughtBy = function() return { skill = 1, who = { 1 }, lacks = 3908 } end
 w = from(ways(), "trainer") eq(w.ask, true, "only he tells his price") eq(w.needs[1], "Tailoring", "a specialization we lack")
 
 -- the same facts give the same list, and nothing at all is no way
+do -- gold among the costs, and how much of it
+  local function price(gold)
+    start(function(vendors) vendors[1] = 1 end) sold({ cost = { { "c", 9, 2 }, unpack(gold) } })
+    return from(ways(), "vendor")
+  end
+  local way = price({ { "g", 30 } }) eq(way.cost, 30, "its gold") eq(way.ask, nil, "is known") eq(#way.costs, 1, "apart from the rest")
+  eq(price({}).cost, 0, "a price list without gold asks none") eq(price({ { "g", 30 }, { "g", 5 } }).cost, 35, "all of it counts")
+  way = price({ { "g" }, { "g", 5 } }) eq(way.ask, true, "gold of an unknown amount is unknown")
+  way = price({ { "i", 77 } }) eq(way.costs[2].qty, nil, "an amount nobody tells is not 1")
+end
+do -- the gold a quest asks is gold of the route, once, and not a balance
+  local function asks(cost)
+    start() quests[600], att[1] = {}, { itemID = 50, parent = { questID = 600, cost = cost } }
+    return from(ways(), "quest")
+  end
+  local function route(way, budget)
+    return ns.Planner.Route({ { id = 90, ways = { way } } }, { wage = 0, budget = budget, far = function() return 0 end,
+      have = ns.Sources.Have, name = ns.Sources.BalanceName, pause = ns.Pause })
+  end
+  local way = asks({ { "g", 500 }, { "i", 77, 3 } })
+  G.bag[77] = 3
+  local r = route(way, 1000) eq(#r.stops, 1, "a way we can pay") eq(r.gold, 500, "the route counts it") eq(r.costs.g, nil, "only once")
+  eq(#route(way, 499).stops, 0, "the budget holds for it")
+  eq(way.cost, 500, "its gold") eq(#way.costs, 1, "apart from the rest") eq(way.costs[1].key, "i77", "what else it takes")
+  way = asks({ { "g", 500 } }) eq(way.costs, nil, "gold alone is no other cost") eq(ns.Sources.CostText(way.cost, way.costs, true), "500c", "shown as gold")
+  eq(asks({ { "g" } }).ask, true, "gold of an unknown amount is unknown")
+  way = asks() eq(way.cost, 0, "most ask nothing") eq(way.ask, nil, "which is known")
+end
+do -- whether an item can be on sale is unknown while it loads
+  start() G.bind, ns.Sources.loading = nil, false
+  eq(from(ways(), "ah"), nil, "nothing said about the Auction House") eq(ns.Sources.loading, true, "and looked at again")
+  G.bind = 0 eq(from(ways(), "ah").needs[1], "Not on sale now", "once it is known")
+end
 start() eq(#ways(nil, {}), 0, "no known source") ATTC, GetLibQuestieDB = nil, nil

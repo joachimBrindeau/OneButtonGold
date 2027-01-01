@@ -29,7 +29,7 @@ end
 local START = 3 -- seconds the first cast of an order gets to begin
 local batch -- crafts the player asked for, until they are made or the game says it stopped: { line, plan, done, total, at, started }
 -- at: when the game last gave a sign of it. It can drop an order without a word, as when the Auction House was open.
-local function dropped() return time() - batch.at >= (batch.started and ns.ANSWER / 2 or START) end
+local function dropped() return not ns.Recent(batch.at, batch.started and ns.ANSWER / 2 or START) end
 local function alive() batch.at, batch.started = time(), true end
 function M.Prepare()
   local casting, _, _, _, _, _, _, _, spell = UnitCastingInfo("player")
@@ -62,7 +62,6 @@ end
 -- What misses a place, like a fire or an anvil, waits for it. What can be made here goes first.
 function M.Step()
   local prof, missing = ns.Sources.OpenProfession(), nil
-  if not (prof or batch) then return end
   if batch then
     local l = batch.line
     return ns.Waiting("craft", ("Crafting %d of %s..."):format((batch.done + 1) * l.yield, ns.Goods(batch.total * l.yield, l.output)))
@@ -192,12 +191,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   local order = batch and batch.line.recipe == spell and batch
   if order then countBatch() end
   if order and order.delivery then return made(ns.Deliveries.IsCraft(order.line) and order.line or nil, order) end
-  if not order then
-    for _, l in ipairs(ns.Deliveries.CraftParts()) do
-      if l.recipe == spell and l.left > 0 then return made(l) end
-    end
-  end
-  for _, l in ipairs(ns.Lines()) do
+  for _, l in ipairs(order and ns.Lines() or M.Lines()) do
     if l.recipe == spell and l.left > 0 and (not order or l.part == order.line.part) then return made(l, order) end
   end
   if order then made(nil, order) end

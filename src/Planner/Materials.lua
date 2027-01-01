@@ -8,7 +8,11 @@ function P.ItemOf(key)
   if items[key] == nil then items[key] = tonumber(key:match("^i(%d+)$")) or false end
   return items[key] or nil
 end
-function P.Balances(id, qty) return { { key = "i" .. id, qty = qty } } end
+-- The balance that an item is.
+function P.ItemKey(id) return "i" .. id end
+-- The balance that the standing with a faction is.
+function P.StandingKey(faction) return "f" .. faction end
+function P.Balances(id, qty) return { { key = P.ItemKey(id), qty = qty } } end
 -- What one run of a craft or resale makes, and how many. Nil for a recipe that cannot be planned.
 function P.Product(o) return o.gives and P.ItemOf(o.gives[1].key) end
 function P.Yield(o) return o.gives[1].qty end
@@ -21,7 +25,7 @@ function P.FromVendor(o) return not o.recipe and not o.exchange end
 function P.Resells(l) return P.FromVendor(l) and l.left > 0 end
 
 -- What the lines still need of each material, in the order they need it.
-local function needs(lines)
+function P.Needs(lines)
   local need, order = {}, {}
   for _, l in ipairs(lines) do
     for _, i in ipairs(P.Inputs(l)) do
@@ -37,12 +41,11 @@ local function needs(lines)
   end
   return need, order
 end
-P.Needs = needs
 
 -- How often to make each part follows from what still needs it, so it shrinks with the goods it is for.
 function P.Parts(lines, have, extra)
   for _ = 1, #lines do -- a part can need another part, and shared parts can make a chain longer than MAX_DEPTH
-    local need, changed = needs(lines), false
+    local need, changed = P.Needs(lines), false
     for _, l in ipairs(lines) do
       local n, before = need[l.output], l.left
       if l.part then
@@ -57,7 +60,7 @@ end
 
 -- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
 function P.Shortages(lines, have)
-  local need, order = needs(lines)
+  local need, order = P.Needs(lines)
   -- A product that earns more may pay more, as long as it keeps a gain. From the end: a part comes before what needs it.
   local out, by = {}, {}
   for index = #lines, 1, -1 do

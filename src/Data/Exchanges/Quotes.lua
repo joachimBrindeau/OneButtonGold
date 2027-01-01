@@ -7,7 +7,7 @@ function X.Open(r, earnStanding)
   for _, gate in ipairs({ "min", "max" }) do
     local limit = l[gate]
     if limit then
-      local key = "f" .. limit[1]
+      local key = P.StandingKey(limit[1])
       local held = ns.Sources.Have(key)
       if held == nil or limit[2] == nil then return false, "Unknown standing for " .. ns.Sources.BalanceName(key) end
       if gate == "min" and held < limit[2] and not earnStanding or gate == "max" and held >= limit[2] then
@@ -17,12 +17,7 @@ function X.Open(r, earnStanding)
   end
   local level = ns.Sources.LacksLevel(l.level)
   if level then return false, "Needs " .. level:lower() end
-  local some, all = false, true
-  for _, id in ipairs(l.before or {}) do
-    local done = C_QuestLog.IsQuestFlaggedCompleted(id)
-    some, all = some or done, all and done
-  end
-  if not (all or l.any and some) then return false, "Earlier quest required" end
+  if ns.Sources.MissingQuest(l) then return false, "Earlier quest required" end
   return true
 end
 
@@ -33,8 +28,8 @@ function X.Left(r)
 end
 
 function X.Room(key)
-  local id = tonumber(key:match("^c(%d+)$"))
-  if not id then return math.huge end
+  local kind, id = ns.Sources.CostOf(key)
+  if kind ~= "c" then return math.huge end
   local info = C_CurrencyInfo.GetCurrencyInfo(id)
   if not info or not info.maxQuantity then return 0, "Unknown cap for " .. ns.Sources.BalanceName(key) end
   if info.maxQuantity == 0 then return math.huge end
@@ -51,31 +46,33 @@ function X.Seconds(r, place)
   if place and pace then return pace + ns.Time.Rough(ns.Here(), place) end
 end
 
+-- Asks for each balance once. Also returns the answers, false for an unknown one.
+local function remember(read)
+  local known = {}
+  return function(key)
+    if known[key] == nil then known[key] = read(key) or false end
+    return known[key] or nil
+  end, known
+end
+
 function X.Quote(wage, owned, profile)
-  local cache, held = {}, {}
-  local function have(key)
-    if held[key] == nil then
-      local id = tonumber(key:match("^i(%d+)$"))
-      local count
-      if id and owned then count = owned(id) else count = ns.Sources.Have(key) end
-      held[key] = count or false
-    end
-    if held[key] ~= false then return held[key] end
-  end
-  local pricing
+  local cache = {}
+  local have = remember(function(key)
+    local id = owned and P.ItemOf(key)
+    if id then return owned(id) end
+    return ns.Sources.Have(key)
+  end)
   local env = { giving = X.Giving, open = X.Open, left = X.Left, room = X.Room,
-    exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause,
-    name = function(key) return ns.Sources.BalanceName(key) end }
+    exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause }
   return function(targets, available)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end
     if not X.Ready() then return nil, "Exchange facts are loading" end
-    if not pricing then
+    if not env.recipes then
       local S = ns.Sources
       env.vendor, env.price, env.seconds = S.VendorPrice, S.Price, S.CastTime
       env.recipes, env.skip = S.Recipes(), ns.db.never
-      env.missingTools = S.MissingTools
-      pricing = true
+      env.missingTools, env.name = S.MissingTools, S.BalanceName
     end
     available = available or have
     local keys = {}
@@ -89,11 +86,7 @@ function X.Quote(wage, owned, profile)
       end
       if same then return saved.chain, saved.why end
     end
-    local balances = {}
-    local function read(k)
-      if balances[k] == nil then balances[k] = available(k) or false end
-      if balances[k] ~= false then return balances[k] end
-    end
+    local read, balances = remember(available)
     local chain, why = P.Earn(targets, setmetatable({ have = read }, { __index = env }))
     cache[key] = { balances = balances, chain = chain, why = why }
     return chain, why

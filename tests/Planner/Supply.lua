@@ -56,15 +56,16 @@ eq(tenfold(200), 0, "one product must pay for all of a part at its usual price")
 eq(bargain(nil, nil, nil, { recipes = viaOre, prices = { [3] = sale(200), [6] = sale(50, nil, 200) }, free = { [1] = 1000 } }), 1, "but what we own and cannot sell is used up")
 do -- a chain can still be tried when its usual price does not pay, in case the materials are already owned
   local prices = { [3] = sale(200, 50), [6] = sale(50, nil, 200) }
-  local result = P.Plan(viaOre, G.env({ recipes = { [1] = { viaOre[2] } }, prices = prices,
-    paid = function() error("a purchase refused at the usual price does not need its recorded cost") end }), 100000)
+  local result = plan({ recipes = viaOre, prices = prices, budget = 100000,
+    paid = function() error("a purchase refused at the usual price does not need its recorded cost") end })
   eq(#result.lines, 0, "do not buy for a chain that only pays at today's price")
 end
 do -- materials we own count at what selling them would bring
   -- Ten of Item1 are owned, at this price each.
   local function using(inputs, prices, paid, gold)
-    return P.Plan({ recipe(3, inputs) }, G.env({ price = function(id) return prices[id] and sale(prices[id]) end,
-      free = function(id) return id == 1 and 10 or 0 end, paid = function(id) return id == 1 and paid or nil end }), gold)
+    local sales = {}
+    for id, price in pairs(prices) do sales[id] = sale(price) end
+    return plan({ recipes = { recipe(3, inputs) }, prices = sales, free = { [1] = 10 }, paid = function(id) return id == 1 and paid or nil end, budget = gold })
   end
   local function owned(price, material, paid)
     local p = using({ 1, 1 }, { [1] = material, [3] = price }, paid, 0)
@@ -75,6 +76,10 @@ do -- materials we own count at what selling them would bring
   local _, cheap = owned(200, 100, 40) eq(math.floor(cheap.profit + 0.5), 1500, "bought cheaper than today: what was paid counts, as in Earned")
   eq(cheap.wage, p.wage, "what was paid does not change which plan is best")
   eq(owned(106, 100, 100), 10, "finished with a small gain") eq(owned(200, 220, 100), 0, "selling them brings more")
+  eq(#plan({ recipes = { recipe(3, { 1, 1 }) }, prices = { [1] = sale(100), [3] = sale(90) }, vendor = { [1] = 10 }, free = { [1] = 10 }, budget = 0 }).lines, 1,
+    "what a vendor sells for less is worth no more than that")
+  p = plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(50, nil, 200), [3] = sale(200), [4] = sale(190) }, free = { [1] = 10 } })
+  eq(p.spend, 0, "what the first product used up is not bought for the second at a price that will not last")
   eq(owned(150, 100, 180), 0, "paused below what they cost") eq(owned(200, 100, 180), 10, "until the price covers it")
   local function mixed(paid) return using({ 1, 1, 6, 1 }, { [1] = 50, [3] = 200, [6] = 50 }, paid, 1000).lines end -- Item6 must be bought
   local l = mixed(120)[1] eq(l and l.unitCost >= 120 and l.spend > 0, true, "the rest is bought when the price covers all of it, at what we paid")
@@ -88,6 +93,9 @@ do -- materials we own count at what selling them would bring
   end
   p = withPaid({ r }, nil, { [1] = sale(100), [3] = sale(108), [6] = sale(1) }, { [1] = 1, [6] = 2 }, { [1] = 100 })
   eq(p.lines[1].left, 1, "the already-owned craft still covers its floor") eq(p.spend, 0, "nothing bought for the larger batch")
+
+  p = withPaid({ recipe(3, { 1, 1 }) }, nil, { [1] = sale(100), [3] = sale(1000, 100) }, { [1] = 1 }, { [1] = 180 })
+  eq(p.lines[1].left, 2, "one from what we own, one bought") eq(p.lines[1].unitCost, 180, "both count at the dearest, as they look the same")
 
   -- A dear reagent in a part carries through to the product. A dear copy of the part itself does too.
   local product, part, subpart = recipe(3, { 1, 2 }), recipe(1, { 7, 1 }), recipe(7, { 6, 1 })
@@ -138,8 +146,7 @@ local left, source = few(3, 1, 110) eq(left, 100, "the Auction House carries the
 do -- What a vendor has for resale does not add to what an AH check found for crafting.
   local material = sale(100, 500)
   material.supply = 5
-  local resale = { key = "v1", takes = { { { key = "i" .. 1, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } }, stock = 40 }
-  p = plan({ recipes = { recipe(3, { 1, 2 }), resale }, prices = { [1] = material, [3] = sale(420, 500) }, vendor = { [1] = 10 }, stock = { [1] = 40 }, budget = 10000 })
+  p = plan({ recipes = { recipe(3, { 1, 2 }), F.resale(1, 40) }, prices = { [1] = material, [3] = sale(420, 500) }, vendor = { [1] = 10 }, stock = { [1] = 40 }, budget = 10000 })
   eq(find(p, 3).left, 2, "only two crafts fit the five AH materials")
   eq(P.FromVendor(find(p, 1)), true, "resale counts against the vendor stock instead")
 end
@@ -165,20 +172,16 @@ local function claiming(held, craftPrice, resalePrice)
   local craft = recipe(3, { 1, 1 }, 1, 1)
   local resale = { key = "v5", takes = { {} }, gives = P.Balances(5, 1), stock = 1,
     exchange = { cost = 0, seconds = 0, costs = { { key = "c1", qty = 5 } }, chain = { peak = 0, claimed = { i1 = 1, c1 = 0 } } } }
-  local env = G.env({ recipes = { [3] = { craft } }, prices = { [1] = sale(100), [3] = sale(craftPrice), [5] = sale(resalePrice) },
-    free = function(id) return id == 1 and held or 0 end })
-  env.profile = P.BASE
-  return P.Plan({ craft, resale }, env, 1000000)
+  return plan({ recipes = { craft, resale }, prices = { [1] = sale(100), [3] = sale(craftPrice), [5] = sale(resalePrice) }, free = { [1] = held } })
 end
-p = claiming(1, 2000, 3000)
-eq(#p.lines, 2, "the resale takes the held item and the craft still pays")
-eq(p.spend, 100, "so the craft buys its own")
-p = claiming(1, 3000, 2000)
-eq(#p.lines, 2, "a resale whose input the craft took still pays")
-eq(p.spend, 100, "with the price of another one")
+for _, t in ipairs({ -- held, the price of the craft and of the resale, then what the plan spends
+  { 1, 2000, 3000, 100, "the resale takes the held item and the craft still pays", "so the craft buys its own" },
+  { 1, 3000, 2000, 100, "a resale whose input the craft took still pays", "with the price of another one" },
+  { 2, 2000, 3000, 0, "enough for both", "and nothing to buy" },
+}) do
+  p = claiming(t[1], t[2], t[3])
+  eq(#p.lines, 2, t[5]) eq(p.spend, t[4], t[6])
+end
 p = claiming(1, 3000, 110)
 eq(#p.lines, 1, "but not when that costs more than it brings")
 eq(p.lines[1].output, 3, "the better product keeps it")
-p = claiming(2, 2000, 3000)
-eq(#p.lines, 2, "enough for both")
-eq(p.spend, 0, "and nothing to buy")

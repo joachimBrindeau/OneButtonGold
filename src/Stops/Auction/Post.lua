@@ -2,7 +2,7 @@
 local _, ns = ...
 local A = ns.Auction
 
-local silent = {} -- goods to post whose price did not come in time
+local silent = {} -- by item: when we gave up waiting for the price of goods to post. They stay in the bags until it comes
 local posting -- when we last asked to post and its button text, until the goods leave the bags
 local waitingSince -- first goods seen in this wait that the game does not let us post yet, independent of price lookups
 local stuck = {} -- why, by item: "asked" once their data was asked for, true once the log says it
@@ -16,7 +16,7 @@ local ours -- true while we post: posts made by hand in Blizzard's window go thr
 local awaited = {} -- posts whose goods have not all left the bags, oldest first: { id, loc, sent, text, left, unit, cost, gain, loss, answer }
 local refused = 0 -- how many of those the game refused. It does not say which
 local multisell -- the tracked post in Blizzard's multisell, if any
-local function late(p) return not ns.Awaiting(p.sent) end
+local function late(p) return not ns.Recent(p.sent) end
 -- Stops waiting for the posts that pass the test, and for all once only refused ones are left: goods that leave the
 -- bags after that were used or sold elsewhere.
 local function forget(test, cancelled)
@@ -37,13 +37,18 @@ function A.ForgetPosts()
   forget(late)
 end
 
+-- Nothing more of this post will leave the bags.
+local function ended(p)
+  if posting == p then posting = nil end
+  if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
+end
+
 -- This many goods of a post left the bags.
 local function left(p, n)
   p.left = p.left - n
   if p.left == 0 then
-    if posting == p then posting = nil end
     if p.run then done = done + 1 end
-    if p.answer then p.answer() end -- the next auction of these goods needs no new lookup
+    ended(p)
   end
   A.Recount()
   -- Now, because the Auction House can close before our auctions are counted again.
@@ -83,16 +88,18 @@ local function await(line, loc, qty, unit, item, bid)
   end, "post")
 end
 
+-- The second choice in Blizzard's list of durations. Not the player's last one there: deposits would change with it.
+local DURATION = 2
 local function post(line, loc, qty, unit, status)
   await(line, loc, qty, unit, status ~= Enum.ItemCommodityStatus.Commodity)
   posting.run = true
   ours = true
   if status == Enum.ItemCommodityStatus.Commodity then
-    if C_AuctionHouse.PostCommodity(loc, 2, qty, unit) then
-      AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, 2, qty, unit)
+    if C_AuctionHouse.PostCommodity(loc, DURATION, qty, unit) then
+      AuctionHouseFrame.CommoditiesSellFrame:CachePendingPost(loc, DURATION, qty, unit)
     end
-  elseif C_AuctionHouse.PostItem(loc, 2, qty, nil, unit) then
-    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, 2, qty, nil, unit)
+  elseif C_AuctionHouse.PostItem(loc, DURATION, qty, nil, unit) then
+    AuctionHouseFrame.ItemSellFrame:CachePendingPost(loc, DURATION, qty, nil, unit)
   end
   ours = nil
 end
@@ -131,9 +138,9 @@ hooksecurefunc("StaticPopup_OnHide", function(dialog)
   for _, frame in ipairs({ AuctionHouseFrame.CommoditiesSellFrame, AuctionHouseFrame.ItemSellFrame }) do
     local cancelled = posting
     if cancelled and not cancelled.confirmed and frame.pendingPost and frame.pendingPost[1] == cancelled.loc then
-      posting, frame.pendingPost = nil, nil
+      frame.pendingPost = nil
       forget(function(p) return p == cancelled end, cancelled)
-      if cancelled.answer then cancelled.answer() end
+      ended(cancelled)
     end
   end
   ns.RefreshStep()
@@ -153,6 +160,7 @@ end
 
 -- The part of the listings that is too small to matter: so few sell out soon.
 A.FEW = 0.05
+local ABSURD = 1.5 -- times the usual price: we never ask more
 
 -- The lowest listing worth matching. A few units below our cost do not count.
 -- Nil when that would lose money, with the price we would have to match. Else also the cheapest, nil without listings.
@@ -165,7 +173,7 @@ function A.MatchPrice(line, qty, tiers)
   end
   if below >= A.FEW * math.max(qty, listed) then return nil, cheapest end
   -- Do not follow a lone absurd listing.
-  local unit = math.min(lowest or line.usual, math.ceil(line.usual * 1.5))
+  local unit = math.min(lowest or line.usual, math.ceil(line.usual * ABSURD))
   if unit >= floor then return unit, cheapest end
   return nil, unit
 end
@@ -211,7 +219,7 @@ local function priceStep(goods)
         end
         return A.CheckingStep("post", g.id, "Looking up what others ask for it now", done + i, done + #goods)
       end
-      priced[g.id], silent[g.id] = tiers and true, not tiers or nil
+      priced[g.id], silent[g.id] = tiers and true, not tiers and time() or nil
     end
   end
   running = true
@@ -219,12 +227,9 @@ end
 
 -- What to ask for these goods. Nil when it would lose money: then they are put on hold.
 local function priceOf(g, tiers)
-  -- No answer: take the last scan as the only listing. Without a scan, the usual price counts.
-  local seen = not tiers and ns.Sources.Price(g.id)
-  local unit, low = A.MatchPrice(g.line, g.line.toPost, tiers or seen and { { price = seen.now, qty = math.huge } } or {})
+  local unit, low = A.MatchPrice(g.line, g.line.toPost, tiers)
   g.unit, g.margin = unit, ns.Planner.Net(unit or low) - g.line.unitCost
   g.from = low and "Cheapest now: " .. ns.Money(low) or "None on sale now"
-  if not tiers then g.from = low and "No answer, so this is from the last scan" or "No answer, so this is its usual price" end
   if unit then return true end
   -- A vendor pays more: no longer to post, so that he gets it.
   if g.line.spare and ns.Planner.Least(g.line) > g.line.unitCost then
@@ -247,26 +252,40 @@ local function offer(g, remaining)
     ("Profit if all sell: %s (%s each)\n%s"):format(ns.Signed(each * g.qty, ns.Rounded), ns.Signed(each, ns.Rounded), g.from), { line = line })
 end
 
+-- Goods without a price hold up nothing, and are never posted at a guess: asked again now and then, behind all else.
+local function askSilent(goods)
+  local again = {}
+  for _, g in ipairs(goods) do
+    if silent[g.id] and not ns.Recent(silent[g.id]) then again[#again + 1], silent[g.id] = g.id, time() end
+  end
+  if again[1] then A.AskAgain(again) end
+end
+-- The line whose goods wait for a price the longest.
+function A.SilentPost()
+  local first
+  for _, l in ipairs(ns.Lines()) do
+    local at = ns.ReadyToPost(l) and silent[l.output]
+    if at and (not first or at < silent[first.output]) then first = l end
+  end
+  return first
+end
+
 local function postStep()
   local goods, unknown, reasons = postable()
   local checking = not running and priceStep(goods)
   if checking then return checking end
-  local remaining, known, guess, old, open = 0, nil, nil, {}, nil
+  local remaining, known, old, open = 0, nil, {}, nil
   for _, g in ipairs(goods) do
     local tiers = A.Known("post", g.id)
-    if tiers then silent[g.id] = nil end -- a late answer: once it is too old, it is asked again
-    if not (tiers or silent[g.id] or priced[g.id]) then open, remaining = open or g, remaining + 1 -- still on its way
-    elseif not tiers and not silent[g.id] then old[#old + 1], remaining = g.id, remaining + 1
-    elseif priceOf(g, tiers) then
+    if tiers then
+      silent[g.id] = nil -- a late answer: once it is too old, it is asked again
+      if priceOf(g, tiers) then known, remaining = known or g, remaining + 1 end
+    elseif not silent[g.id] then
       remaining = remaining + 1
-      if tiers then known = known or g else guess = guess or g end
+      if priced[g.id] then old[#old + 1] = g.id else open = open or g end -- open: still on its way
     end
   end
   if known then return offer(known, remaining) end
-  if guess then
-    A.Lookup("post", guess.id) -- keeps asking: an answer that comes late still counts
-    return offer(guess, remaining)
-  end
   if open and running then -- new goods, or a late answer that got too old: nothing asks for their price any more
     running = false
     return postStep()
@@ -278,8 +297,9 @@ local function postStep()
     return postStep()
   end
   newRun()
+  askSilent(goods)
   if not unknown then waitingSince = nil
-  elseif ns.Awaiting(waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
+  elseif ns.Recent(waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
   else
     for id, why in pairs(reasons) do
       if stuck[id] ~= true then stuck[id] = true ns.Log("held", { id = id, why = why }) end
@@ -292,7 +312,7 @@ function A.PostStep()
     if StaticPopup_FindVisible("AUCTION_HOUSE_POST_WARNING") then
       return ns.Step("post", "Review the Auction House warning", nil, "Accept or cancel the post in the popup.")
     end
-    if ns.Awaiting(posting.sent) then return ns.Waiting("post", posting.text) end
+    if ns.Recent(posting.sent) then return ns.Waiting("post", posting.text) end
   end
   return postStep()
 end
@@ -318,9 +338,8 @@ ns.On("AUCTION_MULTISELL_FAILURE", function()
   if not p or p.left == 0 then return end
   p.left = math.min(p.left, math.max(0, p.sold - (p.qty - p.left)))
   if p.left == 0 then
-    if posting == p then posting = nil end
     forget(function(other) return other == p end, p)
-    if p.answer then p.answer() end
+    ended(p)
   end
   ns.Refresh()
 end)

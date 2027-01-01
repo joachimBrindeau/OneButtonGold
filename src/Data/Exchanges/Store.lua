@@ -42,5 +42,4 @@ function X.Giving(key) return giving[key] or {} end
 -- Those that take it, in any of their alternatives.
 function X.Taking(key) return taking[key] or {} end
 function X.OfQuest(quest) return all["q" .. quest] end
-function X.OfUse(item) return all["u" .. item] end
 function X.Each(fn) for _, r in pairs(all) do fn(r) end end

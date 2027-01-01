@@ -4,7 +4,7 @@ G.new()
 local eq = G.eq
 
 local line = { unitCost = 1, price = 2, usual = 3, days = 6 }
-local step, age, budget, ran, planned, skipped, skippedLine = { phase = "plan", text = "Make a plan" }, nil, 20000, 0, 0, nil, nil
+local step, budget, ran, planned, skipped, skippedLine = { phase = "plan", text = "Make a plan" }, 20000, 0, 0, nil, nil
 local lines = {}
 local scanningNow = false
 local stale, allowed = false, nil
@@ -19,7 +19,7 @@ local C = { Setup = function() return setup end, Progress = function() return 0,
   SkipItem = function(item) skipped, skippedLine = "once", item.line end }
 local on = {}
 local left = 0
-local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { Professions = function() return {} end, OLD = 86400, ScanAge = function() return age end }, Lines = function() return lines end,
+local ns = { LOSS = "Would lose %s each", Time = { Left = function() return left end, Away = function(near) return near.away end }, Step = function(p, t, r) return { phase = p, text = t, run = r } end, at = {}, logged = 0, db = { size = { 450, 500 } }, Core = C, Planner = { Net = function(price) return price * 0.95 end }, char = {}, On = function(e, f) on[e] = f end, LessonKey = function(l) return l.slots and "b" .. l.item or "r" .. l.recipe end, Sources = { Professions = function() return {} end, OLD = 86400 }, Lines = function() return lines end,
   Name = function(id) return "Item" .. id end, Money = function(c) return c .. "c" end, Rounded = function(c) return c .. "c" end, Signed = function(c, money) return "+" .. money(c) end }
 ns.InReach = function() return false end
 ns.Settling, ns.Redrawing = function() return false end, function() return false end
@@ -34,11 +34,13 @@ C.Profile = function() return earner end
 ns.Planner.PROFILES = { earner }
 ns.Collector = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
-ns.Duration = function(seconds) return SecondsToTime(math.max(60, seconds), true, false, 2) end
 local timeLeft = ns.Time.Left
 local text = { On = ns.On, Once = function(fn) return fn end }
 G.load(text, function(f) return f == "src/Base/Text.lua" end)
-ns.ItemProgress, ns.Many, ns.Once = text.ItemProgress, text.Many, text.Once
+ns.ItemProgress, ns.Many, ns.Once, ns.Duration = text.ItemProgress, text.Many, text.Once, text.Duration
+local ways = { Sources = {} }
+G.load(ways, function(f) return f == "src/Data/Recipes/Ways.lua" end)
+ns.Sources.PriceUnknown = ways.Sources.PriceUnknown
 ns.char.deliveries = {}
 G.ns = ns G.load(ns, function(f)
   return G.window(f) or f:find("^src/Addons/") or f == "src/Plan/TimeLeft.lua" or f == "src/Plan/Deliveries.lua"
@@ -55,15 +57,15 @@ SlashCmdList.ONEBUTTONGOLD() eq(#G.rows, 2, "opens anywhere with no scan and no 
 do -- the minimap button
   local button = OneButtonGoldMinimapButton
   eq(button.point, "CENTER", "has a first place")
-  button.scripts.OnClick(button, "LeftButton") eq(OneButtonGoldFrame.shown, false, "the minimap button closes the window")
-  button.scripts.OnClick(button, "LeftButton") eq(OneButtonGoldFrame.shown, true, "and opens it")
-  GameTooltip.lines = {} button.scripts.OnEnter(button) G.has(table.concat(GameTooltip.lines, "\n"), "Drag to move") GameTooltip.lines = {}
+  G.click(button) eq(OneButtonGoldFrame.shown, false, "the minimap button closes the window")
+  G.click(button) eq(OneButtonGoldFrame.shown, true, "and opens it")
+  G.has(G.tip(button), "Drag to move") GameTooltip.lines = {}
 end
 do -- the gold bar
   local bar = OneButtonGoldFrame.gold
-  local function tip() GameTooltip.lines = {} bar.scripts.OnEnter(bar) return table.concat(GameTooltip.lines, "\n") end
+  local function tip() return G.tip(bar) end
   eq(bar.moneyType, "STATIC", "not the player's gold") eq(bar.GoldButton.shown, false, "nor its coins")
-  eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Paid for"), nil, "nothing at work")
+  eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Gold at work"), nil, "nothing at work") eq(tip():find("Earned"), nil, "nor an amount that nobody earned")
   local estimate, calls = ns.Time.Left, 0
   ns.Time.Left = function() calls = calls + 1 return estimate() end
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
@@ -73,12 +75,12 @@ do -- the gold bar
   C.Progress = function() return 1, 6 end ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: 1 of 6 done", "how far the plan is") C.Progress = function() return 0, 0 end ns.UI.Refresh()
   ns.char.plan.points = { Cooking = 3, Alchemy = 1 } ns.UI.Refresh() eq(bar.rate.text, "Expect about +4 skill", "a plan for skill says so") ns.char.plan.points = nil ns.UI.Refresh()
   eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
-  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Profit so far +700c") G.has(tip(), "still have 300c")
-  ns.char.limit = 900 G.has(tip(), "300c of 900c")
+  G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Earned +700c") G.has(tip(), "Gold at work 300c")
+  ns.char.limit = 900 G.has(tip(), "Gold at work 300c of 900c")
   earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
 end
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
-G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") eq(#G.rows, 3, "a step expands")
+G.click(G.rows[1].row) eq(#G.rows, 3, "a step expands")
 G.has(G.rows[1].row.sign.atlas, "list-minus") G.has(G.rows[2].row.text, "Item1") eq(G.rows[2].row.sign.shown, false, "no sign on an item")
 G.has(G.rows[3].row.sign.atlas, "list-plus") eq(G.rows[3].row.mouse, true, "a step can be clicked")
 local phases = C.Phases C.Phases = function() return {} end ns.UI.Refresh()
@@ -86,7 +88,7 @@ eq(#G.rows, 1, "never an empty window") eq(G.rows[1].text, "Nothing to do yet", 
 C.Phases = phases ns.UI.Refresh()
 G.rows[1].row.scripts.OnEnter(G.rows[1].row) eq(#GameTooltip.lines, 0, "no tooltip on a step")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) assert(#GameTooltip.lines >= 5, "item tooltip explains the price")
-G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
+G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(skipped, "never", "right-click menu")
 OneButtonGold_Next() eq(ran, 1, "key does the next step when open")
 SlashCmdList.ONEBUTTONGOLD() OneButtonGold_Next() eq(ran, 1, "key only opens the window when closed")
 SlashCmdList.ONEBUTTONGOLD() lines, step = { line }, { phase = "buy", text = "Buy", here = true, run = function() end }
@@ -102,7 +104,7 @@ end
 
 -- The gear beside the other icons opens the settings.
 ns.UI.AskSettings = function() asked = asked + 1 end
-local amount = OneButtonGoldFrame.amount amount.scripts.OnClick(amount) eq(asked, 1, "opens settings")
+local amount = OneButtonGoldFrame.amount G.click(amount) eq(asked, 1, "opens settings")
 -- A step that casts a spell: only a secure button may do it, and nothing secure may be touched in combat.
 local cast = OneButtonGoldCastButton
 eq(cast.shown, false, "no spell button on a normal step")
@@ -116,6 +118,14 @@ G.secondKey = "H" on.UPDATE_BINDINGS()
 eq(G.keys.G, nil, "the former second key is given back") eq(G.keys.H, "OneButtonGoldCastButton", "its replacement casts")
 G.secondKey = nil on.UPDATE_BINDINGS() eq(G.keys.H, nil, "removing the second key gives it back")
 eq(G.keys.F, "OneButtonGoldCastButton", "secondary key edits keep the primary override")
+do -- other addons and macros can bind more keys than the game's own settings show
+  local keys = GetBindingKey
+  GetBindingKey = function() return "F", "G", "H" end on.UPDATE_BINDINGS()
+  eq(G.keys.H, "OneButtonGoldCastButton", "a third key casts too")
+  GetBindingKey = function() return "F", "G", "J" end on.UPDATE_BINDINGS()
+  eq(G.keys.J, "OneButtonGoldCastButton", "so does another third key") eq(G.keys.H, nil, "and the former one is given back")
+  GetBindingKey = keys on.UPDATE_BINDINGS() eq(G.keys.H, nil, "and is given back")
+end
 eq(cast.over, OneButtonGoldFrame.go, "lies on the main button, so it follows every move and scale")
 cast.attributes.spell = "untouched" ns.UI.Refresh() ns.UI.Dock(G.frame())
 eq(cast.attributes.spell, "untouched", "a refresh between press and release changes nothing")
@@ -138,7 +148,7 @@ OneButtonGold_Toggle() step = { phase = "plan", text = "Make a plan" } ns.UI.Ref
 -- Buy items: how far along each one is, and why a product was chosen.
 local item = { id = 1, qty = 7, line = { key = "r31", unitCost = 100, price = 200, usual = 300, days = 6 } }
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
-local function hover() ns.UI.Refresh() GameTooltip.lines = {} local r = G.rows[2].row r.scripts.OnEnter(r) return table.concat(GameTooltip.lines, "\n") end
+local function hover() ns.UI.Refresh() return G.tip(G.rows[2].row) end
 G.has(hover(), "A 90% return") eq(G.rows[2].text, "Item1 x7", "the amount after the name, as in the log") eq(G.rows[2].row.note.text, "", "nothing at the right")
 item.bags, item.mail = 3, 4 G.has(hover(), "In mail") eq(G.rows[2].text, "Item1", "progress says the amount") eq(G.rows[2].row.note.text, "7 of 14", "in the bags and the mail, out of all needed")
 item.bags, item.mail = 0, 0 hover() eq(G.rows[2].row.note.text, "0 of 7", "nothing yet")
@@ -203,11 +213,11 @@ hover() over.scripts.OnLeave(over) eq(over.shown, false, "gone with the mouse") 
 hover() on.PLAYER_REGEN_DISABLED() eq(over.shown, false, "gone before a fight") G.combat = true hover() eq(over.shown, false, "not in a fight") G.combat = false
 hover() OneButtonGold_Toggle() eq(over.shown, false, "closes with the window") OneButtonGold_Toggle()
 craft.spell = nil hover() eq(over.shown, false, "not when the profession is already open")
-sought = nil G.has(hover(), "Click to find it") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(sought, craft.craft, "found in the open window")
+sought = nil G.has(hover(), "Click to find it") G.click(G.rows[2].row) eq(sought, craft.craft, "found in the open window")
 -- The gear at the left of a row opens the same menu. The game shows it under the mouse.
 do
   hover() local r = G.rows[2].row eq(r.menu.shown, true, "on a product") eq(r.gear.shown, true, "drawn with the highlight")
-  G.menu = {} r.menu.scripts.OnClick(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
+  G.menu = {} G.click(r.menu) eq(G.menu["Never suggest"] ~= nil, true, "the same menu")
   craft.spell = "Cooking" hover() eq(over.inset, 20, "the spell button leaves it free") eq(over.gear.shown, true, "and draws it too")
   craft.line = nil ns.UI.Refresh() eq(over.shown, false, "the old gear hitbox cannot survive the redraw")
   hover() eq(over.inset, 0, "a part has no menu: all of the row casts") eq(over.gear.shown, false, "no gear") eq(G.rows[2].row.menu.shown, false, "nor its button")
@@ -216,24 +226,61 @@ end
 -- A material at the Auction House: a click shows the materials in the Auction House.
 local shops = 0 ns.Auction = { Shop = function() shops = shops + 1 end } item.shop = true
 C.Phases = function() return { { key = "buy", label = "Buy", items = { item } } } end
-G.has(hover(), "in the Auction House") G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "opens the list")
-G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
-item.shop = nil hover() G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(shops, 1, "not away from the Auction House")
+G.has(hover(), "in the Auction House") G.click(G.rows[2].row) eq(shops, 1, "opens the list")
+G.click(G.rows[2].row, "RightButton") eq(shops, 1, "not with the right button")
+item.shop = nil hover() G.click(G.rows[2].row) eq(shops, 1, "not away from the Auction House")
 eq(G.rows[2].row:GetHighlightTexture().alpha, 0, "losing the action redraws the highlight even with identical text")
 -- A recipe worth learning: what it costs, what it adds, and a click marks its vendor.
 local pinned C.PinLesson = function(l) pinned = l end
 local lesson = { id = 50, qty = 1, learn = { cost = 100, gain = 900, from = "vendor", about = true } }
 C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
 G.has(hover(), "mark the nearest vendor") eq(G.rows[2].row.note.text, "+900c a plan", "what it adds") G.has(hover(), "1 plan")
-lesson.learn.cost, lesson.learn.skill, lesson.learn.prof = 2000, 150, "Tailoring" G.has(hover(), "3 plans") G.has(hover(), "Tailoring 150") G.has(hover(), "raise your skill")
-G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(pinned, lesson.learn, "marks it")
+lesson.learn.cost, lesson.learn.skill, lesson.learn.prof, lesson.learn.needs = 2000, 150, "Tailoring", { "Tailoring 150", skill = 150 } G.has(hover(), "3 plans") G.has(hover(), "Tailoring 150") G.has(hover(), "raise your skill")
+G.click(G.rows[2].row) eq(pinned, lesson.learn, "marks it")
+do -- The tooltip promises a click exactly when the click does something.
+  for _, case in ipairs({
+    { "a shop without a known place", { from = "vendor", title = "Shop", stop = "vendorShop", cost = 100, gain = 900 } },
+    { "a quest with a known place", { from = "quest", title = "Errand", stop = "questErrand", cost = 100, gain = 900, place = {} }, "Click to mark it on your map" },
+    { "a trainer by his name", { from = "trainer", who = "Ann", cost = 100, gain = 900 }, "Click to mark the nearest trainer on your map" },
+    { "the Auction House", { from = "ah", cost = 100, gain = 900 } },
+  }) do
+    local what, learn, hint = unpack(case, 1, 3)
+    lesson.learn, pinned = learn, nil
+    local told = hover():match("Click to mark[^\n]*")
+    G.click(G.rows[2].row)
+    eq(told, hint, what .. ": what the tooltip says") eq(pinned, hint and learn, what .. ": what the click does")
+  end
+end
+do -- What a recipe costs and who has it reads the same in the list and in both tooltips.
+  local function costs(price, extra) return price .. "c" .. (extra and " and " .. extra[1].qty .. " tokens" or "") end
+  ns.Sources.CostText = costs
+  for _, case in ipairs({
+    { { from = "trainer", title = "Ann", place = {}, ask = true, cost = 0 }, "Costs Only the trainer tells his price", "Taught by Ann" },
+    { { from = "vendor", title = "Shop", ask = true, cost = 0 }, "Costs Unknown until you visit", "Sold by Shop" },
+    { { from = "vendor", title = "Shop", cost = 45, costs = { { key = "c9", qty = 3 } } }, "Costs 45c and 3 tokens", "Sold by Shop" },
+    { { from = "ah", title = "Auction House", cost = 45 }, "Costs 45c", "Sold at the Auction House" },
+  }) do
+    local learn, cost, who = unpack(case)
+    learn.stop = "stop" lesson.learn = learn
+    G.has(hover(), cost) G.has(hover(), who) eq("Costs " .. G.rows[2].note, cost, "the list says the same")
+    learn.gain, learn.worth = 900, 500
+    G.has(hover(), cost) G.has(hover(), who) eq(hover():find("Worth paying up to 500c", 1, true) ~= nil, learn.ask or false, "a limit only for an unknown price")
+  end
+  lesson.learn = { from = "vendor", title = "Shop", stop = "stop", cost = 0, costs = {} }
+  eq(hover():find("Costs", 1, true), nil, "an empty list of costs is no cost") eq(G.rows[2].note, "Free", "and the list says so")
+  lesson.learn = { from = "trainer", who = 12, cost = 40, gain = 900 } G.has(hover(), "Taught by a trainer")
+  lesson.learn = { from = "trainer", who = { 12 }, title = "Unknown place", stop = "trainerUnknown place", cost = 40, gain = 900 }
+  G.has(hover(), "Taught by a trainer") -- one whose place nobody knows has no name either
+  lesson.learn = { from = "bags", slots = 4, cost = 40, gain = 900 } G.has(hover(), "You have it in your bags") G.has(hover(), "Would bring after the cut 40c")
+  lesson.learn = { from = "craft", slots = 4, cost = 40, gain = 900 } G.has(hover(), "Made by your plan")
+end
 -- Locked until every profession was open once: a list of them instead of the plan, and nothing to type or plan.
 local normal = step
 step = { phase = "craft", text = "Open Cooking", spell = "Cooking" }
 setup = { { name = "Tailoring", spell = "Tailoring", read = true }, { name = "Cooking", spell = "Cooking", read = false } }
 ns.UI.Refresh() eq(amount.shown, true, "settings are available while planning is locked")
 eq(#G.rows, 3, "a title and two professions") eq(G.rows[1].text, "Set up to unlock planning", "the title") eq(G.rows[1].note, "1 of 2", "progress") eq(G.rows[2].note, "Done", "read") eq(G.rows[3].note, "Click to open", "not read")
-for _, r in ipairs(G.rows) do r.row.scripts.OnClick(r.row, "LeftButton") r.row.scripts.OnClick(r.row, "RightButton") end
+for _, r in ipairs(G.rows) do G.click(r.row) G.click(r.row, "RightButton") end
 G.has(G.rows[2].icon, "ReadyCheck-Ready") G.has(G.rows[3].icon, "ReadyCheck-Waiting")
 G.rows[2].row.scripts.OnEnter(G.rows[2].row) eq(over.shown, false, "nothing to open") G.rows[3].row.scripts.OnEnter(G.rows[3].row)
 eq(over.shown, true, "a click opens it") eq(over.attributes.spell, "Cooking", "the right one")
@@ -256,7 +303,7 @@ end
 do
   C.Phases = function() return { { key = "a", label = "A", items = { { id = 1, qty = 1 } } }, { key = "b", label = "B", items = { { id = 2, qty = 1 } } } } end
   local function at(phase) step = { phase = phase, text = phase } ns.UI.Refresh() end
-  local function click(i) G.rows[i].row.scripts.OnClick(G.rows[i].row, "LeftButton") end
+  local function click(i) G.click(G.rows[i].row) end
   at("a") eq(#G.rows, 3, "opened") eq(G.rows[2].id, 1, "the right one") at("b") eq(#G.rows, 3, "one closes, one opens") eq(G.rows[3].id, 2, "the next")
   eq(G.rows[1].active, false, "not the current step") eq(G.rows[2].active, true, "the current one stands out")
   click(2) eq(#G.rows, 2, "closed by the player") at("b") eq(#G.rows, 2, "stays closed") click(1) at("a") at("b") eq(#G.rows, 4, "opened by the player: stays open")
@@ -296,24 +343,24 @@ do
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to allow it") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "right-click to leave it out")
-  G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
+  G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn = { item = 60, slots = 10, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Bag slots +10") G.has(hover(), "More room saves trips")
-  G.rows[2].row.scripts.OnClick(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")
+  G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")
   item.learn, item.bags, item.mail, item.limit = nil, 0, 0, 12 G.has(hover(), "Pay at most")
   -- The main button tells its key.
   local previous = step
   for _, offer in ipairs({ { run = C.Run, button = OneButtonGoldFrame.go }, { spell = "Cooking", button = cast } }) do
     step = { phase = "plan", text = "Make a plan", run = offer.run, spell = offer.spell } ns.UI.ShowStep()
     local b = offer.button
-    GameTooltip.lines = {} b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
+    G.has(G.tip(b), "Your key: <F>") G.key = nil b.scripts.OnEnter(b) G.has(table.concat(GameTooltip.lines), "Set a key") G.key = "F"
   end
   step = previous ns.UI.ShowStep()
 end
 -- Items have their quality colour, and a modified click links them like anywhere in the game.
 do
   C.Phases = function() return { { key = "buy", label = "Buy", items = { { id = 3, qty = 1, shop = true } } } } end
-  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") end
-  G.has(G.rows[2].row.text, "<blue>Item3") local before = shops G.shift = true G.rows[2].row.scripts.OnClick(G.rows[2].row, "LeftButton") eq(G.linked, "link", "linked") eq(shops, before, "and nothing else") G.shift = nil
+  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.click(G.rows[1].row) end
+  G.has(G.rows[2].row.text, "<blue>Item3") local before = shops G.shift = true G.click(G.rows[2].row) eq(G.linked, "link", "linked") eq(shops, before, "and nothing else") G.shift = nil
   eq(guided[1], step, "the arrow gets every step") eq(fresh > 0, true, "looks for newer prices when opened")
 end
 -- It opens by itself only where there is something to do.
@@ -343,17 +390,28 @@ do
   eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances", "what it adds")
   eq(row("Turn on or update Polestar or Shortest Path Forever") ~= nil, true, "installed, but off") eq(row("Optional addon: TomTom") ~= nil, true, "each one")
   setup = nil ns.UI.Refresh() eq(row("Nothing to do yet") ~= nil, true, "still says so") local header = row("Set up more addons") eq(header.note, "7 missing", "one line after the setup")
-  eq(row("Optional addon: TomTom"), nil, "closed") header.row.scripts.OnClick(header.row, "LeftButton") eq(row("Optional addon: TomTom") ~= nil, true, "a click opens it")
-  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar = {}, {}, {}, function() end, {}, { Nav = { API = { version = 1 } } }
+  eq(row("Optional addon: TomTom"), nil, "closed") G.click(header.row) eq(row("Optional addon: TomTom") ~= nil, true, "a click opens it")
+  G.allTheThings({})
+  QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, Polestar = {}, {}, {}, function() return { Support = G.zones() } end, { Nav = { API = { version = 1 } } }
   ns.UI.Refresh() eq(row("Set up more addons").note, "1 missing", "only ForeverDB")
   C_AddOns.IsAddOnLoadable = function(name, _, demand) return name == "ForeverDB" and demand end ns.UI.Refresh() eq(row("Set up more addons"), nil, "installed, though it loads later: gone")
   QuestieLoader, TomTom, TSM_API, GetLibQuestieDB, ATTC, Polestar, C_AddOns.IsAddOnLoadable, C_AddOns.DoesAddOnExist = loader, tomtom, tsm, db, att, nav, loadable, exists
   ns.MissingAddons, lines, C.Phases, ns.UI.open.addons = function() return {} end, kept, phases, nil ns.UI.Refresh()
 end
+do -- A name has the colour of a quality only once the game told that quality.
+  local real = C_Item.GetItemQualityByID
+  C_Item.GetItemQualityByID = function() end
+  C.Phases = function() return { { key = "buy", label = "Buy", items = { { id = 3, qty = 1 } } } } end
+  local asked, color = nil, ColorManager.GetColorDataForItemQuality
+  ColorManager.GetColorDataForItemQuality = function(q) asked = q return color(q) end
+  ns.UI.Refresh() eq(asked, nil, "no quality is guessed") G.has(G.rows[2].row.text, "Item3")
+  C_Item.GetItemQualityByID = real ns.UI.Refresh() eq(asked, 3, "the real one, once it is there") G.has(G.rows[2].row.text, "<blue>Item3")
+  ColorManager.GetColorDataForItemQuality = color
+end
 -- Only rows that do something on a click light up. Crafts have the colour of their difficulty.
 do
   C.Phases = function() return { { key = "buy", label = "Buy", items = { { id = 1, qty = 2, line = line }, { id = 2, qty = 5, done = 1, craft = {}, points = 0.75 }, { id = 3, qty = 1, craft = {}, points = 1 } } } } end
-  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.rows[1].row.scripts.OnClick(G.rows[1].row, "LeftButton") end
+  step = { phase = "buy", text = "Buy" } ns.UI.Refresh() if not G.rows[2] then G.click(G.rows[1].row) end
   local function lit(i) return G.rows[i].row:GetHighlightTexture().alpha end
   eq(lit(1), 1, "a header") eq(lit(2), 0, "goods to post") eq(lit(3), 1, "a craft")
   eq(G.rows[3].note, "<yellow>1 of 6", "yellow") eq(G.rows[4].note, "<orange>Gives skill", "orange")
@@ -367,7 +425,7 @@ do
   kind({ icon = "i" }, GameFontHighlight, false, 4, "a line") kind({ icon = "i", done = true }, GameFontDisable, false, 4, "a line that is done")
   local planned = ns.char.plan lines, ns.char.plan = {}, { profit = 0, spend = 0, why = { { "Why" }, { "What to do" } } }
   local rows = ns.UI.PlanRows() eq(rows[1].active, true, "the reason stands out") eq(rows[2].active, false, "what to do does not") ns.char.plan = planned
-  left = 0 local stats = ns.UI.LogPlanStats({ spend = 1, profit = 2, points = { Cooking = 3, Alchemy = 0.25 } })
+  local stats = ns.UI.LogPlanStats({ spend = 1, profit = 2, points = { Cooking = 3, Alchemy = 0.25 } }, nil, 0)
   eq(#stats, 4, "a row for each profession") eq(stats[3].text .. ": " .. stats[3].note, "Expect Alchemy: about +1 skill", "by name") eq(stats[4].note, "about +3 skill", "and the other")
 end
 
@@ -381,7 +439,7 @@ do
     return n
   end
   eq(rowsForAddon("AllTheThings"), 1, "the default profile names the missing exchange addon once")
-  ATTC = {}
+  G.allTheThings({})
   eq(rowsForAddon("QuestieDB"), 1, "the default profile names the other missing exchange addon")
   ATTC = nil
 end
@@ -390,8 +448,8 @@ do
   local core = G.start(true)
   OneButtonGoldFrame:Show()
   local gear, menu = OneButtonGoldFrame.amount, OneButtonGoldFrame.profile
-  local function open() gear.scripts.OnClick(gear, "LeftButton") return G.settings().options end
-  local function tip() gear.scripts.OnEnter(gear) return table.concat(GameTooltip.lines, "\n") end
+  local function open() G.click(gear) return G.settings().options end
+  local function tip() return G.tip(gear) end
   local function about(owner) owner.tooltip(GameTooltip) return table.concat(GameTooltip.lines, "\n") end
   G.has(tip(), "general settings") G.has(tip(), "refresh the plan")
   G.ns.char.plan = { budget = 1000 } G.has(tip(), "up to 1000c") G.ns.char.plan = nil
@@ -424,7 +482,7 @@ do
   openKey() eq(key.text, "<F>", "the key of now") limit.gold:SetFocus() click() eq(key.text, "Press a key", "waits") eq(G.focus, nil, "no amount gets the key")
   press("LSHIFT") eq(key.text, "Press a key", "Shift alone is no key") G.chord = "SHIFT-" press("G") G.chord = ""
   eq(key.text, "<SHIFT-G>", "shown") eq(key.scripts.OnKeyDown, nil, "listens no longer") eq(G.key, "F", "not before it is saved")
-  settings.cancel.scripts.OnClick(settings.cancel) eq(G.settings(), nil, "Cancel closes settings") eq(G.key, "F", "Cancel changes nothing")
+  G.click(settings.cancel) eq(G.settings(), nil, "Cancel closes settings") eq(G.key, "F", "Cancel changes nothing")
   openKey() eq(key.text, "<F>", "nor is it remembered")
   click() press("ESCAPE") eq(key.text, "<F>", "Escape keeps the key")
   eq(G.settings(), settings, "Escape while listening keeps settings open") eq(OneButtonGoldFrame:IsShown(), true, "it does not reach the main window")
@@ -436,10 +494,10 @@ do
   openKey() click() key.scripts.OnMouseWheel(key, -1) G.badKey = "MOUSEWHEELDOWN" G.invest() eq(G.key, "BUTTON3", "refused: the old key stays") eq(G.secondKey, "H", "both of them")
   openKey() click() press("J") G.combat = true G.invest() G.combat = false eq(G.key, "BUTTON3", "not during a fight") G.has(G.said[#G.said], "fight")
   openKey() click("RightButton") eq(key.text, "Not bound", "a right click for none") G.invest() eq(G.key, nil, "no key") eq(G.secondKey, nil, "at all")
-  openKey() check:SetChecked(false) click() settings.CloseButton.scripts.OnClick(settings.CloseButton)
+  openKey() check:SetChecked(false) click() G.click(settings.CloseButton)
   eq(key.scripts.OnKeyDown, nil, "a closed settings window does not wait for a key") G.key = "F" G.fire("UPDATE_BINDINGS")
   open() eq(check:GetChecked(), true, "the close button discards edits") check:SetChecked(false)
-  gear.scripts.OnClick(gear, "LeftButton") eq(G.settings(), nil, "the second gear click closes settings")
+  G.click(gear) eq(G.settings(), nil, "the second gear click closes settings")
   open() eq(check:GetChecked(), true, "the gear discards edits when closing")
   MoneyInputFrame_SetCopper(limit, 200000) limit.gold:SetFocus() G.escape()
   eq(G.settings(), nil, "Escape in a money box closes settings") eq(G.ns.char.limit, nil, "Escape does not save the money box")
@@ -482,36 +540,36 @@ do -- All sections are available without switching profiles first.
     eq(char.collect, collect, "saved Learner profession") eq(selected(), profile, "shortcut still reads the active profile")
   end
   local first = selected(options.collect)
-  stage("learner", 2108, 3908) saved("earner", nil, nil)
+  stage("learner", 165, 197) saved("earner", nil, nil)
   G.settings():Hide() G.askSettings()
   eq(selected(options.profile), "earner", "reopening discards the pending profile")
   eq(selected(options.level), false, "reopening restores All professions")
   eq(selected(options.collect), first, "reopening restores the default Learner profession")
   eq(options.profile:GetText(), "Earner", "the closed settings window menu also resets")
-  stage("learner", 2108, 3908) G.invest() saved("learner", 2108, 3908)
+  stage("learner", 165, 197) G.invest() saved("learner", 165, 197)
   eq(window.profile:GetText(), "Learner", "saving updates the closed shortcut text")
   eq(core.Collecting().name, "Tailoring", "Learner uses the profession saved with it")
   G.askSettings() options.collect.tooltip(GameTooltip)
   eq(GameTooltip.lines[1], "Tailoring", "the tooltip shows the full selected profession")
-  stage("leveler", false, 2108) saved("learner", 2108, 3908)
-  G.refreshPlan() saved("leveler", nil, 2108)
+  stage("leveler", false, 165) saved("learner", 165, 197)
+  G.refreshPlan() saved("leveler", nil, 165)
   eq(window.profile:GetText(), "Leveler", "refreshing also updates the closed shortcut text")
   eq(window.level:IsShown(), true, "Leveler shows its profession beside the profile") eq(window.collect:IsShown(), false, "only its own")
   eq(window.level:GetText(), "All professions", "what settings saved")
   local refresh, refreshed = core.RefreshPlan, 0
   core.RefreshPlan = function() refreshed = refreshed + 1 end
-  choose(window.level, 3908) eq(char.level, 3908, "saved at once") eq(refreshed, 1, "and planned with it")
+  choose(window.level, 197) eq(char.level, 197, "saved at once") eq(refreshed, 1, "and planned with it")
   choose(window.level, false) eq(char.level, nil, "all of them again") eq(refreshed, 2, "planned again")
   core.RefreshPlan = refresh
   core.SetProfile("learner") G.ns.UI.Refresh()
   eq(window.collect:IsShown(), true, "Learner shows its own") eq(window.level:IsShown(), false, "in place of that of Leveler")
   eq(window.collect:GetText(), "Leatherworking", "what settings saved")
-  choose(window.collect, 3908) eq(core.Collecting().name, "Tailoring", "another route at once")
-  choose(window.collect, 2108)
+  choose(window.collect, 197) eq(core.Collecting().name, "Tailoring", "another route at once")
+  choose(window.collect, 165)
   core.SetProfile("earner") G.ns.UI.Refresh()
   eq(window.collect:IsShown(), false, "gone with the profile")
   core.RefreshPlan = function() error("an inactive Leveler preference must not force a refresh") end
-  G.askSettings() choose(options.level, 2108) G.invest() saved("earner", 2108, 2108)
+  G.askSettings() choose(options.level, 165) G.invest() saved("earner", 165, 165)
 end
 
 -- A large list only replaces its provider when something visible or securely bound changes.

@@ -10,6 +10,13 @@ function G.random(seed)
   return function(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
 end
 
+-- The player leaves every window he is at.
+function G.leave()
+  for where, event in pairs({ ah = "AUCTION_HOUSE_CLOSED", merchant = "MERCHANT_CLOSED" }) do if G.ns.at[where] then G.fire(event) end end
+  if G.ns.at.mail then G.closeMail() end
+  if G.profession then G.closeProfession() end
+end
+
 local function model(name, ...)
   local chunk, err = loadfile("tests/Game/" .. name .. ".lua")
   if not chunk then error(err, 2) end

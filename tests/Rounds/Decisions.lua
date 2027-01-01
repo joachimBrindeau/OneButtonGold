@@ -10,7 +10,6 @@ local RANKS = { { 75, 150 }, { 160, 225 }, { 225, 300 } } -- skill and cap of ev
 local BUDGETS = { 20000, 200000, 2000000 }
 local LOSSES = { 0, 1000 } -- for a skill point
 
-local function settle() for _ = 1, 60 do G.frameEnds() G.retry() end end
 local function number(n) return n and ("%.4f"):format(n) or "-" end
 
 local function start(mode, gold, loss, level)
@@ -19,7 +18,7 @@ local function start(mode, gold, loss, level)
   local db, char = OneButtonGoldDB, OneButtonGoldCharDB
   G.clock, G.gold = char.scanned + 60, gold
   time = function(t) return t and os.time(t) or G.clock end
-  char.mode, char.loss, char.plan, char.learn, char.rounds, char.limit = mode, loss, nil, nil, nil, nil
+  char.mode, char.loss, char.plan, char.learn, char.limit = mode, loss, nil, nil, nil
   char.deliveries, char.deliveryBuys = nil, nil
   local profs, teaches = {}, {}
   G.professions = {}
@@ -33,7 +32,7 @@ local function start(mode, gold, loss, level)
   table.sort(G.professions)
   char.read = {}
   for _, prof in ipairs(G.professions) do char.read[prof] = level[1] .. "/" .. level[2] end
-  GetProfessionInfo = function(i) return G.professions[i], 1, level[1], level[2], 0, 0, 100 + i end
+  G.rank, G.cap = level[1], level[2]
   local tip = C_TooltipInfo.GetItemByID
   C_TooltipInfo.GetItemByID = function(id)
     local t = teaches[id]
@@ -50,7 +49,7 @@ local function start(mode, gold, loss, level)
 end
 
 local function show(C, char)
-  C.MakePlan() settle()
+  C.MakePlan() G.settle(60)
   local plan = char.plan
   write("  plan spend ", number(plan.spend), " profit ", number(plan.profit), " seconds ", number(plan.seconds), " wage ", number(plan.wage), "\n")
   local points = {}

@@ -58,6 +58,11 @@ function C.SetProfile(key)
   C.RefreshPlan()
   return true
 end
+-- The recipes of this profession changed: it must be opened again, and the plan follows that.
+function C.ReadAgain(prof)
+  ns.Sources.ForgetRead(prof)
+  ns.char.reading = true
+end
 -- A profession was read. After the last one, the plan with the new profile follows.
 local function read()
   if not ns.char.reading or ns.Sources.UnreadProfession() then return end
@@ -66,30 +71,29 @@ local function read()
 end
 ns.Sources.WhenRead(read)
 
--- True when nothing we hold goes into the rest of a line, itself or through a part.
-local function usesNothing(line)
-  for _, i in ipairs(line.recipe and line.inputs or {}) do
-    if ns.Incoming(i.id) > 0 then return false end
-    for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id and not usesNothing(part) then return false end end
+-- True when the test is true for a line, or for a part that goes into it.
+local function anyPart(line, test)
+  if test(line) then return true end
+  for _, i in ipairs(line.inputs) do
+    for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id and anyPart(part, test) then return true end end
   end
-  return true
+  return false
+end
+local function usesHeld(line)
+  for _, i in ipairs(line.inputs) do if ns.Incoming(i.id) > 0 then return true end end
 end
 -- Why the profile has no use for the rest of a line, false when it has: the plan can be older than the choice of that
 -- profile, or than the recipe turning grey. A craft whose materials are paid goes on, and so does one with a part that gives skill.
 function C.Useless(line)
   if line.part or line.left <= 0 then return false end
-  if C.Cleans() then return usesNothing(line) and "Uses nothing you have" end
+  if C.Cleans() then return not (line.recipe and anyPart(line, usesHeld)) and "Uses nothing you have" end
   if C.Profile().plain > 0 then return false end
   if ns.Planner.FromVendor(line) then return "Gives no skill" end
   if not next((ns.Sources.ProfessionRanks())) then return false end -- as during a logout: the game tells of no profession
   local points = ns.Sources.Points()
   local function useful(l)
     for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end
-    if C.GivesSkill(ns.char.recipes[l.recipe] or l, points) then return true end
-    for _, i in ipairs(l.inputs) do
-      for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id and useful(part) then return true end end
-    end
-    return false
+    return C.GivesSkill(ns.char.recipes[l.recipe] or l, points)
   end
-  return not useful(line) and "Gives no skill"
+  return not anyPart(line, useful) and "Gives no skill"
 end

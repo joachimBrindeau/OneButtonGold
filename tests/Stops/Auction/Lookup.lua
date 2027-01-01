@@ -70,10 +70,9 @@ do
   G.results(first) has(text(), "Post 5 Item" .. first) eq(G.ns.Core.NextStep().run, nil, "the post still waits until the game is ready")
   two() G.fire("AUCTION_HOUSE_SHOW") G.ns.Core.Lines()[2].held = 5 text() G.second() text() eq(#G.searches, 1, "goods on hold are not looked up ahead")
   -- no answers at all: both waits run at the same time
-  first, second = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text() eq(#G.searches, 2, "both asked")
+  first = two() G.fire("AUCTION_HOUSE_SHOW") text() G.second() text() eq(#G.searches, 2, "both asked")
   G.clock = G.clock + 5 text() eq(#G.searches, 4, "both once more") G.clock = G.clock + 4 has(S.checking(), "Checking Item" .. first)
-  G.clock = G.clock + 1 has(text(), "Post 5 Item" .. first, "10 seconds in all") local asked = #G.searches
-  G.ns.Core.Run() has(text(), "Post 5 Item" .. second, "not 10 more for the second") eq(#G.searches <= asked + 1, true, "still asks for it")
+  G.clock = G.clock + 1 has(text(), "No complete prices for Item" .. first, "10 seconds in all, not 10 more for the second")
   -- the game was busy: the rest is asked as soon as it is ready, not at the next look
   two() G.fire("AUCTION_HOUSE_SHOW") text() local ready, counted = C_AuctionHouse.IsThrottledMessageSystemReady, G.asked
   C_AuctionHouse.IsThrottledMessageSystemReady = function() return G.asked == counted end -- busy once our auctions are asked for

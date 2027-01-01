@@ -1,6 +1,6 @@
 -- Exercises the planner’s price, volume, budget limits.
-local G, P = ...
-local eq = G.eq
+local G, P, F = ...
+local eq, recipe = G.eq, F.recipe
 
 eq(P.Target(5000, 0, 0), 100, "2% of listings") eq(P.Target(5000, 0, 0, 0.05), 250, "or more") eq(P.Target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
 local most = P.BASE.maxListed
@@ -16,37 +16,36 @@ local low4, median4 = P.History({ 400, 100, 300, 200 }) eq(low4, 100, "the low e
 eq(low, 200, "low end") eq(median, 300, "median")
 
 do -- what a check found within our limit is all that a new plan buys: the rest of the gold goes elsewhere
-  local function runs(supply)
-    local function sale(now) return { now = now, low = now, median = now, days = 9, listed = 5000 } end
-    local prices = { [1] = sale(1000), [2] = sale(100), [3] = sale(900), [4] = sale(100) }
+  local function runs(supply, product)
+    local prices = { [1] = F.sale(1000, 5000), [2] = F.sale(100, 5000), [3] = F.sale(900, 5000), [4] = F.sale(100, 5000) }
     prices[2].supply = supply
-    local out = {}
-    for _, l in ipairs(P.Plan({ { key = "a", recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } }, { key = "b", recipe = 1, takes = { { { key = "i" .. 4, qty = 1 } } }, gives = { { key = "i" .. 3, qty = 1 } } } },
-      G.env({ prices = prices }), 10000).lines) do out[l.key] = l.runs end
-    return out
+    local l = F.find(F.plan({ recipes = { recipe(1, { 2, 1 }), recipe(3, { 4, 1 }) }, prices = prices, budget = 10000 }), product)
+    return l and l.runs
   end
-  eq(runs().a, 34, "a third of the gold") eq(runs(5).a, 5, "only what was found") eq(runs(0).a, nil, "nothing found") eq(runs(0).b, 34, "the other product stays")
+  eq(runs(nil, 1), 34, "a third of the gold") eq(runs(5, 1), 5, "only what was found") eq(runs(0, 1), nil, "nothing found") eq(runs(0, 3), 34, "the other product stays")
 end
 
-local function plan(sale)
-  return #P.Plan({ { key = "a", recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. 1, qty = 1 } } } },
-    G.env({ prices = { sale }, vendor = function() return 100 end }), 100000).lines
+for _, t in ipairs({ -- today's price, the low end, the median and the days of history, then the lines of the plan
+  { 900, 300, 400, 9, 1, "good history" },
+  { 900, 90, 100, 9, 0, "a one-day spike is not trusted" },
+  { 900, 900, 900, 4, 0, "too little history" },
+  { 90, 300, 400, 9, 0, "a crash today is respected" },
+}) do
+  local sale = { now = t[1], low = t[2], median = t[3], days = t[4], listed = 500 }
+  eq(#F.plan({ recipes = { recipe(1, { 2, 1 }) }, prices = { sale }, vendor = { [2] = 100 }, budget = 100000 }).lines, t[5], t[6])
 end
-eq(plan({ now = 900, low = 300, median = 400, days = 9, listed = 500 }), 1, "good history")
-eq(plan({ now = 900, low = 90, median = 100, days = 9, listed = 500 }), 0, "a one-day spike is not trusted")
-eq(plan({ now = 900, low = 900, median = 900, days = 4, listed = 500 }), 0, "too little history")
-eq(plan({ now = 90, low = 300, median = 400, days = 9, listed = 500 }), 0, "a crash today is respected")
 
 -- Products a, b, ... make items 101, 102, ... from one Item2, which a vendor sells for 100c.
 local function sale(now, listed) return { now = now, low = now, median = now + 1, days = 5, listed = listed or 5000 } end
 local function make(count, o)
-  local opps, prices = {}, { [2] = o.material }
+  local recipes, prices, have = {}, { [2] = o.material }, {}
   for i = 1, count do
-    opps[i] = { key = string.char(96 + i), recipe = 1, takes = { { { key = "i" .. 2, qty = 1 } } }, gives = { { key = "i" .. (o.same and 101 or 100 + i), qty = o.yield or 1 } } }
-    prices[100 + i] = sale(o.now or 900, o.listed)
+    local id = 100 + i
+    recipes[i] = recipe(o.same and 101 or id, { 2, 1 }, o.yield)
+    recipes[i].key = string.char(96 + i) -- two ways to one product are two recipes
+    prices[id], have[id] = sale(o.now or 900, o.listed), o.have
   end
-  return P.Plan(opps, G.env({ prices = prices, vendor = function() return not o.noVendor and 100 or nil end,
-    have = function() return o.have or 0 end, free = function() return o.free or 0 end }), o.budget or 1000000)
+  return F.plan({ recipes = recipes, prices = prices, vendor = { [2] = not o.noVendor and 100 or nil }, have = have, free = { [2] = o.free }, budget = o.budget })
 end
 local function runs(p) local n = 0 for _, l in ipairs(p.lines) do n = n + l.runs end return n end
 eq(#make(1, { now = 115 }).lines, 0, "a loss when bought at the price limit") eq(#make(1, { now = 117 }).lines, 1, "any gain at that limit, with 5 days of history")
@@ -69,22 +68,22 @@ eq(five.unitCost, 20, "cost per unit") eq(five.runs, 20, "runs of five") eq(five
 
 -- One product gains the most, but takes the gold of two that gain more together.
 do
-  local opps, prices, costs = {}, {}, {}
+  local recipes, prices, costs = {}, {}, {}
   for i = 1, 7 do
     local cost, gain = i == 1 and 3400 or 1650, i == 1 and 1000 or 900
-    opps[i] = { key = "p" .. i, recipe = i, takes = { { { key = "i" .. i, qty = 1 } } }, gives = { { key = "i" .. 100 + i, qty = 1 } } }
+    recipes[i] = recipe(100 + i, { i, 1 })
     costs[i], prices[100 + i] = cost, sale(math.ceil((cost + gain) / 0.95), 20)
   end
   local pauses = 0
   local function plan(budget)
-    return P.Plan(opps, G.env({ prices = prices, vendor = function(id) return costs[id] end, pause = function() pauses = pauses + 1 end }), budget)
+    return F.plan({ recipes = recipes, prices = prices, vendor = costs, pause = function() pauses = pauses + 1 end, budget = budget })
   end
   local p = plan(10000)
   eq(#p.lines, 6, "six small ones instead of the large one and four") eq(p.spend, 9900, "for the same gold")
-  for _, l in ipairs(p.lines) do eq(l.key ~= "p1", true, "without the one that gains the most alone") end
+  for _, l in ipairs(p.lines) do eq(l.output ~= 101, true, "without the one that gains the most alone") end
   eq(p.listed, nil, "nothing of the search is saved")
   eq(#plan(100000).lines, 7, "all of them when there is gold for all")
   -- Batches that cost more than the gold are not tried one by one.
-  opps, pauses, prices[101] = { opps[1] }, 0, sale(5000, 5000000)
+  recipes, pauses, prices[101] = { recipes[1] }, 0, sale(5000, 5000000)
   eq(plan(34000).lines[1].runs, 3, "as many as the gold allows") eq(pauses < 100, true, "found without counting down from 100000")
 end

@@ -17,7 +17,7 @@ local asking -- true while we search ourselves
 -- full: all of it was read. A scan like Auctionator's asks for page after page, for minutes. The game does not tell when one is given up.
 -- late: our own search was still to be answered, so the first answer may be ours.
 local other
-local function waiting() return other and time() - other.at < (other.full and 1 or ns.ANSWER) end -- a second to use what it read
+local function waiting() return other and ns.Recent(other.at, other.full and 1) end -- a second to use what it read
 
 function C.Scanning() return ns.at.ah and scan ~= nil end
 -- True while the scan has something to ask, and no answer to wait for.
@@ -54,9 +54,9 @@ end
 function C.ScanOn()
   if not C.Scanning() then return end
   if waiting() or ns.Auction.BeforeScan() then scan.since, scan.began = time(), time() return end
-  if scan.sent and ns.Awaiting(scan.sent) then return end
+  if ns.Recent(scan.sent) then return end
   if not C_AuctionHouse.IsThrottledMessageSystemReady() then
-    if time() - scan.since >= ns.ANSWER * TRIES then fail("busy") end
+    if not ns.Recent(scan.since, ns.ANSWER * TRIES) then fail("busy") end
     return
   end
   if scan.sent then
@@ -123,7 +123,7 @@ end
 local function start(old)
   if ns.at.ah and not scan then
     local n = ns.char.scan
-    if old and n and n.ended == "done" and time() - n.at < ns.Sources.NEW then return ns.Refresh() end
+    if old and n and n.ended == "done" and ns.Recent(n.at, ns.Sources.NEW) then return ns.Refresh() end
     n = { at = time(), last = n and (n.ended == "done" and n.found or n.last) or 0, found = 0, lost = 0, took = 0 }
     ns.char.scan = n
     scan = { note = n, began = time(), since = time(), found = {}, lost = 0 }
@@ -146,7 +146,7 @@ function C.ScanStep()
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "All goods on sale")
 end
 
-local function tooOld() return (ns.Sources.ScanAge() or math.huge) > ns.Sources.OLD end
+local function tooOld() return not ns.Recent(ns.char.scanned, ns.Sources.OLD) end
 -- True when a new plan needs prices that only the Auction House has.
 function C.Outdated() return not ns.at.ah and tooOld() end
 -- True when a new plan has to wait for them. A route needs no prices.
@@ -154,8 +154,8 @@ local function needsPrices() return not C.Collects() and C.Outdated() end
 
 -- True when there are newer prices than those of this time.
 local function newer(at)
-  local age = ns.Sources.ScanAge()
-  return at and age and not C.Scanning() and time() - age > at or false
+  local scanned = ns.char.scanned
+  return at and scanned and not C.Scanning() and scanned > at or false
 end
 -- True when there are newer prices than the plan was made with.
 function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
@@ -164,7 +164,7 @@ function C.Stale() return newer(ns.char.plan and ns.char.plan.at) end
 function C.Unsold()
   if not C.Cleans() or ns.at.ah then return false end
   if not ns.char.scanned then
-    for id in pairs(ns.ForSale()) do if not C.Passed("sell" .. id) then return true end end
+    for id in pairs(ns.ForSale()) do if not C.Passed(ns.SellKey(id)) then return true end end
   end
   for _, i in ipairs(ns.LeftOver()) do if i.act == "post" and not C.Passed(i.pass) then return true end end
   return false
@@ -176,7 +176,7 @@ end
 function C.GoesOn()
   if ns.Deliveries.HoldsPlan() then return true end
   local plan = ns.char.plan
-  if not plan or not plan.counted or time() - (plan.at or 0) > ns.Sources.OLD then return false end
+  if not plan or not plan.counted or not ns.Recent(plan.at, ns.Sources.OLD) then return false end
   local shortages = ns.Shortages(nil, ns.Lines()) -- only regular work can keep the plan once the delivery hold ends
   for _, s in ipairs(shortages) do if s.source == "ah" then return false end end
   for _, shop in ipairs((ns.ToBuy(shortages))) do if not ns.Overseas(shop.id) then return true end end

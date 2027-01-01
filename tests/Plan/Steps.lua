@@ -74,7 +74,7 @@ for _, mode in ipairs({ "earner", "learner" }) do
   for what, block in pairs({ ["Not enough gold"] = function() G.gold = 0 end, ["No room under"] = function() C.SetLimit(1) end }) do
     C = materials() G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mode = mode block()
     has(text(), what, mode)
-    OneButtonGoldCharDB.posted.Item9 = { id = 9, qty = 1, cost = 10 } G.fire("UPDATE_PENDING_MAIL")
+    OneButtonGoldCharDB.posted.Item9 = { id = 9, qty = 1, cost = 10, most = 10 } G.fire("UPDATE_PENDING_MAIL")
     has(text(), "Collect your auction mail", mode .. ": " .. what)
     OneButtonGoldCharDB.news = nil has(text(), what, mode .. ": nothing new in the mail")
   end
@@ -139,4 +139,32 @@ do
   eq(text(), "Nothing to do now", "no room needed for a purchase on a trip we passed")
   G.gold = 0
   eq(text(), "Nothing to do now", "no gold needed for a purchase on a trip we passed")
+end
+
+do -- a cast time that the game does not tell
+  S.bought()
+  local ns = G.ns
+  local line = ns.Planner.NewLine({ key = "r77", output = 3, recipe = 77, yield = 1 }, {}, 100, { price = 1000 })
+  ns.Planner.Grow(line, 2)
+  table.insert(ns.Lines(), line)
+  ns.Sources.CastTime = function() end
+  eq(ns.Time.Left(), nil, "the time left is not known")
+  local rate, left = ns.Time.PerHour(ns.char.plan)
+  eq(rate, nil, "so no gold per hour") eq(left, 0, "and no time to show")
+  for _, p in ipairs(ns.Core.Phases()) do if p.key == "craft" then eq(p.seconds, nil, "nor for the crafts") end end
+  line.left = 0
+  eq((ns.Time.Left() or 0) > 0, true, "known again once nothing is left to craft")
+end
+
+do -- a price we do not know is not counted as nothing
+  local C = S.bought()
+  local ns = G.ns
+  local function note() for _, p in ipairs(C.Phases()) do if p.key == "vendor" then return p.note end end end
+  local rows = { { id = 1, qty = 2, unit = 50, limit = 50, source = "vendor", tool = true } }
+  ns.Purchases = function() return rows, {} end
+  eq(note(), ns.Money(100), "what they cost")
+  rows[2] = { id = 2, qty = 1, limit = 50, source = "vendor", tool = true }
+  eq(note(), nil, "no total without the price of one")
+  rows[1], rows[2] = rows[2], rows[1]
+  eq(note(), nil, "in any order")
 end

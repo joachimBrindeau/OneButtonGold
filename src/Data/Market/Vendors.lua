@@ -8,8 +8,7 @@ ns.Sources.offers = {} -- gold prices of the in-stock items in the window that i
 function ns.Sources.SoldOut(offer)
   if not offer or offer.stock ~= 0 then return false end
   if offer.gone then return true end
-  offer.at = offer.at or time() -- saved without a time: count from now
-  return time() - offer.at < ns.DAY
+  return ns.Recent(offer.at, ns.DAY)
 end
 
 -- What we last saw this seller ask. The other sellers keep their own prices and stock.
@@ -23,12 +22,8 @@ function ns.Sources.SeenSpecial(item, who, price, costs, stock)
   if not who or price == nil then return end
   local old = ns.Sources.SpecialOffer(item, who)
   costs = costs or old and old.costs
-  local changed = not old or old.price ~= price or old.stock ~= stock or #(old.costs or {}) ~= #(costs or {})
-  if not changed then
-    for i, cost in ipairs(costs or {}) do
-      if old.costs[i].key ~= cost.key or old.costs[i].qty ~= cost.qty then changed = true break end
-    end
-  end
+  local changed = not old or old.price ~= price or old.stock ~= stock
+    or costs ~= old.costs and not ns.Sources.SameCosts(costs, old.costs) -- costs that still load are no change
   local db = ns.db.special
   local seen = db[item]
   local others = seen and seen.others
@@ -58,14 +53,17 @@ function ns.Sources.ForgetSpecial(item, who)
   end
 end
 
+-- He no longer lists it. Returns whether that is new.
+function ns.Sources.Gone(offer)
+  local changed = offer.stock ~= 0
+  offer.stock, offer.gone = 0, true
+  return changed
+end
 function ns.Sources.AbsentSpecial(who, offered)
   local changed
   for item in pairs(ns.db.special) do
     local seen = ns.Sources.SpecialOffer(item, who)
-    if seen and not offered[item] then
-      changed = changed or seen.stock ~= 0
-      seen.stock, seen.gone = 0, true
-    end
+    if seen and not offered[item] and ns.Sources.Gone(seen) then changed = true end
   end
   return changed
 end
@@ -90,8 +88,8 @@ function ns.Sources.VendorPrice(id)
   if seen then return seen.price, ns.Sources.StockLeft(id) end
 end
 
--- What any vendor pays for one. 0 for nothing, or while the item loads.
-function ns.Sources.VendorPays(id) return select(11, C_Item.GetItemInfo(id)) or 0 end
+-- What any vendor pays for one, 0 for nothing. Nil while the item loads.
+function ns.Sources.VendorPays(id) return (select(11, C_Item.GetItemInfo(id))) end
 
 -- What the merchant in front of us asks for the item of a lesson.
 function ns.Sources.LessonPrice(id)

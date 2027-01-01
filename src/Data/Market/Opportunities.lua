@@ -2,22 +2,15 @@
 local _, ns = ...
 local P = ns.Planner
 
-local absent = {} -- items the game answered it does not have: other addons and old recipes still name them
-ns.On("ITEM_DATA_LOAD_RESULT", function(id, ok) absent[id] = not ok or nil end)
--- True once the game said that it has no such item. Waiting for it would never end.
-function ns.Sources.Absent(id) return absent[id] or false end
-
 -- Tell planning to retry after requesting missing item data.
 function ns.Sources.RequestItem(id)
-  if absent[id] then return end
-  C_Item.RequestLoadItemDataByID(id)
-  ns.Sources.loading = true
+  if ns.AskItem(id) then ns.Sources.loading = true end
 end
 
 -- Bind on pickup and quest goods cannot be sold. Nil while the item still loads.
 function ns.Sources.Bound(id)
   local bind = select(14, C_Item.GetItemInfo(id))
-  if bind ~= nil then return bind == 1 or bind == 4 end
+  if bind ~= nil then return bind == Enum.ItemBind.OnAcquire or bind == Enum.ItemBind.Quest end
 end
 function ns.Sources.Sellable(id)
   local bound = ns.Sources.Bound(id)
@@ -38,18 +31,14 @@ function ns.Sources.Opportunities(earn, have)
       opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = S.StockLeft(id) }
     end
   end
-  if earn and X.Ready() and not X.Missing() then
+  if earn and X.Ready() then
     X.Each(function(r)
       ns.Pause()
       local id = r.by.item
       if not (r.by.vendor and not r.bound and not ns.db.never[ns.VendorKey(id)] and S.Price(id) and S.Sellable(id) and X.Open(r, true)) then return end
       local place = r.place and ns.Nearest(r.place)
       if not place then return end
-      local gold, costs = 0, {}
-      for _, cost in ipairs(r.takes and r.takes[1] or {}) do
-        if not cost.qty then return end
-        if cost.key == "g" then gold = gold + cost.qty else costs[#costs + 1] = cost end
-      end
+      local gold, costs = S.SplitCosts(r.takes and r.takes[1]) -- PriceWay refuses an unknown amount
       if not costs[1] then return end
       local standing = r.limits and r.limits.min
       local offer = { cost = gold, costs = costs, seconds = X.Seconds(r, place), exchange = r.id,

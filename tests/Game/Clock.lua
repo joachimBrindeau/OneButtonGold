@@ -18,7 +18,9 @@ local function frame(every) return every == 0 end
 function G.tick() return advance(mail) end
 function G.second() advance(auction) end
 function G.retry() advance(items) end
-function G.frameEnds() advance(frame) end
+function G.frameEnds(times) for _ = 1, times or 1 do advance(frame) end end
+-- Long work goes on: a frame, then another look at what still loads, so many times.
+function G.settle(times) for _ = 1, times do G.frameEnds() G.retry() end end
 
 return function()
   G.turn = 0
@@ -44,8 +46,6 @@ return function()
     t.Cancel = function() t.dead = true end
     G.tickers[#G.tickers + 1] = t
     return t
-  end, NewTimer = function(delay, f)
-    local t = C_Timer.NewTicker(delay, function(t) t.dead = true f() end)
-    return t
-  end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
+  end, NewTimer = function(delay, f) return C_Timer.NewTicker(delay, function(t) t.dead = true f() end) end }
+  C_Timer.After = function(delay, f) C_Timer.NewTimer(delay, f) end
 end

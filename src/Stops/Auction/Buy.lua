@@ -27,30 +27,34 @@ end
 
 -- What to say when the gold does not pay for these goods. Nil when it does.
 local function tooDear(id, qty, goods, total)
-  local money, room = ns.Core.Spendable()
-  if total > money then
+  local short = ns.Core.Short(id, qty, total)
+  if short == "gold" then
+    local money = GetMoney()
     return ns.Step("ah", "Not enough gold for " .. goods .. ", " .. ns.Money(total), nil,
       ("You have %s. You need %s more."):format(ns.Money(money), ns.Money(total - money)), { goods = id })
   end
-  if room and ns.PurchaseCost(id, qty, total) > room then return ns.Core.CapStep("ah", id) end
+  if short then return ns.Core.CapStep("ah", id) end
 end
+
+-- Whether the final price is above this limit.
+local function over(limit) return purchase.unit > limit or purchase.total > limit * purchase.qty end
 
 -- The purchase in progress, if any.
 function A.PurchaseStep()
   -- No answer: a quote is asked again, a confirmed purchase stays awaited by mail.
   -- The server only holds a quoted price for a short time: look at the listings again once it expires.
   if purchase and (purchase.total and C_AuctionHouse.GetQuoteDurationRemaining() <= 0
-    or not purchase.total and not ns.Awaiting(purchase.sent)) then
+    or not purchase.total and not ns.Recent(purchase.sent)) then
     A.DropQuote(true)
   end
   if not purchase then return end
   local goods = ns.Goods(purchase.qty, purchase.id)
-  if purchase.confirmed then return ns.Waiting("ah", "Buying " .. goods .. "...") end
+  if purchase.confirmed then return ns.Buying("ah", goods) end
   if not purchase.total then return ns.Waiting("ah", "Getting final price for " .. goods .. "...") end
   local shortage = A.Shortages(purchase.id)
   if not shortage or shortage.qty < purchase.qty or not ns.CanBuy(shortage) then return A.DropQuote() end
   local limit = math.min(purchase.limit, ns.BuyLimit(shortage))
-  if purchase.unit > limit or purchase.total > limit * purchase.qty then return A.DropQuote() end
+  if over(limit) then return A.DropQuote() end
   local poor = tooDear(purchase.id, purchase.qty, goods, purchase.total)
   if poor then return poor end
   return ns.Step("ah", "Confirm " .. goods .. ", " .. ns.Money(purchase.total),
@@ -105,18 +109,21 @@ function A.OrderStep(id, qty, total, limit)
     return ns.Step("ah", "No answer yet. Reopen the Auction House to buy", nil,
       "A late reply could be mistaken for the next order. If it arrives, you can buy without reopening.")
   end
-  return ns.Step("ah", "Buy " .. goods .. ", " .. ns.Money(total), function()
+  return ns.BuyStep("ah", goods, ns.Money(total), function()
     C_AuctionHouse.StartCommoditiesPurchase(id, qty)
-    local sent = time()
     A.DropLookup()
-    purchase = { id = id, qty = qty, limit = limit, sent = sent }
+    purchase = { id = id, qty = qty, limit = limit, sent = time() }
   end, ("%s each now, your limit is %s"):format(ns.Money(total / qty), ns.Money(limit)), { goods = id })
 end
 
 ---------------------------------------------------------------- events
 
+local function tookBack()
+  purchase = nil
+  ns.Say("That purchase did not go through." .. (ns.at.ah and " Checking the price again." or ""))
+end
 -- Once all is answered, the payments without a success were refused. When only some were, the game must have named the others:
--- until then all stay awaited, as that is better than buying twice. True when a purchase was taken back.
+-- until then all stay awaited, as that is better than buying twice.
 local function settle()
   if unanswered() > 0 then return end
   local refused, kept = {}, {}
@@ -136,23 +143,18 @@ local function settle()
   end
   for _, p in ipairs(kept) do if p.unit then ns.Pay(p.id, p.unit) end end
   forget()
-  return true
-end
-local function tookBack()
-  purchase = nil
-  ns.Say("That purchase did not go through." .. (ns.at.ah and " Checking the price again." or ""))
+  tookBack()
 end
 
 ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)
   quotes = math.max(0, quotes - 1)
-  if settle() then tookBack() end
+  settle()
   if asked then asked.total = total end
   if purchase and not purchase.confirmed then
-    if unit > purchase.limit or total > purchase.limit * purchase.qty then
+    purchase.unit, purchase.total = unit, total
+    if over(purchase.limit) then
       A.DropQuote()
       ns.Say("Final price was over your limit. No gold spent. Checking prices again.")
-    else
-      purchase.unit, purchase.total = unit, total
     end
   elseif not purchase and asked then -- bought by hand: only a warning
     local s = A.Shortages(asked.id)
@@ -167,14 +169,15 @@ end)
 ns.On("COMMODITY_PRICE_UNAVAILABLE", function()
   if quotes == 0 then return end
   quotes = quotes - 1
-  if settle() or purchase and not purchase.confirmed then tookBack() end
+  settle()
+  if purchase and not purchase.confirmed then tookBack() end
   ns.Refresh()
 end)
 
 ns.On("COMMODITY_PURCHASE_FAILED", function()
   if unpaid() == 0 then return end
   failures = failures + 1
-  if settle() then tookBack() end
+  settle()
   ns.Refresh()
 end)
 
@@ -182,7 +185,7 @@ ns.On("COMMODITY_PURCHASE_SUCCEEDED", function()
   if unpaid() == 0 then return end
   succeeded = succeeded + 1
   if purchase and purchase.confirmed then purchase = nil end
-  if settle() then tookBack() end
+  settle()
   ns.Refresh()
 end)
 -- Names what was bought. It can come before or after the success.
@@ -190,7 +193,7 @@ ns.On("COMMODITY_PURCHASED", function(id, qty)
   for _, p in ipairs(payments) do
     if not p.arrived and p.id == id and p.qty == qty then p.arrived = true break end
   end
-  if succeeded > 0 and settle() then tookBack() end
+  if succeeded > 0 then settle() end
   ns.Refresh()
 end)
 

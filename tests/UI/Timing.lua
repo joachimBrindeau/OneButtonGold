@@ -7,9 +7,9 @@ local function told()
   SlashCmdList.ONEBUTTONGOLD("times")
   return table.concat(G.said, "\n")
 end
-local function click() OneButtonGoldFrame.go.scripts.OnClick(OneButtonGoldFrame.go, "LeftButton") end
+local function click() G.click(OneButtonGoldFrame.go) end
 -- The lists are drawn on the next frame, and the player sees them on the one after.
-local function frames() G.frameEnds() G.frameEnds() end
+local function frames() G.frameEnds(2) end
 local function pass(ms) G.ms = G.ms + ms end
 local step
 local function open()
@@ -117,7 +117,7 @@ end
 do -- A plan is a run, but not a request that only waits for a scan.
   local ns = quiet() local seen = runs()
   local function plans() local n = 0 for _, r in ipairs(seen) do if r.kind == "plan" then n = n + 1 end end return n end
-  ns.Core.MakePlan() for _ = 1, 50 do G.frameEnds() G.retry() end
+  ns.Core.MakePlan() G.settle(50)
   eq(plans(), 1, "one plan")
   ns.Core.Scanning = function() return true end
   ns.Core.MakePlan() G.frameEnds() eq(plans(), 1, "nothing was made")
@@ -156,7 +156,7 @@ do -- All work in the background shares the time of a frame, and what was replac
   eq(most <= 6, true, "one share for all: " .. most .. " ms") eq(all, 160, "nothing is lost") eq(table.concat(ended, " "), "job1 job2 job3 job4", "first come, first served")
   worked, ended = 0, {} local replaced = false
   job("old", function() return replaced end) replaced = true
-  for _ = 1, 20 do G.frameEnds() end
+  G.frameEnds(20)
   eq(worked <= 6, true, "it stopped") eq(#ended, 0, "without an end")
 end
 
@@ -164,7 +164,7 @@ do -- A plan that is asked for again takes the place of the one being made.
   local ns = quiet() local seen = runs()
   G.lag = 6
   for _ = 1, 5 do ns.Core.MakePlan() end
-  for _ = 1, 500 do G.frameEnds() G.retry() end
+  G.settle(500)
   G.lag = 0
   local plans = 0 for _, r in ipairs(seen) do if r.kind == "plan" then plans = plans + 1 end end
   eq(plans, 1, "only the last one is made") eq(ns.Core.Planning(), false, "and it is ready")

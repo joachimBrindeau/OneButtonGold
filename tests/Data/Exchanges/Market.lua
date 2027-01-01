@@ -79,7 +79,7 @@ do
   end
   ns.Planner.Learn = function() return {}, {} end
   ns.Worthwhile.Score(plan, {}, { wage = 0 }, 0)
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(stock, 1, "lesson refresh counts the active resale hold only once")
   eq(currency, 2, "the item hold does not cover currency claims")
   ns.Exchanges.Clear()
@@ -146,7 +146,7 @@ local function resale(ask, bound, budget, rebate, gone, held)
   local adopted, atAdoption
   G.ns.Deliveries.Adopted = function() adopted, atAdoption = true, G.ns.Line(105) end
   C.MakePlan(true)
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   local current = G.ns.Line(105)
   eq(adopted, true, "plan adoption reconciles the delivery owner")
   eq(atAdoption, current, "the new line is installed before reconciling")
@@ -183,12 +183,12 @@ do
     ns.Planner.Learn = function() learns = learns + 1 return {}, {} end
   end)
   C.MakePlan(true)
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(plans, 1, "no balance is contested, so there is no rerun")
   eq(learns, 1, "lessons are scored once when neither lessons nor resales ask for balances")
   learns = 0
   C.RefreshLessons()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(learns, 1, "refresh scores once when nothing asks for balances")
 end
 
@@ -236,7 +236,7 @@ local function contested(replace)
   G.items[5], G.items[6], G.scan["5"], G.scan["6"], G.scan["7"] = true, true, 2000, 1000, 40
   G.items[8], G.scan["8"] = true, 800
   C.MakePlan(true)
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   assert(learns <= 3, "making one plan scores lessons at most three times")
   if replace then
     eq(ns.Line(5), nil, "the resale cannot reuse the lesson's points")
@@ -250,24 +250,24 @@ local function contested(replace)
   ns.Deliveries.Adopted = function(ways) adopted = ways end
   learns = 0
   ns.Worthwhile.Refresh()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(ns.char.learn[1] and ns.char.learn[1].cost, 40, "the same balance keeps the adopted allocation")
   assert(adopted and adopted == ns.char.learn, "reconcile the lesson owner against the newly scored list")
   assert(learns <= 2, "refresh scores lessons at most twice")
   points = 10
   ns.Worthwhile.Refresh()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   eq(ns.char.learn[1] and ns.char.learn[1].cost, 0, "new points may pay for the lesson")
   points = 5
   C.RefreshLessons()
-  for _ = 1, 4 do G.frameEnds() end
+  G.frameEnds(4)
   local before = ns.char.learn[1]
   eq(before and before.cost, 40, "reduced points leave the resale's allocation intact")
   C = G.login(false, setup)
   eq(ns.Line(5).exchange.claimed.c1, 5, "the resale retains its allocation on reload")
   learns = 0
   C.RefreshLessons()
-  for _ = 1, 8 do G.frameEnds() end
+  G.frameEnds(8)
   local after = ns.char.learn[1]
   eq(after and after.cost, before.cost, "an actual refresh after reload leaves the same lesson price")
   eq(after.recipe, before.recipe, "the same recipe remains worthwhile")

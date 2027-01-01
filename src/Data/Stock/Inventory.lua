@@ -1,19 +1,22 @@
 -- Counts the goods we have, and the room for more.
 local _, ns = ...
 
-function ns.Bags(id) return C_Item.GetItemCount(id) or 0 end
+function ns.Bags(id) return C_Item.GetItemCount(id) end
 
 -- In the bags and the bank. Counted as TradeSkillMaster does: other combinations of these arguments give wrong numbers.
-function ns.Stored(id) return C_Item.GetItemCount(id, true, false, true, false) or 0 end
+function ns.Stored(id) return C_Item.GetItemCount(id, true, false, true, false) end
 function ns.Bank(id) return ns.Stored(id) - ns.Bags(id) end
--- The native slot data of each stack in the bags.
-function ns.EachStack(visit)
-  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info then visit(info, bag, slot) end
-    end
+local function eachIn(bag, visit)
+  for slot = 1, C_Container.GetContainerNumSlots(bag) do
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if info then visit(info, bag, slot) end
   end
+end
+-- The native slot data of each stack in the bags.
+function ns.EachStack(visit) for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS do eachIn(bag, visit) end end
+-- The same for the bank, which the game tells only while it is open.
+function ns.EachBankStack(visit)
+  for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do eachIn(bag, visit) end
 end
 -- Only those that are not bound, which nothing else tells.
 function ns.EachPostable(visit)
@@ -33,68 +36,79 @@ end
 -- What can be posted without waiting for mail. The game does not tell what is bound in the bank.
 function ns.AtHand(id) return ns.Postable(id) + ns.Bank(id) end
 
+-- Visits each bag that goods can go in: its number, its empty slots, what it takes, and all its slots, 0 for an empty place.
+-- family: 0 when it takes everything, nil for an empty place.
+local function eachBag(visit)
+  for bag = 0, NUM_BAG_SLOTS do
+    local free, family = C_Container.GetContainerNumFreeSlots(bag)
+    visit(bag, free, family, C_Container.GetContainerNumSlots(bag))
+  end
+end
+-- Whether a bag of this family takes an item of that kind.
+local function takes(family, kind) return family == 0 or bit.band(family or 0, kind) > 0 end
 -- Empty slots of the bags that take an item, counted by one of the game's functions.
 local function slots(id)
   local n, kind = 0, C_Item.GetItemFamily(id) or 0
-  for bag = 0, NUM_BAG_SLOTS do
-    local free, family = C_Container.GetContainerNumFreeSlots(bag)
-    if family == 0 or bit.band(family or 0, kind) > 0 then n = n + free end
-  end
+  eachBag(function(_, free, family) if takes(family, kind) then n = n + free end end)
   return n
+end
+-- The bag and slot of the first empty slot for any goods. outside: a bag to leave out, nil for none.
+function ns.EmptySlot(outside)
+  local inBag, at
+  eachBag(function(bag, free, family, size)
+    if inBag or bag == outside or family ~= 0 or free == 0 then return end
+    for slot = 1, size do
+      if not C_Container.GetContainerItemInfo(bag, slot) then inBag, at = bag, slot return end
+    end
+  end)
+  return inBag, at
 end
 -- The smallest bag that takes everything, how many slots it has, 0 for an empty place, the slots of all of these, and
 -- how many each has, smallest first.
 function ns.SmallestBag()
   local smallest, size, total, sizes = nil, math.huge, 0, {}
-  for bag = 1, NUM_BAG_SLOTS do
-    local n, _, family = C_Container.GetContainerNumSlots(bag), C_Container.GetContainerNumFreeSlots(bag)
-    if n == 0 or family == 0 then
-      total, sizes[#sizes + 1] = total + n, n
-      if n < size then smallest, size = bag, n end
-    end
-  end
+  eachBag(function(bag, _, family, n)
+    if bag == 0 or n > 0 and family ~= 0 then return end -- nothing replaces the backpack
+    total, sizes[#sizes + 1] = total + n, n
+    if n < size then smallest, size = bag, n end
+  end)
   table.sort(sizes)
   return smallest, size, total, sizes
 end
--- Endless while the item is not loaded: better than sending the player to clean up for nothing.
-local function stackSize(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
--- The most that one stack holds. 1 while the item is not loaded.
-function ns.FullStack(id) return C_Item.GetItemMaxStackSizeByID(id) or 1 end
+-- The most that one stack holds. Endless while the item is not loaded: better than sending the player to clean up for nothing.
+function ns.FullStack(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
 -- How many more fit in the stacks we already have.
-local function inStacks(id, stack)
+function ns.InStacks(id)
+  local n, stack = 0, ns.FullStack(id)
   if stack == math.huge then return stack end
-  local n = 0
   if ns.Bags(id) == 0 then return n end -- planning asks for many items
   ns.EachStack(function(info) if info.itemID == id then n = n + -info.stackCount % stack end end)
   return n
 end
-function ns.InStacks(id) return inStacks(id, stackSize(id)) end
 -- How many more of an item fit in the bags. One slot stays empty, or a craft would have no place to go.
 -- making: for that craft, which may use it.
 function ns.Room(id, making)
   local free = slots(id) - (making and 0 or 1)
-  local stack = stackSize(id)
-  return inStacks(id, stack) + (free > 0 and free * stack or 0)
+  return ns.InStacks(id) + (free > 0 and free * ns.FullStack(id) or 0)
 end
 -- How many slots the player must free before this many fit.
-function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / stackSize(id))) end
+function ns.SlotsShort(id, count) return math.max(1, math.ceil((count - ns.Room(id)) / ns.FullStack(id))) end
 -- True when all of these fit in the bags together. list: { id, qty } each.
 function ns.FitAll(list)
   local general, special = 0, {} -- free slots for everything, and of the bags that take only some goods
-  for bag = 0, NUM_BAG_SLOTS do
-    local free, family = C_Container.GetContainerNumFreeSlots(bag)
-    if family == 0 then general = general + free else special[#special + 1] = { free = free, family = family or 0 } end
-  end
+  eachBag(function(_, free, family)
+    if family == 0 then general = general + free else special[#special + 1] = { free = free, family = family } end
+  end)
   local qty = {}
   for _, g in ipairs(list) do qty[g.id] = (qty[g.id] or 0) + g.qty end
   for _, g in ipairs(list) do
     local id = g.id
     if qty[id] then
-      local stack, kind = stackSize(id), C_Item.GetItemFamily(id) or 0
-      local need = stack < math.huge and math.max(0, math.ceil((qty[id] - inStacks(id, stack)) / stack)) or 0
+      local stack, kind = ns.FullStack(id), C_Item.GetItemFamily(id) or 0
+      local need = stack < math.huge and math.max(0, math.ceil((qty[id] - ns.InStacks(id)) / stack)) or 0
       qty[id] = nil
       for _, bag in ipairs(special) do
-        local n = bit.band(bag.family, kind) > 0 and math.min(need, bag.free) or 0
+        local n = takes(bag.family, kind) and math.min(need, bag.free) or 0
         need, bag.free = need - n, bag.free - n
       end
       general = general - need
@@ -104,7 +118,7 @@ function ns.FitAll(list)
   return true
 end
 -- What a plan can fill with an item: the empty slots, one kept free as above, and how many fit in each.
-function ns.Space(id) return math.max(1, slots(id) - 1), stackSize(id) end
+function ns.Space(id) return math.max(1, slots(id) - 1), ns.FullStack(id) end
 
 -- Purchases on their way by mail.
 function ns.Mailed(id) return ns.char.mail[id] or 0 end

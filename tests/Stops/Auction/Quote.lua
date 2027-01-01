@@ -102,7 +102,7 @@ do -- a plan reset does not resend a pending check or restart its wait
   end
   eq(G.searches[2] ~= 3, true, "still the first request")
   G.clock = G.clock + 5 C.MakePlan() has(S.checking(), "Checking Item3", "not before ten seconds")
-  G.clock = G.clock + 1 has(S.checking(), "Checking Item1", "the original ten seconds elapse")
+  G.clock = G.clock + 1 has(text(), "No complete prices for Item3", "the original ten seconds elapse")
 end
 do -- a new visit forgets even fresh results
   C = materials() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW")
@@ -126,3 +126,11 @@ C_AuctionHouse.StartCommoditiesPurchase(1, 10) G.fire("COMMODITY_PRICE_UPDATED",
 C = materials() C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 999, 9990) eq(said("above my limit"), false, "not in the plan")
 C = materials() G.market[1] = { { 100, 150 } } visit(1) C.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 15000) C.Run() awaited(150, "a part is paid")
 G.fire("COMMODITY_PRICE_UPDATED", 900, 135000) eq(said("above my limit"), false, "a late quote for what we paid ourselves")
+
+do -- neither the purse nor the ceiling allows all of it: what stops the first one is what counts
+  C = materials() G.gold, OneButtonGoldCharDB.limit = 5000, G.ns.AtWork() + 99
+  has(text(), "No room under your gold-at-work limit", "the ceiling blocks even one, the purse would allow 50")
+  OneButtonGoldCharDB.limit = G.ns.AtWork() + 1000 has(text(), "Buy 10 Item1, 1000c", "as many as fit under it")
+  G.gold = 500 has(text(), "Buy 5 Item1, 500c", "as many as the purse pays")
+  G.gold = 99 has(G.ns.Auction.BuyStep().text, "Not enough gold", "not even one")
+end

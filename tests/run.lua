@@ -27,6 +27,7 @@ suite("Rounds/Isolation", G)
 local scenarios = suite("Game/Scenarios", G)
 for _, name in ipairs({
   "Stops/Merchant",
+  "Stops/Delivery",
   "Stops/Auction/Post",
   "Stops/Auction/Deposit",
   "Stops/Auction/PostPrice",
@@ -56,11 +57,13 @@ for _, name in ipairs({
   "Data/Recipes/Bags",
   "Plan/Collector",
   "Plan/Cleaner",
+  "Base/Form",
   "Base/Structure",
   "Base/Events",
   "Data/Recipes/Known",
   "Addons/RecipeSources",
   "Addons/Exchanges",
+  "Data/Exchanges/Balances",
   "Data/Exchanges/Rewards",
   "Data/Exchanges/Known",
   "Data/Exchanges/Facts",

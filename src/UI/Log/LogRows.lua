@@ -9,7 +9,6 @@ local HAPPENED = { planned = "New plan", bought = "Bought", failed = "Not bought
 local function outcome(e)
   if e.kind == "planned" then return "Expect " .. ns.Signed(e.gain, ns.Rounded) end
   if e.kind == "posted" then return e.unit and ns.Money(e.unit) .. " each" or "No buyout" end
-  if e.kind == "delivered" then return e.copper and e.copper > 0 and "Received " .. ns.Rounded(e.copper) or nil end
   if e.profit then return ns.Signed(e.profit, ns.Rounded) end
   return e.why or e.copper and (e.copper < 0 and "-" or "Received ") .. ns.Rounded(math.abs(e.copper))
 end
@@ -24,7 +23,7 @@ local function dayName(at)
   local day, now = ns.Day(at), time()
   if day == ns.Day(now) then return HONOR_TODAY end
   -- Around noon of the day before: a day can have 23 or 25 hours.
-  if day == ns.Day(now - (date("*t", now).hour + 12) * 3600) then return HONOR_YESTERDAY end
+  if day == ns.Day(now - (date("*t", now).hour + 12) * SECONDS_PER_HOUR) then return HONOR_YESTERDAY end
   local d = date("*t", at)
   return FormatShortDate(d.day, d.month)
 end
@@ -32,13 +31,11 @@ end
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 function ns.UI.LogPlanStats(plan, rate, left)
   if not plan then return {} end
-  if left == nil then rate, left = ns.Time.PerHour(plan) end
   if plan.spend <= 0 and left <= 0 then return {} end
   local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
     left > 0 and ns.UI.Line("Time", ns.Duration(left)) or nil,
     rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
-  local profs = {}
-  for prof in pairs(plan.points or {}) do profs[#profs + 1] = prof end
+  local profs = GetKeysArray(plan.points or {})
   table.sort(profs)
   for _, prof in ipairs(profs) do
     rows[#rows + 1] = ns.UI.Line("Expect " .. prof, ns.UI.Skill(plan.points[prof]))
@@ -88,5 +85,6 @@ function ns.UI.LogRows(stats, tied)
       lines, earned = {}, nil
     end
   end
+  if #rows == 0 then rows[1] = ns.UI.Line("Nothing happened yet", nil, ns.UI.NOTE_ICON, { active = true }) end
   return rows
 end

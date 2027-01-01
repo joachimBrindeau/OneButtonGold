@@ -7,7 +7,7 @@ local C
 ---------------------------------------------------------------- professions whose recipes we do not know yet
 do
   C = G.start() eq(text(), "Nothing to do now", "no professions")
-  G.professions = { "Herbalism", false, "Mining", "Tailoring", false, "Fishing" }
+  G.professions = { "Herbalism", false, "Tailoring", "Mining", false, "Fishing" }
   local step = C.NextStep()
   eq(step.text, "Open Tailoring", "past the empty slots") eq(step.spell, "Tailoring", "its spell") eq(step.run, nil, "the player casts it")
   G.learned = {} G.learn("Tailoring") step = C.NextStep()

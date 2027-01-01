@@ -1,7 +1,8 @@
 -- Adapts the database of AllTheThings: which trainers teach a recipe, and the skill it takes. It does not know what they ask.
 local _, ns = ...
 
-function ns.HasAllTheThings() return ATTC ~= nil end
+-- Whether its database can be asked: not when it is missing, or has changed.
+function ns.HasAllTheThings() return ATTC ~= nil and ATTC.GetRawField ~= nil and ATTC.GetRawFieldContainer ~= nil end
 
 local HEADERS = 4 -- most headers between a recipe and the list that its trainers share, as in AllTheThings itself
 local teachers = {} -- by list: the IDs of the trainers who share it
@@ -13,18 +14,55 @@ local function open(list)
   for _, r in ipairs(list.g or {}) do if r.recipeID == spell and r.rank then return true end end
 end
 
--- The entries of a recipe or a rank. Nil without the database, or while it still loads.
-local function entries(id)
+local cached -- true once all its lists are filled, which takes many frames
+if ATTC and ATTC.AddEventHandlerOnce then
+  ATTC.AddEventHandlerOnce("OnDataCached", function()
+    cached = true
+    if ns.ATTExchangesCached then ns.ATTExchangesCached() end
+  end)
+end
+
+function ns.ATTExchangesReady() return cached == true end
+
+-- The database. Nil when it is missing or has changed, or while it still loads: then also true, and the caller should look again.
+local function database()
+  if not ns.HasAllTheThings() then return end
   local att = ATTC
-  if not (att and att.GetRawField and att.GetRawFieldContainer) then return end
-  if not att.GetRawFieldContainer("recipeID") then ns.Sources.loading = true return end
-  return att.GetRawField("recipeID", id) or {}
+  if att.AddEventHandlerOnce and not cached or not att.GetRawFieldContainer("recipeID") then
+    ns.Sources.loading = true
+    return nil, true
+  end
+  return att
+end
+
+-- The entries of a recipe or a rank. None without the database, or while it still loads.
+local function entries(id)
+  local att = database()
+  return att and att.GetRawField("recipeID", id) or {}
+end
+
+local rankSpells -- by skill line and rank
+-- The spell of a rank of a profession, by its skill line. 1: the first rank. Nil without the database, or while it still loads.
+function ns.RankSpell(skillLine, rank)
+  local att = database()
+  if att and not rankSpells then
+    rankSpells = {}
+    for id, list in pairs(att.GetRawFieldContainer("recipeID")) do
+      for _, r in ipairs(list) do
+        if r.rank and r.requireSkill then
+          rankSpells[r.requireSkill] = rankSpells[r.requireSkill] or {}
+          rankSpells[r.requireSkill][r.rank] = id
+        end
+      end
+    end
+  end
+  return att and rankSpells[skillLine] and rankSpells[skillLine][rank]
 end
 
 -- The items that teach a rank of a profession, as { [item] = { skill, level } }.
 function ns.RankBooks(id)
   local out = {}
-  for _, r in ipairs(entries(id) or {}) do
+  for _, r in ipairs(entries(id)) do
     if r.itemID and r.learnedAt then out[r.itemID] = { skill = r.learnedAt, level = r.lvl or 0 } end
   end
   return out
@@ -44,11 +82,11 @@ function ns.ItemAsks(recipe, item)
   return out
 end
 
--- Item, currency and copper costs as { key, qty }, or nil if none.
-local function costsOf(o, out, default)
+-- Item, currency and copper costs as { key, qty }, or nil if none. qty is nil when it does not tell.
+local function costsOf(o, out)
   out = out or {}
   for _, c in ipairs(type(o.cost) == "table" and o.cost or {}) do
-    if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] or default }
+    if c[1] == "c" or c[1] == "i" then out[#out + 1] = { key = c[1] .. c[2], qty = c[3] }
     elseif c[1] == "g" then out[#out + 1] = { key = "g", qty = c[2] } end
   end
   return out[1] and out or nil
@@ -60,7 +98,7 @@ local recipeSellers = {} -- by NPC ID, as ns.Vendors remembers places by list
 function ns.RecipeSources(recipe)
   local att, out = ATTC, {}
   local events, headers = att and att.Modules and att.Modules.Events, att and att.HeaderConstants or {}
-  for _, r in ipairs(entries(recipe) or {}) do
+  for _, r in ipairs(entries(recipe)) do
     local way, from, up, sells = { item = r.itemID }, nil, r, false
     while up do
       if up ~= r and not from and (up.questID or up.npcID or up.objectID) then from = up end
@@ -77,7 +115,7 @@ function ns.RecipeSources(recipe)
       if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end
       for _, npc in ipairs(r.crs or { r.cr }) do way.drops[#way.drops + 1] = "c" .. npc end
     end
-    way.costs, way.standing = costsOf(r, nil, 1) or from and costsOf(from, nil, 1), r.minReputation or from and from.minReputation
+    way.costs, way.standing = costsOf(r) or from and costsOf(from), r.minReputation or from and from.minReputation
     if way.quest or way.vendor or way.drops[1] then out[#out + 1] = way end
   end
   return out
@@ -86,13 +124,13 @@ end
 -- { skill, level, who, lacks }: who is a list of NPC IDs, as ns.Vendors takes it. lacks: the spell of a specialization we must have
 -- first. Nil when no trainer on our side is known to teach it.
 function ns.TaughtBy(recipe)
-  local att, closed = ATTC, nil
-  for _, r in ipairs(entries(recipe) or {}) do
+  local closed
+  for _, r in ipairs(entries(recipe)) do
     local list, up = r.parent, 1
     while list and not list.symselector and up < HEADERS do list, up = list.parent, up + 1 end
     local key = list and list.symselector
     if key and r.learnedAt then
-      local npcs = att.GetRawField("symselectorRef", key) or {}
+      local npcs = ATTC.GetRawField("symselectorRef", key) or {}
       if not teachers[key] or #teachers[key] ~= #npcs then -- it fills its lists over many frames
         teachers[key] = {}
         for i, npc in ipairs(npcs) do teachers[key][i] = npc.npcID end
@@ -108,22 +146,12 @@ function ns.TaughtBy(recipe)
   return closed
 end
 
-local cached
-if ATTC and ATTC.AddEventHandlerOnce then
-  ATTC.AddEventHandlerOnce("OnDataCached", function()
-    cached = true
-    if ns.ATTExchangesCached then ns.ATTExchangesCached() end
-  end)
-end
-
-function ns.ATTExchangesReady() return cached == true end
-
--- A vendor entry without a faction restriction serves both sides. Other NPC references do not count.
+-- A vendor entry without a faction restriction serves both sides. Other NPC references do not count. Nil while it still loads.
 function ns.ATTSellerFriendly(id)
-  local att = ATTC
+  local att, loading = database()
+  if loading then return nil end
   local vendors = att and att.HeaderConstants and att.HeaderConstants.VENDORS
-  if not (vendors and att.GetRawField and att.GetRelativeField and att.AddEventHandlerOnce) then return false end
-  if not cached then ns.Sources.loading = true return nil end
+  if not (vendors and att.GetRelativeField) then return false end
   for _, npc in ipairs(att.GetRawField("npcID", id) or {}) do
     if npc.npcID == id and att.GetRelativeField(npc, "headerID", vendors) and not att.GetRelativeField(npc, "nmr", true) then
       return true
@@ -152,7 +180,7 @@ local function mergedCosts(costs, starter)
     end
   end
   if starter then
-    local key = "i" .. starter
+    local key = ns.Planner.ItemKey(starter)
     local total = byKey[key]
     if not total then out[#out + 1] = { key = key, qty = 1 }
     elseif total.qty then total.qty = math.max(total.qty, 1) end
@@ -179,7 +207,7 @@ local function offerOf(item)
   if not id then return end
   local costs = costsOf(item)
   local currency
-  for _, c in ipairs(costs or {}) do if c.key:sub(1, 1) == "c" then currency = true end end
+  for _, c in ipairs(costs or {}) do if ns.Sources.CostOf(c.key) == "c" then currency = true end end
   if not currency then return end
   local vendor = item.parent
   while vendor and not vendor.npcID do
@@ -194,7 +222,7 @@ local function offerOf(item)
   for i, c in ipairs(costs) do terms[i] = c.key .. "=" .. tostring(c.qty) end
   table.sort(terms) -- Keep the same IDs for prices that already had one cost per key.
   local key = id .. ":" .. table.concat(terms, ",") .. ":" .. table.concat(limits.min or {}, ",") .. ":" .. table.concat(limits.max or {}, ",")
-  return key, vendor.npcID, { by = { vendor = {}, item = id }, takes = { costs }, gives = { { key = "i" .. id, qty = 1 } }, limits = limits, bound = bound }
+  return key, vendor.npcID, { by = { vendor = {}, item = id }, takes = { costs }, gives = ns.Planner.Balances(id, 1), limits = limits, bound = bound }
 end
 
 local function purchases(visit)
@@ -236,7 +264,7 @@ function ns.EachATTExchange(visit)
       local children = item.key == "itemID" and item.itemID == id and rawget(item, "spellID") and item.g
       local result = children and #children == 1 and children[1]
       if result and result.key == "itemID" and result.itemID ~= id then
-        visit({ id = "u" .. id, by = { use = id }, gives = { { key = "i" .. result.itemID, qty = 1 } } })
+        visit({ id = "u" .. id, by = { use = id }, gives = ns.Planner.Balances(result.itemID, 1) })
       end
     end
     ns.Pause()

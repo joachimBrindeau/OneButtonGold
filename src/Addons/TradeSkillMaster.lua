@@ -10,5 +10,5 @@ function ns.RegionSaleRate(id)
   local rate = value("DBRegionSaleRate * 1000", id) or value("DBRegionMarketAvg", id) and 0
   return rate and rate / 1000
 end
--- How many sell a day in an Auction House of the region, on average. 0 when unknown.
+-- How many sell a day in an Auction House of the region, on average. Its API gives none for zero, so ask only for goods with a rate.
 function ns.RegionSoldPerDay(id) return (value("DBRegionSoldPerDay * 1000", id) or 0) / 1000 end

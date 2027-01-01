@@ -6,7 +6,7 @@ local C
 
 ---------------------------------------------------------------- the real window on the real steps
 do -- A purchase must match the quantity the mouse click or key was shown.
-  for _, click in ipairs({ function() OneButtonGoldFrame.go.scripts.OnClick(OneButtonGoldFrame.go, "LeftButton") end, function() OneButtonGold_Next() end }) do
+  for _, click in ipairs({ function() G.click(OneButtonGoldFrame.go) end, function() OneButtonGold_Next() end }) do
     C = G.start(true)
     local qty = 200
     C.NextStep = function() return G.ns.Auction.OrderStep(1, qty, qty * 100, 30000) end
@@ -311,7 +311,7 @@ do
   fresh({}) eq(#G.rows, 2 + #G.ns.MissingAddons(), "no profession: only the scan, then the addons")
   local gear = OneButtonGoldFrame.amount
   eq(gear.shown, true, "settings are available before the first scan")
-  gear.scripts.OnClick(gear, "LeftButton")
+  G.click(gear)
   eq(G.settings().options.profile:IsShown(), true, "the gear opens settings during setup")
   eq(G.settings().options.collect:GetText(), NONE, "a character without professions sees the native empty label")
   G.settings():Hide()
@@ -327,7 +327,7 @@ do
 end
 -- The skip button beside the main one: leaves out what that one shows, the same way as the menu of a row.
 do
-  local function skip() local b = OneButtonGoldFrame.skip b.scripts.OnClick(b, "LeftButton") end
+  local function skip() local b = OneButtonGoldFrame.skip G.click(b) end
   local function planned()
     C = G.start(true) S.planCraft() OneButtonGoldFrame:Show()
     return OneButtonGoldFrame.go, OneButtonGoldFrame.skip
@@ -367,4 +367,19 @@ do
 
   _, button = planned() C.NextStep = function() return G.ns.Step("ah", "Buying Item1...") end G.ns.UI.ShowStep()
   eq(button.enabled, false, "not while waiting") button.scripts.OnEnter() eq(GameTooltip.lines[2], "Nothing to skip now", "and says so")
+end
+
+do -- a recipe has a name of its own, but its item may still load: its colour follows by itself
+  C = G.start(true) S.planCraft()
+  local name, quality, request, loaded, asked = C_Item.GetItemNameByID, C_Item.GetItemQualityByID, C_Item.RequestLoadItemDataByID, false, 0
+  C_Item.GetItemNameByID = function(id) if id ~= 50 or loaded then return name(id) end end
+  C_Item.GetItemQualityByID = function(id) if id ~= 50 then return quality(id) elseif loaded then return 3 end end
+  C_Item.RequestLoadItemDataByID = function(id) if id == 50 then asked = asked + 1 end end
+  OneButtonGoldCharDB.learn = { { item = 50, recipe = 90, name = "Robe", from = "vendor", title = "Shop", stop = "vendorShop", cost = 10, gain = 900, worth = 5 } }
+  G.ns.UI.open.learn = true OneButtonGoldFrame:Show() G.ns.UI.Refresh()
+  local function robe() for _, r in ipairs(OneButtonGoldFrame.list.rows) do if r.id == 50 then return r.row.text end end end
+  has(robe(), "Robe") eq(robe():find("<blue>"), nil, "no colour yet")
+  G.ns.UI.Refresh() eq(asked, 1, "asks for the item, once")
+  loaded = true G.fire("ITEM_DATA_LOAD_RESULT", 50, true) G.frameEnds(2) has(robe(), "<blue>Robe")
+  C_Item.GetItemNameByID, C_Item.GetItemQualityByID, C_Item.RequestLoadItemDataByID = name, quality, request
 end

@@ -62,7 +62,7 @@ local function setup(price, sells)
   G.start() G.learn()
   local char, db = OneButtonGoldCharDB, OneButtonGoldDB
   char.paid[5], G.bag[5], G.sells, G.scan["5"] = 100, 10, sells, price
-  db.vendor[5] = { price = 100, stock = 0, who = "Vendor" } -- sold out, so no plan buys more
+  db.vendor[5] = { price = 100, stock = 0, who = "Vendor", at = G.clock } -- sold out, so no plan buys more
   G.market[5] = { { price, 50 } }
   return G.ns.Core, char, db
 end
@@ -212,4 +212,13 @@ do
   G.bag[3] = 1
   eq(#ns.ToCollect(), 1, "a newly bagged stack counts immediately")
   C_Item.GetItemInfo = info
+end
+
+do -- what a vendor pays is not known while the item loads
+  G.start() G.learn()
+  OneButtonGoldCharDB.paid[1], G.bag[1] = 100, 10
+  G.ns.Sources.Price = function() return { now = 1000, median = 1000 } end
+  G.ns.Sources.VendorPays = function() end
+  local left = G.ns.LeftOver()[1]
+  eq(left.advice, G.ns.LOADING, "says so") eq(left.act, nil, "and waits")
 end

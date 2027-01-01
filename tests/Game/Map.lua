@@ -18,6 +18,20 @@ function G.zones(maps)
   return { Get = function() return { private = { areaIdToUiMapIdOverride = "return {}", areaIdToUiMapId = "return " .. (maps or "{ [10] = 11 }") } } end }
 end
 
+-- AllTheThings with these entries by field, and QuestieDB. quest: what that tells of a quest, by question. The rest it does not know.
+-- Returns what tells the addon that AllTheThings is loaded.
+function G.exchangeAddons(fields, quest)
+  local loaded
+  fields.recipeID = fields.recipeID or {} -- always there once it is loaded
+  ATTC = { AddEventHandlerOnce = function(_, fn) loaded = fn end, GetRawFieldContainer = function(field) return fields[field] end,
+    GetRawField = function(field, id) return fields[field] and fields[field][id] end }
+  quest.specialFlags = function() return 1 end
+  for _, question in ipairs({ "requiredRaces", "requiredClasses", "startedBy", "requiredLevel", "requiredMinRep", "preQuestSingle",
+    "preQuestGroup", "questFlags", "reputationReward", "finishedBy" }) do quest[question] = quest[question] or function() end end
+  GetLibQuestieDB = function() return { Support = G.zones("{}"), Enum = { raceMaskById = {} }, Quest = quest } end
+  return function() loaded() end
+end
+
 return function()
   -- The map: one world unit per map point.
   loadstring, setfenv = loadstring or load, setfenv or function() end
@@ -58,7 +72,7 @@ return function()
   GetQuestItemInfo = function(_, i) return nil, nil, G.questItems[i][2] end
   GetQuestItemLink = function(_, i) return "item:" .. G.questItems[i][1] end
   C_QuestOffer = { GetQuestRequiredCurrencyInfo = function(i) return G.questCurrencies[i] end }
-  IsQuestCompletable = function() return G.canTurn ~= false end
+  IsQuestCompletable = function() return true end
   GetQuestMoneyToGet = function() return G.questMoney end
   QuestDetailAcceptButton_OnClick = function()
     local id = G.questID
@@ -80,6 +94,12 @@ return function()
     G.fire("QUEST_FINISHED")
   end
   C_Reputation = { GetFactionDataByID = function() end }
-  C_AddOns = { LoadAddOn = function() end, IsAddOnLoadable = function() return false, "MISSING" end, DoesAddOnExist = function() return false end } -- nothing is installed
+  C_AddOns = { LoadAddOn = function() end, IsAddOnLoadable = function() return false, "MISSING" end, DoesAddOnExist = function() return false end, -- nothing is installed
+    GetAddOnMetadata = function(addon, field)
+      for line in io.lines(assert(addon, "no addon") .. ".toc") do
+        local value = line:match("^## " .. field .. ": (.-)%s*$")
+        if value then return value end
+      end
+    end }
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) G.tracked = on end }
 end

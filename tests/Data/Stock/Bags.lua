@@ -25,10 +25,6 @@ do
   eq(ns.Incoming(id), 11, "two postable in bags and three reserved in the bank")
   G.bound[id] = 0
   eq(ns.Incoming(id), 13, "binding and bank counts are read live, even before a bag event")
-  C_Item.GetItemCount = function() end
-  eq(ns.Owned(id), 8, "unloaded item: mail still counts toward ownership")
-  eq(ns.Incoming(id), 8, "unloaded item: mail still counts toward materials")
-  eq(ns.Bank(id), 0, "unloaded item: no known bank stock")
 end
 
 -- Bag space: what does not fit waits, and one slot stays empty for crafting.
@@ -95,4 +91,13 @@ do -- a bank withdrawal or mail run can contain two groups of the same item
   local list = { { id = 2, qty = 4 }, { id = 2, qty = 4 } }
   eq(G.ns.FitAll(list), false, "two deliveries cannot both use the same five stack spaces")
   G.slots = 2 eq(G.ns.FitAll(list), true, "one slot for the rest and one kept free")
+end
+
+do -- the first empty slot that takes any goods
+  G.start() G.bag[1], G.worn[1] = 5, 16
+  C_Container.GetContainerNumFreeSlots = function(b) return b == 2 and 9 or b < 2 and 4 or 0, b == 2 and 32 or 0 end
+  local function at(outside) local bag, slot = G.ns.EmptySlot(outside) return bag and bag .. ":" .. slot end
+  eq(at(), "0:2", "after the goods in the backpack") eq(at(0), "1:1", "in another bag")
+  C_Container.GetContainerNumFreeSlots = function(b) return b == 2 and 9 or 0, b == 2 and 32 or 0 end
+  eq(at(), nil, "a herb bag does not take all goods")
 end

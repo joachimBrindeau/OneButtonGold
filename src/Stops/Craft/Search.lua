@@ -8,7 +8,7 @@ local function searchBox() return ProfessionsFrame and ProfessionsFrame.Crafting
 
 local function find()
   if not wanted or wanted.prof ~= ns.Sources.OpenProfession() then return end
-  local info = time() - wantedAt < 10 and C_TradeSkillUI.GetRecipeInfo(wanted.recipe)
+  local info = ns.Recent(wantedAt) and C_TradeSkillUI.GetRecipeInfo(wanted.recipe)
   wanted = nil
   local box = info and searchBox()
   if box then box:SetText(info.name) end

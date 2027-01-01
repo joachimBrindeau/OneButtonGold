@@ -69,9 +69,9 @@ function S.materials()
 end
 function S.quoted() S.materials() G.ns.Core.Run() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) return G.ns.Core end
 function S.purchase()
-  S.quoted() G.ns.Core.Run()
+  S.confirmed()
   G.fire("COMMODITY_PURCHASE_SUCCEEDED") G.fire("AUCTION_HOUSE_CLOSED")
-  eq(OneButtonGoldCharDB.mail[1], 200, "the purchase is awaited")
+  S.awaited(200, "the purchase is awaited")
   return G.ns.Core
 end
 

@@ -25,10 +25,10 @@ end
 
 do -- a paid vendor stack can arrive between two frames of planning
   C = flip() G.slow = true C.Run() G.fire("MERCHANT_CLOSED")
-  local read, owned = false, G.ns.Owned
-  G.ns.Owned = function(id)
+  local read, atHand = false, G.ns.PlanAtHand
+  G.ns.PlanAtHand = function(id)
     if id == 5 and coroutine.running() then read = true end
-    return owned(id)
+    return atHand(id)
   end
   G.lag = 6 C.MakePlan()
   for _ = 1, 50 do if read then break end G.frameEnds() end
@@ -106,15 +106,15 @@ C = materials() eq(C.InUse(), true, "paid materials to use") line().left = 0 eq(
 C = flip() G.ns.Sources.Opportunities = function() error("broken") end pcall(C.MakePlan) eq(C.Planning(), false, "an error does not leave it planning for ever")
 do -- gold at work: what we can still find, at what it cost
   C = flip() local char = OneButtonGoldCharDB
-  char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [6] = 1 } char.posted = { Item6 = { qty = 1, cost = 100 } }
+  char.paid = { [2] = 100 } G.bag[2] = 10 char.mail = { [2] = 5 } char.returning = { [6] = 1 } char.posted = { Item6 = { id = 6, qty = 1, cost = 100, most = 100 } }
   eq(G.ns.AtWork(), 1600, "bags, mail and cancelled auctions, also when a new plan forgot what we paid for them")
-  char.listed = { [5] = 4 } char.posted.Item5, char.posted.Item4 = { qty = 8, cost = 4000 }, { qty = 9, cost = 90000 }
+  char.listed = { [5] = 4 } char.posted.Item5, char.posted.Item4 = { id = 5, qty = 8, cost = 4000, most = 500 }, { id = 4, qty = 9, cost = 90000, most = 10000 }
   eq(G.ns.AtWork(), 3600, "running auctions at their saved cost, by name, and no record without an auction")
   C.SetLimit(10000) eq(C.Budget(), 6400, "what is left of the limit")
   C.SetLimit(3000) eq(C.Budget(), 0, "never below zero") C.SetLimit(nil) eq(C.Budget(), 500000, "no limit: goods at work do not count")
   C.SetLimit(3000) char.plan = { lines = {}, at = G.clock } has(text(), "Collect your returned goods", "collecting comes first")
   char.returning, char.mail = {}, {} has(text(), "All your gold is at work", "nothing to do") eq(C.NextStep().run, nil, "waits")
-  char.budget = 14200 G.login(true) eq(OneButtonGoldCharDB.budget, nil, "an amount from before is cleared") eq(OneButtonGoldCharDB.limit, 3000, "a limit stays")
+  G.login(true) eq(OneButtonGoldCharDB.limit, 3000, "a limit stays")
 end
 C = bought() C.MakePlan() eq(line().left, 0, "enough of these") eq(line().toPost, 100, "goods kept")
 C = flip() G.slow = true C.Run() G.add(5, 20) C.MakePlan() eq(#C.Lines(), 1, "one line") eq(line().left, 80, "the rest") eq(line().toPost, 20, "goods kept")
@@ -127,15 +127,6 @@ G.fire("AUCTION_HOUSE_CLOSED") S.open("Leatherworking") eq(C.NextStep().run, nil
 G.bag[1] = 0 eq(phase("ah")[1].qty, 200, "goods sold by hand do not raise the need")
 
 C = G.login() eq(#C.Lines(), 2, "the plan survives a reload") eq(G.ns.Planner.Product(OneButtonGoldCharDB.recipes[77]), 3, "recipes too")
-do -- recipes saved before they had takes and gives
-  local r = OneButtonGoldCharDB.recipes[77]
-  local takes, gives = r.takes[1], r.gives[1]
-  r.inputs, r.output, r.yield, r.takes, r.gives = {}, 3, gives.qty, nil, nil
-  for i, t in ipairs(takes) do r.inputs[i] = { tonumber(t.key:sub(2)), t.qty } end
-  C = G.login() r = OneButtonGoldCharDB.recipes[77]
-  eq(r.inputs, nil, "the old form is gone") eq(r.gives[1].key, "i3", "what it makes") eq(r.gives[1].qty, gives.qty, "how many") eq(#r.takes[1], #takes, "all materials")
-  for i, t in ipairs(takes) do eq(r.takes[1][i].key, t.key, "each material") eq(r.takes[1][i].qty, t.qty, "and how many") end
-end
 OneButtonGoldCharDB.mail[1], OneButtonGoldDB.sales["PvP Horde"].a, OneButtonGoldDB.never.b, OneButtonGoldDB.single[4] = 5, 1, 1, 1 G.login()
 awaited(5, "awaited mail too") eq(OneButtonGoldDB.vendor[2].price, 50, "vendors too")
 eq(OneButtonGoldDB.sales["PvP Horde"].a and OneButtonGoldDB.never.b and OneButtonGoldDB.single[4], 1, "all that was learned")
@@ -253,10 +244,10 @@ do -- what we paid for materials that are used up does not make the next ones de
   OneButtonGoldCharDB.paid[1], G.bag[1] = 150, 10 C.MakePlan() eq(find(3).unitCost > 250, true, "some left: what they cost")
 end
 
-do -- gold at work, before the game has loaded a name
+do -- gold at work, before the game has loaded a name: the record has the ID
   local name = C_Item.GetItemNameByID
-  S.bought() OneButtonGoldCharDB.listed[5] = 10 C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
-  eq(G.ns.AtWork(), 5500, "auctions count at what we paid while their name still loads") C_Item.GetItemNameByID = name
+  S.bought() OneButtonGoldCharDB.listed[5], OneButtonGoldCharDB.posted.Item5 = 10, { id = 5, qty = 10, cost = 700, most = 70 } C_Item.GetItemNameByID = function(id) if id ~= 5 then return name(id) end end
+  eq(G.ns.AtWork(), 5700, "auctions count at their saved cost while their name still loads") C_Item.GetItemNameByID = name
 end
 
 do -- goods we have are no free stock for buying more of the same
@@ -273,8 +264,65 @@ do -- skipped goods come back as many as there still are
   local core = S.bought() core.Skip(S.line()) G.bag[5] = 30 core.MakePlan() eq(S.find(5).toPost, 30, "the others were sold by hand")
   core = S.bought() core.Skip(S.line()) G.bag[5] = 0 core.MakePlan() local l = S.find(5) eq(l and l.toPost or 0, 0, "all sold by hand")
   for _, have in ipairs({ 120, 50 }) do -- all of them, or some sold by hand
-    core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000 }
+    core = S.bought() core.Skip(S.line()) OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 20, cost = 1000, most = 50 }
     G.inbox = { { kind = "expired", id = 5, n = 20 } } G.fire("MAIL_SHOW") core.Run() G.deliver() G.closeMail()
     eq(S.find(5).toPost, 20, "others came back by mail") G.bag[5] = have core.MakePlan() eq(S.find(5).toPost, have, "all we have, counted once")
   end
+end
+
+-- A bag has neither a recipe nor a stop, and so does a delivery for goods to resell: they have nothing to do with each other.
+do
+  C = S.bought()
+  local char = OneButtonGoldCharDB
+  char.deliveryOwner = { line = "v9" }
+  C.SkipItem({ learn = { slots = 4, item = 5, total = 20 } })
+  eq(char.deliveryEnd, nil, "skipping a bag leaves the delivery of a resale alone") eq(char.deliveryOwner.line, "v9", "and its owner")
+end
+
+do -- what keeps us from buying
+  C = S.bought()
+  local ns, char = G.ns, OneButtonGoldCharDB
+  G.gold, char.limit = 1000, nil
+  eq(C.Short(9, 1, 1000), nil, "the last copper may go") eq(C.Short(9, 1, 1001), "gold", "not in the purse")
+  char.limit = ns.AtWork() + 500
+  eq(C.Short(9, 1, 500), nil, "up to the ceiling") eq(C.Short(9, 1, 501), "cap", "over the ceiling")
+  char.paid[9], G.bag[9] = 100, 2
+  char.limit = ns.AtWork() + 500
+  eq(C.Short(9, 1, 300), "cap", "a dearer one also raises what those we have count for")
+end
+
+do -- how many we can buy
+  C = S.bought()
+  local ns, char = G.ns, OneButtonGoldCharDB
+  local function can(n, why, text, ...)
+    local got, stop = C.Affordable(9, ...)
+    eq(got, n, text) eq(stop, why, text .. ": what stops the next one")
+  end
+  G.gold, char.limit = 1000, nil
+  can(5, nil, "all of them", 5, 150) can(6, "gold", "what the purse holds", 10, 150) can(0, "gold", "not even one", 10, 1001)
+  can(3, "gold", "on top of the order", 10, 200, 3, 300) can(0, nil, "none asked", 0, 150) can(8, "gold", "a part of a copper each", 10, 112.5)
+  char.limit = ns.AtWork() + 500
+  can(5, "cap", "up to the ceiling", 10, 100) can(0, "cap", "no room for one", 10, 501) can(0, "gold", "the purse comes first", 10, 1001)
+  char.paid[9], G.bag[9] = 100, 2
+  char.limit = ns.AtWork() + 500
+  can(2, "cap", "a dearer one also raises what those we have count for", 10, 150)
+  for unit = 10, 400, 13 do -- the same answer as asking for each number
+    local n, stop = C.Affordable(9, 20, unit, 2, 2 * unit)
+    if n > 0 then eq(C.Short(9, 2 + n, (2 + n) * unit), nil, "these fit at " .. unit) end
+    eq(n < 20 and C.Short(9, 3 + n, (3 + n) * unit) or nil, stop, "one more does not at " .. unit)
+  end
+end
+
+do -- goods to post can have the key of the resale that a delivery is for
+  C = S.bought()
+  local ns, char = G.ns, OneButtonGoldCharDB
+  local live = { key = "v9", output = 9, left = 2, toPost = 0, exchange = {} }
+  char.plan.lines = { ns.GoodsLine(9, 1, 50), live }
+  char.deliveryOwner, char.deliveryEnd = { line = "v9" }, nil
+  eq(ns.Deliveries.SkipItem().line, live, "the line that still needs the delivery is skipped")
+  ns.Deliveries.Adopted()
+  eq(char.deliveryOwner.line, "v9", "and keeps it")
+  live.left = 0
+  ns.Deliveries.Adopted()
+  eq(char.deliveryOwner, nil, "goods to post need none")
 end

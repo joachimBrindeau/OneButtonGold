@@ -8,15 +8,12 @@ local going -- while it goes on by itself: how many of each item the bank has on
 -- Whole stacks, as a right-click in Blizzard's bank does. Those already on their way are locked, and count.
 local function fitting(id, qty)
   local stacks, asked, total, room = {}, 0, 0, ns.Room(id)
-  for _, bag in ipairs(C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local info = total < qty and C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == id and info.stackCount <= room - total and ns.MayTake(info, bag, slot) then
-        total = total + info.stackCount
-        if not info.isLocked then stacks[#stacks + 1], asked = { bag, slot }, asked + info.stackCount end
-      end
+  ns.EachBankStack(function(info, bag, slot)
+    if total < qty and info.itemID == id and info.stackCount <= room - total and ns.MayTake(info, bag, slot) then
+      total = total + info.stackCount
+      if not info.isLocked then stacks[#stacks + 1], asked = { bag, slot }, asked + info.stackCount end
     end
-  end
+  end)
   return total, stacks, asked
 end
 

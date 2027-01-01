@@ -1,7 +1,7 @@
 -- Exercises the checks that run before the first purchase.
 local G, S = ...
 local eq, has = G.eq, G.has
-local phase, text, said, logged = S.phase, S.text, S.said, S.logged
+local phase, text, logged = S.phase, S.text, S.logged
 local C
 
 ---------------------------------------------------------------- checks before the first purchase
@@ -46,6 +46,8 @@ do
     local function fail() start() make, made = C.MakePlan, 0 C.MakePlan = function() made = made + 1 end G.market[4] = { { 60, 4 } } answer(3) answer(4) answer(1) has(text(), "Making a new plan") end
     fail() G.second() eq(made, 1, "by itself") G.second() eq(made, 1, "once") C.MakePlan = make
     fail() OneButtonGoldCharDB.plan.bought = true G.second() eq(made, 0, "not after paying") C.MakePlan = make
+    fail() OneButtonGoldCharDB.plan.profit = OneButtonGoldCharDB.plan.expected local goesOn = C.GoesOn C.GoesOn = function() return true end
+    has(text(), "Buy 4 Item1", "it goes on") C.GoesOn = goesOn G.second() eq(made, 0, "not once it went on") C.MakePlan = make
   end
   for profit, again in pairs({ [100] = true, [1000] = false }) do -- a small loss is no reason to plan again. Profit of the product that stays
     start() C.Lines()[1].profit = 100
@@ -66,8 +68,13 @@ do
   do -- asking a price is not a purchase: checked again on the next visit
     start() answer(3) answer(4) answer(1) C.Run() G.fire("AUCTION_HOUSE_CLOSED") G.fire("AUCTION_HOUSE_SHOW") has(S.checking(), "Checking Item3")
   end
-  do -- a product without an answer does not block
-    start() text() G.clock = G.clock + 9 has(S.checking(), "Checking Item3") G.clock = G.clock + 1 has(S.checking(), "Checking Item4") eq(left(), 5, "kept") eq(said("could not check"), true, "said")
+  do -- a product without an answer waits: nothing is bought for it at an old price, and it is asked again
+    start() text() G.clock = G.clock + 9 has(S.checking(), "Checking Item3") G.clock = G.clock + 1
+    has(text(), "No complete prices for Item3") has(C.NextStep().about, "Nothing is bought for it") eq(C.NextStep().run, nil, "nothing to click") eq(left(), 5, "kept")
+    G.clock = G.clock + 3 * G.ns.ANSWER G.second() has(text(), "No complete prices for Item3", "keeps asking") eq(G.started, 0, "nothing bought")
+    G.results(3) answer(4) answer(1) has(text(), "Buy 10 Item1", "goes on in the same visit")
+    start() text() G.clock = G.clock + 10 text() G.market[3] = { { 300, 500 } } G.results(3) text() eq(left(), 0, "a late answer is checked too") eq(G.started, 0, "nothing bought")
+    start() text() G.clock = G.clock + 10 text() C.SkipStep(C.NextStep()) eq(#C.Lines(), 0, "it can be skipped")
   end
   -- a new plan is checked
   start() answer(3) answer(4) answer(1) C.MakePlan() eq(OneButtonGoldCharDB.plan.bought, nil, "not started")
@@ -90,7 +97,7 @@ do
   start() second(0) has(S.checking(), "Checking Item3")
   do -- each product gets its own ten seconds
     start() second(5) text() G.clock = G.clock + 6 answer(6) text() G.clock = G.clock + 6
-    has(S.checking(), "Checking Item3") eq(said("could not check"), false, "still waiting")
+    has(S.checking(), "Checking Item3", "still waiting")
   end
   do -- a new plan puts another product first, while the old request can still answer
     start() has(S.checking(), "Checking Item3")
@@ -98,8 +105,7 @@ do
     G.clock = G.clock + 5 G.results(3) has(S.checking(), "Checking Item6", "the late answer only counts for Item3")
     G.clock = G.clock + 4 has(S.checking(), "Checking Item6", "its own nine seconds")
     G.clock = G.clock + 1 has(S.checking(), "Checking Item4", "its own ten seconds, then reuse the other answer")
-    eq(said("could not check the price of Item6"), true, "only the new request timed out")
-    eq(said("could not check the price of Item3"), false, "the old answer still counts")
+    answer(4) answer(1) has(text(), "Buy 10 Item1", "only for Item3, as only the new request timed out")
   end
   do -- a craft that makes several counts them all
     start() C.Lines()[1].yield = 5 G.market[3] = { { 100, 1 }, { 900, 10 } } -- one cheap unit against 25 of ours
@@ -160,6 +166,24 @@ do
   do -- a shortage of what both need only shrinks the product that goes on
     start() second(5) G.market[1] = { { 100, 4 } } answer(6) answer(3) silence(4) answer(1) text()
     eq(S.find(6).left, 2, "two crafts") eq(S.find(3).left, 5, "checked when its own prices come")
+  end
+  do -- a product without a sale price waits, while the other is bought for. Once paid, the other is never held up
+    start() second(5) answer(6) silence(3) answer(1) has(text(), "Buy 10 Item1", "not the 20 for both") C.Run()
+    G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    eq(S.find(3).late, true, "nothing is paid for it") eq(S.find(6).late, nil, "paid")
+    G.market[3] = { { 1, 500 } } text() G.results(3) text() eq(S.find(3).left, 0, "its late price is too low") eq(S.find(6).left, 5, "the paid one stays")
+  end
+  do -- its materials bought by hand: paid, so it is not dropped any more
+    start() text() G.clock = G.clock + 10 text() C_AuctionHouse.StartCommoditiesPurchase(4, 10) G.fire("COMMODITY_PRICE_UPDATED", 60, 600) C_AuctionHouse.ConfirmCommoditiesPurchase(4, 10)
+    G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(S.find(3).late, nil, "paid") answer(1) has(text(), "Buy 10 Item1", "the rest of its materials")
+  end
+  do -- the part of a product that waits for its sale price waits too
+    start() second(5) add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0, spend = 0, share = 0,
+      inputs = { { id = 2, qty = 1, unit = 60, source = "ah" } } })
+    C.Lines()[3].inputs[2].made = true G.market[2] = { { 60, 5000 } }
+    answer(6) silence(3) answer(1) has(text(), "Buy 10 Item1") C.Run()
+    G.fire("COMMODITY_PRICE_UPDATED", 100, 1000) C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+    eq(S.find(4).late, true, "nothing is paid for the part")
   end
   do -- a part that needs it makes its product wait
     start() second(5) add({ output = 4, yield = 1, left = 10, runs = 10, part = true, unitCost = 10, profit = 0, spend = 0, share = 0,

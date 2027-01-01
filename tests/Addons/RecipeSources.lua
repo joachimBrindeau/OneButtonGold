@@ -55,8 +55,11 @@ do
     local ns = start(setup)
     local sellers = { 1, 7 }
     eq(#ns.Vendors(51), 0, "seller data has not loaded")
+    ns.Sources.loading = false
+    eq(#ns.RecipeSources(90), 0, "a recipe waits until all lists are filled") eq(ns.Sources.loading, true, "and is looked at again")
     eq(#ns.Vendors(sellers), 1, "known sellers remain usable during loading")
     ready()
+    eq(#ns.RecipeSources(90), 1, "a recipe after loading")
     eq(#ns.Vendors(51), other and 0 or 1, "item seller after loading for side " .. tostring(side))
     eq(#ns.Vendors(sellers), other and 1 or 2, "seller list after loading for side " .. tostring(side))
     eq(offered(ns), not other and "Creature7" or nil, "recipe seller for side " .. tostring(side))

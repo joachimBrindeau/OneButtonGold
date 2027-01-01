@@ -4,7 +4,7 @@ local M = ns.Mail
 
 -- The text around the item name.
 local EXPIRED = AUCTION_EXPIRED_MAIL_SUBJECT:gsub("%%s", "")
-local CANCELLED = (AUCTION_REMOVED_MAIL_SUBJECT or EXPIRED):gsub("%%s", "")
+local CANCELLED = AUCTION_REMOVED_MAIL_SUBJECT:gsub("%%s", "")
 
 -- An auction mail, or nil for any other. Read before taking it, applied only once it has really left the inbox.
 function M.Read(i)
@@ -36,7 +36,7 @@ function M.Read(i)
     count = math.max(1, kind == "seller" and sold or attached) }
 end
 
-function M.HasGoods(m) return m.kind ~= "seller" and m.id ~= nil end
+function M.HasGoods(m) return m.kind ~= "seller" end -- Read gives no other mail without its item
 function M.SaleKey(m) return table.concat({ m.item or "", m.cash, m.count, m.deposit, m.unit or 0 }, ":") end
 -- Sales and goods that came back count once they leave the open mailbox, whoever takes them.
 -- mails: what the inbox had when we last looked, by key: { mail, n }. n: mails for sales, units for goods, as those can
@@ -96,15 +96,15 @@ function M.Track(collected)
       if not only and m.kind == "buyer" and m.unit then ns.Pay(m.id, m.unit) end
     end
   end
-  local sold = {}
+  local units = {}
   for _, o in pairs(now) do
     local m = o.mail
     if m.kind == "seller" and m.unit then
-      local prices = sold[m.item] or {}
-      prices[m.unit], sold[m.item] = (prices[m.unit] or 0) + o.n * m.count, prices
+      local prices = units[m.item] or {}
+      prices[m.unit], units[m.item] = (prices[m.unit] or 0) + o.n * m.count, prices
     end
   end
-  ns.char.cash = { copper = cash, at = time(), sold = sold }
+  ns.char.cash = { copper = cash, at = time(), units = units }
   -- When not all mail fits in the inbox, new mail pushes old mail out of view: that is not taken.
   local hidden = total and total > shown
   local taken = not hidden or shown < mailsShown

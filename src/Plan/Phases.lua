@@ -4,7 +4,7 @@ local C = ns.Core
 
 -- What to do once before planning: the window is locked and shows this list. Nil when all is done. A missing scan hides no plan.
 function C.Setup()
-  local todo, scanned = ns.Sources.Professions(), ns.Sources.ScanAge() ~= nil
+  local todo, scanned = ns.Sources.Professions(), ns.char.scanned ~= nil
   if not ns.Sources.UnreadProfession() and (scanned or #ns.Lines() > 0 or C.Collects()) then return end
   if not C.Collects() then todo[#todo + 1] = { name = "Scan prices at the Auction House", read = scanned } end -- a route needs no prices
   return todo
@@ -50,14 +50,15 @@ function C.Phases()
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
   local deliveries, owner = ns.Deliveries.Rows(), ns.char.deliveryOwner
   for _, s in ipairs(ns.Purchases()) do
-    cost[s.source] = cost[s.source] + s.qty * s.unit
+    cost[s.source] = cost[s.source] and s.unit and cost[s.source] + s.qty * s.unit -- nil once one is not known
     s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
     s.shop = s.source == "ah" and ns.at.ah or nil
     table.insert(buy[s.source], s)
   end
   for _, l in ipairs(ns.Lines()) do
     if l.left > 0 and l.recipe then
-      seconds = seconds + l.left * ns.Sources.CastTime(l.recipe)
+      local each = ns.Sources.CastTime(l.recipe)
+      seconds = seconds and each and seconds + l.left * each -- nil once one is not known
       -- A part has no price and cannot be skipped. spell opens the profession, or would close it when it is open.
       craft[#craft + 1] = { id = l.output, qty = l.left * l.yield, craft = l,
         done = not l.part and (l.runs - l.left) * l.yield or nil, line = not l.part and l or nil,

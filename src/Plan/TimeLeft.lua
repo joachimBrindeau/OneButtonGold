@@ -2,7 +2,7 @@
 local _, ns = ...
 local T = ns.Time
 
--- Seconds until everything of the plan is posted, stop by stop, in the order of the steps. Not the wait for buyers, nor a scan.
+-- Seconds until everything of the plan is posted, nil when that is not known, stop by stop, in the order of the steps. Not the wait for buyers, nor a scan.
 -- Nor what the player passed over: a trip, and the crafts and posts that need it.
 local last = 0 -- the last full answer, shown while the planner still owes a way
 function T.Left()
@@ -45,6 +45,11 @@ function T.Left()
     if l.part then usable[l.output] = usable[l.output] + n * l.yield end
     return n
   end
+  local unknown = false -- the game does not tell how long one of the crafts takes
+  local function craft(recipe, n)
+    local each = ns.Sources.CastTime(recipe)
+    if each then total = total + n * each elseif n > 0 then unknown = true end
+  end
   local sites = {} -- such as an anvil, in the order of the crafts
   for _, l in ipairs(ns.Lines()) do
     local n = craftRuns(l)
@@ -53,7 +58,7 @@ function T.Left()
       vendors[#vendors + 1] = { id = l.output }
     end
     if l.recipe then
-      total = total + n * ns.Sources.CastTime(l.recipe)
+      craft(l.recipe, n)
       if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
     local ready, inBags = ns.ReadyToPost(l), ns.PlanPostable(l.output) > 0
@@ -84,8 +89,7 @@ function T.Left()
     end
   end
   if ns.Deliveries.Ready() then
-    local env = { profile = ns.Core.Profile() }
-    for _, l in ipairs(ns.Deliveries.CraftParts()) do total = total + ns.Planner.CraftSeconds(l.left * ns.Sources.CastTime(l.recipe), env) end
+    for _, l in ipairs(ns.Deliveries.CraftParts()) do craft(l.recipe, l.left) end
     for _, s in ipairs(ns.Deliveries.List()) do
       local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
       if r and runs > 0 then
@@ -104,6 +108,7 @@ function T.Left()
     go(at.merchant and place or ns.ANY_VENDOR)
   end
   for _, seconds in pairs(todo) do total = total + seconds end
+  if unknown then return end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
   if T.waits == waits then last, plan.time = total, plan.time or total end
   return last
@@ -113,6 +118,7 @@ end
 function T.PerHour(plan)
   if not plan then return nil, 0 end
   local left = T.Left() -- also sets plan.time
+  if not left then return nil, 0 end -- nothing to show
   if plan.spend <= 0 and plan.profit == 0 and not plan.points and not ns.Deliveries.Active() then return nil, left end
-  return left > 0 and (plan.time or 0) > 0 and plan.profit * 3600 / plan.time or nil, left
+  return left > 0 and (plan.time or 0) > 0 and plan.profit * SECONDS_PER_HOUR / plan.time or nil, left
 end

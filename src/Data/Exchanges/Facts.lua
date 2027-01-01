@@ -32,26 +32,22 @@ local function built()
   ns.ReadQuestRewards(ids, function(id, rewards)
     local r = X.OfQuest(id)
     if not r or not rewards[1] then return end
-    local gives = {}
-    for _, old in ipairs(r.gives or {}) do gives[#gives + 1] = old end
-    for _, reward in ipairs(rewards) do gives[#gives + 1] = reward end
-    -- Add removes the old record's reward index before adding the new one.
-    local updated = CopyTable(r, true)
-    updated.gives = gives
-    X.Add(updated)
+    r.gives = r.gives or {}
+    tAppendAll(r.gives, rewards)
+    X.Add(r) -- lists it under the new balances too
   end, function() ready = true changed() end)
 end
 
 local function start()
-  if started or not ns.db or X.Missing() or not ns.ATTExchangesReady() or not ns.QuestieExchangesReady() then return end
+  if started or not ns.db or X.Missing() or not ns.ATTExchangesReady() then return end
   started = true
   ns.Sliced("exchanges", function()
-    local known = {}
-    for _, r in ipairs(ns.KnownExchanges) do known[r.id] = r end
     ns.EachATTExchange(function(r)
       if r.by.quest and not join(r) then return end
-      if known[r.id] then r.takes = known[r.id].takes end
-      if r.by.use and not (r.takes and r.takes[1]) then return end
+      if r.by.use then
+        r.takes = X.UseTakes(r.by.use)
+        if not r.takes then return end
+      end
       X.Add(r)
     end)
   end, function(ok, why)

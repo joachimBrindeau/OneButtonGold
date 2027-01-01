@@ -1,0 +1,36 @@
+-- Brings what older versions saved to the form of today, once.
+local _, ns = ...
+
+-- Each step runs once for each character, in this order. To save something in another form, add a step at the end.
+local STEPS = {
+  function(db, char)
+    for name, p in pairs(char.posted) do
+      if not p.id then char.posted[name] = nil else p.most = p.most or p.cost / p.qty end
+    end
+    for _, k in ipairs(char.sold) do
+      local qty, total = k.key:match(":(%d+):(%d+)$")
+      k.unit = k.unit or total / qty
+    end
+    for _, market in pairs(db.sales) do
+      for _, s in pairs(market) do
+        if type(s) == "table" then s.since = s.since or s.at end -- a number: a sale from before each market had its own
+      end
+    end
+    -- From before recipes had takes and gives: their profession must be opened again.
+    for _, recipes in ipairs({ char.recipes, char.lessons }) do
+      for id, r in pairs(recipes) do
+        if r.inputs then
+          recipes[id] = nil
+          ns.Sources.ForgetRead(r.prof)
+        end
+      end
+    end
+  end,
+}
+
+ns.On("PLAYER_LOGIN", function()
+  for i = (ns.char.form or 0) + 1, #STEPS do
+    STEPS[i](ns.db, ns.char)
+    ns.char.form = i
+  end
+end)

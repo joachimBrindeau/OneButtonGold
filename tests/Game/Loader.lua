@@ -17,6 +17,13 @@ function G.files()
   return files
 end
 
+-- Each file is read once: running its chunk again makes new locals, as a /reload does.
+local chunks = {}
+local function chunk(file)
+  chunks[file] = chunks[file] or assert(loadfile(G.path(file)))
+  return chunks[file]
+end
+
 -- Loads into ns the files of OneButtonGold.toc, in order, that wanted(file) accepts.
 function G.load(ns, wanted)
   local found
@@ -32,7 +39,7 @@ function G.load(ns, wanted)
           return function() due = true end
         end
       end
-      assert(loadfile(G.path(f)))("OneButtonGold", ns)
+      chunk(f)("OneButtonGold", ns)
       if f == "src/Base/Visits.lua" then ns.Once = once end
     end
   end

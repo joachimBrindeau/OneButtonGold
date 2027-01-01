@@ -11,8 +11,6 @@ local function ready()
   return ForeverDBAPI ~= nil and ForeverDBAPI.GetDrops ~= nil
 end
 
-ns.HasDrops = ready
-
 -- The known sources of an item: { [key] = { chance, looted, sure } }, keys as in ns.SourceOf. chance: 0 to 1, nil when unknown.
 -- looted: the bodies behind it, nil when it comes from a server database. sure: good enough to compare with. Nil without the addon.
 function ns.Drops(item)

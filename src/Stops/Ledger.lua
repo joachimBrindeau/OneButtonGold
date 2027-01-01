@@ -30,7 +30,7 @@ function L.Coming()
   local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
   for id, n in pairs(ns.char.listed) do auctions = auctions + n * (ns.char.asked[id] or 0) end
   local mailed = {} -- units of each sale whose money we saw in the mailbox
-  for name, prices in pairs(seen.sold or {}) do
+  for name, prices in pairs(seen.units or {}) do
     local candidates = salesPaid(name, seen.at)
     local function match(n, unit)
       for _, k in ipairs(candidates) do
@@ -43,9 +43,7 @@ function L.Coming()
       return n
     end
     local rest = 0
-    if type(prices) == "table" then
-      for unit, qty in pairs(prices) do rest = rest + match(qty, unit) end
-    else rest = prices end -- older snapshots only kept the quantity
+    for unit, qty in pairs(prices) do rest = rest + match(qty, unit) end
     match(rest)
   end
   local sold = { unpack(ns.char.sold) }
@@ -71,11 +69,7 @@ local function tally(id, sold, unsold, profit, gap)
 end
 
 -- The most one of our unsold goods cost, by name: old and new ones look the same. Nil for goods we did not post.
--- Records from before most was saved only know the average.
-function L.UnitCost(name)
-  local p = ns.char.posted[name]
-  return p and math.max(p.most or 0, p.cost / p.qty)
-end
+function L.UnitCost(name) return (ns.char.posted[name] or {}).most end
 
 -- What the player bought for himself is in the log, but is no profit of ours.
 local function logOwn(kind, id, name, qty, copper)
@@ -104,11 +98,9 @@ local function settle(name, qty)
   local cost = p.cost * n / p.qty
   ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss,
     own = (p.own or 0) - own } or nil
-  if p.id then
-    local before = ns.Listed(p.id)
-    ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
-    if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
-  end
+  local before = ns.Listed(p.id)
+  ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
+  if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
   return n, cost, p.id, own
 end
 
@@ -209,10 +201,10 @@ function L.Returned(m, count)
   end
   if not unit or unit == 0 and not ns.Core.Cleans() then return end -- loot is the player's own again
   -- Ours, but no longer in the plan: a line of its own, only to post them again.
-  ns.char.plan = ns.char.plan or ns.Planner.NewPlan()
+  local plan = ns.Core.HavePlan()
   local new = ns.GoodsLine(m.id, n, unit, loss)
   if unit == 0 then ns.Planner.Spare(new) end
-  table.insert(ns.char.plan.lines, new)
+  table.insert(plan.lines, new)
 end
 
 -- own: how many of them the player bought for himself. Less than zero for goods that came back.

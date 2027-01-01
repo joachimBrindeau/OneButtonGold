@@ -10,7 +10,6 @@ function A.ForgetOwned() owned, removed = {}, {} end
 
 function A.RemoveOwned(auctionID)
   removed[auctionID] = true
-  ns.char.undercut[auctionID] = nil
   for i, a in ipairs(owned) do
     if a.auctionID == auctionID then return table.remove(owned, i) end
   end
@@ -20,9 +19,12 @@ local recount -- our running auctions must be counted again: "ask" for them, wai
 local since = 0 -- when this visit first needed a new count
 local sent -- the last query, separate from the planning deadline
 local dirty -- something changed while the last query was out; its answer cannot be counted
+-- The whole answer is there.
+local function complete() return recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() end
+local function unanswered() return recount ~= nil and recount ~= "ask" and not complete() end
 function A.Recount(fresh)
   if fresh or not recount then since = time() end
-  if not fresh and sent and (recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()) then
+  if not fresh and sent and unanswered() then
     dirty = true
   else
     recount, sent, dirty = "ask", nil, nil
@@ -31,11 +33,9 @@ end
 -- True while that count still has to be asked for: it goes before prices we only need later.
 function A.MustCount() return recount == "ask" or dirty == true end
 -- True while the game still has to answer: that count, or a cancel.
-function A.CountPending()
-  return A.Cancelling() ~= nil or recount == "asked" or recount == "read" and not C_AuctionHouse.HasFullOwnedAuctionResults()
-end
+function A.CountPending() return A.Cancelling() ~= nil or unanswered() end
 -- Neither a throttled request nor a missing answer blocks planning forever. Goods being cancelled are in no count yet.
-function A.Counted() return not A.Cancelling() and (not recount or not ns.Awaiting(since)) end
+function A.Counted() return not A.Cancelling() and (not recount or not ns.Recent(since)) end
 
 -- Average proceeds per listed unit, before any deposit refund. Active auction quotes and new posts are gross.
 local function addListing(listed, asked, id, qty, unit)
@@ -46,20 +46,19 @@ end
 function A.CountPost(id, qty, unit) addListing(ns.char.listed, ns.char.asked, id, qty, unit) end
 
 -- Our running auctions, so that a new plan does not make the same goods again. Sold ones no longer count.
--- A notification: such as a sale. AuctionReprice does it for a cancel, when needed.
+-- A notification: such as a sale. Reprice.lua does it for a cancel, when needed.
 ns.On("AUCTION_HOUSE_AUCTION_CREATED AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function() A.Recount() end)
 ns.On("OWNED_AUCTIONS_UPDATED", function() if recount ~= "ask" then recount = "read" end end)
 function A.CountListed()
   if recount and A.InRun() then since = time() end -- asked after its last click, and the plan still waits for it
   -- A click goes first, but not for ever. The plan of a new visit needs the count now.
-  local later = A.InRun() or A.Offers() and ns.Core.arrived ~= "new" and ns.Awaiting(since)
-  local complete = recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults()
-  if (recount == "ask" or dirty and complete or recount and not complete and sent and not ns.Awaiting(sent))
+  local later = A.InRun() or A.Offers() and ns.Core.arrived ~= "new" and ns.Recent(since)
+  if (recount == "ask" or dirty and complete() or unanswered() and sent and not ns.Recent(sent))
     and not (ns.Core.Scanning() or later) and C_AuctionHouse.IsThrottledMessageSystemReady() then
     recount, sent, dirty = "asked", time(), nil
     C_AuctionHouse.QueryOwnedAuctions({})
   end
-  if not dirty and recount == "read" and C_AuctionHouse.HasFullOwnedAuctionResults() then -- until then the old count stays
+  if not dirty and complete() then -- until then the old count stays
     recount = nil
     local listed, sold, active, asked = {}, {}, {}, {}
     for _, a in ipairs(C_AuctionHouse.GetOwnedAuctions()) do

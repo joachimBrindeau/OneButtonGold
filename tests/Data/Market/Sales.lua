@@ -4,8 +4,8 @@ local eq, has = G.eq, G.has
 local text, line, why, plan, flip = S.text, S.line, S.why, S.plan, S.flip
 local C
 
-flip() OneButtonGoldDB.sales["PvP Horde"].Item5 = { sold = 0, expired = 10, at = G.clock } S.planned() eq(line().left, 50, "did not sell")
-OneButtonGoldDB.sales["PvP Horde"].Item5 = { sold = 60, expired = 0, at = G.clock } S.planned() eq(line().left, 120, "sold well")
+flip() OneButtonGoldDB.sales["PvP Horde"].Item5 = { sold = 0, expired = 10, priced = 0, at = G.clock, since = G.clock } S.planned() eq(line().left, 50, "did not sell")
+OneButtonGoldDB.sales["PvP Horde"].Item5 = { sold = 60, expired = 0, priced = 0, at = G.clock, since = G.clock } S.planned() eq(line().left, 120, "sold well")
 flip() G.learn() G.days = 4 eq(S.planned(), 0, "too little history") eq(why("Learning prices: day 4 of 5"), true, "says how far") eq(why("Visit the Auction House once a day"), true, "and what to do") eq(why("Scan at"), false, "the scan is recent")
 
 ---------------------------------------------------------------- own sales, running auctions and stock elsewhere
@@ -13,17 +13,17 @@ do
   local DAY = 24 * 3600
   local function left() C.MakePlan() return line() and line().left end
   local function sales(s) C = flip() C.SetLimit(1000000) s.at = s.at or G.clock OneButtonGoldDB.sales["PvP Horde"].Item5 = s end
-  sales({ sold = 80, expired = 0 }) eq(left(), 160, "sold today")
+  sales({ sold = 80, expired = 0, priced = 0 }) eq(left(), 160, "sold today")
   G.clock = G.clock + 14 * DAY eq(left(), 100, "half after 14 days, so the listings lead") eq(left(), 100, "reading does not fade it again")
   G.clock = G.clock - 7 * DAY eq(left(), 113, "a week fades less")
-  sales({ sold = 80, expired = 40 }) left() G.clock = G.clock + 14 * DAY G.fire("MERCHANT_CLOSED")
+  sales({ sold = 80, expired = 40, priced = 0 }) left() G.clock = G.clock + 14 * DAY G.fire("MERCHANT_CLOSED")
   G.inbox = { { kind = "seller", id = 5, n = 60 }, { kind = "expired", id = 5, n = 4 } } G.fire("MAIL_SHOW") C.Run() G.deliver()
   eq(OneButtonGoldDB.sales["PvP Horde"].Item5.sold, 100, "a new sale adds to the faded number") eq(OneButtonGoldDB.sales["PvP Horde"].Item5.expired, 24, "so does an expiry")
 
-  sales({ sold = 80, expired = 0 }) OneButtonGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
+  sales({ sold = 80, expired = 0, priced = 0 }) OneButtonGoldCharDB.listed[5] = 60 eq(left(), 100, "running auctions are goods we have")
   OneButtonGoldCharDB.listed[5] = 160 eq(left(), nil, "enough on sale")
   for _, where in ipairs({ "bag", "bank", "mail" }) do
-    sales({ sold = 80, expired = 0 }) if where == "mail" then OneButtonGoldCharDB.mail[5] = 60 else G[where][5] = 60 end
+    sales({ sold = 80, expired = 0, priced = 0 }) if where == "mail" then OneButtonGoldCharDB.mail[5] = 60 else G[where][5] = 60 end
     eq(left(), 100, "goods we have, wherever they are: " .. where)
   end
   C = flip() C.SetLimit(10000) eq(left(), 68, "a third of the budget") OneButtonGoldCharDB.listed[5] = 20 eq(left(), 48, "goods on sale use up a part of it")
@@ -68,11 +68,11 @@ do
   eq(sell(20, 18000, true).unit, 800, "no count: the total is not the price of one") eq(next(OneButtonGoldCharDB.paid), nil, "a sale is not a purchase")
   local function price() C.MakePlan() return line().price end
   G.scan["3"] = 850 G.meetMerchant() eq(price(), 800, "the plan uses it")
-  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 2, at = G.clock } eq(price(), 850, "a record from before prices still works")
-  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 0, at = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
+  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 2, priced = 0, at = G.clock, since = G.clock } eq(price(), 850, "a record from before prices still works")
+  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 40, expired = 0, priced = 0, at = G.clock, since = G.clock } eq(sell(1, 700).sold, 41, "all sales count for demand")
   eq(price(), 850, "one sale with a price is not enough") sell(9, 9 * 700) eq(price(), 700, "ten are")
   OneButtonGoldDB.sales["PvP Horde"].Item3 = nil sell(20, 20 * 900) sell(10) eq(sell(10, 10 * 600).unit, 800, "by how many were sold at each price")
-  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock } eq(price(), 700, "ten recent ones")
+  OneButtonGoldDB.sales["PvP Horde"].Item3 = { sold = 10, expired = 0, unit = 700, priced = 10, at = G.clock, since = G.clock } eq(price(), 700, "ten recent ones")
   G.clock = G.clock + 14 * 24 * 3600 eq(price(), 850, "after two weeks they count for five")
   eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "since the first we know of") eq(sell(1, 700).since, G.clock - 14 * 24 * 3600, "which stays")
 
@@ -118,9 +118,9 @@ do
   lookups = {} n, gain = planned(0.5) eq(lookups[asked], 1, "asked once per plan, however many batches are tried")
   eq(n, 100, "a fifth of what sells in a day") eq(math.floor(gain / each * 6 + 0.5), 5, "of which five in six should sell")
   daily = 200 eq(planned(0.5), 40, "fewer when fewer sell, however many are listed") daily = 0 eq(planned(0.5), nil, "none when hardly any sell: the gold would wait too long")
-  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock }), 12, "unless we sell them here: a fifth of a day too")
-  eq(planned(0.5, { sold = 60, expired = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 1, "fewer when those took two weeks")
-  eq(planned(0), nil, "what never sells is not made") eq(planned(0, { sold = 60, expired = 0, at = G.clock }), 12, "unless we do sell it") daily = 500
+  eq(planned(0.5, { sold = 60, expired = 0, priced = 0, at = G.clock, since = G.clock }), 12, "unless we sell them here: a fifth of a day too")
+  eq(planned(0.5, { sold = 60, expired = 0, priced = 0, at = G.clock, since = G.clock - 14 * 24 * 3600 }), 1, "fewer when those took two weeks")
+  eq(planned(0), nil, "what never sells is not made") eq(planned(0, { sold = 60, expired = 0, priced = 0, at = G.clock, since = G.clock }), 12, "unless we do sell it") daily = 500
   OneButtonGoldDB.deposit[3] = 50 local _, less = planned(0.5) eq(math.floor((gain - less) * 6 + 0.5), 50, "one in six loses its deposit")
   TSM_API = nil
 

@@ -33,7 +33,7 @@ for _, c in ipairs(G.choices()) do if c.key == "leveler" then c.pick() end end
 eq(char.mode, "leveler", "chosen") eq(S.text(), "Open Leatherworking", "for today's colors") eq(char.plan ~= old, true, "the old plan is gone") eq(#C.Lines(), 0, "with all its lines") old = char.plan
 G.learn() eq(char.plan ~= old, true, "planned after the last one") eq(char.plan.points.Leatherworking, 25, "up to the cap")
 local plan = char.plan G.learn() eq(char.plan, plan, "only once")
-local told for _, l in ipairs(G.ns.UI.LogPlanStats(plan)) do if l.text == "Expect Leatherworking" then told = l.note end end
+local told for _, l in ipairs(G.ns.UI.LogPlanStats(plan, G.ns.Time.PerHour(plan))) do if l.text == "Expect Leatherworking" then told = l.note end end
 has(told or "", "about +25 skill")
 
 do
@@ -58,20 +58,22 @@ do -- one profession, chosen in settings
   G.askSettings() eq(#choices(), 3, "All professions and each profession")
   eq(choices()[1].text, "All professions", "the default is named") eq(chosen(), false, "All professions by default")
   G.settings():Hide() eq(char.plan.points.Leatherworking, 25, "all of them count")
-  choose(3908) eq(char.plan.points, nil, "no skill outside Tailoring") eq(#C.Lines(), 0, "so nothing to craft")
-  C = G.login(true) char = OneButtonGoldCharDB G.askSettings() eq(chosen(), 3908, "after a reload") G.settings():Hide()
-  choose(2108) eq(char.plan.points.Leatherworking, 25, "planned at once")
-  choose(3908) G.professions = { "Leatherworking" } G.askSettings() eq(chosen(), false, "unlearned") G.settings():Hide()
+  choose(197) eq(char.plan.points, nil, "no skill outside Tailoring") eq(#C.Lines(), 0, "so nothing to craft")
+  C = G.login(true) char = OneButtonGoldCharDB G.askSettings() eq(chosen(), 197, "after a reload") G.settings():Hide()
+  choose(165) eq(char.plan.points.Leatherworking, 25, "planned at once")
+  choose(197) G.professions = { "Leatherworking" } G.askSettings() eq(chosen(), false, "unlearned") G.settings():Hide()
   C.MakePlan() eq(char.plan.points.Leatherworking, 25, "then everything counts")
   G.professions = { "Leatherworking", "Tailoring" } choose(false) eq(char.level, nil, "everything again")
-  G.professions = { "Mining" } char.level = 2575
+  G.professions = { "Mining" } char.level = 186
   eq((G.ns.Sources.Points()({ prof = "Smelting", points = 1 })), 1, "Smelting counts for Mining")
+  char.level, char.collect = 2575, 3908 C = G.login() char = OneButtonGoldCharDB eq(char.level, 186, "a choice saved as a spell still counts")
+  eq(char.collect, 3908, "one of a profession we lack is left alone") char.level, char.collect = nil, nil
   leveler() C.MakePlan()
 end
 
--- A round for skill is offered when it earns little, one without is not.
-local function bar() char.rounds = { n = 9, wage = 1e9, at = G.clock } C.MakePlan() return #C.Lines() end
-eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "at the cap it is a round as any other")
+-- A plan for skill ends at the cap.
+local function bar() C.MakePlan() return #C.Lines() end
+eq(bar(), 1, "worth it for its skill") G.rank = 75 eq(bar(), 0, "nothing left to learn at the cap")
 
 -- The accepted loss: asked with the mode, kept, and the same limit from the plan to the post, also when goods come back.
 do
@@ -122,7 +124,7 @@ do
 end
 
 -- Recipes saved by an older version have no color.
-G.rank = 50 char.rounds, char.recipes[77].points, char.recipes[77].grey = nil, nil, nil
+G.rank = 50 char.recipes[77].points, char.recipes[77].grey = nil, nil
 C.MakePlan() eq(#C.Lines(), 0, "nothing just for gold") eq(char.plan.why[1][1], "No recipe you know gives skill now", "says why")
 C.SetProfile("earner") eq(G.ns.Sources.UnreadProfession(), nil, "going back asks nothing")
 

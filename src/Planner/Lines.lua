@@ -102,4 +102,5 @@ function P.Inherit(l, old)
   l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost)
   l.loss = l.unitCost > least and l.unitCost - least or nil
   l.least = (l.least or old.least) and math.max(l.least or 0, old.least or 0)
+  l.unread = l.unread or old.unread
 end

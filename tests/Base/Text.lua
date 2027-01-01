@@ -21,3 +21,32 @@ do
   missing[5] = nil G.fire("ITEM_DATA_LOAD_RESULT", 5, true) G.frameEnds() eq(OneButtonGoldFrame.go.text, "Collect 1 auction mail", "until it is known")
   C.Run() G.deliver() eq(OneButtonGoldDB.sales["PvP Horde"].Item5.expired, 4, "recorded by its real name") eq(OneButtonGoldDB.sales["PvP Horde"]["Loading..."], nil, "never by the placeholder")
 end
+-- The name and the facts of an item share one answer of the game.
+do
+  G.start() local S, asked, name = G.ns.Sources, 0, C_Item.GetItemNameByID
+  C_Item.GetItemNameByID = function(id) return id ~= 9 and name(id) or nil end
+  C_Item.RequestLoadItemDataByID = function() asked = asked + 1 end
+  S.RequestItem(9) eq(G.ns.Name(9), G.ns.LOADING, "waits for the same answer") eq(asked, 1, "asked once for both")
+  G.clock = G.clock + G.ns.ANSWER S.RequestItem(9) eq(asked, 2, "asked again when no answer came")
+  G.fire("ITEM_DATA_LOAD_RESULT", 9, false) eq(G.ns.Absent(9), true, "the game does not have it") eq(G.ns.Name(9), "item 9", "both know it")
+  S.loading = false S.RequestItem(9) eq(asked, 2, "never asked again") eq(S.loading, false, "nor waited for")
+end
+
+do -- facts that come late are drawn too, also when the name was known all along
+  G.start(true) G.frameEnds(3) local ns = G.ns
+  local drawn, refresh = 0, ns.Refresh
+  ns.Refresh = function() drawn = drawn + 1 refresh() end
+  local function answer(id, ok) drawn = 0 G.fire("ITEM_DATA_LOAD_RESULT", id, ok) G.frameEnds() return drawn > 0 end
+  eq(answer(8, true), false, "nothing of ours waits for it")
+  ns.AskItem(8) eq(answer(8, true), true, "what we asked for is drawn again") eq(answer(8, true), false, "once")
+  ns.AskItem(8) eq(answer(8, false), true, "also when the game does not have it")
+end
+
+do -- times: a minute at least, unless every second counts
+  G.start() local time, asked = SecondsToTime, nil
+  SecondsToTime = function(seconds, noSeconds, _, units) asked = { seconds, noSeconds, units } return "" end
+  local function told(...) G.ns.Duration(...) return ("%d %s %d"):format(asked[1], tostring(asked[2]), asked[3]) end
+  eq(told(20), "60 true 2", "never less than a minute") eq(told(20, "rough"), "90 true 1", "only the largest unit")
+  eq(told(20, "exact"), "20 false 2", "seconds too") eq(told(60, "exact"), "60 true 2", "but not from a minute on") eq(told(4000), "4000 true 2", "as long as it is")
+  SecondsToTime = time
+end

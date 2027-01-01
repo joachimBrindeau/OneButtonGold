@@ -138,10 +138,29 @@ do -- a long list is read over several frames, and only kept when it is complete
   end
   start() local first = reads()
   eq(first > 0 and first < 20, true, "some in each frame") eq(known(), 0, "nothing yet") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "nor called read")
-  G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end eq(known(), 50, "all of them, also when the list came again") eq(reads(), 0, "and then it rests")
-  start() reads() G.profession, G.list = "Cooking", { 201 } G.learned[201] = true G.fire("TRADE_SKILL_LIST_UPDATE") for _ = 1, 20 do G.frameEnds() end
+  G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds(20) eq(known(), 50, "all of them, also when the list came again") eq(reads(), 0, "and then it rests")
+  start() reads() G.profession, G.list = "Cooking", { 201 } G.learned[201] = true G.fire("TRADE_SKILL_LIST_UPDATE") G.frameEnds(20)
   eq(known(), 1, "switched meanwhile: only the new one") eq(OneButtonGoldCharDB.recipes[201].prof, "Cooking", "under its own name")
-  start() reads() G.closeProfession() for _ = 1, 20 do G.frameEnds() end eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
+  start() reads() G.closeProfession() G.frameEnds(20) eq(known(), 0, "closed too soon: read at the next visit") eq(OneButtonGoldCharDB.read.Leatherworking, nil, "which is asked for")
   G.lag, G.list = 0, nil
 end
 G.start() G.list = {} G.learn() eq(OneButtonGoldCharDB.read.Leatherworking, nil, "a list that is still empty was not read") G.list = nil
+-- Recipes saved before they had takes and gives are dropped once, and their profession is read again. Others stay.
+do
+  G.start() G.learn() G.professions = { "Leatherworking", "Cooking" } G.learned[88], G.list = true, { 88 } G.learn("Cooking") G.list = nil
+  local char = OneButtonGoldCharDB
+  char.recipes[77] = { recipe = 77, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
+  char.lessons[79] = { recipe = 79, prof = "Leatherworking", inputs = { { 1, 2 } }, output = 3, yield = 1 }
+  char.form = nil G.fire("PLAYER_LOGIN")
+  eq(char.recipes[77], nil, "an old recipe is dropped") eq(char.lessons[79], nil, "also one we do not know")
+  eq(G.ns.Sources.UnreadProfession(), "Leatherworking", "and its profession is asked for")
+  eq(char.recipes[88] ~= nil, true, "the other profession stays") eq(char.read.Cooking ~= nil, true, "and counts as read")
+  G.learn() eq(char.recipes[77].takes[1][1].key, "i1", "read in the new form") eq(G.ns.Sources.UnreadProfession(), nil, "asked for once")
+  G.fire("PLAYER_LOGIN") eq(G.ns.Sources.UnreadProfession(), nil, "not at the next login")
+end
+-- A recipe whose time the game does not tell is not planned: it would count as free.
+do
+  G.start() G.learn() G.meetMerchant() eq(S.planned(), 1, "with a known time")
+  C_Spell.GetSpellInfo = function() end
+  eq(G.ns.Sources.CastTime(77), nil, "unknown, not 0") eq(next((G.ns.Sources.Recipes())), nil, "not offered") eq(S.planned(), 0, "nor planned")
+end

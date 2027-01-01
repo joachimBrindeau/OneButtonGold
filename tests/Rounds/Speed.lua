@@ -19,8 +19,8 @@ local function round(how)
   C.NextStep = function(...) looks = looks + 1 return next(...) end
   G.ns.UI.ShowRows = function(...) draws = draws + 1 return rows(...) end
   local go = OneButtonGoldFrame.go
-  local function frames(n) for _ = 1, n or FRAMES do G.frameEnds() end end
-  local function click() go.scripts.OnClick(go, "LeftButton") end
+  local function frames(n) G.frameEnds(n or FRAMES) end
+  local function click() G.click(go) end
 
   -- The game tells that a cast began, and of the cast and the bags in any order.
   local crafts = 0
@@ -50,16 +50,13 @@ local function round(how)
     if how == "late" then G.clock = G.clock + G.ns.ANSWER + 1 G.second() end
     tell()
   end
-  local function leave()
-    for where, event in pairs({ ah = "AUCTION_HOUSE_CLOSED", merchant = "MERCHANT_CLOSED" }) do if G.ns.at[where] then G.fire(event) end end
-    if G.ns.at.mail then G.closeMail() end
-    if G.profession then G.closeProfession() end
-  end
+  local function prices() while G.searches[1] do G.results(table.remove(G.searches, 1)) end end
   local PLACES = {
-    { "from Trader Bob", function() leave() G.fire("MERCHANT_SHOW") end },
-    { "Auction House", function() leave() G.fire("AUCTION_HOUSE_SHOW") end },
-    { "at a mailbox", function() leave() G.openMail() end },
-    { "^Checking prices", function() answer("price", function() local id = G.ns.Auction.LookupItem() if id then G.results(id) end end) end },
+    { "from Trader Bob", function() G.leave() G.fire("MERCHANT_SHOW") end },
+    { "Auction House", function() G.leave() G.fire("AUCTION_HOUSE_SHOW") end },
+    { "at a mailbox", function() G.leave() G.openMail() end },
+    { "^Checking prices", function() answer("price", prices) end },
+    { "^No complete prices", function() answer("price", prices) end }, -- asked again until they come
     { "^Getting final price", function() answer("quote", function() G.fire("COMMODITY_PRICE_UPDATED", 100, 20000) end) end },
     { "^Buying ", function() answer("purchase", function() G.fire("COMMODITY_PURCHASE_SUCCEEDED") end) end },
     { "^Collecting mail", function() answer("mail", G.deliver) end },

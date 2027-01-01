@@ -3,13 +3,14 @@ local _, ns = ...
 
 local cast -- lies over the main button when the step casts a spell or uses an item, which addon code may not do
 local INTERACT = "INTERACTTARGET" -- the game's own key to talk to someone, or to open a mailbox
-local offered, offeredKey, offeredSecondKey -- the offered spell, item or interact action, plus its bindings
+local offered, offeredKeys = nil, {} -- the offered spell, item or interact action, and the player's keys by then
+local function ourKeys() return { GetBindingKey(ns.UI.NEXT_BINDING) } end -- there can be more than two
 local shown -- the step on the button
 
 local function keyHint()
   local key = GetBindingKey(ns.UI.NEXT_BINDING)
   if not shown or not (shown.run or not InCombatLockdown() and (shown.spell or shown.item or key and offered == INTERACT)) then return end
-  return key and "Your key: " .. GetBindingText(key) or "Set a key for this: " .. (ns.UI.frame.amount:IsShown() and "click the gear above" or "see the list")
+  return key and "Your key: " .. GetBindingText(key) or "Set a key for this: click the gear above"
 end
 
 -- For the tooltip: what happens and why, how far to go, and what waits for the end of a fight.
@@ -88,11 +89,11 @@ function ns.UI.OfferSpell(step)
   local item = step and step.item and "item:" .. step.item
   local spell = item or step and step.spell
   local offer = spell or step and not (ns.at.bank or ns.at.merchant or ns.at.trainer) and ns.InReach(step.near) and INTERACT or nil
-  local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
+  local keys = ourKeys()
   if InCombatLockdown() then return end
   if spell then cast:SetText(step.text) end
-  if offer == offered and mine == offeredKey and second == offeredSecondKey then return end
-  offered, offeredKey, offeredSecondKey = offer, mine, second
+  if offer == offered and tCompare(keys, offeredKeys) then return end
+  offered, offeredKeys = offer, keys
   ClearOverrideBindings(cast)
   cast:ClearAllPoints()
   cast:SetShown(spell ~= nil)
@@ -101,7 +102,7 @@ function ns.UI.OfferSpell(step)
     cast:SetAttribute(item and "item" or "spell", spell)
     cast:SetAllPoints(ns.UI.frame.go)
   end
-  for _, key in ipairs(offer and { GetBindingKey(ns.UI.NEXT_BINDING) } or {}) do
+  for _, key in ipairs(offer and keys or {}) do
     if spell then SetOverrideBindingClick(cast, true, key, "OneButtonGoldCastButton") else SetOverrideBinding(cast, true, key, INTERACT) end
   end
 end
@@ -162,7 +163,6 @@ end)
 ns.On("PLAYER_REGEN_ENABLED", ns.UI.Refresh)
 -- Only when the player changed our key: lending it brings this event too, and must not offer it again before a fight.
 ns.On("UPDATE_BINDINGS", function()
-  local mine, second = GetBindingKey(ns.UI.NEXT_BINDING)
-  if mine ~= offeredKey or second ~= offeredSecondKey then ns.UI.Refresh() end
+  if not tCompare(ourKeys(), offeredKeys) then ns.UI.Refresh() end
 end)
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", ns.UI.ShowStep) -- someone else is in reach of the interact key

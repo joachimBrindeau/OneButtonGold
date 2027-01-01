@@ -4,8 +4,8 @@ local G, none = ...
 -- Only these methods exist: a misspelled one fails the test.
 local M = {}
 for _, m in ipairs({
-  "SetPushedAtlas", "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
-  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetHighlightFontObject", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
+  "SetNormalAtlas", "SetHighlightAtlas", "SetTexture", "AddMaskTexture",
+  "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
 GameFontNormal, GameFontHighlight, GameFontDisable = "normal", "highlight", "disable"
@@ -70,6 +70,14 @@ function G.resize(frame, w, h)
   grip.resized(frame)
 end
 
+function G.click(frame, button) frame.scripts.OnClick(frame, button or "LeftButton") end
+-- What the tooltip tells with the mouse on a frame.
+function G.tip(frame)
+  GameTooltip.lines = {}
+  frame.scripts.OnEnter(frame)
+  return table.concat(GameTooltip.lines, "\n")
+end
+
 function G.keyDown(key)
   if key == "ESCAPE" and G.focus and G.focus.scripts.OnEscapePressed then
     return G.focus.scripts.OnEscapePressed(G.focus)
@@ -104,7 +112,7 @@ function M:GetSize() return self.w, self.h end
 function M:SetOnResizeStoppedCallback(f) self.resized = f end
 function M:SetText(t) self.text = t if self.label then self.label.text = t end end
 function M:GetText() return self.text end
-function M:GetUnboundedStringWidth() return #(tostring(self.text or "")) * 6 end
+function M:GetUnboundedStringWidth() return #(tostring(self.text or ""):gsub("|T.-|t", "  ")) * 6 end -- an icon is not its code
 function M:IsTruncated() return self:GetUnboundedStringWidth() > self:GetWidth() end
 function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() return self.highlight end
 function M:SetTitle(t) self.title = t end
@@ -175,7 +183,7 @@ function G.invest(copper, enter, loss)
   if loss then MoneyInputFrame_SetCopper(OneButtonGoldLoss, loss) end
   if loss then assert(OneButtonGoldLoss.shown, "does not ask for a loss") end
   if enter then OneButtonGoldLimit.gold.scripts.OnEnterPressed()
-  else window.save.scripts.OnClick(window.save) end
+  else G.click(window.save) end
   if G.draw then G.draw() end
 end
 -- Opens the settings, also in a game without the window.
@@ -186,7 +194,7 @@ function G.askSettings()
   end
   ns.UI.AskSettings()
 end
-function G.refreshPlan() local button = assert(G.settings(), "settings are closed").refresh button.scripts.OnClick(button) if G.draw then G.draw() end end
+function G.refreshPlan() local button = assert(G.settings(), "settings are closed").refresh G.click(button) if G.draw then G.draw() end end
 
 function G.fire(e, ...)
   for _, f in ipairs(G.made) do if f.events[e] then f.scripts.OnEvent(f, e, ...) end end
@@ -260,7 +268,9 @@ return function(reload)
     return f
   end
   SquareButton_SetIcon = function(b, name) b.icon = name end
-  HONOR_TODAY, HONOR_YESTERDAY, ITEMS = "Today", "Yesterday", "Items"
+  HONOR_TODAY, HONOR_YESTERDAY, ITEMS, DONE, SETTINGS = "Today", "Yesterday", "Items", "Done", "Settings"
+  BASE_MOVEMENT_SPEED, Round = 7, function(n) return n < 0 and math.ceil(n - 0.5) or math.floor(n + 0.5) end
+  SECONDS_PER_MIN, SECONDS_PER_HOUR, SECONDS_PER_DAY = 60, 3600, 86400
   FormatShortDate = function(day, month) return month .. "/" .. day end
   GameTime_GetFormattedTime = function(h, m) return ("%02d:%02d"):format(h, m) end
   G.combat, G.keys = false, {} -- keys: what the player's own key does while a spell is offered
@@ -308,11 +318,13 @@ return function(reload)
     if point then f.Inset:SetPoint(point, parent, edge, 9, y) end
   end
   FrameTemplate_SetButtonBarHeight = function(f, height) f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, height) end
-  ButtonFrameTemplate_HideButtonBar, GameTooltip_Hide = none, none
+  GameTooltip_Hide = none
   GameTooltip_AddBlankLineToTooltip = function(t) t:AddLine(" ") end
   GameTooltip_SetTitle = function(t, l) t:SetText(l) end
   GameTooltip_AddInstructionLine = function(t, l) t:AddLine(l) end
   GameTooltip_AddDisabledLine, GameTooltip_AddNormalLine, GameTooltip_AddErrorLine = GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine, GameTooltip_AddInstructionLine
+  FormatPercentageRounded = function(part) return ("%d%%"):format(math.floor(part * 100 + 0.5)) end
+  CreateSimpleTextureMarkup = function(file, size) return ("|T%s:%d:%d:0:0|t"):format(file, size, size) end
   CreateDataProvider = function(t) return t end
   ScrollBoxConstants = { RetainScrollPosition = true }
   ScrollUtil = {
@@ -337,6 +349,7 @@ return function(reload)
   end
   NORMAL_FONT_COLOR = { WrapTextInColorCode = function(_, t) return t end }
   GREEN_FONT_COLOR = NORMAL_FONT_COLOR
+  HIGHLIGHT_FONT_COLOR = { GetRGB = function() return 1, 1, 1 end }
   local function colour(name) return { WrapTextInColorCode = function(_, t) return "<" .. name .. ">" .. t end } end
   DIFFICULT_DIFFICULTY_COLOR, FAIR_DIFFICULTY_COLOR, EASY_DIFFICULTY_COLOR = colour("orange"), colour("yellow"), colour("green")
   RED_FONT_COLOR = { WrapTextInColorCode = function(_, t) return "<red>" .. t .. "</red>" end }

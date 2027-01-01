@@ -168,8 +168,10 @@ local function nextStep()
   if ns.Mail.News() and not C.Passed("mail") then
     return C.Go("collect", "Collect your auction mail at a mailbox", ns.Stop("Mailbox"), "New mail: goods may have sold or expired", { pass = "mail" })
   end
-  if collecting then return blocked or ns.Lesson.Away() or ns.Collector.Rest() end
+  local silent = at.ah and ns.Auction.NoPricesStep()
+  if collecting then return blocked or ns.Lesson.Away() or silent or ns.Collector.Rest() end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
+  if silent then return silent end
   if C.Cleans() then
     if ns.char.keepBags and ns.char.keepBank then
       return ns.Step("plan", "Turn on your bags or bank in the settings", nil, "Cleaner may sell from neither now")
@@ -179,7 +181,7 @@ local function nextStep()
   end
   -- Only the first scan has a step of its own: later ones come with the plan.
   if C.Outdated() then return auction("plan", "plan") end
-  if not ns.Sources.ScanAge() then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
+  if not ns.char.scanned then return ns.Step("plan", "Scan prices", C.Scan, "Reads what everything sells for") end
   local refused = ns.Delivery.Refused()
   if refused then return refused end
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then

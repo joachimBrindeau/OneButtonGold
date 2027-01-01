@@ -1,5 +1,5 @@
 -- Exercises material requirements, buying limits, and shrinking lines when materials are short.
-local G, P = ...
+local G, P, F = ...
 local eq = G.eq
 
 local lines = { { recipe = 1, left = 3, runs = 9, inputs = { { id = 2, qty = 2, unit = 1 } } }, { left = 7, inputs = { { id = 2, qty = 1 } } },
@@ -44,7 +44,6 @@ do -- leftovers made the product cheap so far, but the next run pays for every i
 end
 
 -- A product also made as a part can have a lower average cost when it uses already-made inputs.
-local _, _, F = ...
 local sale, recipe = F.sale, F.recipe
 local world = {
   recipes = { recipe(1, { 6, 1, 3, 3 }), recipe(2, { 8, 2, 6, 1 }, 3), recipe(3, { 5, 1, 6, 3 }, 3),

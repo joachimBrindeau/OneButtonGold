@@ -113,7 +113,7 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
   local before = ns.Bags(id)
   for _, r in ipairs(sent.vendor or {}) do if r.id == id then before = math.max(before, r.bags) end end
   local r = ask("vendor")
-  r.id, r.bags = id, before + (qty or C_MerchantFrame.GetItemInfo(slot).stackCount)
+  r.id, r.bags = id, before + ns.Merchant.Ordered(slot, qty)
 end)
 ns.On("BAG_UPDATE_DELAYED", function()
   local list = sent.vendor or {}
@@ -137,12 +137,11 @@ end
 
 local function clickParts(t) return ("ours %.2f, game %.2f, throttle %.2f"):format(t.ours, t.game, t.throttle) end
 local function runParts(t)
-  return ("work %.2f, loading %.2f, frames %.2f; %s, longest %d ms"):format(t.work, t.loading, t.frames, ns.Many(t.parts, "part"), t.longest * 1000 + 0.5)
+  return ("work %.2f, loading %.2f, frames %.2f; %s, longest %d ms"):format(t.work, t.loading, t.frames, ns.Many(t.parts, "part"), Round(t.longest * 1000))
 end
 -- The typical one is a real one, the middle one, so that its parts add up.
 local function tell(times, what, parts)
-  local kinds = {}
-  for kind in pairs(times) do kinds[#kinds + 1] = kind end
+  local kinds = GetKeysArray(times)
   table.sort(kinds)
   if not kinds[1] then return ns.Say("No " .. what .. "s timed yet.") end
   local function split(t) return ("%.2f s (%s)"):format(t.total, parts(t)) end

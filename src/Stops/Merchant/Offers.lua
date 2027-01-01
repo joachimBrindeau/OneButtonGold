@@ -4,6 +4,8 @@ local M = ns.Merchant
 
 -- Goods shown in red, such as those for a higher level, count too: only trying tells whether the game refuses them.
 -- special: only what costs more than gold, instead of only what does not.
+-- Returns whether all his goods are loaded, whichever kind is asked for, and whether the list is also unfiltered:
+-- only then it tells what he does not sell.
 function M.EachOffer(fn, special)
   local loaded = GetMerchantNumItems() > 0
   for i = 1, GetMerchantNumItems() do
@@ -14,7 +16,7 @@ function M.EachOffer(fn, special)
       fn(i, id, info.price / info.stackCount, (info.numAvailable or -1) >= 0 and info.numAvailable or nil, info.isPurchasable == false)
     end
   end
-  return loaded
+  return loaded, loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL
 end
 
 -- What a stack costs besides gold: { key, qty } each, "c" and a currency or "i" and an item. Nil while the game still loads it.
@@ -23,7 +25,7 @@ function M.OfferCosts(slot)
   for i = 1, MAX_ITEM_COST do
     local _, qty, link, currency = GetMerchantItemCostItem(slot, i)
     if (qty or 0) > 0 then
-      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or tonumber(link:match("item:(%d+)")))
+      local id = link and (currency and C_CurrencyInfo.GetCurrencyIDFromLink(link) or C_Item.GetItemInfoInstant(link))
       if not id or id == 0 then return end
       out[#out + 1] = { key = (currency and "c" or "i") .. id, qty = qty }
     end
@@ -34,11 +36,11 @@ end
 -- What he sells for more than gold. Apart from ns.db.vendor, so no plan for gold takes it for a price.
 local function scanSpecial(who)
   local offered, changed = {}, false
-  local loaded = M.EachOffer(function(slot, id, unit, stock)
+  M.EachOffer(function(slot, id, unit, stock)
     offered[id] = true
     if ns.Sources.SeenSpecial(id, who, unit, M.OfferCosts(slot), stock) then changed = true end
   end, true)
-  return offered, changed, loaded
+  return offered, changed
 end
 
 -- True when a has a price that b does not.
@@ -47,25 +49,20 @@ local function differ(a, b) for id, unit in pairs(a) do if b[id] ~= unit then re
 function M.ScanOffers()
   local who, offered, available = UnitName("npc"), {}, {}
   local changed = false
-  local loaded = M.EachOffer(function(_, id, unit, stock)
+  local loaded, complete = M.EachOffer(function(_, id, unit, stock)
     local seen = ns.db.vendor[id]
     if stock == 0 and seen and seen.stock ~= 0 then changed = true end
     offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who, at = time() }
     if stock ~= 0 then available[id] = unit end
   end)
-  local special, specialChanged, specialLoaded = scanSpecial(who)
-  loaded = loaded and specialLoaded
-  -- Only a complete, unfiltered list tells what the seller no longer offers.
-  if loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL then
+  local special, specialChanged = scanSpecial(who)
+  if complete then
     for id in pairs(offered) do
       if not special[id] and ns.Sources.ForgetSpecial(id, who) then changed = true end
     end
     if ns.Sources.AbsentSpecial(who, special) then changed = true end
     for id, v in pairs(ns.db.vendor) do
-      if v.who == who and not offered[id] then
-        changed = changed or v.stock ~= 0
-        v.stock, v.gone = 0, true
-      end
+      if v.who == who and not offered[id] and ns.Sources.Gone(v) then changed = true end
     end
   end
   changed = changed or differ(ns.Sources.offers, available) or differ(available, ns.Sources.offers)

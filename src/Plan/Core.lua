@@ -55,7 +55,8 @@ local function loaded(job, look)
   end
 end
 
-C.Loaded = loaded
+-- The same with tries of its own.
+function C.Loaded(look) return loaded({ tries = TRIES }, look) end
 
 -- Goods made earlier but not posted yet: they stay when the plan goes. Those skipped this time come back with the next one.
 -- What the old plan left over goes, as the new one looks at it again.
@@ -76,7 +77,7 @@ local function unposted()
   return kept
 end
 
--- Planning asks for the same item many times: read it once per plan.
+-- Planning asks for the same item many times: read it once per plan. The second result is for C.Moved.
 local function cached(read)
   local known = {}
   return function(id)
@@ -86,11 +87,16 @@ local function cached(read)
   end, known
 end
 
+C.Cached = cached
+-- True when one of these counts is no longer what it was when it was read.
+function C.Moved(known, read)
+  for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
+end
+
 local function owned(id) return ns.Owned(id) + ns.Unsold(id) end
 -- Those of a product that count as stock to sell: not what is bound in the bags.
 local function stock(id)
-  if C.Cleans() then return ns.AfterDeliveries(id, ns.PlanAtHand(id) + ns.Mailed(id)) + ns.Unsold(id) end
-  return ns.AfterDeliveries(id, ns.Owned(id) - ns.Bags(id) + ns.Postable(id)) + ns.Unsold(id)
+  return ns.AfterDeliveries(id, ns.PlanAtHand(id) + ns.Mailed(id)) + ns.Unsold(id)
 end
 
 -- What one of the goods still to post must bring, nil without any. Not those left over: the new plan looks at them again.
@@ -102,10 +108,6 @@ end
 
 -- What a new plan may use as materials.
 local function material(id) return ns.Incoming(id, ns.Spare(id)) end
-
-local function moved(known, read)
-  for id, value in pairs(known) do if read(id) ~= value[1] then return true end end
-end
 
 function C.Planning() return making ~= nil end
 function C.PlanningStep() return ns.Waiting("plan", "Making your plan...", nil, true) end
@@ -121,6 +123,12 @@ local function begun()
     end
   end
   return out
+end
+
+-- The plan, an empty one when there was none.
+function C.HavePlan()
+  ns.char.plan = ns.char.plan or P.NewPlan()
+  return ns.char.plan
 end
 
 -- Makes this the current plan. Goods still to post come along.
@@ -165,87 +173,6 @@ local function arrived()
   if C.arrived == "planning" then C.arrived = nil ns.Opened("ah", AuctionHouseFrame) end
 end
 
-local function paysBalance(o) return not o.learn.farm and o.offer and o.offer.costs end
-
-local function selectedLessons(opps, options, terms, budget)
-  local selected = {}
-  for _, o in ipairs(options) do
-    if paysBalance(o) then
-      for _, l in ipairs(P.Learn(opps, options, terms, budget)) do if not l.farm then selected[l] = true end end
-      break
-    end
-  end
-  return selected
-end
-
-local function allocate(options, selected, earn, have, resale, benefit, claims)
-  local choices, quoted, seen = {}, {}, {}
-  if resale then
-    choices[1] = { id = resale.output or P.Product(resale), way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
-  end
-  for _, o in ipairs(options) do
-    if selected[o.learn] and paysBalance(o) then
-      choices[#choices + 1] = { id = o.learn.recipe, way = o.offer, priced = o.learn, benefit = o.learn.worth, lesson = o }
-    end
-  end
-  local function payment(way, choice)
-    -- A resale fetches its payment through its delivery chain. A lesson pays from the bags.
-    return choice.resale and have or ns.PaymentView(way, have, claims)
-  end
-  local held, contested = {}, false
-  for _, c in ipairs(choices) do
-    if c.benefit > 0 and c.priced then
-      for key, qty in pairs(P.Claims(c.priced, payment(c.way, c))) do
-        if qty > 0 then
-          if held[key] and held[key] ~= c then contested = true end
-          held[key] = c
-        end
-      end
-    end
-  end
-  local function quote(c, left)
-    local way = P.PriceWay(c.way, left, earn)
-    if way and c.lesson and c.lesson.travel then
-      local copy = {}
-      for k, v in pairs(way) do copy[k] = v end
-      copy.seconds, way = way.seconds + c.lesson.travel, copy
-    end
-    local option = c.resale or c.lesson
-    quoted[option], seen[option] = way, true
-    if way and c.resale then
-      local copy = {}
-      for k, v in pairs(way) do copy[k] = v end
-      copy.claimed, quoted[c.resale] = P.Claims(way, left), copy
-    end
-    return way
-  end
-  local used = P.ShareBalances(choices, { have = have, payment = payment }, quote)
-  local lessons = {}
-  for _, o in ipairs(options) do
-    if paysBalance(o) and not seen[o] then
-      local c = { way = o.offer, lesson = o }
-      quote(c, P.BalancesLeft(payment(c.way, c), used))
-    end
-    if not seen[o] then lessons[#lessons + 1] = o
-    elseif quoted[o] then
-      local copy = setmetatable({}, getmetatable(o))
-      for k, v in pairs(o) do copy[k] = v end
-      copy.learn = quoted[o]
-      lessons[#lessons + 1] = copy
-    end
-  end
-  return quoted[resale], lessons, contested
-end
-
-function C.ShareLessons(opps, options, terms, budget, earn, have, claims)
-  local _, lessons = allocate(options, selectedLessons(opps, options, terms, budget), earn, have, nil, nil, claims)
-  return lessons
-end
-
-local function resaleIn(plan)
-  for _, line in ipairs(plan.lines) do if line.exchange then return line end end
-end
-
 local function planningEnv(job, recipes)
   local price = cached(ns.Sources.Price)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
@@ -287,7 +214,7 @@ function C.RefreshLessons()
     local env, trip = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
       points = saved.point and env.skill.points }, { __index = env })
-    ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, function(look) return loaded({ tries = TRIES }, look) end)
+    ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, C.Loaded)
   end, function(ok, why)
     restoring = nil
     if not ok then error(why) end
@@ -315,51 +242,31 @@ end
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
-  local opps, loading, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, balance) end)
+  local opps, loading, recipes = loaded(job, function()
+    for id in pairs(C.Cleans() and ns.ForSale() or {}) do -- what a vendor pays decides where they go
+      if not ns.Sources.VendorPays(id) then ns.Sources.RequestItem(id) end
+    end
+    return ns.Sources.Opportunities(earn, balance)
+  end)
   if dropped(job) then return end -- inventory is unavailable, not empty
   local goals = C.Collects() -- once: the profile can change between frames
   if goals then opps = {} end -- only what is already made or left over stays
   if C.Cleans() then opps, recipes = usable(opps), usableBy(recipes) end
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
-  for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.char.paid[id] = nil end end
+  for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.ForgetPaid(id) end end
   for id in pairs(ns.char.own) do ns.CountAtMost("own", id, ns.Owned(id)) end
   local env, trip, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   local plan, terms = P.Plan(opps, env, budget)
-  local priced
-  if ns.Exchanges.Ready() and not ns.Exchanges.Missing() and not goals then
-    local options = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
-    local selected, resale = selectedLessons(opps, options, terms, budget), resaleIn(plan)
-    local market, lessons, rerun = {}, {}, false
-    if resale then
-      -- Alternatives share the same lesson commitments, never one another's resale costs.
-      for _, o in ipairs(opps) do
-        if o.exchange then
-          local _, _, unit, proven = env.sales(P.Product(o))
-          local sale = env.price(P.Product(o))
-          local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.seconds or 0) * terms.wage or 0
-          local way, list, contested = allocate(options, selected, earn, balance, o, benefit)
-          if not contested and not way then way = o.exchange end
-          if way then
-            market[#market + 1] = setmetatable({ exchange = way }, { __index = o })
-            lessons[o.key] = list
-          end
-          if o.key == resale.key then
-            rerun = contested or not way or way.cost ~= o.exchange.cost or way.seconds ~= o.exchange.seconds
-              or P.WayGold(way) ~= P.WayGold(o.exchange)
-            if not rerun then P.Requote(resale, way) end
-          end
-        else market[#market + 1] = o end
-      end
-      if rerun then plan, terms = P.Plan(market, env, budget) resale = resaleIn(plan) end
-      opps = market
-    end
-    if resale then priced = lessons[resale.key]
-    else priced = select(2, allocate(options, selected, earn, balance)) end
+  local priced, unfinished
+  if ns.Exchanges.Ready() and not goals then
+    local options
+    options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
+    plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
   if dropped(job) then return end
   -- A delivery between frames can change what still needs to be bought.
-  if moved(held, stock) or moved(materials, material) then
+  if C.Moved(held, stock) or C.Moved(materials, material) then
     if job.restarts < RESTARTS then job.restarts = job.restarts + 1 return make(job) end
     making, job.ended = nil, true
     arrived()
@@ -382,7 +289,7 @@ local function make(job)
   arrived()
   ns.Refresh()
   if goals then return ns.Collector.Refresh() end
-  ns.Worthwhile.Score(current, opps, terms, budget, trip, function(look) return loaded({ tries = TRIES }, look) end, priced)
+  ns.Worthwhile.Score(current, opps, terms, budget, trip, C.Loaded, priced, unfinished)
 end
 function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically

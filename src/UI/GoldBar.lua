@@ -45,9 +45,9 @@ end
 function ns.UI.GoldTooltip(bar)
   local addValue = ns.UI.TooltipValue
   local mailbox, auctions, sales = ns.Ledger.Coming()
-  local tied, limit = ns.AtWork(), ns.char.limit
+  local tied, limit, earned = ns.AtWork(), ns.char.limit, ns.Ledger.Earned()
   GameTooltip:SetOwner(bar, "ANCHOR_TOP")
-  GameTooltip:SetText("Your gold")
+  ns.UI.Describe(GameTooltip, "Your gold")
   addValue("In your bags", ns.Money(GetMoney()))
   addValue("In your mailbox", ns.Money(mailbox))
   addValue("Sold, not delivered yet", ns.Money(sales.copper))
@@ -55,8 +55,8 @@ function ns.UI.GoldTooltip(bar)
   addValue("Still on sale after the cut, if all sell", ns.Money(auctions))
   addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
-  addValue("Profit so far", ns.Signed(ns.Ledger.Earned() or 0, ns.Money))
-  if tied > 0 or limit then addValue("Paid for goods you still have", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
+  if earned then addValue("Earned", ns.Signed(earned, ns.Money)) end
+  if tied > 0 or limit then addValue("Gold at work", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
   local totals = ns.Collector.Totals()
   local route = totals and totals.route
   if route and #route.stops > 0 then

@@ -16,6 +16,12 @@ function ns.Refresh()
   pending = true
   redraw()
 end
+-- For something just asked of the game: the time, for ns.Recent. Once it is too late for an answer: late, or else all is
+-- drawn again. late must look whether the answer came. delay: seconds until the game can begin, nil for none.
+function ns.Asked(late, delay)
+  C_Timer.After((delay or 0) + ns.ANSWER, late or ns.Refresh)
+  return time()
+end
 -- Only the button, at once.
 function ns.RefreshStep()
   if not ns.UI then return end

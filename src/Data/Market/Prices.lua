@@ -13,5 +13,3 @@ function ns.Sources.Price(id)
     supply = live.supply or ns.Sources.IsGone(id) and 0 or nil }
 end
 
--- Kept per character: each scans only what it can use.
-function ns.Sources.ScanAge() return ns.char.scanned and time() - ns.char.scanned end

@@ -10,8 +10,17 @@ local function recipe(output, inputs, yield, stock)
   for i = 1, #inputs, 2 do table.insert(r.takes[1], { key = "i" .. inputs[i], qty = inputs[i + 1] }) end
   return r
 end
+-- Goods that a vendor sells, to sell as they are. stock: how many he has.
+local function resale(id, stock) return { key = "v" .. id, takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = stock } end
+-- A profile that sets this, and nothing else.
+local function profile(own) return setmetatable(own, { __index = P.BASE }) end
+-- What is worth learning besides the plan of this world.
+local function learn(opps, lessons, env, budget)
+  budget = budget or 1000000
+  return P.Learn(opps, lessons, select(2, P.Plan(opps, env, budget)), budget)
+end
 -- points: as for env.skill, a point worth this many seconds (worth). profile: what it sets.
--- w: recipes, prices, vendor, stock (of the vendor), free, have, budget, skip
+-- w: recipes, prices, vendor, stock (of the vendor), free, have, budget, and what else the planner may be told
 local function plan(w)
   local free = w.free or {}
   local opps, recipes = {}, {}
@@ -19,8 +28,9 @@ local function plan(w)
   local env = G.env({ recipes = recipes, errand = w.errand, seconds = w.seconds, skip = w.skip, sales = w.sales, prices = w.prices,
     vendor = function(id) return w.vendor and w.vendor[id], w.stock and w.stock[id] end,
     have = function(id) return (w.have or free)[id] or 0 end, free = function(id) return free[id] or 0 end })
-  env.profile = setmetatable(w.profile or { point = w.points and (w.worth or 60) }, { __index = P.BASE })
+  env.profile = profile(w.profile or { point = w.points and (w.worth or 60) })
   env.rate, env.daily, env.fills, env.slots = w.rate, w.daily, w.fills, w.slots
+  env.paid, env.pays, env.pause = w.paid, w.pays, w.pause
   env.skill = w.points and { points = w.points, loss = w.loss or 0 }
   return P.Plan(opps, env, w.budget or 1000000)
 end
@@ -97,4 +107,4 @@ local function chain(ore, w)
   return follow(w, plan(w), "ore at " .. tostring(ore)), w
 end
 
-return { sale = sale, recipe = recipe, plan = plan, find = find, follow = follow, chain = chain }
+return { sale = sale, recipe = recipe, resale = resale, profile = profile, learn = learn, plan = plan, find = find, follow = follow, chain = chain }

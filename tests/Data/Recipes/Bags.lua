@@ -8,7 +8,7 @@ local function world(change)
   G.bags[9], G.worn, G.scan["9"] = 16, { [1] = 10, [2] = 6 }, 300
   G.stack, G.slots = 5, 2
   if change then change() end
-  S.drop() S.plan() for _ = 1, 3 do G.frameEnds() end C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  S.drop() S.plan() G.frameEnds(3) C.MakePlan() G.frameEnds(3)
   local learn = phase("learn")
   return learn and learn[1].learn, C
 end
@@ -55,7 +55,7 @@ G.frameEnds() eq(text():find("Equip"), nil, "done") eq(phase("learn")[1].learn.s
 do -- A bag we bought, skipped before it is worn.
   _, C = world(function() known() G.bag[9], OneButtonGoldCharDB.paid[9], OneButtonGoldDB.vendor[9] = 1, 100, { price = 100, who = "Trader Bob" } end)
   G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9") C.SkipItem(C.NextStep().skip) eq(text():find("Equip"), nil, "skipped this time")
-  eq(G.ns.Worthwhile.Teaches(9), true, "but still no goods to sell") C.MakePlan() for _ = 1, 3 do G.frameEnds() end
+  eq(G.ns.Worthwhile.Teaches(9), true, "but still no goods to sell") C.MakePlan() G.frameEnds(3)
   eq(G.ns.Line(9), nil, "so the next plan does not post it") eq(text(), "Equip Item9", "and offers it again")
 end
 
@@ -84,11 +84,16 @@ local looks = 0
 local function questie(get)
   return function()
     known()
-    GetLibQuestieDB = function() return { Support = G.zones("{}"),
+    GetLibQuestieDB = function() return { Support = G.zones("{}"), Object = {}, Npc = {},
       Item = { GetAllIds = function() looks = looks + 1 return { 5, 9, 11 } end, Get = get, vendors = function() end } } end
   end
 end
 world(questie(function(id) return id >= 9 and Enum.ItemClass.Container or 0 end))
 eq(table.concat(OneButtonGoldDB.bags, " "), "9 11", "only the bags") eq(looks, 1, "looked up once")
-world(questie(function() error("changed") end)) eq(table.concat(OneButtonGoldDB.bags, " "), "9", "those of the last time")
+do -- its data changed: shown, and the bags stay those of the last time
+  local errors = 0
+  local broken = questie(function() error("changed") end)
+  world(function() broken() CallErrorHandler = function() errors = errors + 1 end end)
+  eq(table.concat(OneButtonGoldDB.bags, " "), "9", "those of the last time") eq(errors, 1, "the error is shown once")
+end
 GetLibQuestieDB = nil

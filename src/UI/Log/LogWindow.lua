@@ -9,13 +9,13 @@ function ns.UI.DrawLog(rate, left)
   for _, s in ipairs(stats) do state = state .. (" %q %q"):format(s.text, s.note) end
   if ns.UI.log.drawn == state then return end
   ns.UI.log.drawn = state
-  ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats, tied), "Nothing happened yet")
+  ns.UI.ShowRows(ns.UI.log, ns.UI.LogRows(stats, tied))
 end
 
 function ns.UI.CreateLog(main)
   ns.UI.log = ns.UI.NewWindow("OneButtonGoldLogFrame", "Log", "logSize", { main = main, list = true, insetTop = 28, insetBottom = 22 })
   ns.UI.log:HookScript("OnShow", function()
     ns.UI.log.drawn = nil -- the day may have changed
-    ns.UI.DrawLog()
+    ns.UI.DrawLog(ns.Time.PerHour(ns.char.plan))
   end)
 end

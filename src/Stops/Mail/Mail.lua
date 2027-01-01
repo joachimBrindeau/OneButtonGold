@@ -54,9 +54,9 @@ local function collect(refused, done, openedRoom)
     local _, delay = C_Mail.CanCheckInbox()
     local waiting = { shown = shown, refused = refused, done = done }
     arrived, refill = nil, waiting
-    C_Timer.After(delay + ns.ANSWER, function()
+    ns.Asked(function()
       if refill == waiting then refill = nil ns.Refresh() end
-    end)
+    end, delay)
   end
   if not i or not ns.at.mail then return stop() end
   local same = like(mail)
@@ -76,7 +76,7 @@ local function collect(refused, done, openedRoom)
     if not pending then tries = tries + 1 end
     local left, _, _, unread = scanMail(same, false, mail.header)
     local taken = left < before and unread <= unreadBefore
-    if ns.at.mail and not collecting.failed and not taken and tries < WAIT / PACE then return end
+    if ns.at.mail and not failed and not taken and tries < WAIT / PACE then return end
     t:Cancel()
     if taken then
       if not ns.at.mail then M.Track(mail) end

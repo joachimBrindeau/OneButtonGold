@@ -31,18 +31,6 @@ local function open()
   return have
 end
 
--- An empty slot for any goods outside this bag.
-local function emptySlot(outside)
-  for bag = 0, NUM_BAG_SLOTS do
-    local free, family = C_Container.GetContainerNumFreeSlots(bag)
-    if bag ~= outside and family == 0 and free > 0 then
-      for slot = 1, C_Container.GetContainerNumSlots(bag) do
-        if not C_Container.GetContainerItemInfo(bag, slot) then return bag, slot end
-      end
-    end
-  end
-end
-
 local moved -- a bag we moved out of the one it replaces, until it can be worn: { item, at }
 -- From the cursor, as on Blizzard's bag bar, which never uses C_Item.EquipItemByName. The game moves what is in the old bag.
 local function putOn(item)
@@ -51,8 +39,8 @@ local function putOn(item)
   local old, bag, slot = ns.SmallestBag(), place:GetBagAndSlot()
   local toBag, toSlot
   if bag == old then -- it cannot replace the bag it lies in
-    if moved and ns.Awaiting(moved.at) then return end -- on its way out
-    toBag, toSlot = emptySlot(old)
+    if moved and ns.Recent(moved.at) then return end -- on its way out
+    toBag, toSlot = ns.EmptySlot(old)
     if not toBag then return ns.Say("Free a slot in another bag first: the new bag is inside the one it replaces.") end
   end
   moved = toBag and { item = item, at = time() } or nil
@@ -94,8 +82,8 @@ local function buyout(l)
   local best = tiers and not commodity and tiers[1]
   for _, t in ipairs(best and tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
   if not best or best.qty ~= 1 or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
-  return ns.Step("learn", ("Buy %s, %s"):format(ns.Name(l.item), ns.Money(best.price)), function()
-    bid = { item = l.item, auction = best.auction, at = time() }
+  return ns.BuyStep("learn", ns.Name(l.item), ns.Money(best.price), function()
+    bid = { item = l.item, auction = best.auction, at = ns.Asked() }
     C_AuctionHouse.PlaceBid(best.auction, best.price)
   end, most(l))
 end
@@ -108,7 +96,7 @@ end
 
 -- What can be learned or bought right here.
 function L.Here()
-  if ns.at.ah and bid and ns.Awaiting(bid.at) then return ns.Waiting("learn", "Buying " .. ns.Name(bid.item) .. "...") end
+  if ns.at.ah and bid and ns.Recent(bid.at) then return ns.Buying("learn", ns.Name(bid.item)) end
   local later -- learning closes the window: first everything we came for
   for _, l in ipairs(open()) do
     local pending = l.item and ns.Merchant.Checkout("learn", l.item, { learn = l })
@@ -126,10 +114,10 @@ function L.Here()
             function(why, listed) if not listed then ns.Worthwhile.Skip(l, why) end end, ns.Core.RefreshLessons)
         end
       else
-        local listed, loaded
-        step, listed, loaded = ns.Merchant.Lesson(l.item, limit(l))
+        local listed, complete
+        step, listed, complete = ns.Merchant.Lesson(l.item, limit(l))
         local seen, who = ns.db.vendor[l.item], UnitName("npc")
-        if not (step or listed) and loaded and GetMerchantFilter() == LE_LOOT_FILTER_ALL and l.stop
+        if not (step or listed) and complete and l.stop
           and l.title == who and not (seen and seen.who == who) and ns.Room(l.item) >= 1 then
           ns.Worthwhile.Skip(l, "Not for sale there")
         end
@@ -165,7 +153,7 @@ local function wayTo(l, first)
   elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
   elseif l.from == "ah" and not l.goal then
     if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then
-      return ns.Core.Go("learn", "Go to the Auction House to buy " .. ns.Name(l.item), ns.Nearest("Auctioneer"))
+      return ns.Core.Go("learn", ns.Collector.WayText(l, name, "Auction House"), ns.Nearest("Auctioneer"))
     end
   elseif l.stop then
     if (l.place or l.goal) and possible(l) then -- without a known place it would only be in the way
@@ -174,14 +162,13 @@ local function wayTo(l, first)
   elseif l.from == "vendor" and l.who then
     local near, cost = ns.Sources.LessonVendor(l.item, l.who)
     if near and cost <= limit(l) and ns.Room(l.item) >= 1 then
-      local text = l.slots and "Buy %s from %s" or "Buy the recipe for %s from %s"
-      return ns.Merchant.Go("learn", text:format(name, near.name), near, "It should repay its cost and the trip")
+      return ns.Merchant.Go("learn", ns.Collector.WayText(l, name, near.name), near, "It should repay its cost")
     end
   elseif l.from == "trainer" then
     local near = ns.NearestVendor(l.who or l.item)
     if near and possible(l) then -- without a known place it would only be in the way
-      return ns.Core.Go("learn", ("Learn %s from %s"):format(name, near.name), near,
-        l.ask and "Only the trainer tells his price. It is worth up to " .. ns.Rounded(l.worth) or "It should repay its cost and the trip")
+      return ns.Core.Go("learn", ns.Collector.WayText(l, name, near.name), near,
+        l.ask and ns.Sources.PriceUnknown(l) .. ". " .. most(l) or "It should repay its cost")
     end
   end
 end
@@ -208,11 +195,11 @@ end)
 ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction/Visit.lua refreshes after clearing ns.at.ah
 -- A larger bag is worn. It is no longer for sale, and the next plan has its room.
 ns.On("BAG_UPDATE_DELAYED", function()
-  if moved and ns.Awaiting(moved.at) then putOn(moved.item) end
+  if moved and ns.Recent(moved.at) then putOn(moved.item) end
   local l = ns.Worthwhile.Take(function(l) return l.slots and ns.Sources.Learned(l) end)
   if not l then return end
   ns.Posted(l.item, math.max(0, ns.ToPost(l.item) - ns.AtHand(l.item)))
-  if ns.Unworn(l.item) == 0 then ns.char.paid[l.item] = nil end
+  if ns.Unworn(l.item) == 0 then ns.ForgetPaid(l.item) end
   ns.Core.Replan()
 end)
 -- The skill a recipe waited for is reached: it can be learned now, also while the plan stays.
@@ -233,7 +220,7 @@ ns.On("SKILL_LINES_CHANGED", function()
   local function raised(l) return l.cap and (caps[l.prof] or 0) > l.cap end
   for l in ns.Worthwhile.Take, raised do
     ns.Log("learned", { name = l.name, copper = ns.Trainer.Paid(l.recipe) })
-    ns.char.read[l.prof], ns.char.reading = nil, true
+    ns.Core.ReadAgain(l.prof)
     ns.Refresh()
   end
 end)
