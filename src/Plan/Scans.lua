@@ -141,7 +141,9 @@ function C.ScanStep()
   if waiting() then
     return ns.Waiting("plan", "Waiting for another addon to finish...", "It is searching the Auction House. Reading prices for your plan follows by itself")
   end
-  return ns.Waiting("plan", ("Reading prices for your next plan (%d goods)..."):format(scan.note.found),
+  local n = scan.note -- the game does not tell how much there is to read, so compare with the last complete scan
+  local read = n.last > 0 and FormatPercentageRounded(math.min(n.found / n.last, 0.99)) or ("%d goods"):format(n.found)
+  return ns.Waiting("plan", ("Reading prices for your next plan (%s)..."):format(read),
     C.waiting and "Your plan follows by itself"
     or all > 0 and done == all and "Nothing left to sell. You can leave, or wait for the next plan" or "All goods on sale")
 end

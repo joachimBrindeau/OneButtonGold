@@ -17,6 +17,8 @@ do -- everything on sale, page by page, also what no recipe needs
   eq(C.Scanning(), false, "all of it") eq(G.scans, 1, "one search")
   eq(prices()[3].now, 800, "the cheapest of all pages") eq(prices()[3].listed, 4, "each counted once") eq(prices()[701].now, 7, "the last page")
   eq(OneButtonGoldCharDB.scanned, G.clock, "noted") eq(OneButtonGoldCharDB.scan.found, 3, "how many goods")
+  C.Scan() G.answer({ row(3, 900, 2) }, true) eq(S.text(), "Reading prices for your next plan (33%)...", "compared with the last scan")
+  G.answer({ row(700, 5, 1), row(701, 7, 1), row(702, 7, 1) }, true) eq(S.text(), "Reading prices for your next plan (99%)...", "more than last time, and not done yet")
 end
 
 do -- the lowest price of all variants, and all that is listed
