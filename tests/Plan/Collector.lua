@@ -121,6 +121,27 @@ G.fire("MERCHANT_CLOSED") G.clock = G.clock + G.ns.ANSWER G.fire("MERCHANT_SHOW"
 start(function() att[90] = { vendor(50) } end) G.bank[50] = 1 has(text(), "from your bank") -- a recipe in the bank
 G.fire("BANKFRAME_OPENED") eq(G.bag[50], 1, "taken") has(text(), "Close this window") G.fire("BANKFRAME_CLOSED")
 
+do -- a recipe that left the bags or the mail a moment ago: the old route still counts on it, until the new one is there
+  start(function() att[90] = { vendor(50) } G.bag[50] = 1 end)
+  eq(C.NextStep().item, 50, "in the bags: use it")
+  G.bag[50] = nil text()
+  G.fire("BAG_UPDATE_DELAYED") settle() eq(text(), "Buy the recipe for Recipe90 from Npc1", "then the way to another one")
+end
+
+do -- an item that never loads: one look waits at a time, and never for too long, however often the route is made again
+  start(function()
+    att[90] = { vendor(50) }
+    local tip = C_TooltipInfo.GetItemByID
+    C_TooltipInfo.GetItemByID = function(id) if id ~= 51 then return tip(id) end end
+  end)
+  for _ = 1, 30 do G.ns.Collector.Refresh() for _ = 1, 30 do G.retry() G.frameEnds() end settle() end
+  local waits, longest = 0, 0
+  for _, t in ipairs(G.tickers) do
+    if not t.dead and t.every and t.every >= G.ns.ANSWER then waits, longest = waits + 1, math.max(longest, t.every) end
+  end
+  eq(waits <= 1, true, "one look waits, not " .. waits) eq(longest <= 300, true, "for minutes at most, not " .. longest)
+end
+
 -- a special cost
 local held = 0
 local function tokens(change) start(function() C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = held } end att[90] = { vendor(50, { cost = { { "c", 3402, 10 } } }) } if change then change() end end, true) end

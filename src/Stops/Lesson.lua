@@ -161,6 +161,7 @@ local function wayTo(l, first)
     local bank = ns.Bank(l.item) > 0
     if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+  elseif l.from == "bags" then return -- it just left them, and a new route follows
   elseif (l.chain or l.costs) and ns.Deliveries.Active() then return
   elseif l.from == "ah" and not l.goal then
     if not (first or ns.at.ah or ns.Core.Passed("ah")) and possible(l) then

@@ -44,5 +44,8 @@ return function()
     t.Cancel = function() t.dead = true end
     G.tickers[#G.tickers + 1] = t
     return t
+  end, NewTimer = function(delay, f)
+    local t = C_Timer.NewTicker(delay, function(t) t.dead = true f() end)
+    return t
   end, After = function(delay, f) G.tickers[#G.tickers + 1] = { every = delay, f = function(t) t.dead = true f() end } end }
 end

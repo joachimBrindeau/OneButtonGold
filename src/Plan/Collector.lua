@@ -12,7 +12,9 @@ local SHOWN = 3 -- the stops with a section of their own
 local route, prof -- the last route, and the profession it is for. The old one stays until the new one is done
 local pending, building, again
 local broken -- the last try failed: the next one waits for a click or a change, not for the next frame
-local patience = ns.ANSWER -- seconds until we look again at what still loads. Doubles, as some of it may never come
+local PATIENCE = 300 -- the most seconds until we look again at what still loads
+local patience = ns.ANSWER -- how long now. Doubles, as some of it may never come
+local look -- the timer of that look: each new route replaces it
 -- When the player skipped a recipe, counted: that puts it last. Nil for not.
 local function later(recipe) return C.Passed(ns.RecipeKey(recipe)) end
 
@@ -72,6 +74,9 @@ local function build(p)
     if not payments[id] then payments[id] = ns.PaymentStock(id) end
     return payments[id]
   end
+  for _, r in ipairs(list) do
+    for _, way in ipairs(r.ways) do if way.from == "bags" then bags(way.item) end end -- a new route when it leaves them
+  end
   local wage = C.Wage()
   local earn, incoming = ns.Exchanges.Quote(wage, ns.Incoming, C.Profile())
   if not ns.Exchanges.Ready() or ns.Exchanges.Missing() then earn = nil end
@@ -81,8 +86,9 @@ local function build(p)
     name = S.BalanceName, pause = ns.Pause })
   refine(found, start)
   found.loading, found.payments = loading, payments
-  if loading then C_Timer.After(patience, K.Refresh) end
-  patience = loading and patience * 2 or ns.ANSWER
+  if look then look:Cancel() end
+  look = loading and C_Timer.NewTimer(patience, K.Refresh) or nil
+  patience = loading and math.min(PATIENCE, patience * 2) or ns.ANSWER
   local now = C.Collecting()
   if now and now.id == p.id then
     route, prof = found, p
