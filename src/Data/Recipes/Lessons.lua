@@ -24,6 +24,15 @@ function ns.Sources.SkillFor(item, ranks)
   return most, enough
 end
 
+-- What look() finds for a recipe, kept in kept unless some of it still loads: then only that recipe is looked at again.
+function ns.Sources.Keep(kept, id, look)
+  if kept[id] then return kept[id] end
+  ns.Sources.loading = ns.Sources.loading and "before" -- still true for others, but not for this recipe
+  local found = look()
+  if ns.Sources.loading ~= true then kept[id] = found end
+  return found
+end
+
 -- True when the game says on a recipe item that we know what it teaches.
 function ns.Sources.AlreadyKnown(item)
   for _, line in ipairs(tipLines(item) or {}) do if line.leftText == ITEM_SPELL_KNOWN then return true end end
@@ -50,7 +59,11 @@ end
 -- One way we cannot price or time may be shown for the player to farm, never as a trip of the button.
 local FARMED = { vendor = true, quest = true, drop = true }
 local function ways(id, r, ranks, told, earn, payment)
-  local out, farm = {}, nil
+  local out, farm, ours = {}, nil, {}
+  local function fits(item) -- once for each item: a world drop has hundreds of ways, and the game builds a tooltip each time
+    if ours[item] == nil then ours[item] = ns.Sources.SkillFor(item, ranks) or false end
+    return ours[item]
+  end
   for _, way in ipairs(ns.Sources.Ways(id, r, ranks, told)) do
     local needs = way.needs
     local farmed = FARMED[way.from] and (way.place or way.from == "drop")
@@ -67,7 +80,7 @@ local function ways(id, r, ranks, told, earn, payment)
         sure = sure and not ns.Sources.Closed(way)
       end
     end
-    if (sure or farmed) and (not way.item or ns.Sources.SkillFor(way.item, ranks)) then
+    if (sure or farmed) and (not way.item or fits(way.item)) then
       way.skill = needs and needs.skill
       if way.from == "bags" then way.cost = lesson(way.item) end
       local priced = sure and ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
@@ -212,9 +225,10 @@ function ns.Sources.Open(l) return not ns.Sources.Learned(l) and not ns.db.never
 
 -- Recipes of our professions that this character does not know, as the game lists them. Like Opportunities(), each with learn:
 -- one of ways(), the same that lead a collector. Planner.Learn takes the least costly of them.
--- lineOf: as in addBags.
-function ns.Sources.Learnable(lineOf, earn, payment)
+-- lineOf: as in addBags. kept: for ns.Sources.Keep, the same table for each look while the game still loads. Nil for a single look.
+function ns.Sources.Learnable(lineOf, earn, payment, kept)
   local out = {}
+  kept = kept or {}
   if ns.FindRecipeItems(ns.char.lessons) then return out end
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
@@ -223,7 +237,7 @@ function ns.Sources.Learnable(lineOf, earn, payment)
   for id, r in pairs(ns.char.lessons) do
     ns.Pause()
     if r.takes and not ns.Sources.Knows(id) and ns.Sources.Price(ns.Planner.Product(r)) and ns.Sources.Sellable(ns.Planner.Product(r)) then
-      for _, way in ipairs(ways(id, r, ranks, trainers[id], earn, payment)) do
+      for _, way in ipairs(ns.Sources.Keep(kept, id, function() return ways(id, r, ranks, trainers[id], earn, payment) end)) do
         out[#out + 1] = setmetatable({ learn = way[1], offer = way[2] }, { __index = r })
       end
     end

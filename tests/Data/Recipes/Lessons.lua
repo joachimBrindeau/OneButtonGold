@@ -53,6 +53,35 @@ do
   eq(advise(function() items[50][2] = 0 end), nil, "not a recipe item")
   eq(advise(function() OneButtonGoldDB.never.r90 = true end), nil, "never suggest")
   eq(advise(function() C_TooltipInfo.GetItemByID = function() end end), nil, "still loading") eq(G.ns.Sources.loading, true, "asked again")
+  do -- the game builds a tooltip at each look, and a world drop has hundreds of places
+    local built, looks = 0, 0
+    local function count(missing)
+      built, looks = 0, 0
+      advise(function()
+        G.goods[2] = nil
+        local tip, ways = C_TooltipInfo.GetItemByID, G.ns.Sources.Ways
+        C_TooltipInfo.GetItemByID = function(id) if id == 50 then built = built + 1 end if id ~= missing then return tip(id) end end
+        G.ns.Sources.Ways = function(id, ...)
+          local found = ways(id, ...)
+          if id == 90 then
+            looks = looks + 1
+            for i = 1, 300 do found[#found + 1] = { from = "drop", item = 50, recipe = 90, prof = "Tailoring", cost = 0, seconds = 9, place = {}, title = "Mob", stop = "dropMob" .. i } end
+          end
+          return found
+        end
+        if missing == 51 then
+          OneButtonGoldDB.vendor[51] = { price = 9 }
+          local sellable = G.ns.Sources.BagItems
+          G.ns.Sources.BagItems = function() G.ns.Sources.loading = true return sellable() end -- something else never loads
+        end
+      end)
+      for _ = 1, 25 do G.retry() G.frameEnds() end
+    end
+    count() eq(built > 0 and built < 30, true, "not once for each place: " .. built)
+    local once = looks
+    count(51) eq(looks, once, "nor again for a recipe that is read, while something else still loads")
+    count(50) eq(looks > once, true, "but again for one that still loads itself")
+  end
   eq(advise(function() items[200] = nil end), nil, "QuestieDB has changed") eq(#C.Lines() > 0, true, "the plan still works")
   local function currencyLesson(held)
     G.goods[2] = nil

@@ -9,11 +9,12 @@ function W.Refresh() if rescore then return rescore() end end
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan.
 function W.Options(plan, trip, load, earn, have, claims)
   local function payment(way) return ns.PaymentView(way, have, claims) end
+  local kept = {}
   local lessons = load(function()
     local by = {}
     for _, l in ipairs(plan.lines) do by[l.output] = l end
     local function line(id) return by[id] end
-    local found, town, here = ns.Sources.Learnable(line, earn, payment), ns.Nearest("Auctioneer") or false, ns.Here()
+    local found, town, here = ns.Sources.Learnable(line, earn, payment, kept), ns.Nearest("Auctioneer") or false, ns.Here()
     for _, o in ipairs(found) do
       ns.Pause()
       local l = o.learn
