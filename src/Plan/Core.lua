@@ -46,14 +46,12 @@ function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUs
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do
-    ns.Sources.loading, ns.Time.busy = false, false -- the window asks too, between two frames
+    ns.Sources.loading = false -- the window asks too, between two frames
     local found, snapshot = look()
-    local again = ns.Sources.loading or ns.Time.busy
+    local again = ns.Sources.loading
     if not again or job.tries == 0 then return found, again, snapshot end
     job.tries = job.tries - 1
-    -- The route planner goes on in the next frame. Only what the game loads takes longer.
-    local pause = ns.Sources.loading and RETRY or nil
-    repeat coroutine.yield(pause) until not ns.QuestieBusy()
+    repeat coroutine.yield(RETRY) until not ns.QuestieBusy()
   end
 end
 

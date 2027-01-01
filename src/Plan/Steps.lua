@@ -40,7 +40,7 @@ local function vendorTrip()
   for _, i in ipairs(ns.ToVendor()) do
     local n = math.min(i.qty, ns.VendorStock(i.id))
     if n > 0 then
-      local near = ns.Nearest(ns.ANY_VENDOR)
+      local near = ns.Stop(ns.ANY_VENDOR)
       return C.Go("sell", ("Sell %s to %s"):format(ns.Goods(n, i.id), near and near.name or "any vendor"), near, "The Auction House pays less", { pass = i.pass })
     end
   end
@@ -68,9 +68,9 @@ local function directions(auctionCapped)
     end
   end
   local fetching = fetch(atMailbox and {} or ns.ToCollect(), function(g)
-    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Nearest("Mailbox"), nil, { pass = "mail" })
+    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.back and "returned goods" or "purchases"), ns.Stop("Mailbox"), nil, { pass = "mail" })
   end) or fetch(ns.ToWithdraw(), function(g, n)
-    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Nearest("Banker"), nil, { pass = "bank" })
+    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Stop("Banker"), nil, { pass = "bank" })
   end, function(id) return math.min(ns.Bank(id), ns.FullStack(id)) end) -- the bank gives whole stacks
   if fetching then return fetching end
   for _, line in ipairs(ns.Craft.Lines()) do
@@ -78,7 +78,7 @@ local function directions(auctionCapped)
     if n > 0 then -- the same click starts the craft
       local places = ns.Sources.Places(line.recipe)
       return openProfession(line.prof, "Craft " .. ns.Goods(n * line.yield, line.output),
-        "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Nearest(places[1]), ns.Craft.Skip(line))
+        "Opens " .. line.prof .. (places and ". Needed nearby: " .. table.concat(places, ", ") or ""), places and ns.Stop(places[1]), ns.Craft.Skip(line))
     end
     if cramped then noRoom(line.output, line.yield) end
   end
@@ -94,8 +94,8 @@ local function directions(auctionCapped)
   shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
-  for _ = 1, #shops do
-    local shop = ns.TakeNearest(shops)
+  for _, stop in ipairs(ns.VendorRun(shops)) do
+    local shop = stop.item
     local full = shop.fit == shop.qty or shop.fit >= ns.FullStack(shop.id)
     if not makeRoom or full and not ns.Overseas(shop.id) then return buy(shop.id, shop.fit) end -- post before a long journey
   end
@@ -155,7 +155,7 @@ local function nextStep()
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
   if ns.BankUnread() and not C.Passed("bank") then
-    return C.Go("bank", "Open your bank to see what can be sold", ns.Nearest("Banker"), "Once is enough. The settings can leave your bank alone", { pass = "bank" })
+    return C.Go("bank", "Open your bank to see what can be sold", ns.Stop("Banker"), "Once is enough. The settings can leave your bank alone", { pass = "bank" })
   end
   local collecting = C.Collects()
   local lesson = not collecting and C.Unbegun() and ns.Lesson.Away(true)
@@ -166,7 +166,7 @@ local function nextStep()
   if not (collecting or away or blocked and blocked.poor) then away = ns.Lesson.Away() end
   if away then return away end
   if ns.Mail.News() and not C.Passed("mail") then
-    return C.Go("collect", "Collect your auction mail at a mailbox", ns.Nearest("Mailbox"), "New mail: goods may have sold or expired", { pass = "mail" })
+    return C.Go("collect", "Collect your auction mail at a mailbox", ns.Stop("Mailbox"), "New mail: goods may have sold or expired", { pass = "mail" })
   end
   if collecting then return blocked or ns.Lesson.Away() or ns.Collector.Rest() end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end

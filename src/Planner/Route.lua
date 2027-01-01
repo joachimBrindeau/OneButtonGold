@@ -192,7 +192,7 @@ local function share(choices, closed, priced, original, env)
   return changed
 end
 
--- Orders stops from a place: the nearest next, then two change places while that is shorter.
+-- Orders stops from a place: the nearest next, then two change places while that is shorter. finish: where the way ends.
 local function order(stops, from, env)
   local out = {}
   while stops[1] do
@@ -207,8 +207,12 @@ local function order(stops, from, env)
   end
   return out
 end
-local function shorten(list, start, env)
-  local function leg(i) return list[i] and env.far(list[i - 1] and list[i - 1].place or start, list[i].place) or 0 end
+local function shorten(list, start, env, finish)
+  local function leg(i)
+    local from = list[i - 1] and list[i - 1].place or start
+    if list[i] then return env.far(from, list[i].place) end
+    return finish and i == #list + 1 and env.far(from, finish) or 0
+  end
   local function around(i, j) return leg(i) + leg(i + 1) + (j > i + 1 and leg(j) or 0) + leg(j + 1) end
   local changed = true
   while changed do
@@ -222,6 +226,12 @@ local function shorten(list, start, env)
       end
     end
   end
+end
+
+function P.Order(stops, from, env, finish)
+  local out = order(stops, from, env)
+  shorten(out, from, env, finish)
+  return out
 end
 
 -- The way that is nearest to open: the fewest needs, then the best.
@@ -267,8 +277,7 @@ function P.Route(recipes, env)
   for group = SURE, GUESS do
     local part = {}
     for _, s in ipairs(stops) do if s.group == group then part[#part + 1] = s end end
-    part = order(part, from, env)
-    shorten(part, from, env)
+    part = P.Order(part, from, env)
     for _, s in ipairs(part) do
       if group < GUESS then out.seconds = out.seconds + env.far(from, s.place) end
       from, out.stops[#out.stops + 1] = s.place, s

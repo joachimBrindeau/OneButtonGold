@@ -38,6 +38,10 @@ eq(told(go(recipes({ way(10, 5, 1) }, { way(10, 5, 1) }))), "10:1,2", "two at on
 eq(told(go(recipes({ way(50, 5, 1) }, { way(10, 5, 1), way(50, 5, 1) }))), "50:1,2", "where we go anyway")
 eq(told(go(recipes({ way(30, 0, 1) }, { way(10, 0, 1) }, { way(20, 0, 1) }))), "10:2 20:3 30:1", "the nearest next")
 
+-- the order also counts the way from the last stop to where the round ends
+local function first(finish) return P.Order({ { place = -5 }, { place = 6 } }, 0, env(), finish)[1].place end
+eq(first(), -5, "the nearest first") eq(first(-30), 6, "the far one first, when the round ends behind the near one")
+
 -- gold against time
 local dear = recipes({ way(5, 1000, 1), way(500, 10, 1) })
 eq(told(go(dear, { wage = 100 })), "5:1", "time is worth more than the gold")

@@ -27,6 +27,19 @@ do
   eq(G.ns.Time.Trip(2).stop, "at Trader Bob", "the trip uses the same limited-stock seller as the directions")
   OneButtonGoldDB.vendor[2].stock = nil C_Map.CanSetUserWaypointOnMap = function() return false end
   has(text(), "from Near Ann") eq(C.NextStep().run, nil, "named, when the map takes no pin")
+  -- The nearest is the one we reach soonest, as the route planner tells: a flight beats a shorter walk.
+  away() questie() local busy, asked = false, 0
+  Polestar = { Nav = { API = { version = 1, Estimate = function(_, _, _, _, x)
+    asked = asked + 1
+    if busy then return nil, "busy" end
+    return x == 0.8 and 10 or 500
+  end } } }
+  has(text(), "from Far Bob") eq(G.ns.Time.Trip(2).stop, "at Far Bob", "and the plan pays for the same trip")
+  G.clock, busy = G.clock + 301, true has(text(), "from Far Bob") -- the planner owes its answers: the last full one stays
+  local waited = coroutine.create(function() return G.ns.Time.Way(nil, G.ns.Nearest(2)) end)
+  coroutine.resume(waited) eq(coroutine.status(waited), "suspended", "long work waits for the planner")
+  busy = false local _, seconds = coroutine.resume(waited) eq(seconds, 10, "and goes on with its answer, never with a guess")
+  Polestar = nil G.clock = G.clock + 301 has(text(), "from Near Ann") -- without a planner: on foot
   away() questie({}) has(text(), "from Trader Bob") -- its data changed shape
   away() questie() npcs[2][3] = 5 has(text(), "from Trader Bob") -- a broken entry
   away() GetLibQuestieDB = function() end has(text(), "from Trader Bob") -- it refused our version
@@ -40,6 +53,49 @@ do
     Support = G.zones() } end
   QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 3, 5 } } } end }
   eq(G.ns.Nearest("Auctioneer").name, "Npc 5", "of our side, though farther") eq(G.ns.Nearest(2).name, "Npc 3", "the nearest vendor")
+end
+
+-- A stop of a plan is chosen for the whole way, and the route planner is asked no more than the choice needs.
+do
+  local ns, asked
+  local boxes = { [1] = { 0, 30 }, [2] = { 50, 5 }, [3] = { 99, 99 } }
+  local function world(mailboxes)
+    G.start() ns, asked = G.ns, 0
+    GetLibQuestieDB = function() return { Support = G.zones(),
+      Npc = { name = function() return "Auctioneer" end, friendlyToFaction = function() return "H" end, spawns = function() return { [10] = { { 50, 0 } } } end },
+      Object = { name = function(id) return "Box " .. id end, spawns = function(id) return { [10] = { boxes[id] } } end } } end
+    QuestieLoader = { ImportModule = function() return { townsfolk = { Auctioneer = { 5 } }, factionSpecificTownsfolk = { Horde = { Mailbox = mailboxes } } } end }
+    Polestar = { Nav = { API = { version = 1, Estimate = function(map, x, y, _, tx, ty) -- 7 yards a second, as the crow flies
+      asked = asked + 1
+      if not map then x, y = G.place[1] / 100, G.place[2] / 100 end
+      return math.sqrt((tx - x) ^ 2 + (ty - y) ^ 2) * 100 / 7
+    end } } }
+  end
+  world({ 1, 2, 3 })
+  eq(ns.Nearest("Mailbox").name, "Box 1", "the nearest from here") eq(asked, 2, "the farthest cannot win, so nobody asks about it")
+  G.place = { 5, 0, 0, 1 } eq(ns.Nearest("Mailbox").name, "Box 1", "a few steps on") eq(asked, 2, "the choice still holds: not asked again")
+  G.place = { 0, 0, 0, 1 } eq(ns.Stop("Mailbox").name, "Box 2", "for the plan: the one beside the Auction House, less time in all")
+  G.place = { 45, 0, 0, 1 } eq(ns.Nearest("Mailbox").name, "Box 2", "from elsewhere, another is nearest")
+  -- A town far away: one question tells about all who serve there.
+  local town = { 2 }
+  for i = 4, 20 do boxes[i], town[#town + 1] = { 90 + i / 10, 90 }, i end
+  world(town)
+  eq(ns.Nearest("Mailbox").name, "Box 2", "the near one") eq(asked <= 3, true, "17 mailboxes in one far town take one question, not 17")
+end
+
+-- Long work compares hundreds of places: it chooses by distance, and asks the route planner only for the way to the chosen one.
+do
+  G.start() local ns, asked = G.ns, 0
+  GetLibQuestieDB = function() return { Support = G.zones(),
+    Object = { name = function(id) return "Box " .. id end, spawns = function(id) return { [10] = { { id * 30, 0 } } } end } } end
+  QuestieLoader = { ImportModule = function() return { townsfolk = {}, factionSpecificTownsfolk = { Horde = { Mailbox = { 1, 2, 3 } } } } end }
+  Polestar = { Nav = { API = { version = 1, Estimate = function(_, _, _, _, x) asked = asked + 1 return x > 0.75 and 1 or 500 end } } }
+  local near
+  local work = coroutine.create(function() near = ns.Nearest("Mailbox") end)
+  assert(coroutine.resume(work)) eq(coroutine.status(work), "dead", "no waiting for routes")
+  eq(near.name, "Box 1", "the nearest by distance") eq(asked, 0, "no route asked to choose")
+  eq(ns.Nearest("Mailbox").name, "Box 3", "a step still leads to the one reached soonest")
+  Polestar = nil
 end
 
 -- Questie publishes the faction tables only after its boot coroutine finishes.

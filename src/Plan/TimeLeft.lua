@@ -4,7 +4,7 @@ local T = ns.Time
 
 -- Seconds until everything of the plan is posted, stop by stop, in the order of the steps. Not the wait for buyers, nor a scan.
 -- Nor what the player passed over: a trip, and the crafts and posts that need it.
-local last = 0 -- the last full answer, shown while the planner is busy
+local last = 0 -- the last full answer, shown while the planner still owes a way
 function T.Left()
   local todo, total, at = {}, 0, ns.at
   local noAuction, noMail, noBank = ns.Core.Passed("ah"), ns.Core.Passed("mail"), ns.Core.Passed("bank")
@@ -14,10 +14,10 @@ function T.Left()
       local from = spot or spot == nil and ns.Here()
       if not (from and to) or ns.SamePlace(from, to) then return end
     end
-    if to == nil then to = ns.Nearest(name, spot) or false end
+    if to == nil then to = ns.Stop(name, spot) or false end
     total, place, spot = total + T.Way(spot, to), name, to
   end
-  T.busy = false
+  local waits = T.waits
   local vendors, buys, posts = {}, false, false
   local mail, postFirst = ns.ToCollect(), false -- goods in the bags are posted before returned ones are collected
   local function post(id)
@@ -71,7 +71,7 @@ function T.Left()
     T.Add(todo, "bank", s.id)
     go("Banker")
   end
-  for _ = 1, #vendors do go(T.VendorOf(ns.TakeNearest(vendors, spot).id, spot)) end
+  for _, stop in ipairs(ns.VendorRun(vendors, spot)) do go(T.VendorOf(stop.item.id, spot, stop.place)) end
   if buys then
     if not at.ah then go("Auctioneer") end
     if not noMail then go("Mailbox") end
@@ -79,7 +79,7 @@ function T.Left()
   for _, site in ipairs(sites) do -- the first way counts only when we are not there
     if not sites[site] then
       sites[site] = true
-      local to = ns.Nearest(site, spot)
+      local to = ns.Stop(site, spot)
       if spot ~= nil or T.Away(to) then go(site, to or false) end
     end
   end
@@ -105,7 +105,7 @@ function T.Left()
   end
   for _, seconds in pairs(todo) do total = total + seconds end
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
-  if T.busy then C_Timer.After(0, ns.Refresh) else last, plan.time = total, plan.time or total end
+  if T.waits == waits then last, plan.time = total, plan.time or total end
   return last
 end
 
