@@ -11,6 +11,10 @@ function G.answer(rows, more)
       if price then rows[#rows + 1] = { itemKey = key, minPrice = price, totalQuantity = 5000 } end
     end
   end
+  for _, row in ipairs(rows) do -- the game always fills in the whole key
+    local k = row.itemKey
+    row.itemKey = { itemID = k.itemID, itemLevel = k.itemLevel or 0, itemSuffix = k.itemSuffix or 0, battlePetSpeciesID = k.battlePetSpeciesID or 0 }
+  end
   local added = G.more
   G.wanted, G.found, G.more = more and asked or nil, rows, more
   if added then G.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", rows) else G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end

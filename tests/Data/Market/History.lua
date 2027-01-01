@@ -5,14 +5,15 @@ local C
 
 local function open() G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") end
 local function prices() return OneButtonGoldDB.prices["PvP Horde"] end
-local function row(id, price, n) return { itemKey = { itemID = id }, minPrice = price, totalQuantity = n } end
+-- variant: another item level, which the game lists in a row of its own.
+local function row(id, price, n, variant) return { itemKey = { itemID = id, itemLevel = variant }, minPrice = price, totalQuantity = n } end
 local function begin() C = G.start() G.learn() open() C.Scan() end
 
 do -- everything on sale, page by page, also what no recipe needs
   begin()
   G.answer({ row(3, 900, 2), row(700, 5, 1) }, true) eq(C.Scanning(), true, "not yet") eq(G.pages, 1, "asks for the rest")
   eq(prices()[700].now, 5, "what is read is kept")
-  G.answer({ row(3, 800, 2) }, true) eq(G.pages, 2, "and the rest of that") G.answer({ row(701, 7, 1) })
+  G.answer({ row(3, 800, 2, 20) }, true) eq(G.pages, 2, "and the rest of that") G.answer({ row(701, 7, 1) })
   eq(C.Scanning(), false, "all of it") eq(G.scans, 1, "one search")
   eq(prices()[3].now, 800, "the cheapest of all pages") eq(prices()[3].listed, 4, "each counted once") eq(prices()[701].now, 7, "the last page")
   eq(OneButtonGoldCharDB.scanned, G.clock, "noted") eq(OneButtonGoldCharDB.scan.found, 3, "how many goods")
@@ -20,7 +21,7 @@ end
 
 do -- the lowest price of all variants, and all that is listed
   begin()
-  G.answer({ row(3, 900, 2), row(3, 700, 1), row(3, 0, 5), row(1, 100, 0) })
+  G.answer({ row(3, 900, 2), row(3, 700, 1, 20), row(3, 0, 5, 30), row(1, 100, 0) })
   eq(prices()[3].now, 700, "the cheapest") eq(prices()[3].listed, 3, "without those that only take bids") eq(prices()[1], nil, "none on sale")
 end
 
@@ -87,6 +88,43 @@ do -- an answer with far fewer goods than last time can be a late one to another
   eq(G.ns.Sources.IsGone(1), false, "on sale") eq(G.ns.Sources.IsGone(4), true, "sold out since") eq(prices()[3].listed, 1, "counted once")
 end
 
+do -- a slow page is asked for again, and then both answers come
+  local function slow(last) -- the second page comes twice, while the third is still to come
+    begin() G.answer({ row(1, 100, 1), row(2, 100, 1), row(3, 100, 1), row(4, 100, 1) })
+    G.clock = G.clock + 60 C.Scan() G.answer({ row(1, 100, 1) }, true)
+    G.clock = G.clock + 10 C.ScanOn() eq(G.pages, 2, "asked again")
+    G.answer({ row(2, 100, 7), row(2, 90, 2, 20) }, true) G.answer({ row(2, 100, 7), row(2, 90, 2, 20) }, not last)
+  end
+  slow() eq(prices()[2].listed, 9, "each variant counts once") eq(prices()[2].now, 90, "at the lowest price")
+  eq(C.Scanning(), true, "goes on") local all = G.scans
+  G.answer({ row(3, 100, 1) }) eq(C.Scanning(), true, "a page may be missing: reads all again") eq(G.scans, all + 1, "from the start")
+  eq(G.ns.Sources.IsGone(4), false, "none is gone yet")
+  G.answer({ row(1, 100, 1), row(2, 100, 7) }, true) G.answer({ row(3, 100, 1) })
+  eq(C.Scanning(), false, "a clean answer") eq(G.ns.Sources.IsGone(4), true, "tells what is gone") eq(G.ns.Sources.IsGone(3), false, "and what is not")
+  slow(true) eq(C.Scanning(), true, "also when the game takes the repeated page for the last") eq(G.ns.Sources.IsGone(3), false, "what was not read is not gone")
+  -- the same again: that is enough, but it still tells nothing about the others
+  G.answer({ row(1, 100, 1) }, true) G.clock = G.clock + 10 C.ScanOn() G.answer({ row(2, 100, 7) }, true) G.answer({ row(2, 100, 7) })
+  eq(C.Scanning(), false, "not for ever") eq(G.ns.Sources.IsGone(3), false, "still not gone")
+end
+
+do -- a late second answer to the search itself starts the list of the game over
+  begin() G.answer({ row(1, 100, 1), row(2, 100, 1), row(3, 100, 1) })
+  G.clock = G.clock + 60 C.Scan() G.clock = G.clock + 10 C.ScanOn() G.answer({ row(1, 100, 1) }, true) G.answer({ row(2, 100, 1) }, true)
+  G.found = { row(1, 100, 1) } G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") eq(C.Scanning(), true, "goes on")
+  local all = G.scans G.answer({ row(4, 100, 1) }) eq(G.scans, all + 1, "reads all again") eq(G.ns.Sources.IsGone(3), false, "none is gone yet")
+end
+
+do -- auctions change meanwhile, so a row may move to the next page: no reason to start over
+  begin() G.answer({ row(1, 100, 1), row(2, 100, 3) }, true) G.answer({ row(2, 100, 3) })
+  eq(C.Scanning(), false, "done") eq(G.scans, 1, "one search") eq(prices()[2].listed, 3, "counted once")
+end
+
+do -- our own auctions on a page that comes twice
+  local function mine() local r = row(3, 800, 6) r.containsOwnerItem = true return r end
+  begin() OneButtonGoldCharDB.listed[3] = 2 G.answer({ row(1, 5, 1) }, true) G.answer({ mine() }, true) G.answer({ mine() }, true)
+  eq(prices()[3].listed, 4, "only what others sell, once")
+end
+
 do -- the list may be refreshed while we wait for the next page: that is no new answer
   begin() G.answer({ row(3, 900, 2) }, true)
   G.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") eq(C.Scanning(), true, "still reads") eq(prices()[3].listed, 2, "counts nothing twice")
@@ -94,6 +132,7 @@ do -- the list may be refreshed while we wait for the next page: that is no new 
 end
 
 do -- the game stays busy after a search got lost
+  begin() G.fire("AUCTION_HOUSE_BROWSE_FAILURE") C.ScanOn() eq(G.scans, 2, "a search that failed is asked again without the wait")
   begin() G.throttled = true
   G.clock = G.clock + 29 C.ScanOn() eq(C.Scanning(), true, "waits") G.clock = G.clock + 1 C.ScanOn() eq(C.Scanning(), false, "but not for ever")
   G.throttled = false

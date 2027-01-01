@@ -6,6 +6,8 @@ local TRIES = 3 -- how often one request may get lost
 -- The scan in progress: all pages of a search for everything. Searches by item key are quicker to ask, but leave out most goods on sale.
 -- sent: when we last asked. more: there are pages left to ask for. found: { price, listed } by item, so far. lost: how often this request got no answer.
 -- again: the whole answer was doubtful, once. since: the last answer. began: when it started, or went on after a wait.
+-- rows: the item keys read so far, as text. twice: something was asked twice, so a late answer may still come.
+-- doubt: one came, so the game may have left out a page.
 -- note: what is kept of it in ns.char.scan, also when it is cut off: { at, last, found, lost, took, ended }.
 -- at: when it started. found: how many goods are on sale. last: the same of the last complete scan. took: seconds of work, without waits.
 -- ended: "done", "closed", "busy" or "lost", nil when the game was reloaded.
@@ -32,7 +34,7 @@ local function stop()
   local n = scan.note
   ns.Say(("Read the prices of %d goods in %d seconds."):format(n.found, n.took))
   if n.took > 0 then FlashClientIcon() end -- only when the game is in the background
-  ns.Sources.Scanned(scan.found)
+  ns.Sources.Scanned(not scan.doubt and scan.found or nil)
   scan = nil
   ns.char.scanned = time()
   ns.Sources.Prune()
@@ -70,10 +72,15 @@ end
 
 -- Keeps the lowest price and the quantity of each item, over all its variants and pages. Our own auctions are no market:
 -- they do not count as listed, and a price that only we ask tells nothing.
+-- The game gives one row for each item key. One that comes again, on a late page or as auctions changed meanwhile, does not count.
+-- Returns true when most of them came before.
 local function keep(rows)
+  local known = 0
   for _, row in ipairs(rows) do
-    if row.totalQuantity > 0 and row.minPrice > 0 then
-      local id = row.itemKey.itemID
+    local k = row.itemKey
+    local id, key = k.itemID, k.itemID .. ":" .. k.itemLevel .. ":" .. k.itemSuffix .. ":" .. k.battlePetSpeciesID
+    if scan.rows[key] then known = known + 1
+    elseif row.totalQuantity > 0 and row.minPrice > 0 then
       local f = scan.found[id]
       if not f then
         f = { price = row.minPrice, listed = 0 }
@@ -84,8 +91,10 @@ local function keep(rows)
       f.others = f.listed - (f.ours and ns.Listed(id) or 0)
       if f.others > 0 then ns.Sources.Seen(id, f.price, f.others) end
     end
+    scan.rows[key] = true
   end
   note()
+  return known > #rows / 2
 end
 
 -- added: the next page. Without it, the first page of a new answer.
@@ -95,14 +104,16 @@ local function answered(added)
     return
   end
   if not C.Scanning() then return end
+  if not added and scan.more and scan.twice then scan.doubt = true end -- the list of the game started over
   if added and not scan.more or not added and (scan.more or not scan.sent) then return end
   local rows = added or C_AuctionHouse.GetBrowseResults()
-  if not added then scan.found, scan.note.found = {}, 0 end
-  keep(rows)
+  if not added then scan.found, scan.rows, scan.note.found, scan.twice, scan.doubt = {}, {}, 0, nil, nil end
+  if keep(rows) and scan.twice then scan.doubt = true end
+  scan.twice = scan.twice or scan.lost > 0
   scan.sent, scan.since, scan.lost, scan.more = nil, time(), 0, not C_AuctionHouse.HasFullBrowseResults()
   if not scan.more then
-    if scan.again or scan.note.found > scan.note.last / 2 then return stop() end
-    scan.again = true -- far less than last time: may be a late answer to another search, so ask once more
+    if scan.again or not scan.doubt and scan.note.found > scan.note.last / 2 then return stop() end
+    scan.again = true -- a page may be missing, or far less than last time: may be a late answer to another search. Ask once more
   end
   ns.RefreshStep()
   C.ScanOn()
