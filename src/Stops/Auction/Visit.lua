@@ -84,3 +84,12 @@ C_Timer.NewTicker(1, function()
     ns.RefreshStep()
   elseif A.Waits() or A.WaitingForPostData() or not A.HasListings() then ns.Refresh() end
 end)
+
+-- Another addon can load Blizzard's window before it is ever shown. Its list is only built once shown, and until then a search that
+-- fails, such as one sent before a /reload, is an error there. So it hears of failures from its first show on.
+EventUtil.ContinueOnAddOnLoaded("Blizzard_AuctionHouseUI", function()
+  local results, failed = AuctionHouseFrame.BrowseResultsFrame, "AUCTION_HOUSE_BROWSE_FAILURE"
+  if results.ItemList:IsVisible() then return end
+  results:UnregisterEvent(failed)
+  results.ItemList:HookScript("OnShow", function() results:RegisterEvent(failed) end)
+end)

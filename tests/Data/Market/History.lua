@@ -133,6 +133,12 @@ do -- the list may be refreshed while we wait for the next page: that is no new 
   G.answer({ row(1, 5, 2) }) eq(C.Scanning(), false, "until the last page")
 end
 
+do -- Blizzard's list cannot take a failed search before it was shown
+  G.start() local results = AuctionHouseFrame.BrowseResultsFrame
+  eq(results.events.AUCTION_HOUSE_BROWSE_FAILURE, nil, "not told before") results.ItemList:Show()
+  eq(results.events.AUCTION_HOUSE_BROWSE_FAILURE, true, "told from then on")
+end
+
 do -- the game stays busy after a search got lost
   begin() G.fire("AUCTION_HOUSE_BROWSE_FAILURE") C.ScanOn() eq(G.scans, 2, "a search that failed is asked again without the wait")
   begin() G.throttled = true

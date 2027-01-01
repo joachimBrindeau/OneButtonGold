@@ -44,6 +44,9 @@ return function()
     t[name] = function(...) local result = original(...) hook(...) return result end
   end
   AuctionHouseFrame = G.frame()
+  local results = G.frame() results.ItemList = G.frame() results.ItemList:Hide() results:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE")
+  AuctionHouseFrame.BrowseResultsFrame = results
+  EventUtil = { ContinueOnAddOnLoaded = function(name, fn) assert(name == "Blizzard_AuctionHouseUI") fn() end } -- as when another addon loaded it
   AuctionHouseFrame.SetDisplayMode = function(_, mode) G.shown = assert(mode, "no such view") end
   local function cache(how) -- must be given exactly what was posted
     local frame = G.frame(AuctionHouseFrame)

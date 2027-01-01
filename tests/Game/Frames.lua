@@ -8,6 +8,7 @@ for _, m in ipairs({
   "SetJustifyH", "SetWordWrap", "SetHighlightTexture", "RegisterForClicks", "SetNormalTexture", "SetAtlas", "SetMotionScriptsWhileDisabled", "SetSelected" }) do M[m] = none end
 function G.frame() return setmetatable({ shown = true, scripts = {}, events = {} }, { __index = M }) end
 function M:RegisterEvent(e) self.events[e] = true end
+function M:UnregisterEvent(e) self.events[e] = nil end
 GameFontNormal, GameFontHighlight, GameFontDisable = "normal", "highlight", "disable"
 function M:SetNormalFontObject(font) self.font = assert(font, "no such font") end
 function M:SetScript(e, f) self.scripts[e] = f end
