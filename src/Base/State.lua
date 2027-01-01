@@ -44,10 +44,9 @@ ns.On("PLAYER_LOGIN", function()
   ns.db, ns.char, OneButtonGoldDB, OneButtonGoldCharDB = db, char, db, char
   -- db.single: materials not sold in bulk. db.deposit: for one of an item, from the last time we posted it.
   -- db.keepUndercut: true when the player turned cancelling off in the settings.
-  -- db.bags: the bags that QuestieDB knows, see Questie.lua.
   -- db.special: what vendors sell for more than gold: { price, costs, stock, who, others }, see Vendors.lua.
   -- who: the seller seen last. others: the same of each seller seen before, by name.
-  for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices", "bags" }) do db[k] = db[k] or {} end
+  for _, k in ipairs({ "vendor", "special", "sales", "never", "deposit", "single", "prices" }) do db[k] = db[k] or {} end
   -- char.form: how many steps of Form.lua were done.
   -- char.loss: the most to lose for a skill point in the Leveler profile, nil for none.
   -- char.mode: the key of the profile. char.collect: the skill line of the profession to collect recipes of.

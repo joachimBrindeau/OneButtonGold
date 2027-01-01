@@ -35,6 +35,8 @@ local STEPS = {
   function(_, char)
     for _, r in pairs(char.lessons) do r.items, r.itemsLocale = nil, nil end
   end,
+  -- From before scans told which bags there are.
+  function(db) db.bags = nil end,
 }
 
 ns.On("PLAYER_LOGIN", function()

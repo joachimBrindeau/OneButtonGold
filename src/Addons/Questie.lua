@@ -145,32 +145,10 @@ function ns.Vendors(id)
   return found or {}
 end
 
--- Visits every item of a class. Runs in search, some each frame.
-local function eachItem(class, visit)
-  local get = quests.Item.Get
-  for i, id in ipairs(quests.Item.GetAllIds()) do
-    if get(id, "class") == class then visit(id) end
-    if i % 250 == 0 then coroutine.yield() end
-  end
-end
-
 -- True while our own work that a plan waits for goes on: it ends by itself, so looking again before that finds nothing new.
 function ns.QuestieBusy()
   for _, done in pairs(sorted) do if not done then return true end end
   return false
-end
-
--- The bags that QuestieDB knows. Looked up once per session, some each frame. Until then, those of the last time.
-local lookedForBags
-function ns.FindBags()
-  if not lookedForBags and library() then
-    lookedForBags = true
-    local found = {}
-    search("bags", function()
-      eachItem(Enum.ItemClass.Container, function(id) found[#found + 1] = id end)
-    end, function(ok) if ok then ns.db.bags = found end end)
-  end
-  return ns.db.bags
 end
 
 local function keyed(out, kind, ids)

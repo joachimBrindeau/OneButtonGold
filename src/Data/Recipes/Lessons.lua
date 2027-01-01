@@ -156,17 +156,23 @@ local function addRanks(out, ranks, caps, earn, payment)
 end
 
 local MOST_SLOTS = 40 -- more than any bag has
+local bags = {} -- by item, whether it is a bag for all goods: it never changes, and a scan finds thousands of items
 local function isBag(id)
-  local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
-  return class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
+  if bags[id] == nil then
+    local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
+    bags[id] = class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
+  end
+  return bags[id]
 end
--- Every bag for all goods that we can make, learn to make, saw at a vendor or know from QuestieDB: { [item] = true }.
+-- Every bag for all goods that we have, can make, learn to make, or saw at a vendor or in a scan: { [item] = true }.
 function ns.Sources.BagItems()
   local out = {}
   local function add(id) if id and isBag(id) then out[id] = true end end
   ns.Sources.EachRecipe(function(r) add(ns.Planner.Product(r)) end)
   for id in pairs(ns.db.vendor) do add(id) end
-  for _, id in ipairs(ns.FindBags()) do add(id) end
+  for id in pairs(ns.db.prices[ns.market]) do add(id) end
+  for id in pairs(ns.char.mail) do add(id) end
+  ns.EachStack(function(info) add(info.itemID) end)
   return out
 end
 
