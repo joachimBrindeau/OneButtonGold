@@ -119,6 +119,8 @@ do
   local step, left = old() eq(step:find("^Buy "), nil, "buys nothing for it") eq(left, 0, "off the plan")
   has(old(function(c) c.recipes[77].points = 1 end), "Buy 200 Item1") has(old(function(c) c.paid[2] = 50 end), "Buy 200 Item1")
   eq(select(2, old(function(c) c.recipes[77].points = 1 G.rank = 75 end)), 0, "nor at the cap")
+  local function easy(harder) return function(c) c.recipes[77].points, c.plan.lessonTerms = 0.25, { harder = harder } end end
+  eq(select(2, old(easy({ Leatherworking = true }))), 0, "nor for a craft too easy to count") has(old(easy({ Tailoring = true })), "Buy 200 Item1")
   C, char = G.ns.Core, OneButtonGoldCharDB
   leveler()
 end

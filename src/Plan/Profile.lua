@@ -17,11 +17,6 @@ function C.SetLeveling(id)
   ns.Worthwhile.Forget()
   return true
 end
--- True while one craft of a recipe still gives skill. points: from Sources.Points.
-function C.GivesSkill(recipe, points)
-  local each, _, room = points(recipe)
-  return each > 0 and room > 0
-end
 -- True for a profile that collects recipes instead of making gold.
 function C.Collects() return C.Profile().collect > 0 end
 -- False when its plans need no prices of the Auction House: a route does not.
@@ -73,13 +68,13 @@ local function read()
 end
 ns.Sources.WhenRead(read)
 
--- True when the test is true for a line, or for a part that goes into it.
-local function anyPart(line, test)
-  if test(line) then return true end
+-- The lines that make the parts of a line.
+local function partsOf(line)
+  local out = {}
   for _, i in ipairs(line.inputs) do
-    for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id and anyPart(part, test) then return true end end
+    for _, part in ipairs(ns.Lines()) do if part.part and part.output == i.id then out[#out + 1] = part end end
   end
-  return false
+  return out
 end
 local function usesHeld(line)
   for _, i in ipairs(line.inputs) do if ns.Incoming(i.id) > 0 then return true end end
@@ -88,15 +83,15 @@ end
 -- profile, or than the recipe turning grey. A craft whose materials are paid goes on, and so does one with a part that gives skill.
 function C.Useless(line)
   if line.part or line.left <= 0 then return false end
-  if C.Cleans() then return not (line.recipe and anyPart(line, usesHeld)) and "Uses nothing you have" end
+  if C.Cleans() then return not (line.recipe and ns.Planner.InChain(line, usesHeld, partsOf)) and "Uses nothing you have" end
   if C.Profile().plain > 0 then return false end
   if ns.Planner.FromVendor(line) then return "Gives no skill" end
   if not next((ns.Sources.ProfessionRanks())) then return false end -- as during a logout: the game tells of no profession
   if not line.output and ns.Sources.Targetless(ns.char.recipes[line.recipe] or line) then return ns.Sources.NO_TARGET end
-  local points = ns.Sources.Points()
+  local points = ns.Planner.CountedPoints(ns.Sources.Points(), C.Profile(), (ns.char.plan.lessonTerms or {}).harder)
   local function useful(l)
     for _, i in ipairs(l.inputs) do if ns.PaidFor(i.id) then return true end end
-    return C.GivesSkill(ns.char.recipes[l.recipe] or l, points)
+    return ns.Planner.GivesSkill(ns.char.recipes[l.recipe] or l, points)
   end
-  return not anyPart(line, useful) and "Gives no skill"
+  return not ns.Planner.InChain(line, useful, partsOf) and "Gives no skill"
 end

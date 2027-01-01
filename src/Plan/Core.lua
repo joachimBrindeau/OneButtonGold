@@ -24,13 +24,19 @@ local function whyEmpty(opps, price, budget)
     { "Try again after a later scan" } }
 end
 
--- The products a profile may plan: all, or only those that still give skill.
-local function wanted(opps, env)
-  if env.profile.plain > 0 then return opps end
-  local out = {}
-  for _, o in ipairs(opps) do
-    if o.recipe and C.GivesSkill(o, env.skill.points) then out[#out + 1] = o end
+-- The products a profile may plan: all, or only those that still give skill, themselves or through a part. terms: from P.Plan.
+local function wanted(opps, terms)
+  if terms.profile.plain > 0 then return opps end
+  local function gives(o) return o.recipe and P.GivesSkill(o, terms.points) end
+  local function makers(o)
+    local out = {}
+    for _, i in ipairs(o.recipe and o.takes[1] or {}) do
+      for _, r in ipairs(terms.recipes[P.ItemOf(i.key)] or {}) do out[#out + 1] = r end
+    end
+    return out
   end
+  local out = {}
+  for _, o in ipairs(opps) do if P.InChain(o, gives, makers) then out[#out + 1] = o end end
   return out
 end
 
@@ -216,7 +222,7 @@ function C.RefreshLessons()
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
     local env, trip = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
-      points = saved.point and env.skill.points }, { __index = env })
+      points = saved.point and P.CountedPoints(env.skill.points, env.profile, saved.harder) }, { __index = env })
     ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, C.Loaded)
   end, function(ok, why)
     restoring = nil
@@ -273,14 +279,14 @@ local function make(job)
   plan.at, plan.budget = time(), budget
   plan.unused, env.unused = env.unused, nil -- recipes worth learning add no reasons
   if #plan.lines == 0 and not goals then
-    local fitting = wanted(opps, env)
+    local fitting = wanted(opps, terms)
     plan.why = loading and #opps == 0 and { { "Your items are still loading" }, { "Open this window again in a moment" } }
       or #opps > 0 and #fitting == 0 and { { "No recipe you know gives skill now" }, { "Train your professions or learn new recipes" } }
       or C.Cleans() and ns.WhyNoSale() or whyEmpty(fitting, env.price, budget)
   end
   local current = plan
   if not goals then
-    current.lessonTerms = { profile = env.profile.key, wage = terms.wage, pace = terms.pace, point = terms.point, loss = terms.loss }
+    current.lessonTerms = { profile = env.profile.key, wage = terms.wage, pace = terms.pace, point = terms.point, loss = terms.loss, harder = terms.harder }
   end
   adopt(current)
   arrived()

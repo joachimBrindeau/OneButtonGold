@@ -102,6 +102,20 @@ do -- the hardest recipe comes first where only skill counts, even when an easie
   p = hard(tiers, 10, { prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(400), [5] = sale(3000) } }) eq(find(p, 4), nil, "never beyond the loss that is accepted")
 end
 
+do -- the loss a harder recipe needs is looked for within the profile's own part of what is listed
+  local function needs(listed)
+    return world(gives({ [4] = 1 }, 10), { recipes = { recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [4] = sale(400, 1000) }, have = { [4] = 30 },
+      profile = { point = 60, skillTime = 0, plain = 0, least = 0.5, listed = listed } }).needs
+  end
+  eq(needs(0.02), nil, "20 of 1000, and we have 30") eq((needs(0.05) or {}).X ~= nil, true, "50 of 1000: room for more")
+end
+
+do -- a craft counts for the skill of a part, however deep, and a loop of recipes ends
+  local parts = { a = { "b" }, b = { "c" }, c = { "a" } }
+  local function makers(craft) return parts[craft] end
+  eq(P.InChain("a", function(craft) return craft == "c" end, makers), true, "through a part") eq(P.InChain("a", function() return false end, makers), false, "none")
+end
+
 do -- easy crafts do not count while a harder recipe of the profession can be made, also when that needs a higher loss
   local function level(each, loss, profs, price)
     local w = { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = price or sale(400) },
@@ -109,6 +123,9 @@ do -- easy crafts do not count while a harder recipe of the profession can be ma
     return follow(w, world(gives(each, 10, profs), w), "easy left out")
   end
   local each = { [3] = 0.25, [4] = 1 }
+  local points = P.CountedPoints(gives(each, 10), { least = 0.5 }, { X = true })
+  eq(P.GivesSkill(recipe(3, {}), points), false, "the easy one gives none that count") eq(P.GivesSkill(recipe(4, {}), points), true, "the hard one does")
+  eq(P.GivesSkill(recipe(3, {}), P.CountedPoints(gives(each, 10), { least = 0.5 })), true, "nothing harder: it counts")
   p = level(each) eq(#p.lines, 0, "no green craft instead of the orange one") eq(p.needs.X, 200, "tells the loss it needs")
   p = level(each, p.needs.X) eq(find(p, 4).runs, 10, "which is enough") eq(find(p, 3), nil, "still no green one") eq(p.needs, nil, "nothing more to accept")
   p = level({ [3] = 0.25 }) eq(find(p, 3) ~= nil, true, "green when nothing harder is known") eq(p.needs, nil, "no loss would help")

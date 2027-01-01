@@ -143,7 +143,7 @@ local function candidate(o, env)
   -- They are the same limits for what we sold before and what is new: only without them do our own sales raise it.
   local daily, way = rate and env.daily(id), profile(env)
   local have = env.have(id)
-  local cap = P.Target(daily and daily * way.days or sale.listed, daily and 0 or sold, daily and math.max(0, expired - sold) or expired, env.listed) - have
+  local cap = P.Target(daily and daily * way.days or sale.listed, daily and 0 or sold, daily and math.max(0, expired - sold) or expired, env.listed or way.listed) - have
   local function part(qty) return P.Share(sold, expired, rate, qty, daily) end
   local function share(n) return P.ShareOfMore(have, n * yield, part) end
   -- Goods that expire cost their deposit.
@@ -204,6 +204,30 @@ end
 -- The time n runs take, and what time costs. Only used to choose: plans show real gold.
 function P.CraftSeconds(seconds, env) return seconds * profile(env).craft end
 local function crafting(o, n, env) return o.recipe and P.CraftSeconds(env.seconds(o.recipe) * n, env) or 0 end
+
+-- True while one craft of a recipe still gives skill. points: as in env.skill, or those that count, see P.CountedPoints.
+function P.GivesSkill(recipe, points)
+  local each, _, room = points(recipe)
+  return each > 0 and room > 0
+end
+-- The points that count for a profile. harder: { [profession] = true } where a recipe that gives at least way.least can be
+-- made, at some loss. Easier ones give none there. Nil for nowhere.
+function P.CountedPoints(points, way, harder)
+  return function(r)
+    local each, prof, room = points(r)
+    if each < way.least and harder and harder[prof] then return 0, prof, 0 end
+    return each, prof, room
+  end
+end
+-- True when the test is true for a craft, or for one that makes a part of it. makers(craft): a list of those.
+function P.InChain(craft, test, makers, seen)
+  seen = seen or {}
+  if seen[craft] then return false end
+  seen[craft] = true
+  if test(craft) then return true end
+  for _, maker in ipairs(makers(craft)) do if P.InChain(maker, test, makers, seen) then return true end end
+  return false
+end
 
 -- The skill points n runs should give, and how many runs that takes when no more can be gained. gained: those of the plan so far.
 local function skill(o, n, gained, env)
@@ -754,13 +778,10 @@ local function wholeSilver(copper) return math.ceil(copper / 100) * 100 end
 -- points(recipe) -> how many one craft should give, the profession, and how many this recipe can still give there.
 -- loss: the most gold to lose for a point of the product itself, at the highest price we pay for materials. Not for those of its parts.
 local function skilled(env, wage, needs)
-  local loss, points, least = env.skill.loss, env.skill.points, profile(env).least
-  local function counted(r)
-    local each, prof, room = points(r)
-    if each < least and needs[prof] then return 0, prof, 0 end
-    return each, prof, room
-  end
-  return over(env, { wage = 0, pace = wage, points = counted, point = wage * profile(env).point + loss, loss = loss, fits = noFits() })
+  local loss, harder = env.skill.loss, {}
+  for prof in pairs(needs) do harder[prof] = true end
+  local counted = P.CountedPoints(env.skill.points, profile(env), harder)
+  return over(env, { wage = 0, pace = wage, points = counted, harder = harder, point = wage * profile(env).point + loss, loss = loss, fits = noFits() })
 end
 
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
