@@ -126,32 +126,31 @@ local function eachRank(ranks, caps, visit)
     local rank, cap = ranks[prof], caps[prof]
     local id = rank and spells[cap / RANK]
     local room = id and math.min(RANK, (grey[prof] or 0) - cap) or 0
-    if room > 0 then visit(id, prof, cap, room, rank) end
+    if room > 0 then visit(id, prof, cap, room) end
   end
 end
 
-local function rankReady(rank, way) return rank >= way.skill and UnitLevel("player") >= (way.level or 0) end
-local function eachRankBook(id, rank, visit)
-  for item, book in pairs(ns.RankBooks(id)) do if rankReady(rank, book) then visit(item) end end
+local function eachRankBook(id, prof, ranks, visit)
+  for item, book in pairs(ns.RankBooks(id)) do if not ns.Sources.Lacks(book, prof, ranks)[1] then visit(item) end end
 end
 
 -- Books that can raise a profession's cap now, whether we know a price for them or not.
 function ns.Sources.EachRankBook(ranks, caps, visit)
-  eachRank(ranks, caps, function(id, _, _, _, rank) eachRankBook(id, rank, visit) end)
+  eachRank(ranks, caps, function(id, prof) eachRankBook(id, prof, ranks, visit) end)
 end
 
 -- The next rank of each profession that we can learn now, in the same form as a recipe. learn.cap: the one it raises.
 -- learn.room: the skill points it makes possible, as far as a recipe gives any.
 local function addRanks(out, ranks, caps)
-  eachRank(ranks, caps, function(id, prof, cap, room, rank)
+  eachRank(ranks, caps, function(id, prof, cap, room)
     local name = ns.RankName(prof, cap)
     local function add(way)
       way.recipe, way.prof, way.cap, way.room, way.name = id, prof, cap, room, name
       out[#out + 1] = { learn = way, after = ns.Sources.Points(prof, cap, cap + RANK) }
     end
     local t = ns.Sources.Teacher(id, ns.char.taught[name])
-    if t and not t.lacks and rankReady(rank, t) then add(ns.Sources.TrainerWay(t)) end
-    eachRankBook(id, rank, function(item)
+    if t and not ns.Sources.Lacks(t, prof, ranks)[1] then add(ns.Sources.TrainerWay(t)) end
+    eachRankBook(id, prof, ranks, function(item)
       local cost, from, who = lesson(item)
       if cost then add({ item = item, cost = cost, from = from, who = who }) end
     end)

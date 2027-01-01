@@ -11,7 +11,7 @@ local function barred(i, kind, skill, level)
     local ability, met = GetTrainerServiceAbilityReq(i, n)
     if ability and not met then return true end
   end
-  return kind == "unavailable" and skill == 0 and level <= UnitLevel("player") -- the game does not tell why
+  return kind == "unavailable" and skill == 0 and not ns.Sources.LacksLevel(level) -- the game does not tell why
 end
 
 -- The row that raises the cap of a profession, and the name of that rank. Not one that starts a

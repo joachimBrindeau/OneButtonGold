@@ -15,7 +15,8 @@ function X.Open(r, earnStanding)
       end
     end
   end
-  if l.level and UnitLevel("player") < l.level then return false, "Needs level " .. l.level end
+  local level = ns.Sources.LacksLevel(l.level)
+  if level then return false, "Needs " .. level:lower() end
   local some, all = false, true
   for _, id in ipairs(l.before or {}) do
     local done = C_QuestLog.IsQuestFlaggedCompleted(id)

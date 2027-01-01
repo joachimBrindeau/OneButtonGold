@@ -52,7 +52,7 @@ To change something, open the file of that job:
 | | `Data/Market/History.lua` | The prices our scans found, per market and day |
 | | `Data/Market/Wanted.lua` | Which items a scan asks for |
 | | `Data/Market/Sales.lua` | Demand: our own sales and the region's |
-| | `Data/Recipes/Professions.lua` | The crafting professions of the character |
+| | `Data/Recipes/Professions.lua` | The crafting professions of the character, and what it lacks of a required skill, level, specialization or standing |
 | | `Data/Recipes/Known.lua` | Known recipes, their places, tools and cooldowns |
 | | `Data/Market/Opportunities.lua` | What could be sold |
 | | `Data/Recipes/Lessons.lua` | Recipes worth learning for gold or skill, and the ways that count for that |
@@ -191,6 +191,7 @@ A module may read another module's table only inside functions, never while load
 - `Seen(id, price, listed)` keeps a scanned price, `History(id)` reads it: `{ now, day, listed, lows = { [day] = lowest } }` in `ns.db.prices[market]`, for 21 days. A price older than yesterday does not count.
 - Prices come only from our own scans, and vendor prices only from vendors the player visited. No other addon is asked for them.
 - `Wanted(lines)`: every item this character can make, buy, resell or learn from, with items we have on sale first if their key is ready. For unknown recipes, `Sources.RecipeItems` shares the QuestieDB and AllTheThings items with `Sources.Ways`. The scan includes items whose tooltip names the recipe's profession and needs skill no higher than its current cap, or still loads. `Sources.EachRankBook` shares the books of the next useful rank with rank lessons, when the character meets the book's skill and level. Neither lookup needs a price first. `ItemKey(id)`: how the Auction House lists it, gear by item level.
+- `Lacks(source, prof, ranks)`: what we lack for `{ skill, level, lacks }`, as a list of texts, empty when nothing. `LacksLevel(level)` and `LacksStanding(standing)`: one such text, or nil. Trainers, rank books, recipe items and quests all use these, and nothing else compares a requirement of a recipe or rank with ours. Exchanges share only the level, as they can also have a highest standing.
 - `OpenProfession()`: name of the player's own open profession, or nil.
 - `Opportunities()`: list for `Planner.Plan`, from known recipes and seen vendor goods, then the same ready recipes grouped by output for planning intermediate crafts.
 - `WhenRead(fn)`: what follows once a profession was read.

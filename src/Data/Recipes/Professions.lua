@@ -1,4 +1,4 @@
--- Identifies the character's crafting professions.
+-- Identifies the character's crafting professions, and what it lacks for something that asks for skill, level or standing.
 local _, ns = ...
 
 function ns.Sources.OpenProfession()
@@ -74,4 +74,28 @@ end
 
 function ns.Sources.UnreadProfession()
   for _, p in ipairs(ns.Sources.Professions()) do if not p.read then return p.name end end
+end
+
+-- What must be met before something can be learned or used, and what we lack of it. The one place that compares skill, level,
+-- specialization and standing with ours.
+
+-- What is missing of a standing, { faction, value }. Nil when it is enough.
+function ns.Sources.LacksStanding(standing)
+  local data = C_Reputation.GetFactionDataByID(standing[1])
+  if data and data.currentStanding and data.currentStanding >= standing[2] then return end
+  return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
+end
+
+-- The level we lack, nil when ours is enough.
+function ns.Sources.LacksLevel(need) return UnitLevel("player") < (need or 0) and "Level " .. need or nil end
+
+-- What we lack for source, { skill, level, lacks }: a list of texts, empty when nothing. lacks: the spell of a specialization
+-- we do not have. The skill comes first, and out.skill is the same as a number, to sort by.
+-- ranks: our professions, as ns.Sources.ProfessionRanks gives them.
+function ns.Sources.Lacks(source, prof, ranks)
+  local out, skill = {}, source.skill or 0
+  if skill > (ranks[prof] or 0) then out.skill, out[1] = skill, ("%s %d"):format(prof, skill) end
+  out[#out + 1] = ns.Sources.LacksLevel(source.level)
+  if source.lacks then out[#out + 1] = C_Spell.GetSpellName(source.lacks) or "A specialization" end
+  return out
 end

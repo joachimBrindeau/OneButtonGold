@@ -139,6 +139,16 @@ do -- the tooltip of a recipe also shows its product, which can ask for less ski
   eq(from(ways(), "vendor").needs ~= nil, true, "not open while its skill still loads")
 end
 
+do -- every source that asks for something is compared with ours in the same way
+  start()
+  local ranks = { Tailoring = 200 }
+  local function lacks(source) return ns.Sources.Lacks(source, "Tailoring", ranks) end
+  eq(#lacks({ skill = 200, level = 60 }), 0, "just enough") eq(#lacks({}), 0, "asks for nothing")
+  local l = lacks({ skill = 201, level = 61, lacks = 5 })
+  eq(l.skill, 201, "to sort by") eq(l[1], "Tailoring 201", "the skill first") eq(l[2], "Level 61", "then the level") eq(#l, 3, "then the specialization")
+  eq(ns.Sources.Lacks({ skill = 1 }, "Cooking", ranks).skill, 1, "a profession we do not have")
+end
+
 -- the Auction House, and what we have
 start() ns.Sources.Price = function(id) return id == 50 and { now = 300 } or nil end
 w = from(ways(), "ah") eq(w.cost, 300, "today's price") eq(w.needs, nil, "on sale") eq(w.seconds > 0, true, "one purchase")

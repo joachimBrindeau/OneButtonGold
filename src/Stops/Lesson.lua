@@ -141,7 +141,7 @@ local function possible(l)
   if l.from == "trainer" then
     local t = ns.char.taught[nameOf(l)]
     if t == false then return false end
-    if t and (t.skill > (ns.Sources.ProfessionRanks()[l.prof] or 0) or t.level > UnitLevel("player")) then return false end
+    if t and ns.Sources.Lacks(t, l.prof, (ns.Sources.ProfessionRanks()))[1] then return false end
     return (t and t.cost or gold(l)) <= limit(l) and limit(l) > 0
   end
   return gold(l) <= limit(l)

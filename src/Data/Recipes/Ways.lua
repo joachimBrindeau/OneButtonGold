@@ -58,13 +58,6 @@ function S.Closed(way)
   return c and c.scanned == ns.char.scanned and c.why or nil
 end
 
--- What is missing of a standing, { faction, value }. Nil when it is enough.
-local function lacking(standing)
-  local data = C_Reputation.GetFactionDataByID(standing[1])
-  if data and data.currentStanding and data.currentStanding >= standing[2] then return end
-  return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
-end
-
 -- Adds a way, with what it still needs. from: "bags", "vendor", "trainer", "ah", "quest" or "drop". where: anything ns.Nearest takes.
 local TITLES = { bags = "You have these", ah = "Auction House" }
 local function add(out, way, where, needs, near)
@@ -76,21 +69,14 @@ local function add(out, way, where, needs, near)
   out[#out + 1] = way
 end
 
--- Adds the level, when ours is lower.
-local function needLevel(needs, level)
-  if UnitLevel("player") < (level or 0) then needs[#needs + 1] = "Level " .. level end
-end
-
--- The need for more skill. skill: the same as a number, to sort by.
-local function skillNeed(prof, skill) return { skill = skill, ("%s %d"):format(prof, skill) } end
 -- What an item asks before it can be learned.
 local function skillNeeds(item, prof, ranks)
   local need, enough = S.SkillFor(item, ranks)
   if enough == nil then return { "Its skill is still loading" } end
-  return need and not enough and skillNeed(prof, need) or {}
+  return S.Lacks({ skill = need }, prof, ranks)
 end
 local function more(needs, source)
-  local lacks = source.standing and lacking(source.standing)
+  local lacks = source.standing and S.LacksStanding(source.standing)
   local out = { skill = needs.skill, unpack(needs) }
   if lacks then out[#out + 1], out.standing = lacks, source.standing end
   if source.event then out[#out + 1] = "Its event is not running" end
@@ -134,7 +120,7 @@ local function quest(out, item, id, source, needs)
   local q = ns.Quest(id)
   if not q or C_QuestLog.IsQuestFlaggedCompleted(id) and not q.again then return end
   needs = more(needs, { standing = q.standing or source.standing, event = source.event })
-  needLevel(needs, q.level)
+  needs[#needs + 1] = S.LacksLevel(q.level)
   local missing, done
   for _, before in ipairs(q.before) do
     if C_QuestLog.IsQuestFlaggedCompleted(before) then done = true else missing = missing or before end
@@ -200,12 +186,9 @@ function S.Ways(id, r, ranks, told)
   for _, item in ipairs(list) do ofItem(out, item, r, ranks, sources) end
   local t = S.Teacher(id, told)
   if t then
-    local needs = t.skill > (ranks[r.prof] or 0) and skillNeed(r.prof, t.skill) or {}
-    needLevel(needs, t.level)
-    if t.lacks then needs[#needs + 1] = C_Spell.GetSpellName(t.lacks) or "A specialization" end
     local way = S.TrainerWay(t)
     way.seconds = ns.Time.Pace("vendor")
-    add(out, way, t.who, needs)
+    add(out, way, t.who, S.Lacks(t, r.prof, ranks))
   end
   for _, way in ipairs(out) do
     way.recipe, way.prof = id, r.prof
