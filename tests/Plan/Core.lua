@@ -221,6 +221,16 @@ do
   C.Skip(line(), true) eq(S.planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
   C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(S.planned(), 1, "and planned")
   C = G.start() G.learn() C.Never("r77", true) p = C.Phases() eq(p[#p].items[1].id, 3, "a recipe shows what it makes") C.Never("r12345", true) p = C.Phases() eq(#p[#p].items, 1, "not one of another character")
+  -- Each says what it is: a product we make, a recipe to learn, goods sold as they are, a bag, or a delivery, whose key is longer.
+  OneButtonGoldCharDB.lessons[91] = { gives = { { key = "i4", qty = 1 } } }
+  G.ns.Exchanges.Add({ id = "v9:c1=5::", by = { vendor = { 1 }, item = 9 }, takes = { { { key = "c1", qty = 5 } } }, gives = { { key = "i9", qty = 1 } } })
+  for _, key in ipairs({ "r91", "v5", "b6", "v9:c1=5::" }) do OneButtonGoldDB.never[key] = true end
+  p = C.Phases() -- a delivery refused for ever must not break the list
+  local what = {} for _, i in ipairs(p[#p].items) do what[i.never] = tostring(i.refused) .. " " .. tostring(i.id) end
+  eq(what["v9:c1=5::"], "delivery 9", "a delivery, by what it brings") eq(what.r77, "craft 3", "a product of a recipe we know")
+  eq(what.r91, "recipe 4", "a recipe to learn, by what it makes") eq(what.v5, "sale 5", "goods") eq(what.b6, "bag 6", "a bag")
+  eq(p[#p].lead, "refused", "the section says what each line is")
+  for _, key in ipairs({ "r91", "v5", "b6", "v9:c1=5::" }) do OneButtonGoldDB.never[key] = nil end OneButtonGoldCharDB.lessons[91] = nil
 end
 
 -- What the plan costs and gains follows every change to it.

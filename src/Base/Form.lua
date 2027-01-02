@@ -37,6 +37,10 @@ local STEPS = {
   end,
   -- From before scans told which bags there are.
   function(db) db.bags = nil end,
+  -- From before enchants left out for lack of an item had a kind of their own in the log: they were told as a missing tool.
+  function(_, char)
+    for _, e in ipairs(char.log) do if e.kind == "skipped" and e.why == ns.Sources.NO_TARGET then e.kind = "targetless" end end
+  end,
 }
 
 ns.On("PLAYER_LOGIN", function()

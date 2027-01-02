@@ -10,16 +10,20 @@ function C.Setup()
   return todo
 end
 
--- What the player never wants, as far as this character knows it.
+-- What the player never wants, as far as this character knows it. refused: what each is, for the first column.
 local function refused()
   local out = {}
+  local function add(key, what, id, name) out[#out + 1] = { id = id, name = name, qty = 1, never = key, refused = what } end
   for key in pairs(ns.db.never) do
     local id = tonumber(key:sub(2))
-    if key == ns.RecipeKey(id) then
-      local recipe = ns.Sources.Recipe(id)
-      local output = recipe and ns.Planner.Product(recipe)
-      if recipe then out[#out + 1] = { id = output, name = not output and ns.Sources.RecipeName(id) or nil, qty = 1, never = key } end
-    elseif id then out[#out + 1] = { id = id, qty = 1, never = key } end
+    local recipe = id and key == ns.RecipeKey(id)
+    local delivery = not id and ns.Exchanges.Get(key) -- its key is longer than a letter and a number, see Exchanges/Store.lua
+    if recipe then
+      local known = ns.Sources.Recipe(id)
+      local output = known and ns.Planner.Product(known)
+      if known then add(key, ns.char.recipes[id] and "craft" or "recipe", output, not output and ns.Sources.RecipeName(id) or nil) end
+    elseif id then add(key, key == ns.VendorKey(id) and "sale" or "bag", id)
+    elseif delivery and delivery.by.item then add(key, "delivery", delivery.by.item) end
   end
   local function name(i) return i.name or ns.Name(i.id) end
   table.sort(out, function(a, b)
@@ -119,7 +123,7 @@ function C.Phases()
     -- Those who level or collect get there anyway.
     { key = "level", label = "Worth more skill", items = (leveling or C.Collects()) and {} or lessons[true], lead = "from" },
     { key = "farm", label = "Worth farming", items = farm, lead = "from" },
-    { key = "never", label = "Never suggested", items = refused() },
+    { key = "never", label = "Never suggested", items = refused(), lead = "refused" },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end
   end

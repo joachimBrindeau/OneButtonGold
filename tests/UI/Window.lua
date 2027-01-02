@@ -404,6 +404,11 @@ do
     at("vendor") eq(select(2, hover():gsub("Trader Bob", "")), 1, "a seller is named once")
     lead.GetUnboundedStringWidth = nil
   end
+  -- What was refused says what it is, in the same column.
+  for what, text in pairs({ craft = "Craft", recipe = "Recipe", sale = "Sale", delivery = "Delivery", bag = "Bag" }) do
+    C.Phases = function() return { { key = "never", label = "Never suggested", lead = "refused", items = { { id = 1, qty = 1, never = "v1", refused = what } } } } end
+    at("never") eq(G.rows[2].lead, text, what)
+  end
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")

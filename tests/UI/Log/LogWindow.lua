@@ -82,6 +82,9 @@ do
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
     G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() G.frameEnds() r = rows()
     eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(OneButtonGoldLogFrame.list.rows[5].row.text, "|T1:16:16:0:0|t ") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row has(G.tip(b0), "Received")
+    -- What was left out says what it lacked: a tool, or an item to enchant.
+    G.ns.Log("skipped", { name = "Hammer", why = "No vendor known" }) G.ns.Log("targetless", { name = "2 enchants", why = G.ns.Sources.NO_TARGET })
+    G.ns.Refresh() G.frameEnds() r = rows() has(r[5], "No item 2 enchants | ") has(r[6], "No tool Hammer | No vendor known")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
     OneButtonGoldCharDB.log = { a, b, c } G.login(true) eq(#OneButtonGoldCharDB.log, 2, "put together") eq(OneButtonGoldCharDB.log[2].qty, 3, "nothing lost") eq(OneButtonGoldCharDB.log[2].profit, 1200, "nor its profit")
     OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) end r = rows()

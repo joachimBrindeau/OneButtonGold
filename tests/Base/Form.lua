@@ -19,6 +19,7 @@ local function old()
   db.sales["PvP Horde"].Item3 = { sold = 4, expired = 1, unit = 500, priced = 4, at = G.clock }
   db.sales.Item4 = { sold = 2, expired = 0 } -- from before each market had its own
   db.vendor[5] = { price = 100, stock = 0, who = "Vendor" }
+  char.log = { { kind = "skipped", name = "2 enchants", why = G.ns.Sources.NO_TARGET, at = G.clock }, { kind = "skipped", name = "Hammer", why = "No vendor known", at = G.clock } }
   G.login(true)
   return OneButtonGoldCharDB, OneButtonGoldDB
 end
@@ -28,7 +29,8 @@ do
   local char, db = old()
   local L, sale = G.ns.Ledger, db.sales["PvP Horde"].Item3
   eq(db.bags, nil, "nor the list of bags") eq(char.lessons[78].items, nil, "items found by name are forgotten")
-  eq(char.form, form, "done") eq(L.UnitCost("Item3"), 200, "what one cost on average") eq(char.posted.Item5, nil, "goods without an ID are left out")
+  eq(char.form, form, "done") eq(char.log[1].kind, "targetless", "enchants left out for lack of an item say so") eq(char.log[2].kind, "skipped", "a missing tool stays one")
+  eq(L.UnitCost("Item3"), 200, "what one cost on average") eq(char.posted.Item5, nil, "goods without an ID are left out")
   eq(sale.since, sale.at, "since the first day we know of") eq(sale.sold, 4, "no sale is lost") eq(sale.unit, 500, "nor its price")
   eq(db.sales.Item4.sold, 2, "nor one of no market") eq(G.ns.Sources.SoldOut(db.vendor[5]), false, "sold out, but nobody knows when")
   local _, _, coming = L.Coming() eq(coming.copper, 1900, "what the sale brings")

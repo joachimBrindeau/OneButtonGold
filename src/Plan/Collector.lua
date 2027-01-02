@@ -217,7 +217,8 @@ function K.Phases()
           learn = way or { recipe = id, stop = "", goal = true }, other = x.other, gap = x.gap, short = x.short, waits = waits }
       end
     end
-    if items[1] then out[#out + 1] = { key = key, label = label, items = items, note = note } end
+    -- Where each recipe comes from has a column, as among those worth getting. Not where no source is known.
+    if items[1] then out[#out + 1] = { key = key, label = label, items = items, note = note, lead = list ~= found.unknown and "from" or nil } end
   end
   local rest, stops, from = {}, skippedLast(found.stops or {}, passed), nil
   for i, stop in ipairs(stops) do

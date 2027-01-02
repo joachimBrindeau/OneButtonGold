@@ -35,7 +35,7 @@ local function targeted(enchants)
   if waits and not out[1] then ns.Sources.loading, ns.Sources.awaited = true, "an item to enchant" -- one item found shows that the game has told
   elseif without > 0 and not told then
     told = true
-    ns.Log("skipped", { name = ns.Many(without, "enchant"), why = ns.Sources.NO_TARGET })
+    ns.Log("targetless", { name = ns.Many(without, "enchant"), why = ns.Sources.NO_TARGET })
   end
   return out
 end

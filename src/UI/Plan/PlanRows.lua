@@ -43,15 +43,17 @@ local function noteOf(i, named)
 end
 
 -- The first column of a section, the same as what happened has in the log, by the lead of its phase: what a kept item is kept for,
--- who sells one to buy, what one to fetch is for, or where a recipe comes from. Empty while nobody knows, so that the names line up.
+-- who sells one to buy, what one to fetch is for, where a recipe comes from, or what was refused. Empty while nobody knows, so that the names line up.
 local KEPT = { sale = "Future sale", craft = "Future craft", tool = "Tool", own = "Own use" }
 local USE = { craft = "For a craft", tool = "Tool", delivery = "For delivery", post = "To post", vendor = "To vendor", back = "Returned", left = "Left over" }
 local FROM = { vendor = "Vendor", trainer = "Trainer", ah = "AH", quest = "Quest", drop = "Drop", bags = "In your bags", craft = "Your plan" }
+local REFUSED = { craft = "Craft", recipe = "Recipe", sale = "Sale", delivery = "Delivery", bag = "Bag" }
 local LEAD = {
   kept = function(i) return KEPT[i.kept] or "" end,
   seller = function(i) return i.source == "ah" and FROM.ah or i.seller or FROM.vendor end,
   use = function(i) return USE[i.use] or "" end,
   from = function(i) return FROM[i.learn.from] or "" end,
+  refused = function(i) return REFUSED[i.refused] or "" end,
 }
 local BUYING = { vendor = "buy", ah = "buy" } -- the steps whose goods share one section
 

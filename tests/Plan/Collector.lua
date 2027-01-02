@@ -62,6 +62,7 @@ C.SetProfile("earner") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.
 -- what is listed
 start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
 eq(labels(), "Npc1, Not yet", "one stop, then what has to wait")
+eq(C.Phases()[1].lead, "from", "each line of a stop says where its recipe comes from") eq(C.Phases()[2].lead, "from", "and so does what waits")
 eq(section("Not yet")[1].learn.recipe, 91, "by its standing") has(section("Not yet")[1].learn.needs[1], "9000 standing") has(section("Not yet")[2].learn.needs[1], "Not on sale now")
 eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Collector.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
 C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Never("r90") settle() eq(#section("Npc1"), 1, "back again")
@@ -239,7 +240,7 @@ end)
 eq(labels(), "Npc12, Npc13, Npc14, Later stops", "not a section for each") eq(#section("Later stops"), 2, "the others") eq(C.Phases()[4].note, "2 stops", "counted")
 has(C.Phases()[2].note, "away")
 start(function() att[90] = { { itemID = 50, parent = { questID = 600 } } } end, true) OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
-for _, row in ipairs(G.rows) do if row.text == "Recipe90" then eq(row.note, "Quest", "what it takes") end end
+for _, row in ipairs(G.rows) do if row.text == "Recipe90" then eq(row.lead, "Quest", "what it takes") eq(row.note, nil, "said once") end end
 start(function() G.requires = "Requires Tailoring (301)" att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end, true) OneButtonGold_Toggle() G.ns.UI.open.level = true settle() G.ns.UI.Refresh()
 local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more = row.note end end eq(more, "Tailoring 301 +1 more", "all that it needs")
 
@@ -282,7 +283,7 @@ C = S.bought() C.SetProfile("learner") settle() has(text(), "post") eq(S.line().
 
 -- nothing to do, and missing addons
 start(function() att[90] = { vendor(50, { minReputation = { 576, 9000 } }) } end) eq(text(), "Nothing to learn now", "says so") has(C.NextStep().about, "Leveler") GetLibQuestieDB, ATTC = nil, nil
-start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(text(), "You know every recipe with a known source", "and no error")
+start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end) eq(#section("No known source"), 3, "without any other addon") eq(C.Phases()[#C.Phases()].lead, nil, "no column where nothing is known") eq(text(), "You know every recipe with a known source", "and no error")
 start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end, true) OneButtonGold_Toggle() settle() G.ns.UI.open.unknown = true G.ns.UI.Refresh()
 for _, row in ipairs(G.rows) do if row.text == "Recipe92" then row.row.scripts.OnEnter(row.row) end end
 has(table.concat(GameTooltip.lines, " "), "Blizzard's text")

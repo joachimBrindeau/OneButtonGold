@@ -52,7 +52,7 @@ end
 
 -- Only what is bound already, and has no enchant of the player.
 for what, gear in pairs({ ["nothing to enchant"] = {}, ["not bound"] = { a = { bound = false } }, ["another enchant"] = { a = { bound = true, enchant = 7 } } }) do
-  eq(enchanter(gear), nil, what) eq(S.logged("skipped", "no bound item"), true, what .. ": says why")
+  eq(enchanter(gear), nil, what) eq(S.logged("targetless", "no bound item"), true, what .. ": says why") eq(S.entry("skipped"), nil, "not as a missing tool")
 end
 l = atWork({ a = { bound = false }, b = { bound = true, enchant = 7 }, c = { bound = true } })
 has(S.text(), "Craft 1 Recipe 90") C.Run() eq(G.casts[1], "c", "the safe one") eq(#G.casts, 1, "one cast")
