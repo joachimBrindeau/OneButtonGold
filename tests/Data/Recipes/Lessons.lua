@@ -4,6 +4,32 @@ local eq = G.eq
 local phase, plan = S.phase, S.plan
 local C
 
+do -- Spending a shared balance can change where the earning chain takes us.
+  local core = G.start(false)
+  local ns = G.ns
+  local here, town, shop = { name = "Here" }, { name = "Town" }, { name = "Shop" }
+  ns.Here = function() return here end
+  ns.Nearest = function() return town end
+  ns.SamePlace = function(a, b) return a == b end
+  ns.Time.Return = function() return 80 end
+  ns.Time.Detour = function(place) return 25, place.name end
+  local offer = { from = "vendor", recipe = 90, place = shop, cost = 0, seconds = 5, costs = { { key = "c1", qty = 1 } } }
+  local stops = { Shop = true }
+  local function earn() return { gold = 0, seconds = 45, stops = stops } end
+  local function have() return 0 end
+  ns.Sources.Learnable = function() return { { offer = offer, learn = ns.Planner.PriceWay(offer, have, earn) } } end
+  local options = ns.Recipes.Options({ lines = {} }, function(fn) return fn() end, earn, have)
+  eq(options[1].learn.seconds, 50, "the chain already goes to the lesson vendor")
+  ns.Planner.Learn = function() return {} end
+  stops = { Elsewhere = true }
+  local lessons = core.ShareLessons({}, options, {}, 0, earn, have)
+  eq(lessons[1].learn.seconds, 130, "a new chain elsewhere still needs the lesson detour")
+  stops = { Shop = true }
+  lessons = core.ShareLessons({}, options, {}, 0, earn, have)
+  eq(lessons[1].learn.seconds, 50, "a new chain at the vendor already includes travel")
+  eq(offer.seconds, 5, "repricing does not change the offer")
+end
+
 -- Recipes worth learning. The game lists recipe 90, which makes Item8 from one Item2. Blizzard's data says that Item50 teaches it.
 do
   local side
@@ -70,12 +96,13 @@ do
       advise(function()
         G.goods[2] = nil
         local tip, ways = C_TooltipInfo.GetItemByID, G.ns.Sources.Ways
+        local mob = { continent = 1, at = { x = 2000, y = 2000 } }
         C_TooltipInfo.GetItemByID = function(id) if id == 50 then built = built + 1 end if id ~= missing then return tip(id) end end
         G.ns.Sources.Ways = function(id, ...)
           local found = ways(id, ...)
           if id == 90 then
             looks = looks + 1
-            for i = 1, 300 do found[#found + 1] = { from = "drop", item = 50, recipe = 90, prof = "Tailoring", cost = 0, seconds = 9, place = {}, title = "Mob", stop = "dropMob" .. i } end
+            for i = 1, 300 do found[#found + 1] = { from = "drop", item = 50, recipe = 90, prof = "Tailoring", cost = 0, seconds = 9, place = mob, title = "Mob", stop = "dropMob" .. i } end
           end
           return found
         end

@@ -44,10 +44,7 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
     local way
     if c.resale and c.way.exchange then way = ns.Exchanges.Resale(c.way, left, earn)
     else way = P.PriceWay(c.way, left, earn) end
-    if way and c.lesson and c.lesson.travel then
-      way = CopyTable(way, true)
-      way.seconds = way.seconds + c.lesson.travel
-    end
+    if way and c.lesson then way = ns.Recipes.WithTravel(c.lesson, way) end
     local option = c.resale or c.lesson
     quoted[option], seen[option] = way, true
     if way and c.resale then

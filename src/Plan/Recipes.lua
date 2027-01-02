@@ -136,6 +136,15 @@ local function current()
   if not (building or broken) then R.RouteChanged() end
 end
 
+-- The trip from the Auction House and back, unless the current earning chain goes there anyway.
+function R.WithTravel(o, way)
+  local stops = way.chain and way.chain.stops
+  if not o.travel or stops and stops[o.travelStop] then return way end
+  local priced = CopyTable(way, true)
+  priced.seconds = (way.seconds or 0) + o.travel
+  return priced
+end
+
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan. Also returns whether some still loads.
 function R.Options(plan, load, earn, have, claims)
   local function payment(way) return ns.PaymentView(way, have, claims) end
@@ -148,17 +157,13 @@ function R.Options(plan, load, earn, have, claims)
       local l = o.learn
       if l.place and l.from ~= "ah" and not ns.SamePlace(here, l.place) then
         o.travel = ns.Time.Return(town, l.place)
+        local _, stop = ns.Time.Detour(l.place)
+        o.travelStop = stop
       end
     end
     return found
   end)
-  for _, o in ipairs(lessons) do
-    local l = o.learn
-    if o.travel then
-      o.learn = CopyTable(l, true)
-      o.learn.seconds = (l.seconds or 0) + o.travel
-    end
-  end
+  for _, o in ipairs(lessons) do o.learn = R.WithTravel(o, o.learn) end
   return lessons, loading
 end
 
