@@ -226,55 +226,45 @@ function P.Order(stops, from, env, finish)
   return out
 end
 
--- The round of jobs that earns the most a second, in order, then what it earns a second. Nil when none beats env.wage.
+-- The round of jobs that brings the most once its time is paid at env.wage, in order. Nil when none brings anything.
 -- jobs: { id, place, gain, cost, seconds } each. env: as for P.Route, with finish, where the round ends.
 -- Jobs near each other can pay for a trip that none pays alone, so a round grows from each job in turn.
 function P.Round(jobs, env, budget)
-  local chosen, wage = nil, env.wage
+  local wage, most, chosen = env.wage, 0, nil
   local function grow(seed)
-    local round, used, cost, gain, seconds = {}, {}, 0, 0, env.far(env.start, env.finish)
-    local function add(job, at, more)
-      table.insert(round, at, job)
-      used[job], cost, gain, seconds = true, cost + job.cost, gain + job.gain, seconds + more
-    end
-    -- The least time a job adds, its own work too, and where in the round.
-    local function least(job)
+    local round, used, cost, value = {}, {}, 0, -wage * env.far(env.start, env.finish)
+    -- What a job brings with the least time it adds, its own work too, and where in the round.
+    local function adds(job)
       local more, at = math.huge, nil
       for i = 1, #round + 1 do
         local from, to = round[i - 1] and round[i - 1].place or env.start, round[i] and round[i].place or env.finish
         local far = env.far(from, job.place) + env.far(job.place, to) - env.far(from, to)
         if far < more then more, at = far, i end
       end
-      return more + job.seconds, at
+      return job.gain - wage * (more + job.seconds), at
     end
-    if seed.cost > budget then return end
-    local first = least(seed)
-    add(seed, 1, first)
-    while true do
+    local next, brings, where = seed, adds(seed)
+    while next do
+      table.insert(round, where, next)
+      used[next], cost, value = true, cost + next.cost, value + brings
       env.pause()
-      local top, next, where, adds = 0, nil, nil, nil
+      next, brings = nil, 0
       for _, job in ipairs(jobs) do
         if not used[job] and cost + job.cost <= budget then
-          local more, at = least(job)
-          local value = job.gain - wage * more
-          if value > top then top, next, where, adds = value, job, at, more end
+          local worth, at = adds(job)
+          if worth > brings then next, brings, where = job, worth, at end
         end
       end
-      if not next then return round, gain / math.max(1, seconds) end
-      add(next, where, adds)
+    end
+    return round, value
+  end
+  for _, seed in ipairs(jobs) do
+    if seed.cost <= budget then
+      local round, value = grow(seed)
+      if value > most then most, chosen = value, round end
     end
   end
-  local rises = true
-  while rises do -- at what the best round so far earns, until no other earns more
-    rises = false
-    local rate, found = wage, nil
-    for _, seed in ipairs(jobs) do
-      local round, earns = grow(seed)
-      if round and earns > rate + 1e-9 then rate, found, rises = earns, round, true end
-    end
-    if found then chosen, wage = found, rate end
-  end
-  return chosen, chosen and wage
+  return chosen
 end
 
 -- The way that is nearest to open: the fewest needs, then the best.

@@ -850,7 +850,7 @@ do -- a round of writs: bought together, handed in one after the other
     ns.Nearest = function(id) return near[id] end
     ns.Sources.Price = function(id) if G.scan[tostring(id)] then return { now = 100, low = 100, median = 100, days = 9, listed = 9 } end end
     local earn, have = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
-    return ns.Deliveries.Round(earn, have, wage or 0, budget or 100000)
+    return ns.Deliveries.Round(ns.Exchanges.Jobs(earn, have), earn, have, wage or 0, budget or 100000)
   end
   eq(writs(150), nil, "not for less than the goods cost")
   eq(writs(42000, 1e6), nil, "not when the plan earns more")

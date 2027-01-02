@@ -373,10 +373,10 @@ do -- a plan and a round of quests want the same gold
   local function share(small, big)
     C = flip() seen = {}
     local D, usual = G.ns.Deliveries, C.Budget()
-    D.Round = function(_, _, _, gold)
+    D.Round = function(_, _, _, _, gold)
       seen[#seen + 1] = gold
       local gain = gold == usual and big or small
-      return gain and { steps = {}, buys = {}, gain = gain, cost = gold == usual and usual - 1 or 1, seconds = 60 }
+      return gain and { steps = {}, buys = {}, gain = gain, cost = gold == usual and usual - 1 or 1, seconds = 0 }
     end
     local set
     D.Set = function(chain, owner) set = owner.round eq(chain.gain, owner.round, "the plan shows what it earns") end

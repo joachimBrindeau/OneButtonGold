@@ -106,9 +106,10 @@ function D.Choose(way, line)
   end
 end
 
--- The round of paying quests from the Auction House and back that earns more a second than this wage, as a chain for D.Set.
+-- The round of paying quests from the Auction House and back that brings the most at this wage, as a chain for D.Set.
 -- Chosen by the straight line, as the route planner is too slow to ask for every pair. Its own times then decide.
-function D.Round(earn, have, wage, budget)
+-- jobs: from X.Jobs, the same for every wage and budget of one plan.
+function D.Round(jobs, earn, have, wage, budget)
   local town, T = ns.Nearest("Auctioneer"), ns.Time
   if D.Active() or not town or not ns.Exchanges.Ready() then return end
   local known = {}
@@ -117,7 +118,7 @@ function D.Round(earn, have, wage, budget)
     known[a][b] = known[a][b] or T.Rough(a, b)
     return known[a][b]
   end
-  local round = P.Round(ns.Exchanges.Jobs(earn, have), { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
+  local round = P.Round(jobs, { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
   if not round then return end
   local costs, byKey, from, gain, seconds, cost = {}, {}, town, 0, 0, 0
   for _, job in ipairs(round) do

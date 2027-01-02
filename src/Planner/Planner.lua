@@ -668,6 +668,21 @@ local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 --       tell(stage, ...) -> what is looked at now. Optional: "compare" and how many products, "without" and the line left out, which
 --         one and of how many, "best" and what the best plan so far earns a second, "skill" when points decide the rest
 --       pause() -> called often, as a plan can take longer than a frame. Optional
+--       round(wage, gold) -> the quests that bring the most at this wage for this gold: { gain, cost, seconds } | nil. Optional
+-- The round for this gold, remembered in env.rounds: with less gold it is the same while it can be paid.
+-- None before time has a price, as it is asked again then.
+local function roundFor(env, left)
+  local wage = env.pace or env.wage
+  if not (env.round and wage) then return end
+  local known = env.rounds[wage] or {}
+  env.rounds[wage] = known
+  for _, k in ipairs(known) do if left <= k.gold and left >= (k.round and k.round.cost or 0) then return k.round end end
+  local round = env.round(wage, left)
+  known[#known + 1] = { gold = left, round = round }
+  return round
+end
+
+-- One round of quests is a batch like the others: plan.round.
 -- Adds the batch that gains the most, time paid, until nothing pays. So gold, time, materials and casts go where they earn most.
 -- Few of each product first. More of them only while much of the gold would stay unused.
 -- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
@@ -705,7 +720,14 @@ local function fill(opps, env, budget, swap)
         end
       end
       open = still
-      if best then
+      local round = not plan.round and roundFor(env, left)
+      local value = round and round.gain - round.seconds * (env.pace or env.wage) or 0
+      if value > (best and best.rank or 0) then
+        plan.round, left = round, left - round.cost
+        plan.seconds, plan.value, plan.gain = plan.seconds + round.seconds, plan.value + value, plan.gain + round.gain
+        peak = math.max(peak, wageOf(plan))
+        best = best or round -- look again at what is left
+      elseif best then
         for _, p in ipairs(best.parts) do
           local r = p.u.recipe
           P.Grow(lineOf(plan, parts, r.key, r, p.u.units, p.u.unit), p.runs)
@@ -763,7 +785,7 @@ end
 -- each product, and leave out the one whose absence earns the most, until none does. Never by listing a larger part of the
 -- market than the first plan did: that only looks better.
 local function improve(opps, env, budget, best)
-  if best.spend < budget * P.FILLED then return best end
+  if best.spend + (best.round and best.round.cost or 0) < budget * P.FILLED then return best end
   local terms = over(env, { unused = false, mostListed = env.mostListed or best.listed }) -- what is left out here needs no reason
   local top, fewer, at, all = best, nil, 0, 0
   for _, l in ipairs(best.lines) do if not l.part then all = all + 1 end end
@@ -825,7 +847,7 @@ end
 -- for a profile that only wants skill.
 -- plan.needs: { [profession] = the loss for a point to accept before it gives any }, nil when there is none.
 function P.Plan(opps, env, budget)
-  env = over(env, { costs = {}, fits = noFits(), paces = {} }) -- in the terms too, so P.Learn shares them
+  env = over(env, { costs = {}, fits = noFits(), paces = {}, rounds = {} }) -- in the terms too, so P.Learn shares them
   local products, n = {}, 0 -- there can be several ways to make one
   for _, o in ipairs(opps) do
     local key = P.Product(o) or o.key
@@ -833,7 +855,12 @@ function P.Plan(opps, env, budget)
   end
   tell(env, "compare", n)
   local able = plannable(opps, env)
-  local best = improve(able, env, budget, earn(able, env, budget))
+  local alone = over(env, { round = false })
+  local best = improve(able, alone, budget, earn(able, alone, budget))
+  if env.round then -- from what the best plan without one earns, so a round can only add to that
+    local both = earn(able, env, budget, best)
+    if both ~= best then best = improve(able, env, budget, both) end
+  end
   best.listed = nil -- only for the search, and plans are saved
   if not env.skill or profile(env).point <= 0 then return best, over(paced(env, best.wage), { pace = best.wage }) end
   tell(env, "skill")
