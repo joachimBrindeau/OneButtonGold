@@ -64,7 +64,7 @@ function X.Quote(wage, owned, profile)
   end)
   local env = { giving = X.Giving, open = X.Open, left = X.Left, room = X.Room,
     exchangeTime = X.Seconds, wage = wage, profile = profile, depth = P.MAX_DEPTH, pause = ns.Pause }
-  return function(targets, available)
+  return function(targets, available, replacing)
     local missing = X.Missing()
     if missing then return nil, "Needs " .. missing end
     if not X.Ready() then return nil, "Exchange facts are loading" end
@@ -77,7 +77,7 @@ function X.Quote(wage, owned, profile)
     available = available or have
     local keys = {}
     for i, t in ipairs(targets) do keys[i] = t.key .. ":" .. t.qty .. ":" .. (t.held or 0) .. (t.buy and "b" or "") end
-    local key = table.concat(keys, ",")
+    local key = (replacing and "replace:" or "") .. table.concat(keys, ",")
     local saved = cache[key]
     if saved then
       local same = true
@@ -87,10 +87,45 @@ function X.Quote(wage, owned, profile)
       if same then return saved.chain, saved.why end
     end
     local read, balances = remember(available)
-    local chain, why = P.Earn(targets, setmetatable({ have = read }, { __index = env }))
+    local terms = { have = read }
+    if replacing then
+      -- Price a replacement as if we had spent the currency and bought the ingredients, not used our stock twice.
+      terms.have = function(k)
+        local n = read(k)
+        return n and (P.ItemOf(k) or replacing[k]) and 0 or n
+      end
+      terms.room = function(k)
+        local space, why, total = X.Room(k)
+        return space + (not why and not total and replacing[k] and math.min(read(k) or 0, replacing[k]) or 0), why, total
+      end
+      terms.wage = 0
+    end
+    local chain, why = P.Earn(targets, setmetatable(terms, { __index = env }))
     cache[key] = { balances = balances, chain = chain, why = why }
     return chain, why
   end, have
+end
+
+-- Cash and delivery steps come from the playable way. Value held currency at the cost of replacing the full payment.
+function X.Resale(offer, have, earn)
+  local way, why = P.PriceWay(offer, have, earn)
+  if not way then return nil, why end
+  local targets, replacing, held = {}, {}, false
+  for _, c in ipairs(offer.costs) do
+    if ns.Sources.CostOf(c.key) == "c" then
+      local n = have(c.key)
+      held = held or n > 0
+      replacing[c.key] = c.qty
+      targets[#targets + 1] = { key = c.key, qty = c.qty }
+    end
+  end
+  if not held then return way end
+  P.SortBy(targets, "key")
+  local chain, missing = earn(targets, ns.Sources.Have, replacing)
+  if not chain then return nil, missing end
+  local priced = CopyTable(way, true)
+  priced.replacement = math.max(0, offer.cost + chain.gold - way.cost)
+  return priced
 end
 
 -- The quests that bring more coins than what they take costs today, for P.Round. Only those we can start with an item or are on.

@@ -67,7 +67,7 @@ To change something, open the file of that job:
 | | `Data/Exchanges/Known.lua` | Exchange facts that neither the game nor a supported addon gives |
 | | `Data/Exchanges/Rewards.lua` | Reads what quests reward in copper, currency and pouches of coins |
 | | `Data/Exchanges/Facts.lua` | Fills the store from the sources that own each fact |
-| | `Data/Exchanges/Quotes.lua` | Which exchanges are open, and what they cost today |
+| | `Data/Exchanges/Quotes.lua` | Which exchanges are open, what they cost today, and the replacement cost of currency spent on resales |
 | `ns.Time` | `Data/Travel/Time.lua` | How long things take |
 | | `Plan/TimeLeft.lua` | How long the rest of the plan takes, and its expected gold per hour |
 | `ns.Planner` | `Planner/Prices.lua` | Prices to sell at, and how much to have on sale |

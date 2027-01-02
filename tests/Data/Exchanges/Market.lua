@@ -101,11 +101,11 @@ do
   eq(#lessons, 0, "an unreported balance cannot fund a previously priced lesson")
 end
 
-local function resale(ask, bound, budget, rebate, gone, held)
+local function resale(ask, bound, budget, rebate, gone, held, points)
   local C = G.start()
   X = G.ns.Exchanges
   X.Ready, X.Missing = function() return true end, function() end
-  C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = 0, maxQuantity = 0 } end
+  C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = points or 0, maxQuantity = 5 } end
   G.ns.Nearest = function() return { name = "Seller", continent = 1, at = { x = 0, y = 0 } } end
   local gives = { { key = "c901", qty = 5 } }
   if rebate then gives[2] = { key = "g", qty = rebate } end
@@ -164,6 +164,12 @@ eq(line and line.unitCost, 10, "with enough cash the resale uses the net cost")
 line = resale(1000, false, nil, nil, false, 1)
 eq(line and line.exchange.claimed.i101, 1, "an unquoted vendor opportunity does not disrupt the resale's starting claim")
 eq(line.exchange.claimed.c901, 0, "the resale does not reserve the points it will earn")
+line = resale(1000, false, 50, 20, false, nil, 5)
+eq(line and line.unitCost, 80, "held currency carries its net Waylaid replacement cost")
+eq(line.spend, 0, "replacement cost is not new spending")
+eq(line.exchange.chain, nil, "already-held currency needs no turn-ins")
+eq(resale(90, false, nil, nil, false, nil, 5), nil, "held currency cannot make an unprofitable resale look free")
+eq(resale(1000, false, nil, nil, true, nil, 5), nil, "a missing replacement quote does not value held currency at zero")
 
 do
   local function named(key) return "Test Mark " .. key end

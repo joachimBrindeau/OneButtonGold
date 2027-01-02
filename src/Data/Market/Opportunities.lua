@@ -67,7 +67,7 @@ function ns.Sources.Opportunities(earn, have, skill, kept)
       local standing = r.limits and r.limits.min
       local offer = { cost = gold, costs = costs, seconds = X.Seconds(r, place), exchange = r.id,
         needs = standing and { true, standing = standing }, place = place }
-      local way = P.PriceWay(offer, have, earn)
+      local way = X.Resale(offer, have, earn)
       if way then
         opps[#opps + 1] = { key = r.id, takes = { {} }, gives = P.Balances(id, 1), stock = 1,
           exchange = way, offer = offer }

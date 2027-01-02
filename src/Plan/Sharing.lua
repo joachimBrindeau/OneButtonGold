@@ -41,7 +41,9 @@ local function allocate(options, selected, earn, have, resale, benefit, claims)
     end
   end
   local function quote(c, left)
-    local way = P.PriceWay(c.way, left, earn)
+    local way
+    if c.resale and c.way.exchange then way = ns.Exchanges.Resale(c.way, left, earn)
+    else way = P.PriceWay(c.way, left, earn) end
     if way and c.lesson and c.lesson.travel then
       way = CopyTable(way, true)
       way.seconds = way.seconds + c.lesson.travel
@@ -91,7 +93,8 @@ function C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balanc
       if o.exchange then
         local _, _, unit, proven = env.sales(P.Product(o))
         local sale = env.price(P.Product(o))
-        local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.seconds or 0) * terms.wage or 0
+        local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.replacement or 0)
+          - (o.exchange.seconds or 0) * terms.wage or 0
         local way, list, contested = allocate(options, selected, earn, balance, o, benefit)
         if not contested and not way then way = o.exchange end
         if way then
@@ -100,6 +103,7 @@ function C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balanc
         end
         if o.key == resale.key then
           rerun = contested or not way or way.cost ~= o.exchange.cost or way.seconds ~= o.exchange.seconds
+            or way.replacement ~= o.exchange.replacement
             or P.WayGold(way) ~= P.WayGold(o.exchange)
           if not rerun then P.Requote(resale, way) end
         end
