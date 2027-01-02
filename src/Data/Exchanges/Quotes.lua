@@ -65,7 +65,7 @@ function X.Quote(wage, owned, profile)
     if not X.Ready() then return nil, "Exchange facts are loading" end
     if not env.recipes then
       local S = ns.Sources
-      env.vendor, env.price, env.seconds = S.VendorPrice, S.Price, S.CastTime
+      env.vendor, env.price, env.seconds = S.Supply, S.Price, S.CastTime
       env.recipes, env.skip = S.Recipes(), ns.db.never
       env.missingTools, env.name = S.MissingTools, S.BalanceName
     end

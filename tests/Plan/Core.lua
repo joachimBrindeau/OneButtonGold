@@ -178,7 +178,7 @@ do -- our own search of QuestieDB can take longer than all these looks, and alwa
   -- An item that never comes takes all looks. A search that begins after that is still waited for, or its plan would guess the way.
   flip() G.bind = nil C = G.login() busy = false
   local trip, ready, guessed, gaveUp = G.ns.Time.Trip, false, false, {}
-  OneButtonGoldCharDB.plan, OneButtonGoldDB.vendor[6] = nil, { price = 50, stock = -1, who = "Trader Bob" } G.scan["6"] = 1000
+  OneButtonGoldCharDB.plan, OneButtonGoldDB.vendor[6] = nil, { price = 50, who = "Trader Bob" } G.scan["6"] = 1000
   local info = C_Item.GetItemInfo
   C_Item.GetItemInfo = function(id) if id == 6 then return unpack({ [11] = 25, [14] = 0 }, 1, 14) end return info(id) end
   G.ns.QuestieBusy = function() return busy end

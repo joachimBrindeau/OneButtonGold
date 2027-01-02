@@ -53,8 +53,11 @@ function ns.Sources.Opportunities(earn, have, skill, kept)
   local function resell(id, stock)
     opps[#opps + 1] = { key = ns.VendorKey(id), takes = { P.Balances(id, 1) }, gives = P.Balances(id, 1), stock = stock }
   end
-  for id in pairs(ns.db.vendor) do if not S.VendorBlocked(id) and S.Sellable(id) then resell(id, S.StockLeft(id)) end end
-  for _, id in ipairs(S.Unvisited(kept)) do resell(id, select(2, S.UnseenPrice(id))) end
+  for id in pairs(ns.db.vendor) do
+    local price, stock = S.Supply(id)
+    if price and S.Sellable(id) then resell(id, stock) end
+  end
+  for _, id in ipairs(S.Unvisited(kept)) do resell(id, select(2, S.Supply(id))) end
   if earn and X.Ready() then
     X.Each(function(r)
       ns.Pause()

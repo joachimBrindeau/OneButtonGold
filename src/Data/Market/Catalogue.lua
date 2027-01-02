@@ -15,10 +15,13 @@ end
 
 -- How many we count on at this seller.
 local function stockOf(id, near) return ns.SellerStock(id, near) or STOCK end
+-- Whether he is known to have only a few: they are often sold out, and ForeverDB only tells the most he can have.
+local function limited(id, near) return (ns.SellerStock(id, near) or math.huge) < math.huge end
 
 -- What the goods we count on bring in a day at most, when the price covers the cost as the planner asks. Nil when it does not.
 -- near: their seller, nil to only ask whether they pay.
 local function gain(id, cost, near)
+  if limited(id, near) then return end
   local sale = S.Price(id)
   if not P.Trusted(sale) then return end
   local income = P.Net(P.Ask(sale))
@@ -73,6 +76,17 @@ function S.UnseenPrice(id)
   if not price then return end
   local stock = stockOf(id, ns.NearestVendor(id))
   return price, stock < math.huge and stock or nil
+end
+
+-- The price and stock a new plan may count on, as S.VendorPrice, which the plan at work buys by. Limited goods only count
+-- when we saw some in the last day: others buy them too, and a few of them at a high price would decide the whole plan.
+function S.Supply(id)
+  local price, stock = S.VendorPrice(id)
+  if not price then return end
+  local seen = ns.db.vendor[id]
+  if seen and seen.stock and not (seen.stock > 0 and ns.Recent(seen.at, ns.DAY)) then return end
+  if not seen and limited(id, ns.NearestVendor(id)) then return end
+  return price, stock
 end
 
 -- What we came to this seller for, while his window is open: { [item] = price }.

@@ -25,18 +25,35 @@ for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) 
 eq(offer and offer.stock, 1, "a plan resells no more than that")
 OneButtonGoldDB.vendor[5] = { price = 45, who = "Npc 7", at = time() } eq(ns.Sources.VendorPrice(5), 45, "a price we saw counts more") eq(found(), "", "and needs no first visit")
 world() sellers[5] = nil eq(found(), "", "nobody is known to sell it") eq(ns.Sources.VendorPrice(5), nil, "so a base price alone is no offer")
-do -- ForeverDB tells how many the seller has
+do -- ForeverDB tells whether the seller has a limit. What he has at most is often sold out, so no plan counts on it before we saw it
   local function stock(vlim)
     world() ForeverDBAPI, ForeverDB = { GetDrops = function() end }, { vend = { [5] = { 7 } }, vlim = vlim }
-    eq(found(), "5", "worth a visit")
-    for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) then return o.stock, select(2, ns.Sources.VendorPrice(5)) end end
-    error("no offer")
+    local goods = found()
+    for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) then return goods, o.stock, ns.Sources.Supply(5) end end
+    return goods, "no offer", ns.Sources.Supply(5)
   end
-  local most, seen = stock({}) eq(most, nil, "no limit") eq(seen, nil, "also as a material")
-  eq(stock({ [7] = { [5] = { 3, 7200 } } }), 3, "no more than he has")
-  ForeverDB.vend = {} eq(select(2, ns.Sources.VendorPrice(5)), 3, "a limit counts by itself")
-  ForeverDB.vlim = {} eq(select(2, ns.Sources.VendorPrice(5)), 1, "unknown: one")
+  local goods, most, price, left = stock({})
+  eq(goods, "5", "worth a visit") eq(most, nil, "no limit") eq(price, 50, "also as a material") eq(left, nil, "without a limit")
+  goods, most, price = stock({ [7] = { [5] = { 3, 7200 } } })
+  eq(goods, "", "a few are not worth a visit") eq(most, "no offer", "nor resold") eq(price, nil, "nor a material")
+  ns.char.unseen[5] = true eq(ns.Sources.Supply(5), nil, "nor when an earlier plan counted on them")
+  eq(ns.Sources.VendorPrice(5), 50, "though that plan can still buy them")
+  ForeverDB.vlim = {} ForeverDB.vend = {} eq(select(2, ns.Sources.Supply(5)), 1, "unknown: one")
   ForeverDBAPI, ForeverDB = nil, nil
+end
+do -- a limited offer that we saw counts for a day, and only when he had some
+  world()
+  local function seen(stock, age)
+    OneButtonGoldDB.vendor[5] = { price = 45, stock = stock, who = "Npc 7", at = age and time() - age }
+    local offered
+    for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) then offered = o.stock or "any" end end
+    local price, left = ns.Sources.Supply(5)
+    eq(price and (left or "any"), offered, "resold and used alike")
+    return offered
+  end
+  eq(seen(3, 60), 3, "what he had") eq(seen(3, ns.DAY + 1), nil, "others may have bought them since")
+  eq(seen(0, 60), nil, "sold out") eq(seen(0, ns.DAY + 1), nil, "nobody saw him restock") eq(seen(3), nil, "nobody knows when that was")
+  eq(seen(nil, 9 * ns.DAY), "any", "no limit: always there")
 end
 world(2000) eq(found(), "", "it costs more than it brings")
 world() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(found(), "", "never suggested") OneButtonGoldDB.never[ns.VendorKey(5)] = nil

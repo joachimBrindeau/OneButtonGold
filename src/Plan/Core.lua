@@ -229,7 +229,7 @@ local function planningEnv(job, recipes)
   local env = {
     trips = ns.Time.Base(), profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
     recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
-    have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
+    have = have, free = free, vendor = cached(ns.Sources.Supply),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),
     unused = {}, pays = C.Cleans() and cached(ns.Sources.VendorPays) or nil,
     deposit = cached(ns.Sources.Deposit), price = price, rate = cached(ns.Sources.SaleRate), daily = cached(ns.Sources.SoldPerDay),
