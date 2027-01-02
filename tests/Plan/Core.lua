@@ -156,6 +156,22 @@ do -- our own search of QuestieDB can take longer than all these looks, and alwa
   C.MakePlan() for _ = 1, 60 do G.retry() end
   eq(OneButtonGoldCharDB.plan, before, "does not give up while it runs") eq(text(), "Loading your items...", "and says so")
   busy, G.bind = false, 0 G.retry() eq(#C.Lines(), 1, "plans once it is done")
+  -- An item that never comes takes all looks. A search that begins after that is still waited for, or its plan would guess the way.
+  flip() G.bind = nil C = G.login() busy = false
+  local trip, ready, guessed, gaveUp = G.ns.Time.Trip, false, false, {}
+  OneButtonGoldCharDB.plan, OneButtonGoldDB.vendor[6] = nil, { price = 50, stock = -1, who = "Trader Bob" } G.scan["6"] = 1000
+  local info = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) if id == 6 then return unpack({ [11] = 25, [14] = 0 }, 1, 14) end return info(id) end
+  G.ns.QuestieBusy = function() return busy end
+  G.ns.Time.Trip = function(id)
+    if not ready then busy, G.ns.Sources.loading, G.ns.Sources.awaited = true, true, "names" end
+    guessed = not ready
+    return trip(id)
+  end
+  EventRegistry:RegisterCallback("OneButtonGold.GaveUp", function(_, what) gaveUp[#gaveUp + 1] = what end, gaveUp)
+  C.MakePlan() for _ = 1, 40 do G.retry() end
+  eq(table.concat(gaveUp, ", "), "item 5", "only the item is given up") eq(C.Planning(), true, "the plan waits for the search")
+  ready, busy = true, false G.retry() eq(C.Planning(), false, "then it is made") eq(guessed, false, "with the real way")
 end
 -- An empty plan gives its main reason and one next move, never more.
 do

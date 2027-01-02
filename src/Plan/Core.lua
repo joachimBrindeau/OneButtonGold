@@ -75,11 +75,14 @@ function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUs
 local function loaded(job, look)
   while true do
     ns.Sources.loading = false -- the window asks too, between two frames
+    local busy = ns.QuestieBusy() -- our own search always ends: it takes no tries, and is never given up
     local found, snapshot = look()
     local again = ns.Sources.loading
-    if again and job.tries == 0 then EventRegistry:TriggerEvent("OneButtonGold.GaveUp", ns.Sources.awaited or "unknown") end
-    if not again or job.tries == 0 then return found, again, snapshot end
-    job.tries = job.tries - 1
+    busy = busy or ns.QuestieBusy()
+    local last = job.tries == 0 and not busy
+    if again and last then EventRegistry:TriggerEvent("OneButtonGold.GaveUp", ns.Sources.awaited or "unknown") end
+    if not again or last then return found, again, snapshot end
+    if not busy then job.tries = job.tries - 1 end
     local doing, count = job.doing, job.count
     tell(job, "Loading your items")
     repeat coroutine.yield(RETRY) until not ns.QuestieBusy()
