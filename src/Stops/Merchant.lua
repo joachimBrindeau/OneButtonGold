@@ -260,7 +260,7 @@ function M.Delivery(s, r)
     resale = skip and skip.line
     if not resale or resale.left == 0 then return end
   end
-  return M.Exchange("delivery", r.by.item, gold, costs, r.place and ns.Nearest(r.place), skip, function(why)
+  return M.Exchange("vendor", r.by.item, gold, costs, r.place and ns.Nearest(r.place), skip, function(why)
     if D.Next() ~= s then return end
     if resale then ns.Drop(resale, why) end
     D.Refuse(s, why)

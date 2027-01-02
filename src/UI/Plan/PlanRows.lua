@@ -89,7 +89,9 @@ function ns.UI.PlanRows(active)
     local lines = {}
     for at, i in ipairs(p.items) do
       local right, qty = noteOf(i, p.lead == "from")
-      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, lead = LEAD[p.lead] and LEAD[p.lead](i) })
+      local count
+      if p.lead == "seller" then right, qty, count = i.note, nil, i.qty end -- what is left to buy, and what it costs: the tooltip tells the rest
+      lines[at] = ns.UI.Item({ id = i.id, name = i.name, item = i, note = right, qty = qty, count = count, lead = LEAD[p.lead] and LEAD[p.lead](i) })
     end
     ns.UI.Section(rows, p.key, p.label, note, lines, p.key == active)
   end

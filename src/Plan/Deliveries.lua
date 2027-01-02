@@ -271,8 +271,9 @@ local function questReserve(r, key)
   return most
 end
 
+-- The steps to do and the goods kept aside. Then what the chain buys from a vendor for more than gold, which the window lists under Buy.
 function D.Rows()
-  local out, planned, kept = {}, {}, {}
+  local out, buys, planned, kept = {}, {}, {}, {}
   for _, line in ipairs(D.CraftParts()) do
     if line.left > 0 then
       out[#out + 1] = { name = "Craft " .. ns.Name(line.output), qty = line.left * line.yield }
@@ -282,9 +283,17 @@ function D.Rows()
     local r, n = ns.Exchanges.Get(s.id), D.Remaining(s)
     if r and n > 0 then
       planned[r.id] = true
-      local name, cost = text(r, r.takes and r.takes[s.alt])
       local near = r.place and ns.Nearest(r.place)
-      out[#out + 1] = { name = name .. (near and " at " .. near.name or ""), qty = n, note = s.refused or cost }
+      if r.by.vendor then
+        local costs = {}
+        for i, c in ipairs(r.takes and r.takes[s.alt] or {}) do costs[i] = { key = c.key, qty = c.qty and c.qty * n } end
+        local _, cost = text(r, costs)
+        buys[#buys + 1] = { id = r.by.item, qty = n, source = "vendor", seller = near and near.name, note = s.refused or cost,
+          gold = ns.Sources.SplitCosts(costs), line = s.resale and (D.SkipItem() or {}).line or nil }
+      else
+        local name, cost = text(r, r.takes and r.takes[s.alt])
+        out[#out + 1] = { name = name .. (near and " at " .. near.name or ""), qty = n, note = s.refused or cost }
+      end
     end
   end
   ns.Exchanges.Each(function(r)
@@ -307,7 +316,7 @@ function D.Rows()
   end)
   table.sort(kept, function(a, b) return a.name < b.name or a.name == b.name and a.key < b.key end)
   for _, row in ipairs(kept) do out[#out + 1] = row end
-  return out
+  return out, buys
 end
 
 -- Future exchanges may supply a later step, but cannot supply an earlier one.

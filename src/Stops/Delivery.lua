@@ -5,7 +5,8 @@ ns.Delivery = Stop
 local progress
 local asked -- what the game still has to confirm: { step, event, targets, reason }. event: of a quest. targets: bag counts after an item use
 
-local function step(text, run, about) return ns.Step("delivery", text, run, about, run and ns.Deliveries.SkipItem() or nil) end
+-- phase: "vendor" for what a vendor sells, which the window lists under Buy.
+local function step(text, run, about, phase) return ns.Step(phase or "delivery", text, run, about, run and ns.Deliveries.SkipItem() or nil) end
 
 -- True for a match, false for a known mismatch, nil when the panel does not show enough.
 local function knownCost(s, r)
@@ -246,17 +247,18 @@ function Stop.Away()
   if not near then return end
   if r.by.quest then return ns.Core.Go("delivery", "Deliver your goods to " .. near.name, near, nil, D.SkipItem()) end
   if r.by.vendor and not (ns.at.merchant and ns.AtStopNPC(near)) then
-    return ns.Merchant.Go("delivery", "Buy " .. ns.Name(r.by.item) .. " from " .. near.name, near, nil, D.SkipItem())
+    return ns.Merchant.Go("vendor", "Buy " .. ns.Name(r.by.item) .. " from " .. near.name, near, nil, D.SkipItem())
   end
 end
 
 function Stop.Refused()
   local D = ns.Deliveries
   if not D.Ready() then return end
-  local s = D.Next()
-  if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now") end
+  local s, r = D.Next()
+  local phase = r and r.by.vendor and "vendor" or nil
+  if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now", phase) end
   local _, why = D.Shortages(ns.Owned)
-  if why then return step(why, ns.Core.NewPlan, "Delivery waits for a price. Click to look for other work now") end
+  if why then return step(why, ns.Core.NewPlan, "Delivery waits for a price. Click to look for other work now", phase) end
 end
 
 local function answered(event, id)

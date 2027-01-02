@@ -7,6 +7,7 @@ local replacingRows -- after a refresh, keep the offer if its row still offers t
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ROW_HEIGHT = 22
 local LEAD_WIDTH = 82
+local COUNT_WIDTH, COUNT_GAP = 32, 6
 ns.UI.SKIP = "Skip this time"
 ns.UI.open = { changes = true } -- the open sections of both windows. Only an automatically opened one closes when its step ends
 
@@ -111,6 +112,10 @@ local function build(row)
   row.lead:SetWidth(LEAD_WIDTH)
   row.lead:SetJustifyH("LEFT")
   row.lead:SetWordWrap(false) -- the name of a vendor can be long: the tooltip tells all of it
+  row.count = ns.UI.Text(row, "GameFontHighlight", "LEFT", 20 + LEAD_WIDTH, 0) -- amounts, one under the other
+  row.count:SetWidth(COUNT_WIDTH)
+  row.count:SetJustifyH("RIGHT")
+  row.count:SetWordWrap(false)
   row.bar = row:CreateTexture(nil, "BACKGROUND") -- as the headers in Blizzard's recipe list
   row.bar:SetAllPoints()
   row.bar:SetAtlas("common-button-list-collapseExpand")
@@ -145,7 +150,7 @@ local function display(d)
 end
 
 local function sameDisplay(a, b)
-  return a.id == b.id and a.text == b.text and a.note == b.note and a.lead == b.lead and a.phase == b.phase
+  return a.id == b.id and a.text == b.text and a.note == b.note and a.lead == b.lead and a.count == b.count and a.phase == b.phase
     and a.active == b.active and a.done == b.done and a.expanded == b.expanded and a.icon == b.icon and a.texture == b.texture
     and a.quality == b.quality and a.spell == b.spell and a.menu == b.menu and a.clickable == b.clickable
 end
@@ -182,8 +187,9 @@ local function fill(row, d)
   row:SetNormalFontObject(d.active and GameFontNormal or d.done and GameFontDisable or GameFontHighlight)
   row:SetText((d.texture and CreateSimpleTextureMarkup(d.texture, 16) .. " " or "") .. (color and color.color:WrapTextInColorCode(d.text) or d.text))
   if not row.note then build(row) end -- after SetText, which creates the button's label
-  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 24 + LEAD_WIDTH or d.icon and 4 or 20, 0)
+  row:GetFontString():SetPoint("LEFT", d.phase and 24 or d.lead and 24 + LEAD_WIDTH + (d.count and COUNT_WIDTH + COUNT_GAP or 0) or d.icon and 4 or 20, 0)
   row.lead:SetText(d.lead or "")
+  row.count:SetText(d.count or "")
   row.note:SetText(d.note or "")
   sizeNote(row, row:GetWidth()) -- the ScrollBox lays out the row before filling it
   row.bar:SetShown(d.phase ~= nil)
@@ -205,7 +211,8 @@ function ns.UI.Line(text, note, icon, d)
 end
 
 -- An item, the same everywhere: icon, name in its quality colour, note at the right. What happened to it (lead) has a column of its own.
--- d: { id or name, qty, lead, note, item }. item: what its tooltip and clicks are about. The game may know the ID of a name.
+-- d: { id or name, qty, lead, count, note, item }.
+-- qty goes after the name, count in a column of its own after lead. item: what its tooltip and clicks are about. The game may know the ID of a name.
 function ns.UI.Item(d)
   d.id = d.id or C_Item.GetItemInfoInstant(d.name)
   local name = d.id and ns.Name(d.id) -- also asks for an item that still loads: its quality comes with it

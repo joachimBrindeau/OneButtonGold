@@ -26,18 +26,18 @@ for _, first in ipairs({ "cast", "bags" }) do
   C = G.start(true) S.planCraft()
   G.bag[1], G.bag[2] = 100, 50 S.open("Leatherworking") OneButtonGoldFrame:Show()
   for _, r in ipairs(G.rows) do if r.phase == "buy" then r.row.scripts.OnClick(r.row, "LeftButton") end end
-  local function buy() for _, r in ipairs(G.rows) do if r.id == 1 then return r.note end end end
+  local function buy() for _, r in ipairs(G.rows) do if r.id == 1 then return r.count end end end
   local function settled() for _, t in ipairs(G.tickers) do if not t.dead and t.every == 0.5 then t.f(t) end end G.frameEnds() end
-  settled() eq(buy(), "100 of 200", "half of it")
+  settled() eq(buy(), 100, "half of 200 is left to buy")
   C_TradeSkillUI.CraftRecipe = function() end
   has(text(), "Craft 50 Item3") C.Run() casts(RECIPE, 77) G.fire("UNIT_SPELLCAST_START", "player")
   eq(OneButtonGoldFrame.go.text, "Crafting Item3 (1 of 50)", "the first")
   local function cast() casts() spell("SUCCEEDED") end
   local function bags() G.bag[1], G.bag[2] = 98, 49 G.add(3, 1) end
   local one, two = cast, bags if first == "bags" then one, two = bags, cast end
-  one() G.fire("UNIT_SPELLCAST_STOP", "player") G.fire("PLAYER_MONEY") eq(buy(), "100 of 200", "steady, first: " .. first)
-  two() eq(buy(), "100 of 200", "still steady, first: " .. first)
-  settled() eq(buy(), "98 of 198", "then right") eq(OneButtonGoldFrame.go.text, "Crafting Item3 (2 of 50)", "the second")
+  one() G.fire("UNIT_SPELLCAST_STOP", "player") G.fire("PLAYER_MONEY") eq(buy(), 100, "steady, first: " .. first)
+  two() eq(buy(), 100, "still steady, first: " .. first)
+  settled() eq(buy(), 100, "and after: 198 needed, 98 in the bags") eq(OneButtonGoldFrame.go.text, "Crafting Item3 (2 of 50)", "the second")
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
   G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again

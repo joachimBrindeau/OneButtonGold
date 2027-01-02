@@ -47,7 +47,8 @@ function C.Progress()
 end
 
 -- The steps that have something in them. qty is what is left to do, done what is behind us.
--- Items to buy also tell what is already in the bags and in the mail, and who sells them (seller), nil when unknown.
+-- Items to buy also tell what is already in the bags and in the mail, who sells them (seller), nil when unknown,
+-- and what all of them cost (note), in gold or in what else the vendor takes.
 -- Those of one vendor come together, and the Auction House last, as the trip ends there.
 -- lead: what the first column of a section tells of each item, see LEAD in PlanRows.lua. None: no such column.
 local function bySeller(a, b)
@@ -59,15 +60,21 @@ function C.Phases()
   local buy, cost, craft, post, seconds = {}, 0, {}, {}, 0
   local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep. kept: what for, see advice() in Needs.lua
   local shown, leveling = ns.Sources.OpenProfession(), C.PaysForSkill()
-  local deliveries, owner = ns.Deliveries.Rows(), ns.char.deliveryOwner
-  for at, s in ipairs(ns.Purchases()) do
-    cost = cost and s.unit and cost + s.qty * s.unit -- nil once one is not known
+  local owner, deliveries, special = ns.char.deliveryOwner, ns.Deliveries.Rows()
+  local function toBuy(i, gold)
+    cost = cost and gold and cost + gold -- nil once one is not known
+    i.at = #buy + 1
+    buy[i.at] = i
+  end
+  for _, s in ipairs(ns.Purchases()) do
+    local gold = s.unit and s.qty * s.unit
+    s.note = gold and ns.Money(gold) or nil
     s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
     s.shop = s.source == "ah" and ns.at.ah or nil
-    s.at, s.seller = at, s.source == "ah" and "Auction House" or ns.SellerName(s.id, ns.NearestVendor(s.id))
-    buy[at] = s
+    s.seller = s.source == "ah" and "Auction House" or ns.SellerName(s.id, ns.NearestVendor(s.id))
+    toBuy(s, gold)
   end
-  table.sort(buy, bySeller)
+  for _, i in ipairs(special) do toBuy(i, i.gold) end
   for _, l in ipairs(ns.Lines()) do
     if l.left > 0 and l.recipe then
       local each = ns.Sources.CastTime(l.recipe)
@@ -78,13 +85,16 @@ function C.Phases()
         points = leveling and (ns.char.recipes[l.recipe] or {}).points or nil, -- the skill one craft gives
         spell = l.prof ~= shown and ns.Sources.OpeningSpell(l.prof) or nil }
     elseif l.left > 0 and l.exchange and not (owner and owner.line == l.key) then -- the steps of a chosen one are listed already
-      deliveries[#deliveries + 1] = { id = l.output, qty = l.left * l.yield, line = l, note = ns.Sources.CostText(l.exchange.cost, l.exchange.costs) }
+      local way = l.exchange -- of one copy, see Opportunities.lua
+      toBuy({ id = l.output, qty = l.left * l.yield, line = l, source = "vendor", seller = way.place and way.place.name,
+        note = ns.Sources.CostText(way.cost, way.costs) }, way.cost)
     end
     if l.toPost > 0 then
       local ready = ns.ReadyToPost(l)
       table.insert(ready and post or keep, { id = l.output, qty = l.toPost, line = l, kept = not ready and "sale" or nil })
     end
   end
+  table.sort(buy, bySeller)
   -- Recipes and bags worth getting that the player neither knows nor refused. Those to farm come last, as the button never leads there.
   -- later: those that only need more skill.
   local getting, later, farm = {}, {}, {}

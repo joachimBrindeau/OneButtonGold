@@ -394,6 +394,15 @@ do
   at("vendor") eq(G.rows[2].lead, "Trader Bob", "opens for a vendor, by name") G.has(hover(), "Buy from Trader Bob")
   eq(G.rows[3].lead, "Vendor", "nobody knows who") eq(G.rows[4].lead, "AH", "the Auction House")
   at("ah") eq(#G.rows, 4, "stays open for the Auction House")
+  do -- How many are left to buy has a column of its own, and the cost is at the end of the line.
+    local token = { id = 1, qty = 1, source = "vendor", seller = "Trader Bob", note = "45 Token" }
+    local some = buying("ah", "Auction House") some.qty, some.bags, some.note = 12, 3, "60c"
+    C.Phases = function() return bought(token, some) end
+    at("vendor") eq(G.rows[2].row.count.text, 1, "one, not 0 of 1") eq(G.rows[2].text, "Item1", "not after the name too") eq(G.rows[2].note, "45 Token", "its currency")
+    G.has(hover(), "Buy from Trader Bob")
+    eq(G.rows[3].row.count.text, 12, "what is left to buy") eq(G.rows[3].note, "60c", "its gold")
+    some.qty = 11 ns.UI.Refresh() eq(G.rows[3].row.count.text, 11, "drawn again as goods arrive")
+  end
   -- What is fetched says what it is for, in the same column.
   for what, text in pairs({ craft = "For a craft", delivery = "For delivery", post = "To post", vendor = "To vendor", back = "Returned", left = "Left over", tool = "Tool" }) do
     C.Phases = function() return { { key = "bank", label = "Get from bank", lead = "use", items = { { id = 1, qty = 3, use = what } } } } end

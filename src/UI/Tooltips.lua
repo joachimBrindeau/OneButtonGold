@@ -86,8 +86,8 @@ function ns.UI.RowTooltip(row)
   if noteCut then GameTooltip_AddNormalLine(GameTooltip, d.note) end
   if not (details and item) then GameTooltip:Show() return end
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  if item.seller then addValue("Buy from", item.seller) end
   if item.bags then
-    if item.seller then addValue("Buy from", item.seller) end
     addValue("In bags", item.bags)
     addValue("In mail", item.mail)
     addValue("To buy", item.qty)
@@ -97,7 +97,7 @@ function ns.UI.RowTooltip(row)
   if item.tool then GameTooltip_AddDisabledLine(GameTooltip, "A tool to craft with. You keep it.") end
   local l = item.line
   if l then
-    addValue("Costs you", ns.Money(l.unitCost))
+    addValue("Costs you", l.exchange and ns.UI.CostOf(l.exchange) or ns.Money(l.unitCost))
     if l.loss then addValue("You accept to lose", ns.Money(l.loss)) end
     if l.output then
       addValue("Planned asking price", ns.Money(l.price))

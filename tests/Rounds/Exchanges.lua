@@ -237,8 +237,8 @@ local function round(cost, action, held, contest)
   end
   local function listed(key) for _, p in ipairs(C.Phases()) do if p.key == key then return p.items end end return {} end
   local owner = ns.char.deliveryOwner ns.char.deliveryOwner = nil
-  local items = listed("delivery") local last = items[#items]
-  eq(last and last.line, ns.Line(5), "goods that a balance pays for are a delivery") eq(last.note ~= "", true, "with their cost")
+  local bought for _, i in ipairs(listed("buy")) do if i.line == ns.Line(5) then bought = i end end
+  eq(bought ~= nil, true, "goods that a balance pays for are bought") eq(bought.note, ns.Sources.CostText(ns.Line(5).exchange.cost, ns.Line(5).exchange.costs), "with their cost")
   eq(#listed("craft"), 0, "not a craft: they have no recipe") ns.char.deliveryOwner = owner
   eq(C.NextStep().phase, "delivery", "the chosen resale leads to its quest first")
   for _, i in ipairs(listed("delivery")) do eq(i.line, nil, "once chosen, its steps are listed instead") end
@@ -410,6 +410,18 @@ do
   eq(payment and payment.id, 9, "the resale's own purchase is a delivery fetch")
   eq(ns.ToWithdraw()[1].use, "delivery", "and the list says it is for a delivery")
   eq(payment.qty, 2, "it fetches the whole price")
+  for _, chosen in ipairs({ true, false }) do -- the same line before and after its step chose it
+    local owner, steps = ns.char.deliveryOwner, ns.char.deliveries
+    if not chosen then ns.char.deliveryOwner, ns.char.deliveries = nil, {} end
+    local found = {}
+    for _, p in ipairs(C.Phases()) do
+      eq(p.key == "delivery", false, "what a vendor sells is no delivery")
+      if p.key == "buy" then for _, i in ipairs(p.items) do if i.id == 5 then found[#found + 1] = i end end end
+    end
+    eq(#found, 1, "it is bought, once") eq(found[1].qty, 1, "how many") eq(found[1].note, "2 Item9", "what it costs")
+    eq(found[1].line, ns.Line(5), "and it can be skipped")
+    ns.char.deliveryOwner, ns.char.deliveries = owner, steps
+  end
   G.fire("BANKFRAME_OPENED")
   eq(ns.Bags(9), 2, "the bank stop retrieves the payment")
   eq(ns.Bank(9), 0, "the payment left the bank")
@@ -417,6 +429,7 @@ do
   G.fire("MERCHANT_SHOW")
   local step = C.NextStep()
   eq(step.text, "Buy Item5, 2 Item9", "the merchant opens checkout at the planned price")
+  eq(step.phase, "vendor", "which opens the section Buy")
   eq(type(step.run), "function", "the purchase needs an explicit click")
 end
 
