@@ -29,6 +29,12 @@ function ns.Total(id, sold, unsold, profit, gap)
   totals[id] = { sold = t.sold + sold, unsold = t.unsold + unsold, profit = t.profit + (profit or 0),
     gap = gap and (t.gap or 0) + gap or t.gap }
 end
+-- What all products earned together.
+function ns.TotalProfit()
+  local sum = 0
+  for _, t in pairs(ns.char.totals) do sum = sum + t.profit end
+  return sum
+end
 -- Forgets what came to nothing, as goods sold to a vendor and bought back: its entries of this kind, and its total.
 function ns.Unlog(kind, id)
   local log, t = ns.char.log, ns.char.totals[id]

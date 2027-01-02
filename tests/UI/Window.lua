@@ -25,6 +25,7 @@ ns.InReach = function() return false end
 ns.Settling, ns.Redrawing = function() return false end, function() return false end
 ns.Refresh, ns.RefreshStep = function() ns.UI.Refresh() end, function() ns.UI.ShowStep() end
 local earned, tied = nil, 0
+ns.TotalProfit = function() return 0 end
 ns.Ledger, ns.AtWork = { Earned = function() return earned end, Coming = function() return 40, 50, { copper = 30, { name = "Item9", qty = 4, copper = 30 } } end }, function() return tied end
 C.Collecting = function() end -- the profile that collects recipes has its own tests
 C.Collects = function() return false end
@@ -76,7 +77,7 @@ do -- the gold bar
   eq(calls, 1, "a refresh estimates time once even with the log closed")
   ns.Time.Left = estimate
   eq(OneButtonGoldFrame.title, "One Button Gold", "nothing planned: only the name")
-  C.Progress = function() return 1, 6 end ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold: 1 of 6 done", "how far the plan is") C.Progress = function() return 0, 0 end ns.UI.Refresh()
+  C.Progress = function() return 1, 6 end ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold", "still only the name, however far the plan is") C.Progress = function() return 0, 0 end ns.UI.Refresh()
   ns.char.plan.points = { Cooking = 3, Alchemy = 1 } ns.UI.Refresh() eq(bar.rate.text, "Expect about +4 skill", "a plan for skill says so") ns.char.plan.points = nil ns.UI.Refresh()
   eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
   G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Earned +700c") G.has(tip(), "Gold at work 300c")

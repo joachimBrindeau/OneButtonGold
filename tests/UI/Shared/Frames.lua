@@ -20,7 +20,7 @@ for _, window in ipairs({ main, log, settings }) do
   eq(window.Inset.points.TOPLEFT[3], 9, "keeps native no-portrait left inset")
   eq(window.Inset.points.TOPLEFT[4], window == main and -60 or -28, "allows room for the main toolbar")
   eq(window.Inset.points.BOTTOMRIGHT[3], -6, "keeps native right inset")
-  eq(window.Inset.points.BOTTOMRIGHT[4], window == log and 22 or 66, "leaves room for bottom buttons only when needed")
+  eq(window.Inset.points.BOTTOMRIGHT[4], window == log and 30 or 66, "leaves room for the gold bar, and for the main button where there is one")
   eq(window.grip.template, "PanelResizeButtonTemplate", "native resize grip")
   eq(window.grip.resizeTarget, window, "resizes its owner")
   if window ~= main then main:Show() end

@@ -50,12 +50,11 @@ local function addSection(rows, key, text, earned, lines)
   ns.UI.Section(rows, key, text, ns.UI.EarnedText(earned), lines, true)
 end
 
--- Status: what was really earned, and the gold at work.
 -- Items: the profit of each product we sold or tried to, the best first. Its tooltip has the counts.
-local function addTotals(rows, tied)
-  local stats, earned, items, fromItems = {}, ns.Ledger.Earned(), {}, 0
+-- What was earned in all is in the bar under the list, see GoldBar.lua.
+local function addItems(rows)
+  local items = {}
   for id, t in pairs(ns.char.totals) do
-    fromItems = fromItems + t.profit
     local kind = t.sold > 0 and "sold" or t.unsold > 0 and "expired" or "cancelled"
     local qty = kind == "sold" and t.sold or kind == "expired" and t.unsold or nil
     items[#items + 1] = logItem({ kind = kind, id = id, qty = qty, profit = t.profit, total = t })
@@ -64,20 +63,14 @@ local function addTotals(rows, tied)
     local x, y = a.item.logged.profit, b.item.logged.profit
     return x > y or x == y and a.id < b.id
   end)
-  if tied > 0 then stats[#stats + 1] = ns.UI.Line("Gold at work", ns.Rounded(tied)) end
-  local enchants = ns.char.enchantCost or 0
-  if enchants > 0 then stats[#stats + 1] = ns.UI.Line("Enchants for skill", ns.Signed(-enchants, ns.Rounded)) end
-  local before = (earned or 0) - fromItems + enchants -- earned before products were counted
-  if math.abs(before) > 1 then stats[#stats + 1] = ns.UI.Line("Earlier sales", ns.Signed(before, ns.Rounded)) end
-  addSection(rows, "logTotal", "Status", earned, stats)
-  addSection(rows, "logItems", ITEMS, items[1] and fromItems, items)
+  addSection(rows, "logItems", ITEMS, items[1] and ns.TotalProfit(), items)
 end
 
 -- Under those, newest first: one section for each day.
-function ns.UI.LogRows(stats, tied)
+function ns.UI.LogRows(stats)
   local rows, lines, earned = {}, {}, nil
   addSection(rows, "logPlan", "Current plan", nil, stats)
-  addTotals(rows, tied)
+  addItems(rows)
   for i = #ns.char.log, 1, -1 do
     local e, older = ns.char.log[i], ns.char.log[i - 1]
     lines[#lines + 1] = logItem(e)

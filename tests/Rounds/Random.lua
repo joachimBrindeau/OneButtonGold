@@ -674,7 +674,7 @@ local function hoverAll(step)
   end
   view.UI.GoldTooltip({})
   local lists = { view.UI.PlanRows(phase) }
-  if step % 10 == 0 then lists[2] = view.UI.LogRows(view.UI.LogPlanStats(char().plan, G.ns.Time.PerHour(char().plan)), G.ns.AtWork()) end -- it can be long
+  if step % 10 == 0 then lists[2] = view.UI.LogRows(view.UI.LogPlanStats(char().plan, G.ns.Time.PerHour(char().plan))) end -- it can be long
   for _, rows in ipairs(lists) do
     for _, d in ipairs(rows) do
       assert(d.text, "a row without a text")

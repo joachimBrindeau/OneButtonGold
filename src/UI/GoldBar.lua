@@ -1,7 +1,7 @@
--- Presents the main window gold bar and its tooltip.
+-- Presents the gold bar under the main window and under the log, and its tooltip.
 local _, ns = ...
 
--- The gold bar at the bottom: the box of the bags, with our own amounts in it.
+-- The gold bar at the bottom of a window: the box of the bags, with our own amounts in it.
 function ns.UI.CreateGoldBar(frame)
   local bar = CreateFrame("Frame", nil, frame, "ContainerMoneyFrameTemplate")
   MoneyFrame_SetType(bar, "STATIC") -- or it would show the player's gold
@@ -37,16 +37,19 @@ end
 -- The best plan found so far, while the planner still looks for a better one. It counts trips roughly, so it is not yet what to expect.
 function ns.UI.ShowBestRate(rate) ns.UI.frame.gold.rate:SetText("Best so far " .. ns.Signed(rate, ns.Rounded) .. " per hour") end
 
-function ns.UI.ShowGoldBar(rate, left)
-  local bar, totals = ns.UI.frame.gold, ns.Collector.Totals()
-  if not (ns.UI.ShownStep() or {}).rate then -- else the button tells
-    bar.rate:SetText(totals and routeText(totals.route) or planText(ns.char.plan, rate, left))
-  end
-  local earned = ns.Ledger.Earned()
-  bar.earned:SetText(ns.UI.EarnedText(earned) or "Nothing earned yet")
+-- What a gold bar says: at the left what its window is about, at the right what was earned. left: nil keeps what is there.
+function ns.UI.ShowEarned(bar, left)
+  if left then bar.rate:SetText(left) end
+  bar.earned:SetText(ns.UI.EarnedText(ns.Ledger.Earned()) or "Nothing earned yet")
 end
 
--- The gold bar: where the gold is and its sum, then what was earned, which is profit.
+function ns.UI.ShowGoldBar(rate, left)
+  local totals = ns.Collector.Totals()
+  local told = (ns.UI.ShownStep() or {}).rate -- then the button tells
+  ns.UI.ShowEarned(ns.UI.frame.gold, not told and (totals and routeText(totals.route) or planText(ns.char.plan, rate, left)) or nil)
+end
+
+-- The gold bar: where the gold is and its sum, then what was earned, which is profit, and what of it no product tells.
 function ns.UI.GoldTooltip(bar)
   local addValue = ns.UI.TooltipValue
   local mailbox, auctions, sales = ns.Ledger.Coming()
@@ -61,6 +64,10 @@ function ns.UI.GoldTooltip(bar)
   addValue("Together", ns.Money(GetMoney() + mailbox + sales.copper + auctions))
   GameTooltip_AddBlankLineToTooltip(GameTooltip)
   if earned then addValue("Earned", ns.Signed(earned, ns.Money)) end
+  local enchants = ns.char.enchantCost or 0
+  local before = (earned or 0) - ns.TotalProfit() + enchants -- earned before products were counted
+  if enchants > 0 then addValue("Enchants for skill", ns.Signed(-enchants, ns.Money)) end
+  if math.abs(before) > 1 then addValue("Earlier sales", ns.Signed(before, ns.Money)) end
   if tied > 0 or limit then addValue("Gold at work", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
   local totals = ns.Collector.Totals()
   local route = totals and totals.route

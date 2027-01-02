@@ -32,8 +32,6 @@ function ns.UI.Refresh(drawn)
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase))
   local rate, left = ns.Time.PerHour(ns.char.plan)
   ns.UI.ShowGoldBar(rate, left)
-  local done, all = ns.Core.Progress()
-  ns.UI.frame:SetTitle(NAME .. (all > 0 and ": " .. ns.Of(done, all) .. " done" or ""))
   ns.UI.DrawLog(rate, left)
   ns.UI.TimeStep()
 end

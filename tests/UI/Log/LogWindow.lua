@@ -20,7 +20,8 @@ do -- The log shares the main window's chrome without the empty toolbar and butt
     eq(logX, x, "same horizontal inset at " .. corner)
   end
   eq(log.Inset.points.TOPLEFT[4], -28, "no toolbar gap")
-  eq(log.Inset.points.BOTTOMRIGHT[4], 22, "no button bar gap")
+  eq(log.Inset.points.BOTTOMRIGHT[4], 30, "no button bar gap: only the gold bar, as high as where the main window's button starts above its own")
+  eq(log.gold.template, main.gold.template, "same gold bar") eq(log.gold.points.BOTTOMLEFT[2], 8, "just above the edge") eq(log.gold.points.BOTTOMLEFT[2], main.gold.points.BOTTOMLEFT[2], "at the same height")
   main:Show()
   local sounds = #G.windowSounds
   main.log.scripts.OnClick()
@@ -73,44 +74,49 @@ do
   eq(OneButtonGoldCharDB.earned, before, "pushed out of view by new mail: not collected") G.hidden = 0 G.closeMail() G.tick()
 
   -- What the window shows, after a /reload.
-  G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") has(r[6], "Status | Earned +") eq(r[7], "Gold at work | 1000c", "not what sold or came back since the auctions were counted") eq(r[8], "Items | Earned +66500c", "a section of their own") eq(r[9], "Sold Item5 x70 | +66500c")
+  G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") eq(r[6], "Items | Earned +66500c", "a section of their own") eq(r[7], "Sold Item5 x70 | +66500c")
+  -- What was earned in all is no section of the list: it is in the bar under it, the same one as under the main window.
+  local foot = OneButtonGoldLogFrame.gold eq(foot.moneyType, "STATIC", "the bar of the main window") has(foot.earned.text, "Earned +")
+  eq(foot.rate.text, "Gold at work 1000c", "not what sold or came back since the auctions were counted") has(G.tip(foot), "In your bags")
+  for _, row in ipairs(r) do eq(row:find("Status", 1, true), nil, "no section for it") end
   local function click(i) local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) r = rows() end
-  for _, i in ipairs({ 2, 3, 4, 5, 7 }) do -- all figures look the same: a label, its value, and nothing else
+  for _, i in ipairs({ 2, 3, 4, 5 }) do -- all figures look the same: a label, its value, and nothing else
     local b = OneButtonGoldLogFrame.list.rows[i].row eq(b.font, GameFontHighlight, "one font") eq(b.text:find("|", 1, true), nil, "no icon and no color")
   end
-  for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) end r = rows() has(r[2], "Status | Earned +") has(r[3], "Items | Earned +") has(r[4], "Today | Earned +") has(r[5], "Expired Item5 x10 | <red>-20c") has(r[6], "Sold Item5 x70 | +66500c") has(r[7], "Posted Item5 x100 | 1000c each") has(r[8], "Bought Item5 x100 | -5000c") has(r[9], "New plan Spend 5000c | Expect +")
+  for _, i in ipairs({ 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) end r = rows() has(r[2], "Items | Earned +") has(r[3], "Today | Earned +") has(r[4], "Expired Item5 x10 | <red>-20c") has(r[5], "Sold Item5 x70 | +66500c") has(r[6], "Posted Item5 x100 | 1000c each") has(r[7], "Bought Item5 x100 | -5000c") has(r[8], "New plan Spend 5000c | Expect +")
   do -- an item looks the same in Items and in a day
-    click(3)
-    local item, day = OneButtonGoldLogFrame.list.rows[4].row, OneButtonGoldLogFrame.list.rows[7].row
+    click(2)
+    local item, day = OneButtonGoldLogFrame.list.rows[3].row, OneButtonGoldLogFrame.list.rows[6].row
     eq(item.text, day.text, "icon, colour, name and amount") has(item.text, "|T") eq(item.lead.text, day.lead.text, "and the column before it")
     local tip = G.tip
     has(tip(day), "Profit +66500c") eq(tip(day):find("Sold %d%d:%d%d") ~= nil, true, "when") has(tip(item), "Profit +66480c") -- less the deposit of what expired
-    for _, b in ipairs({ item, day }) do has(tip(b), "Sold ") has(tip(b), "Profit for each sold +950c") end click(3)
+    for _, b in ipairs({ item, day }) do has(tip(b), "Sold ") has(tip(b), "Profit for each sold +950c") end click(2)
   end
-  local row = OneButtonGoldLogFrame.list.rows[6].row has(G.tip(row), "Profit") has(table.concat(GameTooltip.lines), "Received")
+  local row = OneButtonGoldLogFrame.list.rows[5].row has(G.tip(row), "Profit") has(table.concat(GameTooltip.lines), "Received")
   -- One row for each product and day, whatever happened in between. A log saved before is put together at login.
   do
     local kept = OneButtonGoldCharDB.log OneButtonGoldCharDB.log = {}
     local function sale(id, qty, copper, profit) return { id = id, name = "Item" .. id, qty = qty, copper = copper, profit = profit } end
     G.ns.Log("sold", sale(5, 2, 900, 800)) G.ns.Log("sold", sale(4, 2, 50, -10)) G.ns.Log("sold", sale(5, 1, 500, 400)) G.ns.Log("sold", { name = "Item5", copper = 900 }) G.ns.Refresh() G.frameEnds() r = rows()
-    eq(#r, 7, "a row each") has(r[5], "Sold Item5 | Received 900c") has(OneButtonGoldLogFrame.list.rows[5].row.text, "|T1:16:16:0:0|t ") has(r[6], "Sold Item5 x3 | +1200c") has(r[7], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[5].row has(G.tip(b0), "Received")
+    eq(#r, 6, "a row each") has(r[4], "Sold Item5 | Received 900c") has(OneButtonGoldLogFrame.list.rows[4].row.text, "|T1:16:16:0:0|t ") has(r[5], "Sold Item5 x3 | +1200c") has(r[6], "Sold Item4 x2 | <red>-10c") eq(entry("sold").copper, 900, "the newest last") local b0 = OneButtonGoldLogFrame.list.rows[4].row has(G.tip(b0), "Received")
     -- What was left out says what it lacked: a tool, or an item to enchant.
     G.ns.Log("skipped", { name = "Hammer", why = "No vendor known" }) G.ns.Log("targetless", { name = "2 enchants", why = G.ns.Sources.NO_TARGET })
-    G.ns.Refresh() G.frameEnds() r = rows() has(r[5], "No item 2 enchants | ") has(r[6], "No tool Hammer | No vendor known")
+    G.ns.Refresh() G.frameEnds() r = rows() has(r[4], "No item 2 enchants | ") has(r[5], "No tool Hammer | No vendor known")
     local now, a, b, c = G.clock, sale(5, 2, 900, 800), sale(4, 2, 50, -10), sale(5, 1, 500, 400) for _, e in ipairs({ a, b, c }) do e.kind, e.at = "sold", now end
     OneButtonGoldCharDB.log = { a, b, c } G.login(true) eq(#OneButtonGoldCharDB.log, 2, "put together") eq(OneButtonGoldCharDB.log[2].qty, 3, "nothing lost") eq(OneButtonGoldCharDB.log[2].profit, 1200, "nor its profit")
-    OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 8, 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) end r = rows()
+    OneButtonGoldCharDB.log = kept show() for _, i in ipairs({ 6, 1 }) do local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) end r = rows()
   end
   local drawn = OneButtonGoldLogFrame.list.rows G.ns.Refresh() G.frameEnds() eq(OneButtonGoldLogFrame.list.rows, drawn, "nothing new: not drawn again")
   -- Sections open and close. All start open. Items has the results of each product.
-  local all = #r click(4) eq(#r, 4, "a day closes") has(r[4], "Today | Earned +") click(4) eq(#r, all, "and opens")
-  click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "Status") click(8) eq(#r, all + 6, "and Items") eq(r[9], "Sold Item5 x70 | +66500c")
-  row = OneButtonGoldLogFrame.list.rows[9].row has(G.tip(row), "Expired 10") has(table.concat(GameTooltip.lines), "Sales against the plan")
+  local all = #r click(3) eq(#r, 3, "a day closes") has(r[3], "Today | Earned +") click(3) eq(#r, all, "and opens")
+  click(1) eq(#r, all + 4, "the plan opens") click(6) eq(#r, all + 5, "and Items") eq(r[7], "Sold Item5 x70 | +66500c")
+  row = OneButtonGoldLogFrame.list.rows[7].row has(G.tip(row), "Expired 10") has(table.concat(GameTooltip.lines), "Sales against the plan")
   G.ns.Total(4, 0, 2, -30) OneButtonGoldCharDB.earned = OneButtonGoldCharDB.earned + 470 click(1) click(1)
-  eq(r[8], "Earlier sales | +500c", "the last of Status") eq(r[9], "Items | Earned +66500c", "rounded") has(r[11], "Expired Item4 x2 | <red>-30c")
-  click(9) click(6) click(1)
-  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() G.frameEnds() r = rows() has(r[4], "Today | ") has(r[5], "Crafted Item5 x1") has(r[6], "Yesterday | Earned +")
-  G.clock = G.clock + 13.5 * 24 * 3600 G.login(true) eq(#OneButtonGoldCharDB.log, 1, "older than 14 days is gone") has(show()[12], "/") eq(OneButtonGoldCharDB.totals[5].sold, 70, "but still counted")
+  has(G.tip(foot), "Earlier sales +500c") -- what Earned has besides the products: told by the bar, as the gold at work is
+  eq(r[6], "Items | Earned +66500c", "rounded") has(r[8], "Expired Item4 x2 | <red>-30c")
+  click(6) click(1)
+  G.clock = G.clock + 24 * 3600 G.ns.Log("crafted", { id = 5, qty = 1 }) G.ns.Refresh() G.frameEnds() r = rows() has(r[3], "Today | ") has(r[4], "Crafted Item5 x1") has(r[5], "Yesterday | Earned +")
+  G.clock = G.clock + 13.5 * 24 * 3600 G.login(true) eq(#OneButtonGoldCharDB.log, 1, "older than 14 days is gone") has(show()[9], "/") eq(OneButtonGoldCharDB.totals[5].sold, 70, "but still counted")
 
   -- Purchases at the Auction House, with the price that was confirmed. One that fails says so.
   purchase() eq(entry("bought").qty, 200, "logged when paid") eq(entry("bought").copper < 0, true, "with the price")
@@ -154,7 +160,7 @@ do
   G.start(true)
   for id, profit in pairs({ 10, 30, 20, 30 }) do G.ns.Total(id, 1, 0, profit) end
   local order = {}
-  for _, d in ipairs(G.ns.UI.LogRows({}, G.ns.AtWork())) do if d.item and d.item.logged.total then order[#order + 1] = d.id end end
+  for _, d in ipairs(G.ns.UI.LogRows({})) do if d.item and d.item.logged.total then order[#order + 1] = d.id end end
   eq(table.concat(order, " "), "2 4 3 1", "the best first")
   eq(G.ns.UI.Item({ id = 5 }).icon, nil, "an item has its own icon")
 end
@@ -173,14 +179,12 @@ end
 do
   G.start(true) G.ns.Pay(5, 1200) G.add(5, 2)
   OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
-  local function atWork()
-    for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == "Gold at work" then return r.note end end
-  end
-  eq(atWork(), "2400c", "all paid goods in the bags")
+  local function atWork() return OneButtonGoldLogFrame.gold.rate.text end
+  eq(atWork(), "Gold at work 2400c", "all paid goods in the bags")
   local logged = G.ns.logged
   G.add(5, -1) eq(G.ns.logged, logged, "no new log entry")
-  eq(atWork(), "1200c", "an open log updates when paid goods leave the bags")
-  G.add(5, -1) eq(atWork(), nil, "the row disappears when no gold is at work")
+  eq(atWork(), "Gold at work 1200c", "an open log updates when paid goods leave the bags")
+  G.add(5, -1) eq(atWork(), "", "nothing is said when no gold is at work")
 end
 
 -- A plan using only materials we already own still earns gold and takes time.
@@ -220,8 +224,9 @@ end
 
 ---------------------------------------------------------------- how far the plan is, and what other addons add
 do
-  C = G.start(true) G.cast = 2000 G.learn() G.meetMerchant() OneButtonGoldFrame:Show() eq(OneButtonGoldFrame.title, "One Button Gold: 0 of 1 done", "the plan follows by itself")
+  C = G.start(true) G.cast = 2000 G.learn() G.meetMerchant() OneButtonGoldFrame:Show()
   local function progress() return table.concat({ C.Progress() }, " of ") end
+  eq(progress(), "0 of 1", "the plan follows by itself") eq(OneButtonGoldFrame.title, "One Button Gold", "the title is only the name, however far the plan is")
   C.MakePlan() G.draw() eq(progress(), "0 of 1", "nothing done yet")
   -- The plan in the log: its time gets less with each step, but what it earns an hour stays.
   local function stat(name)

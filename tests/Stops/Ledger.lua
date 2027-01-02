@@ -173,7 +173,7 @@ do
   C = G.start() auctions(sale(4, 2000, 60)) later(60)
   paid(4, 1600) earned(nil, "goods we did not post never count")
   posted(10, 200) local bid = sale(4, 2000, 60) bid.bid = 900 auctions(bid, sale(4, 2000, 0)) earned(nil, "a bid, or mailed already: left to the mail")
-  posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() local note for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.phase == "logTotal" then note = r.note end end has(note, "Earned <red>-1c") -- whole copper
+  posted(10, 200, 0.25, 1, true) OneButtonGoldFrame:Show() expired(1) OneButtonGoldFrame.log.scripts.OnClick() has(OneButtonGoldLogFrame.gold.earned.text, "Earned <red>-1c") -- whole copper
 end
 
 ---------------------------------------------------------------- only our own work is profit

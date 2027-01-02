@@ -116,8 +116,9 @@ eq(G.ns.Sources.loading, false, "but not in each plan for ever: all had the same
 l = atWork() local expected = char.plan.profit eq(expected, -6250, "25 casts of 250")
 while l.left > 0 do C.Run() if G.question then G.answerEnchant(true) end G.ns.Settled() end
 eq(char.earned, expected, "Earned goes down by what the plan said") eq(S.entry("crafted").profit, expected, "the log too")
-local told for _, r in ipairs(G.ns.UI.LogRows({}, 0)) do if r.text:find("Recipe 90", 1, true) then told = r.note or told end assert(r.text ~= "Earlier sales", "its cost is no sale") end
+local told for _, r in ipairs(G.ns.UI.LogRows({})) do if r.text:find("Recipe 90", 1, true) then told = r.note or told end end
 eq(told, G.ns.Signed(expected, G.ns.Rounded), "by its name")
+has(G.tip(OneButtonGoldFrame.gold), "Enchants for skill") eq(G.tip(OneButtonGoldFrame.gold):find("Earlier sales", 1, true), nil, "its cost is no sale")
 
 _G.StaticPopup_OnHide({}) -- another popup of the game, without a name: no error
 
