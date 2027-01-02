@@ -1,7 +1,7 @@
 -- Exercises that each file keeps to the job of its folder.
 local G = ...
 
-local ADDONS = { "ATTC", "ForeverDBAPI", "GetLibQuestieDB", "Polestar", "QuestieLoader", "ShortestPathForever", "TomTom", "TSM_API" }
+local ADDONS = { "ATTC", "ForeverDB", "ForeverDBAPI", "GetLibQuestieDB", "Polestar", "QuestieLoader", "ShortestPathForever", "TomTom", "TSM_API" }
 local above = {} -- what the plan, the stops and the windows add to ns: facts must not depend on it
 for _, file in ipairs(G.files()) do
   if file:find("^src/Plan/") or file:find("^src/Stops/") or file:find("^src/UI/") then

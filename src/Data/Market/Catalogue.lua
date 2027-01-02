@@ -4,7 +4,7 @@ local P, S = ns.Planner, ns.Sources
 
 -- Who asks something else than the base price, by what ForeverDB recorded: Mister Graphed, Fizzlefuse and Gelvas Grimegate.
 local ODD = { Creature263384 = true, Creature248200 = true, Creature14828 = true }
-local STOCK = 1 -- how many we count on before we saw the seller: neither Blizzard nor QuestieDB tells who has only a few
+local STOCK = 1 -- how many we count on before we saw the seller, when ForeverDB does not tell how many he has
 local SELLERS = 10 -- the sellers a plan may choose from: the route planner can take 40 ms for each way
 
 -- What a vendor asks at most: standing only makes it less. Nil when we know better: seen for gold, for something else, or not there.
@@ -13,12 +13,16 @@ local function base(id)
   return ns.Published.prices and ns.Published.prices[id]
 end
 
--- What the goods we count on bring at most, when the price covers the cost as the planner asks. Nil when it does not.
-local function gain(id, cost)
+-- How many we count on at this seller.
+local function stockOf(id, near) return ns.SellerStock(id, near) or STOCK end
+
+-- What the goods we count on bring in a day at most, when the price covers the cost as the planner asks. Nil when it does not.
+-- near: their seller, nil to only ask whether they pay.
+local function gain(id, cost, near)
   local sale = S.Price(id)
   if not P.Trusted(sale) then return end
   local income = P.Net(P.Ask(sale))
-  return income > cost * P.SLIPPAGE and (income - cost) * math.min(STOCK, S.SoldPerDay(id) or 0) or nil
+  return income > cost * P.SLIPPAGE and (income - cost) * math.min(stockOf(id, near), S.SoldPerDay(id) or 0) or nil
 end
 
 -- The goods worth a first visit, as a list of IDs: those of the sellers that bring the most for the way there, by the straight line.
@@ -42,7 +46,7 @@ function S.Unvisited(kept)
   end)
   for _, s in ipairs(sold) do
     local id, near, cost = s.id, s.near, wanted(s.id)
-    local worth = cost and gain(id, cost)
+    local worth = cost and gain(id, cost, near)
     if worth and S.Sellable(id) then -- last, as the game has to load the item for it
       local seller = sellers[near.unit or near.name]
       if not seller then
@@ -63,10 +67,12 @@ function S.Unvisited(kept)
   return out
 end
 
--- The price of goods a plan counts on before the first visit, and how many. Nil once we know better.
+-- The price of goods a plan counts on before the first visit, and how many, nil for no limit. No price once we know better.
 function S.UnseenPrice(id)
   local price = ns.char.unseen[id] and base(id)
-  if price then return price, STOCK end
+  if not price then return end
+  local stock = stockOf(id, ns.NearestVendor(id))
+  return price, stock < math.huge and stock or nil
 end
 
 -- What we came to this seller for, while his window is open: { [item] = price }.

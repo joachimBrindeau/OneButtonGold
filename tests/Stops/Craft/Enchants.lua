@@ -83,7 +83,7 @@ C.Run() eq(l.left, 25, "interrupted") has(S.text(), "Craft 1 Recipe 90")
 
 -- Skipped and refused like any other craft, and a new plan while one was begun.
 atWork() C.Run() C.MakePlan() eq(C.Lines()[1].recipe, 90, "planned again") eq(#C.Lines(), 1, "once")
-C.Skip(C.Lines()[1], true) eq(#C.Lines(), 0, "never again") eq(S.phase("never")[1].name, "Recipe 90", "by name") C.MakePlan() eq(#C.Lines(), 0, "not planned")
+C.Skip(C.Lines()[1], true) eq(#C.Lines(), 0, "never again") eq(C.Refused()[1].name, "Recipe 90", "by name") C.MakePlan() eq(#C.Lines(), 0, "not planned")
 
 -- The game lists no items yet: unknown, so nothing is dropped, bought or cast until it had time to answer.
 local function unlisted(gear)

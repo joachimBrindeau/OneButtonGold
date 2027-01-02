@@ -7,12 +7,17 @@ local function spendable()
   local limit = ns.char.limit
   return GetMoney(), limit and math.max(0, limit - ns.AtWork())
 end
-local MOST = 0.9 -- of a small purse: the rest pays deposits
+local MOST = 0.9 -- of a small purse, or for quests: the rest pays deposits
 -- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
 function C.Budget()
   local money, room = spendable()
   local way = C.Profile()
   return room and math.min(room, money) or math.floor(math.max(money * way.gold, math.min(money * MOST, way.small)))
+end
+-- What a round of quests may spend on top of that: they pay when handed in, so they need not wait for buyers.
+function C.RoundExtra()
+  local money, room = spendable()
+  return math.max(0, math.floor(math.min(money * MOST, room or math.huge)) - C.Budget())
 end
 local function short(money, room, id, qty, total)
   if total > money then return "gold" end

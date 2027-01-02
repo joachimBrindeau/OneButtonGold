@@ -79,9 +79,9 @@ local function buyout(l)
   local A = ns.Auction
   local tiers, commodity = A.Lookup("ah", l.item)
   if not A.Settled(tiers) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
-  local best = tiers and not commodity and tiers[1]
-  for _, t in ipairs(best and tiers or {}) do if t.qty == 1 then best = t break end end -- not our own
-  if not best or best.qty ~= 1 or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
+  local best
+  for _, t in ipairs(not commodity and tiers or {}) do if t.qty > 0 then best = t break end end -- not our own. Equal listings come as one
+  if not best or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
   return ns.BuyStep("learn", ns.Name(l.item), ns.Money(best.price), function()
     bid = { item = l.item, auction = best.auction, at = ns.Asked() }
     C_AuctionHouse.PlaceBid(best.auction, best.price)

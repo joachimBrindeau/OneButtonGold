@@ -449,9 +449,9 @@ do
     eq(replanned(), true, "with what was learned")
   end
   -- The Auction House sells the item one by one.
-  local function auction(price)
+  local function auction(price, listings)
     advise(function() G.goods[2] = nil G.scan["50"], G.items[50] = 300, true end) G.fire("MERCHANT_CLOSED")
-    G.market[50] = { { price, 1 } } G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
+    G.market[50] = listings or { { price, 1 } } G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
     text() G.results(50)
   end
   auction(300) eq(text(), "Buy Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying Item50")
@@ -489,6 +489,11 @@ do
   G.clock = G.clock + G.ns.ANSWER for _, t in ipairs({ unpack(G.tickers) }) do if not t.dead and t.every == G.ns.ANSWER then t.f(t) end end G.frameEnds()
   eq(button and button:find("Buying Item50", 1, true), nil, "no answer: the button moves on") eq(button ~= nil, true, "by itself") G.ns.UI = nil
   auction(1e8) eq(text():find("Item50"), nil, "too dear now")
+  -- The game shows equal listings as one, with how many there are.
+  auction(300, { { 300, 3 } }) eq(text(), "Buy Item50, 300c", "one of several at the same price")
+  auction(300, { { 290, 2, true }, { 300, 3 }, { 310, 1 } }) eq(text(), "Buy Item50, 300c", "the cheapest that is not our own, not a dearer single one")
+  G.bid = nil C.Run() eq(G.bid[1], 5002, "that auction") eq(G.bid[2], 300, "at the price of one")
+  auction(300, { { 290, 2, true } }) eq(text():find("Buy Item50"), nil, "never our own")
   -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
   local function leveler(skill, cap)
     return train({ cost = 40, skill = skill }, function() alone() G.rank, G.cap, G.skill = 200, cap, { color = 0 } OneButtonGoldCharDB.mode = "leveler" end)

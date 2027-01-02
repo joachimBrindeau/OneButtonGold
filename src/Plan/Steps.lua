@@ -22,9 +22,9 @@ local function post(inBags)
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
       local here = ns.PostingStock(line.output) > 0
-      if here and not ns.at.ah or not here and not inBags and ns.KeptAside(line.output) == 0 and ns.PlanBank(line.output) == 0 then
-        return auctionTrip("post", "post")
-      end
+      local nowhere = not here and not inBags and ns.KeptAside(line.output) == 0 and ns.PlanBank(line.output) == 0
+      if nowhere and ns.at.ah then P.Recheck(line, ns.PlanAtHand(line.output)) -- they left since we came: counted as at a new visit
+      elseif nowhere or here and not ns.at.ah then return auctionTrip("post", "post") end
     end
   end
 end

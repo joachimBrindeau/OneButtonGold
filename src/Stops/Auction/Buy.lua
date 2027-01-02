@@ -205,7 +205,7 @@ function A.BuyoutStep(id, tiers, limit)
   for _, b in pairs(buyouts) do if b.id == id and ns.Recent(b.sent) then return ns.Buying("ah", goods) end end
   for _, tier in ipairs(tiers) do
     if tier.price > limit then return end
-    if tier.qty == 1 then
+    if tier.qty > 0 then -- the game shows equal listings as one, and its auction is one of them. None when ours is among them
       return tooDear(id, 1, goods, tier.price) or ns.BuyStep("ah", goods, ns.Money(tier.price), function()
         AuctionHouseFrame:StartItemBuyout(tier.auction, tier.price)
       end, "Your limit is " .. ns.Money(limit), { goods = id })

@@ -418,14 +418,8 @@ do
     at("vendor") eq(select(2, hover():gsub("Trader Bob", "")), 1, "a seller is named once")
     lead.GetUnboundedStringWidth = nil
   end
-  -- What was refused says what it is, in the same column.
-  for what, text in pairs({ craft = "Craft", recipe = "Recipe", sale = "Sale", delivery = "Delivery", bag = "Bag" }) do
-    C.Phases = function() return { { key = "never", label = "Never suggested", lead = "refused", items = { { id = 1, qty = 1, never = "v1", refused = what } } } } end
-    at("never") eq(G.rows[2].lead, text, what)
-  end
-  local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
-  at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
-  item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")
+  local item = { id = 1, qty = 1 } C.Phases = function() return { { key = "learn", label = "Worth getting", items = { item } } } end at("learn")
+  item.learn = { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn = { item = 60, slots = 10, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Bag slots +10") G.has(hover(), "More room saves trips")
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")
@@ -470,7 +464,7 @@ do
   C_AddOns.DoesAddOnExist = function(name) return name == "Polestar" end
   local function row(text) for _, r in ipairs(G.rows) do if r.text == text then return r end end end
   setup = { { name = "Cooking", spell = "Cooking", read = false } } OneButtonGoldFrame:Show() ns.UI.Refresh()
-  eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances", "what it adds")
+  eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances and vendor stock", "what it adds")
   eq(row("Turn on or update Polestar or Shortest Path Forever") ~= nil, true, "installed, but off") eq(row("Optional addon: TomTom") ~= nil, true, "each one")
   setup = nil ns.UI.Refresh() eq(row("Nothing to do yet") ~= nil, true, "still says so") local header = row("Set up more addons") eq(header.note, "7 missing", "one line after the setup")
   eq(row("Optional addon: TomTom"), nil, "closed") G.click(header.row) eq(row("Optional addon: TomTom") ~= nil, true, "a click opens it")
@@ -603,7 +597,7 @@ do -- All sections are available without switching profiles first.
     if frame.parent == options and frame.Title and frame:IsShown() then headers[#headers + 1] = frame.Title:GetText() end
   end
   eq(table.concat(headers, ", "), "General, Leveler, Learner, Cleaner", "the native section headers in order")
-  for _, field in ipairs({ "profile", "key", "minimap", "cancel", "limit", "level", "loss", "collect", "bags", "bank" }) do
+  for _, field in ipairs({ "profile", "key", "minimap", "cancel", "limit", "never", "level", "loss", "collect", "bags", "bank" }) do
     eq(options[field]:IsShown(), true, field .. " is visible in Earner")
   end
   eq(#G.choices(options.collect), 2, "Learner offers each profession without an All option")
@@ -655,6 +649,22 @@ do -- All sections are available without switching profiles first.
   eq(window.collect:IsShown(), false, "gone with the profile")
   core.RefreshPlan = function() error("an inactive Leveler preference must not force a refresh") end
   G.askSettings() choose(options.level, 165) G.invest() saved("earner", 165, 165)
+end
+
+do -- What is never suggested is listed in the settings. Unticked and saved, it is suggested again.
+  local C = G.start(true)
+  OneButtonGoldFrame:Show() G.askSettings()
+  local menu = G.settings().options.never
+  eq(menu:GetText(), "None", "nothing refused")
+  C.Never("v5", true) C.Never("b6", true) G.settings():Hide() G.askSettings()
+  eq(menu:GetText(), "2 items", "how many")
+  local function choice(key) for _, c in ipairs(G.choices(menu)) do if c.key == key then return c end end end
+  eq(choice("v5").text, "Sale: Item5", "what it is, and its name") eq(choice("b6").text, "Bag: Item6", "a bag")
+  choice("v5").pick() eq(choice("v5").chosen, false, "unticked") eq(menu:GetText(), "1 item", "one left")
+  eq(G.ns.db.never.v5, true, "not before it is saved")
+  G.settings():Hide() G.askSettings() eq(choice("v5").chosen, true, "closing discards it")
+  choice("v5").pick() choice("v5").pick() eq(choice("v5").chosen, true, "ticked again")
+  choice("v5").pick() G.invest() eq(G.ns.db.never.v5, nil, "suggested again") eq(G.ns.db.never.b6, true, "only that one")
 end
 
 -- A large list only replaces its provider when something visible or securely bound changes.

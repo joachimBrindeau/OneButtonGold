@@ -113,6 +113,11 @@ end
 local d = ns.Drops(50)
 eq(d.c7.sure, false, "two bodies tell nothing") eq(d.c7.chance, 0.5, "though it can be shown") eq(d.c8.sure, true, "500 do") eq(d.o9.sure, true, "a server database does")
 eq(d.c6.sure, false, "unknown") eq(d.i5, nil, "a container is no place") eq(next(ns.Drops(51)), nil, "nothing known") eq(loads, 1, "loaded once")
+ForeverDB = { vend = { [50] = { 7, 8 } }, vlim = { [8] = { [50] = { 3, 7200 } } } }
+eq(ns.SellerStock(50, { unit = "Creature7" }), math.huge, "he sells it without a limit") eq(ns.SellerStock(50, { unit = "Creature8" }), 3, "he has a few")
+eq(ns.SellerStock(50, { unit = "Creature9" }), nil, "not known to sell it") eq(ns.SellerStock(51, { unit = "Creature7" }), nil, "nor this")
+eq(ns.SellerStock(50, { name = "Somebody" }), nil, "a seller without an ID") eq(ns.SellerStock(50, nil), nil, "no seller")
+ForeverDB = {} eq(ns.SellerStock(50, { unit = "Creature7" }), nil, "its tables have changed") ForeverDB = nil
 ForeverDBAPI = {} eq(ns.Drops(50), nil, "it has changed") ForeverDBAPI = nil
 
 -- AllTheThings: the parents of a recipe tell where it comes from.

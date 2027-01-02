@@ -39,7 +39,7 @@ end
 
 -- True when a has a price for a lesson that b does not. Other goods cost the same at the counter as away from it.
 local function differ(a, b)
-  for id, unit in pairs(a) do if b[id] ~= unit and ns.Sources.MayTeach(id) then return true end end
+  for id, unit in pairs(a) do if b[id] ~= unit and ns.Sources.MayTeachUs(id) then return true end end
   return false
 end
 
