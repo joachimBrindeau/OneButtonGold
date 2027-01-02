@@ -43,6 +43,8 @@ function M:GetPointByName(point)
 end
 function M:SetResizable(on) self.resizable = on end
 function M:SetFrameStrata(strata) self.strata = strata end
+function M:SetToplevel(on) self.toplevel = on end
+function M:Raise() G.raised = self end
 function M:SetClampedToScreen(on) self.clamped = on end
 function M:SetDontSavePosition(on) self.dontSave = on end
 function M:SetUserPlaced(on) self.userPlaced = on end

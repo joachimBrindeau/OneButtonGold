@@ -129,9 +129,10 @@ Windows only decide what to show: every item is a `UI.Item()`, everything else i
 `UI.ScrollArea()` places what scrolls in a window, a list or a form, with its bar.
 The optional inset distances `insetTop` and `insetBottom` default to the native 60 and the shared 66. Sizes live in `ns.db[sizeKey]`
 (`size` for main and `logSize` for log). The main window defaults to the right of the screen.
-Pass `main = UI.frame` to dock a side window, on the right when it fits and on the left otherwise. Docked windows account for
-one another and match the main window's height until resized. Resizing keeps them docked. Dragging gives each its own place,
-which the game restores by frame name. Closing the main window closes all side windows. Use `HookScript` for window-specific
+Pass `main = UI.frame` to dock a side window, on the right when it fits and on the left otherwise. Only one side window is open
+at a time: opening one closes the other, so they never overlap. A docked one matches the main window's height until resized.
+Resizing keeps it docked. Dragging gives each its own place, which the game restores by frame name. Side windows open in front,
+and a click brings any window to the front (`SetToplevel`). Closing the main window closes them. Use `HookScript` for window-specific
 show and hide behavior so the shared behavior still runs.
 
 A module may read another module's table only inside functions, never while loading, except `ns.On` and

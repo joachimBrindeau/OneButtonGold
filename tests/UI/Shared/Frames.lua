@@ -14,6 +14,7 @@ for _, window in ipairs({ main, log, settings }) do
   eq(window.shown, false, "starts hidden")
   eq(window.template, "ButtonFrameTemplate,ClickToDragTemplate", "native frame and drag behavior")
   eq(window.strata, "HIGH", "same strata")
+  eq(window.toplevel, true, "a click brings it to the front")
   eq(window.clamped, true, "clamped to the screen")
   eq(window.portraitHidden, true, "no portrait")
   eq(window.TopTileStreaks.shown, true, "keeps main window's native streaks")
@@ -25,6 +26,7 @@ for _, window in ipairs({ main, log, settings }) do
   eq(window.grip.resizeTarget, window, "resizes its owner")
   if window ~= main then main:Show() end
   window:Show()
+  if window ~= main then eq(G.raised, window, "opens in front, so nothing shows through") end
   eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_OPEN, "plays the same open sound")
   G.click(window.CloseButton)
   eq(window.shown, false, "native close button hides the window")
@@ -41,30 +43,27 @@ local function dock(window, edge, offset)
   local point = assert(window.points[own], "wrong docked edge")
   eq(point[1], main, "anchors directly to the main window")
   eq(point[2], other, "lines up beside the main window")
-  eq(point[3], offset, "does not overlap another docked window")
+  eq(point[3], offset, "beside it, with a gap")
 end
 
 main.right = 1220
 main:Show() log:Show()
 dock(log, "right", 4)
 eq(log.points.BOTTOMLEFT ~= nil, true, "matches main height until resized")
-settings:Show() dock(settings, "left", -4)
-main.right = 550
-G.drag(main, 100, 800) -- leave enough room for both side windows at the right
-dock(log, "right", 4) dock(settings, "right", 448)
-log:Hide() dock(settings, "right", 4)
-log:Show() dock(log, "right", 4) dock(settings, "right", 448)
-settings:Hide() dock(log, "right", 4)
-settings:Show() dock(settings, "right", 448)
+settings:Show() dock(settings, "right", 4)
+eq(log.shown, false, "settings replace the log")
+log:Show() dock(log, "right", 4)
+eq(settings.shown, false, "the log replaces settings")
 main.right = 1900
 G.drag(main, 1500, 800)
-dock(log, "left", -4) dock(settings, "left", -448)
+dock(log, "left", -4)
 G.resize(log, 600, 500)
-dock(log, "left", -4) dock(settings, "left", -608)
+dock(log, "left", -4)
 eq(log.points.BOTTOMRIGHT, nil, "resizing opts out of matching the main height")
 eq(log.dontSave, true, "resizing cannot save a docked position")
 eq(log.userPlaced, false, "resizing is not a drag")
 eq(OneButtonGoldDB.logSize[1], 600, "keeps the existing log size key")
+settings:Show() dock(settings, "left", -4)
 G.resize(settings, 450, 470)
 eq(OneButtonGoldDB.settingsSize[2], 470, "settings has its own size")
 eq(OneButtonGoldDB.size, nil, "side frames do not change the main size")
@@ -74,7 +73,6 @@ eq(settings.dontSave, false, "dragging enables native position persistence")
 local place = settings.points.TOPLEFT
 main.right = 760
 G.drag(main, 320, 800)
-dock(log, "right", 4)
 eq(settings.points.TOPLEFT, place, "a dragged window no longer follows main")
 main:Hide()
 eq(log.shown or settings.shown, false, "both side windows close with the main window")
@@ -96,6 +94,9 @@ G.escape()
 eq(main.shown or log.shown or settings.shown, false, "Escape closes all open windows")
 -- Exclude main from Escape temporarily so its hide hook cannot mask missing side registrations.
 table.remove(UISpecialFrames, 1)
-main:Show() log:Show() settings:Show() G.escape()
-eq(main.shown, true, "main is not registered for this check")
-eq(log.shown or settings.shown, false, "Escape closes side windows directly")
+main:Show()
+for _, window in ipairs({ log, settings }) do
+  window:Show() G.escape()
+  eq(main.shown, true, "main is not registered for this check")
+  eq(window.shown, false, "Escape closes side windows directly")
+end

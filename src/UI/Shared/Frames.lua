@@ -8,26 +8,15 @@ local sides = {}
 local GAP = 4
 local WIDTH = 440 -- the smallest, and the first
 
-local function placeSides(main)
+local function placeSide(main)
   if not main:IsShown() then return end
   local left, right = main:GetLeft(), main:GetRight()
   if not left or not right then return end
-  local leftRoom, rightRoom = left - UIParent:GetLeft(), UIParent:GetRight() - right
-  local leftUsed, rightUsed = 0, 0
   for _, side in ipairs(sides[main]) do
     local window = side.frame
     if window:IsShown() and side.docked and not side.moving and not window.grip:IsActive() then
-      local space = window:GetWidth() + GAP
-      -- Anchor to the main window itself, never to a sibling that may close.
-      local atRight = space + rightUsed <= rightRoom
-        or (space + leftUsed > leftRoom and rightUsed > 0 and leftUsed == 0)
-      local own, other, offset = "RIGHT", "LEFT", -(leftUsed + GAP)
-      if atRight then
-        own, other, offset = "LEFT", "RIGHT", rightUsed + GAP
-        rightUsed = rightUsed + space
-      else
-        leftUsed = leftUsed + space
-      end
+      local own, other, offset = "RIGHT", "LEFT", -GAP
+      if window:GetWidth() + GAP <= UIParent:GetRight() - right then own, other, offset = "LEFT", "RIGHT", GAP end
       window:ClearAllPoints()
       window:SetPoint("TOP" .. own, main, "TOP" .. other, offset, 0)
       if not ns.db[side.sizeKey] then window:SetPoint("BOTTOM" .. own, main, "BOTTOM" .. other, offset, 0) end
@@ -46,6 +35,7 @@ function ns.UI.NewWindow(name, title, sizeKey, options)
   window:SetResizable(true)
   window:EnableMouse(true)
   window:SetFrameStrata("HIGH")
+  window:SetToplevel(true) -- a click brings all of it to the front
   window:SetClampedToScreen(true)
   window:SetTitle(title)
   ButtonFrameTemplate_HidePortrait(window)
@@ -76,21 +66,24 @@ function ns.UI.NewWindow(name, title, sizeKey, options)
       window:SetDontSavePosition(false)
       window:SetUserPlaced(true)
     end
-    placeSides(root)
+    placeSide(root)
   end)
   window.grip:SetOnResizeStoppedCallback(function()
     ns.db[sizeKey] = { window:GetSize() }
     if side and side.docked then window:SetUserPlaced(false) end -- StartSizing is not a drag to a new place
-    placeSides(root)
+    placeSide(root)
   end)
   window:HookScript("OnShow", function()
-    placeSides(root)
+    if side then -- one at a time, as Blizzard's panels: each may have been dragged to the same place
+      for _, other in ipairs(sides[main]) do if other ~= side then other.frame:Hide() end end
+      window:Raise()
+    end
+    placeSide(root)
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
   end)
   window:HookScript("OnHide", function()
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE)
-    if side then placeSides(root)
-    else for _, child in ipairs(sides[window]) do child.frame:Hide() end end
+    if not side then for _, child in ipairs(sides[window]) do child.frame:Hide() end end
   end)
   if options.list then ns.UI.CreateList(window) end
   return window
