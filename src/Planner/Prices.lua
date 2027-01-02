@@ -38,11 +38,10 @@ end
 
 -- How many of a product to have on sale: small until our own sales prove demand.
 -- share: of what is listed.
--- demand: the most that our own sales may raise it to, nil when unknown.
-function P.Target(listed, sold, expired, share, demand)
+function P.Target(listed, sold, expired, share)
   local target = math.max(1, math.floor(listed * share))
   if expired > sold then target = math.max(1, math.floor(target / 2)) end
-  return math.max(target, math.floor(math.min(sold * 2 - expired, demand or math.huge)))
+  return math.max(target, math.floor(sold * 2 - expired))
 end
 
 -- The price to plan a sale at, never above today's. unit: what our own sales brought, trusted once there are enough of them.

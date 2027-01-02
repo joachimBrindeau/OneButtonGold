@@ -32,7 +32,7 @@ end
 local function buy(id, qty)
   local seen = ns.db.vendor[id]
   local near = ns.NearestVendor(id)
-  return ns.Merchant.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
+  return ns.Core.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
 end
 

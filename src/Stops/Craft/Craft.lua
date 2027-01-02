@@ -128,10 +128,9 @@ ns.On("UPDATE_TRADESKILL_CAST_STOPPED", function(isScrapping)
   if not isScrapping and batch and batch.started then mayHaveEnded() end
 end)
 ns.On("UNIT_SPELLCAST_START UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then ns.Refresh() end end)
-ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit) if unit == "player" then stopBatch() end end)
 
--- Refused: the materials, a tool or the place are missing, or the bags are full.
-ns.On("UNIT_SPELLCAST_FAILED UNIT_SPELLCAST_FAILED_QUIET", function(unit, _, spell)
+-- Interrupted, or refused: the materials, a tool or the place are missing, or the bags are full.
+ns.On("UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_FAILED UNIT_SPELLCAST_FAILED_QUIET", function(unit, _, spell)
   if unit ~= "player" or not batch or batch.line.recipe ~= spell then return end
   stopBatch()
 end)

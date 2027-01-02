@@ -73,7 +73,7 @@ do
   G.gossip = { { icon = 132060, status = 0, orderIndex = 4 } }
   G.npc = "Creature-0-0-0-0-8-0"
   G.reach = G.npc
-  eq(G.ns.InReach(C.NextStep().shop), true, "both sellers share the interact group")
+  eq(G.ns.InReach(C.NextStep().to), true, "both sellers share the interact group")
   G.reach = merchant
   talk(nil, "not the other same-name seller in the destination's vendor group")
   G.npc = merchant talk(4, "only the seller chosen by the current plan")

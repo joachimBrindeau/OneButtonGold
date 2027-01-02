@@ -157,14 +157,7 @@ def record(folder, get, now):
 
 def lows(listings):
     """The lowest price of one of each item."""
-    low = {}
-    for listing in listings:
-        quoted = offer(listing)
-        if quoted:
-            price, _ = quoted
-            item = listing["item"]["id"]
-            low[item] = min(price, low.get(item, price))
-    return low
+    return {item: min(tiers) for item, tiers in depth(listings).items()}
 
 
 def same(ours, theirs):

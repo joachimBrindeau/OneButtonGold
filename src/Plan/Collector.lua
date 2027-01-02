@@ -158,15 +158,15 @@ local BAGS = { vendor = "Buy %s from %s", ah = "Buy %s at the %s" }
 -- What to do for a way, in words. seller: who stands nearest, when the way itself names nobody.
 function K.WayText(way, name, seller) return (way.slots and BAGS or TEXTS)[way.from]:format(name, seller or way.title) end
 -- The step that leads to a way, the same for every source and profile. near, seller: where, and who stands there.
--- worth: why to go. go: who makes the step, when a stop has its own.
-function K.Go(way, name, near, seller, worth, go)
+-- worth: why to go.
+function K.Go(way, name, near, seller, worth)
   local about = way.from == "drop" and K.Chance(way)
     or S.PriceUnknown(way)
     or way.about and "Price from AllTheThings, not seen yet" or nil
   if worth then about = (about and about .. ". " or "") .. worth end
   if near and near.inside then about = (about and about .. ". " or "") .. "Inside " .. near.inside .. ": the arrow leads to its entrance" end
   if not near and way.from ~= "ah" then about = (about and about .. ". " or "") .. "Not on the map, maybe inside a dungeon" end
-  return (go or C.Go)("learn", K.WayText(way, name, seller), near, about)
+  return C.Go("learn", K.WayText(way, name, seller), near, about)
 end
 
 -- What the button says when nothing on the route can be done.

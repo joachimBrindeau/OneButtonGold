@@ -20,10 +20,6 @@ function ns.UI.SecureButton(name, template)
   return b
 end
 
-local function told(text)
-  if type(text) == "function" then return text() end
-  return text
-end
 -- The title of a tooltip, and what it is about.
 function ns.UI.Describe(tooltip, title, about)
   GameTooltip_SetTitle(tooltip, title)
@@ -31,11 +27,13 @@ function ns.UI.Describe(tooltip, title, about)
 end
 -- One tooltip for all buttons. Each part is fixed text, or a function that tells what holds now.
 function ns.UI.Explain(button, title, hint, about)
+  local parts = { title = title, hint = hint, about = about }
+  local function told(part) return GetValueOrCallFunction(parts, part) end
   button:SetMotionScriptsWhileDisabled(true)
   button:SetScript("OnEnter", function()
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    ns.UI.Describe(GameTooltip, told(title), told(about))
-    local instruction = told(hint)
+    ns.UI.Describe(GameTooltip, told("title"), told("about"))
+    local instruction = told("hint")
     if instruction then GameTooltip_AddInstructionLine(GameTooltip, instruction) end
     GameTooltip:Show()
   end)

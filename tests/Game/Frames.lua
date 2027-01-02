@@ -167,7 +167,7 @@ function M:SetDataProvider(p) -- rows are recycled, so each one is filled twice
   for i, d in ipairs(p) do
     local r = old[i] and old[i].row or G.frame()
     r:SetSize(self:GetWidth(), 22) -- layout comes before the initializer
-    self.view.fill(r, d) self.view.fill(r, d) d.row = r r:Show()
+    self.view.fill(r, d) self.view.fill(r, d) setmetatable(d, { __index = { row = r } }) r:Show()
   end
 end
 

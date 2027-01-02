@@ -139,7 +139,7 @@ end
 -- Our own work can go faster than anybody reads: each text stays for a moment, and the newest one follows. What the game does shows at once.
 local told -- the wait on the button: { step, at, due }. due: a timer will look again
 local function tooSoon(step)
-  if not step.ours then told = nil return false end
+  if not GetValueOrCallFunction(step, "ours") then told = nil return false end
   local last, now = told, GetTimePreciseSec()
   if last and last.step.text == step.text and last.step.rate == step.rate then return false end
   local left = last and last.step.phase == step.phase and READABLE - (now - last.at) or 0

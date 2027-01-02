@@ -187,11 +187,7 @@ function D.SkipItem()
   return line and { line = line }
 end
 
-local skipped = {}
-function D.OnSkip(fn) skipped[#skipped + 1] = fn end
-
 function D.Skip(item)
-  for _, fn in ipairs(skipped) do fn(item) end
   local l = item.learn
   local round = item.pass == "round" and (ns.char.deliveryOwner or {}).round
   if round or item.line and owns(item.line) or l and owns(l) then

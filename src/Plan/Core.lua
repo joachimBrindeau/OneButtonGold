@@ -384,8 +384,14 @@ function C.Pass(key, value)
 end
 function C.Unpass(key) if ns.char.passed then ns.char.passed[key] = nil end end
 
+-- What waits for it ends: an unconfirmed purchase, and the delivery that was chosen for it.
+local function release(item)
+  ns.Merchant.Skip(item)
+  ns.Deliveries.Skip(item)
+end
+
 function C.Skip(line, forever)
-  ns.Deliveries.Skip({ line = line })
+  release({ line = line })
   local plan = ns.char.plan
   if forever then
     ns.db.never[line.key] = true
@@ -401,10 +407,11 @@ end
 
 -- The one way to skip something this time, for the button and the list. item has one of these:
 -- line: a product, or a part with all that needs it. goods: an item we should not get more of. learn: a recipe, rank or bag.
--- pass: a key for C.Pass.
-function C.SkipItem(item)
-  if item.line and not item.line.part then return C.Skip(item.line) end
-  ns.Deliveries.Skip(item)
+-- pass: a key for C.Pass. never: its key, to leave it out of all plans instead.
+function C.SkipItem(item, never)
+  if item.line and (never or not item.line.part) then return C.Skip(item.line, never) end
+  release(item)
+  if never then return C.Never(never, true) end
   if item.learn then ns.Worthwhile.Skip(item.learn)
   elseif item.pass then C.Pass(item.pass)
   else

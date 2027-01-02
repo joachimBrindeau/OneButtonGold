@@ -21,8 +21,9 @@ function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
 -- The line that sells an item. Not the one that makes it as a part: parts are never posted. key: for a line that makes no goods.
-function ns.Line(id, key)
-  for n, l in ipairs(ns.Lines()) do if l.output == id and (id or l.key == key) and not l.part then return l, n end end
+-- lines: those of a plan that is not in use yet.
+function ns.Line(id, key, lines)
+  for n, l in ipairs(lines or ns.Lines()) do if l.output == id and (id or l.key == key) and not l.part then return l, n end end
 end
 -- What the window calls a line: its goods, or the recipe when it makes none. Then n crafts of it.
 function ns.LineName(line) return line.output and ns.Name(line.output) or ns.Sources.RecipeName(line.recipe) end

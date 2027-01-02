@@ -112,9 +112,9 @@ end
 
 -- What is missing of a standing, { faction, value }. Nil when it is enough.
 function ns.Sources.LacksStanding(standing)
-  local data = C_Reputation.GetFactionDataByID(standing[1])
-  if data and data.currentStanding and data.currentStanding >= standing[2] then return end
-  return ("%d standing with %s"):format(standing[2], data and data.name or "faction " .. standing[1])
+  local key = ns.Planner.StandingKey(standing[1])
+  if (ns.Sources.Have(key) or -math.huge) >= standing[2] then return end
+  return ("%d standing with %s"):format(standing[2], ns.Sources.BalanceName(key))
 end
 
 -- The level we lack, nil when ours is enough.

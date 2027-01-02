@@ -3,12 +3,6 @@ local _, ns = ...
 local M = {}
 ns.Merchant = M
 
-function M.Go(phase, text, near, about, skip)
-  local step = ns.Core.Go(phase, text, near, about, skip)
-  step.shop = near -- the destination even if its map does not allow waypoints
-  return step
-end
-
 ns.On("GOSSIP_SHOW", function()
   if ns.at.merchant or InCombatLockdown() or IsShiftKeyDown() then return end
   local G = C_GossipInfo
@@ -18,8 +12,7 @@ ns.On("GOSSIP_SHOW", function()
   -- Forever exposes the vendor gossip icon (132060), not a service type. Let the game handle its own auto-selection.
   if #options ~= 1 or only.icon ~= 132060 or only.status ~= Enum.GossipOptionStatus.Available then return end
   if only.selectOptionWhenOnlyOption and not G.ForceGossip() then return end
-  local shop = ns.Core.NextStep().shop
-  if ns.AtStopNPC(shop) then G.SelectOptionByIndex(only.orderIndex) end
+  if ns.AtStopNPC(ns.Core.NextStep().to) then G.SelectOptionByIndex(only.orderIndex) end
 end)
 
 local buying -- the newest stack the button waits for, until the goods arrive
@@ -207,14 +200,13 @@ function M.Unconfirmed()
   if pending then return M.Checkout("vendor", pending.id, { pass = "merchantOrder" }) end
 end
 
-local function skipCheckout(item)
+function M.Skip(item)
   local pending = ns.char.merchantOrder
   if pending and (item.pass == "merchantOrder" or item.line and item.line.key == pending.line or item.learn and item.learn.item == pending.item) then
     endCheckout()
   end
 end
 
-ns.On("PLAYER_LOGIN", function() ns.Deliveries.OnSkip(skipCheckout) end)
 ns.On("BAG_UPDATE_DELAYED CURRENCY_DISPLAY_UPDATE PLAYER_MONEY", function() checkCheckout() end)
 
 -- Whether he has it at any price, in gold or not.
@@ -270,7 +262,7 @@ function M.Lesson(item, limit)
   local step
   local _, complete = M.EachOffer(function(slot, id, unit, stock, red)
     if id ~= item then return end
-    if step or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 then return end
+    if step or unit > limit or stock == 0 or ns.Sources.VendorBlocked(id) or ns.Room(id) < 1 or ns.Core.Short(id, 1, unit) then return end
     step = ns.BuyStep("learn", ns.Name(id), ns.Money(unit), function()
       going = ns.char.plan
       buy(slot, id, 1, unit, nil, red)

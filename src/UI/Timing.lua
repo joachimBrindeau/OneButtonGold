@@ -19,9 +19,7 @@ local shown -- the step on the button
 -- What we wait for now: our own code and timers, the Auction House throttle, or else the game's answer.
 local function reason()
   if not (shown and shown.waits) then return "ours" end
-  local ours = shown.ours
-  if type(ours) == "function" then ours = ours() end
-  return ours and "ours" or ns.at.ah and ns.Auction.HeldUp() and "throttle" or "game"
+  return GetValueOrCallFunction(shown, "ours") and "ours" or ns.at.ah and ns.Auction.HeldUp() and "throttle" or "game"
 end
 
 local function turn(why)

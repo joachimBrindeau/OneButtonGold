@@ -196,11 +196,12 @@ ns.Deliveries.Adopted({ way })
 eq(ns.Deliveries.Active(), true, "a new plan still offering the same lesson keeps its chain")
 ns.Deliveries.Adopted({ { recipe = way.recipe, stop = "other" } })
 eq(ns.Deliveries.Active(), false, "a different source for the same lesson does not own the old chain")
-local skips = {}
-ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass end)
-ns.Deliveries.OnSkip(function(item) skips[#skips + 1] = item.pass .. " second" end)
-ns.Deliveries.Skip({ pass = "test" })
-eq(table.concat(skips, ","), "test,test second", "skip notifies every listener in registration order")
+
+bootQuest(3)
+eq(ns.Deliveries.Choose(way), true, "a recipe to refuse")
+ns.Core.SkipItem({ learn = way }, ns.LessonKey(way))
+eq(ns.Deliveries.Active(), false, "never suggesting a recipe ends its delivery too")
+eq(ns.db.never[ns.LessonKey(way)], true, "and it stays refused")
 
 do -- costs that name one item twice, and gold nobody knows the amount of
   boot()

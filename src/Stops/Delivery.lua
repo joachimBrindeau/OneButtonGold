@@ -247,7 +247,7 @@ function Stop.Away()
   if not near then return end
   if r.by.quest then return ns.Core.Go("delivery", "Deliver your goods to " .. near.name, near, nil, D.SkipItem()) end
   if r.by.vendor and not (ns.at.merchant and ns.AtStopNPC(near)) then
-    return ns.Merchant.Go("vendor", "Buy " .. ns.Name(r.by.item) .. " from " .. near.name, near, nil, D.SkipItem())
+    return ns.Core.Go("vendor", "Buy " .. ns.Name(r.by.item) .. " from " .. near.name, near, nil, D.SkipItem())
   end
 end
 

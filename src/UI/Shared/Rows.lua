@@ -64,9 +64,7 @@ local function clicked(row, button)
       if kind == "rank" then return end -- a rank is no product to refuse
       menu:CreateButton("Never suggest", function()
         local live = target()
-        if not live then return end
-        if live.line then return ns.Core.Skip(live.line, true) end
-        ns.Core.Never(key, true)
+        if live then ns.Core.SkipItem(live, key) end
       end)
     end)
   end
@@ -148,12 +146,6 @@ local function display(d)
   d.clickable = d.phase ~= nil or ns.UI.ActionOf(item) ~= nil
 end
 
-local function sameDisplay(a, b)
-  return a.id == b.id and a.text == b.text and a.note == b.note and a.lead == b.lead and a.count == b.count and a.phase == b.phase
-    and a.active == b.active and a.done == b.done and a.expanded == b.expanded and a.icon == b.icon and a.texture == b.texture
-    and a.quality == b.quality and a.spell == b.spell and a.menu == b.menu and a.clickable == b.clickable
-end
-
 -- Keep the provider's element tables when nothing changes on screen or on the secure button.
 -- The item itself can be new: the same rows must use it for the next click and tooltip.
 function ns.UI.ShowRows(window, rows)
@@ -161,7 +153,7 @@ function ns.UI.ShowRows(window, rows)
   local same = drawn and #drawn == #rows
   for i, d in ipairs(rows) do
     display(d)
-    if same and not sameDisplay(d, drawn[i]) then same = false end
+    if same and not tCompare(d, drawn[i]) then same = false end
   end
   if same then
     for i, d in ipairs(rows) do drawn[i].item = d.item end

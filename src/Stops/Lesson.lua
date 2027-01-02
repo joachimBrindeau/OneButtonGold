@@ -156,8 +156,7 @@ local function wayTo(l, first)
   if l.from == "ah" and not l.goal and (first or ns.at.ah or ns.Core.Passed("ah")) then return end
   local near, seller = ns.Sources.WhereToGet(l)
   if not (near or l.goal or l.from == "ah") or not possible(l) then return end -- without a known place it would only be in the way
-  return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil,
-    l.from == "vendor" and ns.Merchant.Go or nil)
+  return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil)
 end
 
 -- The way to the best one. first: before the work of the plan, so only what is worth a trip of its own and changes that plan.

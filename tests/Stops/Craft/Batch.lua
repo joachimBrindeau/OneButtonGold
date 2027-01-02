@@ -40,7 +40,7 @@ for _, first in ipairs({ "cast", "bags" }) do
   settled() eq(buy(), 100, "and after: 198 needed, 98 in the bags") eq(OneButtonGoldFrame.go.text, "Crafting Item3 (2 of 50)", "the second")
   local row for _, p in ipairs(C.Phases()) do if p.key == "craft" then row = p.items[1] end end
   eq(row.done, 1, "one made") eq(row.qty, 99, "the rest")
-  G.fire("UNIT_SPELLCAST_INTERRUPTED", "player") has(text(), "Craft 49 Item3") -- stopped: offered again
+  G.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", 77) has(text(), "Craft 49 Item3") -- stopped: offered again
   C.Run() has(text(), "(1 of 49)") G.clock = G.clock + 2 has(text(), "(1 of 49)", "the server may be slow")
   G.clock = G.clock + 1 has(text(), "Craft 49 Item3", "but an order that never begins is offered again soon") C.Run()
   casts(RECIPE, 77) G.clock = G.clock + 60 has(text(), "(1 of 49)", "however long a craft takes") casts() has(text(), "(1 of 49)", "between two crafts")

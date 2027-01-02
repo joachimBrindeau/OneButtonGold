@@ -9,8 +9,8 @@ return function()
     for key, value in pairs(source) do copy[key] = type(value) == "table" and not shallow and CopyTable(value) or value end
     return copy
   end
-  tCompare = function(a, b) -- one level deep, as the game does by default
-    for k, v in pairs(a) do if v ~= b[k] then return false end end
+  tCompare = function(a, b) -- one level deep, as the game does by default: it does not look inside two tables
+    for k, v in pairs(a) do if v ~= b[k] and not (type(v) == "table" and type(b[k]) == "table") then return false end end
     for k in pairs(b) do if a[k] == nil then return false end end
     return true
   end
@@ -51,6 +51,11 @@ return function()
   end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tContains = function(t, wanted) for _, v in ipairs(t) do if v == wanted then return true end end return false end
+  GetValueOrCallFunction = function(t, key)
+    local value = t and t[key]
+    if type(value) == "function" then return value() end
+    return value
+  end
   Accumulate = function(t)
     local n = 0
     for _, v in pairs(t) do n = n + v end

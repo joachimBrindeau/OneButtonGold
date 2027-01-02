@@ -2,13 +2,12 @@
 local G, P, F = ...
 local eq, recipe = G.eq, F.recipe
 
-local function target(listed, sold, expired, share, demand) return P.Target(listed, sold, expired, share or P.BASE.listed, demand) end
+local function target(listed, sold, expired, share) return P.Target(listed, sold, expired, share or P.BASE.listed) end
 eq(target(5000, 0, 0), 100, "2% of listings") eq(target(5000, 0, 0, 0.05), 250, "or more") eq(target(1000, 0, 5, 0.05), 25, "expired goods lower that too")
 local most = P.BASE.maxListed
 P.BASE.maxListed = P.BASE.listed -- the tests below are about the other limits
 eq(target(63, 0, 0), 1, "thin market starts at one")
 eq(target(63, 10, 0), 20, "own sales raise the target")
-eq(target(400, 300, 0, 0.05, 200), 200, "not above what sells") eq(target(400, 300, 0, 0.05, 0), 20, "which never lowers the first batch")
 eq(target(5000, 0, 5), 50, "expired goods lower it")
 eq(target(63, 60, 50), 70, "expired goods count against sales")
 eq(target(63, 10, 40), 1, "mostly expired") eq(target(63, 2.6, 0), 5, "whole numbers")

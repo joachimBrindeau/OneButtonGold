@@ -49,6 +49,21 @@ do -- It is found by the same ways as a recipe: each has its place and stop, and
   local Src = G.ns.Sources
   Src.Close(first, "Gone") eq(Src.Closed(first), "Gone", "remembered for the bag")
 end
+do -- A bag that the plan only makes as a part has no price: it is not one the plan sells.
+  world()
+  local part = { output = 9, part = true, recipe = 77, left = 1, yield = 1 }
+  local from
+  for _, o in ipairs(G.ns.Worthwhile.Options({ lines = { part } }, function(look) return look() end)) do if o.learn.item == 9 then from = o.learn.from end end
+  eq(from, "ah", "bought, not taken from the plan")
+end
+do -- A dearer copy also raises what the one we own cost: both count under the limit on gold at work.
+  world(function() G.bag[9], OneButtonGoldCharDB.paid[9] = 1, 300 end)
+  G.goods = { { id = 9, price = 310, stock = -1 } } G.fire("MERCHANT_SHOW")
+  local work = G.ns.AtWork()
+  OneButtonGoldCharDB.limit = work + 315 eq(G.ns.Merchant.Lesson(9, 1000), nil, "320c would pass the limit")
+  OneButtonGoldCharDB.limit = work + 320 eq(G.ns.Merchant.Lesson(9, 1000) ~= nil, true, "offered when it fits")
+  G.fire("MERCHANT_CLOSED")
+end
 eq(world(function() G.worn = { 16, 16, 16, 16 } end), nil, "no larger than ours")
 eq(world(function() G.slots = 1000 end), nil, "all fits already")
 eq(world(function() G.scan["9"] = 1e8 end), nil, "too dear")
