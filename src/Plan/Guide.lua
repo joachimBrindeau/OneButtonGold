@@ -3,14 +3,15 @@ local _, ns = ...
 local C = ns.Core
 
 -- ours: a mark that follows the steps. Saved, to tell it from one of the player.
-local function mark(near, ours)
+local function mark(near, ours, click)
   ns.char.marked = ours and { map = near.map, x = near.x, y = near.y } or nil
   C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
   C_SuperTrack.SetSuperTrackedUserWaypoint(true)
   ns.PointArrow(near)
+  ns.LeadTo(near, click)
 end
 local function markByClick(near, ours)
-  mark(near, ours)
+  mark(near, ours, true)
   ns.Say(near.name .. " is marked on your map." .. (ours and "" or " It stays until you remove it."))
 end
 local function canMark(near) return near and C_Map.CanSetUserWaypointOnMap(near.map) end
@@ -27,16 +28,21 @@ end
 -- Points the way to the next step by itself, and removes our mark when we are there.
 -- A mark of the player is only replaced by a click.
 function C.Guide(step)
-  local near, ours, now, arrow = step.near, ns.char.marked, current(), ns.ArrowAt()
+  local near, ours, now, arrow, way = step.near, ns.char.marked, current(), ns.ArrowAt(), ns.LedTo()
   if arrow and not same(now, arrow) then ns.PointArrow() arrow = nil end -- its mark is gone
+  if way and not same(now, way) then ns.LeadTo() way = nil end
   if same(near, ours) then
-    if near and not arrow and same(now, ours) then ns.PointArrow(near) end -- after a /reload
+    if near and same(now, ours) then -- after a /reload, or once the player's own way ended
+      if not arrow then ns.PointArrow(near) end
+      if not way then ns.LeadTo(near) end
+    end
     return
   end
   if now and not same(now, ours) then return end
   if near then return mark(near, true) end
   ns.char.marked = nil
   ns.PointArrow()
+  ns.LeadTo()
   if now then C_Map.ClearUserWaypoint() end
 end
 

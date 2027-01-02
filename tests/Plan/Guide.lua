@@ -62,4 +62,28 @@ do
   G.bank[1], OneButtonGoldCharDB.mail[1] = 0, 200 eq(shown(), "OneButtonGold Place 2 0.5, Player Place 4 0.7", "and never removed")
   OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(shown(), "Player Place 4 0.7", "ours goes when we are there")
   TomTom = nil
+
+  -- Polestar leads there by its own route. Its guide's goal is under ours, and comes back when ours ends.
+  local GUIDE, way, asked = { kind = "turnin", title = "Guide" }, nil, 0
+  local function polestar()
+    way = nil
+    Polestar = { Nav = { API = { version = 1, minor = 1, Estimate = function() return 10 end,
+      Navigate = function(owner, _, x, _, title) way, asked = { kind = "manual", title = title .. " " .. x, owner = owner }, asked + 1 return true end,
+      Cancel = function(owner) if not way or way.owner ~= owner then return false end way = nil return true end,
+      Active = function() return true, way and way.owner end, Target = function() return way or GUIDE end } } }
+  end
+  local function leads() at() return (way or GUIDE).title end
+  polestar() OneButtonGoldCharDB.mail[1], G.bag[1] = 200, 0 eq(leads(), "Place 2 0.5", "Polestar leads to the mailbox")
+  asked = 0 leads() eq(asked, 0, "asked once for each stop")
+  OneButtonGoldCharDB.mail[1], G.bank[1] = nil, 200 eq(leads(), "Place 4 0.7", "then to the bank")
+  way = nil eq(leads(), "Guide", "let go by the player: stays away") C.Run() eq(leads(), "Place 4 0.7", "a click brings it back")
+  way, GUIDE.title = nil, "Next goal" eq(leads(), "Place 4 0.7", "its guide moved on and dropped ours: leads again") GUIDE.title = "Guide"
+  C = G.login(true) polestar() OneButtonGoldFrame:Show() eq(leads(), "Place 4 0.7", "back after a reload")
+  way = { kind = "manual", title = "Own" } G.bank[1], OneButtonGoldCharDB.mail[1] = 0, 200 eq(leads(), "Own", "a place the player picked stays")
+  way = nil eq(leads(), "Place 2 0.5", "ours follows once his ended")
+  way = { kind = "manual", title = "Own" } C.Run() eq(leads(), "Place 2 0.5", "or with a click")
+  G.pin = nil eq(leads(), "Guide", "goes with the mark") C.Run() eq(leads(), "Place 2 0.5", "comes back with it")
+  OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(leads(), "Guide", "its guide goes on when we are there")
+  ShortestPathForever = {} OneButtonGoldCharDB.mail[1], G.bag[1] = 200, 0 eq(leads(), "Guide", "not beside Shortest Path Forever, which moves the mark")
+  Polestar, ShortestPathForever = nil, nil
 end

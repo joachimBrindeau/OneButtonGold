@@ -122,7 +122,7 @@ All of these are optional:
 | [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances, so that a recipe from a creature counts with the time its kills take. It loads when a plan looks for recipes, and takes about 100 MB of memory |
 | TomTom | An arrow to the next stop |
 | [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |
-| Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay |
+| Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay. Polestar also leads you to the next stop by its own route, and goes back to its guide after it |
 
 ## Good to know
 
