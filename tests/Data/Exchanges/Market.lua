@@ -198,12 +198,14 @@ do
   eq(learns, 1, "refresh scores once when nothing asks for balances")
 end
 
-local function contested(replace)
+-- share: the part of the goods that should sell.
+local function contested(replace, share)
   local points = 5
   local ns
   local learns, plans = 0, 0
   local function setup(addon)
     ns = addon
+    if share then ns.Planner.Share = function() return share end end
     ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
     ns.Sources.Have = function(key) return key == "c1" and points or key == "c2" and 1 or 0 end
     C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = points, maxQuantity = 0 } end
@@ -219,7 +221,7 @@ local function contested(replace)
     ns.Planner.Learn = function(_, options)
       learns = learns + 1
       local learn = options[1] and options[1].learn
-      if learn then learn.worth = replace and 10000 or 100 end
+      if learn then learn.worth = replace and 10000 or share and 1500 or 100 end
       return { learn }, {}
     end
     ns.Sources.Opportunities = function(earn, have)
@@ -249,6 +251,10 @@ local function contested(replace)
     eq(ns.Line(6), nil, "the second resale also loses the contested balance")
     assert(ns.Line(8), "the second plan can sell the uncontested third choice")
     eq(plans, 2, "three resale candidates require only one rerun")
+    return
+  end
+  if share then
+    eq(ns.char.learn[1] and ns.char.learn[1].cost, 0, "the lesson gets the balance when half of the resale should not sell")
     return
   end
   eq(ns.char.learn[1] and ns.char.learn[1].cost, 40, "the resale gets the held balance first")
@@ -281,3 +287,4 @@ local function contested(replace)
 end
 contested()
 contested(true)
+contested(false, 0.5)

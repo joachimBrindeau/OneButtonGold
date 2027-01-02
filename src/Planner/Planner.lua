@@ -163,6 +163,12 @@ local function candidate(o, env)
     daily = daily, part = share, lost = lost, price = price, usual = sale.median, days = sale.days, runs = runs, pays = pays }
 end
 
+-- What one run should bring when it costs this much, as the plan counts it. 0 for what the plan would not take.
+function P.Worth(o, env, cost)
+  local c = candidate(o, env)
+  return c and P.Profit(c.income, cost, c.part(1), c.lost(1)) or 0
+end
+
 -- False when a recipe on cooldown has fewer casts left than this.
 local function reserveCasts(casts, recipe, runs)
   local left = casts[recipe.key] or recipe.stock or math.huge
