@@ -49,7 +49,6 @@ return function()
     local d = os.date("*t", G.clock)
     return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour, minute = d.min }
   end }
-  wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tContains = function(t, wanted) for _, v in ipairs(t) do if v == wanted then return true end end return false end
   GetValueOrCallFunction = function(t, key)
     local value = t and t[key]
@@ -80,7 +79,6 @@ return function()
   end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end
-  GetLocale = function() return "enUS" end
   GetMoneyString = function(c) return c .. "c" end
   UnitName = function() return "Trader Bob" end
   UnitCastingInfo = function() return G.casting, nil, nil, nil, nil, nil, nil, nil, G.spell end

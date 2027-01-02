@@ -26,7 +26,7 @@ read_globals = {
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",
   "GameTooltip_AddInstructionLine", "GameTooltip_AddNormalLine", "GameTooltip_Hide", "GameTooltip_SetTitle", "GetBindingAction", "GetBindingKey", "GetBindingName", "GetBindingText",
   "CreateKeyChordStringUsingMetaKeyState", "GetConvertedKeyOrButton", "GetCurrentBindingSet", "GetCVarBool", "GetCurrentKeyBoardFocus", "IsKeyPressIgnoredForBinding", "NOT_BOUND", "SaveBindings", "SetBinding",
-  "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetKeysArray", "GetLibQuestieDB", "GetLocale",
+  "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "GetInboxNumItems", "GetKeysArray", "GetLibQuestieDB",
   "ForeverDB", "ForeverDBAPI", "GetBuybackItemInfo", "GetMerchantFilter", "GetMerchantItemCostItem", "GetMerchantItemID", "GetMerchantItemMaxStack", "GetMerchantNumItems", "GetMoney", "GetMoneyString", "MAX_ITEM_COST",
   "GetNumTrainerServices", "GetProfessionInfo", "GetProfessions", "GetSpellBaseCooldown", "GetTrainerServiceAbilityReq", "GetTrainerServiceCost",
   "GetTrainerServiceInfo", "GetTrainerServiceNumAbilityReq", "GetTrainerServiceSkillReq", "GetTrainerServiceStepIndex", "GREEN_FONT_COLOR", "HandleModifiedItemClick",

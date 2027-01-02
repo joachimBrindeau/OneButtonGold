@@ -18,7 +18,6 @@ local function round(cost, action, held, contest)
   local title, input, token, faction = "Delivery", "Item1", "Token", "Faction"
   if localized then
     title, input, token, faction = "Fracht für die Küste", "Ballentuch", "Hafenmarke", "Küstenwache"
-    GetLocale = function() return "deDE" end
     GetTitleText = function() return title end
     C_QuestLog.GetTitleForQuestID = GetTitleText
     local name = C_Item.GetItemNameByID

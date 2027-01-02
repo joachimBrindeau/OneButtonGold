@@ -46,8 +46,7 @@ end
 
 -- The gold and time that each run takes besides its inputs: those of the balances it pays with. Less than nothing when earning them brings gold.
 -- Then the most gold it needs at one time, and the extra value of balances it already holds.
-local function fixed(o)
-  local way = o.exchange
+function P.WayTerms(way)
   if not way then return 0, 0, 0, 0 end
   return way.cost, way.seconds or 0, P.WayGold(way), way.replacement or 0
 end
@@ -61,7 +60,7 @@ function P.BuyQuote(id, env) return cheapest(id, env, {}, 0) end
 
 -- What one run costs, now and at usual prices, and the source of each input. Nil when an input has no known price.
 function costOf(o, env, busy, depth)
-  local gold, _, _, replacement = fixed(o)
+  local gold, _, _, replacement = P.WayTerms(o.exchange)
   local cost, units = gold + replacement, {}
   local safe = cost
   for i, input in ipairs(o.takes[1]) do
@@ -409,7 +408,7 @@ local function try(c, n, stock, left, share, env)
   if not after then return nil, parts end
   local again, againSafe = claim(c.o, after, env)
   if not again then return end
-  local gold1, seconds1, most, replacement = fixed(c.o)
+  local gold1, seconds1, most, replacement = P.WayTerms(c.o.exchange)
   local cashCost = spend + again + gold1 * n
   local worth = cashCost + replacement * n
   spend = math.max(0, cashCost)

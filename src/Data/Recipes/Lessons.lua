@@ -69,7 +69,7 @@ end
 -- What selling one we have would bring.
 local function saleOf(item)
   local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
-  return sale and ns.Planner.Net(sale.now) or 0
+  return sale and ns.Planner.Net(ns.Planner.Ask(sale)) or 0
 end
 
 -- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.

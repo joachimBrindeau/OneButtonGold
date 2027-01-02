@@ -46,6 +46,12 @@ do
   eq(advise(function() offer(400) G.scan["50"] = 300 end).from, "vendor", "but not for less than the time of a purchase there is worth")
   l = advise(function() G.goods[2], G.sells, G.scan["50"] = nil, 0, 300 end) eq(l.from, "ah", "what vendors do not buy says nothing about its price") eq(l.cost, 300, "not free")
   eq(advise(function() G.goods[2] = nil end), nil, "a database listing alone is not a lesson")
+  l = advise(function()
+    local price = G.ns.Sources.Price
+    G.ns.Sources.Price = function(id) return id == 50 and { now = 300, low = 200, median = 300, days = 9, listed = 9 } or price(id) end
+    G.goods[2], G.scan["50"], G.bag[50] = nil, 300, 1
+  end)
+  eq(l.from, "bags", "one we have") eq(l.cost, G.ns.Planner.Net(200), "costs what we count on when selling it, as for materials, not the price of a dear day")
   eq(advise(function() G.goods[2] = nil OneButtonGoldDB.vendor[50] = { price = 70, who = "Ann" } end), nil, "old inventory is not a live offer")
   l = advise(function() G.ns.Published.recipes[100] = TEACHES G.goods[2] = nil G.scan["50"], G.scan["100"] = 300, 200 end) eq(l.cost, 200, "the cheaper of two items that teach it")
   eq(advise(function() G.goods[2] = nil G.scan["50"] = 1e8 end), nil, "does not repay its cost")

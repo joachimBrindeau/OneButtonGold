@@ -102,9 +102,7 @@ function C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balanc
           lessons[o.key] = list
         end
         if o.key == resale.key then
-          rerun = contested or not way or way.cost ~= o.exchange.cost or way.seconds ~= o.exchange.seconds
-            or way.replacement ~= o.exchange.replacement
-            or P.WayGold(way) ~= P.WayGold(o.exchange)
+          rerun = contested or not way or not tCompare({ P.WayTerms(way) }, { P.WayTerms(o.exchange) })
           if not rerun then P.Requote(resale, way) end
         end
       else market[#market + 1] = o end
