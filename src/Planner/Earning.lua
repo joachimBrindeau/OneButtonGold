@@ -34,6 +34,33 @@ local function cheaper(a, b)
   return a.id < b.id
 end
 
+-- The units of a craft as a chain keeps them: a part by the ID of its recipe.
+local function flat(offer)
+  local units = {}
+  for i, u in ipairs(offer.units) do
+    units[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, recipe = u.recipe and u.recipe.recipe }
+  end
+  return units
+end
+
+-- The chain that led to a state: its steps in order, what it takes, and the most gold that is spent at one time (peak).
+local function chainOf(state)
+  local steps, spent = {}, 0
+  for _, b in pairs(state.buys) do spent = spent + b.qty * b.unit end
+  local peak = spent
+  -- The inputs are bought first. Each run pays before its own reward comes back.
+  local function follow(entry)
+    if entry.before then follow(entry.before) end
+    local net = entry.payment - entry.rebate
+    peak = math.max(peak, spent + entry.payment + math.max(0, net * (entry.step.runs - 1)))
+    spent = spent + net * entry.step.runs
+    steps[#steps + 1] = entry.step
+  end
+  if state.last then follow(state.last) end
+  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes,
+    claimed = state.claimed }
+end
+
 -- The room a reward takes. total: the cap counts all that was ever earned, so what the run pays frees nothing.
 function P.RoomUsed(total, reward, payment)
   return reward - (total and 0 or payment)
@@ -65,13 +92,6 @@ function P.Earn(wants, env)
     if v then return v[1], v[2] end
   end }, { __index = env })
   local recipe = memo(function(id) return P.MakeQuote(id, materialEnv) end)
-  local function flat(offer)
-    local units = {}
-    for i, u in ipairs(offer.units) do
-      units[i] = { id = u.id, qty = u.qty, unit = u.unit, source = u.source, recipe = u.recipe and u.recipe.recipe }
-    end
-    return units
-  end
   local castTime = memo(env.seconds)
   local buyQuote = memo(function(id) return P.BuyQuote(id, materialEnv) end)
   local name = env.name or function(k) return k end
@@ -316,18 +336,5 @@ function P.Earn(wants, env)
     end
     state.reserved[key] = state.reserved[key] + want.qty
   end
-  local steps, spent = {}, 0
-  for _, b in pairs(state.buys) do spent = spent + b.qty * b.unit end
-  local peak = spent
-  -- The inputs are bought first. Each run pays before its own reward comes back.
-  local function follow(entry)
-    if entry.before then follow(entry.before) end
-    local net = entry.payment - entry.rebate
-    peak = math.max(peak, spent + entry.payment + math.max(0, net * (entry.step.runs - 1)))
-    spent = spent + net * entry.step.runs
-    steps[#steps + 1] = entry.step
-  end
-  if state.last then follow(state.last) end
-  return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes,
-    claimed = state.claimed }
+  return chainOf(state)
 end
