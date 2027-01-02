@@ -84,7 +84,7 @@ do
   eq(#p.lines, 6, "six small ones instead of the large one and four") eq(p.spend, 9900, "for the same gold")
   for _, l in ipairs(p.lines) do eq(l.output ~= 101, true, "without the one that gains the most alone") end
   eq(p.listed, nil, "nothing of the search is saved")
-  assert(tried < 50, "what stays the same is not worked out again, tried " .. tried)
+  assert(tried < 150, "what stays the same is not worked out again, tried " .. tried)
   do -- It tells what it looks at, and that changes nothing.
     local seen, rates = {}, {}
     local told = plan(10000, function(stage, what, at, all)
@@ -99,4 +99,16 @@ do
   -- Batches that cost more than the gold are not tried one by one.
   recipes, pauses, prices[101] = { recipes[1] }, 0, sale(5000, 5000000)
   eq(plan(34000).lines[1].runs, 3, "as many as the gold allows") eq(pauses < 100, true, "found without counting down from 100000")
+end
+
+do -- three vendors on the way: the first search settles on a plan that only another price of time gets away from
+  local opps, prices, goods = {}, {}, { { 500, 2369, 25, 300 }, { 300, 2348, 9, 350 }, { 800, 2716, 36, 400 } } -- cost, price, seconds, listed
+  for i, g in ipairs(goods) do
+    prices[100 + i] = { now = g[2], low = g[2], median = g[2], days = 9, listed = g[4] }
+    opps[i] = { key = "r" .. i, recipe = i, takes = { { { key = "i" .. i, qty = 1 } } }, gives = { { key = "i" .. (100 + i), qty = 1 } } }
+  end
+  local env = G.env({ prices = prices, vendor = function(id) return goods[id] and goods[id][1] end, seconds = function(r) return goods[r][3] end })
+  env.errand = function(todo, kind, id) todo[kind .. id] = 10 if kind == "vendor" then todo["at" .. id % 3] = 60 + 120 * (id % 3) end end
+  local wage = G.planner().Plan(opps, env, 12000).wage
+  assert(wage > 34, "the better plan, not the first one at 30.8: " .. wage)
 end

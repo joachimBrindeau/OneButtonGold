@@ -687,7 +687,7 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 -- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
 local function fill(opps, env, budget, swap)
-  local swapped, peak = false, 0 -- peak: the most it earned for each second on the way
+  local swapped = false
   local plan, lines, parts, left = { lines = {}, seconds = 0, gain = 0, value = 0 }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
@@ -725,7 +725,6 @@ local function fill(opps, env, budget, swap)
       if value > (best and best.rank or 0) then
         plan.round, left = round, left - round.cost
         plan.seconds, plan.value, plan.gain = plan.seconds + round.seconds, plan.value + value, plan.gain + round.gain
-        peak = math.max(peak, wageOf(plan))
         best = best or round -- look again at what is left
       elseif best then
         for _, p in ipairs(best.parts) do
@@ -739,7 +738,6 @@ local function fill(opps, env, budget, swap)
         settle(stock, best.stock, env.fits)
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
-        peak = math.max(peak, wageOf(plan))
       end
     until not best
   end
@@ -747,17 +745,15 @@ local function fill(opps, env, budget, swap)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   plan.listed = now.listed
-  return plan, swapped, peak
+  return plan, swapped
 end
 
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
 local function bestPlan(opps, env, budget)
-  local plan, swapped, peak = fill(opps, env, budget, true)
-  if not swapped then return plan, peak end
-  local plain, other = fill(opps, env, budget)
-  if plain.value > plan.value then return plain, other end
-  return plan, peak
+  local plan, swapped = fill(opps, env, budget, true)
+  local plain = swapped and fill(opps, env, budget)
+  return plain and plain.value > plan.value and plain or plan
 end
 
 -- The terms where a second costs this much. Fits at the same wage are shared, as improve() asks for the same one many times.
@@ -769,16 +765,13 @@ end
 -- The plan that earns the most gold per hour, however long it takes: a second costs what the best plan so far earns with it,
 -- until that no longer rises.
 -- best: only a plan that earns more per hour than this one is of use, else it comes back.
--- peak: what the first plan earned at its best, before slow goods filled it. Starting there skips plans of a hundred products.
-local function earn(opps, env, budget, best, peak)
-  local plan, most = bestPlan(opps, best and paced(env, peak or best.wage) or env, budget)
+-- wage: what a second costs at first, when not what that one earns.
+local function earn(opps, env, budget, best, wage)
+  local plan = bestPlan(opps, best and paced(env, wage or best.wage) or env, budget)
   plan.wage = wageOf(plan)
-  if best and plan.wage <= best.wage then
-    if peak and peak > best.wage then return earn(opps, env, budget, best) end -- too high a start: from what it does earn
-    return best
-  end
+  if best and plan.wage <= best.wage then return best end
   if profile(env).point <= 0 then tell(env, "best", plan.wage) end -- else skill decides, not this plan
-  return earn(opps, env, budget, plan, not best and most or nil)
+  return earn(opps, env, budget, plan)
 end
 
 -- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without
@@ -842,6 +835,18 @@ local function skilled(env, wage, needs)
   return over(env, { wage = 0, pace = wage, points = counted, harder = harder, point = wage * profile(env).point + loss, loss = loss, fits = noFits() })
 end
 
+-- The search can settle on a plan that only the plans close to it do not beat. So it looks again at all products, with time at these
+-- parts of what the best plan earns, until none of them earns more a second.
+local STARTS = { 0.75, 1.2, 1.5, 2 }
+local function climb(opps, env, budget, best)
+  local top = best
+  for _, part in ipairs(STARTS) do
+    local other = earn(opps, env, budget, top, top.wage * part)
+    if other ~= top then top = improve(opps, env, budget, other) end
+  end
+  return top == best and best or climb(opps, env, budget, top)
+end
+
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
 -- for a profile that only wants skill.
@@ -856,11 +861,8 @@ function P.Plan(opps, env, budget)
   tell(env, "compare", n)
   local able = plannable(opps, env)
   local alone = over(env, { round = false })
-  local best = improve(able, alone, budget, earn(able, alone, budget))
-  if env.round then -- from what the best plan without one earns, so a round can only add to that
-    local both = earn(able, env, budget, best)
-    if both ~= best then best = improve(able, env, budget, both) end
-  end
+  local best = climb(able, alone, budget, improve(able, alone, budget, earn(able, alone, budget)))
+  if env.round then best = climb(able, env, budget, best) end -- from the best plan without one, so a round can only add to that
   best.listed = nil -- only for the search, and plans are saved
   if not env.skill or profile(env).point <= 0 then return best, over(paced(env, best.wage), { pace = best.wage }) end
   tell(env, "skill")
