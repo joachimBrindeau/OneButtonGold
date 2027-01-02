@@ -277,6 +277,7 @@ end
 -- Makes the plan over several frames. job: no longer the one being made when another was asked for.
 local function make(job)
   local scanned = ns.char.scanned -- newer prices can come while we plan
+  ns.Deliveries.Reopen()
   local earn, balance = ns.Exchanges.Quote(0, ns.Incoming, C.Profile())
   local kept = {}
   local opps, loading, recipes = loaded(job, function()
@@ -295,10 +296,12 @@ local function make(job)
   local env, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   if C.Profile().plain > 0 and not goals and not C.Cleans() then
-    local jobs
+    local jobs, extra = nil, C.RoundExtra()
     env.round = function(wage, gold)
       jobs = jobs or ns.Exchanges.Jobs(earn, balance)
-      return ns.Deliveries.Round(jobs, earn, balance, wage, gold)
+      local round = ns.Deliveries.Round(jobs, earn, balance, wage, gold + extra)
+      if round then round.cost = math.max(0, round.cost - extra) end -- what it takes from the other goods
+      return round
     end
   end
   local plan, terms = P.Plan(opps, env, budget)

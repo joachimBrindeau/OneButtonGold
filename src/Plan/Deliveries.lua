@@ -180,7 +180,7 @@ end
 function D.Adopted(ways)
   local owner = ns.char.deliveryOwner
   if not owner then return end
-  if owner.round then -- it stays until it ends, whatever is planned
+  if owner.round then -- once begun it stays until it ends, whatever is planned
     if ns.char.deliveryEnd then ns.char.deliveryOwner = nil end
     return
   end
@@ -222,10 +222,18 @@ end
 
 -- Something was bought, made, accepted or handed in for it.
 function D.Began() if ns.char.deliveryOwner then ns.char.deliveryOwner.begun = true end end
--- Work in progress. The resale of a plan is chosen as soon as its step shows: until work for it begins, a new plan may drop it.
+-- Work in progress. A round, and the resale of a plan once its step shows, are only chosen: until work begins, a new plan may drop them.
 function D.Begun()
   local owner = ns.char.deliveryOwner
-  return D.Active() and not (owner and owner.line and not owner.begun)
+  return D.Active() and not (owner and (owner.line or owner.round) and not owner.begun)
+end
+
+-- A new plan chooses the round again, as there can be more gold for it by now.
+function D.Reopen()
+  if D.Active() and not D.Begun() and ns.char.deliveryOwner.round then
+    ended("skipped")
+    ns.char.deliveryOwner = nil
+  end
 end
 
 function D.HoldsPlan()

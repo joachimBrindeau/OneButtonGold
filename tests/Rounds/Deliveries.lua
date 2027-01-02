@@ -941,3 +941,38 @@ do -- one writ from the plan to the open pouch, each step by the main button
   eq(ns.char.deliveryEnd, "done", "handed in")
   eq(C.NextStep().item, 284586, "then the pouch is opened")
 end
+
+do -- a round is chosen again with the gold of today, until work for it begins
+  boot()
+  ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
+  local function place(name, x) return { name = name, continent = 1, at = { x = x, y = 0 }, map = 1, x = x / 1e4, y = 0, folk = {} } end
+  local near = { Auctioneer = place("Auctioneer", 0), Mailbox = place("Mailbox", 10), client = place("Client", 1000) }
+  ns.Nearest = function(id) return near[id] end
+  for quest = 31, 33 do
+    ns.Exchanges.Add({ id = "q" .. quest, by = { quest = quest, starter = quest }, limits = { once = true }, place = "client",
+      takes = { { { key = "i" .. quest, qty = 1 } } }, gives = { { key = "g", qty = 42000 } } })
+    G.items[quest], G.scan[tostring(quest)], G.market[quest] = true, 300, { { 300, 1 } }
+  end
+  G.lastScan()
+  local function planned(gold)
+    G.gold = gold
+    C.MakePlan()
+    G.frameEnds(6)
+    local n = 0
+    for _, s in ipairs(ns.Deliveries.List()) do if ns.Deliveries.Remaining(s) > 0 then n = n + 1 end end
+    return n
+  end
+  eq(planned(400), 1, "one for the gold we have, more than the half that goods may use")
+  eq(ns.Deliveries.HoldsPlan(), false, "only chosen, so it holds no plan")
+  local plan = ns.char.plan
+  for _ = 1, 5 do G.second() G.fire("BAG_UPDATE_DELAYED") C.Continue() G.frameEnds(6) end
+  eq(ns.char.plan, plan, "nor is it planned again and again while nothing changes")
+  eq(planned(700), 2, "goods have sold: the same trip takes two")
+  eq(planned(1100), 3, "and then all")
+  eq(planned(400), 1, "or fewer when the gold went elsewhere")
+  ns.Deliveries.Began()
+  eq(planned(1100), 1, "a round that was begun stays")
+  eq(ns.Deliveries.HoldsPlan(), true, "and holds the plan")
+  ns.char.limit = 300
+  eq(C.RoundExtra(), 0, "nothing on top of the limit the player set")
+end

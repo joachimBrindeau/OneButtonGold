@@ -390,15 +390,16 @@ do -- a plan and a round of quests want the same gold
   local function share(small, big)
     C = flip() seen = {}
     local D, usual = G.ns.Deliveries, C.Budget()
+    local most = usual + C.RoundExtra() -- quests may use more of the purse
     D.Round = function(_, _, _, _, gold)
       seen[#seen + 1] = gold
-      local gain = gold == usual and big or small
-      return gain and { steps = {}, buys = {}, gain = gain, cost = gold == usual and usual - 1 or 1, seconds = 0 }
+      local gain = gold == most and big or small
+      return gain and { steps = {}, buys = {}, gain = gain, cost = gold == most and most - 1 or 1, seconds = 0 }
     end
     local set
     D.Set = function(chain, owner) set = owner.round eq(chain.gain, owner.round, "the plan shows what it earns") end
     C.MakePlan()
-    return set, OneButtonGoldCharDB.plan, usual
+    return set, OneButtonGoldCharDB.plan, usual, most
   end
   local set, plan, usual = share(nil, nil)
   eq(set, nil, "no round") eq(plan.budget, usual, "the plan has all the gold")
@@ -407,9 +408,10 @@ do -- a plan and a round of quests want the same gold
   eq(set, 1e9, "a round that earns more goes first")
   eq(plan.budget, 1, "the plan gets the rest")
   eq(plan.spend <= plan.budget, true, "and spends no more")
-  set, plan = share(5, 6)
+  local _, most
+  set, plan, _, most = share(5, 6)
   eq(set, 5, "else the round takes what the plan leaves") eq(plan.spend, alone, "and the plan stays")
-  eq(seen[2], usual - alone, "which is what it does not spend")
+  eq(seen[2], most - alone, "which is what it does not spend")
   C = flip()
   local asked
   G.ns.Deliveries.Round = function() asked = true end
