@@ -179,6 +179,26 @@ do -- Goods for a vendor are fetched from the bank.
   local w = ns.ToWithdraw()
   eq(#w, 1, "one item to fetch") eq(w[1].id, 5, "this one") eq(w[1].qty, 12, "all of it") eq(w[1].use, "vendor", "for a vendor")
 end
+for _, bags in ipairs({ 0, 3 }) do -- Skipping the bank removes only the goods that cannot be reached.
+  local ns, char = setup({ price = 20, bags = bags, bank = 12 })
+  local C = ns.Core
+  char.banked[5] = 12
+  C.MakePlan()
+  has(S.text(), "from your bank")
+  C.SkipStep(C.NextStep())
+  local selling = S.text():find("^Sell ") ~= nil
+  eq(selling, bags > 0, "only the goods already in the bags are offered")
+  local T = ns.Time
+  eq(T.Left(), selling and T.Pace("vendor") + T.Pace("trip") or 0, "no time to sell the bank's goods")
+  local sold, kept = 0, 0
+  for _, p in ipairs(C.Phases()) do
+    for _, i in ipairs(p.items) do
+      if i.id == 5 and p.key == "sell" then sold = sold + i.qty end
+      if i.id == 5 and p.key == "keep" then kept = kept + i.qty end
+    end
+  end
+  eq(sold, bags, "only reachable stock under Sell") eq(kept, 12, "the skipped stock stays in Keep")
+end
 
 do -- Full bags: a vendor makes room before the player is asked to. The rest of the bank follows in loads.
   local ns, char = setup({ price = 20, bags = 20, bank = 20 })

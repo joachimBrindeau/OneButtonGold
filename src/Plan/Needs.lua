@@ -229,14 +229,24 @@ function ns.LeftOver(inMail)
     end
     return counts[id] or 0
   end
+  local kept, noBank = {}, ns.Core.Passed("bank")
   for _, i in ipairs(out) do
     i.advice, i.act, i.kept = advice(i.id, i.why, known, unbound)
     if i.act == "vendor" then
       if ns.Core.Passed(ns.SellKey(i.id)) then i.advice, i.act, i.kept = "Skipped", nil, "sale"
-      elseif cleared then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft" end
+      elseif cleared then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft"
+      elseif noBank then
+        local n = ns.VendorStock(i.id)
+        if n == 0 then i.advice, i.act, i.kept = "Skipped", nil, "sale"
+        elseif n < i.qty then
+          kept[#kept + 1] = { id = i.id, qty = i.qty - n, why = i.why, advice = "Skipped", kept = "sale" }
+          i.qty = n
+        end
+      end
     end
     i.pass = cleans and ns.SellKey(i.id) or nil
   end
+  tAppendAll(out, kept)
   return ns.Planner.SortBy(out, "id")
 end
 
