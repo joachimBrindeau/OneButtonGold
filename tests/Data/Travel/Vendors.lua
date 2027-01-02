@@ -125,3 +125,19 @@ do
   S.line().toPost, G.bag[5] = 0, 0 has(text(), "Buy 1 Item5 from Trader Bob") eq(C.NextStep().run ~= nil, true, "with a way to him")
   C.Run() eq(G.pin.map, 120, "marked on his map")
 end
+
+do -- QuestieDB sorts its names in many small batches: they fill our share of a frame, instead of taking a frame each
+  local G = ...
+  local batches, asked = 0, nil
+  local function sort() for _ = 1, 60 do batches = batches + 1 coroutine.yield() end end
+  G.start()
+  GetLibQuestieDB = function() return { Support = G.zones(), Object = { IdsByName = function() end, BuildNameIndexAsync = sort },
+    Npc = { IdsByName = function(name) asked = name end, BuildNameIndexAsync = function() end } } end
+  G.lag = 1
+  G.ns.Vendors("Nobody Known")
+  local frames = 0
+  while batches < 60 do frames = frames + 1 assert(frames < 200, "never ends") G.frameEnds() end
+  G.eq(frames < 30, true, "60 batches take far fewer frames, not " .. frames)
+  G.lag = 0 G.frameEnds(5) G.ns.Vendors("Nobody Known") G.frameEnds(5) G.ns.Vendors("Nobody Known")
+  G.eq(G.ns.QuestieBusy(), false, "done") G.eq(asked, "Nobody Known", "and the names can be asked")
+end

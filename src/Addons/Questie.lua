@@ -48,9 +48,16 @@ local function service(name)
   return faction and faction.Mailbox
 end
 
--- Searches the library, some each frame.
+-- Searches the library. It yields after each small batch: as many of them in a frame as our share of it allows.
 local function search(kind, run, done)
-  ns.Sliced(kind, run, function(ok)
+  ns.Sliced(kind, function()
+    local batches = coroutine.create(run)
+    repeat
+      local ok, why = coroutine.resume(batches)
+      if not ok then error(why, 0) end
+      ns.Pause()
+    until coroutine.status(batches) == "dead"
+  end, function(ok)
     done(ok)
     if not ok then quests = false end
   end)
