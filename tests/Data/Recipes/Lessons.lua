@@ -94,13 +94,13 @@ do
     end).cost, 100, "what the merchant here sells needs no library")
     eq(#C.Lines() > 0, true, "the plan still works") eq(errors, 1, "the error is shown once")
   end
-  local function currencyLesson(held)
+  local function currencyLesson(held, cost, standing)
     G.goods[2] = nil
     C_CurrencyInfo.GetCurrencyInfo = function() return { quantity = held or 0, maxQuantity = 0 } end
     ATTC = { HeaderConstants = { VENDORS = -1 }, GetRawFieldContainer = function() return {} end, GetRawField = function(field, id)
       if field == "recipeID" and id == 90 then
         local npc = { npcID = 1, parent = { headerID = -1 } }
-        return { { itemID = 50, parent = npc, cost = { { "c", 12, 5 } } } }
+        return { { itemID = 50, parent = npc, cost = cost or { { "c", 12, 5 } }, minReputation = standing } }
       end
     end }
     local exchanges = G.ns.Exchanges
@@ -187,13 +187,7 @@ do
     eq(phase("learn") and phase("learn")[1].learn.chain ~= nil, true, "the lesson is back by itself") eq(ns.KeptAside(51), 1, "with its delivery")
   end
   l = advise(function()
-    currencyLesson()
-    local get = ATTC.GetRawField
-    ATTC.GetRawField = function(...)
-      local offers = get(...)
-      if offers then offers[1].cost = { { "i", 51, 1 } } end
-      return offers
-    end
+    currencyLesson(nil, { { "i", 51, 1 } })
     G.bank[51] = 1
   end)
   eq(l, nil, "a Market lesson cannot pay directly from the bank")
@@ -212,13 +206,7 @@ do
   eq(l.chain.steps[1].id, "u51", "the chain uses the exchange that takes Item51")
   eq(next(l.chain.buys), nil, "the chain does not buy the banked input")
   l = advise(function()
-    currencyLesson()
-    local get = ATTC.GetRawField
-    ATTC.GetRawField = function(...)
-      local offers = get(...)
-      if offers then offers[1].cost, offers[1].minReputation = { { "g", 10 } }, { 7, 100 } end
-      return offers
-    end
+    currencyLesson(nil, { { "g", 10 } }, { 7, 100 })
     C_Reputation.GetFactionDataByID = function() return { currentStanding = 80 } end
     G.ns.Exchanges.Add({ id = "u52", by = { use = 52 }, takes = { { { key = "i51", qty = 1 } } }, gives = { { key = "f7", qty = 20 } } })
   end)
@@ -226,13 +214,7 @@ do
   do
     local function gated(delivery, skill, unknown, window)
       return advise(function()
-        currencyLesson(5)
-        local get = ATTC.GetRawField
-        ATTC.GetRawField = function(...)
-          local offers = get(...)
-          if offers then offers[1].minReputation = { 7, 100 } end
-          return offers
-        end
+        currencyLesson(5, nil, { 7, 100 })
         C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Test Points", quantity = 5, maxQuantity = 0 } end
         C_Reputation.GetFactionDataByID = function() return { name = "Test Faction", currentStanding = not unknown and 80 or nil } end
         if skill then G.requires = "Requires Tailoring (301)" end

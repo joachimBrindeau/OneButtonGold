@@ -218,19 +218,17 @@ local function accepted()
   G.questLog[10] = nil
 end
 
-accepted()
-G.fire("QUEST_REMOVED", 10, false)
-G.fire("QUEST_TURNED_IN", 10, 0, 0)
-G.second()
-eq(ns.Deliveries.List()[1].done, 1, "removal before turn-in counts exactly one run")
-eq(ns.KeptAside(1), 3, "the remaining run stays reserved")
-
-accepted()
-G.fire("QUEST_TURNED_IN", 10, 0, 0)
-G.fire("QUEST_REMOVED", 10, false)
-G.second()
-eq(ns.Deliveries.List()[1].done, 1, "removal after turn-in counts exactly one run")
-eq(ns.KeptAside(1), 3, "removal after turn-in does not release the next run")
+-- Both native event orders count exactly one run and leave the next one reserved.
+local function removed() G.fire("QUEST_REMOVED", 10, false) end
+local function turnedIn() G.fire("QUEST_TURNED_IN", 10, 0, 0) end
+for _, removalFirst in ipairs({ true, false }) do
+  accepted()
+  if removalFirst then removed() turnedIn() else turnedIn() removed() end
+  G.second()
+  local order = removalFirst and "removal before turn-in" or "removal after turn-in"
+  eq(ns.Deliveries.List()[1].done, 1, order .. " counts exactly one run")
+  eq(ns.KeptAside(1), 3, order .. " leaves the next run reserved")
+end
 
 accepted()
 G.fire("QUEST_REMOVED", 10, false)

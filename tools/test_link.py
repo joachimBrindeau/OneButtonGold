@@ -1,17 +1,9 @@
-import gzip
-import json
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
 import link
-import snapshots
-
-
-def save(folder, at, kind, listings):
-    name = "%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(at)), kind)
-    (folder / name).write_bytes(gzip.compress(json.dumps({"auctions": listings}).encode()))
+from test_snapshots import save
 
 
 class LinkTest(unittest.TestCase):

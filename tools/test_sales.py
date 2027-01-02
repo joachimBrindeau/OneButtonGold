@@ -1,11 +1,10 @@
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
 import sales
 import snapshots
-from test_snapshots import HOUR, START, packed
+from test_snapshots import HOUR, START, save
 
 
 def listing(number, item, price, quantity=None):
@@ -20,11 +19,11 @@ def auction(item, seen, **ends):
 class Sales(unittest.TestCase):
     def found(self, own, hours):
         with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
             for hour, rows in hours.items():
                 for kind in snapshots.KINDS:
-                    name = "%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(START + hour * HOUR)), kind)
-                    (Path(folder) / name).write_bytes(packed([row for row in rows if ("unit_price" in row) == (kind == "commodities")]))
-            return {case[2]: case[1:2] + tuple(case[4]) for case in sales.cases(Path(folder), own)}
+                    save(folder, START + hour * HOUR, kind, [row for row in rows if ("unit_price" in row) == (kind == "commodities")])
+            return {case[2]: case[1:2] + tuple(case[4]) for case in sales.cases(folder, own)}
 
     def test_each_rule_on_what_became_of_our_auctions(self):
         during, later = START + 600, START + 1200
