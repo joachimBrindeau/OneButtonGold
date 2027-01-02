@@ -588,11 +588,17 @@ C.Run()
 eq(G.questLog[12], true, "accepting is separate from using the starter")
 G.bag[1] = nil
 eq(#ns.Shortages(), 0, "an accepted starter is not bought again")
+eq(ns.KeptAside(1), 0, "an accepted starter is no longer reserved")
+G.bag[1] = 1
+eq(ns.Free(1), 1, "a spare starter is free after acceptance")
 G.questLog[12], G.questDone[12] = nil, true
 G.fire("QUEST_TURNED_IN", 12, 0, 0)
 eq(ns.Deliveries.List()[1].done, 1, "the once-only flag does not hide a matching manual turn-in event")
 ns.Deliveries.Set(chain)
 eq(#ns.Shortages(), 0, "a finished once-only quest never buys a second starter")
+ns.Exchanges.Add({ id = "q13", by = { quest = 13, starter = 1 }, takes = { { { key = "i1", qty = 1 } } } })
+G.questLog[13] = true
+eq(ns.KeptAside(1), 0, "a manually accepted quest does not reserve a consumed starter either")
 
 local S = assert(loadfile("tests/Game/Scenarios.lua"))(G)
 C = S.bought()
@@ -813,6 +819,14 @@ G.add(1, 1)
 G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 77)
 eq(part.runs, 1, "a manual surplus craft does not consume delivery allowance")
 eq(sale.toPost, 1, "the manual surplus counts toward the sale instead")
+
+part = craftDelivery()
+-- Approval can include both ways of getting an item. Once only the crafted share is needed, do not buy a second copy.
+local boughtAndMade = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100, source = "ah" } },
+  makes = { [1] = { recipe = part.recipe, qty = 1, unit = 10, units = part.inputs } } }
+G.scan["1"], G.market[1] = 100, { { 100, 50 } }
+assert(ns.Deliveries.Set(boughtAndMade))
+eq(ns.Shortages()[1], nil, "the approved craft covers the direct payment without a duplicate buy")
 
 part = craftDelivery()
 G.add(1, 1)

@@ -4,9 +4,7 @@ local M = {}
 ns.Craft = M
 
 function M.Lines()
-  local out = ns.Deliveries.CraftParts()
-  for _, l in ipairs(ns.Lines()) do if l.recipe then out[#out + 1] = l end end
-  return out
+  return tFilter(ns.WorkLines(), function(l) return l.recipe end, true)
 end
 
 function M.Skip(line)

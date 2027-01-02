@@ -51,11 +51,11 @@ function T.Left()
     if each then total = total + n * each elseif n > 0 then unknown = true end
   end
   local sites = {} -- such as an anvil, in the order of the crafts
-  for _, l in ipairs(ns.Lines()) do
-    local n = craftRuns(l)
+  for _, l in ipairs(ns.WorkLines()) do
+    local n = l.delivery and l.left or craftRuns(l)
     if l.recipe then
       craft(l.recipe, n)
-      if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
+      if n > 0 and not l.delivery then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
     local lies = l.output and ns.ReadyToPost(l) and ns.PostingPlace(l.output)
     if l.output and not l.part and (n > 0 or lies and not (noBank and lies == "bank")) then post(l.output) end
@@ -89,7 +89,6 @@ function T.Left()
     end
   end
   if ns.Deliveries.Ready() then
-    for _, l in ipairs(ns.Deliveries.CraftParts()) do craft(l.recipe, l.left) end
     for _, s in ipairs(ns.Deliveries.List()) do
       local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
       if r and runs > 0 then

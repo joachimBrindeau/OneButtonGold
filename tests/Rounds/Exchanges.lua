@@ -405,9 +405,9 @@ do
   G.frameEnds(4)
   eq(ns.Line(5) and ns.Line(5).left, 1, "bank stock can fund the resale's own merchant price")
   eq(C.NextStep().text, "Get 2 Item9 from your bank", "the resale asks for its payment before visiting the seller")
-  local payment = ns.Deliveries.Fetch(ns.Bags, ns.Bank)[1]
+  local payment = ns.ToWithdraw()[1]
   eq(payment and payment.id, 9, "the resale's own purchase is a delivery fetch")
-  eq(ns.ToWithdraw()[1].use, "delivery", "and the list says it is for a delivery")
+  eq(payment.use, "delivery", "and the list says it is for a delivery")
   eq(payment.qty, 2, "it fetches the whole price")
   for _, chosen in ipairs({ true, false }) do -- the same line before and after its step chose it
     local owner, steps = ns.char.deliveryOwner, ns.char.deliveries

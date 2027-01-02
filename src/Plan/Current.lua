@@ -18,6 +18,12 @@ end
 function ns.BuyStep(phase, goods, price, run, about, skip) return ns.Step(phase, ("Buy %s, %s"):format(goods, price), run, about, skip) end
 function ns.Buying(phase, goods, count) return ns.Waiting(phase, "Buying " .. goods, count) end
 function ns.Lines() return ns.char.plan and ns.char.plan.lines or {} end
+-- Execution sees delivery parts first, without giving their lifetime to the sale plan.
+function ns.WorkLines()
+  local out = ns.Deliveries.CraftParts()
+  tAppendAll(out, ns.Lines())
+  return out
+end
 -- Lines with goods to post that the player skipped this time. They come back with the next plan.
 function ns.Skipped() return ns.char.plan and ns.char.plan.skipped or {} end
 -- The line that sells an item. Not the one that makes it as a part: parts are never posted. key: for a line that makes no goods.

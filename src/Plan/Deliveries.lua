@@ -256,10 +256,15 @@ local function quantity(takes, key)
   return n
 end
 
+local function stillOwed(r, key, qty)
+  if qty > 0 and r and r.by.starter and key == P.ItemKey(r.by.starter) and C_QuestLog.IsOnQuest(r.by.quest) then return qty - 1 end
+  return qty
+end
+
 local function questReserve(r, key)
   local most = 0
   for _, takes in ipairs(r.takes) do most = math.max(most, quantity(takes, key)) end
-  return most
+  return stillOwed(r, key, most)
 end
 
 -- The steps to do and the goods kept aside. Then what the chain buys from a vendor for more than gold, which the window lists under Buy.
@@ -314,13 +319,14 @@ end
 local function needed(key, buying, paying)
   local n, net, planned = 0, 0, {}
   for _, step in ipairs(D.List()) do
-    local r = buying and ns.Exchanges.Get(step.id)
+    local r = ns.Exchanges.Get(step.id)
     local runs = D.Remaining(step)
     if runs > 0 then
       planned[step.id] = true
-      local total = (runs - (step == paying and 1 or 0)) * (step.kept[key] or 0)
-      if buying and total > 0 and r and r.by.starter and key == P.ItemKey(r.by.starter) and C_QuestLog.IsOnQuest(r.by.quest) then total = total - 1 end
-      net = net + total
+      local total = runs * (step.kept[key] or 0)
+      local owed = stillOwed(r, key, total)
+      if step == paying then owed = math.min(owed, math.max(0, total - (step.kept[key] or 0))) end
+      net = net + owed
       n = math.max(n, net)
       if buying and r then net = net - runs * quantity(r.gives, key) end
     end
@@ -343,7 +349,7 @@ end
 
 local function demand(id) return needed(P.ItemKey(id), true) end
 
-local function supply(id, qty)
+function D.Stock(id, qty)
   local _, other = needed(P.ItemKey(id))
   return math.max(0, qty - other)
 end
@@ -355,16 +361,46 @@ function D.CraftParts(held)
   return tFilter(ns.char.deliveryCrafts or {}, knownCraft, true)
 end
 
+-- Item payments in step order, with the amount needed before exchanges can supply it.
+local function payments()
+  local out, seen = {}, {}
+  local function add(key)
+    local id = P.ItemOf(key)
+    if id and not seen[id] then out[#out + 1], seen[id] = { id = id, qty = demand(id) }, true end
+  end
+  for _, s in ipairs(D.List()) do
+    local r = ns.Exchanges.Get(s.id)
+    if D.Remaining(s) > 0 then
+      -- Keep the exchange's order; saved payments may also include resale costs.
+      for _, cost in ipairs(r and r.takes and r.takes[s.alt] or {}) do add(cost.key) end
+      local rest = {}
+      for key in pairs(s.kept) do
+        local id = P.ItemOf(key)
+        if id and not seen[id] then rest[#rest + 1] = key end
+      end
+      table.sort(rest)
+      for _, key in ipairs(rest) do add(key) end
+    end
+  end
+  return out
+end
+
+function D.FetchNeeds()
+  if not canSupply() then return {} end
+  local _, order = P.Needs(D.CraftParts(), payments())
+  return order
+end
+
 function D.SizeCrafts()
   local lines = D.CraftParts()
-  if lines[1] then P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand) end
+  if lines[1] then P.Parts(lines, function(id) return D.Stock(id, ns.Owned(id)) end, payments()) end
 end
 
 -- A cast can finish after its original chain has ended or been replaced.
 function D.OwnsCraft(line) return tContains(ns.char.deliveryCrafts or {}, line) end
 
 function D.CraftStock(id)
-  return math.max(0, supply(id, ns.Bags(id)) - demand(id))
+  return math.max(0, D.Stock(id, ns.Bags(id)) - demand(id))
 end
 
 -- What the plan's resales claim of an item until their delivery holds it. A new plan may use it for something else.
@@ -385,42 +421,23 @@ function ns.KeptAside(id, paying)
   return kept, kept - other
 end
 
-function D.Fetch(have, stock)
-  local out, seen = {}, {}
-  if not canSupply() then return out end
-  local materials, order = P.Needs(D.CraftParts())
-  local function fetch(id)
-    if seen[id] then return end
-    local material = materials[id]
-    local qty = math.min(demand(id) + (material and material.qty or 0) - supply(id, have(id)), stock(id))
-    if qty > 0 then out[#out + 1] = { id = id, qty = qty } end
-    seen[id] = true
-  end
-  for _, s in ipairs(D.List()) do
-    local r = ns.Exchanges.Get(s.id)
-    for _, cost in ipairs(r and D.Remaining(s) > 0 and r.takes and r.takes[s.alt] or {}) do
-      local id = P.ItemOf(cost.key)
-      if id then fetch(id) end
-    end
-  end
-  for _, n in ipairs(order) do fetch(n.id) end
-  return out
-end
-
 function D.Shortages()
   local out = {}
   if not canSupply() then return out end
-  local crafts = D.CraftParts()
   local materials = {}
-  for _, s in ipairs(P.Shortages(crafts, function(id) return supply(id, ns.Owned(id)) - demand(id) end)) do materials[s.id] = s end
+  -- An unrelated accepted quest cannot authorize another purchase for a direct payment.
+  for _, s in ipairs(P.Shortages(D.CraftParts(), function(id, reagent)
+    local count = ns.Owned(id)
+    return reagent and D.Stock(id, count) or count
+  end, payments())) do materials[s.id] = s end
   for id, b in pairs(ns.char.deliveryBuys or {}) do
     local s = materials[id]
-    local qty = math.min(b.qty, s and s.qty or demand(id) - ns.Owned(id))
+    local qty = math.min(b.qty, s and s.qty or 0)
     if qty > 0 then
       local seen = b.source == "ah" and ns.Sources.Price(id)
       local unit = b.source == "vendor" and ns.Sources.VendorPrice(id) or seen and seen.now
       if unit then
-        local limit = math.min(b.unit * P.SLIPPAGE, s and s.limit or math.huge)
+        local limit = math.min(b.unit * P.SLIPPAGE, s.limit or math.huge)
         out[#out + 1] = { id = id, qty = qty, unit = unit, limit = limit, source = b.source, delivery = qty }
       else
         return {}, "No price for " .. ns.Name(id)

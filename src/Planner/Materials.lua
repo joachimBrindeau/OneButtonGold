@@ -40,9 +40,13 @@ function P.FromVendor(o) return not o.recipe and not o.exchange end
 -- True while such goods must still be bought.
 function P.Resells(l) return P.FromVendor(l) and l.left > 0 end
 
--- What the lines still need of each material, in the order they need it.
-function P.Needs(lines)
+-- What the lines still need of each material, in the order they need it, after any direct payments.
+function P.Needs(lines, direct)
   local need, order = {}, {}
+  for _, i in ipairs(direct or {}) do
+    local n = { id = i.id, qty = i.qty }
+    need[i.id], order[#order + 1] = n, n
+  end
   for _, l in ipairs(lines) do
     for _, i in ipairs(P.Inputs(l)) do
       local n = need[i.id]
@@ -52,20 +56,20 @@ function P.Needs(lines)
       end
       n.qty = n.qty + i.qty * l.left
       -- A line that only uses what we own can plan to make it, while another buys: what is short is then bought.
-      if n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, nil end
+      if not n.unit or n.made and not i.made then n.unit, n.source, n.made = i.unit, i.source, i.made end
     end
   end
   return need, order
 end
 
 -- How often to make each part follows from what still needs it, so it shrinks with the goods it is for.
-function P.Parts(lines, have, extra)
+function P.Parts(lines, have, direct)
   for _ = 1, #lines do -- a part can need another part, and shared parts can make a chain longer than MAX_DEPTH
-    local need, changed = P.Needs(lines), false
+    local need, changed = P.Needs(lines, direct), false
     for _, l in ipairs(lines) do
       local n, before = need[l.output], l.left
       if l.part then
-        local qty = (n and n.qty or 0) + (extra and extra(l.output) or 0)
+        local qty = n and n.qty or 0
         P.Need(l, qty > 0 and qty - have(l.output) or 0)
       end
       changed = changed or l.left ~= before
@@ -74,9 +78,10 @@ function P.Parts(lines, have, extra)
   end
 end
 
--- Materials still to get, with the most to pay for one, given what is in the bags, on its way by mail, or still to be made.
-function P.Shortages(lines, have)
-  local need, order = P.Needs(lines)
+-- Materials still to get, with the most a craft can pay for one. With direct payments, have also receives the reagent's
+-- planned unit cost (nil for an item used only as payment). A direct payment has no craft limit of its own.
+function P.Shortages(lines, have, direct)
+  local need, order = P.Needs(lines, direct)
   -- A product that earns more may pay more, as long as it keeps a gain. From the end: a part comes before what needs it.
   local out, by = {}, {}
   for index = #lines, 1, -1 do
@@ -91,7 +96,8 @@ function P.Shortages(lines, have)
     for _, i in ipairs(P.Inputs(l)) do by[i.id] = math.min(by[i.id] or f, f) end
   end
   for _, n in ipairs(order) do
-    n.qty, n.limit = n.qty - have(n.id), n.unit * by[n.id]
+    local owned = direct and have(n.id, n.unit) or have(n.id)
+    n.qty, n.limit = n.qty - owned, n.unit and n.unit * by[n.id]
     if n.qty > 0 then out[#out + 1] = n end
   end
   return out
