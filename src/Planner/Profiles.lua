@@ -11,7 +11,7 @@ P.BASE = {
   plain = 1, -- 0: only runs that give skill, so nothing just for gold. Only where a point is worth something
   typical = 0, -- 1: what gives skill is planned at its usual price, not at the low end. In 23 days of scans, with no loss accepted, the
   -- crafts this adds gained on average in early and late days, about one in four at a loss. Today's price alone lost in the early days
-  least = 0, -- crafts that give less skill than this do not count for it while a harder recipe of their profession can be made
+  least = 0, -- crafts that give less skill than this only count for it when the plan then gives more, see P.Plan
   gold = 0.5, -- the part of the gold we carry that a plan may spend, when the player set no limit
   small = 0, -- up to this much copper, a plan may spend most of a small purse instead, see C.Budget
   share = 0.34, -- most of that one product may use

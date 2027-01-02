@@ -217,8 +217,8 @@ function P.GivesSkill(recipe, points)
   local each, _, room = points(recipe)
   return each > 0 and room > 0
 end
--- The points that count for a profile. harder: { [profession] = true } where a recipe that gives at least way.least can be
--- made, at some loss. Easier ones give none there. Nil for nowhere.
+-- The points that count for a profile. harder: { [profession] = true } where only recipes that give at least way.least
+-- count, see P.Plan. Easier ones give none there. Nil for nowhere.
 function P.CountedPoints(points, way, harder)
   return function(r)
     local each, prof, room = points(r)
@@ -857,6 +857,17 @@ local function climb(opps, env, budget, best)
   return top == best and best or climb(opps, env, budget, top)
 end
 
+-- True when a plan levels better than another: more points in all, or as many and more gold.
+local function levelsMore(plan, other)
+  local function total(p)
+    local n = 0
+    for _, got in pairs(p.points or {}) do n = n + got end
+    return n
+  end
+  local more = total(plan) - total(other)
+  return more > 1e-6 or more > -1e-6 and plan.profit > other.profit -- sums are rounded
+end
+
 -- The best plan for the profile, and the terms it was chosen by: env with what time and skill are worth. The one way in.
 -- plan.points: { [profession] = points }, nil when it gives none. Then it is the plan that earns the most, or an empty one
 -- for a profile that only wants skill.
@@ -885,6 +896,12 @@ function P.Plan(opps, env, budget)
   if next(stuck) then
     terms = skilled(env, best.wage, harder)
     plan = bestPlan(opps, terms, budget)
+  end
+  -- Easy ones also count beside harder ones when that levels more: what they earn pays for more of the others later.
+  if next(harder) then
+    local all = skilled(env, best.wage, {})
+    local other = bestPlan(opps, all, budget)
+    if levelsMore(other, plan) then plan, terms = other, all end
   end
   plan.listed = nil
   for prof, loss in pairs(stuck) do

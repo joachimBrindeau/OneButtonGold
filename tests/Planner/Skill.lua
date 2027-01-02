@@ -147,6 +147,13 @@ do -- easy crafts do not count while a harder recipe of the profession is planne
   end
   p = selling(1) eq(find(p, 3) ~= nil, true, "the easy one meanwhile") eq(p.needs.X, 200, "room for one more of the hard one, at this loss")
   p = selling(2) eq(find(p, 3) ~= nil, true, "nor one whose goods on sale use up its share of the gold") eq(p.needs, nil, "no loss would help")
+  local function beside(budget) -- each Item4 costs 500 and each Item3 100
+    return world(gives(each, 10), { recipes = { recipe(3, { 2, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [2] = sale(100), [3] = sale(300), [4] = sale(700) },
+      profile = { point = 60, skillTime = 0, plain = 0, least = 0.5 }, budget = budget })
+  end
+  p = beside(3000) eq(find(p, 4) ~= nil, true, "the hard one") eq(find(p, 3) ~= nil, true, "and the easy one with the gold it leaves")
+  eq(p.points.X > find(p, 4).runs, true, "for more points") eq(p.needs, nil, "no loss to accept")
+  p = beside(100000) eq(find(p, 4).runs, 10, "all points from the hard one") eq(find(p, 3), nil, "none left for the easy one")
   p = level({ [3] = 0.75, [4] = 1 }) eq(find(p, 3) ~= nil, true, "yellow is hard enough") eq(p.needs, nil, "the profession levels")
 end
 
