@@ -242,23 +242,30 @@ function ns.LeftOver(inMail)
     end
     return counts[id] or 0
   end
-  local kept, noBank = {}, ns.Core.Passed("bank")
+  local kept, noBank, noMail = {}, ns.Core.Passed("bank"), ns.Core.Passed("mail")
+  local function leave(i, qty, why)
+    if qty > 0 then
+      kept[#kept + 1] = { id = i.id, qty = qty, why = i.why, advice = why, kept = "sale" }
+      i.qty = i.qty - qty
+    end
+  end
   for _, i in ipairs(out) do
     i.advice, i.act, i.kept = advice(i.id, i.why, known, unbound)
-    if i.act == "vendor" then
+    if i.act == "collect" and noMail then
+      i.advice, i.act, i.kept = "Mailbox skipped", nil, "sale"
+    elseif i.act == "vendor" then
       if ns.Core.Passed(ns.SellKey(i.id)) then i.advice, i.act, i.kept = "Skipped", nil, "sale"
       elseif cleared then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft"
-      elseif noBank then
+      elseif noBank or noMail then
         local n = ns.VendorStock(i.id)
-        if n == 0 then i.advice, i.act, i.kept = "Skipped", nil, "sale"
-        elseif n < i.qty then
-          kept[#kept + 1] = { id = i.id, qty = i.qty - n, why = i.why, advice = "Skipped", kept = "sale" }
-          i.qty = n
-        end
+        local bank = math.min(math.max(0, i.qty - n), ns.BankedMaterials(i.id))
+        if noMail then leave(i, math.min(math.max(0, i.qty - n - bank), ns.Mailed(i.id)), "Mailbox skipped") end
+        if noBank then leave(i, i.qty - n, "Bank skipped") end
       end
     end
     i.pass = cleans and ns.SellKey(i.id) or nil
   end
+  if kept[1] then out = tFilter(out, function(i) return i.qty > 0 end, true) end
   tAppendAll(out, kept)
   return ns.Planner.SortBy(out, "id")
 end

@@ -194,10 +194,24 @@ for _, bags in ipairs({ 0, 3 }) do -- Skipping the bank removes only the goods t
   for _, p in ipairs(C.Phases()) do
     for _, i in ipairs(p.items) do
       if i.id == 5 and p.key == "sell" then sold = sold + i.qty end
-      if i.id == 5 and p.key == "keep" then kept = kept + i.qty end
+      if i.id == 5 and p.key == "keep" then kept = kept + i.qty eq(i.advice, "Bank skipped", "a trip is not a skipped sale") end
     end
   end
   eq(sold, bags, "only reachable stock under Sell") eq(kept, 12, "the skipped stock stays in Keep")
+end
+
+do -- The stock we paid for still exists when we pass its mailbox.
+  local ns, char = setup({ price = 20, bags = 0 })
+  char.mail[5], char.paid[5] = 8, 100
+  ns.Core.MakePlan()
+  eq(S.phase("collect")[1].qty, 8, "the paid leftover can be collected")
+  ns.Core.Pass("mail")
+  eq(S.phase("collect"), nil, "no trip for the skipped mailbox")
+  local kept = 0
+  for _, i in ipairs(S.phase("keep") or {}) do
+    if i.id == 5 then kept = kept + i.qty eq(i.advice, "Mailbox skipped") end
+  end
+  eq(kept, 8, "the skipped mail remains visible once under Keep")
 end
 
 do -- Full bags: a vendor makes room before the player is asked to. The rest of the bank follows in loads.
