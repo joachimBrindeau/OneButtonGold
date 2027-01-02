@@ -5,7 +5,7 @@ local A = ns.Auction
 local silent = {} -- by item: when we gave up waiting for the price of goods to post. They stay in the bags until it comes
 local posting -- when we last asked to post and its button text, until the goods leave the bags
 local waitingSince -- first goods seen in this wait that the game does not let us post yet, independent of price lookups
-local stuck = {} -- why, by item: "asked" once their data was asked for, true once the log says it
+local stuck = {} -- by item: true once the log says that it waits
 function A.WaitingForPostData() return waitingSince ~= nil end
 local priced = {} -- by item: goods whose price came for this run. It may be too old by their turn
 local running, done = false, 0 -- whether all prices came, and how many posts were made since
@@ -193,7 +193,7 @@ local function postable()
   local out, unknown, reasons = {}, nil, {}
   local function wait(id, why)
     unknown, reasons[id], waitingSince = unknown or id, why, waitingSince or time()
-    if not stuck[id] then stuck[id] = "asked" C_Item.RequestLoadItemDataByID(id) end
+    ns.AskItem(id)
   end
   for _, line in ipairs(ns.Lines()) do
     local id, n, loc = line.output, 0, nil
@@ -313,7 +313,7 @@ local function postStep()
   elseif ns.Recent(waitingSince) then return A.CheckingStep("post", unknown, "Waiting for item data")
   else
     for id, why in pairs(reasons) do
-      if stuck[id] ~= true then stuck[id] = true ns.Log("held", { id = id, why = why }) end
+      if not stuck[id] then stuck[id] = true ns.Log("held", { id = id, why = why }) end
     end
   end
 end

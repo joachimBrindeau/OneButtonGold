@@ -219,10 +219,8 @@ ns.On("BAG_UPDATE_DELAYED CURRENCY_DISPLAY_UPDATE PLAYER_MONEY", function() chec
 
 -- Whether he has it at any price, in gold or not.
 local function lists(id)
-  local found = false
-  local function look(_, item) found = found or item == id end
-  M.EachOffer(look, look)
-  return found
+  for i = 1, GetMerchantNumItems() do if GetMerchantItemID(i) == id then return true end end
+  return false
 end
 
 function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resale, paying)
@@ -268,8 +266,6 @@ end
 
 -- Buys a gold-only lesson for at most its limit. Also returns whether he lists it at any price, and whether his whole list is known.
 function M.Lesson(item, limit)
-  local pending = M.Checkout("learn", item)
-  if pending then return pending end
   if arriving() then return M.Step() end
   local step
   local _, complete = M.EachOffer(function(slot, id, unit, stock, red)

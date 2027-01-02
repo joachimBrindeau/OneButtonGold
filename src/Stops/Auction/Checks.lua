@@ -237,11 +237,9 @@ function A.BuyStep()
   local qty, total, limit = offer(s, tiers, commodity)
   if qty ~= 0 and not commodity then return A.BuyoutStep(s.id, tiers, limit) end
   if qty ~= 0 then
-    if ns.Core.Short(s.id, qty, total) then
-      local part, cost, _, short = offer(s, tiers, commodity, ns.Core.Affordable)
-      if part == 0 and short == "cap" then return ns.Core.CapStep("ah", s.id) end
-      if part > 0 then qty, total = part, cost end
-    end
+    local part, cost, _, short = offer(s, tiers, commodity, ns.Core.Affordable)
+    if part == 0 and short == "cap" then return ns.Core.CapStep("ah", s.id) end
+    if part > 0 then qty, total = part, cost end
     return A.OrderStep(s.id, qty, total, limit)
   end
   shrink(s, qty, commodity)
