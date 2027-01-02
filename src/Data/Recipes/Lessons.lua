@@ -133,8 +133,10 @@ local RANK = 75 -- what each rank adds to the cap
 -- How we call the rank after this cap: the game may give all ranks one name.
 function ns.RankName(prof, cap) return ("%s up to %d"):format(prof, cap + RANK) end
 
--- The next rank of each profession that makes more skill points possible.
-local function eachRank(caps, visit)
+-- The next rank of each profession, in the same form as a recipe and by the same ways: a trainer, a book or a quest.
+-- learn.cap: the one it raises. learn.room: the skill points it makes possible, as far as a recipe gives any.
+-- Those we can learn now, and those the player has to get himself, with what they still need.
+local function addRanks(out, ranks, caps, earn, payment)
   local grey = {}
   ns.Sources.EachRecipe(function(r) grey[r.prof] = math.max(grey[r.prof] or 0, r.grey or 0) end)
   for _, p in ipairs(ns.Sources.Professions()) do
@@ -142,24 +144,17 @@ local function eachRank(caps, visit)
     local cap = caps[prof]
     local id = ns.RankSpell(p.id, cap / RANK + 1)
     local room = id and math.min(RANK, (grey[prof] or 0) - cap) or 0
-    if room > 0 then visit(id, prof, cap, room) end
-  end
-end
-
--- The next rank of each profession, in the same form as a recipe and by the same ways: a trainer, a book or a quest.
--- learn.cap: the one it raises. learn.room: the skill points it makes possible, as far as a recipe gives any.
--- Those we can learn now, and those the player has to get himself, with what they still need.
-local function addRanks(out, ranks, caps, earn, payment)
-  eachRank(caps, function(id, prof, cap, room)
-    local name = ns.RankName(prof, cap)
-    for _, way in ipairs(ways(id, { prof = prof, items = ns.RankBooks(id) }, ranks, ns.char.taught[name], earn, payment)) do
-      local l = way[1]
-      if l.farm or not l.skill then
-        l.cap, l.room, l.name = cap, room, name
-        out[#out + 1] = { learn = l, offer = way[2], after = ns.Sources.Points(prof, cap, cap + RANK) }
+    if room > 0 then
+      local name = ns.RankName(prof, cap)
+      for _, way in ipairs(ways(id, { prof = prof, items = ns.RankBooks(id) }, ranks, ns.char.taught[name], earn, payment)) do
+        local l = way[1]
+        if l.farm or not l.skill then
+          l.cap, l.room, l.name = cap, room, name
+          out[#out + 1] = { learn = l, offer = way[2], after = ns.Sources.Points(prof, cap, cap + RANK) }
+        end
       end
     end
-  end)
+  end
 end
 
 local MOST_SLOTS = 40 -- more than any bag has

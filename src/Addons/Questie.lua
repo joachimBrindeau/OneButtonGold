@@ -48,9 +48,11 @@ local function service(name)
   return faction and faction.Mailbox
 end
 
--- Searches the library. It yields after each small batch: as many of them in a frame as our share of it allows.
-local function search(kind, run, done)
-  ns.Sliced(kind, function()
+local sorted = {} -- by list: false while QuestieDB sorts its names, then true
+-- Sorts the library's names. It yields after each small batch: as many of them in a frame as our share of it allows.
+local function sortNames(list, run)
+  sorted[list] = false
+  ns.Sliced("names", function()
     local batches = coroutine.create(run)
     repeat
       local ok, why = coroutine.resume(batches)
@@ -58,19 +60,16 @@ local function search(kind, run, done)
       ns.Pause()
     until coroutine.status(batches) == "dead"
   end, function(ok)
-    done(ok)
+    sorted[list] = true
+    ns.Refresh()
     if not ok then quests = false end
   end)
 end
 
 -- Everything with this name, in the language of the game. list: "Item", "Object" or "Npc". Nil without any, or while QuestieDB still sorts its names.
-local sorted = {} -- by list: false while QuestieDB sorts its names, then true
 local function idsByName(list, name)
   if not library() or not quests[list].BuildNameIndexAsync then return end
-  if sorted[list] == nil then
-    sorted[list] = false
-    search("names", quests[list].BuildNameIndexAsync, function() sorted[list] = true ns.Refresh() end)
-  end
+  if sorted[list] == nil then sortNames(list, quests[list].BuildNameIndexAsync) end
   if sorted[list] then return quests and quests[list].IdsByName(name) end
   ns.Sources.loading, ns.Sources.awaited = true, "QuestieDB names"
 end

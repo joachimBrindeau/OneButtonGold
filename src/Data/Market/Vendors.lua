@@ -99,10 +99,10 @@ function ns.Sources.LessonPrice(id)
 end
 
 -- Away from the counter, only an offer we saw ourselves is worth an errand.
-function ns.Sources.LessonVendor(id, seller)
+function ns.Sources.LessonVendor(id)
   local seen = ns.db.vendor[id]
   local who = seen and seen.who
-  if who and (not seller or who == seller) and not (ns.at.merchant and who == UnitName("npc")) then
+  if who and not (ns.at.merchant and who == UnitName("npc")) then
     local cost = ns.Sources.VendorPrice(id)
     local near = cost and ns.Nearest(who)
     if near then return near, cost end

@@ -257,7 +257,9 @@ local function purchases(visit)
       if key then
         local r = offers[key] or offer
         offers[key], r.bound = r, r.bound or offer.bound
-        tInsertUnique(r.by.vendor, npc)
+        local sellers, known = r.by.vendor, false
+        for _, seller in ipairs(sellers) do if seller == npc then known = true break end end
+        if not known then sellers[#sellers + 1] = npc end
       end
       ns.Pause()
     end
