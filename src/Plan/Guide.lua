@@ -4,6 +4,7 @@ local C = ns.Core
 
 -- ours: a mark that follows the steps. Saved, to tell it from one of the player.
 local function mark(near, ours, click)
+  ns.LeadTo() -- gives back the mark it borrowed
   ns.char.marked = ours and { map = near.map, x = near.x, y = near.y } or nil
   C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(near.map, near.x, near.y))
   C_SuperTrack.SetSuperTrackedUserWaypoint(true)
@@ -28,7 +29,7 @@ end
 -- Points the way to the next step by itself, and removes our mark when we are there.
 -- A mark of the player is only replaced by a click.
 function C.Guide(step)
-  local near, ours, now, arrow, way = step.near, ns.char.marked, current(), ns.ArrowAt(), ns.LedTo()
+  local near, ours, now, arrow, way = step.near, ns.char.marked, ns.MarkLed() or current(), ns.ArrowAt(), ns.LedTo()
   if arrow and not same(now, arrow) then ns.PointArrow() arrow = nil end -- its mark is gone
   if way and not same(now, way) then ns.LeadTo() way = nil end
   if same(near, ours) then

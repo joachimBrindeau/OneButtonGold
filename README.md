@@ -119,10 +119,10 @@ All of these are optional:
 |---|---|
 | [Questie](https://github.com/Questie/Questie) | The way to vendors, mailboxes and auctioneers, and recipes worth learning |
 | [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) | Which trainers teach a recipe, before you visit them, and the next rank of each profession. For Learner also vendors, quests, creatures and special costs |
-| [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances, so that a recipe from a creature counts with the time its kills take. It loads when a plan looks for recipes, and takes about 100 MB of memory |
+| [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) | Drop chances, so that a recipe from a creature counts with the time its kills take, and how many a vendor has, so that a plan can buy more than one of his goods before your first visit. It loads when a plan is made, and takes about 100 MB of memory |
 | TomTom | An arrow to the next stop |
 | [TradeSkillMaster](https://tradeskillmaster.com) with its desktop app | How well goods sell in your region |
-| Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay. Polestar also leads you to the next stop by its own route, and goes back to its guide after it |
+| Polestar or Shortest Path Forever | Better travel times, so far trips are only planned when they pay. It also leads you to the next stop by its own route. With both, Shortest Path Forever does |
 
 ## Good to know
 

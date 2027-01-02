@@ -84,6 +84,31 @@ do
   way = { kind = "manual", title = "Own" } C.Run() eq(leads(), "Place 2 0.5", "or with a click")
   G.pin = nil eq(leads(), "Guide", "goes with the mark") C.Run() eq(leads(), "Place 2 0.5", "comes back with it")
   OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(leads(), "Guide", "its guide goes on when we are there")
-  ShortestPathForever = {} OneButtonGoldCharDB.mail[1], G.bag[1] = 200, 0 eq(leads(), "Guide", "not beside Shortest Path Forever, which moves the mark")
+
+  -- Shortest Path Forever leads instead when both are there. As the real one, it borrows the mark for each bend and puts it back.
+  local trip, before, refuse
+  local BEND = { map = 11, x = 0.2, y = 0.2 }
+  local function finish(pin) trip, G.pin = nil, pin end
+  local function lead(owner, x) if not trip then before = G.pin end trip, G.pin = { owner = owner, x = x, guided = true }, BEND end
+  local function shortest()
+    trip, refuse = nil, nil
+    ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function() return 10 end,
+      Navigate = function(owner, _, x) asked = asked + 1 if refuse then return false end lead(owner, x) return true end,
+      Cancel = function(owner) if not trip or trip.owner ~= owner then return false end finish(trip.guided and before or G.pin) return true end,
+      CurrentStop = function(owner) if trip and trip.owner == owner then return 1 end return nil, "none" end,
+      Active = function() return trip ~= nil and trip.guided end } }
+  end
+  local function goes() at() return trip and trip.owner .. " " .. trip.x end
+  shortest() OneButtonGoldCharDB.mail[1], G.bag[1] = 200, 0 eq(goes(), "OneButtonGold 0.5", "leads to the mailbox") eq(way, nil, "and Polestar does not")
+  asked = 0 goes() eq(asked, 0, "a mark at a bend is still ours")
+  OneButtonGoldCharDB.mail[1], G.bank[1] = nil, 200 eq(goes(), "OneButtonGold 0.7", "then to the bank") eq(before.x, 0.7, "over our new mark")
+  finish(before) eq(goes(), nil, "ended by the player: stays away") eq(G.pin.x, 0.7, "with our mark back") C.Run() eq(goes(), "OneButtonGold 0.7", "a click brings it back")
+  lead("Player", 0.9) G.bank[1], OneButtonGoldCharDB.mail[1] = 0, 200 eq(goes(), "Player 0.9", "a way the player picked stays")
+  G.pin = nil eq(goes(), "Player 0.9", "also while it has no mark") finish(before) eq(goes(), "OneButtonGold 0.5", "ours follows once his ended")
+  trip.guided, G.pin = false, { map = 11, x = 0.1, y = 0.1 } eq(goes(), nil, "a mark of the player ends ours") eq(G.pin.x, 0.1, "and stays") C.Run() eq(goes(), "OneButtonGold 0.5", "until a click")
+  finish(nil) eq(goes(), nil, "arrived: not sent there again")
+  refuse = true C.Run() eq(goes(), nil, "refused in a fight") eq(G.pin.x, 0.5, "our mark leads meanwhile") refuse = nil eq(goes(), "OneButtonGold 0.5", "asked again after it")
+  finish(before) G.login(true) shortest() OneButtonGoldFrame:Show() eq(goes(), "OneButtonGold 0.5", "back after a reload")
+  OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(goes(), nil, "ends when we are there") eq(G.pin, nil, "and takes our mark away")
   Polestar, ShortestPathForever = nil, nil
 end
