@@ -123,7 +123,7 @@ function ns.ToWithdraw()
   if ns.Core.Passed("bank") then return {} end
   local out = toFetch(ns.Arriving, ns.BankedMaterials, function(id) return ns.Bags(id) + ns.Mailed(id) end, ns.Bank)
   for _, l in ipairs(ns.Lines()) do
-    local qty = ns.ReadyToPost(l) and ns.BankedGoods(l.output, l.toPost) or 0
+    local qty = ns.PlanPosting(l) and ns.BankedGoods(l.output, l.toPost) or 0
     if qty > 0 then out[#out + 1] = { id = l.output, qty = qty, use = "post" } end
   end
   for _, i in ipairs(ns.ToVendor()) do

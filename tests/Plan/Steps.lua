@@ -161,6 +161,22 @@ do -- Already-made goods wait under Keep until the player visits the Auction Hou
   G.fire("AUCTION_HOUSE_SHOW")
   eq(phase("post")[1].qty, 100, "posting resumes when we visit")
 end
+do -- Passing the Auction House takes only its own stock off the bank list.
+  C = S.two() G.fire("MERCHANT_CLOSED")
+  local ns, sale = G.ns, S.find(5)
+  sale.left, sale.toPost, G.bank[5] = 0, 100, 100
+  G.bag[2], G.bank[1] = 100, 30
+  eq(#ns.ToWithdraw(), 2, "the bank has both reagents and goods to post")
+  C.Pass("ah")
+  local bank = phase("bank")
+  eq(#bank, 1, "no withdrawal for skipped posts")
+  eq(bank[1].id, 1) eq(bank[1].qty, 30) eq(bank[1].use, "craft")
+  has(text(), "Get 30 Item1 from your bank", "the craft still needs its bank stock")
+  G.bank[1] = nil
+  eq(phase("bank"), nil, "the list no longer needs the bank")
+  eq(text(), "Nothing to do now", "no trip just to take stock for a skipped post")
+  eq(ns.Time.Left(), 0, "no time to fetch it")
+end
 
 do -- a cast time that the game does not tell
   S.bought()
