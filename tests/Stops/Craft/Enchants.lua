@@ -109,6 +109,8 @@ l = atWork() G.enchants[92], G.unlisted = true, 92
 char.recipes[92] = CopyTable(char.recipes[90]) char.recipes[92].recipe, char.recipes[92].key, char.recipes[92].target = 92, "r92", nil
 G.ns.Sources.loading = false G.ns.Sources.Opportunities(nil, nil, true) eq(G.ns.Sources.loading, false, "nothing to wait for")
 G.unlisted = true char.recipes[90].target = nil G.ns.Sources.Opportunities(nil, nil, true) eq(G.ns.Sources.loading, true, "none told of any: looks again")
+G.clock = G.clock + G.ns.ANSWER G.ns.Sources.loading = false G.ns.Sources.Opportunities(nil, nil, true)
+eq(G.ns.Sources.loading, false, "but not in each plan for ever: all had the same time")
 
 -- The plan and the ledger count the same cost.
 l = atWork() local expected = char.plan.profit eq(expected, -6250, "25 casts of 250")

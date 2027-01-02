@@ -27,10 +27,10 @@ local function targeted(enchants)
   local out, without, waits = {}, 0, false
   for _, r in ipairs(enchants) do
     ns.Pause()
-    local guid, _, unknown = ns.Sources.Target(r)
-    if guid then out[#out + 1] = r
+    if ns.Sources.Target(r) then out[#out + 1] = r
     else
-      waits = waits or unknown
+      local none = ns.Sources.Targetless(r) -- asked of each, so that all have the same time to be told of
+      waits = waits or not none
       if r.points then without = without + 1 end
     end
   end
