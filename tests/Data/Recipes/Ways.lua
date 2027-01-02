@@ -317,3 +317,14 @@ do -- nor is the spell book read for each recipe item
   eq(ns.Sources.ProfessionName(line), "Tailoring", "its name") eq(read, 0, "kept")
   GetProfessions = list
 end
+
+do -- many recipes drop from the same creature: its nearest place is looked up once, until we have moved
+  start() drops = { 12 }
+  local nearest, asked = ns.Nearest, 0
+  ns.Nearest = function(id, ...) if id == "c12" then asked = asked + 1 end return nearest(id, ...) end
+  ways() ways()
+  eq(asked, 1, "once while we stand still")
+  G.place = { 500, 500, 0, 1 }
+  eq(from(ways(), "drop").place ~= nil, true, "still a place") eq(asked, 2, "again from elsewhere")
+  ns.Nearest = nearest
+end

@@ -106,11 +106,19 @@ local function quest(out, item, id, source, needs, prof, ranks)
   add(out, { from = "quest", item = item, title = q.name, cost = gold or 0, costs = costs, ask = gold == nil or nil }, q.from[1], needs)
 end
 
+-- The nearest place of what drops an item. Many recipes drop from the same creatures, so it stays until we have moved.
+local places, stood = {}, nil
+local function placeOf(key, from)
+  if not ns.SamePlace(stood, from) then places, stood = {}, from end
+  places[key] = places[key] or ns.Nearest(key, from) -- none yet: its database may still load
+  return places[key]
+end
+
 local function drop(out, item, key, known, needs)
   local d = known or {}
   local kills = ns.SourceOf(key) == "c" and d.sure and 1 / d.chance or nil
   add(out, { from = "drop", item = item, title = ns.SourceName(key), cost = 0, chance = d.chance, looted = d.looted,
-    kills = kills, seconds = kills and kills * ns.Time.KILL }, key, needs)
+    kills = kills, seconds = kills and kills * ns.Time.KILL }, key, needs, placeOf(key, out.from))
 end
 
 local function ofItem(out, id, item, r, ranks, sources)
