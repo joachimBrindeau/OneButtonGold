@@ -243,11 +243,8 @@ function ns.LeftOver() return leftOver() end
 -- Goods that a vendor should get and the player did not skip. Only a profile that cleans goes there, or to the bank, for them.
 ns.ANY_VENDOR = "Repair" -- as Questie names those who repair: all of them trade
 function ns.ToVendor()
-  local out = {}
-  for _, i in ipairs(ns.Core.Cleans() and leftOver() or {}) do
-    if i.act == "vendor" and not ns.Core.Passed(i.pass) then out[#out + 1] = i end
-  end
-  return out
+  if not ns.Core.Cleans() then return {} end
+  return tFilter(leftOver(), function(i) return i.act == "vendor" and not ns.Core.Passed(i.pass) end, true)
 end
 
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.

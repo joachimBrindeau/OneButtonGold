@@ -94,14 +94,10 @@ end
 
 -- What the player can learn: the route of a collector, or what is worth it besides a plan and not skipped this time.
 function W.All()
-  local out = ns.Collector.List()
-  if out then return out end
-  out = {}
-  for _, l in ipairs(W.Found()) do
+  return ns.Collector.List() or tFilter(W.Found(), function(l)
     local from = ns.Core.Passed(ns.LessonKey(l)) -- with a bag, the next ones like it are passed over too
-    if not (from and (l.total or 0) >= from) then out[#out + 1] = l end
-  end
-  return out
+    return not (from and (l.total or 0) >= from)
+  end, true)
 end
 
 -- Takes the first one that fits off the list of the plan, and returns it.
@@ -123,9 +119,7 @@ end
 
 -- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.
 function W.Forget()
-  local kept = {}
-  for _, l in ipairs(W.Found()) do if W.Owned(l) then kept[#kept + 1] = l end end
-  ns.char.learn = kept
+  ns.char.learn = tFilter(W.Found(), W.Owned, true)
 end
 
 -- True for the item of a recipe worth learning, skipped or not: neither a material nor left over.

@@ -127,9 +127,8 @@ function P.BalancesLeft(have, used)
 end
 
 function P.Claims(way, have)
-  local claimed = {}
-  if way.farm then return claimed end
-  for key, qty in pairs(way.chain and way.chain.claimed or {}) do claimed[key] = qty end
+  if way.farm then return {} end
+  local claimed = CopyTable(way.chain and way.chain.claimed or {}, true)
   for _, cost in ipairs(way.costs or {}) do
     local key = cost.key
     local held = have(key)

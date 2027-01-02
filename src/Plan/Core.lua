@@ -31,13 +31,11 @@ local function wanted(opps, terms)
   local function makers(o)
     local out = {}
     for _, i in ipairs(o.recipe and o.takes[1] or {}) do
-      for _, r in ipairs(terms.recipes[P.ItemOf(i.key)] or {}) do out[#out + 1] = r end
+      tAppendAll(out, terms.recipes[P.ItemOf(i.key)] or {})
     end
     return out
   end
-  local out = {}
-  for _, o in ipairs(opps) do if P.InChain(o, gives, makers) then out[#out + 1] = o end end
-  return out
+  return tFilter(opps, function(o) return P.InChain(o, gives, makers) end, true)
 end
 
 local RETRY, TRIES = 0.25, 20 -- seconds between looks at what the game still loads, and how often we look
@@ -264,9 +262,7 @@ end
 
 -- The recipes that touch nothing the player keeps.
 local function usable(opps)
-  local out = {}
-  for _, o in ipairs(opps) do if o.recipe and not ns.TouchesKept(o) then out[#out + 1] = o end end
-  return out
+  return tFilter(opps, function(o) return o.recipe and not ns.TouchesKept(o) end, true)
 end
 local function usableBy(recipes)
   local out = {}

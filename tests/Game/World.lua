@@ -50,6 +50,25 @@ return function()
     return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour, minute = d.min }
   end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
+  Accumulate = function(t)
+    local n = 0
+    for _, v in pairs(t) do n = n + v end
+    return n
+  end
+  CountTable = function(t)
+    local n = 0
+    for _ in pairs(t) do n = n + 1 end
+    return n
+  end
+  tFilter = function(t, predicate, isArray)
+    local out = {}
+    if isArray then
+      for _, v in ipairs(t) do if predicate(v) then out[#out + 1] = v end end
+    else
+      for k, v in pairs(t) do if predicate(v) then out[k] = v end end
+    end
+    return out
+  end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end
