@@ -45,9 +45,6 @@ C = quoted() -- skipping a product drops its quote
 C.Skip(line())
 eq(G.cancelled, 1, "quote cancelled") has(text(), "Nothing to do now")
 
-C = materials() -- a purchase made elsewhere is not ours
-C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
-
 C = materials() -- the price never comes
 C.Run() G.clock = G.clock + 9 has(text(), "Getting final price")
 G.clock = G.clock + 1 has(S.checking(), "Checking Item1") eq(G.cancelled, 1, "asked again after 10 seconds")

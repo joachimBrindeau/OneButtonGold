@@ -62,7 +62,11 @@ G.fire("COMMODITY_PURCHASE_FAILED") G.fire("COMMODITY_PURCHASE_FAILED") awaited(
 
 C = materials() -- a failed quote leaves earlier purchases alone
 OneButtonGoldCharDB.mail[1] = 30 visit(1) has(text(), "Buy 170 Item1") C.Run() G.fire("COMMODITY_PRICE_UNAVAILABLE") awaited(30, "earlier purchase")
-C = materials() C.Run() G.fire("COMMODITY_PURCHASE_SUCCEEDED") has(text(), "Getting final price") -- somebody else's success
+C = materials() -- somebody else's success does not answer our quote or add awaited mail
+C.Run()
+G.fire("COMMODITY_PURCHASE_SUCCEEDED")
+has(text(), "Getting final price")
+eq(next(OneButtonGoldCharDB.mail), nil, "nothing is awaited")
 
 ---------------------------------------------------------------- materials arrive while a quote is open
 C = quoted() G.add(1, 150) -- already found most of it elsewhere, without another Auction House purchase

@@ -15,6 +15,11 @@ def packed(listings):
     return gzip.compress(json.dumps({"auctions": listings}).encode())
 
 
+def save(folder, at, kind, listings):
+    name = "%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(at)), kind)
+    (folder / name).write_bytes(packed(listings))
+
+
 class Snapshots(unittest.TestCase):
     def test_a_missed_hour_shows_and_old_snapshots_go(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -51,9 +56,10 @@ class Snapshots(unittest.TestCase):
                 (3, "commodities", 0, [listing(1, 2, unit_price=25), listing(3, 5, unit_price=15)]),
             ):
                 at = START + hour * HOUR + late
-                path = ("113-%d-%s.json.gz" % (at, kind) if hour == 0
-                        else "%s-%s.json.gz" % (time.strftime(snapshots.STAMP, time.gmtime(at)), kind))
-                (folder / path).write_bytes(packed(rows))
+                if hour == 0:
+                    (folder / ("113-%d-%s.json.gz" % (at, kind))).write_bytes(packed(rows))
+                else:
+                    save(folder, at, kind, rows)
             output = []
             snapshots.replay(folder, {1, 2}, output.append)
             self.assertEqual(output, [
