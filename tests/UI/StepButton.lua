@@ -304,7 +304,8 @@ do -- Our own work goes faster than anybody reads: a text stays for a moment, th
   local ns, what, count, ours, rate = G.ns, "Comparing 84 products", nil, true, nil
   C.NextStep = function() local s = ns.Waiting("plan", what, count, nil, ours) s.rate = rate return s end
   OneButtonGoldFrame:Show()
-  local button, bar = OneButtonGoldFrame.go, OneButtonGoldFrame.gold.rate
+  local button = OneButtonGoldFrame.go
+  local bar = setmetatable({}, { __index = function() return G.tip(button) end }) -- the button's tooltip tells the best plan so far
   eq(button.text, "Comparing 84 products...", "what happens")
   what, count, rate = "Better without Item1?", ns.Turn(1, 3), 500 ns.RefreshStep() eq(button.text, "Comparing 84 products...", "too soon to read")
   what, count, rate = "Better without Item2?", ns.Turn(2, 3), 700 ns.RefreshStep() G.ms = G.ms + 500 G.tick()

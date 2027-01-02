@@ -66,11 +66,14 @@ do -- the minimap button
   G.click(button) eq(OneButtonGoldFrame.shown, true, "and opens it")
   G.has(G.tip(button), "Drag to move") GameTooltip.lines = {}
 end
-do -- the gold bar
-  local bar = OneButtonGoldFrame.gold
+do -- the gold bar: only under the log, as the plan window would repeat it
+  eq(OneButtonGoldFrame.gold, nil, "no bar under the plan")
+  eq(OneButtonGoldFrame.go.points.BOTTOMRIGHT[2], 8, "the main button takes its place") eq(OneButtonGoldFrame.skip.points.BOTTOMRIGHT[2], 8, "with the skip button beside it")
+  local bar = OneButtonGoldLogFrame.gold
   local function tip() return G.tip(bar) end
   eq(bar.moneyType, "STATIC", "not the player's gold") eq(bar.GoldButton.shown, false, "nor its coins")
-  eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.rate.text, "", "no plan, no rate") eq(tip():find("Gold at work"), nil, "nothing at work") eq(tip():find("Earned"), nil, "nor an amount that nobody earned")
+  ns.UI.ShowGoldBar(tied) -- as the log does when it is drawn, which has its own tests
+  eq(bar.earned.text, "Nothing earned yet", "says so") eq(bar.work.text, "", "nothing at work") eq(tip():find("Gold at work"), nil, "nor in its tooltip") eq(tip():find("Earned"), nil, "nor an amount that nobody earned")
   local estimate, calls = ns.Time.Left, 0
   ns.Time.Left = function() calls = calls + 1 return estimate() end
   earned, tied, left, ns.char.plan = 700, 300, 60, { profit = 500, spend = 300, time = 1800 } ns.UI.Refresh()
@@ -78,11 +81,12 @@ do -- the gold bar
   ns.Time.Left = estimate
   eq(OneButtonGoldFrame.title, "One Button Gold", "nothing planned: only the name")
   C.Progress = function() return 1, 6 end ns.UI.Refresh() eq(OneButtonGoldFrame.title, "One Button Gold", "still only the name, however far the plan is") C.Progress = function() return 0, 0 end ns.UI.Refresh()
-  ns.char.plan.points = { Cooking = 3, Alchemy = 1 } ns.UI.Refresh() eq(bar.rate.text, "Expect about +4 skill", "a plan for skill says so") ns.char.plan.points = nil ns.UI.Refresh()
-  eq(bar.earned.text, "Earned +700c", "earned") eq(bar.rate.text, "Expect +1000c per hour", "of the plan")
+  ns.UI.ShowGoldBar(tied)
+  eq(bar.earned.text, "Earned +700c", "earned") eq(bar.work.text, "Gold at work 300c", "and what is at work")
   G.has(tip(), "In your bags " .. GetMoney() .. "c") G.has(tip(), "In your mailbox 40c") G.has(tip(), "if all sell 50c") G.has(tip(), "Together " .. GetMoney() + 120 .. "c") G.has(tip(), "Sold, not delivered yet 30c") G.has(tip(), "Item9 x4 30c") G.has(tip(), "Earned +700c") G.has(tip(), "Gold at work 300c")
   ns.char.limit = 900 G.has(tip(), "Gold at work 300c of 900c")
-  earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() eq(bar.rate.text, "", "gone with the plan") GameTooltip.lines = {}
+  earned, tied, left, ns.char.limit, ns.char.plan = nil, 0, 0, nil, nil ns.UI.Refresh() ns.UI.ShowGoldBar(tied) eq(bar.work.text, "", "gone with the plan")
+  GameTooltip.lines = {}
 end
 age, ns.char.plan = 90000, { profit = 500, spend = 300 }
 G.click(G.rows[1].row) eq(#G.rows, 3, "a step expands")

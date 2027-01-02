@@ -34,7 +34,7 @@ do
   eq(sale.since, sale.at, "since the first day we know of") eq(sale.sold, 4, "no sale is lost") eq(sale.unit, 500, "nor its price")
   eq(db.sales.Item4.sold, 2, "nor one of no market") eq(G.ns.Sources.SoldOut(db.vendor[5]), false, "sold out, but nobody knows when")
   local _, _, coming = L.Coming() eq(coming.copper, 1900, "what the sale brings")
-  G.ns.UI.Create() G.has(G.tip(OneButtonGoldFrame.gold), "Sold, not delivered yet 1900c")
+  G.ns.UI.Create() G.has(G.tip(OneButtonGoldLogFrame.gold), "Sold, not delivered yet 1900c")
   mail("Item3", 4, 2000) eq(char.earned, 1000, "its money was counted before") eq(db.sales["PvP Horde"].Item3.sold, 4, "and its goods too")
   mail("Item3", 5, 2500) eq(char.earned, 2375, "a new sale of the old goods counts once")
   mail("Item5", 4, 2000) eq(char.earned, 2375, "the cost of the others is unknown") eq(db.sales["PvP Horde"].Item5.sold, 4, "but their sale counts")

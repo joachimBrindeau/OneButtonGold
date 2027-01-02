@@ -22,8 +22,10 @@ local function keyHint()
 end
 
 -- For the tooltip: what happens and why, how far to go, and what waits for the end of a fight.
+-- While a plan is made, the best one found so far: it counts trips roughly, so it is not yet what to expect.
 local function details()
   local out = { shown and shown.about }
+  if shown and shown.rate then out[#out + 1] = "Best so far " .. ns.Signed(shown.rate, ns.Rounded) .. " per hour" end
   if shown and shown.busy then out[#out + 1] = "The Auction House is busy. You can click in a moment" end
   out[#out + 1] = shown and shown.near and ns.Time.Away(shown.near) or nil
   if shown and InCombatLockdown() and (shown.spell or shown.item) then out[#out + 1] = "Waits until the fight is over" end
@@ -51,7 +53,7 @@ local SKIP_SIZE = 32 -- as high as the main button
 local function createSkipButton(frame)
   frame.skip = CreateFrame("Button", nil, frame, "UIPanelSquareButton")
   frame.skip:SetSize(SKIP_SIZE, SKIP_SIZE)
-  frame.skip:SetPoint("BOTTOMRIGHT", -20, 30)
+  frame.skip:SetPoint("BOTTOMRIGHT", -20, 8) -- beside the grip
   SquareButton_SetIcon(frame.skip, "RIGHT")
   frame.skip:SetScript("OnClick", function() ns.Core.SkipStep(shown) ns.RefreshStep() end)
   ns.UI.Explain(frame.skip, ns.UI.SKIP, function() return shown and shown.skip and "Click to see the next step" or nil end, skipped)
@@ -60,8 +62,8 @@ end
 function ns.UI.CreateStepButton(frame)
   createSkipButton(frame)
   frame.go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 62)
-  frame.go:SetPoint("BOTTOMRIGHT", -24 - SKIP_SIZE, 30) -- above the gold bar, beside the skip button
+  frame.go:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 40)
+  frame.go:SetPoint("BOTTOMRIGHT", -24 - SKIP_SIZE, 8) -- at the bottom, beside the skip button
   frame.go:SetScript("OnClick", ns.UI.RunStep)
   cast = ns.UI.SecureButton("OneButtonGoldCastButton", "SecureActionButtonTemplate,UIPanelButtonTemplate")
   for _, button in ipairs({ frame.go, cast }) do
@@ -156,7 +158,6 @@ local function show(step, waiting)
   local key = step.near and offered == INTERACT and GetBindingKey(ns.UI.NEXT_BINDING)
   if not tooSoon(step) then
     ns.UI.frame.go:SetText(key and ("Press %s to interact with %s"):format(GetBindingText(key), step.near.name) or busyLabel(step) or step.text)
-    if step.rate then ns.UI.ShowBestRate(step.rate) end
   end
   ns.UI.frame.go:SetEnabled(step.run ~= nil)
   ns.UI.frame.skip:SetEnabled(step.skip ~= nil)

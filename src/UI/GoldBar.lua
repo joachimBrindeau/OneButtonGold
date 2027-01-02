@@ -1,14 +1,14 @@
--- Presents the gold bar under the main window and under the log, and its tooltip.
+-- Presents the gold bar under the log, and its tooltip. The plan window has none: it would repeat the log.
 local _, ns = ...
 
--- The gold bar at the bottom of a window: the box of the bags, with our own amounts in it.
+-- The gold bar at the bottom of the log: the box of the bags, with our own amounts in it.
 function ns.UI.CreateGoldBar(frame)
   local bar = CreateFrame("Frame", nil, frame, "ContainerMoneyFrameTemplate")
   MoneyFrame_SetType(bar, "STATIC") -- or it would show the player's gold
   for _, coin in ipairs({ bar.GoldButton, bar.SilverButton, bar.CopperButton }) do coin:Hide() end
   bar:SetPoint("BOTTOMLEFT", 20, 8)
   bar:SetPoint("BOTTOMRIGHT", -22, 8) -- leaves room for the grip
-  bar.rate = ns.UI.Text(bar.Border, "NumberFontNormal", "LEFT", 8, 0) -- on the border, or it would cover them
+  bar.work = ns.UI.Text(bar.Border, "NumberFontNormal", "LEFT", 8, 0) -- on the border, or it would cover them
   bar.earned = ns.UI.Text(bar.Border, "NumberFontNormal", "RIGHT", -8, 0)
   bar:EnableMouse(true)
   bar:SetScript("OnEnter", ns.UI.GoldTooltip)
@@ -16,37 +16,15 @@ function ns.UI.CreateGoldBar(frame)
   frame.gold = bar
 end
 
--- What the route takes. The tooltip counts the recipes nobody can estimate.
-local function routeText(found)
-  if not found or #found.stops == 0 then return "" end
-  local about = found.guesses + found.asks > 0 and "At least" or "About"
-  return ("%s %s, %s"):format(about, ns.Duration(found.seconds), ns.Rounded(found.gold))
-end
--- What the plan is for: skill when it gives any, else gold.
-local function planText(plan, rate, left)
-  if not (plan and plan.points and left > 0) then return rate and "Expect " .. ns.Signed(rate, ns.Rounded) .. " per hour" or "" end
-  local points = 0
-  for _, n in pairs(plan.points) do points = points + n end
-  return "Expect " .. ns.UI.Skill(points)
-end
-
 function ns.UI.EarnedText(earned)
   return earned and "Earned " .. ns.Signed(earned, ns.Rounded)
 end
 
--- The best plan found so far, while the planner still looks for a better one. It counts trips roughly, so it is not yet what to expect.
-function ns.UI.ShowBestRate(rate) ns.UI.frame.gold.rate:SetText("Best so far " .. ns.Signed(rate, ns.Rounded) .. " per hour") end
-
--- What a gold bar says: at the left what its window is about, at the right what was earned. left: nil keeps what is there.
-function ns.UI.ShowEarned(bar, left)
-  if left then bar.rate:SetText(left) end
+-- What the bar says: the gold at work at the left, what was earned at the right.
+function ns.UI.ShowGoldBar(tied)
+  local bar = ns.UI.log.gold
+  bar.work:SetText(tied > 0 and "Gold at work " .. ns.Rounded(tied) or "")
   bar.earned:SetText(ns.UI.EarnedText(ns.Ledger.Earned()) or "Nothing earned yet")
-end
-
-function ns.UI.ShowGoldBar(rate, left)
-  local totals = ns.Collector.Totals()
-  local told = (ns.UI.ShownStep() or {}).rate -- then the button tells
-  ns.UI.ShowEarned(ns.UI.frame.gold, not told and (totals and routeText(totals.route) or planText(ns.char.plan, rate, left)) or nil)
 end
 
 -- The gold bar: where the gold is and its sum, then what was earned, which is profit, and what of it no product tells.

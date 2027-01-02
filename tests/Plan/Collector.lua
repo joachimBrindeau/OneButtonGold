@@ -294,7 +294,9 @@ start(function() att[90] = { vendor(50) } char.scanned = nil end, true)
 OneButtonGold_Toggle() settle() G.ns.UI.Refresh()
 local frame = OneButtonGoldFrame
 eq(G.rows[1].text, "Tailoring recipes", "the header") eq(G.rows[1].note, "1 of 4", "known of all")
-has(frame.gold.rate.text, "At least ")
+OneButtonGoldLogFrame:Show() local takes -- what the route takes is in the log, with the rest of the plan
+for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == "Route" then takes = r.note end end
+has(takes or "", "At least ") eq(frame.gold, nil, "no bar under the list") OneButtonGoldLogFrame:Hide()
 for _, row in ipairs(G.rows) do if row.item then row.row.scripts.OnEnter(row.row) end end
 local seen = {} for _, row in ipairs(G.rows) do seen[row.text] = true end
 eq(seen["Set up more addons"], true, "one line for the missing addons")

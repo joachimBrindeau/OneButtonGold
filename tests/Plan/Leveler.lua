@@ -40,7 +40,6 @@ do
   leveler() G.bag[1], G.bag[2] = 1000, 1000 C.MakePlan()
   eq(char.plan.spend, 0, "the Leveler owns all materials")
   OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
-  has(OneButtonGoldFrame.gold.rate.text, "about +25 skill")
   local skill
   for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do if r.text == "Expect Leatherworking" then skill = r.note end end
   has(skill or "", "about +25 skill")

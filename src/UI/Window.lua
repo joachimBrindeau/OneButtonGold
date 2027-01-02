@@ -30,8 +30,7 @@ function ns.UI.Refresh(drawn)
   ns.UI.TimeWork() -- the lists hold up the button too
   local locked = ns.Core.Setup()
   ns.UI.ShowRows(ns.UI.frame, locked and ns.UI.SetupRows(locked) or ns.UI.PlanRows(step.phase))
-  local rate, left = ns.Time.PerHour(ns.char.plan)
-  ns.UI.ShowGoldBar(rate, left)
+  local rate, left = ns.Time.PerHour(ns.char.plan) -- also keeps the plan's time
   ns.UI.DrawLog(rate, left)
   ns.UI.TimeStep()
 end
@@ -57,7 +56,7 @@ local function createMinimapButton()
 end
 
 function ns.UI.Create()
-  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true })
+  ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true, insetBottom = 44 }) -- room for the main button only
   ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, SETTINGS,
     "Click for settings", function()
     local plan = ns.char.plan or {}
@@ -73,7 +72,6 @@ function ns.UI.Create()
   ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)
-  ns.UI.CreateGoldBar(ns.UI.frame)
   ns.UI.frame.profile = ns.UI.ProfileMenu(ns.UI.frame, 110, function() return ns.Core.Profile().key end, ns.Core.SetProfile)
   ns.UI.frame.profile:SetPoint("TOPLEFT", 14, -28)
   local function saved() end -- nothing waits to be saved here

@@ -29,12 +29,18 @@ local function dayName(at)
 end
 
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
+-- Before those, what the route of a collector takes: "At least" when it has recipes nobody can estimate, which the bar's tooltip counts.
 function ns.UI.LogPlanStats(plan, rate, left)
-  if not plan then return {} end
-  if plan.spend <= 0 and left <= 0 then return {} end
-  local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(ns.Time.Projected(plan), ns.Rounded)),
-    left > 0 and ns.UI.Line("Time", ns.Duration(left)) or nil,
-    rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
+  local rows, totals = {}, ns.Collector.Totals()
+  local route = totals and totals.route
+  if route and #route.stops > 0 then
+    local about = route.guesses + route.asks > 0 and "At least" or "About"
+    rows[1] = ns.UI.Line("Route", ("%s %s, %s"):format(about, ns.Duration(route.seconds), ns.Rounded(route.gold)))
+  end
+  if not plan or plan.spend <= 0 and left <= 0 then return rows end
+  tAppendAll(rows, { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(ns.Time.Projected(plan), ns.Rounded)) })
+  if left > 0 then rows[#rows + 1] = ns.UI.Line("Time", ns.Duration(left)) end
+  if rate then rows[#rows + 1] = ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) end
   local profs = GetKeysArray(plan.points or {})
   table.sort(profs)
   for _, prof in ipairs(profs) do

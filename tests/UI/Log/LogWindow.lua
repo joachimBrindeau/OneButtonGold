@@ -21,7 +21,7 @@ do -- The log shares the main window's chrome without the empty toolbar and butt
   end
   eq(log.Inset.points.TOPLEFT[4], -28, "no toolbar gap")
   eq(log.Inset.points.BOTTOMRIGHT[4], 30, "no button bar gap: only the gold bar, as high as where the main window's button starts above its own")
-  eq(log.gold.template, main.gold.template, "same gold bar") eq(log.gold.points.BOTTOMLEFT[2], 8, "just above the edge") eq(log.gold.points.BOTTOMLEFT[2], main.gold.points.BOTTOMLEFT[2], "at the same height")
+  eq(main.gold, nil, "the gold bar is only here") eq(log.gold.points.BOTTOMLEFT[2], 8, "just above the edge")
   main:Show()
   local sounds = #G.windowSounds
   main.log.scripts.OnClick()
@@ -89,7 +89,7 @@ do
   G.login(true) local r = show() eq(r[1], "Current plan | ", "first") eq(r[2], "Spend | 5000c") has(r[3], "Expect | +") has(r[4], "Time | ") has(r[5], "Expect per hour | +") eq(r[6], "Items | Earned +66500c", "a section of their own") eq(r[7], "Sold Item5 x70 | +66500c")
   -- What was earned in all is no section of the list: it is in the bar under it, the same one as under the main window.
   local foot = OneButtonGoldLogFrame.gold eq(foot.moneyType, "STATIC", "the bar of the main window") has(foot.earned.text, "Earned +")
-  eq(foot.rate.text, "Gold at work 1000c", "not what sold or came back since the auctions were counted") has(G.tip(foot), "In your bags")
+  eq(foot.work.text, "Gold at work 1000c", "not what sold or came back since the auctions were counted") has(G.tip(foot), "In your bags")
   for _, row in ipairs(r) do eq(row:find("Status", 1, true), nil, "no section for it") end
   local function click(i) local b = OneButtonGoldLogFrame.list.rows[i].row G.click(b) r = rows() end
   for _, i in ipairs({ 2, 3, 4, 5 }) do -- all figures look the same: a label, its value, and nothing else
@@ -191,7 +191,7 @@ end
 do
   G.start(true) G.ns.Pay(5, 1200) G.add(5, 2)
   OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
-  local function atWork() return OneButtonGoldLogFrame.gold.rate.text end
+  local function atWork() return OneButtonGoldLogFrame.gold.work.text end
   eq(atWork(), "Gold at work 2400c", "all paid goods in the bags")
   local logged = G.ns.logged
   G.add(5, -1) eq(G.ns.logged, logged, "no new log entry")
@@ -208,7 +208,6 @@ do
   eq(plan.spend, 0, "all materials are in the bags")
   eq(plan.profit > 0, true, "there is profit to estimate")
   OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()
-  has(OneButtonGoldFrame.gold.rate.text, "per hour")
   local shown = {}
   for _, r in ipairs(OneButtonGoldLogFrame.list.rows) do shown[r.text] = r.note end
   eq(shown.Spend, "0c", "the log shows no new spending")
