@@ -148,7 +148,7 @@ local function wayTo(l, first)
   if ns.Worthwhile.Owned(l) then
     local bank = ns.Bank(l.item) > 0
     if ns.Core.Passed(bank and "bank" or "mail") then return end
-    return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Nearest(bank and "Banker" or "Mailbox"))
+    return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Stop(bank and "Banker" or "Mailbox"))
   end
   if l.from == "bags" or l.from == "craft" then return end -- it just left them, and a new route follows, or the plan makes it
   if (l.chain or l.costs) and ns.Deliveries.Active() then return end

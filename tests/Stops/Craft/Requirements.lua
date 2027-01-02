@@ -45,3 +45,21 @@ do
   local first, other = line(), {} for k, v in pairs(first) do other[k] = v end other.recipe = 78 table.insert(C.Lines(), other)
   has(text(), "Craft 100 Item3") C.NextStep().run() eq(G.bag[1], 0, "what needs no place goes first")
 end
+
+-- Two anvils about as far: opening the profession does not lead to the other one.
+do
+  C = G.start(true) G.needs = { { "Anvil", 0 } }
+  local spots = { [5] = { 20, 20 }, [6] = { 80, 80 } }
+  GetLibQuestieDB = function() return { Support = G.zones(),
+    Item = { vendors = function() end, IdsByName = function() end, BuildNameIndexAsync = function() coroutine.yield() end },
+    Object = { IdsByName = function(n) return n == "Anvil" and { 5, 6 } or nil end, BuildNameIndexAsync = function() coroutine.yield() end,
+      name = function(id) return "Anvil " .. id end, spawns = function(id) return { [10] = { spots[id] } } end },
+    Npc = { name = function() return "Ann" end, friendlyToFaction = function() return "H" end, spawns = function() return {} end } } end
+  S.planCraft() for _ = 1, 3 do G.second() G.retry() end
+  G.bag[1], G.bag[2] = 200, 100
+  S.open("Leatherworking") G.frameEnds() G.closeProfession()
+  local one, two = unpack(G.ns.Vendors("Anvil"))
+  local function at(part) G.place = { one.at.x + (two.at.x - one.at.x) * part, one.at.y + (two.at.y - one.at.y) * part, 0, one.continent } end
+  at(0.48) eq(C.NextStep().near.name, one.name, "the nearest")
+  at(0.52) S.open("Leatherworking") G.frameEnds() has(text(), "Missing: Anvil") eq(C.NextStep().near.name, one.name, "still the same once it is open")
+end

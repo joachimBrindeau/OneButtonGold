@@ -2,7 +2,7 @@
 local _, ns = ...
 local P, C = ns.Planner, ns.Core
 
-local function auction(phase, action, skip) return C.Go(phase, "Go to the Auction House to " .. action, ns.Nearest("Auctioneer"), nil, skip) end
+local function auction(phase, action, skip) return C.Go(phase, "Go to the Auction House to " .. action, ns.Stop("Auctioneer"), nil, skip) end
 -- For work of the plan. Nil when the player passed over that trip.
 local function auctionTrip(phase, action) return not C.Passed("ah") and auction(phase, action, { pass = "ah" }) or nil end
 

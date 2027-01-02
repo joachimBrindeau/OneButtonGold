@@ -93,7 +93,7 @@ function M.Step()
       if not (line.output or guid) then
         missing = missing or ns.Waiting("craft", "Looking for an item to enchant", nil, "The game has not told yet which of your items fit")
       elseif places then -- Blizzard's own button is disabled then too
-        missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Nearest(places[1]), "Needed nearby to craft " .. what, skip)
+        missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Stop(places[1]), "Needed nearby to craft " .. what, skip)
       else
         return ns.Step("craft", "Craft " .. what, function() -- C.Run looked for the target again at this click
           batch = { line = line, plan = ns.char.plan, delivery = delivery, done = 0, total = n, at = time(),
