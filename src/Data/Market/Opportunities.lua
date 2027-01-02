@@ -65,7 +65,7 @@ function ns.Sources.Opportunities(earn, have, skill, kept)
       local gold, costs = S.SplitCosts(r.takes and r.takes[1]) -- PriceWay refuses an unknown amount
       if not costs[1] then return end
       local standing = r.limits and r.limits.min
-      local offer = { cost = gold, costs = costs, seconds = X.Seconds(r, place), exchange = r.id,
+      local offer = { cost = gold, costs = costs, seconds = ns.Time.Pace("vendor"), where = r.place, exchange = r.id,
         needs = standing and { true, standing = standing }, place = place }
       local way = X.Resale(offer, have, earn)
       if way then

@@ -237,10 +237,11 @@ local function planningEnv(job, recipes)
       local empty, stack = space(id)
       return math.ceil(n / stack) / (empty + (more or 0))
     end, pause = ns.Pause, tell = function(stage, ...) STAGES[stage](job, ...) end,
-    errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
-      ns.Time.Add(todo, kind, id)
-      if kind ~= "vendor" then return end
+    errand = function(todo, kind, id, paid) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
+      if kind ~= "stop" then ns.Time.Add(todo, kind, id) end
+      if kind ~= "vendor" and kind ~= "stop" then return end
       local t = trip(id)
+      if paid and paid[t.stop] then return end
       todo[t.stop], spots[t.stop] = t.seconds, t
     end, spots = spots, saved = cached(function(stops)
       local trips = { strsplit("\n", stops) }

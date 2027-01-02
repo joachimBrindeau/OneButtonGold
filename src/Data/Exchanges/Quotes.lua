@@ -43,10 +43,11 @@ function X.Room(key)
   return math.max(0, info.maxQuantity - used), nil, info.useTotalEarnedForMaxQty
 end
 
+-- The seconds of one run, then those of the trip that all runs share, and the name of its place. Nil without a known place.
 function X.Seconds(r, place)
-  if r.by.use then return ns.Time.Pace("vendor") end
+  if r.by.use then return ns.Time.Pace("vendor"), 0 end
   place = place or r.place and ns.Nearest(r.place)
-  if place then return ns.Time.Pace(r.by.vendor and "vendor" or "delivery") + ns.Time.Rough(ns.Here(), place) end
+  if place then return ns.Time.Pace(r.by.vendor and "vendor" or "delivery"), ns.Time.Detour(place) end
 end
 
 function X.Quote(wage, owned, profile)
@@ -122,9 +123,16 @@ function X.Resale(offer, have, earn)
   return priced
 end
 
+-- Prices all that quests take at once, with the seconds to hand them in, to buy what they need and to earn the rest.
+function X.JobWay(takes, quests, have, earn)
+  local T = ns.Time
+  local way = P.PriceWay({ cost = 0, buy = true, costs = takes, seconds = quests * T.Pace("delivery") }, have, earn)
+  return way, way and way.seconds + #(way.earns or {}) * (T.Pace("ah") + T.Pace("collect"))
+end
+
 -- The quests that bring more coins than what they take costs today, for P.Round. Only those we can start with an item or are on.
 function X.Jobs(earn, have)
-  local out, T = {}, ns.Time
+  local out = {}
   X.Each(function(r)
     ns.Pause()
     local quest, coins = r.by.quest, ns.Sources.SplitCosts(r.gives)
@@ -132,7 +140,7 @@ function X.Jobs(earn, have)
     local place = r.place and ns.Nearest(r.place)
     -- Not in a zone above our level, where the game tells its levels.
     if not place or place.map and ns.Sources.LacksLevel((C_Map.GetMapLevels(place.map))) then return end
-    local way = P.PriceWay({ cost = 0, buy = true, costs = r.takes[1], seconds = T.Pace("delivery") }, have, earn)
+    local way, seconds = X.JobWay(r.takes[1], 1, have, earn)
     if not way then return end
     local gain = coins - way.cost
     for _, c in ipairs(r.takes[1]) do -- what we hold could be sold instead
@@ -140,8 +148,7 @@ function X.Jobs(earn, have)
       local sale = id and ns.Sources.Price(id)
       if sale then gain = gain - P.Net(P.Ask(sale)) * math.min(c.qty, have(c.key) or 0) end
     end
-    local errands = #(way.earns or {}) * (T.Pace("ah") + T.Pace("collect"))
-    if gain > 0 then out[#out + 1] = { id = r.id, place = place, gain = gain, cost = P.WayGold(way), seconds = way.seconds + errands, takes = r.takes[1] } end
+    if gain > 0 then out[#out + 1] = { id = r.id, place = place, gain = gain, cost = P.WayGold(way), seconds = seconds, takes = r.takes[1] } end
   end)
   return P.SortBy(out, "id")
 end

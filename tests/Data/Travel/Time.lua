@@ -166,6 +166,18 @@ do -- vendors on one way share it
   eq(T.Saved({ near, { place = false, seconds = 80 } }), 0, "nor with one whose place nobody knows")
   eq(T.Saved({ near, { place = far.place, seconds = 50 } }), 50, "never more than the shorter trips cost")
 end
+do -- a trip to who takes balances counts the way on to the Auction House, as one to who takes gold, and apart from the runs
+  G.start() G.map, G.place = 11, { 0, 0, 0, 1 }
+  local ns, T = G.ns, G.ns.Time
+  local function at(x) return { name = "Bob", map = 11, x = 0, y = 0, continent = 1, at = { x = x, y = 0 } } end
+  local near = { Auctioneer = at(0), [2] = at(5600), [5] = at(11200) }
+  ns.Nearest = function(id) return near[id] end
+  local run, trip = ns.Exchanges.Seconds({ by = { vendor = 1 }, place = 2 })
+  eq(run, T.Pace("vendor"), "one run") eq(trip, T.Way(nil, near[2]) + T.Way(near[2], near.Auctioneer), "there and on")
+  eq(trip, T.Trip(2).seconds, "the same as for gold") eq(T.Trip(2).stop ~= T.Trip(5).stop, true, "two vendors of one name are two stops")
+  G.place = { 5600, 0, 0, 1 } eq(math.floor(select(2, ns.Exchanges.Seconds({ by = { vendor = 1 }, place = 2 })) + 0.5), T.Pace("trip"), "there: no more than the least, as we go to the Auction House anyway")
+  G.place = { 0, 0, 0, 1 }
+end
 do -- the vendor name alone does not identify a stop
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
   local ns, x = G.ns, 570

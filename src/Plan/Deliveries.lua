@@ -117,15 +117,15 @@ function D.Round(jobs, earn, have, wage, budget)
   end
   local round = P.Round(jobs, { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
   if not round then return end
-  local costs, from, gain, seconds, cost = {}, town, 0, 0, 0
+  local costs, from, gain, away, cost = {}, town, 0, 0, 0
   for _, job in ipairs(round) do
-    gain, cost, seconds, from = gain + job.gain, cost + job.cost, seconds + job.seconds + T.Way(from, job.place), job.place
+    gain, cost, away, from = gain + job.gain, cost + job.cost, away + T.Way(from, job.place), job.place
     tAppendAll(costs, job.takes)
   end
-  -- Priced again as one: together they may need more than is listed.
-  local way = P.PriceWay({ cost = 0, buy = true, costs = ns.Sources.CostList(P.Totals(costs)) }, have, earn)
+  -- Priced again as one: together they may need more than is listed, and what they share is bought and earned on one way.
+  local way, seconds = ns.Exchanges.JobWay(ns.Sources.CostList(P.Totals(costs)), #round, have, earn)
   if not way or P.WayGold(way) > budget then return end
-  gain, cost, seconds = gain - math.max(0, P.WayGold(way) - cost), P.WayGold(way), seconds + T.Way(from, town)
+  gain, cost, seconds = gain - math.max(0, P.WayGold(way) - cost), P.WayGold(way), seconds + away + T.Way(from, town)
   if gain / seconds <= wage then return end
   local chain = way.chain or { steps = {}, buys = {} }
   local steps = { unpack(chain.steps) }

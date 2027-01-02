@@ -363,6 +363,12 @@ local function newTrips(todo, stock, env)
   return math.max(0, trips - env.saved(todo.stops) + (before and env.saved(before) or 0))
 end
 
+-- Adds the way to who sells a resale, unless the chain that earns its price goes there already.
+function P.AddStop(way, todo, env)
+  if way and way.where then env.errand(todo, "stop", way.where, way.chain and way.chain.stops) end
+  return todo
+end
+
 -- Takes the items that a resale's price was quoted with out of what we own. What the plan already uses must be bought again:
 -- returns the gold for that, now and at usual prices, or nil when it cannot be bought.
 local function claim(o, stock, env)
@@ -477,6 +483,7 @@ local function try(c, n, stock, left, share, env)
   end
   if skillOnly(env) and not useful then return end
   for id, source in pairs(after.bought) do env.errand(after.todo, source, id) end
+  P.AddStop(c.o.exchange, after.todo, env)
   if c.id then
     env.errand(after.todo, "post", c.id)
     after.goods[c.id] = (after.goods[c.id] or 0) + n * c.yield
@@ -666,7 +673,7 @@ local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 --       recipes: { [item] = { recipe, ... } }, every known way to make a material,
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
---       as { [what] = seconds }, kind = "ah"|"vendor"|"post",
+--       as { [what] = seconds }, kind = "ah"|"vendor"|"post", or "stop" for only the way to a place, less those already paid for,
 --       spots: { [what] = true } for errands that are stops on one way, saved(stops) -> the seconds that going to all of these at once
 --       saves, asked with their names on a line each. Optional, together
 --       fills(id, n, slots) -> the part of the free bags that n of an item fill, with so many slots more. Optional

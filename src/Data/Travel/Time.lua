@@ -92,13 +92,18 @@ function T.VendorOf(id, from, near)
   return ns.SellerName(id, near) or "vendor " .. tostring(id), near or false
 end
 
--- What a vendor adds to a plan, which goes to the Auction House anyway: the way there from where we stand and on to it,
--- less the way straight to it. Without a known place: the least, there and on. The vendor is the one the steps lead to. id: anything ns.Nearest takes.
-function T.Trip(id)
+-- What a stop adds to a plan, which goes to the Auction House anyway: the way there from where we stand and on to it,
+-- less the way straight to it. Without a known place: the least, there and on. Then a name for the place, the same for all who stand there.
+function T.Detour(spot)
   local here, town = ns.Here(), ns.Nearest("Auctioneer") or false
-  local name, spot = T.VendorOf(id)
   local straight = spot and here and town and not ns.SamePlace(here, town) and T.Way(nil, town) or 0
-  return { stop = "at " .. name, place = spot, seconds = math.max(0, T.Way(nil, spot) + T.Way(spot, town) - straight) }
+  return math.max(0, T.Way(nil, spot) + T.Way(spot, town) - straight), spot and cell(spot)
+end
+-- The same for the vendor of an item, the one the steps lead to. id: anything ns.Nearest takes. stop: its place, as two vendors can share a name.
+function T.Trip(id)
+  local name, spot = T.VendorOf(id)
+  local seconds, stop = T.Detour(spot)
+  return { stop = stop or "at " .. name, place = spot, seconds = seconds }
 end
 -- What visiting the vendors of these trips on one way saves, against a trip for each. By the straight line, as the route planner is
 -- too slow to ask for every pair. Never more than all but the longest trip.

@@ -866,6 +866,11 @@ do -- a round of writs: bought together, handed in one after the other
   local chain = writs(42000, nil, nil, nil, 32000)
   eq(#chain.steps, 2, "both quests in one round")
   eq(chain.buys[8].qty, 2, "one order for what both need")
+  do
+    local T, town, one, two = ns.Time, ns.Nearest("Auctioneer"), ns.Nearest("c31"), ns.Nearest("c32")
+    eq(math.floor(chain.seconds + 0.5), math.floor(2 * T.Pace("delivery") + 3 * (T.Pace("ah") + T.Pace("collect")) + T.Way(town, one) + T.Way(one, two) + T.Way(two, town) + 0.5),
+      "each way once, and three orders, as both quests share one")
+  end
   ns.Deliveries.Set(chain, { round = chain.gain })
   eq(#ns.Deliveries.Shortages(), 3, "all is bought before the trip")
   ns.Deliveries.Adopted({})

@@ -93,8 +93,9 @@ function C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balanc
       if o.exchange then
         local _, _, unit, proven = env.sales(P.Product(o))
         local sale = env.price(P.Product(o))
+        local _, away = next(P.AddStop(o.exchange, {}, env))
         local benefit = sale and P.Net(P.Ask(sale, unit, proven)) - o.offer.cost - (o.exchange.replacement or 0)
-          - (o.exchange.seconds or 0) * terms.wage or 0
+          - ((o.exchange.seconds or 0) + (away or 0)) * terms.wage or 0
         local way, list, contested = allocate(options, selected, earn, balance, o, benefit)
         if not contested and not way then way = o.exchange end
         if way then

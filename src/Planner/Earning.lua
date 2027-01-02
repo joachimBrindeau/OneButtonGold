@@ -44,7 +44,7 @@ local function chainOf(state)
   end
   if state.last then follow(state.last) end
   return { gold = state.gold, peak = peak, seconds = state.seconds, steps = steps, buys = state.buys, makes = state.makes,
-    claimed = state.claimed }
+    claimed = state.claimed, stops = state.stops }
 end
 
 -- The room a reward takes. total: the cap counts all that was ever earned, so what the run pays frees nothing.
@@ -107,9 +107,9 @@ function P.Earn(wants, env)
     if not r.takes then return { why = "Unknown exchange inputs" } end
     local gives, missing = amounts(r.gives, "reward", name)
     if not gives then return { why = missing } end
-    local time = env.exchangeTime(r)
+    local time, trip, stop = env.exchangeTime(r)
     if not time then return { why = "Unknown exchange time" } end
-    return { gives = gives, time = time, left = left }
+    return { gives = gives, time = time, trip = trip or 0, stop = stop or r.id, left = left }
   end)
 
   local function buy(s, k, qty, id, offer)
@@ -198,7 +198,8 @@ function P.Earn(wants, env)
       if fit(next, output) < 0 then return nil, "Not enough room for " .. name(output), true end
     end
     next.gold = next.gold + ((takes.g or 0) - (terms.gives.g or 0)) * runs
-    next.seconds = next.seconds + terms.time * runs
+    next.seconds = next.seconds + terms.time * runs + (next.stops[terms.stop] and 0 or terms.trip) -- one trip for all that is done there
+    next.stops[terms.stop] = true
     next.last = { step = { id = r.id, alt = alt, runs = runs }, before = next.last,
       payment = takes.g or 0, rebate = terms.gives.g or 0 }
     local earned = (next.held[k] or 0) - (s.held[k] or 0)
@@ -307,7 +308,7 @@ function P.Earn(wants, env)
     return bought, why or ("Not enough known rewards for " .. name(k)), smaller or next ~= s or offer
   end
 
-  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, claimed = {}, earned = {}, gold = 0, seconds = 0 }
+  local state = { held = {}, reserved = {}, used = {}, buys = {}, makes = {}, claimed = {}, earned = {}, stops = {}, gold = 0, seconds = 0 }
   for _, want in ipairs(wants) do
     if not have(want.key) then return nil, unknown(want.key) end
     state.reserved[want.key] = want.held or 0

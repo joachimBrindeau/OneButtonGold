@@ -167,6 +167,22 @@ do
   eq(find(p, 4) ~= nil, true, "both products fit") assert(profit >= 1892, "the better of the two plans, got " .. profit)
 end
 
+do -- a resale that balances pay for costs the way to its vendor, once with other goods from there
+  local function far(way, paid, beside)
+    local resale = { key = "v5", takes = { {} }, gives = P.Balances(5, 1), stock = 1,
+      exchange = { cost = 100, seconds = 0, where = 9, chain = { peak = 100, claimed = {}, stops = { ["at 9"] = paid } } } }
+    return find(plan({ recipes = { recipe(3, { 1, 1 }), resale }, prices = { [1] = sale(500), [3] = sale(2000), [5] = sale(30000) },
+      vendor = beside and { [1] = 500 } or nil, seconds = function() return 1 end,
+      errand = function(todo, kind, id, stops)
+        local stop = (kind == "stop" or kind == "vendor") and "at 9"
+        if stop and not (stops and stops[stop]) then todo[stop] = way end
+      end }), 5)
+  end
+  eq(far(10) ~= nil, true, "a vendor nearby") eq(far(50000), nil, "too far for one resale")
+  eq(far(50000, true) ~= nil, true, "the chain that earns its price goes there already")
+  eq(far(50000, false, true) ~= nil, true, "other goods from there share the trip")
+end
+
 -- what earning a resale's price takes from our stock is no material for a craft too
 local function claiming(held, craftPrice, resalePrice)
   local craft = recipe(3, { 1, 1 }, 1, 1)

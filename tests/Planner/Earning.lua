@@ -40,6 +40,16 @@ end
 
 local delivery = { id = "q1", takes = { { amount("i1", 3) } }, gives = { amount("c1", 5) } }
 
+do -- the way to a place counts once, however many runs and exchanges are done there
+  local other = { id = "q2", takes = { { amount("i2", 1) } }, gives = { amount("c2", 1) } }
+  local function at(stops) return { exchangeTime = function(r) return 10, 400, stops[r.id] end } end
+  local function both(stops) return assert(earn({ amount("c1", 10), amount("c2", 1) }, nil, { delivery, other }, { [1] = 7, [2] = 7 }, at(stops))) end
+  eq(assert(earn("c1", 10, { delivery }, { [1] = 7 }, at({ q1 = "a" }))).seconds, 420, "two runs on one trip")
+  eq(both({ q1 = "a", q2 = "a" }).seconds, 430, "two exchanges at one place")
+  eq(both({ q1 = "a", q2 = "b" }).seconds, 830, "a trip to each of two places")
+  eq(both({ q1 = "a", q2 = "b" }).stops.b, true, "the chain names the places it paid for")
+end
+
 local unknown, reason = earn("c1", 5, { delivery }, { [1] = 7 }, {
   have = function(key) if key ~= "i1" then return 0 end end,
 })
