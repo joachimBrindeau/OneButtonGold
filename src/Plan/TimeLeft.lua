@@ -17,7 +17,7 @@ function T.Left()
     if to == nil then to = ns.Stop(name, spot) or false end
     total, place, spot = total + T.Way(spot, to), name, to
   end
-  local waits = T.waits
+  local waits, provisional = T.waits, T.provisional
   local vendors, buys, posts = {}, false, false
   local mail, postFirst = ns.ToCollect(), false -- goods in the bags are posted before returned ones are collected
   local function post(id)
@@ -105,6 +105,7 @@ function T.Left()
   end
   for _, seconds in pairs(todo) do total = total + seconds end
   if unknown then return end
+  if T.provisional ~= provisional then return total end -- show the walking estimate without keeping it
   local plan = ns.char.plan or {} -- plan.time: for all of it, from the first full answer
   if T.waits == waits then last, plan.time = total, plan.time or total end
   return last

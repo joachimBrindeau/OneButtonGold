@@ -125,10 +125,11 @@ function ns.StopRun(mail, bank, vendors, from)
   if mail then add("Mailbox", mail) end
   if bank then add("Banker", bank) end
   for _, item in ipairs(vendors) do add(item.id, item, item.place) end
-  local waits, town, key = ns.Time.waits, ns.Nearest("Auctioneer", from), table.concat(ids, " ")
+  local T = ns.Time
+  local waits, provisional, town, key = T.waits, T.provisional, ns.Nearest("Auctioneer", from), table.concat(ids, " ")
   stops = ns.Planner.Order(stops, from, { far = far, pause = ns.Pause }, town)
   local turns = not from and orders[key]
-  if ns.Time.waits == waits then
+  if T.waits == waits and T.provisional == provisional then
     if not from then
       orders[key] = {}
       for i, s in ipairs(stops) do orders[key][s.id] = i end

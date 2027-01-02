@@ -92,6 +92,22 @@ do
   G.clock = G.clock + 5000 G.fire("PLAYER_REGEN_DISABLED") G.fire("PLAYER_REGEN_ENABLED") eq(T.Left(), before, "whatever the player did meanwhile")
   G.login() eq(G.ns.Nearest("Mailbox").at.x, 560, "kept after a /reload")
 end
+for _, why in ipairs({ "combat", "loading", "unavailable", "floor" }) do
+  S.bought()
+  local ns = G.ns
+  ns.Nearest = function(id)
+    if id == "Auctioneer" then return { map = 1, x = 0.5, y = 0.5, continent = 1, at = { x = 560, y = 0 } } end
+  end
+  local answer, plan = why, ns.char.plan
+  Polestar = { Nav = { API = { version = 1, Estimate = function() if answer then return nil, answer end return 60 end } } }
+  plan.time = nil
+  eq(ns.Time.Left(), 110, why .. ": show the time on foot for now")
+  eq(plan.time, nil, why .. ": do not keep the provisional estimate as the plan's time")
+  answer = nil
+  eq(ns.Time.Left(), 70, why .. ": ask again when there is an answer")
+  eq(plan.time, 70, why .. ": keep the first full estimate")
+  Polestar = nil
+end
 do -- the mailbox, the bank and a vendor have no order of their own: the one that takes the least time on the way to the Auction House
   C = materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") OneButtonGoldCharDB.mail[1], G.bank[1], G.bag[2] = 100, 100, 0
   local at, T = { Auctioneer = 9, Banker = 2, Mailbox = 5, [2] = 7 }, G.ns.Time

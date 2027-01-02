@@ -49,6 +49,8 @@ end
 -- by the flights we know, by boat, and with the Hearthstone. Without one: on foot.
 -- Without a known place: the least.
 T.waits = 0 -- how many ways were told on foot while the planner still owed its answer: all is drawn again for them
+T.provisional = 0 -- temporary estimates without a scheduled retry; display them but do not save them as a full answer
+local TEMPORARY = { combat = true, loading = true, unavailable = true, floor = true }
 -- The planner's answers, as one can take 40 ms. From where we stand for five minutes, as the Hearthstone counts there. Between
 -- two places for an hour, or until we know a new flight path.
 local mine, fixed = { keep = 300 }, { keep = 3600 }
@@ -70,7 +72,10 @@ function T.Way(from, to)
       ns.Refresh()
       return walk
     end
-    if why == "combat" or why == "loading" then return walk end -- no answer for now
+    if not seconds and TEMPORARY[why] then
+      T.provisional = T.provisional + 1
+      return walk
+    end
     ways[key] = seconds or false
   end
   return ways[key] or walk
