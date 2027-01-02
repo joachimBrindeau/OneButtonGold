@@ -3,14 +3,14 @@ local _, ns = ...
 
 local HALF_LIFE = 14 * ns.DAY -- old sales say less about today
 -- What is left of something learned at this time.
-function ns.Fade(at) return 0.5 ^ ((time() - at) / HALF_LIFE) end
+local function faded(at) return 0.5 ^ ((time() - at) / HALF_LIFE) end
 
 -- What we sold, what expired, the average price before the cut and how many sales it comes from.
 -- By name: the mail of a sale does not tell the item ID.
 function ns.Sources.Sales(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0, 0, nil, 0 end
-  local fade = ns.Fade(s.at)
+  local fade = faded(s.at)
   return s.sold * fade, s.expired * fade, s.unit, s.priced * fade
 end
 
@@ -26,8 +26,8 @@ end
 local function ownPerDay(name)
   local s = ns.db.sales[ns.market][name]
   if not s then return 0 end
-  local days = HALF_LIFE / ns.DAY / math.log(2) * (1 - ns.Fade(s.since))
-  return s.sold * ns.Fade(s.at) / math.max(1, days)
+  local days = HALF_LIFE / ns.DAY / math.log(2) * (1 - faded(s.since))
+  return s.sold * faded(s.at) / math.max(1, days)
 end
 
 -- What usually sells of goods with this many listings: the part of them, and how many a day. Goods with few listings sell badly.

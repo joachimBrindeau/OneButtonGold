@@ -2,14 +2,6 @@
 local _, ns = ...
 local S = ns.Sources
 
--- Who teaches a recipe or a rank. told: what a trainer said himself, which counts more, false when he refused.
-function S.Teacher(id, told)
-  if told == nil then return ns.TaughtBy(id) end
-  return told
-end
--- The way to learn from him. ask: the cost is not known, only he tells.
-function S.TrainerWay(t) return { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil } end
-
 -- Why the price of a way is unknown, in words. Nil when it is known.
 function S.PriceUnknown(way) return way.ask and (way.from == "trainer" and "Only the trainer tells his price" or "Unknown until you visit") or nil end
 
@@ -180,11 +172,11 @@ function S.Ways(id, r, ranks, told)
     if not s.item and s.quest then quest(out, nil, s.quest, s, {}, r.prof, ranks) end -- it teaches the recipe itself
   end
   for _, item in ipairs(list) do ofItem(out, id, item, r, ranks, sources) end
-  local t = S.Teacher(id, told)
-  if t then
-    local way = S.TrainerWay(t)
-    way.seconds = ns.Time.Pace("vendor")
-    add(out, way, t.who, S.Lacks(t, r.prof, ranks))
+  local t = told
+  if t == nil then t = ns.TaughtBy(id) end -- what he said himself counts more
+  if t then -- ask: the cost is not known, only he tells
+    add(out, { from = "trainer", who = t.who, cost = t.cost or 0, ask = not t.cost or nil, seconds = ns.Time.Pace("vendor") },
+      t.who, S.Lacks(t, r.prof, ranks))
   end
   for _, way in ipairs(out) do
     way.recipe, way.prof = id, r.prof

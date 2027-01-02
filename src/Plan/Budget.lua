@@ -2,15 +2,15 @@
 local _, ns = ...
 local C = ns.Core
 
--- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
-function C.Budget()
-  local money, room = C.Spendable()
-  return room and math.min(room, money) or math.floor(money * C.Profile().gold)
-end
 -- Gold in the purse, and room under the explicit ceiling, if set. The profile's share sizes a new plan only.
-function C.Spendable()
+local function spendable()
   local limit = ns.char.limit
   return GetMoney(), limit and math.max(0, limit - ns.AtWork())
+end
+-- A part of the gold we carry, so profits are invested again. With a limit: what gold at work leaves of it.
+function C.Budget()
+  local money, room = spendable()
+  return room and math.min(room, money) or math.floor(money * C.Profile().gold)
 end
 local function short(money, room, id, qty, total)
   if total > money then return "gold" end
@@ -18,13 +18,13 @@ local function short(money, room, id, qty, total)
 end
 -- What keeps us from buying these goods now: "gold" in the purse, "cap" for the room under the ceiling. Nil when nothing does.
 function C.Short(id, qty, total)
-  local money, room = C.Spendable()
+  local money, room = spendable()
   return short(money, room, id, qty, total)
 end
 -- How many more of these goods we can buy at this price, up to most, and what stops the next one: see C.Short.
 -- qty, total: what the same order already has, nil for nothing. Its goods are no dearer than these.
 function C.Affordable(id, most, unit, qty, total)
-  local money, room = C.Spendable()
+  local money, room = spendable()
   qty, total = qty or 0, total or 0
   local function stops(n) return short(money, room, id, qty + n, total + n * unit) end
   local n = ns.Planner.Most(most, function(k) return not stops(k) end)
