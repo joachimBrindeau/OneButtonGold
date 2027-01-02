@@ -125,6 +125,12 @@ do
   eq(text(), "Free 5 bag slots", "goods in the bank cannot be posted before there is room to fetch them")
   G.bank[5] = 0 eq(text(), "Go to the Auction House to post", "found nowhere: the Auction House tells")
 end
+do -- sold or used by hand while the Auction House is open: it does not lead to where we are
+  C = S.bought() G.bag[5] = 100 G.fire("AUCTION_HOUSE_SHOW") G.second()
+  local l = S.line() eq(l.toPost, 100, "all are there to post")
+  G.add(5, -100)
+  eq(text():find("^Go to the Auction House"), nil, "not sent to where we are") eq(l.toPost, 0, "gone: nothing left to post")
+end
 do
   C = G.start() G.stack = 20 S.planCraft()
   local l = C.Lines()[1]
