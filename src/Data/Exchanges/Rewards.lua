@@ -1,6 +1,31 @@
 -- Reads quest copper and currency before acceptance without selecting a quest. Of the items, only pouches of coins count.
 local _, ns = ...
+local X = ns.Exchanges
 local pending
+
+-- The part of the most that a pouch holds on average: players report 67% to 85%. It counts as much as START pouches we opened.
+local SHARE, START = 0.75, 5
+function X.Coins(pouch)
+  local seen = ns.db.coins[pouch] or { n = 0, copper = 0 }
+  return math.floor((X.COINS[pouch] * SHARE * START + seen.copper) / (START + seen.n))
+end
+
+local counted = {} -- pouches by GUID: LOOT_READY can come twice, and a pouch can be closed and opened again
+ns.On("LOOT_READY", function() -- before auto loot takes the coins
+  for slot = 1, ns.db and GetNumLootItems() or 0 do
+    local guid, copper = GetLootSourceInfo(slot)
+    if GetLootSlotType(slot) == Enum.LootSlotType.Money and guid and not issecretvalue(guid) and not counted[guid] then
+      local pouch = C_Item.GetItemIDByGUID(guid)
+      if X.COINS[pouch] and (copper or 0) > 0 then
+        local seen = ns.db.coins[pouch] or { n = 0, copper = 0 }
+        counted[guid], ns.db.coins[pouch] = true, { n = seen.n + 1, copper = seen.copper + copper }
+        X.Each(function(r)
+          for _, g in ipairs(r.gives or {}) do if g.pouch == pouch then g.qty = X.Coins(pouch) * g.count end end
+        end)
+      end
+    end
+  end
+end)
 
 ns.On("QUEST_DATA_LOAD_RESULT", function(id, ok)
   if pending and pending[id] and not ok then pending[id] = false end
@@ -14,8 +39,7 @@ local function rewards(id)
   end
   for i = 1, GetNumQuestLogRewards(id) do
     local _, _, count, _, _, item = GetQuestLogRewardInfo(i, id)
-    local coins = ns.Exchanges.COINS[item]
-    if coins then gives[#gives + 1] = { key = "g", qty = coins * count } end
+    if X.COINS[item] then gives[#gives + 1] = { key = "g", qty = X.Coins(item) * count, pouch = item, count = count } end
   end
   return gives
 end
