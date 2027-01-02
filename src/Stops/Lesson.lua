@@ -3,8 +3,6 @@ local _, ns = ...
 local L = {}
 ns.Lesson = L
 
-local bid -- a recipe we asked the Auction House for, until it answers: { item, auction, at }
-
 local function nameOf(l) return l.name or ns.Sources.RecipeName(l.recipe) end
 -- The most to pay: what it brings, less the trip.
 local function gold(l) return l.baseCost or l.cost end
@@ -79,13 +77,9 @@ local function buyout(l)
   local A = ns.Auction
   local tiers, commodity = A.Lookup("ah", l.item)
   if not A.Settled(tiers) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
-  local best
-  for _, t in ipairs(not commodity and tiers or {}) do if t.qty > 0 then best = t break end end -- not our own. Equal listings come as one
-  if not best or best.price > limit(l) then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
-  return ns.BuyStep("learn", ns.Name(l.item), ns.Money(best.price), function()
-    bid = { item = l.item, auction = best.auction, at = ns.Asked() }
-    C_AuctionHouse.PlaceBid(best.auction, best.price)
-  end, most(l))
+  local step = A.BuyoutStep(l.item, not commodity and tiers or {}, limit(l), "learn", most(l))
+  if not step then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
+  return not step.capped and step or nil -- no room under the limit on gold at work: the rest goes on
 end
 
 -- The skip button leaves this lesson out. Not while we wait for an answer about it.
@@ -96,7 +90,6 @@ end
 
 -- What can be learned or bought right here.
 function L.Here()
-  if ns.at.ah and bid and ns.Recent(bid.at) then return ns.Buying("learn", ns.Name(bid.item)) end
   local later -- learning closes the window: first everything we came for
   for _, l in ipairs(open()) do
     local pending = l.item and ns.Merchant.Checkout("learn", l.item, { learn = l })
@@ -130,7 +123,7 @@ end
 
 -- Whether going there can work, as far as we know by now.
 local function possible(l)
-  if l.item and ns.Room(l.item) < 1 then return false end
+  if l.item and (ns.Room(l.item) < 1 or ns.Core.Short(l.item, 1, gold(l))) then return false end
   -- Its chain pays first, and more at its worst moment than it costs in the end.
   if l.chain and not ns.Deliveries.Earned(l) and ns.Planner.WayGold(l) > ns.Core.Budget() then return false end
   if l.from == "trainer" then
@@ -180,13 +173,6 @@ function L.Urgent()
   if plan and plan.value and not ns.Deliveries.Active() then return L.Away(true, math.max(0, plan.value)) end
 end
 
-ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
-  if bid and bid.auction == auction then bid = nil ns.Refresh() end
-end)
-ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
-  if bid then bid = nil ns.Refresh() end
-end)
-ns.On("AUCTION_HOUSE_CLOSED", function() bid = nil end) -- Auction/Visit.lua refreshes after clearing ns.at.ah
 -- A larger bag is worn. It is no longer for sale, and the next plan has its room.
 ns.On("BAG_UPDATE_DELAYED", function()
   if moved and ns.Recent(moved.at) then putOn(moved.item) end

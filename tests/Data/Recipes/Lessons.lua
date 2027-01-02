@@ -442,16 +442,16 @@ do
     G.market[50] = listings or { { price, 1 } } G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
     text() G.results(50)
   end
-  auction(300) eq(text(), "Buy Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying Item50")
-  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5002) G.has(text(), "Buying Item50", "a different auction does not answer this purchase")
+  auction(300) eq(text(), "Buy 1 Item50, 300c", "at today's price") G.bid = nil C.Run() eq(G.bid[1], 5001, "that auction") eq(G.bid[2], 300, "at that price") G.has(text(), "Buying 1 Item50")
+  G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5002) G.has(text(), "Buying 1 Item50", "a different auction does not answer this purchase")
   G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5001) eq(OneButtonGoldCharDB.mail[50], 1, "comes by mail") G.fire("AUCTION_HOUSE_CLOSED") G.has(text(), "Get Item50 at a mailbox")
-  auction(300) C.Run() G.has(text(), "Buying Item50")
+  auction(300) C.Run() G.has(text(), "Buying 1 Item50")
   G.clock = G.clock + 31 -- the cached recipe price expired before the close
   local button, searches = nil, #G.searches
   G.ns.UI = { Refresh = function() button = text() end }
   G.fire("AUCTION_HOUSE_CLOSED")
   eq(#G.searches, searches, "closing a pending bid sends no new recipe search")
-  eq(button:find("Buying Item50", 1, true), nil, "the button moves on from the closed auction")
+  eq(button:find("Buying 1 Item50", 1, true), nil, "the button moves on from the closed auction")
   auction(300)
   local looks, openLooks = 0, 0
   G.ns.UI = { Refresh = function()
@@ -462,20 +462,20 @@ do
   eq(looks, 1, "one redraw when closing without a bid")
   eq(openLooks, 0, "which does not treat the closing Auction House as open")
   for _, event in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_CLOSED" }) do
-    auction(300) C.Run() G.has(text(), "Buying Item50")
+    auction(300) C.Run() G.has(text(), "Buying 1 Item50")
     button = nil
     G.ns.UI = { Refresh = function() button = text() end }
     G.fire(event, event == "AUCTION_HOUSE_SHOW_ERROR" and Enum.AuctionHouseError.DatabaseError or 5001)
-    eq(button:find("Buying Item50", 1, true), nil, event .. " ends the wait on the button")
+    eq(button:find("Buying 1 Item50", 1, true), nil, event .. " ends the wait on the button")
     if event == "AUCTION_HOUSE_CLOSED" then
       G.ns.UI = nil G.fire("AUCTION_HOUSE_SHOW")
       local step = G.ns.Lesson.Here()
-      eq(step and step.text:find("Buying Item50", 1, true), nil, "reopening does not bring back the pending bid")
+      eq(step and step.text:find("Buying 1 Item50", 1, true), nil, "reopening does not bring back the pending bid")
     end
   end
   auction(300) C.Run() button = nil G.ns.UI = { Refresh = function() button = text() end }
   G.clock = G.clock + G.ns.ANSWER for _, t in ipairs({ unpack(G.tickers) }) do if not t.dead and t.every == G.ns.ANSWER then t.f(t) end end G.frameEnds()
-  eq(button and button:find("Buying Item50", 1, true), nil, "no answer: the button moves on") eq(button ~= nil, true, "by itself") G.ns.UI = nil
+  eq(button and button:find("Buying 1 Item50", 1, true), nil, "no answer: the button moves on") eq(button ~= nil, true, "by itself") G.ns.UI = nil
   auction(1e8) eq(text():find("Item50"), nil, "too dear now")
   do -- Then only that way goes: the others are not looked for again.
     advise(function() offer(90000) G.scan["50"], G.items[50] = 300, true end)
@@ -488,11 +488,13 @@ do
     G.ns.Worthwhile.Refresh() G.frameEnds(3) eq(looks, 1, "anything else that changes takes one")
     eq(phase("learn")[1].learn.from, "vendor", "which finds the same")
   end
+  auction(300) G.ns.Core.Short = function() return "cap" end -- as when a dearer copy raises what those we own count for
+  eq(text():find("Item50"), nil, "no room under the limit on gold at work") eq(#phase("learn"), 1, "but it stays worth getting")
   -- The game shows equal listings as one, with how many there are.
-  auction(300, { { 300, 3 } }) eq(text(), "Buy Item50, 300c", "one of several at the same price")
-  auction(300, { { 290, 2, true }, { 300, 3 }, { 310, 1 } }) eq(text(), "Buy Item50, 300c", "the cheapest that is not our own, not a dearer single one")
+  auction(300, { { 300, 3 } }) eq(text(), "Buy 1 Item50, 300c", "one of several at the same price")
+  auction(300, { { 290, 2, true }, { 300, 3 }, { 310, 1 } }) eq(text(), "Buy 1 Item50, 300c", "the cheapest that is not our own, not a dearer single one")
   G.bid = nil C.Run() eq(G.bid[1], 5002, "that auction") eq(G.bid[2], 300, "at the price of one")
-  auction(300, { { 290, 2, true } }) eq(text():find("Buy Item50"), nil, "never our own")
+  auction(300, { { 290, 2, true } }) eq(text():find("Buy 1 Item50"), nil, "never our own")
   -- The Leveler profile gets it for its skill, by the same rule. Points before the skill it needs do not count.
   local function leveler(skill, cap)
     return train({ cost = 40, skill = skill }, function() alone() G.rank, G.cap, G.skill = 200, cap, { color = 0 } OneButtonGoldCharDB.mode = "leveler" end)

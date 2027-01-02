@@ -17,7 +17,7 @@ local LEADS = { ["src/Plan/Core.lua"] = true, ["src/Plan/Scans.lua"] = true, ["s
 
 -- Each saved field has one file that writes it, and each game call that spends gold or parts with goods has one that makes it.
 local CALLS = { BuyMerchantItem = "Merchant", BuyTrainerService = "Trainer", CancelAuction = "Auction/Reprice", ConfirmCommoditiesPurchase = "Auction/Buy",
-  PlaceBid = "Lesson", PostCommodity = "Auction/Post", PostItem = "Auction/Post", StartCommoditiesPurchase = "Auction/Buy" }
+  PlaceBid = "Auction/Buy", PostCommodity = "Auction/Post", PostItem = "Auction/Post", StartCommoditiesPurchase = "Auction/Buy", StartItemBuyout = "Auction/Buy" }
 -- Each rule has one file that knows how, and the others ask it: what its code looks like, the files that may, and whom to ask.
 -- Texts are left out of the code, as "".
 local RULES = {

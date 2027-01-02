@@ -134,14 +134,14 @@ function ns.EventRuns(event)
   local at = time({ year = now.year, month = now.month, day = now.monthDay, hour = now.hour, min = now.minute })
   return when and when.start <= at and at < when["end"] or false
 end
--- The event that an entry needs, nil for none.
-local function eventOf(entry)
-  while entry and not entry.e do entry = entry.parent end
-  return entry and entry.e
+-- What an entry, or else the nearest above it, tells in this field.
+local function told(entry, field)
+  while entry and not entry[field] do entry = entry.parent end
+  return entry and entry[field]
 end
 -- True for an entry that needs an event which is not running.
 local function outOfEvent(entry)
-  local event = eventOf(entry)
+  local event = told(entry, "e")
   return event ~= nil and not ns.EventRuns(event)
 end
 -- True when all that is known of an item needs such an event: its sellers are not there.
@@ -223,12 +223,7 @@ end
 
 -- What an exchange asks, see Store.lua: the standing and the event.
 local function limitsOf(group)
-  local min, max, event = nil, nil, eventOf(group)
-  while group and not (min and max) do
-    min, max = min or group.minReputation, max or group.maxReputation
-    group = group.parent
-  end
-  return { min = min, max = max, event = event }
+  return { min = told(group, "minReputation"), max = told(group, "maxReputation"), event = told(group, "e") }
 end
 
 local function questExchange(q, id)

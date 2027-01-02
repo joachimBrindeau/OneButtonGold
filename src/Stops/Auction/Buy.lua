@@ -200,24 +200,34 @@ end)
 -- Items sold one by one. A bid is not a purchase, so wait until it completes.
 local buyouts = {} -- auction -> { id, copper, sent, chain }, chain: the deliveries that asked for the item then
 -- Offers the cheapest one. Blizzard's own window then asks for the second click, for this auction at this price only.
-function A.BuyoutStep(id, tiers, limit)
+-- phase, about: of a lesson. It is one thing that we named with its price, so our click pays for it.
+function A.BuyoutStep(id, tiers, limit, phase, about)
   local goods = ns.Goods(1, id)
-  for _, b in pairs(buyouts) do if b.id == id and ns.Recent(b.sent) then return ns.Buying("ah", goods) end end
+  for _, b in pairs(buyouts) do if b.id == id and ns.Recent(b.sent) then return ns.Buying(phase or "ah", goods) end end
   for _, tier in ipairs(tiers) do
     if tier.price > limit then return end
     if tier.qty > 0 then -- the game shows equal listings as one, and its auction is one of them. None when ours is among them
-      return tooDear(id, 1, goods, tier.price) or ns.BuyStep("ah", goods, ns.Money(tier.price), function()
-        AuctionHouseFrame:StartItemBuyout(tier.auction, tier.price)
-      end, "Your limit is " .. ns.Money(limit), { goods = id })
+      return tooDear(id, 1, goods, tier.price) or ns.BuyStep(phase or "ah", goods, ns.Money(tier.price), function()
+        if phase then C_AuctionHouse.PlaceBid(tier.auction, tier.price)
+        else AuctionHouseFrame:StartItemBuyout(tier.auction, tier.price) end
+      end, about or "Your limit is " .. ns.Money(limit), { goods = id })
     end
   end
 end
+-- Refused, or closed: the button waits no longer. The order stays known, as its answer can still come.
+local function stopWaiting()
+  local waited = false
+  for _, b in pairs(buyouts) do waited, b.sent = waited or b.sent ~= nil, nil end
+  return waited
+end
+ns.On("AUCTION_HOUSE_SHOW_ERROR", function() if stopWaiting() then ns.Refresh() end end)
+ns.On("AUCTION_HOUSE_CLOSED", stopWaiting) -- Visit.lua refreshes after clearing ns.at.ah
 hooksecurefunc(C_AuctionHouse, "PlaceBid", function(auction, copper)
   local info = C_AuctionHouse.GetAuctionInfoByID(auction) -- nil when already sold
   if not info then buyouts[auction] = nil return end
   local id = info.itemKey.itemID
   local shortage = ns.char and A.Shortages(id)
-  buyouts[auction] = { id = id, copper = copper, sent = time(), chain = shortage and shortage.delivery and ns.Deliveries.List() }
+  buyouts[auction] = { id = id, copper = copper, sent = ns.Asked(), chain = shortage and shortage.delivery and ns.Deliveries.List() }
 end)
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)
   local order = buyouts[auction]

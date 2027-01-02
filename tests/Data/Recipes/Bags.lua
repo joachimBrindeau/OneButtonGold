@@ -39,9 +39,9 @@ do -- Several can be worth it, also when we have one already. It is told right a
   G.fire("MERCHANT_CLOSED") G.fire("AUCTION_HOUSE_SHOW") for _ = 1, 3 do G.second() G.frameEnds() end
   C_AuctionHouse.GetAuctionInfoByID = function() return { itemKey = { itemID = 9 } } end
   local function offer() for _ = 1, 3 do local step = G.ns.Lesson.Here() if step and step.text:find("^Buy ") then return step end G.results(9) end end
-  local step = offer() eq(step and step.text, "Buy Item9, 300c", "the first") step.run()
+  local step = offer() eq(step and step.text, "Buy 1 Item9, 300c", "the first") step.run()
   table.remove(G.market[9], 1) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 901) eq(OneButtonGoldCharDB.mail[9], 1, "on its way")
-  step = offer() eq(step and step.text, "Buy Item9, 310c", "then the second, without leaving")
+  step = offer() eq(step and step.text, "Buy 1 Item9, 310c", "then the second, without leaving")
 end
 do -- It is found by the same ways as a recipe: each has its place and stop, and one that failed gives way to the next.
   local first = world()
