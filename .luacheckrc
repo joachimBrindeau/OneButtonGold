@@ -13,7 +13,7 @@ read_globals = {
   "ACCEPT", "CONTINUE", "COMPLETE_QUEST",
   "C_DateAndTime", "C_TaskQuest", "GetLootSlotType", "GetLootSourceInfo", "GetNumLootItems", "GetNumQuestLogRewards", "GetQuestLogRewardInfo", "GetQuestLogRewardMoney", "HaveQuestRewardData",
   "C_QuestOffer", "GetMerchantItemCostInfo", "GetNumQuestCurrencies", "GetNumQuestItems", "GetQuestItemInfo", "GetQuestItemLink",
-  "CallErrorHandler", "CopyTable", "C_AddOnProfiler", "EventRegistry", "GetAddOnMemoryUsage", "UpdateAddOnMemoryUsage",
+  "CallErrorHandler", "CopyTable", "GetOrCreateTableEntry", "C_AddOnProfiler", "EventRegistry", "GetAddOnMemoryUsage", "UpdateAddOnMemoryUsage",
   "PutItemInBag", "ATTC", "ATTACHMENTS_MAX_RECEIVE", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
   "AuctionHouseFrame", "AuctionHouseFrameDisplayMode", "AuctionHouseUtil", "AutoLootMailItem", "bit", "ButtonFrameTemplate_HidePortrait",
   "BuyMerchantItem", "BuyTrainerService", "C_AddOns", "EventUtil", "C_AuctionHouse", "C_Log", "C_Bank", "C_Container", "C_CurrencyInfo", "C_GameRules", "C_GossipInfo", "C_Item", "C_Mail",

@@ -9,6 +9,12 @@ return function()
     for key, value in pairs(source) do copy[key] = type(value) == "table" and not shallow and CopyTable(value) or value end
     return copy
   end
+  GetOrCreateTableEntry = function(t, key, defaultValue)
+    if t[key] ~= nil then return t[key], false end
+    if defaultValue == nil then defaultValue = {} end
+    t[key] = defaultValue
+    return defaultValue, true
+  end
   tCompare = function(a, b) -- one level deep, as the game does by default
     for k, v in pairs(a) do if v ~= b[k] then return false end end
     for k in pairs(b) do if a[k] == nil then return false end end
