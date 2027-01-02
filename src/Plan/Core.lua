@@ -257,10 +257,7 @@ function C.RefreshLessons()
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
       points = saved.point and P.CountedPoints(env.skill.points, env.profile, saved.harder) }, { __index = env })
     ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, C.Loaded)
-  end, function(ok, why)
-    restoring = nil
-    if not ok then error(why) end
-  end)
+  end, function() restoring = nil end)
 end
 
 -- The recipes that touch nothing the player keeps.
@@ -356,10 +353,9 @@ function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
   local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0, doing = "Reading your recipes" } or nil
   making = job
-  ns.Sliced(job and "plan", function() if job then make(job) end end, function(ok, why)
+  ns.Sliced(job and "plan", function() if job then make(job) end end, function()
     if making == job then making = nil end
     ns.Refresh()
-    if not ok then error(why) end
   end, function() return job and not job.ended and making ~= job end)
   ns.Refresh()
 end

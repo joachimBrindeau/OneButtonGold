@@ -73,10 +73,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
       end
       patience = loading and ns.NextLook(patience) or nil -- less and less often
       if loading then C_Timer.After(patience, again) end
-    end, function(ok, why)
-      ns.Refresh()
-      if not ok then error(why) end
-    end, stale)
+    end, ns.Refresh, stale)
     return true
   end
   W.Refresh()

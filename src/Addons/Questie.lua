@@ -50,9 +50,9 @@ end
 
 -- Searches the library, some each frame.
 local function search(kind, run, done)
-  ns.Sliced(kind, run, function(ok, why)
+  ns.Sliced(kind, run, function(ok)
     done(ok)
-    if not ok then changed(why) end
+    if not ok then quests = false end
   end)
 end
 

@@ -50,9 +50,7 @@ local function start()
       end
       X.Add(r)
     end)
-  end, function(ok, why)
-    if ok then built() else X.Clear() error(why) end
-  end)
+  end, function(ok) if ok then built() else X.Clear() end end)
 end
 
 ns.ATTExchangesCached = start

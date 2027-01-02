@@ -133,10 +133,9 @@ local function readSoon()
   reading = true
   C_Timer.After(0, function()
     changed = nil
-    ns.Sliced("recipes", readRecipes, function(ok, why)
+    ns.Sliced("recipes", readRecipes, function()
       reading = nil
       if changed then readSoon() end
-      if not ok then error(why) end
     end)
   end)
 end

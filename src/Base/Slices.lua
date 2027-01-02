@@ -1,7 +1,7 @@
 -- Spreads long work over many frames.
 local _, ns = ...
 
--- Runs a part each frame, up to each coroutine.yield, which may give the seconds to wait. done(ok, why): why it failed.
+-- Runs a part each frame, up to each coroutine.yield, which may give the seconds to wait. done(ok): whether it worked. An error is shown after it.
 -- kind: a name for its time, which is announced at the end as OneButtonGold.Run. Nil when there is nothing to do.
 -- In seconds: work, loading (the waits it asked for), frames (waiting for the next one), and longest, its longest part.
 -- stale: optional, tells that nobody needs the work any more. It then stops, without done.
@@ -37,7 +37,8 @@ function ns.Sliced(kind, run, done, stale)
     end
     time.total = time.work + time.loading + time.frames
     if kind then EventRegistry:TriggerEvent("OneButtonGold.Run", time) end
-    done(ok, why)
+    done(ok)
+    if not ok then CallErrorHandler(why) end
   end
   part()
 end

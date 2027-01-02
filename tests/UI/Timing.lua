@@ -108,10 +108,12 @@ do -- Two at once do not share their times.
   eq(#seen, 2, "both") eq(("%.2f %.2f"):format(seen[1].work, seen[2].work), "0.02 0.08", "each its own work")
 end
 
-do -- One that fails still counts, and still says why.
-  local ns = quiet() local seen, failed = runs(), nil
-  ns.Sliced("broken", function() pass(20) error("boom") end, function(ok, why) failed = not ok and why end)
-  has(failed, "boom") eq(#seen, 1, "counted")
+do -- One that fails still counts, and its error is shown once, after its end.
+  local ns = quiet() local seen, shown, handler = runs(), {}, CallErrorHandler
+  CallErrorHandler = function(why) shown[#shown + 1] = why end
+  ns.Sliced("broken", function() pass(20) error("boom") end, function(ok) eq(ok, false, "told") eq(#shown, 0, "not shown yet") end)
+  CallErrorHandler = handler
+  eq(#shown, 1, "shown once") has(shown[1], "boom") eq(#seen, 1, "counted")
 end
 
 do -- A plan is a run, but not a request that only waits for a scan.
