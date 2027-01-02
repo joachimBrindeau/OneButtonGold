@@ -241,7 +241,7 @@ function Stop.Away()
   local D = ns.Deliveries
   if not D.Ready() then return end
   local s, r = D.Next()
-  local _, why = D.Shortages(ns.Owned)
+  local _, why = D.Shortages()
   if why or s.refused or not (r and r.place) then return end
   local near = ns.Nearest(r.place)
   if not near then return end
@@ -257,7 +257,7 @@ function Stop.Refused()
   local s, r = D.Next()
   local phase = r and r.by.vendor and "vendor" or nil
   if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now", phase) end
-  local _, why = D.Shortages(ns.Owned)
+  local _, why = D.Shortages()
   if why then return step(why, ns.Core.NewPlan, "Delivery waits for a price. Click to look for other work now", phase) end
 end
 

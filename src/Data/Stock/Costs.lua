@@ -26,13 +26,11 @@ end
 function ns.AtWork()
   local total = 0
   for id, unit in pairs(ns.char.paid) do total = total + unit * ns.Owned(id) end
-  local unsold = {}
-  for _, where in ipairs({ "listed", "returning", "expired" }) do
-    for id, qty in pairs(ns.char[where]) do unsold[id] = (unsold[id] or 0) + qty end
-  end
+  local unsold = {} -- what is left of an item for its next record
   for _, p in pairs(ns.char.posted) do
-    local n = math.min(unsold[p.id] or 0, p.qty)
-    total, unsold[p.id] = total + n * p.cost / p.qty, (unsold[p.id] or 0) - n
+    local left = unsold[p.id] or ns.Unsold(p.id)
+    local n = math.min(left, p.qty)
+    total, unsold[p.id] = total + n * p.cost / p.qty, left - n
   end
   return total
 end

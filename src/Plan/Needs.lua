@@ -9,7 +9,7 @@ function ns.Shortages(have, lines)
   have = have or ns.Incoming
   local out, seen = ns.Planner.Shortages(lines, have), {}
   for _, s in ipairs(out) do seen[s.id] = s end
-  for _, s in ipairs(all and ns.Deliveries.Shortages(ns.Owned) or {}) do
+  for _, s in ipairs(all and ns.Deliveries.Shortages() or {}) do
     local other = seen[s.id]
     if other and other.source == "ah" and s.source == "ah" then
       other.qty, other.limit, other.delivery = other.qty + s.qty, math.min(other.limit, s.limit), s.qty
@@ -202,7 +202,7 @@ end
 
 -- Paid materials that the plan does not use: { id, qty, why, advice, act, kept } each.
 -- Goods to post are not materials. act: the step that deals with it, nil when it stays.
-local function leftOver(inMail)
+function ns.LeftOver(inMail)
   local out, need = {}, ns.Planner.Needs(ns.Lines())
   local unused = ns.char.plan and ns.char.plan.unused or {}
   local cleared = ns.char.plan and ns.char.plan.cleared
@@ -237,13 +237,12 @@ local function leftOver(inMail)
   return ns.Planner.SortBy(out, "id")
 end
 
-function ns.LeftOver() return leftOver() end
-
 -- Goods that a vendor should get and the player did not skip. Only a profile that cleans goes there, or to the bank, for them.
+-- here: for a vendor who is already open, whatever the profile.
 ns.ANY_VENDOR = "Repair" -- as Questie names those who repair: all of them trade
-function ns.ToVendor()
-  if not ns.Core.Cleans() then return {} end
-  return tFilter(leftOver(), function(i) return i.act == "vendor" and not ns.Core.Passed(i.pass) end, true)
+function ns.ToVendor(here)
+  if not (here or ns.Core.Cleans()) then return {} end
+  return tFilter(ns.LeftOver(), function(i) return i.act == "vendor" and not ns.Core.Passed(ns.SellKey(i.id)) end, true)
 end
 
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
@@ -255,7 +254,7 @@ function ns.ToCollect()
   if ns.at.mail then return out end
   -- Only goods that are entirely in the mail can get the collect advice.
   if next(ns.char.mail) then
-    for _, i in ipairs(leftOver(true)) do
+    for _, i in ipairs(ns.LeftOver(true)) do
       if i.act == "collect" then out[#out + 1] = { id = i.id, qty = math.min(i.qty, ns.Mailed(i.id)), use = "left" } end
     end
   end

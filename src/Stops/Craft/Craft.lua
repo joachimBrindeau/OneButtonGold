@@ -61,8 +61,7 @@ function M.Prepare()
   for _, line in ipairs(M.Lines()) do
     if line.prof == prof and M.Craftable(line) > 0 then
       if not D.IsCraft(line) and ns.Sources.Cooldown(line.recipe) > 0 then
-        ns.CutCraft(line)
-        ns.ChangedLine(line, "On cooldown")
+        ns.Drop(line, "On cooldown")
       elseif not ns.Sources.Unmet(line.recipe, false) then
         return
       end

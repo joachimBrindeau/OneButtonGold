@@ -92,8 +92,8 @@ function ns.Changed(id, why, name)
 end
 function ns.ChangedLine(line, why) ns.Changed(line.output, why, not line.output and ns.LineName(line) or nil) end
 -- Takes what is left of a line off the plan, and says why.
-function ns.Drop(line, why) ns.Planner.Cut(line, 0) ns.ChangedLine(line, why) end
--- The same for a craft that may be a part: then also for what cannot be made without it.
+function ns.Drop(line, why) ns.CutCraft(line) ns.ChangedLine(line, why) end
+-- The same without a word. For a part, also what cannot be made without it.
 function ns.CutCraft(line)
   ns.Planner.Cut(line, 0)
   if line.part then ns.Planner.Shrink(ns.Lines(), line.output, ns.Incoming(line.output), ns.Incoming) end

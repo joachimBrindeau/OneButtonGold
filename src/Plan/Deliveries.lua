@@ -355,12 +355,10 @@ end
 
 -- The saved crafts still wanted. held: also while the delivery cannot go on, because its materials stay aside until it ends.
 local function knownCraft(line) return ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] end
-local function craftParts(held)
+function D.CraftParts(held)
   if not (held and D.Next() or canSupply()) then return {} end
   return tFilter(ns.char.deliveryCrafts or {}, knownCraft, true)
 end
-
-function D.CraftParts() return craftParts() end
 
 function D.SizeCrafts()
   local lines = D.CraftParts()
@@ -385,7 +383,7 @@ end
 -- What is kept of an item, then the part of it that our own deliveries, their crafts and the plan's resales keep.
 function ns.KeptAside(id, paying)
   local n, other = needed(P.ItemKey(id), nil, paying)
-  local crafts = craftParts(true)
+  local crafts = D.CraftParts(true)
   local materials = crafts[1] and P.Needs(crafts)
   local kept = n + (materials and materials[id] and materials[id].qty or 0) + claimed(P.ItemKey(id))
   return kept, kept - other
@@ -413,15 +411,15 @@ function D.Fetch(have, stock)
   return out
 end
 
-function D.Shortages(have)
+function D.Shortages()
   local out = {}
   if not canSupply() then return out end
   local crafts = D.CraftParts()
   local materials = {}
-  for _, s in ipairs(P.Shortages(crafts, function(id) return supply(id, have(id)) - demand(id) end)) do materials[s.id] = s end
+  for _, s in ipairs(P.Shortages(crafts, function(id) return supply(id, ns.Owned(id)) - demand(id) end)) do materials[s.id] = s end
   for id, b in pairs(ns.char.deliveryBuys or {}) do
     local s = materials[id]
-    local qty = math.min(b.qty, s and s.qty or demand(id) - have(id))
+    local qty = math.min(b.qty, s and s.qty or demand(id) - ns.Owned(id))
     if qty > 0 then
       local seen = b.source == "ah" and ns.Sources.Price(id)
       local unit = b.source == "vendor" and ns.Sources.VendorPrice(id) or seen and seen.now

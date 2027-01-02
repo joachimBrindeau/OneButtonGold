@@ -36,7 +36,7 @@ read_globals = {
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "PlaySound", "PlaySoundFile", "Polestar", "ProfessionsFrame", "QuestieLoader", "RED_FONT_COLOR", "SAVE",
   "ScrollBoxConstants", "ScrollUtil", "SecondsToTime", "securecallfunction", "SetMerchantFilter", "SetOverrideBinding", "SetOverrideBindingClick", "SetTrainerServiceTypeFilter",
   "ShortestPathForever", "SLASH_PING1", "SOUNDKIT", "SquareButton_SetIcon", "StaticPopup_FindVisible", "StopSound", "strsplit", "time",
-  "tAppendAll", "tCompare", "tContains", "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
+  "tAppendAll", "tCompare", "tContains", "tFilter", "tinsert", "TomTom", "TSM_API", "UiMapPoint", "UIParent", "UISpecialFrames", "UnitCastingInfo", "UnitExists",
   "UnitClass", "UnitFactionGroup", "UnitGUID", "UnitLevel", "UnitName", "UnitPosition", "UnitRace",
   "GetNumQuestChoices", "GetQuestID", "GetQuestMoneyToGet", "GetTime", "GetTimePreciseSec", "GetTitleText", "IsQuestCompletable", "QuestFrameDetailPanel",
   "QuestFrameProgressPanel", "QuestFrameRewardPanel", "QuestProgressCompleteButton_OnClick", "QuestRewardCompleteButton_OnClick",

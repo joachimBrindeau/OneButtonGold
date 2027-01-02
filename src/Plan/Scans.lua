@@ -133,7 +133,7 @@ local function answered(added)
 end
 
 -- Reads all prices. old: only when the last complete scan is old.
-local function start(old)
+function C.Scan(old)
   if ns.at.ah and not scan then
     local n = ns.char.scan
     if old and n and n.ended == "done" and ns.Recent(n.at, ns.Sources.NEW) then return ns.Refresh() end
@@ -145,8 +145,6 @@ local function start(old)
   end
   ns.Refresh()
 end
-
-function C.Scan() start() end
 
 -- Meanwhile we look up nothing else: the game answers one search at a time.
 function C.ScanStep()
@@ -303,13 +301,13 @@ function C.Arrive()
   local plan = ns.char.plan
   local stays = not (plan and plan.refresh) and C.GoesOn()
   C.arrived = not stays and "planning" or nil
-  start(true)
+  C.Scan(true)
   if not stays then C.MakePlan() else C.Fresh() end
 end
 
 -- A plan at today's prices: after a scan when they are old.
 function C.NewPlan()
-  start(true)
+  C.Scan(true)
   C.MakePlan()
 end
 

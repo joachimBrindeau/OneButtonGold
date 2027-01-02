@@ -631,7 +631,7 @@ G.has(ns.Merchant.Step().text, "Buy 1 Item1")
 C.Run()
 eq(G.bag[1], 1, "one click covers only the delivery quantity at its own limit")
 G.bag[1] = nil
-eq(ns.Deliveries.Shortages(ns.Owned)[1], nil, "vendor receipts also use the delivery purchase allowance")
+eq(ns.Deliveries.Shortages()[1], nil, "vendor receipts also use the delivery purchase allowance")
 
 -- A line of Item7, made from three Item1, which can all be bought and sold.
 local function product(key, source)
@@ -866,7 +866,7 @@ do -- a round of writs: bought together, handed in one after the other
   eq(#chain.steps, 2, "both quests in one round")
   eq(chain.buys[8].qty, 2, "one order for what both need")
   ns.Deliveries.Set(chain, { round = chain.gain })
-  eq(#ns.Deliveries.Shortages(ns.Owned), 3, "all is bought before the trip")
+  eq(#ns.Deliveries.Shortages(), 3, "all is bought before the trip")
   ns.Deliveries.Adopted({})
   eq(ns.Deliveries.Active(), true, "a new plan keeps the round")
   ns.Time.Left = function() return 1 end

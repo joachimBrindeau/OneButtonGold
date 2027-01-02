@@ -77,20 +77,18 @@ end
 -- Left over goods that the Auction House pays less for than a vendor: one stack for each click, at any vendor we visit.
 -- Never by itself on arrival, and never a stack the plan needs a part of.
 function M.SellStep()
-  for _, i in ipairs(ns.LeftOver()) do
-    if i.act == "vendor" and not ns.Core.Passed(ns.SellKey(i.id)) then
-      local most = math.min(i.qty, ns.VendorStock(i.id))
-      local bag, slot, n = findStack(i.id, 1, most)
-      local unit, paid = ns.Sources.VendorPays(i.id), ns.char.paid[i.id]
-      if n and unit then
-        return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
-          if not ns.at.merchant then return end -- elsewhere the same call would use the item
-          await(i.id, bag, slot, n, unit)
-          C_Container.UseContainerItem(bag, slot)
-        end, "Not in your plan. The Auction House pays less." .. (paid and " They cost you " .. ns.Money(n * paid) or ""), { pass = ns.SellKey(i.id) })
-      end
-      local split = most > 0 and ns.char.keepBags and ns.Core.Cleans() and splitStep(i.id, most)
-      if split then return split end
+  for _, i in ipairs(ns.ToVendor(true)) do
+    local most = math.min(i.qty, ns.VendorStock(i.id))
+    local bag, slot, n = findStack(i.id, 1, most)
+    local unit, paid = ns.Sources.VendorPays(i.id), ns.char.paid[i.id]
+    if n and unit then
+      return ns.Step("sell", ("Sell %s to this vendor, %s"):format(ns.Goods(n, i.id), ns.Money(n * unit)), function()
+        if not ns.at.merchant then return end -- elsewhere the same call would use the item
+        await(i.id, bag, slot, n, unit)
+        C_Container.UseContainerItem(bag, slot)
+      end, "Not in your plan. The Auction House pays less." .. (paid and " They cost you " .. ns.Money(n * paid) or ""), { pass = ns.SellKey(i.id) })
     end
+    local split = most > 0 and ns.char.keepBags and ns.Core.Cleans() and splitStep(i.id, most)
+    if split then return split end
   end
 end

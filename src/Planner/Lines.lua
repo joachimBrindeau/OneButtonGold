@@ -103,7 +103,7 @@ function P.Spare(l) l.spare = true end
 function P.Late(l, late) l.late = late end
 -- Another line has the same goods: this one takes them over. None may sell for less than either line allows.
 function P.Inherit(l, old)
-  local least = math.max(l.unitCost - (l.loss or 0), old.unitCost - (old.loss or 0))
+  local least = math.max(P.Least(l), P.Least(old))
   l.toPost, l.unitCost = l.toPost + old.toPost, math.max(l.unitCost, old.unitCost)
   l.loss = l.unitCost > least and l.unitCost - least or nil
 end

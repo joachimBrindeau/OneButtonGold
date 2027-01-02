@@ -18,7 +18,7 @@ end
 local function allocate(options, selected, earn, have, resale, benefit, claims)
   local choices, quoted, seen = {}, {}, {}
   if resale then
-    choices[1] = { id = resale.output or P.Product(resale), way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
+    choices[1] = { id = P.Product(resale), way = resale.offer, priced = resale.exchange, benefit = benefit, resale = resale }
   end
   for _, o in ipairs(options) do
     if selected[o.learn] and paysBalance(o) then
