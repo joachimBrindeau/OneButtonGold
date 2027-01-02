@@ -430,6 +430,7 @@ The window stages all edits together until Save. Cancel, Escape and closing it d
 - An improvement changes a decision, can be tested, and adds no setting. Replay a new pricing rule on recorded scans first,
   with early and late days compared separately.
 - No fallbacks: when the one way cannot do something, leave it out instead of adding a second way.
-- No new libraries, no code for other clients, no speculative options.
+- Libraries before own code: first what the game ships (`TableUtil`, `FunctionUtil`, `MathUtil`, `Pools`, its templates and mixins), then a maintained one that runs on Lua 5.1, has a fitting license and saves clearly more lines than it adds.
+- No code for other clients, no speculative options.
 - Lua 5.1 syntax only (the game). Local `lua` is newer, so avoid `goto`, `//` and integer-only operators.
 - Do not write to `/Applications/World of Warcraft`.
