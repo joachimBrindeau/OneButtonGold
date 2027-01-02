@@ -54,6 +54,37 @@ end
 local function labels() local out = {} for i, p in ipairs(C.Phases()) do out[i] = p.label end return table.concat(out, ", ") end
 local function section(label) for _, p in ipairs(C.Phases()) do if p.label == label then return p.items end end end
 
+do -- The first leg is refined, even if the earning chain already includes a detour there.
+  local ns, pays, detour
+  start(function()
+    ns = G.ns
+    local here, a, b = ns.Here(), { name = "A" }, { name = "B" }
+    ns.Here = function() return here end
+    ns.Time.Rough = function(from, to) return from == here and (to == a and 30 or 80) or 40 end
+    ns.Time.Way = function(from, to) return ns.Time.Rough(from or here, to) + 10 end
+    ns.Time.Detour = function(place) return 1, place.name end -- the estimate can differ from what the chain paid
+    ns.Exchanges.Ready = function() return true end
+    ns.Exchanges.Quote = function()
+      return function() return { gold = 0, seconds = 5 + detour, stops = { [pays] = detour } } end, function() return 0 end
+    end
+    ns.Sources.EachLesson = function(fn) fn(90, { prof = "Tailoring" }) fn(91, { prof = "Tailoring" }) end
+    ns.Sources.Ways = function(id)
+      local place = id == 90 and a or b
+      return { { recipe = id, from = "vendor", stop = place.name, title = place.name, place = place, seconds = 5, cost = 0,
+        costs = place.name == pays and { { key = "c1", qty = 1 } } or nil } }
+    end
+  end)
+  eq(ns.Recipes.Totals().route.seconds, 100, "40 first leg + 50 second leg + 10 handling")
+  for _, paid in ipairs({ 25, 40 }) do
+    pays, detour = "A", paid ns.Recipes.RouteChanged() settle()
+    local route = ns.Recipes.Totals().route
+    eq(route.stops[1].title, "A", "the first stop does not change")
+    eq(route.seconds, 105, "both route legs and all work, without the " .. paid .. "s detour")
+  end
+  pays, detour = "B", 25 ns.Recipes.RouteChanged() settle()
+  eq(ns.Recipes.Totals().route.seconds, 130, "a later stop can need a separate prerequisite trip")
+end
+
 -- the setting
 start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(185) eq(C.Collecting().name, "Cooking", "the one we chose")
 eq(char.collect, 185, "kept by its skill line") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")

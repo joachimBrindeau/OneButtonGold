@@ -69,9 +69,21 @@ end
 local function refine(found, start)
   local from = nil -- where we stand
   for i = 1, math.min(ASK, #found.stops) do
-    local to = found.stops[i].place
-    if found.stops[i].items[1].way.seconds then
+    local stop = found.stops[i]
+    local to = stop.place
+    if stop.items[1].way.seconds then
       found.seconds = found.seconds + ns.Time.Way(from, to or false) - ns.Time.Rough(i == 1 and start or from, to)
+      if i == 1 and to then
+        -- The route pays for the first leg. The chain's own detour is not that leg: it ends at the Auction House.
+        local name
+        for _, item in ipairs(stop.items) do
+          local chain = item.way.chain
+          if chain and chain.stops then
+            if not name then name = select(2, ns.Time.Detour(to)) end
+            found.seconds = found.seconds - (chain.stops[name] or 0)
+          end
+        end
+      end
     end
     from = to or false
   end
