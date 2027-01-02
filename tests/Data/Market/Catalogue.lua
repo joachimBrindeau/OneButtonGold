@@ -53,4 +53,36 @@ end
 visit(7, { { id = 2, price = 50, stock = -1 } }) eq(OneButtonGoldDB.vendor[5].gone, true, "he does not list it") eq(found(), "", "no second visit")
 visit(7, { { id = 5, price = 45, stock = -1 } }) eq(ns.Sources.VendorPrice(5), 45, "he does: now at the price he asks") eq(select(2, ns.Sources.VendorPrice(5)), nil, "and as many as he has")
 visit(8, { { id = 2, price = 50, stock = -1 } }) eq(OneButtonGoldDB.vendor[5], nil, "another vendor tells nothing about it")
+
+do -- Goods of an event: no vendor has them before it begins and once it is over, also not one we saw with them.
+  local day, entries = 24 * 3600, nil
+  local function event(from, to)
+    world()
+    G.clock = 1000000 * 60
+    time = function(t) return t and os.time(t) or G.clock end
+    OneButtonGoldDB.vendor[5] = { price = 2, who = "Npc 7", at = G.clock - day }
+    entries = { { itemID = 5, e = 14 }, { itemID = 5, parent = { npcID = 7, parent = { e = 14 } } } }
+    ATTC = { GetRawFieldContainer = function() return {} end, GetRawField = function(field, id) return field == "itemID" and id == 5 and entries or nil end,
+      Modules = { Events = { GetEventActive = function() return true end, -- it begins a week early, and does not see the end
+        GetEventNextSchedule = function(e) return e == 14 and { start = G.clock + from, ["end"] = G.clock + to } end } } }
+    return ns.Sources.VendorBlocked(5)
+  end
+  eq(event(-day, 60), nil, "it runs") eq(ns.Sources.VendorPrice(5), 2, "at the price we saw")
+  eq(event(-day, 0), ns.NO_EVENT, "over") eq(ns.Sources.VendorPrice(5), nil, "so nobody sells it")
+  eq(event(day, 2 * day), ns.NO_EVENT, "not yet")
+  entries[3] = { itemID = 5 } eq(ns.Sources.VendorBlocked(5), nil, "also known outside the event")
+  entries = {} eq(ns.Sources.VendorBlocked(5), nil, "nothing known of it")
+  event(-day, 0) ns.Sources.offers[5] = 2 eq(ns.Sources.VendorBlocked(5), nil, "the open window sells it")
+  local function planned(from, to)
+    event(from, to)
+    local line = ns.Planner.NewLine({ key = ns.VendorKey(5), output = 5, yield = 1 }, { { id = 5, qty = 1, unit = 2, source = "vendor" } }, 2,
+      { price = 1000, usual = 1000 })
+    line.left, line.runs = 9, 9
+    OneButtonGoldCharDB.plan = ns.Planner.NewPlan({ line })
+    ns.Merchant.DropBlocked()
+    return #ns.ToBuy()
+  end
+  eq(planned(-day, 60), 1, "a plan buys it while it runs") eq(planned(-day, 0), 0, "and lets go once it is over")
+  ATTC = nil
+end
 GetLibQuestieDB = nil

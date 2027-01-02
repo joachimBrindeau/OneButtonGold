@@ -94,18 +94,42 @@ local function costsOf(o, out)
   return out[1] and out or nil
 end
 
+ns.NO_EVENT = "Its event is not running"
+-- Whether an event runs now, by its schedule: GetEventActive begins a week early, and keeps its answer after the end until a reload.
+local function running(event)
+  local events = ATTC.Modules and ATTC.Modules.Events
+  if not (events and events.GetEventNextSchedule) then return true end
+  local when, now = events.GetEventNextSchedule(event), C_DateAndTime.GetCurrentCalendarTime()
+  local at = time({ year = now.year, month = now.month, day = now.monthDay, hour = now.hour, min = now.minute })
+  return when and when.start <= at and at < when["end"] or false
+end
+-- True for an entry that needs an event which is not running.
+local function outOfEvent(entry)
+  while entry do
+    if entry.e and not running(entry.e) then return true end
+    entry = entry.parent
+  end
+  return false
+end
+-- True when all that is known of an item needs such an event: its sellers are not there.
+function ns.EventOver(item)
+  local att = database()
+  local list = att and att.GetRawField("itemID", item) or {}
+  for _, entry in ipairs(list) do if not outOfEvent(entry) then return false end end
+  return list[1] ~= nil
+end
+
 local recipeSellers = {} -- by NPC ID, as ns.Vendors remembers places by list
 -- Where a recipe comes from: { item, vendor, quest, drops, costs, standing, event } each. vendor: the seller, as ns.Vendors takes it. quest: its ID.
 -- drops: keys as in ns.SourceOf. standing: { faction, value }. event: true while the event it needs is not running.
 function ns.RecipeSources(recipe)
   local att, out = ATTC, {}
-  local events, headers = att and att.Modules and att.Modules.Events, att and att.HeaderConstants or {}
+  local headers = att and att.HeaderConstants or {}
   for _, r in ipairs(entries(recipe)) do
-    local way, from, up, sells = { item = r.itemID }, nil, r, false
+    local way, from, up, sells = { item = r.itemID, event = outOfEvent(r) or nil }, nil, r, false
     while up do
       if up ~= r and not from and (up.questID or up.npcID or up.objectID) then from = up end
       if up.headerID and up.headerID == headers.VENDORS then sells = true end
-      if up.e and events and events.GetEventActive and not events.GetEventActive(up.e) then way.event = true end
       up = up.parent
     end
     if from and from.questID then way.quest = from.questID

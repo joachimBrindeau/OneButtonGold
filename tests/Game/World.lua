@@ -45,6 +45,10 @@ return function()
   print = function(t) G.said[#G.said + 1] = t end
   time = function(t) return t and 0 or G.clock end
   date = os.date
+  C_DateAndTime = { GetCurrentCalendarTime = function()
+    local d = os.date("*t", G.clock)
+    return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour, minute = d.min }
+  end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end

@@ -202,7 +202,7 @@ A module may read another module's table only inside functions, never while load
 ## `ns.Sources`, what we know about the world
 - `EachRecipe(visit)`: every recipe of our professions, known or not. `Open(learn)`: neither learned nor refused by the player.
 - `Price(id)`, `VendorPrice(id)`, `Deposit(id)`, `Sales(name)`, `Sellable(id)`
-- `VendorBlocked(id)`: why no vendor sells it to us, nil when one may. `VendorPays(id)`: what any vendor pays for one.
+- `VendorBlocked(id)`: why no vendor sells it to us, nil when one may. `ns.EventOver(id)` is one reason: all that AllTheThings knows of the item needs an event that is not running by its schedule. What the open window sells is never blocked for that. `VendorPays(id)`: what any vendor pays for one.
 - `SoldOut(offer)`: whether a saved offer had none left, for a day, as vendors restock. An offer he no longer lists is `gone` until seen again. `StockLeft(id)`: how many he had, at least one once he may have restocked.
 - `Recipe(id)`: what we saved of a recipe, known or not. `Places(id)`: where a known one must be made.
 - `SameCosts(a, b)`: whether two lists of costs ask the same. What is unknown is never the same, as a purchase relies on it. `SplitCosts(costs)`: the gold in a list, and the other costs. `CostList(saved)`: the list of costs saved by key.

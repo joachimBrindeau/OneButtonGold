@@ -127,7 +127,9 @@ do
     { itemID = 50, parent = root }, { itemID = 50, cost = 100, parent = { npcID = 2, parent = vendors } },
   }
   G.start() local active = false
-  ATTC = { HeaderConstants = { VENDORS = -58 }, Modules = { Events = { GetEventActive = function(e) return e == 14 and active end } },
+  time = function(t) return t and os.time(t) or G.clock end
+  ATTC = { HeaderConstants = { VENDORS = -58 }, Modules = { Events = { GetEventNextSchedule = function(e)
+    return e == 14 and { start = active and 0 or G.clock + 3600, ["end"] = G.clock + 7200 } end } },
     GetRawFieldContainer = function() return {} end, GetRawField = function(_, id) return id == 90 and list or nil end }
   local s = G.ns.RecipeSources(90)
   eq(#s, 7, "a world drop has no place") eq(s[1].vendor[1], 1, "a vendor") eq(s[1].item, 50, "his item") eq(s[1].costs[1].key, "c3402", "a currency") eq(s[1].costs[1].qty, 240, "how much")

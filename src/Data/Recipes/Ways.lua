@@ -36,7 +36,7 @@ local function more(needs, source)
   if lacks and lacks ~= out[#out] then -- the item may have told it already
     out[#out + 1], out.standing = lacks, out.standing or source.standing
   end
-  if source.event then out[#out + 1] = "Its event is not running" end
+  if source.event then out[#out + 1] = ns.NO_EVENT end
   return out
 end
 
