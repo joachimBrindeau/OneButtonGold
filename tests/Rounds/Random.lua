@@ -750,6 +750,7 @@ local function broken()
   end
   if text:find("from your bank", 1, true) and #ns.ToWithdraw() == 0 then return "nothing in the bank" end
   if text == "Go to the Auction House to post" and not ready then return "nothing to post" end
+  if ns.at.ah and text:find("^Go to the Auction House") then return "sent to the Auction House while it is open: " .. text end
   local missing = unlisted()
   if missing then return missing end
   if ns.at.ah or ns.at.mail then return end
