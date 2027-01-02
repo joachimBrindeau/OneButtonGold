@@ -50,6 +50,7 @@ return function()
     return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour, minute = d.min }
   end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
+  tContains = function(t, wanted) for _, v in ipairs(t) do if v == wanted then return true end end return false end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end

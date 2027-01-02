@@ -25,6 +25,19 @@ for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) 
 eq(offer and offer.stock, 1, "a plan resells no more than that")
 OneButtonGoldDB.vendor[5] = { price = 45, who = "Npc 7", at = time() } eq(ns.Sources.VendorPrice(5), 45, "a price we saw counts more") eq(found(), "", "and needs no first visit")
 world() sellers[5] = nil eq(found(), "", "nobody is known to sell it") eq(ns.Sources.VendorPrice(5), nil, "so a base price alone is no offer")
+do -- ForeverDB tells how many the seller has
+  local function stock(vlim)
+    world() ForeverDBAPI, ForeverDB = { GetDrops = function() end }, { vend = { [5] = { 7 } }, vlim = vlim }
+    eq(found(), "5", "worth a visit")
+    for _, o in ipairs((ns.Sources.Opportunities())) do if o.key == ns.VendorKey(5) then return o.stock, select(2, ns.Sources.VendorPrice(5)) end end
+    error("no offer")
+  end
+  local most, seen = stock({}) eq(most, nil, "no limit") eq(seen, nil, "also as a material")
+  eq(stock({ [7] = { [5] = { 3, 7200 } } }), 3, "no more than he has")
+  ForeverDB.vend = {} eq(select(2, ns.Sources.VendorPrice(5)), 3, "a limit counts by itself")
+  ForeverDB.vlim = {} eq(select(2, ns.Sources.VendorPrice(5)), 1, "unknown: one")
+  ForeverDBAPI, ForeverDB = nil, nil
+end
 world(2000) eq(found(), "", "it costs more than it brings")
 world() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(found(), "", "never suggested") OneButtonGoldDB.never[ns.VendorKey(5)] = nil
 world() found() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(ns.Sources.VendorPrice(5), 50, "never to resell, but still a material at that price")

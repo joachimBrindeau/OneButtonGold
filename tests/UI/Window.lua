@@ -464,7 +464,7 @@ do
   C_AddOns.DoesAddOnExist = function(name) return name == "Polestar" end
   local function row(text) for _, r in ipairs(G.rows) do if r.text == text then return r end end end
   setup = { { name = "Cooking", spell = "Cooking", read = false } } OneButtonGoldFrame:Show() ns.UI.Refresh()
-  eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances", "what it adds")
+  eq(G.rows[1].note, "0 of 1", "they do not count: planning needs none") eq(row("Optional addon: ForeverDB").note, "Drop chances and vendor stock", "what it adds")
   eq(row("Turn on or update Polestar or Shortest Path Forever") ~= nil, true, "installed, but off") eq(row("Optional addon: TomTom") ~= nil, true, "each one")
   setup = nil ns.UI.Refresh() eq(row("Nothing to do yet") ~= nil, true, "still says so") local header = row("Set up more addons") eq(header.note, "7 missing", "one line after the setup")
   eq(row("Optional addon: TomTom"), nil, "closed") G.click(header.row) eq(row("Optional addon: TomTom") ~= nil, true, "a click opens it")

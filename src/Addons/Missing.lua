@@ -8,7 +8,7 @@ local ADDONS = { -- folder: when it is not the name
   { name = "QuestieDB", about = "Vendors and what they sell", has = ns.HasQuestie },
   { name = "Questie", about = "Mailboxes and auctioneers", has = function() return (select(2, ns.HasQuestie())) end },
   { name = "AllTheThings", about = "Where recipes come from", has = ns.HasAllTheThings },
-  { name = "ForeverDB", about = "Drop chances", has = hasForeverDB },
+  { name = "ForeverDB", about = "Drop chances and vendor stock", has = hasForeverDB },
   { name = "TradeSkillMaster", about = "What sells in your region", has = ns.HasTradeSkillMaster },
   { name = "Polestar or Shortest Path Forever", folder = "Polestar", about = "Travel times", has = ns.RoutePlanner },
   { name = "TomTom", about = "An arrow to the next stop", has = ns.HasTomTom },

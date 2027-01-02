@@ -1,4 +1,4 @@
--- Adapts ForeverDB: how often a creature or an object gives an item. It is large, so it loads only when it is asked for.
+-- Adapts ForeverDB: how often a creature or an object gives an item, and how many of it a vendor has. It is large, so it loads only when it is asked for.
 local _, ns = ...
 
 local ADDON = "ForeverDB"
@@ -22,4 +22,14 @@ function ns.Drops(item)
     end
   end
   return out
+end
+
+-- How many of an item this seller has at most, endless when he has no limit. seller: a place of ns.Vendors. Nil when unknown.
+-- Its functions do not tell, so this reads its tables: vend, who sells an item, and vlim, { most, seconds to restock } by seller and item.
+function ns.SellerStock(item, seller)
+  local who = tonumber((seller and seller.unit or ""):match("^Creature(%d+)$"))
+  if not (who and ready() and ForeverDB and ForeverDB.vend and ForeverDB.vlim) then return end
+  local limit = (ForeverDB.vlim[who] or {})[item]
+  if limit then return limit[1] end
+  return tContains(ForeverDB.vend[item] or {}, who) and math.huge or nil
 end
