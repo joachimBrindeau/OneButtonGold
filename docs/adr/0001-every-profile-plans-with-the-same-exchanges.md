@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Every profile plans with the same exchanges
@@ -23,7 +23,7 @@ Planning has one idea in four forms: what can be made or resold (`Opportunities`
 
 ## Order
 
-Each step can be released alone. Steps 1, 2 and 4 must give the same plans as before on recorded scans. Steps 3 and 5 change decisions on purpose, so they are replayed and compared first. `tests/Rounds/Decisions.lua` prints what to compare.
+Each step could be released alone. Steps 1 to 4 are in use, and so are the shared commitments of step 5. Its one search for the cost to earn is left out until a material has an offer that needs it: see there. Steps 1, 2 and 4 had to give the same plans as before on recorded scans. Steps 3 and 5 change decisions on purpose, so they are replayed and compared first. `tests/Rounds/Decisions.lua` prints what to compare.
 
 0. #20 is merged. It owns the record form, and changes the same planner files.
 1. Crafts and resales become exchange records. `kind` is no longer asked. #20 adds a third one, `exchange`, with its own cost, time and limit of one inside the planner: these go into the record too.
