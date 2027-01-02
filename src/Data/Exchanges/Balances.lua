@@ -38,8 +38,7 @@ end
 function S.CostList(saved)
   local out = {}
   for key, qty in pairs(saved) do out[#out + 1] = { key = key, qty = qty } end
-  table.sort(out, function(a, b) return a.key < b.key end)
-  return out
+  return ns.Planner.SortBy(out, "key")
 end
 -- What a list asks of each key. Nil when it is missing, or one of its amounts is unknown.
 local function totals(costs)

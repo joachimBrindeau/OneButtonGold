@@ -16,6 +16,7 @@ local function offer(npc, qty)
   return { itemID = 82, cost = { { "c", 20, qty } }, b = 1, minReputation = { 7, 300 }, maxReputation = { 7, 2000 }, parent = { npcID = npc } }
 end
 local offers = { offer(12, 4), offer(10, 4), offer(11, 6), offer(10, 9), { itemID = 88, providers = { { "c", 20 } }, parent = { npcID = 10 } } }
+offers[#offers + 1] = offer(12, 4) -- repeated entries for the same seller do not repeat it in the offer
 offers[#offers + 1] = { itemID = 83, cost = { { "i", 50 }, { "g", 10 }, { "c", 20, 2 }, { "i", 50, 1 }, { "c", 20, 3 } }, parent = { npcID = 12 } }
 offers[#offers + 1] = { itemID = 83, cost = { { "g", 10 }, { "c", 20, 5 }, { "i", 50 } }, parent = { npcID = 10 } }
 ATTC = {

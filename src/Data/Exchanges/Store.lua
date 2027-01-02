@@ -18,9 +18,8 @@ function X.Clear() all, giving, taking = {}, {}, {} end
 -- Lists an exchange under each balance it gives or takes, once. put: false to take it off those lists.
 local function file(r, put)
   local function under(by, key)
-    local list = by[key] or {}
-    by[key] = list
-    for i = #list, 1, -1 do if list[i] == r then table.remove(list, i) end end
+    local list = GetOrCreateTableEntry(by, key)
+    tDeleteItem(list, r)
     if put then list[#list + 1] = r end
   end
   for _, g in ipairs(r.gives or {}) do under(giving, g.key) end

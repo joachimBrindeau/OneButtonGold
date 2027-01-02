@@ -51,6 +51,21 @@ return function()
   end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
+  GetOrCreateTableEntry = function(t, key, default)
+    local new = t[key] == nil
+    if new then t[key] = default == nil and {} or default end
+    return t[key], new
+  end
+  tDeleteItem = function(t, item)
+    local removed = 0
+    for i = #t, 1, -1 do if t[i] == item then table.remove(t, i) removed = removed + 1 end end
+    return removed
+  end
+  tInsertUnique = function(t, item)
+    for _, v in pairs(t) do if v == item then return end end
+    t[#t + 1] = item
+    return #t
+  end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end
   GetLocale = function() return "enUS" end
