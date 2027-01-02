@@ -141,6 +141,12 @@ do -- easy crafts do not count while a harder recipe of the profession can be ma
   p = level(each, 0, { [4] = "Y" }) eq(find(p, 3) ~= nil, true, "a harder one of another profession changes nothing") eq(p.needs.Y, 200, "each has its own") eq(p.needs.X, nil, "only that one")
   local young = sale(400) young.days = 1
   p = level(each, 0, nil, young) eq(find(p, 3) ~= nil, true, "nor one that cannot be planned at any loss")
+  local function selling(n) -- one product may use 1020 of this budget, and each Item4 costs 500
+    return world(gives(each, 10), { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(400) },
+      profile = { point = 60, skillTime = 0, plain = 0, least = 0.5 }, have = { [4] = n }, budget = 3000 })
+  end
+  p = selling(1) eq(find(p, 3), nil, "room for one more of the hard one") eq(p.needs.X, 200, "at this loss")
+  p = selling(2) eq(find(p, 3) ~= nil, true, "nor one whose goods on sale use up its share of the gold") eq(p.needs, nil, "no loss would help")
   p = level({ [3] = 0.75, [4] = 1 }) eq(find(p, 3) ~= nil, true, "yellow is hard enough") eq(p.needs, nil, "the profession levels")
 end
 

@@ -825,7 +825,8 @@ local function lossNeeded(opps, env, budget)
     local each, prof, room = 0, nil, 0
     if o.recipe then each, prof, room = env.skill.points(o) end
     local c = each >= profile(env).least and room > 0 and candidate(o, any)
-    if c and c.cost <= budget * profile(env).share then
+    -- Within what its goods still to sell leave of its share, as fitBest() asks: else it hides easier crafts and is never made.
+    if c and c.cost <= budget * profile(env).share - about(env.have, c.id) * c.cost / c.yield then
       out[prof] = math.min(out[prof] or math.huge, (c.cost * P.SLIPPAGE - c.income) / each)
     end
   end
