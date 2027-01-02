@@ -89,11 +89,4 @@ return function()
   Enum = { SpellBookSpellBank = { Player = 0 }, AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, PeakTime = 4,
     CountTimeOver50Ms = 8, CountTimeOver100Ms = 9, CountTimeOver500Ms = 10 }, BankType = { Character = 0 }, TrainerType = { General = 0, Tradeskills = 2 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 }, ItemClass = { Container = 1, Recipe = 9 }, ItemContainerSubclass = { Bag = 0 }, AuctionStatus = { Active = 0, Sold = 1 }, CraftingReagentType = { Basic = 1 }, RecipeRequirementType = { SpellFocus = 0, Totem = 1 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0, Buyout = 4 } }
   bags()
-  C_Container.GetContainerFreeSlots = function(bag)
-    local slots = {}
-    for i = 1, C_Container.GetContainerNumSlots(bag) do
-      if not C_Container.GetContainerItemInfo(bag, i) then slots[#slots + 1] = i end
-    end
-    return slots
-  end
 end

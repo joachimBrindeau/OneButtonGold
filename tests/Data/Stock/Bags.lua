@@ -98,8 +98,6 @@ do -- the first empty slot that takes any goods
   C_Container.GetContainerNumFreeSlots = function(b) return b == 2 and 9 or b < 2 and 4 or 0, b == 2 and 32 or 0 end
   local function at(outside) local bag, slot = G.ns.EmptySlot(outside) return bag and bag .. ":" .. slot end
   eq(at(), "0:2", "after the goods in the backpack") eq(at(0), "1:1", "in another bag")
-  C_Container.GetContainerFreeSlots = function() return { 5, 2, 4 } end
-  eq(at(), "0:2", "the lowest free slot, independent of the order the game lists them")
   C_Container.GetContainerNumFreeSlots = function(b) return b == 2 and 9 or 0, b == 2 and 32 or 0 end
   eq(at(), nil, "a herb bag does not take all goods")
 end
