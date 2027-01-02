@@ -57,14 +57,13 @@ local function slots(id)
 end
 -- The bag and slot of the first empty slot for any goods. outside: a bag to leave out, nil for none.
 function ns.EmptySlot(outside)
-  local inBag, at
-  eachBag(function(bag, free, family, size)
-    if inBag or bag == outside or family ~= 0 or free == 0 then return end
-    for slot = 1, size do
-      if not C_Container.GetContainerItemInfo(bag, slot) then inBag, at = bag, slot return end
+  for bag = 0, NUM_BAG_SLOTS do
+    local free, family = C_Container.GetContainerNumFreeSlots(bag)
+    if bag ~= outside and family == 0 and free > 0 then
+      local empty = C_Container.GetContainerFreeSlots(bag)
+      if empty and empty[1] then return bag, math.min(unpack(empty)) end
     end
-  end)
-  return inBag, at
+  end
 end
 -- The smallest bag that takes everything, how many slots it has, 0 for an empty place, the slots of all of these, and
 -- how many each has, smallest first.
