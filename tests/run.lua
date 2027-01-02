@@ -80,6 +80,7 @@ for _, name in ipairs({
   "Data/Stock/Costs",
   "Data/Travel/Vendors",
   "Data/Travel/Time",
+  "Rounds/Travel",
   "Data/Published",
   "Rounds/Random",
   "UI/StepButton",
