@@ -127,3 +127,11 @@ do -- the materials were used up before the player says yes: the game refuses th
   eq(G.bag[1], 0, "none is taken that is not there") eq(line.left, left, "still to do") eq(made(), before, "not made")
   eq(S.text():find("Answer the question", 1, true), nil, "no longer waits for an answer")
 end
+
+do -- the player puts on an enchant of his own while the game asks, and then agrees to ours: from then on it is ours
+  local worn = { bound = true }
+  atWork({ worn = worn })
+  C.Run() G.ns.Settled() C.Run() eq(G.question ~= nil, true, "asks to replace ours")
+  worn.enchant, worn.his = 7, true G.answerEnchant(true)
+  eq(worn.enchant, 90, "replaced") eq(worn.his, nil, "no longer his") G.ns.Settled() has(S.text(), "Craft ", "so the next one may go on it")
+end

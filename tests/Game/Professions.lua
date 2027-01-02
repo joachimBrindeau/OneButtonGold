@@ -73,7 +73,7 @@ return function()
         end
         G.fire("UNIT_SPELLCAST_START", "player", "g", id)
         for item, used in pairs(uses) do G.bag[item] = G.bag[item] - used end
-        g.enchant = id
+        g.enchant, g.his = id, nil -- the player agreed to replace his own
         if G.rank then G.rank = math.min(G.cap, G.rank + 1) end -- each gives a point
         G.fire("BAG_UPDATE_DELAYED") G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
       end
