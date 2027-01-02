@@ -2,7 +2,7 @@
 local _, ns = ...
 
 -- Adds what really happened to the log. kind: planned, bought, failed, crafted, posted, sold, expired, cancelled,
--- changed, held, skipped (for lack of a tool), targetless (for lack of an item to enchant), learned, vendored or delivered.
+-- changed, held, skipped (for lack of a tool), targetless (for lack of an item to enchant), learned, vendored, delivered or looted.
 -- e: { id or name, qty, copper (negative: spent), unit (price for one), profit, gain, why }.
 -- The same thing again, on the same day, adds to its entry, which moves to the end.
 local LOG_DAYS = 14

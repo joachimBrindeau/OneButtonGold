@@ -40,20 +40,36 @@ do -- what pouches really hold
   Enum.LootSlotType = { None = 0, Item = 1, Money = 2 }
   GetNumLootItems = function() return #slots end
   GetLootSlotType = function(i) return slots[i][1] end
-  GetLootSourceInfo = function(i) return slots[i][2], slots[i][3] end
+  GetLootSourceInfo = function(i) return unpack(slots[i], 2) end
   C_Item.GetItemIDByGUID = function(guid) return tonumber(guid:match("^Item%-(%d+)")) end
   local function open(...) slots = { ... } G.fire("LOOT_READY", true) end
   local pouch = { id = "q1", by = { quest = 1 }, gives = { { key = "g", qty = 45000, pouch = 284586, count = 1 } } }
   X.Add(pouch)
   open({ 2, "Creature-1", 900 }, { 2, "Item-5-a", 800 }, { 1, "Item-284586-a", 1 })
   eq(X.Coins(284586), 45000, "not the coins of a corpse or another item, nor goods")
+  local ns, before = G.ns, #G.ns.char.log
+  open({ 2, "Item-284586-mixed", 1000, "Creature-1", 900 }) G.fire("LOOT_SLOT_CLEARED", 1)
+  eq(#ns.char.log, before, "no receipt for a money slot with multiple sources")
   open({ 2, "Item-284586-a", 57000 })
   eq(X.Coins(284586), 47000, "the first one counts as much as each of the five the start stands for")
   eq(X.OfQuest(1).gives[1].qty, 47000, "quests pay the new amount at once")
+  eq(#ns.char.log, before, "opening alone is not a cash receipt")
   G.fire("LOOT_READY", true)
   eq(X.Coins(284586), 47000, "one window counts once")
-  G.fire("LOOT_CLOSED") G.fire("LOOT_READY", true)
+  G.fire("LOOT_CLOSED") G.fire("LOOT_SLOT_CLEARED", 1)
+  eq(#ns.char.log, before, "a cleared slot after closing is not this pouch")
+  G.fire("LOOT_READY", true)
   eq(X.Coins(284586), 47000, "nor again when it is opened a second time")
+  G.fire("LOOT_SLOT_CLEARED", 1)
+  eq(#ns.char.log, before + 1, "taking the pouch money records a cash receipt")
+  local receipt = ns.char.log[#ns.char.log]
+  eq(receipt.kind, "looted", "the receipt names the source of the cash")
+  eq(receipt.id, 284586, "the receipt is for this pouch")
+  eq(receipt.copper, 57000, "the cash is the actual loot, not the forecast")
+  eq(receipt.profit, nil, "cash before input costs is not profit")
+  G.fire("LOOT_SLOT_CLEARED", 1)
+  G.fire("LOOT_READY", true) G.fire("LOOT_SLOT_CLEARED", 1)
+  eq(ns.char.log[#ns.char.log].copper, 57000, "duplicate clears and opens never count cash twice")
   for i = 1, 200 do open({ 2, "Item-284586-" .. i, 57000 }) G.fire("LOOT_CLOSED") end
   assert(X.Coins(284586) > 56500, "after many, what was really in them")
   eq(X.Coins(284585), 18750, "each kind by itself")

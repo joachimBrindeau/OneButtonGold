@@ -10,21 +10,36 @@ function X.Coins(pouch)
   return math.floor((X.COINS[pouch] * SHARE * START + seen.copper) / (START + seen.n))
 end
 
-local counted = {} -- pouches by GUID: LOOT_READY can come twice, and a pouch can be closed and opened again
+local counted, slots = {}, {} -- separate seeing the contents from taking them, once each per pouch GUID
 ns.On("LOOT_READY", function() -- before auto loot takes the coins
-  for slot = 1, ns.db and GetNumLootItems() or 0 do
-    local guid, copper = GetLootSourceInfo(slot)
-    if GetLootSlotType(slot) == Enum.LootSlotType.Money and guid and not issecretvalue(guid) and not counted[guid] then
+  slots = {}
+  for slot = 1, GetNumLootItems() do
+    local guid, copper, other = GetLootSourceInfo(slot)
+    if GetLootSlotType(slot) == Enum.LootSlotType.Money and not issecretvalue(guid) and guid and not issecretvalue(other) and other == nil
+      and not issecretvalue(copper) and (copper or 0) > 0 and counted[guid] ~= "looted" then
       local pouch = C_Item.GetItemIDByGUID(guid)
-      if X.COINS[pouch] and (copper or 0) > 0 then
-        local seen = ns.db.coins[pouch] or { n = 0, copper = 0 }
-        counted[guid], ns.db.coins[pouch] = true, { n = seen.n + 1, copper = seen.copper + copper }
-        X.Each(function(r)
-          for _, g in ipairs(r.gives or {}) do if g.pouch == pouch then g.qty = X.Coins(pouch) * g.count end end
-        end)
+      if X.COINS[pouch] then
+        slots[slot] = { guid = guid, id = pouch, copper = copper }
+        if not counted[guid] then
+          local seen = ns.db.coins[pouch] or { n = 0, copper = 0 }
+          counted[guid], ns.db.coins[pouch] = "seen", { n = seen.n + 1, copper = seen.copper + copper }
+          X.Each(function(r)
+            for _, g in ipairs(r.gives or {}) do if g.pouch == pouch then g.qty = X.Coins(pouch) * g.count end end
+          end)
+        end
       end
     end
   end
+end)
+ns.On("LOOT_CLOSED", function() slots = {} end)
+ns.On("LOOT_SLOT_CLEARED", function(slot)
+  local loot = slots[slot]
+  if not loot then return end
+  slots[slot] = nil
+  if counted[loot.guid] == "looted" then return end
+  counted[loot.guid] = "looted"
+  ns.Log("looted", { id = loot.id, qty = 1, copper = loot.copper })
+  ns.Refresh()
 end)
 
 ns.On("QUEST_DATA_LOAD_RESULT", function(id, ok)

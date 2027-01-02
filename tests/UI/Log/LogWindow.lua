@@ -46,6 +46,18 @@ do -- The total and hourly forecast use the same quest gain.
   eq(rows[4].note, rows[2].note, "the one-hour plan shows the same gain per hour")
 end
 
+do -- A pouch is cash received, not profit.
+  G.start(true)
+  local ns = G.ns
+  ns.Log("looted", { id = 5, qty = 1, copper = 57000 })
+  OneButtonGoldLogFrame:Show()
+  local day, receipt = unpack(OneButtonGoldLogFrame.list.rows)
+  eq(day.note, nil, "gross loot does not add to the day's Earned total")
+  eq(receipt.row.lead.text, "Looted", "the activity names the source")
+  eq(receipt.note, "Received " .. ns.Rounded(57000), "gross loot is shown as received")
+  eq(OneButtonGoldLogFrame.gold.earned.text, "Nothing earned yet", "the earned bar does not include gross cash")
+end
+
 -- The log: what really happened, once, newest first.
 do
   local function rows() local out = {} for i, r in ipairs(OneButtonGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end
