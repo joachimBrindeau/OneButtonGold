@@ -150,6 +150,24 @@ do
     local planning = C.Planning
     C.Planning = function() return true end later() eq(looks, 0, "not while a plan is made")
     C.Planning = planning later() eq(phase("learn") ~= nil, true, "but after it")
+    wait()
+    local W, Src, asked = G.ns.Worthwhile, G.ns.Sources, 0
+    local options, unread = W.Options, Src.UnreadProfession
+    local function finish() for _ = 1, 5000 do if not C.Planning() then break end G.frameEnds() end G.lag = 0 G.frameEnds(4) end
+    W.Options = function(...) asked = asked + 1 return options(...) end
+    local function frames(before)
+      G.lag = 6 before() C.MakePlan() eq(C.Planning(), true, "a plan is being made")
+      local from = G.turn
+      for _ = 1, 5000 do if not C.Planning() then break end G.frameEnds() end
+      local took = G.turn - from
+      finish() return took
+    end
+    local alone = frames(function() end)
+    eq(frames(C.RefreshLessons) <= alone + 1, true, "a look that goes on takes no more than the frame of the click")
+    G.lag = 6 C.MakePlan() asked = 0 Src.UnreadProfession = function() return true end
+    C.MakePlan() Src.UnreadProfession = unread finish()
+    eq(asked, 1, "and by itself when that plan never comes")
+    W.Options = options
     wait() for _ = 1, 20 do C.RefreshLessons() for _ = 1, 30 do G.retry() G.frameEnds() end end
     local longest = 0
     for _, timer in ipairs(G.tickers) do if not timer.dead then longest = math.max(longest, timer.every) end end

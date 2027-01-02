@@ -240,7 +240,9 @@ local function planningEnv(job, recipes)
 end
 
 local restoring
+local recheck -- the recipes worth learning are still to be looked at once the plan in the making is there
 function C.RefreshLessons()
+  if C.Planning() then recheck = true return end -- it looks at them itself, and both at once take twice as long
   if C.Collects() then return ns.Collector.Refresh() end
   if ns.Worthwhile.Refresh() or restoring then return end
   local plan = ns.char.plan
@@ -307,6 +309,7 @@ local function make(job)
   if ns.Exchanges.Ready() and not goals then
     local options
     tell(job, "Checking recipes worth learning")
+    recheck = nil
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
@@ -336,7 +339,8 @@ local function make(job)
   if round then ns.Deliveries.Set(round, { round = round.gain }) end
   arrived()
   ns.Refresh()
-  if goals then return ns.Collector.Refresh() end
+  if goals then recheck = nil return ns.Collector.Refresh() end
+  if not priced then recheck = nil end -- it looks now
   ns.Worthwhile.Score(current, opps, terms, budget, trip, C.Loaded, priced, unfinished)
   if C.Stale() then C.Fresh() end
 end
@@ -344,8 +348,10 @@ function C.MakePlan()
   C.waiting = C.Scanning() -- a request during a scan follows it automatically
   local job = not C.waiting and not ns.Sources.UnreadProfession() and { tries = TRIES, restarts = 0, doing = "Reading your recipes" } or nil
   making = job
+  recheck = recheck or job ~= nil -- a look that goes on stops for it
   ns.Sliced(job and "plan", function() if job then make(job) end end, function()
     if making == job then making = nil end
+    if recheck and not C.waiting then recheck = nil C.RefreshLessons() end -- no plan came, or something changed since it looked
     ns.Refresh()
   end, function() return job and not job.ended and making ~= job end)
   ns.Refresh()
