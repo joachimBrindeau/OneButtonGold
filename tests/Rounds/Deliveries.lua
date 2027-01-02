@@ -826,6 +826,10 @@ do -- goods sold one by one, for a delivery: the game's own window asks for the 
   eq(ns.char.mail[8], 1, "the first is on its way")
   eq(ns.char.deliveryBuys[8].qty, 1, "and one is still allowed")
   eq(ns.db.single[8], nil, "a delivery does not mark its goods as impossible to buy")
+  step = open({ { 90, 2, true }, { 100, 3 } }) -- the game shows equal listings as one, with how many there are
+  G.has(step.text, "Buy 1 Item8, 100c")
+  step.run()
+  eq(G.buyout[1], 802, "one of several at the same price") eq(G.buyout[2], 100, "at the price of one")
   step = open({ { 111, 1 } })
   eq(step.run, nil, "nothing above the limit is offered")
   eq(G.buyout, nil, "nor bought")
