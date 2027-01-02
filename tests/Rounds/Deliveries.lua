@@ -116,6 +116,26 @@ deliver("q11")
 G.bag[1], G.bank[1], ns.char.mail[1] = 5, nil, nil
 eq(ns.Time.Left(), 50, "a turn-in takes ten seconds plus a forty-second trip")
 
+do -- The vendor lies between the Auction House and the delivery.
+  boot()
+  ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, place = "Client", takes = { { { key = "i1", qty = 3 } } } })
+  deliver("q10")
+  G.bag[1], G.bag[5], G.bag[6], ns.char.banked = 3, 1, 1, {}
+  ns.char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 1, 10) })
+  local x = { Auctioneer = 560, [ns.ANY_VENDOR] = 1120, Client = 1680 }
+  ns.Nearest = function(id)
+    if x[id] then return { name = id, continent = 1, at = { x = x[id], y = 0 } } end
+  end
+  ns.ToVendor = function() return G.bag[6] > 0 and { { id = 6, qty = 1 } } or {} end
+  local left = ns.Time.Left()
+  G.has(C.NextStep().text, "Auction House to post")
+  G.place, G.bag[5], ns.Lines()[1].toPost = { 560, 0, 0, 1 }, 0, 0
+  G.has(C.NextStep().text, "Sell 1 Item6")
+  G.place, G.bag[6] = { 1120, 0, 0, 1 }, 0
+  G.has(C.NextStep().text, "Deliver your goods to Client")
+  eq(left, 325, "three forward legs, one post, one sale, one turn-in")
+end
+
 bootQuest(3)
 ns.db.vendor[1] = { price = 100 }
 deliver("q10", { [1] = { qty = 3, unit = 100, source = "vendor" } })

@@ -84,15 +84,6 @@ function T.Left()
       if spot ~= nil or T.Away(to) then go(site, to or false) end
     end
   end
-  if ns.Deliveries.Ready() then
-    for _, s in ipairs(ns.Deliveries.List()) do
-      local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
-      if r and runs > 0 then
-        total = total + runs * T.Pace((r.by.vendor or r.by.use) and "vendor" or "delivery")
-        if r.by.quest or r.by.vendor then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
-      end
-    end
-  end
   for _, c in ipairs(ns.ToCancel()) do
     T.Add(todo, "cancel", c.auction)
     posts = true
@@ -101,6 +92,15 @@ function T.Left()
   for _, i in ipairs(ns.ToVendor()) do
     T.Add(todo, "vendor", i.id)
     go(at.merchant and place or ns.ANY_VENDOR)
+  end
+  if ns.Deliveries.Ready() then
+    for _, s in ipairs(ns.Deliveries.List()) do
+      local r, runs = ns.Exchanges.Get(s.id), ns.Deliveries.Remaining(s)
+      if r and runs > 0 then
+        total = total + runs * T.Pace((r.by.vendor or r.by.use) and "vendor" or "delivery")
+        if r.by.quest or r.by.vendor then go(r.place or r.id, r.place and (ns.Nearest(r.place, spot) or false) or false) end
+      end
+    end
   end
   for _, seconds in pairs(todo) do total = total + seconds end
   if unknown then return end
