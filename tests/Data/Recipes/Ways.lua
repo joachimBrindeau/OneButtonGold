@@ -104,6 +104,15 @@ do
   G.goods[2] = { id = 50, price = 100, stock = -1 }
   local _, changed = ns.Merchant.ScanOffers()
   eq(changed, true, "the new gold listing triggers repricing")
+  local goods = G.goods
+  G.goods = { { id = 2, price = 50, stock = -1 } }
+  ns.Merchant.ScanOffers() ns.Merchant.ClearOffers()
+  eq(select(2, ns.Merchant.ScanOffers()), false, "goods that teach nothing, at the price we know, do not")
+  eq(ns.Merchant.ClearOffers(), false, "nor does leaving him")
+  G.goods[1].price = 60
+  eq(select(2, ns.Merchant.ScanOffers()), true, "another price does")
+  G.goods = goods
+  ns.Merchant.ScanOffers()
   w = from(ways(), "vendor")
   eq(w and w.cost, 100, "the same seller's new gold offer replaces its special offer")
   eq(w.costs, nil, "the new gold listing does not ask for a currency")

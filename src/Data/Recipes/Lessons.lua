@@ -1,14 +1,17 @@
 -- Finds recipes the character can learn: from items or trainers.
 local _, ns = ...
 
+-- True for an item that can be a lesson: what teaches a recipe, or a bag.
+function ns.Sources.MayTeach(item)
+  local class = select(6, C_Item.GetItemInfoInstant(item))
+  return class == Enum.ItemClass.Recipe or class == Enum.ItemClass.Container
+end
+
 -- What the tooltip of an item says. Nil while it still loads.
 local tipLines = ns.Fact(function(item)
   local tip = C_TooltipInfo.GetItemByID(item)
   return tip and tip.lines and #tip.lines >= 2 and tip.lines or nil
-end, function(item) -- a scan brings thousands of others, and the game builds a tooltip at each look
-  local class = select(6, C_Item.GetItemInfoInstant(item))
-  return class == Enum.ItemClass.Recipe or class == Enum.ItemClass.Container
-end)
+end, ns.Sources.MayTeach) -- a scan brings thousands of others, and the game builds a tooltip at each look
 
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil and false when it is
 -- not our profession, nil alone while its tooltip still loads.

@@ -43,15 +43,19 @@ local function scanSpecial(who)
   return offered, changed
 end
 
--- True when a has a price that b does not.
-local function differ(a, b) for id, unit in pairs(a) do if b[id] ~= unit then return true end end return false end
+-- True when a has a price for a lesson that b does not. Other goods cost the same at the counter as away from it.
+local function differ(a, b)
+  for id, unit in pairs(a) do if b[id] ~= unit and ns.Sources.MayTeach(id) then return true end end
+  return false
+end
 
+-- Returns whether all his goods are loaded, and whether he told anything new that recipes worth learning depend on.
 function M.ScanOffers()
   local who, offered, available = UnitName("npc"), {}, {}
   local changed = false
   local loaded, complete = M.EachOffer(function(_, id, unit, stock)
     local seen = ns.db.vendor[id]
-    if stock == 0 and seen and seen.stock ~= 0 then changed = true end
+    if (seen and seen.stock ~= 0 and seen.price or false) ~= (stock ~= 0 and unit) then changed = true end
     offered[id], ns.db.vendor[id] = true, { price = unit, stock = stock, who = who, at = time() }
     if stock ~= 0 then available[id] = unit end
   end)
@@ -75,7 +79,7 @@ function M.ScanOffers()
 end
 
 function M.ClearOffers()
-  local changed = next(ns.Sources.offers) ~= nil
+  local changed = differ(ns.Sources.offers, {})
   ns.Sources.offers = {}
   return changed
 end

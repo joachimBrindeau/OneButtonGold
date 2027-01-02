@@ -57,26 +57,33 @@ end
 -- From QuestieDB and from where the player has been. from: another such place to start at, instead of where we stand.
 -- to: where we go on to, so the least way there and on. By the straight line: one source can have hundreds of places,
 -- and the route planner takes up to 40 ms to tell of one. The times we tell and charge are its own (ns.Time.Way).
-function ns.Nearest(id, from, to)
+-- last: the place we were sent to before. It stays unless another saves a part of the way, or we stand at that one.
+local SAVES = 0.25
+function ns.Nearest(id, from, to, last)
   from = from or ns.Here()
-  local best, least = nil, math.huge
+  local best, least, before = nil, math.huge, nil
   local function look(spots, more)
     for _, v in ipairs(from and spots or {}) do
       local far = ns.Far(from, v) + (to and ns.Far(v, to) or 0) + more
       if far < least or not best then best, least = v, far end
+      if v == last then before = far end
     end
   end
   look(ns.Vendors(id), 0)
   local seen = ns.db.vendor[id]
   look(ns.char.spots[seen and seen.who or id], ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
   if not best and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character
+  if before and least >= before * (1 - SAVES) and not ns.SamePlace(from, best) then return last end
   return best
 end
 
+local sent = {} -- by what we look for, the place the steps lead to from where we stand: a few steps must not change it
 -- The place for a stop of a plan, which goes on to the Auction House: the least way there and on to it.
 function ns.Stop(id, from)
   local start, town = from or ns.Here(), id ~= "Auctioneer" and ns.Nearest("Auctioneer", from)
-  return ns.Nearest(id, from, start and town and town.continent == start.continent and town or nil)
+  local near = ns.Nearest(id, from, start and town and town.continent == start.continent and town or nil, not from and sent[id] or nil)
+  if not from then sent[id] = near end
+  return near
 end
 
 -- For limited stock only the seller who was seen is known to have it.

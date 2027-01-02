@@ -68,6 +68,23 @@ do
   G.place = { 0, 0, 0, 2 } eq(ns.Stop("Mailbox") ~= nil, true, "on another continent: still one of them")
 end
 
+-- On the way to a stop the next one stays the same, unless another is clearly nearer or we stand at it.
+do
+  G.start() local ns = G.ns
+  local boxes = { [1] = { 0, 30 }, [2] = { 30, 0 } }
+  GetLibQuestieDB = function() return { Support = G.zones(),
+    Object = { name = function(id) return "Box " .. id end, spawns = function(id) return { [10] = { boxes[id] } } end } } end
+  QuestieLoader = { ImportModule = function() return { factionSpecificTownsfolk = { Horde = { Mailbox = { 1, 2 } } } } end }
+  local one, two = unpack(ns.Vendors("Mailbox"))
+  local function at(part) -- this part of the way from the first to the second
+    G.place = { one.at.x + (two.at.x - one.at.x) * part, one.at.y + (two.at.y - one.at.y) * part, 0, one.continent }
+    return ns.Stop("Mailbox").name
+  end
+  eq(at(0.48), "Box 1", "the nearest") eq(at(0.52), "Box 1", "a few steps do not change it") eq(ns.Nearest("Mailbox").name, "Box 2", "though another is a little nearer")
+  eq(at(0.7), "Box 2", "one that is clearly nearer does") eq(at(0.48), "Box 2", "and then stays too")
+  eq(at(0), "Box 1", "the one we stand at counts")
+end
+
 -- Questie publishes the faction tables only after its boot coroutine finishes.
 do
   G.start()

@@ -28,6 +28,7 @@ return function()
       local id = tonumber(item) or tonumber(item:match("^Item(%d+)$") or item:match("^item:(%d+)"))
       if not id then return end
       if G.bags[id] then return id, nil, "Bag", nil, nil, 1, 0 end
+      if G.ns and (G.ns.Published.recipes or {})[id] then return id, nil, nil, nil, nil, Enum.ItemClass.Recipe end
       return id, nil, nil, nil, nil, G.items[id] and 4 or 7
     end,
     GetDetailedItemLevelInfo = function(id) if G.levels[id] == nil then return 1 end return G.levels[id] or nil end,
