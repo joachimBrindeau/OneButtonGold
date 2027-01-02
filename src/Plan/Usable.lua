@@ -37,6 +37,11 @@ function ns.PostingStock(id)
   local n, loc = ns.PlanPostable(id)
   return ns.AfterDeliveries(id, n), loc
 end
+-- Where the goods of a line to post are: "bags", "bank" or "nowhere". Nil when a delivery keeps them.
+function ns.PostingPlace(id)
+  if ns.PostingStock(id) > 0 then return "bags" end
+  return ns.PlanBank(id) > 0 and "bank" or ns.KeptAside(id) == 0 and "nowhere" or nil
+end
 -- What can be posted without waiting for mail.
 function ns.PlanAtHand(id) return ns.PlanPostable(id) + ns.PlanBank(id) end
 -- What a vendor may have of what is in the bags.

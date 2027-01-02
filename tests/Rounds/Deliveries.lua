@@ -118,7 +118,7 @@ eq(ns.Time.Left(), 50, "a turn-in takes ten seconds plus a forty-second trip")
 
 bootQuest(3)
 ns.db.vendor[1] = { price = 100 }
-deliver("q10", { [1] = { qty = 3, unit = 100 } })
+deliver("q10", { [1] = { qty = 3, unit = 100, source = "vendor" } })
 G.clock = G.clock + ns.Sources.OLD + 1
 G.lastScan()
 local regularPlan = ns.char.plan
@@ -130,7 +130,7 @@ eq(ns.KeptAside(1), 3, "replanning still leaves the vendor delivery reserved")
 
 bootQuest(3)
 G.bag[1] = 1
-deliver("q10", { [1] = { qty = 2, unit = 100 } })
+deliver("q10", { [1] = { qty = 2, unit = 100, source = "ah" } })
 local _, ah = ns.ToBuy()
 eq(ah[1] and ah[1].qty, 2, "the delivery buys just the missing copies")
 eq(ns.BuyLimit(ns.Shortages()[1]), 110, "delivery goods use the same ten-percent minimum margin")
@@ -488,7 +488,7 @@ eq(ns.Deliveries.List()[1].done, 1, "the result confirms the use even before inp
 
 bootQuest(3)
 G.bag[1], G.questLog[10] = 3, true
-deliver("q10", { [1] = { qty = 1, unit = 100 } })
+deliver("q10", { [1] = { qty = 1, unit = 100, source = "ah" } })
 G.questItems = { { 1, 3 } }
 G.questWindow(10, "reward", 0)
 G.refusal = "No hay espacio"
@@ -517,7 +517,7 @@ eq(#G.vendored, 1, "unrelated work still proceeds while the delivery waits")
 
 bootQuest(3)
 G.bag[1], G.market[1] = 1, { { 100, 50 } }
-deliver("q10", { [1] = { qty = 2, unit = 100 } })
+deliver("q10", { [1] = { qty = 2, unit = 100, source = "ah" } })
 G.fire("AUCTION_HOUSE_SHOW")
 for _ = 1, 3 do C.NextStep() G.results(1) end
 G.has(C.NextStep().text, "Buy 2 Item1")
@@ -538,7 +538,7 @@ eq(#ns.Shortages(), 0, "lost stock does not restore the spent purchase allowance
 boot()
 ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 1 } } } })
 G.scan["8"] = 100
-deliver("q10", { [8] = { qty = 1, unit = 100 } })
+deliver("q10", { [8] = { qty = 1, unit = 100, source = "ah" } })
 C_AuctionHouse.PlaceBid(9, 100)
 eq(ns.char.deliveryBuys[8].qty, 1, "placing a bid does not spend the allowance")
 G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
@@ -551,7 +551,7 @@ for _, hadDelivery in ipairs({ true, false }) do
   boot()
   ns.Exchanges.Add({ id = "q10", by = { quest = 10 }, takes = { { { key = "i8", qty = 1 } } } })
   G.scan["8"] = 100
-  local order = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [8] = { qty = 1, unit = 100 } } }
+  local order = { steps = { { id = "q10", alt = 1, runs = 1 } }, buys = { [8] = { qty = 1, unit = 100, source = "ah" } } }
   if hadDelivery then ns.Deliveries.Set(order) end
   C_AuctionHouse.PlaceBid(9, 100)
   if hadDelivery then ns.Deliveries.TurnedIn(10) end
@@ -569,7 +569,7 @@ do
   end
   G.scan["8"] = 100
   ns.Deliveries.Set({ steps = { { id = "q10", alt = 1, runs = 1 }, { id = "q11", alt = 1, runs = 1 } },
-    buys = { [8] = { qty = 2, unit = 100 } } })
+    buys = { [8] = { qty = 2, unit = 100, source = "ah" } } })
   C_AuctionHouse.PlaceBid(9, 100)
   ns.Deliveries.TurnedIn(10)
   G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9)
@@ -580,7 +580,7 @@ boot()
 ns.Exchanges.Add({ id = "q12", by = { quest = 12, starter = 1 }, limits = { once = true },
   takes = { { { key = "i1", qty = 1 } } } })
 G.bag[1] = 1
-local chain = { steps = { { id = "q12", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100 } } }
+local chain = { steps = { { id = "q12", alt = 1, runs = 1 } }, buys = { [1] = { qty = 1, unit = 100, source = "ah" } } }
 ns.Deliveries.Set(chain)
 eq(C.NextStep().item, 1, "the starter item is a separate secure offer")
 G.questWindow(12, "detail")
@@ -623,7 +623,7 @@ eq(#G.vendored, 1, "the merchant sale happens on the button")
 
 bootQuest(1)
 ns.db.vendor[1] = { price = 100 }
-deliver("q10", { [1] = { qty = 1, unit = 100 } })
+deliver("q10", { [1] = { qty = 1, unit = 100, source = "vendor" } })
 ns.Planner.Shortages = function() return { { id = 1, qty = 3, unit = 100, limit = 110, source = "ah" } } end
 G.goods = { { id = 1, price = 100, stock = 3 } }
 G.fire("MERCHANT_SHOW")
@@ -647,7 +647,7 @@ end
 do
   bootQuest(1)
   ns.db.vendor[1] = { price = 100 }
-  deliver("q10", { [1] = { qty = 1, unit = 100 } })
+  deliver("q10", { [1] = { qty = 1, unit = 100, source = "vendor" } })
   table.insert(ns.Lines(), product("r7", "ah"))
   G.fire("AUCTION_HOUSE_SHOW")
   local shops, auction = ns.ToBuy()
@@ -688,7 +688,7 @@ end
 
 bootQuest(3)
 quest(11, 2)
-deliver("q10", { [1] = { qty = 2, unit = 100 } })
+deliver("q10", { [1] = { qty = 2, unit = 100, source = "ah" } })
 G.bag[1], G.questLog[11] = 3, true
 eq(#ns.Shortages(), 0, "an unrelated accepted quest cannot authorize another purchase")
 eq(ns.KeptAside(1), 5, "the unrelated quest still reserves its own goods")
@@ -808,7 +808,7 @@ do -- goods sold one by one, for a delivery: the game's own window asks for the 
     G.items[8], G.scan["8"], G.market[8], G.gold = true, 100, listings, gold or 100000
     AuctionHouseFrame.StartItemBuyout = function(_, auction, copper) G.buyout = { auction, copper } end
     G.buyout = nil
-    deliver("q10", { [8] = { qty = 2, unit = 100 } })
+    deliver("q10", { [8] = { qty = 2, unit = 100, source = "ah" } })
     G.fire("AUCTION_HOUSE_SHOW")
     for _ = 1, 3 do C.NextStep() G.results(8) end
     return C.NextStep()

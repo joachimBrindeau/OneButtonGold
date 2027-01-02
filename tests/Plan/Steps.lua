@@ -58,6 +58,8 @@ do -- goods to post are no materials, in the bank either
   OneButtonGoldCharDB.returning = { [5] = 100 } local back = ns.Time.Left()
   OneButtonGoldCharDB.returning, G.bag[5], S.line().toPost = {}, 100, 100
   eq(back > ns.Time.Left() and ns.Time.Left() > none, true, "cancelled goods: the time to collect them and to post them again")
+  ns.KeptAside = function(id) return id == 5 and 100 or 0, 0 end
+  eq(ns.PostingPlace(5), nil, "a delivery keeps them") eq(ns.Time.Left(), none, "so no time to post them, as no step leads there")
 end
 materials() G.bank[1] = 50 has(text(), "Buy 150 Item1, 15000c") -- never pays for what the bank has
 

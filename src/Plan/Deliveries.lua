@@ -68,11 +68,6 @@ function D.Set(chain, owner)
       gain = owner and owner.round and (s.gain or 0),
       accepted = onQuest or nil, incompleteAtAccept = onQuest and not C_QuestLog.IsQuestFlaggedCompleted(quest) or nil }
   end
-  local buys = {}
-  for id, b in pairs(chain.buys) do
-    local vendor = not b.source and ns.Sources.VendorPrice(id)
-    buys[id] = { qty = b.qty, unit = b.unit, source = b.source or (vendor and vendor <= b.unit and "vendor" or "ah") }
-  end
   local crafts = {}
   for id, m in pairs(chain.makes or {}) do
     local recipe = ns.char.recipes[m.recipe]
@@ -82,7 +77,7 @@ function D.Set(chain, owner)
     crafts[#crafts + 1] = line
   end
   ns.char.deliveryCrafts = P.PartsFirst(P.SortBy(crafts, "output"))
-  ns.char.deliveries, ns.char.deliveryBuys = out, buys
+  ns.char.deliveries, ns.char.deliveryBuys = out, CopyTable(chain.buys)
   ns.char.deliveryOwner, ns.char.deliveryEnd = owner, nil
   ns.char.deliveryAt = #out > 0 and time() or nil
   D.SizeCrafts()

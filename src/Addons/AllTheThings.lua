@@ -67,7 +67,7 @@ end
 
 -- What an item asks before it teaches a recipe or a rank, however we get it: { skill, level, lacks, standing }, each nil when unknown or not asked.
 -- lacks: the spell of a specialization we do not have. standing: { faction, value }.
--- AllTheThings tells it, or else Blizzard's data tells the standing.
+-- AllTheThings tells it, but the standing comes from Blizzard's data when that has it.
 local STANDING = { [4] = 3000, [5] = 9000, [6] = 21000, [7] = 42000 } -- where friendly, honored, revered and exalted begin
 function ns.ItemAsks(recipe, item)
   local out, special = {}, ATTC and ATTC.SkillDB and ATTC.SkillDB.SpecializationSpells or {}
@@ -79,7 +79,7 @@ function ns.ItemAsks(recipe, item)
     end
   end
   local told = (ns.Published.recipes or {})[item]
-  if told and STANDING[told[6]] then out.standing = out.standing or { told[5], STANDING[told[6]] } end
+  if told and STANDING[told[6]] then out.standing = { told[5], STANDING[told[6]] } end
   return out
 end
 
@@ -91,6 +91,26 @@ local function costsOf(o, out)
     elseif c[1] == "g" then out[#out + 1] = { key = "g", qty = c[2] } end
   end
   return out[1] and out or nil
+end
+
+-- Adds up what is asked twice. starter: the item that begins a quest, which it takes too.
+local function mergedCosts(costs, starter)
+  local byKey, out = {}, {}
+  for _, cost in ipairs(costs) do
+    local total = byKey[cost.key]
+    if total then
+      total.qty = total.qty and cost.qty and total.qty + cost.qty
+    else
+      byKey[cost.key], out[#out + 1] = cost, cost
+    end
+  end
+  if starter then
+    local key = ns.Planner.ItemKey(starter)
+    local total = byKey[key]
+    if not total then out[#out + 1] = { key = key, qty = 1 }
+    elseif total.qty then total.qty = math.max(total.qty, 1) end
+  end
+  return ns.Planner.SortBy(out, "key")
 end
 
 ns.NO_EVENT = "Its event is not running"
@@ -142,7 +162,8 @@ function ns.RecipeSources(recipe)
       if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end
       for _, npc in ipairs(r.crs or { r.cr }) do way.drops[#way.drops + 1] = "c" .. npc end
     end
-    way.costs, way.standing = costsOf(r) or from and costsOf(from), r.minReputation or from and from.minReputation
+    local costs = costsOf(r) or from and costsOf(from)
+    way.costs, way.standing = costs and mergedCosts(costs), r.minReputation or from and from.minReputation
     if way.quest or way.vendor or way.drops[1] then out[#out + 1] = way end
   end
   return out
@@ -195,25 +216,6 @@ local function limitsOf(group)
     group = group.parent
   end
   return { min = min, max = max, event = event }
-end
-
-local function mergedCosts(costs, starter)
-  local byKey, out = {}, {}
-  for _, cost in ipairs(costs) do
-    local total = byKey[cost.key]
-    if total then
-      total.qty = total.qty and cost.qty and total.qty + cost.qty
-    else
-      byKey[cost.key], out[#out + 1] = cost, cost
-    end
-  end
-  if starter then
-    local key = ns.Planner.ItemKey(starter)
-    local total = byKey[key]
-    if not total then out[#out + 1] = { key = key, qty = 1 }
-    elseif total.qty then total.qty = math.max(total.qty, 1) end
-  end
-  return ns.Planner.SortBy(out, "key")
 end
 
 local function questExchange(q, id)

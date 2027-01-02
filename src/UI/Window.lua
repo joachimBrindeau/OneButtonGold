@@ -57,18 +57,14 @@ end
 
 function ns.UI.Create()
   ns.UI.frame = ns.UI.NewWindow("OneButtonGoldFrame", NAME, "size", { list = true, insetBottom = 44 }) -- room for the main button only
-  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, nil, ns.UI.ToggleSettings, SETTINGS,
+  ns.UI.frame.amount = ns.UI.IconButton(ns.UI.frame, -33, ns.UI.GEAR_ATLAS, ns.UI.ToggleSettings, SETTINGS,
     "Click for settings", function()
     local plan = ns.char.plan or {}
     return plan.budget and "Your plan could spend up to " .. ns.Money(plan.budget) .. "."
   end)
-  ns.UI.frame.amount:SetNormalAtlas(ns.UI.GEAR_ATLAS)
-  ns.UI.frame.amount:SetHighlightAtlas(ns.UI.GEAR_ATLAS, "ADD")
-  ns.UI.frame.refresh = ns.UI.IconButton(ns.UI.frame, -52, nil, ns.Core.RefreshPlan, "Refresh plan",
+  ns.UI.frame.refresh = ns.UI.IconButton(ns.UI.frame, -52, "UI-RefreshButton", ns.Core.RefreshPlan, "Refresh plan",
     function() return not ns.Core.Planning() and "Click to make a new plan" or nil end,
     function() return ns.Core.Planning() and "Your new plan is being made" or ns.Core.Suggestion() or "What you bought and made so far still counts" end)
-  ns.UI.frame.refresh:SetNormalAtlas("UI-RefreshButton")
-  ns.UI.frame.refresh:SetHighlightAtlas("UI-RefreshButton", "ADD")
   ns.UI.frame.log = ns.UI.IconButton(ns.UI.frame, -14, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", function() ns.UI.log:SetShown(not ns.UI.log:IsShown()) end,
     "Log", "Click to see what you earned, and what was bought, made, posted and sold")
   ns.UI.CreateStepButton(ns.UI.frame)

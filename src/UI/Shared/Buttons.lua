@@ -40,13 +40,15 @@ function ns.UI.Explain(button, title, hint, about)
   button:SetScript("OnLeave", GameTooltip_Hide)
 end
 
--- An icon at the top right of a window, x from its edge.
-function ns.UI.IconButton(owner, x, texture, run, ...)
+-- An icon at the top right of a window, x from its edge. art: an atlas, or the path of a texture.
+function ns.UI.IconButton(owner, x, art, run, ...)
   local button = CreateFrame("Button", nil, owner)
   button:SetSize(16, 16)
   button:SetPoint("TOPRIGHT", x, -34)
   ns.UI.Explain(button, ...)
-  if texture then button:SetNormalTexture(texture) button:SetHighlightTexture(texture, "ADD") end
+  local kind = art:find("\\", 1, true) and "Texture" or "Atlas"
+  button["SetNormal" .. kind](button, art)
+  button["SetHighlight" .. kind](button, art, "ADD")
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:SetScript("OnClick", run)
   return button

@@ -37,10 +37,9 @@ local function received(id, qty, unit, resale)
 end
 
 -- Waits until bought goods reach the bags, and counts them then. resale: the line these goods are for, nil for materials.
-local function await(id, want, unit, resale, red, delivery, forDelivery)
+local function await(id, want, unit, resale, red, delivery)
   local net = 0 -- goods that left the bags must come back before new ones count as bought
-  local stack = { id = id, resale = resale ~= nil, due = want, at = ns.Asked(), red = red,
-    delivery = delivery, forDelivery = delivery ~= nil or forDelivery }
+  local stack = { id = id, resale = resale ~= nil, due = want, at = ns.Asked(), red = red, delivery = delivery }
   buying, awaited[id] = stack, stack
   ns.Watch(id, function(change)
     if stack.due <= 0 then return end
@@ -104,7 +103,7 @@ hooksecurefunc("BuyMerchantItem", function(slot, qty)
     if not s then return end
     local want = math.min(s.qty, M.Ordered(slot, qty) + (coming and coming.due or 0))
     if want > 0 then
-      await(id, want, unit, s.line, red, nil, s.delivery ~= nil)
+      await(id, want, unit, s.line, red, s.delivery and ns.Deliveries.Next() or nil)
       buying.several = coming ~= nil
     end
   end)
@@ -273,7 +272,7 @@ end
 function M.Step(unasked)
   if arriving() then
     local progress
-    if not buying.forDelivery then
+    if not buying.delivery then
       for _, s in ipairs(ns.Purchases()) do
         if s.id == buying.id and not s.delivery and (s.line ~= nil) == buying.resale then progress = ns.ItemProgress(s) break end
       end

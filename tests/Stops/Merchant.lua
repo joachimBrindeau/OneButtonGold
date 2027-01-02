@@ -191,6 +191,17 @@ do
   eq(G.gold, gold - 40, "once the delivery is covered, the craft can buy its own copy")
 end
 
+do -- bought by hand in his window: it uses up what was approved for the delivery, as our own click does
+  local _, ns = deliverySupply(2, 20, "vendor")
+  G.goods = { offer(2, 20, 10) }
+  opens()
+  G.slow = true
+  BuyMerchantItem(1, 1)
+  eq(ns.char.deliveryBuys[2].qty, 1, "not before the goods arrive")
+  G.add(2, 1)
+  eq(ns.char.deliveryBuys[2].qty, 0, "nothing more may be bought for it")
+end
+
 for _, expensive in ipairs({ true, false }) do
   local core, ns = deliverySupply(1, 100, "vendor")
   local why = expensive and "120c each; limit 110c" or ERR_NOT_ENOUGH_MONEY

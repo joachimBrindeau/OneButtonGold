@@ -21,10 +21,10 @@ local function post(inBags)
   if ns.at.ah and ns.Auction.SilentPost() then return ns.Auction.NoPricesStep() end
   for _, line in ipairs(ns.Lines()) do
     if ns.ReadyToPost(line) then
-      local here = ns.PostingStock(line.output) > 0
-      local nowhere = not here and not inBags and ns.KeptAside(line.output) == 0 and ns.PlanBank(line.output) == 0
+      local place = ns.PostingPlace(line.output)
+      local nowhere = not inBags and place == "nowhere"
       if nowhere and ns.at.ah then P.Recheck(line, ns.PlanAtHand(line.output)) -- they left since we came: counted as at a new visit
-      elseif nowhere or here and not ns.at.ah then return auctionTrip("post", "post") end
+      elseif nowhere or place == "bags" and not ns.at.ah then return auctionTrip("post", "post") end
     end
   end
 end

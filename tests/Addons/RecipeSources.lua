@@ -141,5 +141,10 @@ do
   eq(s[1].standing[2], 9000, "standing") eq(s[2].quest, 600, "a quest") eq(s[2].costs[1].key, "i77", "what it takes") eq(table.concat(s[3].drops, " "), "c7 c8", "creatures")
   eq(s[4].drops[1], "c9", "one creature") eq(s[5].drops[1], "c5", "one who is no vendor") eq(s[5].event, true, "not during its event") eq(s[6].drops[1], "o6", "an object")
   eq(s[7].costs, nil, "gold is no special cost") active = true eq(G.ns.RecipeSources(90)[5].event, nil, "its event runs")
+  list[1].cost = { { "c", 3402, 5 }, { "c", 3402, 7 } }
+  s = G.ns.RecipeSources(90)[1].costs eq(#s, 1, "one cost for what is asked twice") eq(s[1].qty, 12, "all of it")
+  eq(G.ns.ItemAsks(90, 50).standing[2], 9000, "the standing it tells, when Blizzard's data has none")
+  G.ns.Published.recipes = { [50] = { 0, 90, 197, 1, 576, 6 } }
+  eq(G.ns.ItemAsks(90, 50).standing[2], 21000, "Blizzard's own comes first")
   eq(#G.ns.RecipeSources(91), 0, "unknown") ATTC = nil eq(#G.ns.RecipeSources(90), 0, "not installed")
 end

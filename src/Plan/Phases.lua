@@ -26,11 +26,7 @@ function C.Refused()
     elseif delivery and delivery.by.item then add(key, "delivery", delivery.by.item) end
   end
   local function name(i) return i.name or ns.Name(i.id) end
-  table.sort(out, function(a, b)
-    local x, y = name(a), name(b)
-    if x ~= y then return x < y end
-    return a.never < b.never
-  end)
+  table.sort(out, function(a, b) return ns.Planner.Before({ name(a), a.never }, { name(b), b.never }) end)
   return out
 end
 
@@ -51,11 +47,8 @@ end
 -- and what all of them cost (note), in gold or in what else the vendor takes.
 -- Those of one vendor come together, and the Auction House last, as the trip ends there.
 -- lead: what the first column of a section tells of each item, see LEAD in PlanRows.lua. None: no such column.
-local function bySeller(a, b)
-  if a.source ~= b.source then return a.source == "vendor" end
-  if a.seller ~= b.seller then return (a.seller or "") < (b.seller or "") end
-  return a.at < b.at
-end
+local function sellerOrder(i) return { i.source == "vendor" and 0 or 1, i.seller or "", i.at } end
+local function bySeller(a, b) return ns.Planner.Before(sellerOrder(a), sellerOrder(b)) end
 function C.Phases()
   local buy, cost, craft, post, seconds = {}, 0, {}, {}, 0
   local sell, keep = {}, {} -- what we do not post now: to sell to a vendor, or to keep. kept: what for, see advice() in Needs.lua
