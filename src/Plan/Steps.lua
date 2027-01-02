@@ -200,6 +200,13 @@ local function nextStep()
   if ns.char.limit and ns.char.plan and ns.char.plan.at and C.Budget() <= 0 then
     return ns.Step("plan", "All your gold is at work. Come back when goods have sold", nil, "The gear above changes your limit")
   end
+  local _, _, sales = ns.Ledger.Coming()
+  if sales.due and sales.copper >= GetMoney() then -- it at least doubles what the next plan can use
+    local due = date("*t", sales.due)
+    return ns.Step("plan", "Waiting for " .. ns.Rounded(sales.copper) .. " from your sales", C.NewPlan,
+      ("The first gold comes by mail at about %s. A new plan follows once you collect it. Click to look again now"):format(
+        GameTime_GetFormattedTime(due.hour, due.min, true)))
+  end
   local stuck = C.LossNeeded()[1]
   if stuck then
     return ns.Step("plan", ("%s needs a loss of %s a point"):format(stuck.prof, ns.Money(stuck.loss)), nil,

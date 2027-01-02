@@ -125,7 +125,7 @@ do -- a craft counts for the skill of a part, however deep, and a loop of recipe
   eq(P.InChain("a", function(craft) return craft == "c" end, makers), true, "through a part") eq(P.InChain("a", function() return false end, makers), false, "none")
 end
 
-do -- easy crafts do not count while a harder recipe of the profession can be made, also when that needs a higher loss
+do -- easy crafts do not count while a harder recipe of the profession is planned. Where none fits, they do
   local function level(each, loss, profs, price)
     local w = { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = price or sale(400) },
       profile = { point = 60, skillTime = 0, plain = 0, least = 0.5 }, loss = loss }
@@ -135,7 +135,7 @@ do -- easy crafts do not count while a harder recipe of the profession can be ma
   local points = P.CountedPoints(gives(each, 10), { least = 0.5 }, { X = true })
   eq(P.GivesSkill(recipe(3, {}), points), false, "the easy one gives none that count") eq(P.GivesSkill(recipe(4, {}), points), true, "the hard one does")
   eq(P.GivesSkill(recipe(3, {}), P.CountedPoints(gives(each, 10), { least = 0.5 })), true, "nothing harder: it counts")
-  p = level(each) eq(#p.lines, 0, "no green craft instead of the orange one") eq(p.needs.X, 200, "tells the loss it needs")
+  p = level(each) eq(find(p, 4), nil, "the orange one loses too much") eq(find(p, 3) ~= nil, true, "so the green one levels") eq(p.needs.X, 200, "and the plan still tells the loss a harder one needs")
   p = level(each, p.needs.X) eq(find(p, 4).runs, 10, "which is enough") eq(find(p, 3), nil, "still no green one") eq(p.needs, nil, "nothing more to accept")
   p = level({ [3] = 0.25 }) eq(find(p, 3) ~= nil, true, "green when nothing harder is known") eq(p.needs, nil, "no loss would help")
   p = level(each, 0, { [4] = "Y" }) eq(find(p, 3) ~= nil, true, "a harder one of another profession changes nothing") eq(p.needs.Y, 200, "each has its own") eq(p.needs.X, nil, "only that one")
@@ -145,7 +145,7 @@ do -- easy crafts do not count while a harder recipe of the profession can be ma
     return world(gives(each, 10), { recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(9000), [4] = sale(400) },
       profile = { point = 60, skillTime = 0, plain = 0, least = 0.5 }, have = { [4] = n }, budget = 3000 })
   end
-  p = selling(1) eq(find(p, 3), nil, "room for one more of the hard one") eq(p.needs.X, 200, "at this loss")
+  p = selling(1) eq(find(p, 3) ~= nil, true, "the easy one meanwhile") eq(p.needs.X, 200, "room for one more of the hard one, at this loss")
   p = selling(2) eq(find(p, 3) ~= nil, true, "nor one whose goods on sale use up its share of the gold") eq(p.needs, nil, "no loss would help")
   p = level({ [3] = 0.75, [4] = 1 }) eq(find(p, 3) ~= nil, true, "yellow is hard enough") eq(p.needs, nil, "the profession levels")
 end

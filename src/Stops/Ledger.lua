@@ -24,7 +24,7 @@ end
 
 -- Money still to come, in copper: in the mailbox, from auctions if all of them sell, and from those that sold but whose
 -- money is not in the mail yet. As last seen, plus the sales that were paid out since.
--- The last: { copper, { name, qty, copper }... }, one for each product, the first to come first.
+-- The last: { copper, due, { name, qty, copper }... }, one for each product, the first to come first. due: when that one comes.
 function L.Coming()
   local seen, now, auctions = ns.char.cash or { copper = 0, at = 0 }, time(), 0
   local mailbox, sales, byName = seen.copper, { copper = 0 }, {}
@@ -53,6 +53,7 @@ function L.Coming()
     if left > 0 then
       local net = ns.Planner.Net(k.unit * left)
       if k.due > now then
+        sales.due = sales.due or k.due
         local s = byName[k.name]
         if not s then s = { name = k.name, qty = 0, copper = 0 } byName[k.name], sales[#sales + 1] = s, s end
         s.qty, s.copper, sales.copper = s.qty + left, s.copper + net, sales.copper + net

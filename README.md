@@ -41,7 +41,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
 4. Choose a profile at the top left of the window to switch right away: the old plan is cleared and a new one follows. Goods waiting to be posted stay. With Leveler or Learner, choose the profession in the menu beside it. You can also choose it in the gear's settings and save it with your other changes:
    - Earner: the most gold per hour, for as long as you play. A plan can take minutes or hours.
    - Crafter: more AFK. Crafting time does not count, so it plans long crafts that run while you are away from the keyboard.
-   - Leveler: only levels your professions, all of them or the one you choose beside the profile or in settings. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while you can make an orange or yellow one of that profession. It loses no gold for a point until you set an allowed loss there. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
+   - Leveler: only levels your professions, all of them or the one you choose beside the profile or in settings. Every craft it plans gives skill, the hardest recipes first. It leaves out green recipes while an orange or yellow one of that profession fits your gold and the loss you allow. It loses no gold for a point until you set an allowed loss there. When a profession needs a higher loss to level, the list tells how much. How often a yellow or green recipe gives a point is an estimate. The button also leads to the next rank when that allows more skill.
    - Learner: leads to every recipe of the profession you choose beside the profile or in settings. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
    - Cleaner: sells what is in your bags and bank for the most gold. It crafts your goods first when that pays more, and buys missing materials for it, then uses the Auction House or a vendor, whichever brings more. Quest items, equipment sets, crafting tools, soulbound goods that are not grey, and goods without a known price stay. Right-click a row and choose "Never suggest" for what you want to keep, such as potions.
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
@@ -65,7 +65,7 @@ The refresh icon beside the gear makes a new plan at any time. Away from the Auc
 ## How it picks crafts and Auction House trades
 
 - It picks what earns the most gold per hour, without a limit on how long a plan takes, and only products that still profit when their materials cost 10% more. Leveler only plans crafts that give skill, also within the loss you accept.
-- Without a limit, a plan spends up to half of the gold you carry. With one, it spends at most what your materials and unsold goods leave of it.
+- Without a limit, a plan spends up to half of the gold you carry. With Leveler it can spend most of a small purse, up to 1 gold. With a limit, it spends at most what your materials and unsold goods leave of it.
 - It puts about a third of what a plan may spend into one product at most.
 - It checks prices again before the first purchase, and drops or shrinks what no longer pays.
 - Every material has a price limit. At the Auction House, you click to buy and click again to confirm the final price.

@@ -879,11 +879,16 @@ function P.Plan(opps, env, budget)
   local needs = lossNeeded(opps, env, budget)
   local terms = skilled(env, best.wage, needs)
   local plan = bestPlan(opps, terms, budget)
+  -- Where no harder recipe fits the gold and the accepted loss, easy ones count after all: they raise skill, and bring gold for the others.
+  local harder, stuck = {}, {}
+  for prof, loss in pairs(needs) do (plan.points and plan.points[prof] and harder or stuck)[prof] = loss end
+  if next(stuck) then
+    terms = skilled(env, best.wage, harder)
+    plan = bestPlan(opps, terms, budget)
+  end
   plan.listed = nil
-  for prof, loss in pairs(needs) do
-    if loss > terms.loss and not (plan.points and plan.points[prof]) then
-      P.NoteLoss(plan, prof, wholeSilver(loss))
-    end
+  for prof, loss in pairs(stuck) do
+    if loss > terms.loss then P.NoteLoss(plan, prof, wholeSilver(loss)) end
   end
   if not plan.points and not skillOnly(terms) then return best, terms end
   plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing

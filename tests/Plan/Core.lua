@@ -108,6 +108,25 @@ end
 C.Skip(C.Lines()[2]) eq(#C.Lines(), 1, "one skipped") eq(find(5) ~= nil, true, "the right one") C.MakePlan() eq(#C.Lines(), 2, "back in the next plan")
 
 C = flip() C.SetLimit(5000000) eq(C.Budget(), 1000000, "never more than we own") C.SetLimit(nil) eq(C.Budget(), 500000, "half by default")
+do -- most of a small purse where only skill counts, without a jump as it grows
+  C = flip()
+  local function budget(money, mode) G.gold, OneButtonGoldCharDB.mode = money, mode return C.Budget() end
+  eq(budget(3000, "earner"), 1500, "half of a small purse too") eq(budget(3000, "leveler"), 2700, "most of it")
+  eq(budget(15000, "leveler"), 10000, "up to a gold") eq(budget(20000, "leveler"), 10000, "then half") eq(budget(50000, "leveler"), 25000, "of a larger one")
+  C.SetLimit(1000) eq(budget(3000, "leveler"), 1000, "never above the limit of the player")
+end
+do -- nothing to do, and the gold of sales is on its way
+  C = flip() S.drop() local char = OneButtonGoldCharDB
+  char.plan = { lines = {}, at = G.clock }
+  char.sold = { { key = "a", name = "Item3", left = 2, due = G.clock + 600, unit = 1000 }, { key = "b", name = "Item3", left = 1, due = G.clock + 60, unit = 1000 } }
+  G.gold = 2851 eq(text():find("Waiting for"), nil, "not when we carry more than that")
+  G.gold = 2850 has(text(), "from your sales") local at = date("*t", G.clock + 60)
+  has(C.NextStep().about, ("%02d:%02d"):format(at.hour, at.min)) eq(C.NextStep().run, C.NewPlan, "the player can still ask for a plan")
+  for _, k in ipairs(char.sold) do k.due = G.clock end eq(text():find("Waiting for"), nil, "nor once it has come")
+  C = G.start(true) S.drop() OneButtonGoldFrame:Show() G.frameEnds(3)
+  local old = { lines = {}, at = G.clock, scanned = G.clock } OneButtonGoldCharDB.plan, OneButtonGoldCharDB.scanned = old, G.clock
+  G.openMail() G.closeMail() G.frameEnds(3) eq(OneButtonGoldCharDB.plan ~= old, true, "leaving the mailbox makes the new plan")
+end
 do -- The 52c ask beats the vendor's 50c price, but its proceeds do not.
   C = flip()
   G.scan["5"] = 52
