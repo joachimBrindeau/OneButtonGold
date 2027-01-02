@@ -98,5 +98,26 @@ function T.Trip(id)
   local here, town = ns.Here(), ns.Nearest("Auctioneer") or false
   local name, spot = T.VendorOf(id)
   local straight = spot and here and town and not ns.SamePlace(here, town) and T.Way(nil, town) or 0
-  return { stop = "at " .. name, seconds = math.max(0, T.Way(nil, spot) + T.Way(spot, town) - straight) }
+  return { stop = "at " .. name, place = spot, seconds = math.max(0, T.Way(nil, spot) + T.Way(spot, town) - straight) }
+end
+-- What visiting the vendors of these trips on one way saves, against a trip for each. By the straight line, as the route planner is
+-- too slow to ask for every pair. Never more than all but the longest trip.
+function T.Saved(trips)
+  local here, town = ns.Here(), ns.Nearest("Auctioneer")
+  if not (here and town) then return 0 end
+  local stops, apart, sum, most = {}, 0, 0, 0
+  local straight = ns.SamePlace(here, town) and 0 or T.Rough(here, town)
+  for _, t in ipairs(trips) do
+    if t.place then
+      stops[#stops + 1] = { place = t.place }
+      apart = apart + T.Rough(here, t.place) + T.Rough(t.place, town) - straight
+      sum, most = sum + t.seconds, math.max(most, t.seconds)
+    end
+  end
+  if #stops < 2 then return 0 end
+  local together, from = -straight, here
+  for _, s in ipairs(ns.Planner.Order(stops, here, { far = T.Rough, pause = ns.Pause }, town)) do
+    together, from = together + T.Rough(from, s.place), s.place
+  end
+  return math.max(0, math.min(apart - together - T.Rough(from, town), sum - most))
 end

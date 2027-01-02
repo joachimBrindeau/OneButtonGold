@@ -66,3 +66,16 @@ for what, w in pairs({ supply = { ore = 400, budget = 1e9 }, gold = { ore = 1e6,
   eq(F.find(p, 3) ~= nil and F.find(p, 1, true) ~= nil, true, "made with its part: " .. what)
   eq(looks < 1000, true, "without trying each batch: " .. looks .. " looks, short of " .. what)
 end
+
+do -- vendors on one way: the second costs only what it adds to it
+  local function two(saves)
+    return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 6, 1 }) }, prices = { [3] = sale(2000), [4] = sale(1500) }, vendor = { [1] = 500, [6] = 500 },
+      seconds = function() return 1 end, spots = { ["at 1"] = true, ["at 6"] = true },
+      saved = function(stops) return stops == "at 1\nat 6" and saves or 0 end,
+      errand = function(todo, kind, id) if kind == "vendor" then todo["at " .. id] = 5000 end end })
+  end
+  eq(#two(0).lines, 1, "a trip of its own does not pay")
+  local both = two(4900)
+  eq(#both.lines, 2, "beside the first it does")
+  eq(both.seconds < 2 * 5000, true, "and the plan counts the way once")
+end

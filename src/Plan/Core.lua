@@ -217,7 +217,7 @@ local function planningEnv(job, recipes)
   local trip = cached(function(id) return (loaded(job, function() return ns.Time.Trip(id) end)) end)
   local have, held = cached(stock)
   local free, materials = cached(material)
-  local space = cached(ns.Space)
+  local space, spots = cached(ns.Space), {}
   local env = {
     profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
     recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
@@ -231,8 +231,14 @@ local function planningEnv(job, recipes)
     end, pause = ns.Pause, tell = function(stage, ...) STAGES[stage](job, ...) end,
     errand = function(todo, kind, id) -- every plan goes to the Auction House and the mailbox: only vendors are a choice
       ns.Time.Add(todo, kind, id)
-      if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
-    end,
+      if kind ~= "vendor" then return end
+      local t = trip(id)
+      todo[t.stop], spots[t.stop] = t.seconds, t
+    end, spots = spots, saved = cached(function(stops)
+      local trips = { strsplit("\n", stops) }
+      for i, stop in ipairs(trips) do trips[i] = spots[stop] end
+      return ns.Time.Saved(trips)
+    end),
   }
   return env, held, materials
 end

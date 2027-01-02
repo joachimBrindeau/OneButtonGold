@@ -346,11 +346,22 @@ local function sameRoom(seen, stock, left)
   return (seen.carried == 0 or (full.carried or 0) + seen.carried <= most) and (seen.goods == 0 or (full.goods or 0) + seen.goods <= most)
 end
 
--- The seconds of the errands in todo that the plan does not have yet.
-local function newTrips(todo, stock)
-  local trips = 0
-  for what, s in pairs(todo) do if not stock.todo[what] then trips = trips + s end end
-  return trips
+-- The seconds of the errands in todo that the plan does not have yet. Stops share one way: a new one costs what it adds to it.
+-- todo.stops: those of the plan with the new ones, as one sorted text, so that a fit sees when they change.
+local function newTrips(todo, stock, env)
+  local trips, new = 0, {}
+  for what, s in pairs(todo) do
+    if what ~= "stops" and not stock.todo[what] then
+      trips = trips + s
+      if env.spots and env.spots[what] then new[#new + 1] = what end
+    end
+  end
+  if not new[1] then return trips end
+  local before = stock.todo.stops
+  if before then tAppendAll(new, { strsplit("\n", before) }) end
+  table.sort(new)
+  todo.stops = table.concat(new, "\n")
+  return math.max(0, trips - env.saved(todo.stops) + (before and env.saved(before) or 0))
 end
 
 -- Takes the items that a resale's price was quoted with out of what we own. What the plan already uses must be bought again:
@@ -472,7 +483,7 @@ local function try(c, n, stock, left, share, env)
     after.goods[c.id] = (after.goods[c.id] or 0) + n * c.yield
   end
   local more = moreLoads(after, stock, env)
-  local trips = newTrips(after.todo, stock) + more * P.TRIPS
+  local trips = newTrips(after.todo, stock, env) + more * P.TRIPS
   seconds = seconds + trips
   local counted, waits = seconds, waiting(c, n, worth, env)
   if points > 0 and gain >= 0 then
@@ -516,7 +527,7 @@ local function refused(c, stock, left, share, env)
   most = P.Most(most, affordable)
   if not c.id or profile(env).skillTime < 1 and skilled then return most end -- its time may count for nothing
   env.errand(todo, "post", c.id)
-  local wage, trips, each, work = env.wage or 0, newTrips(todo, stock), gain, 0
+  local wage, trips, each, work = env.wage or 0, newTrips(todo, stock, env), gain, 0
   if env.points and c.o.recipe then work = env.points(c.o) * env.point end
   work = work - crafting(c.o, 1, env) * (env.wage or 0)
   gain = gain * c.part(1) + work -- no batch sells a larger part than one
@@ -657,6 +668,8 @@ local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post",
+--       spots: { [what] = true } for errands that are stops on one way, saved(stops) -> the seconds that going to all of these at once
+--       saves, asked with their names on a line each. Optional, together
 --       fills(id, n, slots) -> the part of the free bags that n of an item fill, with so many slots more. Optional
 --       deposit(id) -> copper for one or nil, asked only when some may expire, skip = { [key] = true },
 --       paid(id) -> the most we paid for one we own | nil. Optional

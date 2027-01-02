@@ -149,6 +149,23 @@ do -- a vendor whose place nobody knows is not on the way: he costs the least th
   eq(G.ns.Time.Trip(5).seconds, 80, "far from the Auction House") G.place = { 5000, 0, 0, 1 } eq(G.ns.Time.Trip(5).seconds, 80, "as beside it")
   G.place = { 0, 0, 0, 1 }
 end
+do -- vendors on one way share it
+  G.start() G.map = 11
+  G.place = { 0, 0, 0, 1 }
+  OneButtonGoldCharDB.spots = { Auctioneer = { { name = "Auctioneer", continent = 1, map = 11, x = 1, y = 1, at = { x = 0, y = 0 }, folk = {} } } }
+  local T = G.ns.Time
+  local town = G.ns.Nearest("Auctioneer")
+  local function trip(x)
+    local place = { name = "N" .. x, continent = 1, at = { x = x, y = 0 } }
+    return { place = place, seconds = 2 * T.Rough(town, place) }
+  end
+  local near, far, behind = trip(5000), trip(5200), trip(-5000)
+  eq(T.Saved({ near }), 0, "one has nothing to share")
+  eq(math.floor(T.Saved({ near, far }) + 0.5), math.floor(near.seconds / 2 + far.seconds / 2 - T.Rough(near.place, far.place) + 0.5), "side by side: one way there and back")
+  eq(math.floor(T.Saved({ near, behind }) + 0.5), 0, "on opposite sides: nothing")
+  eq(T.Saved({ near, { place = false, seconds = 80 } }), 0, "nor with one whose place nobody knows")
+  eq(T.Saved({ near, { place = far.place, seconds = 50 } }), 50, "never more than the shorter trips cost")
+end
 do -- the vendor name alone does not identify a stop
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
   local ns, x = G.ns, 570

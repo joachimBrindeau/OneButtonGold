@@ -316,7 +316,7 @@ return function(reload)
   GetCVarBool = function(name) assert(name == "enablePings") return G.pings end
   UnitGUID = function(unit) if unit == "npc" then return G.npc end assert(unit == "softinteract") return G.reach end
   issecretvalue = function(v) return v == "secret" end
-  strsplit = function(_, s) local out = {} for part in s:gmatch("[^-]+") do out[#out + 1] = part end return unpack(out) end
+  strsplit = function(by, s) local out = {} for part in s:gmatch("[^%" .. by .. "]+") do out[#out + 1] = part end return unpack(out) end
   SetOverrideBindingClick = function(_, _, key, button) assert(not G.combat, "protected in combat") G.keys[key] = button end
   UIParent, Minimap, MerchantFrame, MailFrame, ProfessionsFrame = G.frame(), G.frame(), G.frame(), G.frame(), G.frame()
   UIParent.right, UIParent.w = 2000, 2000

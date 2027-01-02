@@ -31,6 +31,7 @@ local function plan(w)
   env.profile = profile(w.profile or { point = w.points and (w.worth or 60) })
   env.rate, env.daily, env.fills, env.slots = w.rate, w.daily, w.fills, w.slots
   env.paid, env.pays, env.pause, env.tell = w.paid, w.pays, w.pause, w.tell
+  env.spots, env.saved = w.spots, w.saved
   env.skill = w.points and { points = w.points, loss = w.loss or 0 }
   return P.Plan(opps, env, w.budget or 1000000)
 end
