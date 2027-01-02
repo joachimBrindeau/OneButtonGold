@@ -55,7 +55,7 @@ local function left(p, n)
   A.CountPost(p.id, n, p.unit or p.bid)
   -- By item, not by line: a new plan may have replaced the line meanwhile.
   ns.Posted(p.id, n)
-  ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss, ns.TakeOwn(p.id, n))
+  ns.Ledger.Posted(p.id, n, p.cost, p.gain, p.loss, ns.TakeOwn(p.id, n), p.deposit)
   ns.Log("posted", { id = p.id, qty = n, unit = p.unit })
 end
 -- Goods left the bags: those of the post with just as many, else of the oldest first. Returns how many are of no post.
@@ -72,13 +72,13 @@ end
 local function bookedCost(line) return ns.char.paid[line.output] or line.unitCost end
 
 -- Waits until posted goods leave the bags, and counts them then.
-local function await(line, loc, qty, unit, item, bid)
+local function await(line, loc, qty, unit, item, bid, deposit)
   local id = line.output
   forget(function(p) return p.id == id and late(p) end) -- a newer one of the same goods can still be on its way
   -- What they really cost, as in the gold at work: the plan may have expected more. Crafting more can change both before these goods leave the bags.
   local cost, gain = bookedCost(line), line.price and ns.Planner.Net(line.price) - bookedCost(line)
   posting = { id = id, loc = loc, sent = time(), text = "Posting " .. ns.Goods(qty, id), left = qty, qty = qty, item = item,
-    unit = unit, bid = bid, cost = cost, gain = gain, loss = line.loss, answer = A.TakePostPrice(id) }
+    unit = unit, bid = bid, cost = cost, gain = gain, loss = line.loss, deposit = deposit, answer = A.TakePostPrice(id) }
   awaited[#awaited + 1] = posting
   ns.Watch(id, function(change)
     forget(function(p) return not ns.at.ah and late(p) end)
@@ -88,8 +88,19 @@ local function await(line, loc, qty, unit, item, bid)
   end, "post")
 end
 
+local function depositFor(id, loc, duration, qty, item)
+  local total
+  if item then total = C_AuctionHouse.CalculateItemDeposit(loc, duration, qty)
+  else total = C_AuctionHouse.CalculateCommodityDeposit(id, duration, qty) end
+  if total then
+    ns.db.deposit[id] = total / qty
+    return ns.db.deposit[id]
+  end
+end
+
 local function post(line, loc, qty, unit, status)
-  await(line, loc, qty, unit, status ~= Enum.ItemCommodityStatus.Commodity)
+  local item = status ~= Enum.ItemCommodityStatus.Commodity
+  await(line, loc, qty, unit, item, nil, depositFor(line.output, loc, ns.POST_FOR, qty, item))
   posting.run = true
   ours = true
   if status == Enum.ItemCommodityStatus.Commodity then
@@ -108,18 +119,18 @@ local function lineOf(id)
 end
 -- After every post, ours too: what its deposit is. By hand, goods we paid for count as when we post them, or their cost
 -- would leave the gold at work. Others are the player's own.
-local function posted(id, loc, qty, unit, deposit, item, bid)
-  if deposit then ns.db.deposit[id] = deposit / qty end
-  local line = not ours and lineOf(id)
-  if line then await(line, loc, ns.char.paid[id] and qty or math.min(qty, ns.ToPost(id)), unit, item, bid) end
+local function posted(loc, duration, qty, unit, item, bid)
+  local id = not ours and ns.char and C_Item.GetItemID(loc)
+  if not id then return end
+  local deposit = depositFor(id, loc, duration, qty, item)
+  local line = lineOf(id)
+  if line then await(line, loc, ns.char.paid[id] and qty or math.min(qty, ns.ToPost(id)), unit, item, bid, deposit) end
 end
 hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, unit)
-  local id = ns.char and C_Item.GetItemID(loc)
-  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateCommodityDeposit(id, duration, qty)) end
+  posted(loc, duration, qty, unit)
 end)
 hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, duration, qty, bid, unit)
-  local id = ns.char and C_Item.GetItemID(loc)
-  if id then posted(id, loc, qty, unit, C_AuctionHouse.CalculateItemDeposit(loc, duration, qty), true, bid) end
+  posted(loc, duration, qty, unit, true, bid)
 end)
 
 -- Blizzard confirms the cached location before the goods leave the bags.

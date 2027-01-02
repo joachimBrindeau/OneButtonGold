@@ -5,8 +5,10 @@ local text, line, arrive, bought = S.text, S.line, S.arrive, S.bought
 local C
 
 -- We sell 100 Item5 that cost 50c each at 1000c, deposit 1c each. Then we come back to this market.
-local function undercut(market, change, window)
-  C = bought() arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
+local function undercut(market, change, window, deposit)
+  C = bought()
+  if deposit then C_AuctionHouse.CalculateCommodityDeposit = function(_, _, qty) return deposit * qty end end
+  arrive(5) C.Run() eq(#G.posted, 1, "posted") G.fire("AUCTION_HOUSE_CLOSED")
   if window then C = G.login(true) end
   G.withdrawn = nil
   G.market[5], G.scan["5"] = market, market[1][1]
@@ -21,7 +23,6 @@ end
 local function split(market, others)
   return undercut(market, function()
     G.owned = { { 5, 40, total = 1000, auction = 70 }, { 5, 60, total = 1000, auction = 72 }, others and { 3, 1, total = 100, auction = 71 } or nil }
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000, most = 50 }
   end)
 end
 local function kept(what, ...) eq(undercut(...):find("Cancel", 1, true), nil, what) eq(G.withdrawn, nil, what) end
@@ -78,9 +79,12 @@ C.Run() eq(G.withdrawn, nil, "a stale bidder snapshot does not let us pay a canc
 kept("the same price: bulk goods sell newest first", { { 1000, 50 }, { 1000, 100, 100 } })
 kept("a few cheap ones sell out soon", { { 800, 4 }, { 1000, 500 } })
 kept("below our cost", { { 40, 50 } })
-kept("the lost deposit eats the profit", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 10 end)
-kept("it would only break even", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 7 end)
-kept("unknown deposit", { { 800, 50 } }, function() OneButtonGoldDB.deposit[5] = nil end)
+kept("the lost deposit eats the profit even after a cheaper quote", { { 60, 50 } }, function() OneButtonGoldDB.deposit[5] = 1 end, nil, 10)
+kept("it would only break even", { { 60, 50 } }, nil, nil, 7)
+kept("unknown deposit", { { 800, 50 } }, function()
+  local p = OneButtonGoldCharDB.posted.Item5
+  p.deposit, p.maxDeposit = nil, nil -- posted before the ledger saved deposits
+end)
 kept("not posted by us", { { 800, 50 } }, function() OneButtonGoldCharDB.posted = {} end)
 kept("our own cheaper auction", { { 800, 50, 50 }, { 1000, 100, 100 } })
 
@@ -182,7 +186,7 @@ do -- a new scan during the visit finds what was undercut since
 end
 do -- the prices of all auctions that may be undercut are asked together
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10, most = 10 }, 1
+    OneButtonGoldCharDB.posted.Item3 = { id = 3, qty = 1, cost = 10, most = 10, deposit = 1, maxDeposit = 1 }
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
   end)
   local asked = {}
@@ -191,7 +195,7 @@ do -- the prices of all auctions that may be undercut are asked together
 end
 do -- missing prices hold up only their own auctions, and are waited for once
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 2, cost = 20, most = 10 }, 1
+    OneButtonGoldCharDB.posted.Item3 = { id = 3, qty = 2, cost = 20, most = 10, deposit = 2, maxDeposit = 1 }
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned[#G.owned + 1] = { 3, 1, total = 100, auction = 72 }
   end)
@@ -290,7 +294,6 @@ do -- an answer without a name after one settled by a count can be a late one to
   undercut({ { 800, 50 } }, function()
     G.owned = {}
     for i, qty in ipairs({ 30, 30, 40 }) do G.owned[i] = { 5, qty, total = 1000, auction = 68 + 2 * i } end
-    OneButtonGoldCharDB.posted.Item5 = { id = 5, qty = 100, cost = 5000, most = 50 }
   end)
   C.Run() G.fire("AUCTION_CANCELED", 999) table.remove(G.owned, 1) G.second() G.second() has(text(), "2 of 3: Cancel 30 Item5")
   C.Run() table.remove(G.owned, 1) G.fire("AUCTION_CANCELED", 0) G.second() G.second()
@@ -321,7 +324,7 @@ do -- the second of two quick cancels is refused, as it sold meanwhile
 end
 do -- a run: one click each, with nothing asked in between
   undercut({ { 800, 50 } }, function()
-    OneButtonGoldCharDB.posted.Item3, OneButtonGoldDB.deposit[3] = { id = 3, qty = 1, cost = 10, most = 10 }, 1
+    OneButtonGoldCharDB.posted.Item3 = { id = 3, qty = 1, cost = 10, most = 10, deposit = 1, maxDeposit = 1 }
     G.market[3], G.scan["3"] = { { 80, 5 } }, 80
     G.owned = { { 3, 1, total = 100, auction = 71 }, { 5, 100, total = 1000, auction = 70 } }
     pace(0)() -- so that one cheap item is worth a click

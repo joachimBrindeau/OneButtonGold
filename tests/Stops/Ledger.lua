@@ -11,19 +11,20 @@ do
   local function entries() local n = 0 for _, e in ipairs(OneButtonGoldCharDB.log) do if e.kind == "sold" then n = n + 1 end end return n end
   local function earned(copper, what) eq(OneButtonGoldCharDB.earned, copper, what) end
   -- Posts n Item3 that cost this much each. They leave the bags in one or more parts.
-  local function post(n, cost, parts)
+  local function post(n, cost, parts, deposit)
     if #C.Lines() == 0 then S.planCraft() end
     local l = line()
     G.bag[3], l.left, l.toPost, l.unitCost, G.asks = n, 0, n, cost, true
     local paid = OneButtonGoldCharDB.paid
     paid[3] = cost -- as buying or crafting them does
+    C_AuctionHouse.CalculateCommodityDeposit = function(_, _, qty) return deposit and qty * deposit end
     arrive(3) C.Run()
     l.unitCost, paid[3] = 9999, 9999 -- crafting more can change it before the goods leave the bags
     for _ = 1, parts or 1 do G.add(3, -n / (parts or 1)) end
     paid[3] = cost
     G.asks = nil G.fire("AUCTION_HOUSE_CLOSED")
   end
-  local function posted(n, cost, deposit, parts, window) C = G.start(window) post(n, cost, parts) OneButtonGoldDB.deposit[3] = deposit end
+  local function posted(n, cost, deposit, parts, window) C = G.start(window) post(n, cost, parts, deposit) end
   local function mail(m)
     m.id = 3 G.inbox = { m } G.fire("MAIL_SHOW") C.Run()
     local before = OneButtonGoldCharDB.earned
@@ -55,6 +56,13 @@ do
   posted(10, 200, 5) sold(4, 2000) expired(6) earned(1170, "a lost deposit after a sale")
   posted(10, 200, 5) expired(25) earned(-50, "only for the units we posted")
   posted(10, 200, nil) expired(10) earned(nil, "unknown deposit: not guessed")
+  posted(10, 200, 5) OneButtonGoldDB.deposit[3] = 100 -- a later quote is not what the auction paid
+  C = G.login() expired(10) earned(-50, "the posting deposit survives a changed quote and reload")
+  posted(10, 200, 2, 2) post(10, 200, nil, 8)
+  expired(10) earned(-50, "indistinguishable posts share their weighted deposit")
+  paid(10, 4000) earned(1750, "selling the rest adds only the after-cut margin")
+  posted(10, 200, nil) OneButtonGoldDB.deposit[3] = 30
+  expired(10) earned(nil, "an unknown posting deposit cannot be recovered from another quote")
   C = G.start() OneButtonGoldDB.deposit[3] = 5 expired(10) earned(nil, "goods we did not post") sold(5, 5000) earned(nil, "nor when they sell")
   -- A cancelled auction: the goods come back, the deposit does not.
   posted(10, 200, 5) eq(line().toPost, 0, "all posted") mail({ kind = "cancelled", n = 10 })

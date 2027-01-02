@@ -45,6 +45,7 @@ do
   OneButtonGoldFrame:Show() eq(OneButtonGoldLogFrame.shown, false, "and stays closed")
 
   C = bought() eq(count("planned"), 1, "the plan") eq(count("bought"), 1, "five stacks, one row") eq(entry("bought").qty, 100, "all of them") eq(entry("bought").copper, -5000, "what they cost")
+  C_AuctionHouse.CalculateCommodityDeposit = function(_, _, qty) return 2 * qty end
   arrive(5) C.Run() eq(entry("posted").qty, 100, "posted") eq(entry("posted").unit, 1000, "for this much") G.fire("AUCTION_HOUSE_CLOSED")
 
   -- Mail collected by hand counts too, and once.
@@ -54,7 +55,7 @@ do
   hand({ kind = "seller", id = 5, n = 10, cash = 10000, bid = 10000 }) eq(count("sold"), 1, "the same again adds up") eq(entry("sold").qty, 70, "both")
   eq(OneButtonGoldCharDB.totals[5].gap, 3500, "each earned 950, and the plan expected 900 after the cut")
   hand({ kind = "seller", id = 4, n = 3, cash = 300, bid = 300 }) eq(entry("sold").qty, 70, "not ours") eq(OneButtonGoldDB.sales["PvP Horde"].Item4.sold, 3, "but learned")
-  OneButtonGoldDB.deposit[5] = 2 hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
+  hand({ kind = "expired", id = 5, n = 10, stacks = 2 }, { { kind = "expired", id = 5, n = 5 } }) eq(entry("expired").qty, 5, "one attachment out")
   hand({ kind = "expired", id = 5, n = 5 }) eq(entry("expired").qty, 10, "then the other") eq(entry("expired").copper, -20, "the deposit is lost") eq(line().toPost, 10, "to post again")
   local before = OneButtonGoldCharDB.earned
   G.inbox = { { kind = "seller", id = 5, n = 1, cash = 9, bid = 9 } } G.openMail() G.looted, G.hidden = nil, 9 G.inbox = { { kind = "letter", id = 4, n = 1 } } G.fire("MAIL_INBOX_UPDATE")
@@ -121,8 +122,9 @@ end
 
 -- Items: the most profit first, then by item. What has no item gets the icon of a note.
 do
-  C = bought() arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
-  OneButtonGoldDB.deposit[5] = 2
+  C = bought()
+  C_AuctionHouse.CalculateCommodityDeposit = function(_, _, qty) return 2 * qty end
+  arrive(5) C.Run() G.fire("AUCTION_HOUSE_CLOSED")
   G.inbox = { { kind = "cancelled", id = 5, n = 100 } }
   G.fire("MAIL_SHOW") C.Run() G.deliver() G.closeMail()
   G.login(true) OneButtonGoldFrame:Show() OneButtonGoldLogFrame:Show()

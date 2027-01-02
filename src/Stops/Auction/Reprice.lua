@@ -116,7 +116,8 @@ end)
 
 -- What one of these goods must bring back: its cost or what a vendor pays, and the deposit that a cancel loses. Nil when we do not know all of it.
 local function costOf(id)
-  local unit, deposit = ns.Ledger.UnitCost(ns.Name(id)), ns.db.deposit[id]
+  local name = ns.Name(id)
+  local unit, deposit = ns.Ledger.UnitCost(name), ns.Ledger.PostingDeposit(name)
   if unit == 0 and not ns.Core.Cleans() then return end -- loot that came back would only fill the bags
   local least = ns.Sources.VendorPays(id) -- can still be loading
   return unit and deposit and least and math.max(unit, least) + deposit or nil

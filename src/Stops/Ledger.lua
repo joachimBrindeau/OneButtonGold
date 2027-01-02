@@ -78,6 +78,9 @@ end
 -- The most one of our unsold goods cost, by name: old and new ones look the same. Nil for goods we did not post.
 function L.UnitCost(name) return (ns.char.posted[name] or {}).most end
 
+-- The highest known deposit in the pool, for a cancel that must pay even for the dearest one.
+function L.PostingDeposit(name) return (ns.char.posted[name] or {}).maxDeposit end
+
 -- What the player bought for himself is in the log, but is no profit of ours.
 local function logOwn(kind, id, name, qty, copper)
   if qty ~= 0 then ns.Log(kind, { id = id, name = name, qty = qty, copper = copper, why = "Bought by you" }) end
@@ -85,12 +88,14 @@ end
 
 -- gain: what the plan expects of each one sold. loss: what each may lose, the least of all that are unsold.
 -- own: how many of them the player bought for himself.
-function L.Posted(id, qty, unitCost, gain, loss, own)
+function L.Posted(id, qty, unitCost, gain, loss, own, deposit)
   local name = ns.Name(id)
   local most = math.max(L.UnitCost(name) or 0, unitCost)
-  local p = ns.char.posted[name] or { qty = 0, cost = 0, loss = loss }
+  local p = ns.char.posted[name] or { qty = 0, cost = 0, loss = loss, deposit = 0, maxDeposit = 0 }
+  local totalDeposit = p.deposit and deposit and p.deposit + qty * deposit
   ns.char.posted[name] = { id = id, qty = p.qty + qty, cost = p.cost + qty * unitCost, most = most, gain = gain,
-    loss = p.loss and loss and math.min(p.loss, loss), own = (p.own or 0) + (own or 0) }
+    loss = p.loss and loss and math.min(p.loss, loss), own = (p.own or 0) + (own or 0), deposit = totalDeposit,
+    maxDeposit = totalDeposit and math.max(p.maxDeposit, deposit) }
 end
 
 -- Goods that sold or came back: how many of them we posted, what those cost, their ID, which a sale does not tell,
@@ -103,12 +108,17 @@ local function settle(name, qty)
   local n = math.min(qty, p.qty)
   local own = math.max(0, (p.own or 0) - (p.qty - n))
   local cost = p.cost * n / p.qty
-  ns.char.posted[name] = n < p.qty and { id = p.id, qty = p.qty - n, cost = p.cost - cost, most = p.most, gain = p.gain, loss = p.loss,
-    own = (p.own or 0) - own } or nil
+  local deposit = p.deposit and p.deposit / p.qty
+  local left = p.qty - n
+  if left == 0 then ns.char.posted[name] = nil
+  else
+    p.qty, p.cost, p.own = left, p.cost - cost, (p.own or 0) - own
+    p.deposit = deposit and deposit * left
+  end
   local before = ns.Listed(p.id)
-  ns.CountAtMost("listed", p.id, math.max(0, p.qty - n - ns.Returning(p.id)))
+  ns.CountAtMost("listed", p.id, math.max(0, left - ns.Returning(p.id)))
   if ns.Listed(p.id) ~= before then ns.Auction.ForgetUndercut(p.id) end
-  return n, cost, p.id, own
+  return n, cost, p.id, own, deposit
 end
 
 -- Returns the ID of goods we posted, nil for others, and the part of the sale that is our work.
@@ -190,10 +200,10 @@ function L.Returned(m, count)
   ns.Count(L.BACK[m.kind], m.id, -count) -- in the bags now
   ns.Brought(m.id, count)
   local unit, loss = L.UnitCost(m.item), (ns.char.posted[m.item] or {}).loss
-  local n, _, _, own = settle(m.item, count)
+  local n, _, _, own, deposit = settle(m.item, count)
   ns.Count("own", m.id, own)
   logOwn(m.kind, m.id, nil, own)
-  local deposit, ours = ns.db.deposit[m.id], n - own
+  local ours = n - own
   if ours > 0 then
     local lost = deposit and -ours * deposit -- the goods keep their value, the deposit is gone
     tally(m.id, 0, m.kind == "expired" and ours or 0, lost)
