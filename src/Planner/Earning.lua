@@ -30,6 +30,7 @@ local function flat(offer)
 end
 
 -- The chain that led to a state: its steps in order, what it takes, and the most gold that is spent at one time (peak).
+-- stops: { [place] = the seconds it pays for the way there }.
 local function chainOf(state)
   local steps, spent = {}, 0
   for _, b in pairs(state.buys) do spent = spent + b.qty * b.unit end
@@ -199,7 +200,7 @@ function P.Earn(wants, env)
     end
     next.gold = next.gold + ((takes.g or 0) - (terms.gives.g or 0)) * runs
     next.seconds = next.seconds + terms.time * runs + (next.stops[terms.stop] and 0 or terms.trip) -- one trip for all that is done there
-    next.stops[terms.stop] = true
+    next.stops[terms.stop] = next.stops[terms.stop] or terms.trip
     next.last = { step = { id = r.id, alt = alt, runs = runs }, before = next.last,
       payment = takes.g or 0, rebate = terms.gives.g or 0 }
     local earned = (next.held[k] or 0) - (s.held[k] or 0)

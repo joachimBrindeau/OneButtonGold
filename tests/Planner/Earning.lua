@@ -47,7 +47,7 @@ do -- the way to a place counts once, however many runs and exchanges are done t
   eq(assert(earn("c1", 10, { delivery }, { [1] = 7 }, at({ q1 = "a" }))).seconds, 420, "two runs on one trip")
   eq(both({ q1 = "a", q2 = "a" }).seconds, 430, "two exchanges at one place")
   eq(both({ q1 = "a", q2 = "b" }).seconds, 830, "a trip to each of two places")
-  eq(both({ q1 = "a", q2 = "b" }).stops.b, true, "the chain names the places it paid for")
+  eq(both({ q1 = "a", q2 = "b" }).stops.b, 400, "the chain tells what it paid for the way to each place")
 end
 
 local unknown, reason = earn("c1", 5, { delivery }, { [1] = 7 }, {
