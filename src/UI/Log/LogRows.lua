@@ -32,7 +32,7 @@ end
 function ns.UI.LogPlanStats(plan, rate, left)
   if not plan then return {} end
   if plan.spend <= 0 and left <= 0 then return {} end
-  local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(plan.profit, ns.Rounded)),
+  local rows = { ns.UI.Line("Spend", ns.Rounded(plan.spend)), ns.UI.Line("Expect", ns.Signed(ns.Time.Projected(plan), ns.Rounded)),
     left > 0 and ns.UI.Line("Time", ns.Duration(left)) or nil,
     rate and ns.UI.Line("Expect per hour", ns.Signed(rate, ns.Rounded)) or nil }
   local profs = GetKeysArray(plan.points or {})

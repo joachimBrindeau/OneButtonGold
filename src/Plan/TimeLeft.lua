@@ -119,11 +119,14 @@ function T.Left()
   return last
 end
 
+-- What all of the plan should earn, including its quest round.
+function T.Projected(plan) return plan.profit + ns.Deliveries.RoundGain() end
+
 -- What all of the plan should earn an hour, and the seconds it still takes. No rate once it is done.
 function T.PerHour(plan)
   if not plan then return nil, 0 end
   local left = T.Left() -- also sets plan.time
   if not left then return nil, 0 end -- nothing to show
   if plan.spend <= 0 and plan.profit == 0 and not plan.points and not ns.Deliveries.Active() then return nil, left end
-  return left > 0 and (plan.time or 0) > 0 and (plan.profit + ns.Deliveries.RoundGain()) * SECONDS_PER_HOUR / plan.time or nil, left
+  return left > 0 and (plan.time or 0) > 0 and T.Projected(plan) * SECONDS_PER_HOUR / plan.time or nil, left
 end

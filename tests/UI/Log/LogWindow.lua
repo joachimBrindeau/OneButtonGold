@@ -34,6 +34,17 @@ do -- The log shares the main window's chrome without the empty toolbar and butt
   eq(G.windowSounds[#G.windowSounds], SOUNDKIT.IG_CHARACTER_INFO_CLOSE, "plays the shared close sound")
 end
 
+do -- The total and hourly forecast use the same quest gain.
+  G.start(true)
+  local ns = G.ns
+  OneButtonGoldCharDB.deliveryOwner = { round = 700 }
+  ns.Time.Left = function() return 3600 end
+  local plan = { spend = 1, profit = 100, time = 3600 }
+  local rows = ns.UI.LogPlanStats(plan, ns.Time.PerHour(plan))
+  eq(rows[2].note, ns.Signed(800, ns.Rounded), "the total includes the quest round")
+  eq(rows[4].note, rows[2].note, "the one-hour plan shows the same gain per hour")
+end
+
 -- The log: what really happened, once, newest first.
 do
   local function rows() local out = {} for i, r in ipairs(OneButtonGoldLogFrame.list.rows or {}) do out[i] = (r.lead and r.row.lead.text .. " " or "") .. r.row.text:gsub("|T.-|t ", "") .. " | " .. (r.note or "") end return out end

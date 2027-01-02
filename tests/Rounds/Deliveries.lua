@@ -834,7 +834,7 @@ do -- goods sold one by one, for a delivery: the game's own window asks for the 
 end
 
 do -- a round of writs: bought together, handed in one after the other
-  local function writs(coins, wage, budget, done)
+  local function writs(coins, wage, budget, done, secondCoins)
     boot()
     if done then G.questDone[done] = true end
     ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
@@ -843,7 +843,8 @@ do -- a round of writs: bought together, handed in one after the other
     for i, quest in ipairs({ 31, 32 }) do
       near["c" .. quest] = { name = "Client " .. i, continent = 1, at = { x = 1000, y = i * 30 }, map = 1, x = 0.1, y = 0.1 }
       ns.Exchanges.Add({ id = "q" .. quest, by = { quest = quest, starter = quest }, limits = { once = true }, place = "c" .. quest,
-        takes = { { { key = "i" .. quest, qty = 1 }, { key = "i8", qty = 1 } } }, gives = { { key = "g", qty = coins } } })
+        takes = { { { key = "i" .. quest, qty = 1 }, { key = "i8", qty = 1 } } },
+        gives = { { key = "g", qty = quest == 32 and secondCoins or coins } } })
       G.scan[tostring(quest)] = 100
     end
     G.scan["8"] = 100
@@ -859,23 +860,30 @@ do -- a round of writs: bought together, handed in one after the other
   local rest = writs(42000, 0, nil, 31).steps
   eq(#rest, 1, "a quest that was done is left out")
   eq(rest[1].id, "q32", "the other one stays")
-  local chain = writs(42000)
+  local chain = writs(42000, nil, nil, nil, 32000)
   eq(#chain.steps, 2, "both quests in one round")
   eq(chain.buys[8].qty, 2, "one order for what both need")
   ns.Deliveries.Set(chain, { round = chain.gain })
   eq(#ns.Deliveries.Shortages(ns.Owned), 3, "all is bought before the trip")
   ns.Deliveries.Adopted({})
   eq(ns.Deliveries.Active(), true, "a new plan keeps the round")
+  ns.Time.Left = function() return 1 end
+  local plan = { spend = 1, profit = 100, time = 3600 }
+  eq(ns.Time.PerHour(plan), 73700, "the rate starts with both quests")
   ns.Deliveries.Without(31, "Costs too much now")
   eq(ns.Deliveries.Next().id, "q32", "the round goes on without the quest whose writ is gone")
   eq(ns.KeptAside(8), 1, "and needs one less")
+  eq(ns.Time.PerHour(plan), 31900, "the rate keeps only the second quest's gain")
   ns.Deliveries.Refuse(ns.Deliveries.Next(), "Refused")
   eq(ns.Deliveries.Active(), false, "the last one ends it")
+  eq(ns.Time.PerHour(plan), 100, "no quest gain after both have been dropped")
   chain = writs(42000) -- starts a new game, so before ns is read
   ns.Deliveries.Set(chain, { round = chain.gain })
+  ns.Deliveries.Finish((ns.Deliveries.Next()))
+  eq(ns.Deliveries.RoundGain(), chain.gain, "turning in one quest does not remove its planned gain")
   ns.Deliveries.Skip(ns.Deliveries.SkipItem())
   eq(ns.Deliveries.Active(), false, "the player can skip it")
-  eq(ns.Deliveries.RoundGain(), chain.gain, "the rate of this plan still counts it")
+  eq(ns.Deliveries.RoundGain(), 41800, "skipping the rest keeps only the gain already earned")
   ns.Deliveries.Adopted({})
   eq(ns.Deliveries.RoundGain(), 0, "the next plan does not")
   G.bag[284586] = 1

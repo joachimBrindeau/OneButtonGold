@@ -52,6 +52,7 @@ function D.Set(chain, owner)
     local quest = r and r.by.quest
     local onQuest = quest and C_QuestLog.IsOnQuest(quest)
     out[#out + 1] = { id = s.id, alt = s.alt, runs = s.runs, done = 0, kept = kept, resale = s.resale,
+      gain = owner and owner.round and (s.gain or 0),
       accepted = onQuest or nil, incompleteAtAccept = onQuest and not C_QuestLog.IsQuestFlaggedCompleted(quest) or nil }
   end
   local buys = {}
@@ -135,11 +136,21 @@ function D.Round(jobs, earn, have, wage, budget)
   if gain / seconds <= wage then return end
   local chain = way.chain or { steps = {}, buys = {} }
   local steps = { unpack(chain.steps) }
-  for _, job in ipairs(round) do steps[#steps + 1] = { id = job.id, alt = 1, runs = 1 } end
+  for _, job in ipairs(round) do steps[#steps + 1] = { id = job.id, alt = 1, runs = 1, gain = job.gain } end
   return { steps = steps, buys = chain.buys, makes = chain.makes, gain = gain, cost = cost, seconds = seconds }
 end
--- What the round of this plan should earn, also once it is done: the time of the plan has all of it.
-function D.RoundGain() return (ns.char.deliveryOwner or {}).round or 0 end
+-- Keep completed quests in the forecast, since the plan time includes them. Leave shared costs charged to the round.
+function D.RoundGain()
+  local gain = (ns.char.deliveryOwner or {}).round
+  if not gain then return 0 end
+  for _, s in ipairs(D.List()) do
+    if s.done < s.runs and (s.closed or ns.char.deliveryEnd) then
+      if not s.gain then return 0 end -- older rounds saved only a total, not what the dropped step would earn
+      gain = gain - s.gain
+    end
+  end
+  return math.max(0, gain)
+end
 
 -- A round goes on without the quests that need this item. Nil for another chain.
 local function drop(test, why)
