@@ -689,7 +689,7 @@ end
 -- Few of each product first. More of them only while much of the gold would stay unused.
 -- Also returns true when leaving a recipe out changed a fit: without that, the plan is the same with and without swap.
 local function fill(opps, env, budget, swap)
-  local swapped = false
+  local swapped, peak = false, 0 -- peak: the most it earned for each second on the way
   local plan, lines, parts, left = { lines = {}, seconds = 0, gain = 0, value = 0 }, {}, {}, budget -- lines by product, parts by recipe
   local stock = { supply = {}, casts = {}, from = {}, todo = {}, made = {}, gained = {}, carried = {}, goods = {}, full = {},
     owned = setmetatable({}, { __index = function(_, id) return env.free(id) end }) }
@@ -727,6 +727,7 @@ local function fill(opps, env, budget, swap)
       if value > (best and best.rank or 0) then
         plan.round, left = round, left - round.cost
         plan.seconds, plan.value, plan.gain = plan.seconds + round.seconds, plan.value + value, plan.gain + round.gain
+        peak = math.max(peak, wageOf(plan))
         best = best or round -- look again at what is left
       elseif best then
         for _, p in ipairs(best.parts) do
@@ -740,6 +741,7 @@ local function fill(opps, env, budget, swap)
         settle(stock, best.stock, env.fits)
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
+        peak = math.max(peak, wageOf(plan))
       end
     until not best
   end
@@ -747,15 +749,17 @@ local function fill(opps, env, budget, swap)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   plan.listed = now.listed
-  return plan, swapped
+  return plan, swapped, peak
 end
 
 -- Buying what a recipe cannot make lets more products in, and an expensive one can push out several better ones.
 -- So plan with and without that, and keep the plan that gains more.
 local function bestPlan(opps, env, budget)
-  local plan, swapped = fill(opps, env, budget, true)
-  local plain = swapped and fill(opps, env, budget)
-  return plain and plain.value > plan.value and plain or plan
+  local plan, swapped, peak = fill(opps, env, budget, true)
+  if not swapped then return plan, peak end
+  local plain, _, other = fill(opps, env, budget)
+  if plain.value > plan.value then return plain, other end
+  return plan, peak
 end
 
 -- The terms where a second costs this much. Fits at the same wage are shared, as improve() asks for the same one many times.
@@ -768,12 +772,15 @@ end
 -- until that no longer rises.
 -- best: only a plan that earns more per hour than this one is of use, else it comes back.
 -- wage: what a second costs at first, when not what that one earns.
+local MORE = 1 + 1e-9 -- sums are rounded
 local function earn(opps, env, budget, best, wage)
-  local plan = bestPlan(opps, best and paced(env, wage or best.wage) or env, budget)
+  local plan, peak = bestPlan(opps, best and paced(env, wage or best.wage) or env, budget)
   plan.wage = wageOf(plan)
-  if best and plan.wage <= best.wage then return best end
+  if best and plan.wage <= best.wage * MORE then return best end
   if profile(env).point <= 0 then tell(env, "best", plan.wage) end -- else skill decides, not this plan
-  return earn(opps, env, budget, plan)
+  -- The first plan fills up with slow goods. What it earned at its best, before those, skips plans of a hundred products.
+  local top = not best and earn(opps, env, budget, plan, peak) or plan
+  return top ~= plan and top or earn(opps, env, budget, plan)
 end
 
 -- The batch that gains the most can take the gold of several that gain more together. So where gold is short, plan again without
@@ -839,7 +846,7 @@ end
 
 -- The search can settle on a plan that only the plans close to it do not beat. So it looks again at all products, with time at these
 -- parts of what the best plan earns, until none of them earns more a second.
-local STARTS = { 0.75, 1.2, 1.5, 2 }
+local STARTS = { 0.5, 0.75, 1.2, 1.5, 2 }
 local function climb(opps, env, budget, best)
   local top = best
   for _, part in ipairs(STARTS) do
