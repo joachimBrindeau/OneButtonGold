@@ -228,6 +228,14 @@ do
   end
   l = advise(currencyLesson)
   eq(l and l.cost, 30, "a currency recipe costs the gold needed to earn its price")
+  do -- A closed currency way can change what the remaining lessons cost.
+    local src, looks = G.ns.Sources, 0
+    local look = src.Learnable
+    src.Learnable = function(...) looks = looks + 1 return look(...) end
+    G.ns.Recipes.Skip(l, "Not for sale there") G.frameEnds(3)
+    eq(looks, 1, "closing a currency way reprices the remaining ways")
+    eq(phase("learn"), nil, "the priced currency lesson is gone")
+  end
   for _, what in ipairs({ "tooltip", "facts" }) do -- what loads again, as after a reload, says nothing about the delivery we chose
     l = advise(currencyLesson)
     local ns, tip, loads = G.ns, C_TooltipInfo.GetItemByID, true

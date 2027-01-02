@@ -181,13 +181,16 @@ function R.Options(plan, load, earn, have, claims)
   return lessons, loading
 end
 
--- A rescore keeps the current plan; an in-flight plan already prices its own lessons.
-function R.Refresh()
+-- A gold-only closure leaves other prices alone. Any other refresh needs a whole look.
+function R.Refresh(closed)
   if C.Collects() then R.RouteChanged() return true end
   if not (scoreJob and scoreJob.current()) then return end
-  local initial = scoreJob.initial
-  scoreJob.initial = nil
-  run(scoreJob, initial)
+  local job = scoreJob
+  local known = closed and not job.initial and job.scanned == ns.char.scanned and job.found
+  if not known then job.found = nil end -- a whole look that is stopped leaves no reusable prices
+  local initial = job.initial
+  job.initial = nil
+  run(job, { initial = initial, known = known })
   return true
 end
 
@@ -195,23 +198,31 @@ end
 function R.Score(plan, opps, terms, budget, load, allocated, unfinished)
   local job = { kind = "lessons", wait = true, initial = allocated, refresh = R.Refresh }
   job.current = function() return scoreJob == job and ns.char.plan == plan and not C.Collects() end
-  job.build = function(initial)
-    local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
-    local claims = {}
-    for _, l in ipairs(plan.lines or {}) do
-      for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
-        -- Incoming stock and bag payments already leave the items aside, see ns.KeptAside.
-        if not P.ItemOf(key) then claims[key] = (claims[key] or 0) + qty end
-      end
-    end
-    local lessons, loading = initial, initial and unfinished
+  job.build = function(input)
+    local scanned = ns.char.scanned
+    local lessons, loading = input.initial, input.initial and unfinished
     local own = setmetatable({}, { __index = terms }) -- what P.Learn adds to saved terms holds for this look only
-    if not lessons then
+    if input.known and job.scanned == scanned then
+      loading = job.loading
+      lessons = tFilter(input.known, function(o)
+        if o.another and S.Closed(o.another) then o.another = nil end
+        return not S.Closed(o.learn)
+      end, true)
+    elseif not lessons then
+      local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
+      local claims = {}
+      for _, l in ipairs(plan.lines or {}) do
+        for key, qty in pairs(l.left > 0 and l.exchange and l.exchange.claimed or {}) do
+          -- Incoming stock and bag payments already leave the items aside, see ns.KeptAside.
+          if not P.ItemOf(key) then claims[key] = (claims[key] or 0) + qty end
+        end
+      end
       if terms.fits then terms.fits.plans = nil end -- what we paid or refused since can change them
       lessons, loading = R.Options(plan, load, earn, have, claims)
       lessons = C.ShareLessons(opps, lessons, own, budget, earn, have, claims)
     end
     local learn, needs = P.Learn(opps, lessons, own, budget)
+    job.found, job.loading, job.scanned = lessons, loading, scanned
     ns.char.learn = learn
     for prof, loss in pairs(needs) do P.NoteLoss(plan, prof, loss) end
     loading = loading or not (ns.Exchanges.Ready() or ns.Exchanges.Missing())
@@ -243,13 +254,12 @@ local function list(found)
 end
 
 local function skipped(l) return C.Passed(ns.LessonKey(l)) end
-local function closure(l) return l.stop and S.Closed(l) end
 
 -- What the player can learn. A skipped goal goes last, while another lesson is left out until the next plan.
 function R.All(found)
   local out, last = {}, {}
   for i, l in ipairs(list(found)) do
-    if S.Open(l) and not closure(l) then
+    if S.Open(l) and not S.Closed(l) then
       local turn = skipped(l)
       if l.goal and turn then last[#last + 1] = { turn, i, way = l }
       -- With a skipped bag, the next ones like it are passed over too.
@@ -303,7 +313,10 @@ function R.Skip(learn, why)
   -- With a bag go the next ones like it, as each counts on the one before.
   local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end
   while R.Take(goes) do end
-  if closed then C_Timer.After(0, R.Refresh) end -- another way to the same recipe may be worth it
+  if closed then
+    local job, goldOnly = scoreJob, not (P.BalanceWay(learn) or learn.chain)
+    C_Timer.After(0, function() if scoreJob == job then R.Refresh(goldOnly) end end)
+  end
 end
 
 -- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.
@@ -404,7 +417,7 @@ local function routeSections(out, found)
   section(out, "later", "Later stops", rest, ns.Many(#stops - SHOWN, "stop"))
   local locked, unknown = {}, {}
   for _, l in ipairs(found.ways) do
-    local why = closure(l)
+    local why = S.Closed(l)
     if why and S.Open(l) then
       local x = found.byWay[l].item
       local item = routeRow(x, true)
