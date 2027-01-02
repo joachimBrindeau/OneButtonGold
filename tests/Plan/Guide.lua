@@ -109,6 +109,8 @@ do
   finish(nil) eq(goes(), nil, "arrived: not sent there again")
   refuse = true C.Run() eq(goes(), nil, "refused in a fight") eq(G.pin.x, 0.5, "our mark leads meanwhile") refuse = nil eq(goes(), "OneButtonGold 0.5", "asked again after it")
   finish(before) G.login(true) shortest() OneButtonGoldFrame:Show() eq(goes(), "OneButtonGold 0.5", "back after a reload")
+  local mine = before trip = nil G.login(true) shortest() OneButtonGoldFrame:Show() eq(goes(), nil, "a reload at a bend: waits for our mark") eq(G.pin.x, 0.2, "and leaves the bend alone")
+  finish(mine) eq(goes(), "OneButtonGold 0.5", "leads again once it is back")
   OneButtonGoldCharDB.mail[1], G.bag[1] = nil, 200 eq(goes(), nil, "ends when we are there") eq(G.pin, nil, "and takes our mark away")
   Polestar, ShortestPathForever = nil, nil
 end
