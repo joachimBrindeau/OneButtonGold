@@ -150,6 +150,26 @@ do -- the way to an anvil, unless we stand beside it
   local without = G.ns.Time.Left() OneButtonGoldCharDB.recipes[77].places = { "Anvil" }
   eq(G.ns.Time.Left() - without, 100, "560 yards") G.place = { 560, 0, 0, 1 } eq(G.ns.Time.Left(), without, "there") G.place = { 0, 0, 0, 1 }
 end
+do -- The second anvil craft can batch with the first only if it has its material already.
+  materials() G.fire("AUCTION_HOUSE_CLOSED") G.cast = 0
+  local ns = G.ns
+  local function lineAt(id, site, input, part)
+    ns.char.recipes[id] = { places = { site } }
+    local l = ns.Planner.NewLine({ key = "r" .. id, yield = 1, output = id, recipe = id }, input and { input } or {}, 1,
+      not part and { price = 100 } or nil)
+    ns.Planner.Grow(l, 1)
+    return l
+  end
+  ns.Nearest = function(site)
+    local x = ({ Anvil = 560, Fire = 1120 })[site]
+    if x then return { name = site, continent = 1, at = { x = x, y = 0 } } end
+  end
+  ns.Core.Pass("ah")
+  ns.char.plan.lines = { lineAt(8, "Anvil"), lineAt(9, "Fire", nil, true), lineAt(10, "Anvil", { id = 9, qty = 1, unit = 1 }) }
+  eq(ns.Time.Left(), 300, "anvil, fire to make the part, then back to the anvil")
+  G.bag[9], ns.char.plan.lines[2] = 1, lineAt(11, "Fire")
+  eq(ns.Time.Left(), 200, "with the part already in the bags both anvil crafts fit in one visit")
+end
 do -- returned goods wait until the goods in the bags have been posted
   S.bought() OneButtonGoldCharDB.returning = { [6] = 1 }
   local T = G.ns.Time

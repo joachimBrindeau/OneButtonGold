@@ -35,25 +35,48 @@ function T.Left()
     if auction and noMail then todo["collect" .. s.id] = nil
     elseif not s.line then usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end -- goods to resell are no materials
   end
+  local sites, visited = {}, {} -- each craft may reuse a visit that comes after its inputs are ready
+  local made, deliveryMade = {}, {}
   -- How many runs of a line we will have the materials for. A part comes before what needs it.
   local function craftRuns(l)
-    local n = l.left
+    local n, after = l.left, 0
     for _, i in ipairs(ns.Planner.Inputs(l)) do n = math.min(n, math.floor(usable[i.id] / i.qty)) end
-    for _, i in ipairs(ns.Planner.Inputs(l)) do usable[i.id] = usable[i.id] - n * i.qty end
-    if l.part then usable[l.output] = usable[l.output] + n * l.yield end
-    return n
+    for _, i in ipairs(ns.Planner.Inputs(l)) do
+      local stock, part = usable[i.id], made[i.id]
+      usable[i.id] = stock - n * i.qty
+      if part then -- already-owned copies can be used without waiting for the part's visit
+        if usable[i.id] < part.qty then after = math.max(after, part.visit) end
+        part.qty = math.min(part.qty, usable[i.id])
+      end
+    end
+    return n, after
   end
   local unknown = false -- the game does not tell how long one of the crafts takes
-  local function craft(recipe, n)
-    local each = ns.Sources.CastTime(recipe)
-    if each then total = total + n * each elseif n > 0 then unknown = true end
+  local function craft(l, n, after)
+    local each = ns.Sources.CastTime(l.recipe)
+    if each then total = total + n * each else unknown = true end
+    local site = (ns.Sources.Places(l.recipe) or {})[1]
+    if not site then return after end
+    if not visited[site] or visited[site] < after then
+      sites[#sites + 1], visited[site] = site, #sites + 1
+    end
+    return visited[site]
   end
-  local sites = {} -- such as an anvil, in the order of the crafts
   for _, l in ipairs(ns.WorkLines()) do
-    local n = l.delivery and l.left or craftRuns(l)
-    if l.recipe then
-      craft(l.recipe, n)
-      if n > 0 and not l.delivery then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
+    local n, after = l.left, 0
+    if l.delivery then
+      for _, i in ipairs(ns.Planner.Inputs(l)) do
+        if deliveryMade[i.id] and ns.Deliveries.CraftStock(i.id) < n * i.qty then after = math.max(after, deliveryMade[i.id]) end
+      end
+    else n, after = craftRuns(l) end
+    if l.recipe and n > 0 then
+      local visit = craft(l, n, after)
+      if l.delivery then deliveryMade[l.output] = visit
+      elseif l.part then
+        local qty = n * l.yield
+        usable[l.output] = usable[l.output] + qty
+        made[l.output] = { qty = qty, visit = visit }
+      end
     end
     local lies = l.output and ns.PlanPosting(l) and ns.PostingPlace(l.output)
     if l.output and not l.part and (n > 0 or lies and not (noBank and lies == "bank")) then post(l.output) end
@@ -78,11 +101,9 @@ function T.Left()
     if not noMail then go("Mailbox") end
   end
   for _, site in ipairs(sites) do -- the first way counts only when we are not there
-    if not sites[site] then
-      sites[site] = true
-      local to = ns.Stop(site, spot)
-      if spot ~= nil or T.Away(to) then go(site, to or false) end
-    end
+    local to = ns.Stop(site, spot)
+    local here = spot == nil and to and ns.Here()
+    if spot ~= nil or here and not ns.SamePlace(here, to) then go(site, to or false) end
   end
   for _, c in ipairs(ns.ToCancel()) do
     T.Add(todo, "cancel", c.auction)
