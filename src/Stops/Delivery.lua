@@ -137,6 +137,16 @@ local function useStep(item, purpose, used)
   return offer
 end
 
+local function checkUse()
+  local use = asked
+  if not (use and use.targets) then return end
+  for id, n in pairs(use.targets) do
+    if ns.Bags(id) < n then return end
+  end
+  asked = nil
+  ns.Deliveries.Finish(use.step)
+end
+
 local function itemStep(s, r)
   local gains = counts(r.gives)
   if not gains or not next(gains) then return step("The result of this item use is not known") end
@@ -145,18 +155,8 @@ local function itemStep(s, r)
     for id, n in pairs(gains) do targets[id] = ns.Bags(id) + n end
     await({ step = s, targets = targets }, "The game did not confirm the item use")
     ns.RefreshStep()
-    Stop.CheckUse()
+    checkUse()
   end)
-end
-
-function Stop.CheckUse()
-  local use = asked
-  if not (use and use.targets) then return end
-  for id, n in pairs(use.targets) do
-    if ns.Bags(id) < n then return end
-  end
-  asked = nil
-  ns.Deliveries.Finish(use.step)
 end
 
 -- A pouch that a quest gave: its coins count only once it is open.
@@ -304,4 +304,4 @@ end)
 ns.On("QUEST_LOG_UPDATE QUEST_PROGRESS QUEST_FINISHED QUEST_ITEM_UPDATE", function()
   if ns.Deliveries.Active() then ns.RefreshStep() end
 end)
-ns.On("BAG_UPDATE_DELAYED", Stop.CheckUse)
+ns.On("BAG_UPDATE_DELAYED", checkUse)

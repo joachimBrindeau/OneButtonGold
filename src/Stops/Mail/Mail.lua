@@ -93,7 +93,7 @@ local function collect(refused, done, openedRoom)
   end)
 end
 
-function M.Collect() return collect({}, 0) end
+function M.Collect() collect({}, 0) end
 -- Counts what left the open inbox by now: goods can reach the bags before the game tells of the inbox.
 function M.CatchUp() if ns.at.mail and loaded then M.Track() end end
 
@@ -152,7 +152,7 @@ ns.On("MAIL_INBOX_UPDATE", function()
   if arrived and not collecting and not C_Mail.IsCommandPending() and scanMail(fits) > 0 then arrived = nil M.Collect() end
   ns.Refresh()
 end)
-ns.On("MAIL_FAILED", function(id) if collecting then collecting.failed = id or true end end)
+ns.On("MAIL_FAILED", function() if collecting then collecting.failed = true end end)
 -- MAIL_CLOSED never comes in this game.
 ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind)
   if kind == Enum.PlayerInteractionType.MailInfo then refill = nil ns.Closed("mail") end
