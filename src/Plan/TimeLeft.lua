@@ -66,16 +66,13 @@ function T.Left()
     if m.use == "back" then post(m.id) end -- returned goods are posted again
   end
   if postFirst then go("Auctioneer") end
-  local run = {} -- the stops that can come in any order, as the steps lead to them. Not the one whose window is open
-  local function service(name) if name ~= place then run[#run + 1] = { id = name, service = true } end end
-  if mail[1] and not (buys and at.ah) then service("Mailbox") end
-  for i, s in ipairs(ns.ToWithdraw()) do
-    T.Add(todo, "bank", s.id)
-    if i == 1 then service("Banker") end
-  end
-  tAppendAll(run, vendors)
-  for _, stop in ipairs(ns.StopRun(run, spot)) do
-    if stop.item.service then go(stop.item.id, stop.place) else go(T.VendorOf(stop.item.id, spot, stop.place)) end
+  local bank = ns.ToWithdraw()
+  for _, s in ipairs(bank) do T.Add(todo, "bank", s.id) end
+  -- The open mailbox or bank takes no trip. At the Auction House more purchases go in the same visit.
+  local fetch = place ~= "Mailbox" and not (buys and at.ah) and mail[1]
+  for _, stop in ipairs(ns.StopRun(fetch, place ~= "Banker" and bank[1], vendors, spot)) do
+    local name = stop.item.source and T.VendorOf(stop.id, spot, stop.place) or stop.id
+    go(name, stop.place)
   end
   if buys then
     if not at.ah then go("Auctioneer") end

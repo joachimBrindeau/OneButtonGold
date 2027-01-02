@@ -88,7 +88,7 @@ end
 
 -- The vendor of an item: name, and place when known. from: as above.
 function T.VendorOf(id, from, near)
-  near = near or ns.NearestVendor(id, from)
+  if near == nil then near = ns.NearestVendor(id, from) end
   return ns.SellerName(id, near) or "vendor " .. tostring(id), near or false
 end
 

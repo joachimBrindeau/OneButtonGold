@@ -29,9 +29,8 @@ local function post(inBags)
   end
 end
 
-local function buy(id, qty)
+local function buy(id, qty, near)
   local seen = ns.db.vendor[id]
-  local near = ns.NearestVendor(id)
   return ns.Core.Go("vendor", ("Buy %s from %s"):format(ns.Goods(qty, id), ns.SellerName(id, near) or "a vendor"), near,
     seen and seen.stock and ("%d in stock when you last looked"):format(seen.stock) or nil, { goods = id })
 end
@@ -57,32 +56,29 @@ local function directions(auctionCapped)
   local atMailbox = tight -- so going there does not help
   local function noRoom(id, qty) if qty > 0 and not tight then tight, count = id, qty end end
   local function fits(id, qty, least) -- how many of them, or nil. least: fewer cannot be taken
-    local fit = math.min(qty, ns.Room(id))
-    if fit > 0 and ns.Room(id) >= (least or 1) then return fit end
+    local room = ns.Room(id)
+    local fit = math.min(qty, room)
+    if fit > 0 and room >= (least or 1) then return fit end
     noRoom(id, qty)
   end
-  local run = {} -- the stops that can come in any order, { id, go } each: the mailbox, the bank and each vendor. See ns.StopRun
   -- The first of these that fits makes a stop. What does not all fit waits until the goods in the bags are posted. So do
   -- returned goods, which nothing else needs: one trip for all of them.
-  local function fetch(list, stop, go, least)
+  local function fetch(list, least)
     for _, g in ipairs(list) do
       local n = fits(g.id, g.qty, least and least(g.id))
       if n then
         local first = (g.use == "back" or not ns.FitAll(list)) and post(true)
-        if not first then run[#run + 1] = { id = stop, go = function() return go(g, n) end } end
-        return first
+        g.fit = n
+        return not first and g or nil, first
       end
     end
   end
-  local first = fetch(atMailbox and {} or ns.ToCollect(), "Mailbox", function(g)
-    return C.Go("collect", ("Collect your %s at a mailbox"):format(g.use == "back" and "returned goods" or "purchases"), ns.Stop("Mailbox"), nil, { pass = "mail" })
-  end)
-  local bank = not first and fetch(ns.ToWithdraw(), "Banker", function(g, n)
-    return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(n, g.id)), ns.Stop("Banker"), nil, { pass = "bank" })
-  end, function(id) return math.min(ns.Bank(id), ns.FullStack(id)) end) -- the bank gives whole stacks
-  first = first or not run[1] and bank -- the mailbox does not wait for what the bank cannot give yet
+  local mail, first = fetch(atMailbox and {} or ns.ToCollect())
   if first then return first end
-  for _, line in ipairs(run[1] and {} or ns.Craft.Lines()) do -- a craft waits for what the mailbox and the bank have for it
+  local bank, postBeforeBank = fetch(ns.ToWithdraw(), function(id) return math.min(ns.Bank(id), ns.FullStack(id)) end) -- whole stacks
+  first = not mail and postBeforeBank -- the mailbox does not wait for what the bank cannot give yet
+  if first then return first end
+  for _, line in ipairs(not (mail or bank) and ns.Craft.Lines() or {}) do -- a craft waits for what the mailbox and the bank have for it
     local n, cramped = ns.Craft.Craftable(line)
     if n > 0 then -- the same click starts the craft
       local places = ns.Sources.Places(line.recipe)
@@ -92,25 +88,33 @@ local function directions(auctionCapped)
     if cramped then noRoom(line.output, line.yield) end
   end
   local function fitting(list) -- { id, qty, fit } each
-    local out = {}
-    for _, g in ipairs(list) do
+    return tFilter(list, function(g)
       g.fit = fits(g.id, g.qty)
-      if g.fit then out[#out + 1] = g end
-    end
-    return out
+      return g.fit ~= nil
+    end, true)
   end
   local shops, ah, poor, capped, unpriced = ns.ToBuy()
   shops, ah = fitting(shops), auctionCapped and {} or fitting(ah)
   -- Fill the bags before the trip to the Auction House. Only when no vendor has a full stack or all we need to add, post first.
   local makeRoom = shops[1] and post(true)
-  for _, shop in ipairs(shops) do
-    local full = shop.fit == shop.qty or shop.fit >= ns.FullStack(shop.id)
-    if not makeRoom or full and not ns.Overseas(shop.id) then -- post before a long journey
-      run[#run + 1] = { id = shop.id, go = function() return buy(shop.id, shop.fit) end }
-    end
+  if makeRoom then
+    shops = tFilter(shops, function(shop)
+      if shop.fit < shop.qty and shop.fit < ns.FullStack(shop.id) then return false end
+      local overseas, near = ns.Overseas(shop.id)
+      shop.place = near
+      return not overseas -- post before a long journey
+    end, true)
   end
-  local stop = ns.StopRun(run)[1] -- the one that takes the least time on the way to the Auction House
-  if stop then return stop.item.go() end
+  local stop = ns.StopRun(mail, bank, shops)[1] -- the one that takes the least time on the way to the Auction House
+  if stop then
+    local g, near = stop.item, stop.place or nil
+    if stop.id == "Mailbox" then
+      return C.Go("collect", ("Collect your %s at a mailbox"):format(g.use == "back" and "returned goods" or "purchases"), near, nil, { pass = "mail" })
+    elseif stop.id == "Banker" then
+      return C.Go("bank", ("Get %s from your bank"):format(ns.Goods(g.fit, g.id)), near, nil, { pass = "bank" })
+    end
+    return buy(g.id, g.fit, near)
+  end
   if makeRoom then return makeRoom end
   local buying = ah[1] and (ah[1].fit < ah[1].qty and post(true) or ns.at.ah and ns.Auction.NoPricesStep() or auctionTrip("ah", "buy"))
   local trip = buying or post() or not ns.at.ah and ns.ToCancel()[1] and auctionTrip("cancel", "cancel")

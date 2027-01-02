@@ -97,7 +97,12 @@ do -- the mailbox, the bank and a vendor have no order of their own: the one tha
   local at, T = { Auctioneer = 9, Banker = 2, Mailbox = 5, [2] = 7 }, G.ns.Time
   G.ns.Nearest = function(id) return at[id] and { name = "N" .. at[id], map = at[id], x = 0.5, y = 0.5, continent = 1, at = { x = at[id] * 100, y = 0 } } end
   Polestar = { Nav = { API = { version = 1, Estimate = function(from, _, _, to) return math.abs((from or 0) - to) * 10 end } } }
-  has(C.NextStep().text, "from your bank", "the bank is on the way to the mailbox")
+  local nearest, bankLooks = G.ns.Nearest, 0
+  G.ns.Nearest = function(id, ...) if id == "Banker" then bankLooks = bankLooks + 1 end return nearest(id, ...) end
+  local step = C.NextStep()
+  has(step.text, "from your bank", "the bank is on the way to the mailbox")
+  eq(step.to.map, 2, "the button uses the ordered bank's destination")
+  eq(bankLooks, 1, "a button look does not choose the same stop twice")
   -- bank 10, mail 3, vendor 5, post 10, and the ways: 20 to the bank, 30 to the mailbox, 20 to the vendor, 20 to the Auction House
   eq(T.Left(), 118, "the time follows the same order")
   at.Banker, at.Mailbox = 5, 2 has(C.NextStep().text, "at a mailbox", "the mailbox is on the way to the bank") eq(T.Left(), 118, "either way")
