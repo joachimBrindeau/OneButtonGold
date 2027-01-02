@@ -60,7 +60,8 @@ end
 local function vendor(out, item, source, needs)
   if ns.char.refused[item] then return end
   local where = source.vendor or item
-  local near = ns.Nearest(where, out.from)
+  local away = ns.AllAway(where)
+  local near = ns.Nearest(where, out.from, nil, nil, away)
   local gold = ns.db.vendor[item]
   local who = near and near.name or not source.vendor and gold and gold.who or nil
   if gold and gold.who ~= who then gold = nil end
@@ -71,9 +72,11 @@ local function vendor(out, item, source, needs)
   elseif not special and not source.vendor and not source.costs and S.LessonPrice(item) then price = S.LessonPrice(item)
   elseif not special and gold then price = gold.price
   elseif source.costs then price, costs = priceOf(source) end
+  needs = more(needs, source)
+  if away and not source.event then needs[#needs + 1] = ns.NOT_THERE end
   add(out, { from = "vendor", item = item, title = who, cost = price or 0, costs = costs,
     ask = price == nil or nil, about = costs and not known or nil,
-    seconds = ns.Time.Pace("vendor") }, where, more(needs, source), near)
+    seconds = ns.Time.Pace("vendor") }, where, needs, near)
 end
 
 -- The first quest still to do before another. q: with before and any, as in ns.Quest. Nil when nothing is missing.

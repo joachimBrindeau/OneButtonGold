@@ -144,12 +144,28 @@ local function outOfEvent(entry)
   local event = told(entry, "e")
   return event ~= nil and not ns.EventRuns(event)
 end
+local function allOver(list)
+  for _, entry in ipairs(list) do if not outOfEvent(entry) then return false end end
+  return list[1] ~= nil
+end
 -- True when all that is known of an item needs such an event: its sellers are not there.
 function ns.EventOver(item)
   local att = database()
-  local list = att and att.GetRawField("itemID", item) or {}
-  for _, entry in ipairs(list) do if not outOfEvent(entry) then return false end end
-  return list[1] ~= nil
+  return allOver(att and att.GetRawField("itemID", item) or {})
+end
+local visitors = {} -- by unit: his own entries when all of them need an event, else false
+-- The same for a unit as in ns.Vendors. While the lists still load he counts as there: whoever plans waits for them by ns.EventOver.
+function ns.VisitorAway(unit)
+  if visitors[unit] == nil then
+    if not ns.HasAllTheThings() or ATTC.AddEventHandlerOnce and not cached then return false end
+    local npc, own = tonumber(unit:match("^Creature(%d+)$")), {}
+    for _, entry in ipairs(npc and ATTC.GetRawField("npcID", npc) or {}) do
+      if entry.npcID == npc then own[#own + 1] = entry end -- not a quest he gives
+    end
+    for _, entry in ipairs(own) do if not told(entry, "e") then own = {} break end end
+    visitors[unit] = own[1] and own or false
+  end
+  return visitors[unit] and allOver(visitors[unit]) or false
 end
 
 local recipeSellers = {} -- by NPC ID, as ns.Vendors remembers places by list

@@ -38,6 +38,36 @@ end
 ns.SAME = 20 -- yards within which two places are the same
 function ns.SamePlace(a, b) return a and b and ns.Far(a, b) <= ns.SAME or false end
 
+-- Who is not always there: known to come only for an event, or not found where he should stand.
+local function awayFrom(unit, place)
+  if ns.VisitorAway(unit) then return true end
+  for _, missed in ipairs(ns.char.absent[unit] or {}) do
+    if ns.Recent(missed.seen, ns.DAY) and ns.SamePlace(missed, place) then return true end
+  end
+  return false
+end
+-- True when nobody serves at this place now. The one answer for every seller, trainer and quest giver we send the player to.
+function ns.Away(place)
+  if place.unit then return awayFrom(place.unit, place) end
+  for unit in pairs(place.folk) do if not awayFrom(unit, place) then return false end end
+  return next(place.folk) ~= nil
+end
+-- Whether the player can tell that nobody is at this place: he stands there, we know who should, and the game's interact key would pick none of them.
+function ns.SeesNobody(place)
+  local here = place and (place.unit or next(place.folk)) and ns.Here()
+  return here and ns.SamePlace(here, place) and not ns.InReach(place) or false
+end
+-- He says so: the place stays closed for a day, or until someone there opens his window.
+function ns.NobodyThere(place)
+  for unit in pairs(place.unit and { [place.unit] = true } or place.folk) do
+    table.insert(GetOrCreateTableEntry(ns.char.absent, unit), { continent = place.continent, at = { x = place.at.x, y = place.at.y }, seen = time() })
+  end
+end
+local function found(unit, here)
+  local left = tFilter(ns.char.absent[unit] or {}, function(missed) return ns.Recent(missed.seen, ns.DAY) and not ns.SamePlace(missed, here) end, true)
+  ns.char.absent[unit] = left[1] and left or nil
+end
+
 -- Remembers where a vendor or a service is, by name: the player just opened its window.
 function ns.Learn(name)
   local here, who = ns.Here(), whois("npc")
@@ -48,7 +78,7 @@ function ns.Learn(name)
     spot, here.name, here.folk = here, name, {}
     table.insert(spots, spot)
   end
-  if who then spot.folk[who] = true end -- several can serve side by side
+  if who then spot.folk[who] = true found(who, here) end -- several can serve side by side
   ns.char.spots[name] = spots
 end
 
@@ -58,23 +88,40 @@ end
 -- to: where we go on to, so the least way there and on. By the straight line: one source can have hundreds of places,
 -- and the route planner takes up to 40 ms to tell of one. The times we tell and charge are its own (ns.Time.Way).
 -- last: the place we were sent to before. It stays unless another saves a part of the way, or we stand at that one.
+-- Only who is there now, see ns.Away. away: only who is not, to name him.
 local SAVES = 0.25
-function ns.Nearest(id, from, to, last)
-  from = from or ns.Here()
-  local best, least, before = nil, math.huge, nil
-  local function look(spots, more)
-    for _, v in ipairs(from and spots or {}) do
-      local far = ns.Far(from, v) + (to and ns.Far(v, to) or 0) + more
-      if far < least or not best then best, least = v, far end
-      if v == last then before = far end
-    end
-  end
-  look(ns.Vendors(id), 0)
+-- Calls look with each list of places that can serve this, and the yards to add. look: returns whether one was found so far.
+local function eachList(id, look)
   local seen = ns.db.vendor[id]
-  look(ns.char.spots[seen and seen.who or id], ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
-  if not best and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character
+  look(ns.Vendors(id), 0)
+  local any = look(ns.char.spots[seen and seen.who or id] or {}, ns.SAME) -- the same place in QuestieDB comes first: it knows all who serve there
+  if not any and seen and seen.who then look(ns.Vendors(seen.who), 0) end -- seen by another character. By name, which takes QuestieDB long
+end
+function ns.Nearest(id, from, to, last, away)
+  from = from or ns.Here()
+  if not from then return end
+  local best, least, before = nil, math.huge, nil
+  eachList(id, function(spots, more)
+    for _, v in ipairs(spots) do
+      if ns.Away(v) == (away or false) then
+        local far = ns.Far(from, v) + (to and ns.Far(v, to) or 0) + more
+        if far < least or not best then best, least = v, far end
+        if v == last then before = far end
+      end
+    end
+    return best
+  end)
   if before and least >= before * (1 - SAVES) and not ns.SamePlace(from, best) then return last end
   return best
+end
+-- True when we know who serves this, and none of them is there now. id: as ns.Nearest takes it.
+function ns.AllAway(id)
+  local known, there = false, false
+  eachList(id, function(spots)
+    for _, v in ipairs(spots) do known, there = true, there or not ns.Away(v) end
+    return there
+  end)
+  return known and not there
 end
 
 local sent = {} -- by what we look for, the place the steps lead to from where we stand: a few steps must not change it
@@ -87,10 +134,14 @@ function ns.Stop(id, from)
 end
 
 -- For limited stock only the seller who was seen is known to have it.
-function ns.NearestVendor(id, from)
+local function sellerOf(id)
   local seen = ns.db.vendor[id]
-  return ns.Stop(seen and seen.stock and seen.who or id, from)
+  return seen and seen.stock and seen.who or id
 end
+function ns.NearestVendor(id, from) return ns.Stop(sellerOf(id), from) end
+
+-- True when none of the known sellers of an item is there now.
+function ns.SellersAway(id) return ns.AllAway(sellerOf(id)) end
 
 -- Who sells it: the one at this place, else the last one seen with it. Nil when unknown.
 function ns.SellerName(id, near) return near and near.name or (ns.db.vendor[id] or {}).who end

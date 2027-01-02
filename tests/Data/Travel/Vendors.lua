@@ -141,3 +141,48 @@ do -- QuestieDB sorts its names in many small batches: they fill our share of a 
   G.lag = 0 G.frameEnds(5) G.ns.Vendors("Nobody Known") G.frameEnds(5) G.ns.Vendors("Nobody Known")
   G.eq(G.ns.QuestieBusy(), false, "done") G.eq(asked, "Nobody Known", "and the names can be asked")
 end
+
+-- Who is not there now is no destination, whatever else is known of the goods: by the schedule of his event, or as the player found nobody.
+do
+  local day, entries, when = 24 * 3600, {}, nil
+  local function world(...)
+    C = materials() G.bag[1], G.bag[2] = 200, 0 G.fire("AUCTION_HOUSE_CLOSED")
+    OneButtonGoldDB.vendor[2].who = nil
+    local sellers = { ... }
+    GetLibQuestieDB = function() return { Support = G.zones(), Object = {}, Item = { vendors = function(id) return id == 2 and sellers or nil end },
+      Npc = { name = function(id) return "Npc " .. id end, friendlyToFaction = function() return "H" end,
+        spawns = function(id) return { [10] = { { id * 10, 10 } } } end } } end
+    G.place, G.reach, G.clock = { 0, 0, 0, 1 }, nil, 1000000 * 60
+    time = function(t) return t and os.time(t) or G.clock end
+    when = { start = G.clock - 2 * day, ["end"] = G.clock - day }
+    entries = { itemID = { [2] = { { itemID = 2 }, { itemID = 2, parent = { npcID = 1, e = 77 } } } }, npcID = { [1] = { { npcID = 1, e = 77 } } } }
+    ATTC = { GetRawFieldContainer = function() return {} end, GetRawField = function(field, id) return entries[field] and entries[field][id] end,
+      Modules = { Events = { GetEventNextSchedule = function(e) return e == 77 and when or nil end } } }
+  end
+  local function buys() return #(C.NextStep() and G.ns.ToBuy()) end
+
+  world(1, 3) has(text(), "Item2 from Npc 3", "the nearer one only comes for an event, though the goods are also known elsewhere")
+  when["end"] = G.clock + day has(text(), "Item2 from Npc 1", "while it runs he is the nearest")
+  world(1) eq(G.ns.Sources.VendorBlocked(2), G.ns.NOT_THERE, "the only seller is away") eq(buys(), 0, "so the plan lets go of his goods")
+  world(1) table.insert(entries.npcID[1], { npcID = 1 }) has(text(), "from Npc 1", "one also known outside the event is always there")
+  world(1) table.insert(entries.npcID[1], { questID = 9, qg = 1 }) eq(G.ns.Sources.VendorBlocked(2), G.ns.NOT_THERE, "a quest he gives tells nothing")
+  world(1) entries.npcID = {} has(text(), "from Npc 1", "nothing known of him: he counts as there")
+  world(1) ATTC = nil has(text(), "from Npc 1", "also without AllTheThings")
+
+  -- No data tells that this one is away: the player does.
+  local function skip() C.SkipStep(C.NextStep()) end
+  world(3, 5) ATTC = nil
+  G.place = { 30, 10, 0, 1 } G.reach = "Creature-0-1-1-1-3-00AB" text() eq(C.FindsNobody(C.NextStep()), false, "he stands there")
+  G.reach = nil eq(C.FindsNobody(C.NextStep()), true, "nobody does") skip()
+  has(text(), "Item2 from Npc 5", "on to the next seller of the same goods")
+  eq(G.ns.Nearest({ 3 }), nil, "no goods lead back to him")
+  G.place = { 50, 10, 0, 1 } text() skip() eq(buys(), 0, "nobody is left") eq(G.ns.Sources.VendorBlocked(2), G.ns.NOT_THERE, "and it says why")
+  G.clock = G.clock + day + 1 eq(G.ns.Nearest(2) ~= nil, true, "a day later he may be back")
+  world(3, 5) ATTC = nil
+  eq(C.FindsNobody(C.NextStep()), false, "from afar a skip tells nothing of him") skip() eq(G.ns.Nearest({ 3 }) ~= nil, true, "so he stays")
+  world(3, 5) ATTC = nil G.place = { 30, 10, 0, 1 } text() skip() eq(G.ns.Nearest({ 3 }), nil, "gone")
+  G.map, G.npc = 11, "Creature-0-1-1-1-3-00AB" G.ns.Learn("Npc 3") eq(G.ns.Nearest({ 3 }) ~= nil, true, "his window opened: he is there")
+  world() ATTC = nil OneButtonGoldDB.vendor[2].who = "Bob" G.map, G.npc = 11, nil G.ns.Learn("Bob") has(text(), "Item2 from Bob")
+  eq(C.FindsNobody(C.NextStep()), false, "nobody knows who should stand there") skip() eq(buys(), 0, "so a skip leaves out the goods, as elsewhere")
+  G.map, G.npc, G.reach, ATTC, GetLibQuestieDB = nil, nil, nil, nil, nil
+end

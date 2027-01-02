@@ -55,6 +55,7 @@ ns.On("PLAYER_LOGIN", function()
   -- char.brought: goods in the bags that came there for the plan of Cleaner, by item.
   -- char.known: how many recipes of each profession we know.
   -- char.spots: where the player found vendors and services, by name.
+  -- char.absent: where nobody was found, by unit as in the spots: a list of { continent, at, seen }, see ns.Away.
   -- char.read: the skill and cap of each profession when it was last open. char.listed: units in our running auctions, by item.
   -- char.reading: true until all of them are open once for a new profile, as its plan waits for that.
   -- char.asked: what one of them brings after the cut, by item.
@@ -74,5 +75,5 @@ ns.On("PLAYER_LOGIN", function()
   -- char.enchantCost: what the materials of enchants cost that made no item. It is part of char.earned.
   -- char.deliveries: ordered exchanges still to do, with the chosen alternative and completed runs.
   for _, k in ipairs({ "recipes", "lessons", "known", "taught", "read", "mail", "paid", "posted", "listed", "asked", "refused", "unseen", "log", "spots", "totals",
-    "sold",    "returning", "expired", "undercut", "brought", "deliveries", "own", "enchanted" }) do char[k] = char[k] or {} end
+    "absent", "sold", "returning", "expired", "undercut", "brought", "deliveries", "own", "enchanted" }) do char[k] = char[k] or {} end
 end)

@@ -53,13 +53,15 @@ function ns.Sources.AbsentSpecial(who, offered)
   return changed
 end
 
--- Why no vendor sells it to us: he refused, had none left when we looked today, or only comes for an event. Nil when one may.
+ns.NOT_THERE = "Its seller is not there now"
+-- Why no vendor sells it to us: he refused, had none left when we looked today, or is not there now. Nil when one may.
 -- The game tells only while his window is open.
 function ns.Sources.VendorBlocked(id)
   local level = ns.char.refused[id]
   if level then return level > 0 and "Needs level " .. level or "Vendor refused" end
   if ns.Sources.SoldOut(ns.db.vendor[id]) then return "Sold out" end
-  return not ns.Sources.offers[id] and ns.EventOver(id) and ns.NO_EVENT or nil -- what the open window sells is there
+  if ns.Sources.offers[id] then return end -- what the open window sells is there
+  return ns.EventOver(id) and ns.NO_EVENT or ns.SellersAway(id) and ns.NOT_THERE or nil
 end
 
 -- How many he had, nil for no limit. One when he was sold out and may have restocked.

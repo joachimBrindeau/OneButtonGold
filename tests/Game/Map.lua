@@ -29,7 +29,7 @@ function G.exchangeAddons(fields, quest)
   quest.specialFlags = function() return 1 end
   for _, question in ipairs({ "requiredRaces", "requiredClasses", "startedBy", "requiredLevel", "requiredSkill", "requiredMinRep", "preQuestSingle",
     "preQuestGroup", "questFlags", "reputationReward", "finishedBy" }) do quest[question] = quest[question] or function() end end
-  GetLibQuestieDB = function() return { Support = G.zones("{}"), Enum = { raceMaskById = {} }, Quest = quest } end
+  GetLibQuestieDB = function() return { Support = G.zones("{}"), Enum = { raceMaskById = {} }, Quest = quest, Item = { vendors = function() end }, Npc = {}, Object = {} } end
   return function() loaded() end
 end
 

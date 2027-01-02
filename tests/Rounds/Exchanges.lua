@@ -3,7 +3,7 @@ local eq = G.eq
 
 -- The player stands at the vendor, who is the nearest for everything. Returns him.
 local function atVendor()
-  local vendor = { name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
+  local vendor = { folk = {}, name = UnitName("npc"), continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 }
   G.ns.Nearest = function() return vendor end
   G.ns.AtStopNPC = function(near) return near == vendor end
   return vendor
@@ -601,7 +601,7 @@ do
   G.meetMerchant()
   ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
   C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = 0, maxQuantity = 0 } end
-  ns.Nearest = function() return { name = "Seller", continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0 } end
+  ns.Nearest = function() return { name = "Seller", continent = 1, at = { x = 0, y = 0 }, map = 1, x = 0, y = 0, folk = {} } end
   ns.Exchanges.Add({ id = "u1", by = { use = 1 }, takes = { { { key = "i1", qty = 2 } } }, gives = { { key = "c901", qty = 5 } } })
   ns.Exchanges.Add({ id = "v5:2", by = { vendor = { 2 }, item = 5 }, place = { 2 },
     takes = { { { key = "c901", qty = 5 } } }, gives = { { key = "i5", qty = 1 } } })

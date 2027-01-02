@@ -249,10 +249,22 @@ function C.Run(shown, phase)
   return runs
 end
 
+local FOLK = { vendor = true, trainer = true, quest = true } -- the ways to a recipe that lead to someone
+-- True when skipping this step tells that nobody is where it led: a seller, a trainer or who takes a quest.
+function C.FindsNobody(step)
+  local learn = step.skip and step.skip.learn
+  local folk = step.phase == "vendor" or step.phase == "delivery" or step.phase == "learn" and learn and FOLK[learn.from] and not ns.Recipes.Owned(learn)
+  return folk and ns.SeesNobody(step.to) or false
+end
 -- Leaves out what the button shows, as long as that is still the next step.
 function C.SkipStep(shown)
   local step = C.NextStep()
-  if step.skip and shown and shown.skip and matches(step, shown) and step.skip.goods == shown.skip.goods then return C.SkipItem(step.skip) end
+  if step.skip and shown and shown.skip and matches(step, shown) and step.skip.goods == shown.skip.goods then
+    -- Nobody is where we led him: another seller may have the goods, and ns.Merchant.DropBlocked lets go of them when none does.
+    local nobody = C.FindsNobody(step)
+    if nobody then ns.NobodyThere(step.to) end
+    if not (nobody and step.skip.goods) then return C.SkipItem(step.skip) end
+  end
   ns.Refresh()
 end
 

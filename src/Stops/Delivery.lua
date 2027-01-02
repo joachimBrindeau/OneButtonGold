@@ -259,6 +259,8 @@ function Stop.Refused()
   if s and s.refused then return step(s.refused, ns.Core.NewPlan, "Delivery waits for the next scan. Click to look for other work now", phase) end
   local _, why = D.Shortages()
   if why then return step(why, ns.Core.NewPlan, "Delivery waits for a price. Click to look for other work now", phase) end
+  local away = r and r.place and not ns.at.merchant and ns.AllAway(r.place) and ns.Nearest(r.place, nil, nil, nil, true)
+  if away then return step(away.name .. " is not there now", ns.Core.NewPlan, "Click to look for other work now", phase) end
 end
 
 local function answered(event, id)

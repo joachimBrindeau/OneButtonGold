@@ -44,6 +44,7 @@ end
 local function skipped()
   local skip = shown and shown.skip
   if not skip then return "Nothing to skip now" end
+  if ns.Core.FindsNobody(shown) then return ("Nobody there? Goes on without %s for a day"):format(shown.to.name) end
   if skip.goods then return "Goes on without getting more " .. ns.Name(skip.goods) end
   if skip.line then return "Leaves " .. ns.LineName(skip.line) .. " out of this plan" end
   return skip.learn and "Leaves this one for later" or "Goes on with the rest first"
