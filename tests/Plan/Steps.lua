@@ -144,10 +144,22 @@ do
   G.slots = 1000 has(text(), "Auction House to buy")
   C.SkipStep(C.NextStep()) -- pass the trip while there is room, then fill the bags
   eq(C.Passed("ah"), true, "the trip was passed")
+  eq(S.phase("ah"), nil, "the list no longer offers the purchase either")
   G.slots = 0
   eq(text(), "Nothing to do now", "no room needed for a purchase on a trip we passed")
   G.gold = 0
   eq(text(), "Nothing to do now", "no gold needed for a purchase on a trip we passed")
+end
+do -- Already-made goods wait under Keep until the player visits the Auction House anyway.
+  C = S.bought()
+  eq(phase("post")[1].qty, 100, "ready to post")
+  C.SkipStep(C.NextStep())
+  eq(phase("post"), nil, "the posting trip is skipped")
+  local kept = phase("keep")[1]
+  eq(kept.qty, 100, "the goods are still kept") eq(kept.why, "Skipped", "the list says why")
+  eq(G.ns.Time.Left(), 0, "no time to post them")
+  G.fire("AUCTION_HOUSE_SHOW")
+  eq(phase("post")[1].qty, 100, "posting resumes when we visit")
 end
 
 do -- a cast time that the game does not tell

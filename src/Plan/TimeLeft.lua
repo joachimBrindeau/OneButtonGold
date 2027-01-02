@@ -28,14 +28,12 @@ function T.Left()
   local usable = setmetatable({}, { __index = function(_, id) -- materials for the crafts, by item: those within reach, and those we will get
     return ns.Free(id) + (noMail and 0 or ns.ArrivingMail(id)) + (noBank and 0 or ns.BankedMaterials(id))
   end })
-  for _, s in ipairs((ns.Purchases())) do
+  for _, s in ipairs(ns.PlanPurchases()) do
     local auction = s.source == "ah"
-    if not (auction and noAuction) then
-      T.Add(todo, s.source, s.id)
-      if auction then buys = true else vendors[#vendors + 1] = s end
-      if auction and noMail then todo["collect" .. s.id] = nil
-      elseif not s.line then usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end -- goods to resell are no materials
-    end
+    T.Add(todo, s.source, s.id)
+    if auction then buys = true else vendors[#vendors + 1] = s end
+    if auction and noMail then todo["collect" .. s.id] = nil
+    elseif not s.line then usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end -- goods to resell are no materials
   end
   -- How many runs of a line we will have the materials for. A part comes before what needs it.
   local function craftRuns(l)
@@ -57,7 +55,7 @@ function T.Left()
       craft(l.recipe, n)
       if n > 0 and not l.delivery then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end
     end
-    local lies = l.output and ns.ReadyToPost(l) and ns.PostingPlace(l.output)
+    local lies = l.output and ns.PlanPosting(l) and ns.PostingPlace(l.output)
     if l.output and not l.part and (n > 0 or lies and not (noBank and lies == "bank")) then post(l.output) end
     if lies == "bags" and not noAuction and mail[1] and mail[1].use == "back" then postFirst = true end
   end

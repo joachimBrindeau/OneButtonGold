@@ -62,14 +62,27 @@ function ns.Purchases(shortages)
   return items, byID
 end
 
+-- Purchases for the rest of the plan, without trips the player passed over. Live approval is separate.
+function ns.PlanPurchases(shortages)
+  local items = ns.Purchases(shortages)
+  if ns.Core.Passed("ah") then return tFilter(items, function(i) return i.source ~= "ah" end, true) end
+  return items
+end
+
+-- Posting can wait for a better price or for a trip the player passed over.
+function ns.PlanPosting(line)
+  if not ns.ReadyToPost(line) then return false end
+  if ns.Core.Passed("ah") then return false, "Skipped" end
+  return true
+end
+
 -- What the plan can buy now, from vendors and at the Auction House. Not what costs more than it may.
 -- Then the first item we cannot afford, whether the ceiling prevents it, and an item without a current vendor price.
 function ns.ToBuy(shortages)
   local shops, ah, poor, capped, unpriced = {}, {}
-  local passed = ns.Core.Passed("ah")
-  for _, s in ipairs(ns.Purchases(shortages)) do
+  for _, s in ipairs(ns.PlanPurchases(shortages)) do
     local vendor = s.source == "vendor"
-    if s.qty > 0 and (vendor or not passed) and ns.CanBuy(s) then
+    if s.qty > 0 and ns.CanBuy(s) then
       local unit = s.unit
       if vendor then unit = ns.Sources.VendorPrice(s.id) end
       if not unit then unpriced = unpriced or s.id

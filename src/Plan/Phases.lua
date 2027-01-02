@@ -59,7 +59,7 @@ function C.Phases()
     i.at = #buy + 1
     buy[i.at] = i
   end
-  for _, s in ipairs(ns.Purchases()) do
+  for _, s in ipairs(ns.PlanPurchases()) do
     local gold = s.unit and s.qty * s.unit
     s.note = gold and ns.Money(gold) or nil
     s.limit = not (s.tool or s.line) and ns.BuyLimit(s) or nil
@@ -83,8 +83,8 @@ function C.Phases()
         note = ns.Sources.CostText(way.cost, way.costs) }, way.cost)
     end
     if l.toPost > 0 then
-      local ready = ns.ReadyToPost(l)
-      table.insert(ready and post or keep, { id = l.output, qty = l.toPost, line = l, kept = not ready and "sale" or nil })
+      local ready, reason = ns.PlanPosting(l)
+      table.insert(ready and post or keep, { id = l.output, qty = l.toPost, line = l, why = reason, kept = not ready and "sale" or nil })
     end
   end
   table.sort(buy, bySeller)
