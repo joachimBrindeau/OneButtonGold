@@ -20,7 +20,7 @@ read_globals = {
   "C_Map", "C_MerchantFrame", "C_Ping", "C_PlayerInteractionManager", "C_QuestLog", "C_Reputation", "C_Spell",
   "C_SpellBook", "C_SuperTrack", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Trainer", "CalculateDistance", "CANCEL", "ClearCursor", "ClearOverrideBindings", "debugprofilestop", "DIFFICULT_DIFFICULTY_COLOR", "EASY_DIFFICULTY_COLOR", "FAIR_DIFFICULTY_COLOR",
   "ColorManager", "CONTAINER_SLOTS", "CreateDataProvider", "CreateFrame", "CreateScrollBoxLinearView", "CreateScrollBoxListLinearView", "CreateSimpleTextureMarkup", "FormatPercentageRounded", "BASE_MOVEMENT_SPEED", "HIGHLIGHT_FONT_COLOR", "Round", "CreateVector2D", "date",
-  "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
+  "Enum", "ERR_BAG_FULL", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NEWTAXIPATH", "ERR_NOT_ENOUGH_MONEY", "ERR_PURCHASE_LEVEL_TOO_LOW",
   "FlashClientIcon", "FormatShortDate", "FrameTemplate_SetButtonBarHeight", "GameFontDisable", "GameFontHighlight",
   "GameFontNormal", "GameTime_GetFormattedTime", "GameTooltip", "GENERAL", "NONE",
   "GameTooltip_AddBlankLineToTooltip", "GameTooltip_AddDisabledLine", "GameTooltip_AddErrorLine",

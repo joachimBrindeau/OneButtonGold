@@ -59,11 +59,14 @@ do
   eq(T.Left(), 433, "way by way") eq(table.concat(asked, " "), "me>9 9>1 1>2 2>1", "vendor, Auction House, mailbox, Auction House")
   T.Left() eq(#asked, 4, "asked once") G.place = { 500, 0, 0, 1 } T.Left() eq(asked[5], "me>9", "again from elsewhere") eq(#asked, 5, "only the first way")
   local trip = T.Trip(2) eq(trip.seconds, 100, "a product pays for what its vendor adds to the way to the Auction House") eq(asked[6], "me>1", "the ways by the vendor are known") eq(#asked, 6, "so one question")
-  G.clock = G.clock + 301 Polestar.Nav.API.Estimate = function() return nil, "unknown" end local walk = T.Left() eq(walk > 193 and walk < 433, true, "no way known: on foot")
-  Polestar = nil G.clock = G.clock + 301 eq(T.Left(), walk, "the same without a planner")
+  asked = {} G.clock = G.clock + 301 T.Left() eq(table.concat(asked, " "), "me>9", "between two places the way is kept longer than from where we stand")
+  ERR_NEWTAXIPATH = "New flight path discovered!" asked = {} G.fire("UI_INFO_MESSAGE", 1, "Something else") T.Left() eq(#asked, 0, "other messages change no way")
+  G.fire("UI_INFO_MESSAGE", 1, ERR_NEWTAXIPATH) T.Left() eq(#asked, 4, "with a new flight path all are asked again") ERR_NEWTAXIPATH = nil
+  G.clock = G.clock + 3601 Polestar.Nav.API.Estimate = function() return nil, "unknown" end local walk = T.Left() eq(walk > 193 and walk < 433, true, "no way known: on foot")
+  Polestar = nil G.clock = G.clock + 3601 eq(T.Left(), walk, "the same without a planner")
   local why = "loading" ShortestPathForever = { API = { version = 2, minor = 18, Estimate = function(from) if why then return nil, why end return from == "player" and 50 or 100 end } }
   eq(T.Left(), walk, "Shortest Path Forever is still loading") why = nil eq(T.Left(), 383, "then its times count")
-  ShortestPathForever.API.version = 3 G.clock = G.clock + 301 eq(T.Left(), walk, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
+  ShortestPathForever.API.version = 3 G.clock = G.clock + 3601 eq(T.Left(), walk, "not a version we do not know") ShortestPathForever = nil G.place = { 0, 0, 0, 1 }
   -- Two vendors: the nearest first, whatever the order of the list
   do
     local all, near, far = G.ns.Shortages, { id = 4, qty = 1, unit = 50, limit = 55, source = "vendor" }, { id = 2, qty = 1, unit = 50, limit = 55, source = "vendor" }
@@ -100,7 +103,7 @@ do -- the mailbox, the bank and a vendor have no order of their own: the one tha
   at.Banker, at.Mailbox = 5, 2 has(C.NextStep().text, "at a mailbox", "the mailbox is on the way to the bank") eq(T.Left(), 118, "either way")
   at.Mailbox, at[2] = 8, 1 has(C.NextStep().text, "from N1", "a vendor before both") eq(T.Left(), 118, "10 to him, 40 to the bank, 30 to the mailbox, 10 on")
   C.Pass("bank") has(C.NextStep().text, "from N1", "a skipped stop is no part of the way") at[2] = 9 has(C.NextStep().text, "at a mailbox", "nor is it led to")
-  Polestar = nil G.clock = G.clock + 301
+  Polestar = nil G.clock = G.clock + 3601
 end
 do -- the planner answers one way a frame: until it has told all, its answers are not compared with ways on foot
   C = materials() G.cast = 0 G.fire("AUCTION_HOUSE_CLOSED") G.bank[1], G.bag[2] = 200, 0
@@ -116,9 +119,9 @@ do -- the planner answers one way a frame: until it has told all, its answers ar
   local function look(part, what) for _ = 1, 12 do G.clock = G.clock + 1 eq(C.NextStep().text:find(part, 1, true) ~= nil, true, what) end end
   G.place = { -1146, 80, 0, 1 } look("from N2", "the vendor beside us, from the first look on")
   G.place = { -1156, 62, 0, 1 } look("from N2", "still while we walk to him, as each new place is asked again")
-  slow, G.clock = 20, G.clock + 301 for _ = 1, 12 do G.clock = G.clock + 1 C.NextStep() end
+  slow, G.clock = 20, G.clock + 3601 for _ = 1, 12 do G.clock = G.clock + 1 C.NextStep() end
   look("from your bank", "the planner knows that his way is long") G.place = { -1180, 62, 0, 1 } look("from your bank", "and we do not turn back while it is asked again")
-  Polestar = nil G.clock = G.clock + 301
+  Polestar = nil G.clock = G.clock + 3601
 end
 do -- the way to an anvil, unless we stand beside it
   materials() G.fire("AUCTION_HOUSE_CLOSED") G.cast, G.bag[1], G.bag[2], G.place = 0, 200, 100, { 0, 0, 0, 1 }

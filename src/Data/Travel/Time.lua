@@ -49,7 +49,10 @@ end
 -- by the flights we know, by boat, and with the Hearthstone. Without one: on foot.
 -- Without a known place: the least.
 T.waits = 0 -- how many ways were told on foot while the planner still owed its answer: all is drawn again for them
-local ways, born = {}, nil -- the planner's answers, for five minutes: one can take 40 ms
+-- The planner's answers, as one can take 40 ms. From where we stand for five minutes, as the Hearthstone counts there. Between
+-- two places for an hour, or until we know a new flight path.
+local mine, fixed = { keep = 300 }, { keep = 3600 }
+ns.On("UI_INFO_MESSAGE", function(_, text) if text == ERR_NEWTAXIPATH then mine.born, fixed.born = nil, nil end end)
 local function cell(s) return ("%d:%d:%d"):format(s.continent, s.at.x / ns.SAME, s.at.y / ns.SAME) end
 function T.Way(from, to)
   local start = from or from == nil and ns.Here()
@@ -57,8 +60,9 @@ function T.Way(from, to)
   local walk = T.Rough(start, to)
   local nav, here = ns.RoutePlanner()
   if not (nav and to.map and (not from or from.map)) then return walk end
-  if not ns.Recent(born, 300) then ways, born = {}, time() end
-  local key = (from and "" or "me ") .. cell(start) .. ">" .. cell(to)
+  local kept = from and fixed or mine
+  if not ns.Recent(kept.born, kept.keep) then kept.ways, kept.born = {}, time() end
+  local ways, key = kept.ways, cell(start) .. ">" .. cell(to)
   if ways[key] == nil then
     local seconds, why = ask(nav, from or { map = here }, to)
     if why == "busy" then
