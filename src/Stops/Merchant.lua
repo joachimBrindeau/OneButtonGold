@@ -187,6 +187,7 @@ local function buySpecial(slot, id, gold, costs, skip, refuse, confirmed, resale
     before[c.key] = (before[c.key] or amount) - c.qty
   end
   local c = { id = id, stock = ns.Bags(id), before = before, gold = gold, resale = resale, refuse = refuse, confirmed = confirmed }
+  if resale then ns.Deliveries.Began() end
   ns.char.merchantOrder = { id = id, line = resale and resale.key, item = skip and skip.learn and skip.learn.item }
   going, checkout = nil, c
   order(slot, 1)

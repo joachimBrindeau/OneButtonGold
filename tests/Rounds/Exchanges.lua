@@ -245,6 +245,16 @@ local function round(cost, action, held, contest)
   eq(ns.Deliveries.Rows()[1].name, title .. " at " .. vendor.name, "the row names the source")
   eq(ns.Deliveries.Rows()[1].note, "1 " .. input, "the row shows the known cost")
   eq(ns.KeptAside(1), 1, "the turn-in is kept out of the posting stock")
+  if action == "stale" or action == "stale begun" then -- showing its step chose the resale, but only work for it holds the plan
+    if action == "stale begun" then G.fire("QUEST_ACCEPTED", 10) end
+    local old = ns.char.plan
+    eq(C.GoesOn(), action == "stale begun", "only a begun resale keeps the plan at the next visit")
+    eq(C.Unbegun(), action == "stale", "and counts as begun work")
+    C.Replan()
+    G.frameEnds(4)
+    eq(ns.char.plan == old, action == "stale begun", "one nobody worked on is priced again")
+    return
+  end
   if action == "replace" then
     G.questLog[10] = true
     ns.Sources.Opportunities = function() return {}, {} end
@@ -327,6 +337,7 @@ local function round(cost, action, held, contest)
     C.Run()
     C.Run()
     eq(orders, 1, "the awaiting purchase cannot be clicked again")
+    eq(ns.Deliveries.Begun(), true, "a payment without an answer is begun work")
     if action == "no payment" then
       G.add(5, 1)
       eq(ns.Line(5).toPost, 0, "an unrelated arrival alone is not a purchase receipt")
@@ -365,6 +376,8 @@ round(2, "skip")
 round(2, "useless")
 round(2, "useless before")
 round(2, "replace")
+round(2, "stale")
+round(2, "stale begun")
 round(2, "no payment")
 round(2, "no answer")
 round(2, "count", 2)

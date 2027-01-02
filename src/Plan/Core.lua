@@ -70,7 +70,7 @@ function C.InUse()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
 end
 -- Nothing was bought or made for this plan yet, so a new one may replace it.
-function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse() or ns.Deliveries.Active()) or false end
+function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse() or ns.Deliveries.Begun()) or false end
 -- Looks again while the game still loads, as often as the job has tries. look: returns what it found, and true to look again.
 local function loaded(job, look)
   while true do

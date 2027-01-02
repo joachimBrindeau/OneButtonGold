@@ -220,9 +220,17 @@ function D.Active()
   return D.Next() ~= nil
 end
 
+-- Something was bought, made, accepted or handed in for it.
+function D.Began() if ns.char.deliveryOwner then ns.char.deliveryOwner.begun = true end end
+-- Work in progress. The resale of a plan is chosen as soon as its step shows: until work for it begins, a new plan may drop it.
+function D.Begun()
+  local owner = ns.char.deliveryOwner
+  return D.Active() and not (owner and owner.line and not owner.begun)
+end
+
 function D.HoldsPlan()
   local s, at = D.Next(), ns.char.deliveryAt
-  return s and not s.refused and ns.Recent(at, ns.Sources.OLD) or false
+  return s and D.Begun() and not s.refused and ns.Recent(at, ns.Sources.OLD) or false
 end
 
 function D.Ready()
@@ -432,6 +440,7 @@ end
 function D.Bought(id, qty, source)
   local b = (ns.char.deliveryBuys or {})[id]
   if not (b and b.source == source and qty > 0) then return end
+  D.Began()
   qty = math.min(qty, b.qty)
   b.qty = b.qty - qty
   return function() b.qty = b.qty + qty end
@@ -442,6 +451,7 @@ function D.Finish(s, copper)
   local current
   for _, step in ipairs(D.List()) do if step == s then current = true break end end
   if not current then return end
+  D.Began()
   s.done, s.accepted, s.incompleteAtAccept = s.done + 1, nil, nil
   local r = ns.Exchanges.Get(s.id)
   if r and not r.by.vendor then
@@ -472,6 +482,7 @@ function D.Accepted(id)
   if not s then return end
   if not s.accepted then s.incompleteAtAccept = not C_QuestLog.IsQuestFlaggedCompleted(id) or nil end
   s.accepted = true
+  D.Began()
 end
 
 function D.Removed(id)

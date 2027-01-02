@@ -183,7 +183,7 @@ end)
 -- Counts one craft of a line, at what its materials really cost.
 local function made(l, order)
   ns.Settle()
-  if not (order and order.delivery or l and ns.Deliveries.IsCraft(l)) then ns.Core.Began(order and order.plan) end
+  if order and order.delivery or l and ns.Deliveries.IsCraft(l) then ns.Deliveries.Began() else ns.Core.Began(order and order.plan) end
   local recipe = order and order.line or l
   local cost, spent = 0, 0 -- for the floor, never less than planned. spent: what we really paid
   for _, i in ipairs(recipe.inputs) do
