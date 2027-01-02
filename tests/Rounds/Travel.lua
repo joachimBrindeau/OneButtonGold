@@ -12,6 +12,8 @@ local mail = stop(6, 600, "Mailbox")
 local anvil = stop(7, 700, "Anvil")
 local client = stop(8, 400, "First client")
 local second = stop(9, 900, "Second client")
+local fire = stop(10, 800, "Fire")
+local buyer = stop(11, 650, "Buyer")
 local overseas = stop(103, 200, "Overseas vendor", 2)
 local function seconds(from, to)
   return math.abs(from.at.x - to.at.x) / 5 + (from.continent == to.continent and 0 or 600)
@@ -24,6 +26,7 @@ local function setup(case)
   G.cast = 2000
   local ns = G.ns
   local goods = { [vendor] = { G.goods[1] }, [overseas] = { G.goods[1] }, [other] = { { id = 5, price = 50, stock = -1 } } }
+  goods[buyer] = {}
   local merchant = case.overseas and overseas or vendor
   local function atShop(place)
     G.goods = goods[place]
@@ -34,7 +37,7 @@ local function setup(case)
     ns.Exchanges.Ready = function() return true end
     local steps, makes = {}, {}
     for i, id in ipairs(case.quests) do
-      local quest, place = 30 + i, i == 1 and client or second
+      local quest, place = 30 + i, (case.cleaner or i == 2) and second or client
       local key = "q" .. quest
       ns.Exchanges.Add({ id = key, by = { quest = quest }, place = place.name, limits = { once = true },
         takes = { { { key = "i" .. id, qty = 1 } } } })
@@ -49,6 +52,43 @@ local function setup(case)
     end
     assert(ns.Deliveries.Set({ steps = steps, buys = {}, makes = makes }, { round = 100 }))
     ns.Deliveries.Began()
+    if case.cleaner then
+      ns.char.mode, ns.char.banked = "cleaner", {}
+      G.bag[5], G.bag[6], G.quality[6] = 1, 1, 0
+      G.scan["5"], G.market[5] = 1000, { { 1000, 100 } }
+      ns.char.plan = ns.Planner.NewPlan({ ns.GoodsLine(5, 1, 10) })
+      G.fire("BAG_UPDATE_DELAYED")
+    end
+  elseif case.sites then
+    G.learn()
+    G.list = {} -- the extra recipes and reactions are supplied below by the simulated game
+    local P, lines = ns.Planner, {}
+    local requirements = { [77] = "Anvil", [78] = "Fire", [79] = "Anvil" }
+    C_TradeSkillUI.GetRecipeRequirements = function(id)
+      local name = requirements[id]
+      return { { name = name, type = 2, met = name == G.near } }
+    end
+    C_TradeSkillUI.CraftRecipe = function(id, n)
+      assert(n == 1 and G.near == requirements[id], "the game requires the correct craft site")
+      G.fire("UNIT_SPELLCAST_START", "player", "g", id)
+      if id == 79 and case.dependent then
+        assert(G.bag[8] == 1, "the crafted part is required")
+        G.add(8, -1)
+      end
+      G.add(id - 70, 1)
+      G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", id)
+    end
+    for id = 77, 79 do
+      ns.char.recipes[id] = { places = { requirements[id] } }
+      local inputs = id == 79 and case.dependent and { { id = 8, qty = 1, unit = 1, recipe = 78 } } or {}
+      local part = id == 78 and case.dependent
+      local line = P.NewLine({ key = "r" .. id, yield = 1, output = id - 70, recipe = id, prof = "Leatherworking" },
+        inputs, 1, not part and { price = 100 } or nil)
+      P.Grow(line, 1)
+      lines[#lines + 1] = line
+    end
+    ns.char.plan = P.NewPlan(lines)
+    C.Pass("ah")
   else
     ns.db.vendor[2] = { price = 50, who = merchant.name }
     if case.flip then
@@ -77,7 +117,8 @@ local function setup(case)
     end
   end
 
-  local shops = { Auctioneer = ah, Mailbox = mail, Banker = bank, Anvil = anvil, [2] = case.overseas and overseas or vendor,
+  local shops = { Auctioneer = ah, Mailbox = mail, Banker = bank, Anvil = anvil, Fire = fire, [ns.ANY_VENDOR] = buyer,
+    [2] = case.overseas and overseas or vendor,
     [5] = other, [client.name] = client, [second.name] = second }
   local byMap = { [home.map] = home }
   for _, place in pairs(shops) do byMap[place.map] = place end
@@ -130,6 +171,7 @@ local function replay(case)
   measure(C_AuctionHouse, "ConfirmCommoditiesPurchase", function() charge("ah") end)
   measure(C_AuctionHouse, "PostCommodity", function() charge("post") end)
   measure(C_TradeSkillUI, "CraftRecipe", function(_, n) charge("craft", n) end)
+  measure(C_Container, "UseContainerItem", function(b) if b ~= 6 then charge("vendor") end end)
   G.onTurn = function()
     for _, item in ipairs(G.questItems) do G.add(item[1], -item[2]) end
     charge("delivery")
@@ -159,7 +201,7 @@ local function replay(case)
       if G.bank[1] ~= before then charge("bank") end
     elseif goods[to] then atShop(to) G.fire("MERCHANT_SHOW")
     elseif to == client or to == second then
-      local i = to == client and 1 or 2
+      local i = (to == client or case.cleaner) and 1 or 2
       G.questItems = { { case.quests[i], 1 } }
       G.questWindow(30 + i, "progress")
     end
@@ -233,6 +275,10 @@ for _, case in ipairs({
   { name = "delivery with an anvil craft", craft = true, anvil = true, quests = { 3 }, route = "Anvil, First client",
     work = { craft = 1, delivery = 1 } },
   { name = "two quests with no return", quests = { 1, 2 }, route = "First client, Second client", work = { delivery = 2 } },
+  { name = "cleaner posts and sells before delivery", cleaner = true, quests = { 1 }, route = "Auction House, Buyer, Second client",
+    work = { post = 1, vendor = 1, delivery = 1 } },
+  { name = "craft sites A B A with dependency", sites = true, dependent = true, route = "Anvil, Fire, Anvil", work = { craft = 3 } },
+  { name = "craft sites A B A without dependency", sites = true, route = "Anvil, Fire", work = { craft = 3 } },
   { name = "skip buying at AH", skip = "ah", route = "", work = {} },
   { name = "skip posting at AH", flip = true, full = true, skip = "post", route = "", work = {} },
   { name = "skip mail", mail = true, skip = "collect", route = "", work = {} },
