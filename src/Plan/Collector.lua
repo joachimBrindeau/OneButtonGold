@@ -189,9 +189,7 @@ function K.Totals()
   local p = C.Collecting()
   if not p then return end
   local known = ns.char.known[p.name] or ns.char.known[p.spell] or 0
-  local all = known
-  for _ in pairs(missing(p)) do all = all + 1 end
-  return { name = p.name, known = known, all = all, route = current() }
+  return { name = p.name, known = known, all = known + CountTable(missing(p)), route = current() }
 end
 
 -- When the player had skipped all of a stop, nil before that.

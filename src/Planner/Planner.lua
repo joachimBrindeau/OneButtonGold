@@ -859,12 +859,7 @@ end
 
 -- True when a plan levels better than another: more points in all, or as many and more gold.
 local function levelsMore(plan, other)
-  local function total(p)
-    local n = 0
-    for _, got in pairs(p.points or {}) do n = n + got end
-    return n
-  end
-  local more = total(plan) - total(other)
+  local more = Accumulate(plan.points or {}) - Accumulate(other.points or {})
   return more > 1e-6 or more > -1e-6 and plan.profit > other.profit -- sums are rounded
 end
 

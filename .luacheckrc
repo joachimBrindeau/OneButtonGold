@@ -10,7 +10,7 @@ globals = {
 
 -- Game and addon globals the addon reads. A name missing here is a typo, or a new call to add.
 read_globals = {
-  "ACCEPT", "CONTINUE", "COMPLETE_QUEST",
+  "ACCEPT", "Accumulate", "CONTINUE", "COMPLETE_QUEST", "CountTable", "tFilter",
   "C_DateAndTime", "C_TaskQuest", "GetLootSlotType", "GetLootSourceInfo", "GetNumLootItems", "GetNumQuestLogRewards", "GetQuestLogRewardInfo", "GetQuestLogRewardMoney", "HaveQuestRewardData",
   "C_QuestOffer", "GetMerchantItemCostInfo", "GetNumQuestCurrencies", "GetNumQuestItems", "GetQuestItemInfo", "GetQuestItemLink",
   "CallErrorHandler", "CopyTable", "GetOrCreateTableEntry", "C_AddOnProfiler", "EventRegistry", "GetAddOnMemoryUsage", "UpdateAddOnMemoryUsage",

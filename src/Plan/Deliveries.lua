@@ -95,7 +95,7 @@ function D.Choose(way, line)
   if line then
     if not ns.Exchanges.Ready() or not ns.Exchanges.Get(way.exchange) then return end
     local steps, chain = {}, way.chain
-    for i, s in ipairs(chain and chain.steps or {}) do steps[i] = s end
+    tAppendAll(steps, chain and chain.steps or {})
     local costs, gold = {}, way.baseCost or way.cost
     if gold > 0 then costs.g = gold end
     for _, c in ipairs(way.costs) do costs[c.key] = c.qty end
@@ -323,7 +323,7 @@ function D.Rows()
     kept[#kept + 1] = { name = name, note = "Kept aside: " .. cost, key = r.id }
   end)
   table.sort(kept, function(a, b) return a.name < b.name or a.name == b.name and a.key < b.key end)
-  for _, row in ipairs(kept) do out[#out + 1] = row end
+  tAppendAll(out, kept)
   return out, buys
 end
 
@@ -366,13 +366,10 @@ local function supply(id, qty)
 end
 
 -- The saved crafts still wanted. held: also while the delivery cannot go on, because its materials stay aside until it ends.
+local function knownCraft(line) return ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] end
 local function craftParts(held)
-  local lines = {}
-  if not (held and D.Next() or canSupply()) then return lines end
-  for _, line in ipairs(ns.char.deliveryCrafts or {}) do
-    if ns.Sources.Knows(line.recipe) and not ns.db.never[line.key] then lines[#lines + 1] = line end
-  end
-  return lines
+  if not (held and D.Next() or canSupply()) then return {} end
+  return tFilter(ns.char.deliveryCrafts or {}, knownCraft, true)
 end
 
 function D.CraftParts() return craftParts() end

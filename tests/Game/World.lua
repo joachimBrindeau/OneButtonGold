@@ -51,6 +51,22 @@ return function()
   end }
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tContains = function(t, wanted) for _, v in ipairs(t) do if v == wanted then return true end end return false end
+  Accumulate = function(t)
+    local n = 0
+    for _, v in pairs(t) do n = n + v end
+    return n
+  end
+  CountTable = function(t)
+    local n = 0
+    for _ in pairs(t) do n = n + 1 end
+    return n
+  end
+  tFilter = function(t, predicate, isArray)
+    assert(isArray, "without it the game keeps the old keys")
+    local out = {}
+    for _, v in ipairs(t) do if predicate(v) then out[#out + 1] = v end end
+    return out
+  end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
   GetOrCreateTableEntry = function(t, key, default)
     local new = t[key] == nil
