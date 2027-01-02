@@ -735,6 +735,7 @@ local function broken()
     for _, n in pairs(char()[where]) do if n <= 0 then return "a count of nothing: " .. where end end
   end
   local text = S.text() -- first: it can put goods on hold
+  if ns.at.ah and text:find("^Go to the Auction House") then return "sent to where we are: " .. text end
   for _, l in ipairs(ns.Lines()) do
     if l.left < 0 or l.toPost < 0 or l.runs < l.left then return "the counts of a line" end
     if not l.output and l.toPost > 0 then return "an enchant to post" end
