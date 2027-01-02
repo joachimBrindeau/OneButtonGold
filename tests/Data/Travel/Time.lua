@@ -178,6 +178,15 @@ do -- a trip to who takes balances counts the way on to the Auction House, as on
   G.place = { 5600, 0, 0, 1 } eq(math.floor(select(2, ns.Exchanges.Seconds({ by = { vendor = 1 }, place = 2 })) + 0.5), T.Pace("trip"), "there: no more than the least, as we go to the Auction House anyway")
   G.place = { 0, 0, 0, 1 }
 end
+do -- what every plan takes: to the Auction House from where we stand, then to the mailbox beside it and back
+  G.start() G.map, G.place = 11, { 0, 0, 0, 1 }
+  local ns, T = G.ns, G.ns.Time
+  local function at(x) return { name = "N" .. x, map = 11, x = 0, y = 0, continent = 1, at = { x = x, y = 0 } } end
+  local near = { Auctioneer = at(5600), Mailbox = at(6160) }
+  ns.Nearest = function(id) return near[id] end
+  eq(T.Base(), 1200, "1000 to the Auction House, and 100 each way") G.place = { 5600, 0, 0, 1 } eq(T.Base(), 240, "beside it")
+  near = {} eq(T.Base(), 3 * T.Pace("trip"), "no known place: the least for each") G.place = { 0, 0, 0, 1 }
+end
 do -- the vendor name alone does not identify a stop
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0
   local ns, x = G.ns, 570

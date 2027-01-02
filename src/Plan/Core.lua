@@ -227,7 +227,7 @@ local function planningEnv(job, recipes)
   local free, materials = cached(material)
   local space, spots = cached(ns.Space), {}
   local env = {
-    profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
+    trips = ns.Time.Base(), profile = C.Profile(), skill = { points = ns.Sources.Points(), loss = ns.char.loss or 0 },
     recipes = recipes, skip = ns.db.never, sales = cached(function(id) return ns.Sources.Sales(ns.Name(id)) end),
     have = have, free = free, vendor = cached(ns.Sources.VendorPrice),
     paid = function(id) return ns.char.paid[id] end, least = cached(least),

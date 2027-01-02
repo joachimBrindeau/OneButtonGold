@@ -92,6 +92,12 @@ function T.VendorOf(id, from, near)
   return ns.SellerName(id, near) or "vendor " .. tostring(id), near or false
 end
 
+-- The ways every plan takes, from where we stand: to the Auction House, the mailbox and back.
+function T.Base()
+  local town = ns.Nearest("Auctioneer") or false
+  return T.Way(nil, town) + T.Return(town, ns.Stop("Mailbox", town or nil) or false)
+end
+
 -- What a stop adds to a plan, which goes to the Auction House anyway: the way there from where we stand and on to it,
 -- less the way straight to it. Without a known place: the least, there and on. Then a name for the place, the same for all who stand there.
 function T.Detour(spot)

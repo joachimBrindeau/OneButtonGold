@@ -3,8 +3,9 @@ local _, ns = ...
 local P = ns.Planner
 
 P.FILLED = 0.9 -- the part of the budget that is enough to spend
--- Seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back. An estimate, as the route is not
--- known before the plan is. Another value changes which plans win: replay recorded scans first.
+-- The least seconds every plan takes, whatever is in it: to the Auction House, the mailbox and back. An estimate, as the route is not
+-- known before the plan is. env.trips has the real ways when they take longer. Another value changes which plans win: replay recorded
+-- scans first, with real cast times, as without them it changes nothing.
 P.TRIPS = 300
 P.WAITS = "Waits for a better price" -- why a craft with paid materials is not in the plan
 P.MAX_DEPTH = 3 -- most crafts in a row to make one material
@@ -666,7 +667,7 @@ function P.PartsFirst(lines)
 end
 
 -- What a plan earns for each second it takes, trips included.
-local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
+local function wageOf(plan, env) return plan.gain / (plan.seconds + math.max(P.TRIPS, env.trips or 0)) end
 
 -- opps: { key, takes, gives, stock }, takes and gives as in Data/Exchanges/Store.lua, with recipe for a craft and exchange for what balances pay
 -- env:  price(id) -> { now, low, median, days, listed, single, supply (nil: a share of listed) } | nil, vendor(id) -> copper, stock (nil: no limit) | nil,
@@ -674,6 +675,7 @@ local function wageOf(plan) return plan.gain / (plan.seconds + P.TRIPS) end
 --       have(id) -> count, free(id) -> count crafting may use, sales(id) -> sold, expired, average price | nil, sales with a price,
 --       seconds(recipe) -> time of one craft, errand(todo, kind, id): adds to todo what it takes to get or post an item,
 --       as { [what] = seconds }, kind = "ah"|"vendor"|"post", or "stop" for only the way to a place, less those already paid for,
+--       trips: the seconds to the Auction House, the mailbox and back. Counted when more than P.TRIPS. Optional
 --       spots: { [what] = true } for errands that are stops on one way, saved(stops) -> the seconds that going to all of these at once
 --       saves, asked with their names on a line each. Optional, together
 --       fills(id, n, slots) -> the part of the free bags that n of an item fill, with so many slots more. Optional
@@ -746,7 +748,7 @@ local function fill(opps, env, budget, swap)
       if value > (best and best.rank or 0) then
         plan.round, left = round, left - round.cost
         plan.seconds, plan.value, plan.gain = plan.seconds + round.seconds, plan.value + value, plan.gain + round.gain
-        peak = math.max(peak, wageOf(plan))
+        peak = math.max(peak, wageOf(plan, env))
         best = best or round -- look again at what is left
       elseif best then
         for _, p in ipairs(best.parts) do
@@ -760,7 +762,7 @@ local function fill(opps, env, budget, swap)
         settle(stock, best.stock, env.fits)
         plan.seconds, plan.value = plan.seconds + best.seconds, plan.value + best.value
         plan.gain = plan.gain + best.gain
-        peak = math.max(peak, wageOf(plan))
+        peak = math.max(peak, wageOf(plan, env))
       end
     until not best
   end
@@ -794,7 +796,7 @@ end
 local MORE = 1 + 1e-9 -- sums are rounded
 local function earn(opps, env, budget, best, wage)
   local plan, peak = bestPlan(opps, best and paced(env, wage or best.wage) or env, budget)
-  plan.wage = wageOf(plan)
+  plan.wage = wageOf(plan, env)
   if best and plan.wage <= best.wage * MORE then return best end
   if profile(env).point <= 0 then tell(env, "best", plan.wage) end -- else skill decides, not this plan
   -- The first plan fills up with slow goods. What it earned at its best, before those, skips plans of a hundred products.
@@ -922,7 +924,7 @@ function P.Plan(opps, env, budget)
     if loss > terms.loss then P.NoteLoss(plan, prof, wholeSilver(loss)) end
   end
   if not plan.points and not skillOnly(terms) then return best, terms end
-  plan.wage = math.max(0, wageOf(plan)) -- time never costs less than nothing
+  plan.wage = math.max(0, wageOf(plan, env)) -- time never costs less than nothing
   return plan, terms
 end
 

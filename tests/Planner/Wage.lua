@@ -23,6 +23,16 @@ do
   eq(#far(10).lines, 2, "a vendor nearby") eq(#far(5000).lines, 1, "too far for what it earns") eq(#far(5000, true).lines, 2, "the same vendor counts once")
 end
 
+do -- far from the Auction House a slower product pays too, as the long way is the same for both
+  local function from(trips)
+    return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, budget = 1000000, trips = trips, seconds = function(id) return id == 4 and 10 or 3 end,
+      prices = { [1] = sale(500), [3] = sale(2000), [4] = sale(1800) } })
+  end
+  local usual, near, far = from(), from(80), from(20000)
+  eq(#usual.lines, 1, "the quick one alone") eq(near.wage, usual.wage, "a short way costs the least that every plan costs")
+  eq(#far.lines, 2, "both for a long way") eq(far.wage, far.gain / (far.seconds + 20000), "which its gold per hour counts")
+end
+
 -- No limit on how long a plan may take: what earns the most per hour stays in full, also when that takes many hours.
 do
   local function long(sec) return plan({ recipes = { recipe(3, { 1, 1 }), recipe(4, { 1, 1 }) }, prices = { [1] = sale(500), [3] = sale(20000), [4] = sale(20000) }, budget = 10000000,
