@@ -64,10 +64,10 @@ OneButtonGoldDB.vendor[50].stock = 0 eq(from(ways(), "vendor"), nil, "sold out")
 start() sold({ cost = { { "g", 60 }, { "c", 3402, 240 } }, minReputation = { 576, 9000 } })
 w = from(ways(), "vendor") eq(w.cost, 60, "the listed copper part") eq(w.costs[1].qty, 240, "and what else it takes") eq(w.ask, nil, "which is known") eq(w.needs[1], "9000 standing with Faction576", "standing")
 standing = 9000 eq(from(ways(), "vendor").needs, nil, "enough standing")
-OneButtonGoldDB.special[50] = { price = 5, costs = { { key = "c3402", qty = 100 } }, who = "Npc1" }
+OneButtonGoldDB.special[50] = { Npc1 = { price = 5, costs = { { key = "c3402", qty = 100 } } } }
 w = from(ways(), "vendor") eq(w.costs[1].qty, 100, "what we saw there counts more") eq(w.cost, 5, "with its gold")
-OneButtonGoldDB.special[50].stock, OneButtonGoldDB.special[50].at = 0, G.clock eq(from(ways(), "vendor"), nil, "sold out too")
-OneButtonGoldDB.special[50].who = "Npc2"
+OneButtonGoldDB.special[50].Npc1.stock, OneButtonGoldDB.special[50].Npc1.at = 0, G.clock eq(from(ways(), "vendor"), nil, "sold out too")
+OneButtonGoldDB.special[50] = { Npc2 = OneButtonGoldDB.special[50].Npc1 }
 w = from(ways(), "vendor") eq(w.cost, 60, "another seller's stock and price do not apply") eq(w.costs[1].qty, 240, "keep this seller's own terms")
 att[1].cost = { { "c", 3402, 240 } }
 w = from(ways(), "vendor")
@@ -87,7 +87,7 @@ do -- what counts as a change of an offer: the same rule for costs as a purchase
   local seen, other = ns.Sources.SeenSpecial, { key = "i77", qty = 4 }
   eq(seen(51, "Npc1", 5, nil, 1), true, "never seen") eq(seen(51, "Npc1", 5, nil, 1), false, "its costs still load")
   eq(seen(51, "Npc1", 5, { token, other }, 1), true, "now known") eq(seen(51, "Npc1", 5, { other, token }, 1), false, "in another order")
-  eq(seen(51, "Npc1", 5, nil, 1), false, "loading again: what we knew stays") eq(#ns.db.special[51].costs, 2, "both costs kept")
+  eq(seen(51, "Npc1", 5, nil, 1), false, "loading again: what we knew stays") eq(#ns.db.special[51].Npc1.costs, 2, "both costs kept")
   eq(seen(51, "Npc1", 5, { token }, 1), true, "one cost less") eq(seen(51, "Npc1", 5, { { key = token.key, qty = token.qty + 1 } }, 1), true, "another amount")
   ns.db.special[51] = nil
 end

@@ -290,13 +290,11 @@ end
 -- without any way. Then its seconds, gold and costs, and how many have no estimate (guesses) or no known price (asks).
 function P.Route(recipes, env)
   local closed, priced, original = {}, {}, {}
-  if env.have then
-    for _, recipe in ipairs(recipes) do
-      for _, way in ipairs(recipe.ways) do
-        if not way.farm and P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
-          local value, why = routePrice(way, env.payment and env.payment(way) or env.have, env)
-          if value then priced[way], original[value] = value, way else closed[way] = why end
-        end
+  for _, recipe in ipairs(recipes) do
+    for _, way in ipairs(recipe.ways) do
+      if not way.farm and P.OnlyBalanceNeeds(way) and P.BalanceWay(way) then
+        local value, why = routePrice(way, env.payment and env.payment(way) or env.have, env)
+        if value then priced[way], original[value] = value, way else closed[way] = why end
       end
     end
   end

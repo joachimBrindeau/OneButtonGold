@@ -2,16 +2,6 @@
 local _, ns = ...
 local P = ns.Planner
 
--- Reads each key once, for one value. Apart from cached() in Plan/Core.lua, which keeps several: with that one P.Earn took 3% more work.
-local function memo(read)
-  local cache = {}
-  return function(key)
-    local value = cache[key]
-    if value == nil then value = read(key) or false cache[key] = value end
-    return value
-  end
-end
-
 -- The same state, to change without the other. What is in its tables is replaced, never changed.
 local function fork(s)
   local to = {}
@@ -20,12 +10,8 @@ local function fork(s)
 end
 
 local function amounts(list, label, name)
-  local out = {}
-  for _, a in ipairs(list) do
-    if not a.qty then return nil, "Unknown " .. label .. " amount for " .. name(a.key) end
-    out[a.key] = (out[a.key] or 0) + a.qty
-  end
-  return out
+  local out, unknown = P.Totals(list)
+  return out, unknown and "Unknown " .. label .. " amount for " .. name(unknown)
 end
 
 local function cheaper(a, b)
@@ -71,17 +57,17 @@ end
 -- need an input an earlier source already used, so this order can miss a plan.
 -- Copper taken is gold spent. Copper given is a rebate. Gates use starting balances.
 function P.Earn(wants, env)
-  local have, price, giving = memo(env.have), memo(env.price), memo(env.giving)
-  local room = memo(function(k)
+  local have, price, giving = P.Memo(env.have), P.Memo(env.price), P.Memo(env.giving)
+  local room = P.Memo(function(k)
     local space, why, total = env.room(k)
     return { space = space, why = why, total = total }
   end)
-  local vendor = memo(function(id)
+  local vendor = P.Memo(function(id)
     local unit, stock = env.vendor(id)
     if unit then return { unit, stock } end
   end)
   -- A delivery needs few and can buy what is sold one by one. So all of those count, and at least one of other goods.
-  local listing = memo(function(id)
+  local listing = P.Memo(function(id)
     local s = price(id)
     if not s then return end
     local supply = s.supply or s.single and s.listed or math.max(1, math.floor((s.listed or 0) * P.SUPPLY_SHARE))
@@ -91,9 +77,9 @@ function P.Earn(wants, env)
     local v = vendor(id)
     if v then return v[1], v[2] end
   end }, { __index = env })
-  local recipe = memo(function(id) return P.MakeQuote(id, materialEnv) end)
-  local castTime = memo(env.seconds)
-  local buyQuote = memo(function(id) return P.BuyQuote(id, materialEnv) end)
+  local recipe = P.Memo(function(id) return P.MakeQuote(id, materialEnv) end)
+  local castTime = P.Memo(env.seconds)
+  local buyQuote = P.Memo(function(id) return P.BuyQuote(id, materialEnv) end)
   local name = env.name or function(k) return k end
   local function unknown(k) return "Unknown balance for " .. name(k) end
   local function value(s) return s.gold + env.wage * s.seconds end
@@ -112,7 +98,7 @@ function P.Earn(wants, env)
   end
   local pending = {}
   local retries
-  local exchangeTerms = memo(function(r)
+  local exchangeTerms = P.Memo(function(r)
     env.pause()
     local open, why = env.open(r)
     if not open then return { why = why or "Exchange closed" } end

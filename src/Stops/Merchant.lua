@@ -128,15 +128,12 @@ function M.DropBlocked()
 end
 
 local function canPay(costs, paying)
-  local total = {}
-  for _, c in ipairs(costs or {}) do
-    local id = ns.Planner.ItemOf(c.key)
-    local amount = id and ns.PaymentStock(id, paying) or ns.Sources.Have(c.key)
-    if amount == nil or c.qty == nil then return false end
-    total[c.key] = (total[c.key] or 0) + c.qty
-    if amount < total[c.key] then return false end
+  local total = ns.Planner.Totals(costs or {})
+  for key, qty in pairs(total or {}) do
+    local id = ns.Planner.ItemOf(key)
+    if (id and ns.PaymentStock(id, paying) or ns.Sources.Have(key) or -1) < qty then return false end
   end
-  return true
+  return total ~= nil
 end
 
 local checkout -- the live receipt; the saved lock remains if the answer is lost on reload

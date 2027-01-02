@@ -40,18 +40,9 @@ function S.CostList(saved)
   for key, qty in pairs(saved) do out[#out + 1] = { key = key, qty = qty } end
   return ns.Planner.SortBy(out, "key")
 end
--- What a list asks of each key. Nil when it is missing, or one of its amounts is unknown.
-local function totals(costs)
-  local out = costs and {}
-  for _, c in ipairs(costs or {}) do
-    if not c.qty then return end
-    out[c.key] = (out[c.key] or 0) + c.qty
-  end
-  return out
-end
 -- True when two lists ask the same, in any order. What is unknown is never the same: a purchase relies on this.
 function S.SameCosts(a, b)
-  a, b = totals(a), totals(b)
+  a, b = a and ns.Planner.Totals(a), b and ns.Planner.Totals(b)
   return a ~= nil and b ~= nil and tCompare(a, b)
 end
 

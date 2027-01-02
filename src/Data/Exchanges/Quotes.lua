@@ -45,18 +45,9 @@ function X.Seconds(r, place)
   if place then return ns.Time.Pace(r.by.vendor and "vendor" or "delivery") + ns.Time.Rough(ns.Here(), place) end
 end
 
--- Asks for each balance once. Also returns the answers, false for an unknown one.
-local function remember(read)
-  local known = {}
-  return function(key)
-    if known[key] == nil then known[key] = read(key) or false end
-    return known[key] or nil
-  end, known
-end
-
 function X.Quote(wage, owned, profile)
   local cache = {}
-  local have = remember(function(key)
+  local have = P.Memo(function(key)
     local id = owned and P.ItemOf(key)
     if id then return owned(id) end
     return ns.Sources.Have(key)
@@ -85,7 +76,7 @@ function X.Quote(wage, owned, profile)
       end
       if same then return saved.chain, saved.why end
     end
-    local read, balances = remember(available)
+    local read, balances = P.Memo(available)
     local terms = { have = read }
     if replacing then
       -- Price a replacement as if we had spent the currency and bought the ingredients, not used our stock twice.

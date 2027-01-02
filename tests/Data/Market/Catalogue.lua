@@ -43,7 +43,7 @@ world() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(found(), "", "never sug
 world() found() OneButtonGoldDB.never[ns.VendorKey(5)] = true eq(ns.Sources.VendorPrice(5), 50, "never to resell, but still a material at that price")
 OneButtonGoldDB.never[ns.VendorKey(5)] = nil
 world() ns.char.refused[5] = 0 eq(found(), "", "a vendor refused it")
-world() OneButtonGoldDB.special[5] = { who = "Npc 7", price = 0, at = time() } eq(found(), "", "he asks something else than gold") OneButtonGoldDB.special[5] = nil
+world() OneButtonGoldDB.special[5] = { ["Npc 7"] = { price = 0, at = time() } } eq(found(), "", "he asks something else than gold") OneButtonGoldDB.special[5] = nil
 world() sellers[5] = { 263384 } eq(found(), "", "a seller known to ask far more than the base price")
 world() ns.Published.prices = nil eq(found(), "", "without the data of the release")
 

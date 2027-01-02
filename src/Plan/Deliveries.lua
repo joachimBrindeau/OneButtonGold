@@ -84,9 +84,9 @@ function D.Choose(way, line)
     if not ns.Exchanges.Ready() or not ns.Exchanges.Get(way.exchange) then return end
     local steps, chain = {}, way.chain
     tAppendAll(steps, chain and chain.steps or {})
-    local costs, gold = {}, way.baseCost or way.cost
+    local costs, gold = P.Totals(way.costs), way.baseCost or way.cost
+    if not costs then return end
     if gold > 0 then costs.g = gold end
-    for _, c in ipairs(way.costs) do costs[c.key] = c.qty end
     steps[#steps + 1] = { id = way.exchange, alt = 1, runs = 1, resale = costs }
     return D.Set({ steps = steps, buys = chain and chain.buys or {}, makes = chain and chain.makes }, { line = line.key })
   elseif way.chain then
@@ -109,16 +109,13 @@ function D.Round(jobs, earn, have, wage, budget)
   end
   local round = P.Round(jobs, { start = town, finish = town, wage = wage, far = far, pause = ns.Pause }, budget)
   if not round then return end
-  local costs, byKey, from, gain, seconds, cost = {}, {}, town, 0, 0, 0
+  local costs, from, gain, seconds, cost = {}, town, 0, 0, 0
   for _, job in ipairs(round) do
     gain, cost, seconds, from = gain + job.gain, cost + job.cost, seconds + job.seconds + T.Way(from, job.place), job.place
-    for _, c in ipairs(job.takes) do
-      if not byKey[c.key] then byKey[c.key] = { key = c.key, qty = 0 } costs[#costs + 1] = byKey[c.key] end
-      byKey[c.key].qty = byKey[c.key].qty + c.qty
-    end
+    tAppendAll(costs, job.takes)
   end
   -- Priced again as one: together they may need more than is listed.
-  local way = P.PriceWay({ cost = 0, buy = true, costs = costs }, have, earn)
+  local way = P.PriceWay({ cost = 0, buy = true, costs = ns.Sources.CostList(P.Totals(costs)) }, have, earn)
   if not way or P.WayGold(way) > budget then return end
   gain, cost, seconds = gain - math.max(0, P.WayGold(way) - cost), P.WayGold(way), seconds + T.Way(from, town)
   if gain / seconds <= wage then return end

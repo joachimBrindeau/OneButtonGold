@@ -2,12 +2,27 @@
 local _, ns = ...
 local P = ns.Planner
 
--- The item of a balance, nil for another kind.
-local items = {}
-function P.ItemOf(key)
-  if items[key] == nil then items[key] = tonumber(key:match("^i(%d+)$")) or false end
-  return items[key] or nil
+-- Reads each key once, for one value, nil when unknown. Also returns the answers, false for an unknown one.
+-- Apart from cached() in Plan/Core.lua, which keeps several: with that one P.Earn took 3% more work.
+function P.Memo(read)
+  local known = {}
+  return function(key)
+    local value = known[key]
+    if value == nil then value = read(key) or false known[key] = value end
+    return value or nil
+  end, known
 end
+-- What a list has of each key. Nil and the key when one of its amounts is unknown.
+function P.Totals(list)
+  local out = {}
+  for _, c in ipairs(list) do
+    if not c.qty then return nil, c.key end
+    out[c.key] = (out[c.key] or 0) + c.qty
+  end
+  return out
+end
+-- The item of a balance, nil for another kind.
+P.ItemOf = P.Memo(function(key) return tonumber(key:match("^i(%d+)$")) end)
 -- The balance that an item is.
 function P.ItemKey(id) return "i" .. id end
 -- The balance that the standing with a faction is.

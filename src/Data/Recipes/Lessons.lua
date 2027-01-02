@@ -1,14 +1,11 @@
 -- Finds recipes the character can learn: from items or trainers.
 local _, ns = ...
 
-local bags = {} -- by item, whether it is a bag for all goods: it never changes, and a scan finds thousands of items
-local function isBag(id)
-  if bags[id] == nil then
-    local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
-    bags[id] = class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
-  end
-  return bags[id]
-end
+-- Whether an item is a bag for all goods. Kept: it never changes, and a scan finds thousands of items.
+local isBag = ns.Planner.Memo(function(id)
+  local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
+  return class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
+end)
 
 -- True for an item that can be a lesson: what teaches a recipe, or a bag for all goods.
 function ns.Sources.MayTeach(item) return isBag(item) or select(6, C_Item.GetItemInfoInstant(item)) == Enum.ItemClass.Recipe end

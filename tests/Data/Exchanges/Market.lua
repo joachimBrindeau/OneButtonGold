@@ -2,7 +2,7 @@ local G = ...
 local eq = G.eq
 do
   local ns = { Exchanges = {}, Planner = {} }
-  assert(loadfile(G.path("src/Data/Exchanges/Quotes.lua")))("OneButtonGold", ns)
+  for _, file in ipairs({ "Planner/Materials", "Data/Exchanges/Quotes" }) do assert(loadfile(G.path("src/" .. file .. ".lua")))("OneButtonGold", ns) end
   ns.Sources = { Have = function() return 7 end }
   local _, have = ns.Exchanges.Quote(0)
   eq(have("c1"), 7, "balance reads wait for sources to load")

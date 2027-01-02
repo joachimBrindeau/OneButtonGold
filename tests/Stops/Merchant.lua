@@ -244,8 +244,8 @@ G.start() -- what a merchant really sells for gold
 G.goods = { { id = 5, price = 50, stock = -1, extended = true }, { id = 6, price = 50, stock = -1, extended = true }, offer(7, 0), { id = 8, price = 50, stock = -1, stack = 5 } }
 opens() for id = 5, 7 do eq(OneButtonGoldDB.vendor[id], nil, "not for gold: " .. id) end eq(OneButtonGoldDB.vendor[8].price, 50, "price of one")
 do
-  local special = OneButtonGoldDB.special
-  eq(special[5].price, 50, "its gold") eq(special[5].costs[1].key, "c3402", "and its currency") eq(special[5].who, "Trader Bob", "from him")
+  local special = setmetatable({}, { __index = function(_, id) return OneButtonGoldDB.special[id]["Trader Bob"] end })
+  eq(special[5].price, 50, "its gold from him") eq(special[5].costs[1].key, "c3402", "and its currency")
   G.goods[2].costs = { { 77, 4 }, { 3402, 10, "Token" } } update()
   eq(special[6].costs[1].key, "i77", "an item as a cost") eq(special[6].costs[1].qty, 4, "how many") eq(special[6].costs[2].qty, 10, "all that it costs")
   G.goods[2].costs, G.goods[2].unloaded = { { 78, 9 } }, true update() eq(special[6].costs[1].key, "i77", "still loading: what we knew stays")

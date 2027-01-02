@@ -14,8 +14,7 @@ end
 -- What we last saw this seller ask. The other sellers keep their own prices and stock.
 function ns.Sources.SpecialOffer(item, who)
   local seen = ns.db.special[item]
-  if not (seen and who) then return end
-  return seen.who == who and seen or seen.others and seen.others[who]
+  return seen and who and seen[who] or nil
 end
 
 function ns.Sources.SeenSpecial(item, who, price, costs, stock)
@@ -25,32 +24,18 @@ function ns.Sources.SeenSpecial(item, who, price, costs, stock)
   local changed = not old or old.price ~= price or old.stock ~= stock
     or costs ~= old.costs and not ns.Sources.SameCosts(costs, old.costs) -- costs that still load are no change
   local db = ns.db.special
-  local seen = db[item]
-  local others = seen and seen.others
-  if seen and seen.who and seen.who ~= who then
-    others = others or {}
-    seen.others, others[seen.who], others[who] = nil, seen, nil
-  end
-  db[item] = { who = who, price = price, costs = costs, stock = stock, at = time(), others = others }
+  db[item] = db[item] or {}
+  db[item][who] = { price = price, costs = costs, stock = stock, at = time() }
   return changed
 end
 
 -- This seller now asks only gold. Keep the special offers of other sellers.
 function ns.Sources.ForgetSpecial(item, who)
-  local db = ns.db.special
-  local seen = db[item]
-  if not (seen and who) then return end
-  local others = seen.others
-  if seen.who == who then
-    local seller, offer
-    if others then seller, offer = next(others) end
-    if offer then others[seller], offer.others = nil, others end
-    db[item] = offer
-    return true
-  elseif others and others[who] then
-    others[who] = nil
-    return true
-  end
+  local seen = ns.db.special[item]
+  if not ns.Sources.SpecialOffer(item, who) then return end
+  seen[who] = nil
+  if not next(seen) then ns.db.special[item] = nil end
+  return true
 end
 
 -- He no longer lists it. Returns whether that is new.

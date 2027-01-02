@@ -40,6 +40,17 @@ do
   mail("Item5", 4, 2000) eq(char.earned, 2375, "the cost of the others is unknown") eq(db.sales["PvP Horde"].Item5.sold, 4, "but their sale counts")
   G.ns.Ledger.Returned({ kind = "expired", id = 3, item = "Item3" }, 5) eq(char.posted.Item3, nil, "the rest came back") eq(char.paid[3], 200, "at what it cost")
 end
+do -- special offers are shared by all characters: the second one finds them in the form of today
+  G.start()
+  local db = OneButtonGoldDB
+  db.special = { [51] = { who = "Ann", price = 5, others = { Bob = { who = "Bob", price = 7 } } }, [52] = { who = "Ann", price = 9 } }
+  for _ = 1, 2 do
+    OneButtonGoldCharDB.form = form - 1 G.login(true)
+    local S = G.ns.Sources
+    eq(S.SpecialOffer(51, "Ann").price, 5, "the seller seen last") eq(S.SpecialOffer(51, "Bob").price, 7, "and the others")
+    eq(S.SpecialOffer(52, "Ann").price, 9, "a single seller") eq(S.SpecialOffer(52, "Bob"), nil, "nobody else")
+  end
+end
 do -- once: what a later version saves is not touched again
   local char = old()
   char.posted.Item9 = { qty = 1, cost = 1 } G.login()

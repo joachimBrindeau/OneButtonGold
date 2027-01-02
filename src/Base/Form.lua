@@ -41,6 +41,17 @@ local STEPS = {
   function(_, char)
     for _, e in ipairs(char.log) do if e.kind == "skipped" and e.why == ns.Sources.NO_TARGET then e.kind = "targetless" end end
   end,
+  -- From before special offers were kept by seller. All characters share them, so another one may have done it.
+  function(db)
+    for item, seen in pairs(db.special) do
+      if type(seen.who) == "string" then
+        local sellers = seen.others or {}
+        sellers[seen.who], seen.others = seen, nil
+        db.special[item] = sellers
+        for _, offer in pairs(sellers) do offer.who = nil end
+      end
+    end
+  end,
 }
 
 ns.On("PLAYER_LOGIN", function()
