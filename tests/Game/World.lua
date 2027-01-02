@@ -9,12 +9,6 @@ return function()
     for key, value in pairs(source) do copy[key] = type(value) == "table" and not shallow and CopyTable(value) or value end
     return copy
   end
-  GetOrCreateTableEntry = function(t, key, defaultValue)
-    if t[key] ~= nil then return t[key], false end
-    if defaultValue == nil then defaultValue = {} end
-    t[key] = defaultValue
-    return defaultValue, true
-  end
   tCompare = function(a, b) -- one level deep, as the game does by default
     for k, v in pairs(a) do if v ~= b[k] then return false end end
     for k in pairs(b) do if a[k] == nil then return false end end
@@ -58,6 +52,11 @@ return function()
   wipe = function(t) for k in pairs(t) do t[k] = nil end end
   tContains = function(t, wanted) for _, v in ipairs(t) do if v == wanted then return true end end return false end
   tAppendAll = function(t, added) for _, v in ipairs(added) do t[#t + 1] = v end end
+  GetOrCreateTableEntry = function(t, key, default)
+    local new = t[key] == nil
+    if new then t[key] = default == nil and {} or default end
+    return t[key], new
+  end
   GetKeysArray = function(t) local out = {} for k in pairs(t) do out[#out + 1] = k end return out end
   GetMoney = function() return G.gold end
   GetLocale = function() return "enUS" end

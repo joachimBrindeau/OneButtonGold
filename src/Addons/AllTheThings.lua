@@ -50,8 +50,7 @@ function ns.RankSpell(skillLine, rank)
     for id, list in pairs(att.GetRawFieldContainer("recipeID")) do
       for _, r in ipairs(list) do
         if r.rank and r.requireSkill then
-          rankSpells[r.requireSkill] = rankSpells[r.requireSkill] or {}
-          rankSpells[r.requireSkill][r.rank] = id
+          GetOrCreateTableEntry(rankSpells, r.requireSkill)[r.rank] = id
         end
       end
     end
@@ -211,8 +210,7 @@ local function mergedCosts(costs, starter)
     if not total then out[#out + 1] = { key = key, qty = 1 }
     elseif total.qty then total.qty = math.max(total.qty, 1) end
   end
-  table.sort(out, function(a, b) return a.key < b.key end)
-  return out
+  return ns.Planner.SortBy(out, "key")
 end
 
 local function questExchange(q, id)

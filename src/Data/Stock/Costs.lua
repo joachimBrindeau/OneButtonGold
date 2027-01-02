@@ -41,5 +41,5 @@ end
 function ns.PurchaseCost(id, qty, total)
   local paid = ns.char.paid[id] or 0
   local unit = total / qty
-  return math.max(total, qty * paid) + math.max(0, unit - paid) * ns.Owned(id), math.max(unit, paid)
+  return math.max(total, qty * paid) + math.max(0, unit - paid) * ns.Owned(id)
 end

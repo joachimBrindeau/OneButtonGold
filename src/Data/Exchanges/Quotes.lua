@@ -42,8 +42,7 @@ end
 function X.Seconds(r, place)
   if r.by.use then return ns.Time.Pace("vendor") end
   place = place or r.place and ns.Nearest(r.place)
-  local pace = ns.Time.Pace(r.by.vendor and "vendor" or "delivery")
-  if place and pace then return pace + ns.Time.Rough(ns.Here(), place) end
+  if place then return ns.Time.Pace(r.by.vendor and "vendor" or "delivery") + ns.Time.Rough(ns.Here(), place) end
 end
 
 -- Asks for each balance once. Also returns the answers, false for an unknown one.
@@ -108,8 +107,8 @@ end
 
 -- Cash and delivery steps come from the playable way. Value held currency at the cost of replacing the full payment.
 function X.Resale(offer, have, earn)
-  local way, why = P.PriceWay(offer, have, earn)
-  if not way then return nil, why end
+  local way = P.PriceWay(offer, have, earn)
+  if not way then return end
   local targets, replacing, held = {}, {}, false
   for _, c in ipairs(offer.costs) do
     if ns.Sources.CostOf(c.key) == "c" then
@@ -121,8 +120,8 @@ function X.Resale(offer, have, earn)
   end
   if not held then return way end
   P.SortBy(targets, "key")
-  local chain, missing = earn(targets, ns.Sources.Have, replacing)
-  if not chain then return nil, missing end
+  local chain = earn(targets, ns.Sources.Have, replacing)
+  if not chain then return end
   local priced = CopyTable(way, true)
   priced.replacement = math.max(0, offer.cost + chain.gold - way.cost)
   return priced

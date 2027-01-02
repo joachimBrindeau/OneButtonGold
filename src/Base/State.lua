@@ -11,11 +11,9 @@ end)
 -- events: one or more, with spaces between them.
 function ns.On(events, fn)
   for event in events:gmatch("%S+") do
-    if not handlers[event] then
-      handlers[event] = {}
-      frame:RegisterEvent(event)
-    end
-    table.insert(handlers[event], fn)
+    local registered, first = GetOrCreateTableEntry(handlers, event)
+    if first then frame:RegisterEvent(event) end
+    table.insert(registered, fn)
   end
 end
 

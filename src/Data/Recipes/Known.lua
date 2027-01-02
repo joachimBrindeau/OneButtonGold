@@ -182,8 +182,7 @@ function ns.Sources.Recipes()
   for id, r in pairs(ns.char.recipes) do
     if (r.ready or 0) <= time() and ns.Sources.CastTime(id) and hasTools(id) then
       local made = ns.Planner.Product(r)
-      if made then out[made] = out[made] or {} end
-      table.insert(made and out[made] or enchants, r)
+      table.insert(made and GetOrCreateTableEntry(out, made) or enchants, r)
     end
   end
   return out, enchants
