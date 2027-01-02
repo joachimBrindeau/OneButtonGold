@@ -1,8 +1,6 @@
 -- Describes the contents of a row under the mouse.
 local _, ns = ...
 
-local LEAVE_OUT = "Right-click or click its gear to skip it or never suggest it"
-
 local function addValue(label, value) GameTooltip:AddDoubleLine(label, value, nil, nil, nil, HIGHLIGHT_FONT_COLOR:GetRGB()) end
 ns.UI.TooltipValue = addValue
 
@@ -67,10 +65,14 @@ local function lesson(item)
   if l.skill then GameTooltip_AddDisabledLine(GameTooltip, "What it costs to raise your skill is not counted.") end
 end
 -- What the mouse does here: the left click, then the menu.
-local function clicks(item)
+local function clicks(d)
+  local item = d.item
   local _, _, hint = ns.UI.ActionOf(item)
   if hint then GameTooltip_AddInstructionLine(GameTooltip, hint) end
-  if item.line or item.learn or item.pass then GameTooltip_AddInstructionLine(GameTooltip, LEAVE_OUT) end
+  local choices = {} -- those of its menu, see clicked() in Rows.lua
+  if d.menu and not item.waits then choices[1] = "skip it" end
+  if d.menu and d.menu ~= "rank" then choices[#choices + 1] = "never suggest it" end
+  if choices[1] then GameTooltip_AddInstructionLine(GameTooltip, "Right-click or click its gear to " .. table.concat(choices, " or ")) end
 end
 
 function ns.UI.RowTooltip(row)
@@ -128,6 +130,6 @@ function ns.UI.RowTooltip(row)
     if t and t.sold > 0 then addValue("Expired", t.unsold) end
     if t and t.gap then addValue("Sales against the plan", ns.Signed(t.gap, ns.Money)) end
   end
-  clicks(item)
+  clicks(d)
   GameTooltip:Show()
 end

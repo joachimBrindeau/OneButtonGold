@@ -880,6 +880,17 @@ do -- a round of writs: bought together, handed in one after the other
   ns.Deliveries.Refuse(ns.Deliveries.Next(), "Refused")
   eq(ns.Deliveries.Active(), false, "the last one ends it")
   eq(ns.Time.PerHour(plan), 100, "no quest gain after both have been dropped")
+  chain = writs(42000, nil, nil, nil, 32000)
+  ns.Deliveries.Set(chain, { round = chain.gain })
+  local first = ns.Deliveries.Next()
+  local id, other = ns.Deliveries.Quest(first), first.id == "q31" and "q32" or "q31"
+  G.questLog[id] = true
+  G.fire("QUEST_ACCEPTED", id)
+  G.questLog[id] = nil
+  G.fire("QUEST_REMOVED", id, false)
+  G.second()
+  eq(ns.Deliveries.Active(), true, "an abandoned quest does not end its round")
+  eq(ns.Deliveries.Next().id, other, "the round goes on with the other one")
   chain = writs(42000) -- starts a new game, so before ns is read
   ns.Deliveries.Set(chain, { round = chain.gain })
   ns.Deliveries.Finish((ns.Deliveries.Next()))

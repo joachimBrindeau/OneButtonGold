@@ -17,6 +17,10 @@ function X.Open(r, earnStanding)
   end
   local level = ns.Sources.LacksLevel(l.level)
   if level then return false, "Needs " .. level:lower() end
+  if (l.skill or 0) > 0 and l.skill > (ns.Sources.ProfessionRanks()[ns.Sources.ProfessionName(l.prof) or ""] or 0) then
+    return false, "Needs more profession skill"
+  end
+  if l.event and not ns.EventRuns(l.event) then return false, ns.NO_EVENT end
   if ns.Sources.MissingQuest(l) then return false, "Earlier quest required" end
   return true
 end

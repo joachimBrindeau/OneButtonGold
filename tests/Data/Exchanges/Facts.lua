@@ -24,7 +24,7 @@ local cached = G.exchangeAddons({
   },
 }, {
   name = function(id) if id ~= 4 then return "Lieferung" end end,
-  requiredLevel = function() return 10 end, requiredMinRep = function() return { 8, 999 } end,
+  requiredLevel = function() return 10 end, requiredSkill = function(id) return id == 91899 and { 197, 50 } or nil end, requiredMinRep = function() return { 8, 999 } end,
   finishedBy = function() return { { 27 } } end, reputationReward = function(id) return id == 91899 and { { 7, 225 } } or nil end,
 })
 C_QuestLog = {
@@ -54,6 +54,20 @@ eq(r.by.starter, 248765, "the starter comes from ATT")
 eq(r.limits.max[2], 3000, "an ATT standing ceiling")
 eq(r.limits.min, nil, "do not take standing gates from QuestieDB")
 eq(r.limits.level, 10, "QuestieDB required level")
+eq(r.limits.skill, 50, "QuestieDB required skill") eq(r.limits.prof, 197, "of this profession")
+do -- a quest or an offer we cannot use now is not planned
+  local ns, rank, runs = G.ns, 49, true
+  local ranks, name, events = ns.Sources.ProfessionRanks, ns.Sources.ProfessionName, ns.EventRuns
+  ns.Sources.ProfessionRanks = function() return { Tailoring = rank } end
+  ns.Sources.ProfessionName = function(id) return id == 197 and "Tailoring" or nil end
+  ns.EventRuns = function(e) return e ~= 14 or runs end
+  local function open(limits) return (X.Open({ limits = limits })) end
+  eq(open({ skill = 50, prof = 197 }), false, "too little skill") rank = 50
+  eq(open({ skill = 50, prof = 197 }), true, "enough skill") eq(open({ skill = 1, prof = 185 }), false, "a profession we do not have")
+  eq(open({ event = 14 }), true, "its event runs") runs = false
+  eq(open({ event = 14 }), false, "its event is over")
+  ns.Sources.ProfessionRanks, ns.Sources.ProfessionName, ns.EventRuns = ranks, name, events
+end
 eq(r.place, "c27", "QuestieDB finisher")
 eq(r.gives[1].qty, 225, "QuestieDB corrected reward")
 eq(#X.Giving("c3402"), 0, "do not guess a currency reward from ATT")

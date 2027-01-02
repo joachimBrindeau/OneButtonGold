@@ -6,7 +6,8 @@
 --   gives: a list of { key, qty }. qty is nil when nobody tells how much.
 --   by: { quest = ID }, { use = item } or { vendor = who, item = ID }. who: as ns.Vendors takes it.
 --   place: where it is done, anything ns.Nearest takes. Nil for the use of an item.
---   limits: { once, daily, weekly, min, max, level, before, any }. min and max: { faction, value }. before: quests to do first.
+--   limits: { once, daily, weekly, min, max, level, skill, prof, event, before, any }. min and max: { faction, value }.
+--   skill: of the profession with the skill line prof. event: the one it needs. before: quests to do first.
 local _, ns = ...
 local X = {}
 ns.Exchanges = X

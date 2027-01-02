@@ -95,20 +95,22 @@ end
 
 ns.NO_EVENT = "Its event is not running"
 -- Whether an event runs now, by its schedule: GetEventActive begins a week early, and keeps its answer after the end until a reload.
-local function running(event)
+function ns.EventRuns(event)
   local events = ATTC.Modules and ATTC.Modules.Events
   if not (events and events.GetEventNextSchedule) then return true end
   local when, now = events.GetEventNextSchedule(event), C_DateAndTime.GetCurrentCalendarTime()
   local at = time({ year = now.year, month = now.month, day = now.monthDay, hour = now.hour, min = now.minute })
   return when and when.start <= at and at < when["end"] or false
 end
+-- The event that an entry needs, nil for none.
+local function eventOf(entry)
+  while entry and not entry.e do entry = entry.parent end
+  return entry and entry.e
+end
 -- True for an entry that needs an event which is not running.
 local function outOfEvent(entry)
-  while entry do
-    if entry.e and not running(entry.e) then return true end
-    entry = entry.parent
-  end
-  return false
+  local event = eventOf(entry)
+  return event ~= nil and not ns.EventRuns(event)
 end
 -- True when all that is known of an item needs such an event: its sellers are not there.
 function ns.EventOver(item)
@@ -185,13 +187,14 @@ function ns.ATTSellerFriendly(id)
   return false
 end
 
-local function standingOf(group)
-  local min, max
+-- What an exchange asks, see Store.lua: the standing and the event.
+local function limitsOf(group)
+  local min, max, event = nil, nil, eventOf(group)
   while group and not (min and max) do
     min, max = min or group.minReputation, max or group.maxReputation
     group = group.parent
   end
-  return { min = min, max = max }
+  return { min = min, max = max, event = event }
 end
 
 local function mergedCosts(costs, starter)
@@ -222,7 +225,7 @@ local function questExchange(q, id)
     if child.objectiveID then costsOf(child, costs) end
   end
   if costs[1] or starter then
-    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { mergedCosts(costs, starter) }, limits = standingOf(q) }
+    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { mergedCosts(costs, starter) }, limits = limitsOf(q) }
   end
 end
 
@@ -239,13 +242,14 @@ local function offerOf(item)
     vendor = vendor.parent
   end
   if not vendor then return end
-  local limits = standingOf(item)
+  local limits = limitsOf(item)
   local bound = rawget(item, "b") == 1 or nil
   costs = mergedCosts(costs)
   local terms = {}
   for i, c in ipairs(costs) do terms[i] = c.key .. "=" .. tostring(c.qty) end
   table.sort(terms) -- Keep the same IDs for prices that already had one cost per key.
   local key = id .. ":" .. table.concat(terms, ",") .. ":" .. table.concat(limits.min or {}, ",") .. ":" .. table.concat(limits.max or {}, ",")
+    .. (limits.event and ":e" .. limits.event or "") -- sellers of an event are no sellers after it
   return key, vendor.npcID, { by = { vendor = {}, item = id }, takes = { costs }, gives = ns.Planner.Balances(id, 1), limits = limits, bound = bound }
 end
 

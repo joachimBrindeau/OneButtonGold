@@ -422,7 +422,9 @@ do
     lead.GetUnboundedStringWidth = nil
   end
   local item = { id = 1, qty = 1 } C.Phases = function() return { { key = "learn", label = "Worth getting", items = { item } } } end at("learn")
-  item.learn = { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")
+  item.learn = { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "skip it or never suggest it")
+  item.waits = true ns.UI.Refresh() eq(hover():find("skip it", 1, true), nil, "its menu cannot skip it now") G.has(hover(), "never suggest it")
+  item.waits = nil ns.UI.Refresh()
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "r90", "the recipe") eq(allowed[2], true, "dismissed")
   item.learn = { item = 60, slots = 10, cost = 1, gain = 2, from = "ah" } G.has(hover(), "Bag slots +10") G.has(hover(), "More room saves trips")
   G.click(G.rows[2].row, "RightButton") G.menu["Never suggest"]() eq(allowed[1], "b60", "the bag")

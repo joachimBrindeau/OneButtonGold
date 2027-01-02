@@ -22,10 +22,22 @@ local function ended(outcome)
   ns.char.deliveryEnd, ns.char.deliveryBuys, ns.char.deliveryAt, ns.char.deliveryCrafts = outcome, nil, nil, nil
 end
 
+-- A round goes on without these of its quests. Nil for another chain.
+local function drop(test, why)
+  if not (ns.char.deliveryOwner or {}).round then return end
+  for _, s in ipairs(D.List()) do if D.Remaining(s) > 0 and test(s) then s.closed = why end end
+  if not D.Next() then ended("done") end
+  ns.Refresh()
+  return true
+end
+-- A step that earns goods for others has no gain of its own: without it the chain cannot go on.
 local function close(s, why)
-  s.closed = "Delivery " .. s.id .. " " .. why
-  ended("closed")
-  ns.Say(s.closed)
+  why = "Delivery " .. s.id .. " " .. why
+  if not ((s.gain or 0) > 0 and drop(function(step) return step == s end, why)) then
+    s.closed = why
+    ended("closed")
+  end
+  ns.Say(why)
 end
 
 local function validate()
@@ -34,8 +46,9 @@ local function validate()
   for _, s in ipairs(list) do
     if D.Remaining(s) > 0 then
       local r = ns.Exchanges.Get(s.id)
-      if not r then return close(s, "is no longer known") end
-      if not ns.Sources.SameCosts(ns.Sources.CostList(s.kept), r.takes and r.takes[s.alt]) then return close(s, "changed") end
+      if not r then close(s, "is no longer known")
+      elseif not ns.Sources.SameCosts(ns.Sources.CostList(s.kept), r.takes and r.takes[s.alt]) then close(s, "changed") end
+      if not D.Active() then return end
     end
   end
 end
@@ -137,14 +150,7 @@ function D.RoundGain()
   return math.max(0, gain)
 end
 
--- A round goes on without the quests that need this item. Nil for another chain.
-local function drop(test, why)
-  if not (ns.char.deliveryOwner or {}).round then return end
-  for _, s in ipairs(D.List()) do if D.Remaining(s) > 0 and test(s) then s.closed = why end end
-  if not D.Next() then ended("done") end
-  ns.Refresh()
-  return true
-end
+-- A round goes on without the quests that need this item.
 function D.Without(id, why) return drop(function(s) return s.kept[P.ItemKey(id)] end, why) end
 
 -- True when the chain was chosen for this line of the plan, or this way to a recipe. A bag has neither.
