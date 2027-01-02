@@ -159,12 +159,13 @@ end
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
 local WAITS = ns.Planner.WAITS
 -- For goods nobody paid for: what brings the most, counting that posted goods may not sell. A vendor always buys.
+local qualityOf = ns.Fact(function(id) return C_Item.GetItemQualityByID(id) end)
 local function adviceForLoot(id)
   local vendor, sale = ns.Sources.VendorPays(id), ns.Loose(id) > 0 and ns.Sources.Price(id)
   if not vendor then return ns.LOADING end
   local toVendor = "Sell for " .. ns.Money(vendor) .. " each"
   if not sale then
-    if vendor > 0 and C_Item.GetItemQualityByID(id) == Enum.ItemQuality.Poor then return toVendor, "vendor", "sale" end
+    if vendor > 0 and qualityOf(id) == Enum.ItemQuality.Poor then return toVendor, "vendor", "sale" end
     return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known", nil, "sale"
   end
   local sold, expired = ns.Sources.Sales(ns.Name(id))

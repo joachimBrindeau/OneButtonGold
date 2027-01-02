@@ -90,7 +90,7 @@ function ns.Sources.VendorPrice(id)
 end
 
 -- What any vendor pays for one, 0 for nothing. Nil while the item loads.
-function ns.Sources.VendorPays(id) return (select(11, C_Item.GetItemInfo(id))) end
+ns.Sources.VendorPays = ns.Fact(function(id) return (select(11, C_Item.GetItemInfo(id))) end)
 
 -- What the merchant in front of us asks for the item of a lesson.
 function ns.Sources.LessonPrice(id)

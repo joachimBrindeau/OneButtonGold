@@ -28,5 +28,5 @@ end
 do -- what a vendor pays: unknown while the item loads, 0 only when he pays nothing
   G.start() local pays = G.ns.Sources.VendorPays
   G.sells = 25 eq(pays(5), 25, "his price") G.sells = 0 eq(pays(5), 0, "nothing")
-  C_Item.GetItemInfo = function() end eq(pays(5), nil, "not loaded: unknown")
+  C_Item.GetItemInfo = function() end eq(pays(6), nil, "never loaded: unknown")
 end

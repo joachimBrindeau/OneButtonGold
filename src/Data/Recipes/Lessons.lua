@@ -2,10 +2,13 @@
 local _, ns = ...
 
 -- What the tooltip of an item says. Nil while it still loads.
-local function tipLines(item)
+local tipLines = ns.Fact(function(item)
   local tip = C_TooltipInfo.GetItemByID(item)
   return tip and tip.lines and #tip.lines >= 2 and tip.lines or nil
-end
+end, function(item) -- a scan brings thousands of others, and the game builds a tooltip at each look
+  local class = select(6, C_Item.GetItemInfoInstant(item))
+  return class == Enum.ItemClass.Recipe or class == Enum.ItemClass.Container
+end)
 
 -- The skill a recipe item asks for, as in "Requires Leatherworking (130)", and whether we have it. Nil and false when it is
 -- not our profession, nil alone while its tooltip still loads.

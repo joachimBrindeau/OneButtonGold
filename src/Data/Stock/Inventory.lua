@@ -48,9 +48,10 @@ local function eachBag(visit)
 end
 -- Whether a bag of this family takes an item of that kind.
 local function takes(family, kind) return family == 0 or bit.band(family or 0, kind) > 0 end
+local familyOf = ns.Fact(function(id) return C_Item.GetItemFamily(id) end)
 -- Empty slots of the bags that take an item, counted by one of the game's functions.
 local function slots(id)
-  local n, kind = 0, C_Item.GetItemFamily(id) or 0
+  local n, kind = 0, familyOf(id) or 0
   eachBag(function(_, free, family) if takes(family, kind) then n = n + free end end)
   return n
 end
@@ -78,7 +79,8 @@ function ns.SmallestBag()
   return smallest, size, total, sizes
 end
 -- The most that one stack holds. Endless while the item is not loaded: better than sending the player to clean up for nothing.
-function ns.FullStack(id) return C_Item.GetItemMaxStackSizeByID(id) or math.huge end
+local stackOf = ns.Fact(function(id) return C_Item.GetItemMaxStackSizeByID(id) end)
+function ns.FullStack(id) return stackOf(id) or math.huge end
 -- How many more fit in the stacks we already have.
 function ns.InStacks(id)
   local n, stack = 0, ns.FullStack(id)
@@ -106,7 +108,7 @@ function ns.FitAll(list)
   for _, g in ipairs(list) do
     local id = g.id
     if qty[id] then
-      local stack, kind = ns.FullStack(id), C_Item.GetItemFamily(id) or 0
+      local stack, kind = ns.FullStack(id), familyOf(id) or 0
       local need = stack < math.huge and math.max(0, math.ceil((qty[id] - ns.InStacks(id)) / stack)) or 0
       qty[id] = nil
       for _, bag in ipairs(special) do

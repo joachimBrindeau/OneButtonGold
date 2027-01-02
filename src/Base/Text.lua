@@ -4,8 +4,9 @@ local _, ns = ...
 function ns.Say(text) print(NORMAL_FONT_COLOR:WrapTextInColorCode("One Button Gold:") .. " " .. text) end
 ns.LOADING = "Loading..."
 
+ns.KnownName = ns.Fact(function(id) return C_Item.GetItemNameByID(id) end) -- nil while it loads
 function ns.Name(id)
-  local name = C_Item.GetItemNameByID(id)
+  local name = ns.KnownName(id)
   if name then return name end
   return ns.AskItem(id) and ns.LOADING or "item " .. id
 end

@@ -31,7 +31,7 @@ To change something, open the file of that job:
 | | `Base/Log.lua` | What happened, and the results per product |
 | | `Base/Visits.lua` | Which windows are open, and when to draw again |
 | | `Base/Link.lua` | Asks the program beside the game, and takes its answers. The one file that knows how |
-| | `Base/Items.lua` | Which items the game still loads, and which it does not have |
+| | `Base/Items.lua` | Which items the game still loads, what it told of them, and which it does not have |
 | | `Base/Text.lua` | Names, money and chat |
 | | `Base/Keys.lua` | How recipes, bags and goods are named in plans |
 | | `Plan/Current.lua` | The current plan and its lines, for every other file |
@@ -192,6 +192,7 @@ A module may read another module's table only inside functions, never while load
 
 - `ns.Stored(id)`: bags and bank. `ns.Listed(id)`: in our auctions. `ns.Mailed(id)`: awaited purchases. `ns.Arriving(id)`: `Free` and those. `ns.PaidFor(id)`: a paid material that we have or wait for.
 - `ns.Recent(at, seconds)`: whether that was less than so many seconds ago, `ns.ANSWER` unless told otherwise. False without a time. The only way to compare an age with a limit.
+- `ns.Fact(read, fits)`: a function that reads something of an item that never changes, and keeps it for the session: the game drops items it has loaded when many others come. It is also read the moment an item comes, only of items that `fits` accepts when that is given. Every such fact is read this way, or a plan waits for it again.
 - `ns.NextLook(last)`: the seconds until the next look at what still loads, twice as long each time, up to `ns.PATIENCE`. Without `last`, the first wait.
 - `ns.Asked(late, delay)`: the time of something just asked, for `ns.Recent`. When no answer can come any more it calls `late`, or else draws all again. The only way to do something when the game did not answer in time.
 - `ns.EmptySlot(outside)`: the first empty slot for any goods, not in the bag `outside`.

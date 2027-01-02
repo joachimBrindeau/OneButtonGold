@@ -40,7 +40,7 @@ ns.Collector = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
 local timeLeft = ns.Time.Left
 local text = { On = ns.On, Once = function(fn) return fn end }
-G.load(text, function(f) return f == "src/Base/Text.lua" end)
+G.load(text, function(f) return f == "src/Base/Items.lua" or f == "src/Base/Text.lua" end)
 ns.ItemProgress, ns.Of, ns.Many, ns.Once, ns.Duration = text.ItemProgress, text.Of, text.Many, text.Once, text.Duration
 local ways = { Sources = {} }
 G.load(ways, function(f) return f == "src/Data/Recipes/Ways.lua" end)

@@ -44,6 +44,27 @@ do -- The game can drop an item again after it loaded: what we read then stays, 
   C_Item.GetItemInfo = info
 end
 
+do -- The same for all that never changes: a plan that waits for it again would ask for thousands of items each time.
+  G.start() local ns, S, asked, there = G.ns, G.ns.Sources, 0, false
+  for _, read in ipairs({ "GetItemInfo", "GetItemNameByID", "GetItemMaxStackSizeByID", "GetItemFamily", "GetItemQualityByID" }) do
+    local now = C_Item[read]
+    C_Item[read] = function(id) if id ~= 9 or there then return now(id) end end
+  end
+  local tip, instant = C_TooltipInfo.GetItemByID, C_Item.GetItemInfoInstant
+  C_TooltipInfo.GetItemByID = function(id) if id ~= 9 or there then return tip(id) end end
+  C_Item.GetItemInfoInstant = function(id) if id == 9 then return 9, nil, nil, nil, nil, Enum.ItemClass.Recipe end return instant(id) end
+  C_Item.RequestLoadItemDataByID = function() asked = asked + 1 end
+  G.requires, G.stack, G.slots, G.family[9], G.quality[9], G.bag[9] = "Requires Tailoring (200)", 20, 3, 32, 0, 1
+  eq(ns.Name(9), ns.LOADING, "no name yet") eq(S.VendorPays(9), nil, "nor what a vendor pays") eq(ns.FullStack(9), math.huge, "nor its stacks") eq(asked, 1, "asked once")
+  there = true G.fire("ITEM_DATA_LOAD_RESULT", 9, true) there = false
+  S.loading = false
+  eq(ns.Name(9), "Item9", "its name") eq(S.VendorPays(9), 25, "what a vendor pays") eq(ns.FullStack(9), 20, "its stacks") eq(ns.Room(9), 779, "the bags it fits in")
+  eq(S.SkillFor(9, { Tailoring = 300 }), 200, "what its tooltip says")
+  OneButtonGoldCharDB.mode, OneButtonGoldCharDB.banked = "cleaner", {} ns.LookAgain()
+  eq(ns.PlanVendorable(9), 1, "and that it may go") eq(ns.LeftOver()[1].act, "vendor", "to a vendor, as it is poor")
+  eq(S.loading, false, "nothing to wait for") eq(asked, 1, "nor to ask again")
+end
+
 do -- facts that come late are drawn too, also when the name was known all along
   G.start(true) G.frameEnds(3) local ns = G.ns
   local drawn, refresh = 0, ns.Refresh

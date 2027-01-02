@@ -13,15 +13,15 @@ local function kindStays(id, tools)
 end
 -- Why this stack stays. The second result: goods like it may go once the plan itself brought them in.
 local function stackStays(info, bag, slot)
-  local id, name = info.itemID, C_Item.GetItemNameByID(info.itemID)
-  local bound = ns.Sources.Bound(id)
+  local id, name = info.itemID, ns.KnownName(info.itemID)
+  local bound, forQuest = ns.Sources.Bound(id)
   if bound == nil or not (name and info.quality) then
     ns.Sources.RequestItem(id)
     return ns.LOADING
   end
   if C_Container.GetContainerItemEquipmentSetInfo(bag, slot) then return "In an equipment set" end
   local quest = C_Container.GetContainerItemQuestInfo(bag, slot)
-  if quest.isQuestItem or quest.questID or select(14, C_Item.GetItemInfo(id)) == Enum.ItemBind.Quest then return "Quest item", true end
+  if quest.isQuestItem or quest.questID or forQuest then return "Quest item", true end
   if (bound or info.isBound) and info.quality > Enum.ItemQuality.Poor then return "Soulbound" end
   -- Prices and sales are kept by item: those of a random suffix are of other goods.
   if info.hyperlink:match("%[(.-)%]") ~= name then return "Has a random suffix", true end
