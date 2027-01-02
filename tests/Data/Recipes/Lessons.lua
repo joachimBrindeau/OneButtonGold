@@ -250,7 +250,7 @@ do
     for _, d in ipairs(G.ns.UI.PlanRows("farm")) do if d.item and d.item.learn == farm then data = d break end end
     G.has(assert(data).note, "5 Test Points")
     local row, font = G.frame(), G.frame()
-    row.data, row.note, row.GetFontString = data, font, function() return font end
+    row.data, row.note, row.lead, row.GetFontString = data, font, G.frame(), function() return font end
     GameTooltip.lines = {} G.ns.UI.RowTooltip(row)
     local tip = table.concat(GameTooltip.lines, "\n")
     G.has(tip, "5 Test Points") G.has(tip, "100 standing with Test Faction")

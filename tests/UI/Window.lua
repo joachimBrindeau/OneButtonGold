@@ -394,6 +394,16 @@ do
     C.Phases = function() return { { key = "bank", label = "Get from bank", lead = "use", items = { { id = 1, qty = 3, use = what } } } } end
     at("bank") eq(G.rows[2].lead, text, what) eq(G.rows[2].text, "Item1 x3", "its amount stays after the name")
   end
+  do -- A word that the column cuts is told in the tooltip. A seller is not told twice: the tooltip names him already.
+    C.Phases = function() return { { key = "bank", label = "Get from bank", lead = "use", items = { { id = 1, qty = 3, use = "delivery" } } } } end
+    at("bank") eq(hover():find("For delivery", 1, true), nil, "a word that fits is not repeated")
+    local lead = G.rows[2].row.lead
+    lead.GetUnboundedStringWidth = function() return 200 end
+    G.has(hover(), "For delivery")
+    C.Phases = function() return bought(buying("vendor", "Trader Bob")) end
+    at("vendor") eq(select(2, hover():gsub("Trader Bob", "")), 1, "a seller is named once")
+    lead.GetUnboundedStringWidth = nil
+  end
   local item = { id = 1, qty = 1, never = "v1" } C.Phases = function() return { { key = "never", label = "Never suggested", items = { item } } } end
   at("never") eq(G.rows[2].note, nil, "no quantity") eq(G.rows[2].text:find(" x"), nil, "nor after the name") G.has(hover(), "Click to suggest it again") click(2) eq(allowed[1], "v1", "this one") eq(allowed[2], nil, "allowed")
   item.never, item.learn = nil, { recipe = 90, cost = 1, gain = 2, from = "ah" } G.has(hover(), "never suggest it")
