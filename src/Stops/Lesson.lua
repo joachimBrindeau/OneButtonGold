@@ -22,7 +22,7 @@ end
 local function open()
   local have, out = {}, {}
   for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.skill and ns.Sources.Open(l) and not (l.stop and ns.Sources.Closed(l)) and (not l.farm or ns.Worthwhile.Owned(l))
+    if not l.skill and ns.Sources.Open(l) and not ns.Sources.Closed(l) and (not l.farm or ns.Worthwhile.Owned(l))
       and not tooEarly(l) then
       table.insert(ns.Worthwhile.Owned(l) and have or out, l)
     end

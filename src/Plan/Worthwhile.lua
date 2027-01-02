@@ -4,7 +4,8 @@ local W, P = {}, ns.Planner
 ns.Worthwhile = W
 
 local rescore -- uses the terms of the current plan
-function W.Refresh() if rescore then return rescore() end end
+-- closed: nothing changed but that a way for gold was closed. One for a currency leaves it to the others, which changes their cost.
+function W.Refresh(closed) if rescore then return rescore(closed) end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan. Also returns whether some still loads.
 function W.Options(plan, load, earn, have, claims)
@@ -36,14 +37,16 @@ end
 
 -- allocated: the recipes when the plan already priced them, unfinished: whether some still loaded then.
 function W.Score(plan, opps, terms, budget, load, allocated, unfinished)
-  local latest, patience
-  rescore = function()
+  local latest, patience, found, waits -- found: the recipes of the last whole look, waits: whether some still loaded
+  rescore = function(closed)
     if ns.char.plan ~= plan then return end
     local check = {}
     latest = check
     local function stale() return ns.char.plan ~= plan or latest ~= check end
     local initial = allocated
     allocated = nil
+    local known = closed and not initial and found
+    if not known then found = nil end -- a look that is stopped leaves none
     ns.Sliced("lessons", function()
       local earn, have = ns.Exchanges.Quote(terms.wage, ns.Incoming, terms.profile)
       local claims = {}
@@ -55,11 +58,18 @@ function W.Score(plan, opps, terms, budget, load, allocated, unfinished)
       end
       local lessons, loading = initial, unfinished
       local own = setmetatable({}, { __index = terms }) -- what P.Learn adds to saved terms holds for this look only
-      if not lessons then
+      if known then -- the others cost what they did
+        loading = waits
+        lessons = tFilter(known, function(o)
+          if o.another and ns.Sources.Closed(o.another) then o.another = nil end
+          return not ns.Sources.Closed(o.learn)
+        end, true)
+      elseif not lessons then
         if terms.fits then terms.fits.plans = nil end -- what we paid or refused since can change them
         lessons, loading = W.Options(plan, load, earn, have, claims)
         lessons = ns.Core.ShareLessons(opps, lessons, own, budget, earn, have, claims)
       end
+      found, waits = lessons, loading
       local learn, needs = P.Learn(opps, lessons, own, budget)
       ns.char.learn = learn
       for prof, loss in pairs(needs) do P.NoteLoss(plan, prof, loss) end
@@ -114,7 +124,7 @@ function W.Skip(learn, why)
   -- With a bag go the next ones like it, as each counts on the one before.
   local function goes(l) return l == learn or learn.slots and l.item == learn.item and l.total > learn.total end
   while W.Take(goes) do end
-  if closed then C_Timer.After(0, W.Refresh) end -- another way to the same recipe may be worth it
+  if closed then C_Timer.After(0, function() W.Refresh(not learn.costs) end) end -- another way to the same recipe may be worth it
 end
 
 -- The profile changed: what was worth learning for the old one may not be now. The next plan tells. Not what we already paid.

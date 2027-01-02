@@ -471,6 +471,17 @@ do
   G.clock = G.clock + G.ns.ANSWER for _, t in ipairs({ unpack(G.tickers) }) do if not t.dead and t.every == G.ns.ANSWER then t.f(t) end end G.frameEnds()
   eq(button and button:find("Buying Item50", 1, true), nil, "no answer: the button moves on") eq(button ~= nil, true, "by itself") G.ns.UI = nil
   auction(1e8) eq(text():find("Item50"), nil, "too dear now")
+  do -- Then only that way goes: the others are not looked for again.
+    advise(function() offer(90000) G.scan["50"], G.items[50] = 300, true end)
+    local Src, looks = G.ns.Sources, 0
+    local look = Src.Learnable
+    Src.Learnable = function(...) looks = looks + 1 return look(...) end
+    local first = phase("learn")[1].learn eq(first.from, "ah", "the cheapest way")
+    G.ns.Worthwhile.Skip(first, "Gone from the Auction House, or dearer") G.frameEnds(3)
+    eq(phase("learn")[1].learn.from, "vendor", "the next way to the same recipe") eq(looks, 0, "without a whole new look")
+    G.ns.Worthwhile.Refresh() G.frameEnds(3) eq(looks, 1, "anything else that changes takes one")
+    eq(phase("learn")[1].learn.from, "vendor", "which finds the same")
+  end
   -- The game shows equal listings as one, with how many there are.
   auction(300, { { 300, 3 } }) eq(text(), "Buy Item50, 300c", "one of several at the same price")
   auction(300, { { 290, 2, true }, { 300, 3 }, { 310, 1 } }) eq(text(), "Buy Item50, 300c", "the cheapest that is not our own, not a dearer single one")

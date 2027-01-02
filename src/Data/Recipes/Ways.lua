@@ -16,7 +16,7 @@ local function keyOf(way) return (way.recipe or "b" .. way.item) .. way.stop end
 -- This way did not work: it needs why, until the next scan.
 function S.Close(way, why) closed[keyOf(way)] = { why = why, scanned = ns.char.scanned } end
 function S.Closed(way)
-  local c = closed[keyOf(way)]
+  local c = way.stop and closed[keyOf(way)]
   return c and c.scanned == ns.char.scanned and c.why or nil
 end
 
