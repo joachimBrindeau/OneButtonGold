@@ -155,22 +155,22 @@ do -- All work in the background shares the time of a frame, and what was replac
   for i = 1, 4 do job("job" .. i) end
   local most, all = worked, worked
   for _ = 1, 60 do worked = 0 G.frameEnds() most, all = math.max(most, worked), all + worked end
-  eq(most <= 6, true, "one share for all: " .. most .. " ms") eq(all, 160, "nothing is lost") eq(table.concat(ended, " "), "job1 job2 job3 job4", "first come, first served")
+  eq(most <= 12, true, "one share for all: " .. most .. " ms") eq(all, 160, "nothing is lost") eq(table.concat(ended, " "), "job1 job2 job3 job4", "first come, first served")
   worked, ended = 0, {} local replaced = false
   job("old", function() return replaced end) replaced = true
   G.frameEnds(20)
-  eq(worked <= 6, true, "it stopped") eq(#ended, 0, "without an end")
+  eq(worked <= 12, true, "it stopped") eq(#ended, 0, "without an end")
 end
 
-do -- Standing still out of a fight, a frame may take longer. It is looked at again in each frame.
+do -- A frame may take longest while standing still, and least in a fight. It is looked at again in each frame.
   local ns = quiet()
   local worked = 0
   ns.Sliced("job", function() for _ = 1, 100 do worked, G.spent = worked + 2, G.spent + 2 ns.Pause() end end, function() end)
   local function most() local top = 0 for _ = 1, 3 do worked = 0 G.frameEnds() top = math.max(top, worked) end return top end
-  eq(most() <= 6, true, "little while moving")
-  G.still = true local more = most() eq(more > 10 and more <= 16, true, "more while standing still: " .. more .. " ms")
+  local moving = most() eq(moving > 6 and moving <= 12, true, "some while moving: " .. moving .. " ms")
+  G.still = true local more = most() eq(more > 12 and more <= 16, true, "more while standing still: " .. more .. " ms")
   G.combat = true eq(most() <= 6, true, "little in a fight") G.combat, G.still = false, nil
-  eq(most() <= 6, true, "and little again on the way")
+  moving = most() eq(moving > 6 and moving <= 12, true, "and some again on the way: " .. moving .. " ms")
 end
 
 do -- A plan that is asked for again takes the place of the one being made.
