@@ -435,6 +435,15 @@ do
   advise(function() G.map, G.npc, G.scan["50"] = 1, "Creature-0-0-0-0-9-0", 300 end)
   G.fire("MERCHANT_CLOSED") G.frameEnds()
   G.has(text(), "Buy the recipe for Robe from Trader Bob")
+  do -- A known purchase that cannot fit should not send us to the merchant.
+    local ns, limit = G.ns, G.ns.char.limit
+    ns.Pay(50, 200)
+    C.SetLimit(ns.AtWork() + 150) -- the 100c quote fits, but the recorded 200c cost floor does not
+    eq(G.ns.Lesson.Away(), nil, "no trip when there is no room under the gold-at-work limit")
+    ns.ForgetPaid(50)
+    C.SetLimit(limit)
+    G.has(G.ns.Lesson.Away().text, "Buy the recipe for Robe from Trader Bob")
+  end
   G.gossip = { { icon = 132060, status = 0, orderIndex = 1 } }
   G.fire("GOSSIP_SHOW") eq(G.selectedGossip, 1, "opens the planned recipe merchant too") eq(G.bag[50], 1, "and buys what we came for") G.bag[50] = nil
   G.fire("MERCHANT_CLOSED") G.frameEnds()
