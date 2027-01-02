@@ -221,8 +221,7 @@ ns.On("BAG_UPDATE_DELAYED CURRENCY_DISPLAY_UPDATE PLAYER_MONEY", function() chec
 local function lists(id)
   local found = false
   local function look(_, item) found = found or item == id end
-  M.EachOffer(look)
-  M.EachOffer(look, true)
+  M.EachOffer(look, look)
   return found
 end
 
@@ -233,7 +232,7 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
   if ns.char.merchantOrder then return end
   if arriving() then return M.Step() end
   local found, unknown, slot
-  local _, complete = M.EachOffer(function(i, item, unit, stock, red)
+  local _, complete = M.EachOffer(nil, function(i, item, unit, stock, red)
     if item ~= id then return end
     local live = M.OfferCosts(i)
     unknown = unknown or live == nil
@@ -241,7 +240,7 @@ function M.Exchange(phase, id, gold, costs, near, skip, refuse, confirmed, resal
     found = true
     if red or stock == 0 or ns.Room(id) < 1 or ns.Core.Short(id, 1, gold) or not canPay(costs, paying) then return end
     slot = i
-  end, true)
+  end)
   if not slot then
     if not (found or unknown) and complete then refuse("The vendor's offer changed", lists(id)) end
     if found then return ns.Step(phase, "Cannot buy " .. ns.Name(id) .. " now", nil, nil, skip) end

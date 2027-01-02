@@ -274,6 +274,13 @@ do
 end
 G.goods[4].price = 60 update() eq(OneButtonGoldDB.vendor[8].price, 60, "a new price")
 leaves() G.goods[4].price = 1 update() eq(OneButtonGoldDB.vendor[8].price, 60, "not after closing")
+do -- The same ID can appear in both parts of the vendor list without hiding either offer.
+  G.start()
+  G.goods = { { id = 5, price = 7, stock = -1, extended = true }, offer(5, 50) }
+  opens()
+  eq(OneButtonGoldDB.vendor[5].price, 50, "gold price kept separately")
+  eq(G.ns.Sources.SpecialOffer(5, "Trader Bob").price, 7, "special offer kept too")
+end
 do -- Item costs must be in the bags for Blizzard to accept them at the counter.
   G.start() G.goods = { { id = 50, price = 0, stock = -1, extended = true, costs = { { 9, 2 } } } }
   G.bank[9] = 2 opens()
