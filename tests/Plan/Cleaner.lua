@@ -25,6 +25,13 @@ setup({ price = 20 }) eq(act(), "vendor", "a vendor pays more")
 setup({}) eq(act(), nil, "no price known: it stays")
 setup({}) G.quality[5] = 0 eq(act(), "vendor", "poor goods need no price")
 setup({ price = 1000, sells = 0 }) eq(act(), "post", "a vendor wants none")
+do -- few sell, but what comes back can still go to a vendor
+  local ns = setup({ price = 1000, sells = 500 })
+  ns.Sources.SaleRate, ns.Sources.Deposit = function() return 0.1 end, function() return 10 end
+  eq(act(), "post", "worth a try first")
+  ns.Sources.Deposit = function() return 100 end
+  eq(act(), "vendor", "not when the lost deposits cost more")
+end
 
 -- What must stay.
 local function kept(why, change, what)

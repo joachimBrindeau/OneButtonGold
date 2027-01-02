@@ -160,23 +160,28 @@ end
 -- and what it is kept for when none does: "sale", "craft", "tool" or "own", the player's own use. Nil while nobody knows.
 -- No step for what the player may have bought for himself: what we neither craft with nor saw at a vendor, or is soulbound.
 local WAITS = ns.Planner.WAITS
--- For goods nobody paid for: what brings the most, counting that posted goods may not sell. A vendor always buys.
+-- What brings the most, counting that posted goods may not sell and come back: the same for loot and for what we paid for, which is never
+-- posted at a loss. One cheap listing today is no reason to give it away: its usual price must bring less than a vendor too.
+-- A vendor who pays nothing is no place to sell. why: WAITS when a craft waits for it.
+local function bestSale(id, sale, vendor, why)
+  local paid, sold, expired = ns.char.paid[id] or 0, ns.Sources.Sales(ns.Name(id))
+  local share = ns.Planner.Share(sold, expired, ns.Sources.SaleRate(id))
+  local deposit = ns.Sources.Deposit(id)
+  local function brings(price) return ns.Planner.Expected(price, share, deposit, vendor) end
+  local now = brings(sale.now)
+  local gain = ns.Planner.Net(sale.now) - paid -- of one that sells
+  if now > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", "post", "sale" end
+  if why == WAITS then return WAITS, nil, "craft" end
+  if vendor == 0 or math.max(now, brings(sale.median)) > vendor then return WAITS, nil, "sale" end
+  return "Sell for " .. ns.Money(vendor) .. " each", "vendor", "sale"
+end
 local qualityOf = ns.Fact(function(id) return C_Item.GetItemQualityByID(id) end)
 local function adviceForLoot(id)
   local vendor, sale = ns.Sources.VendorPays(id), ns.Loose(id) > 0 and ns.Sources.Price(id)
   if not vendor then return ns.LOADING end
-  local toVendor = "Sell for " .. ns.Money(vendor) .. " each"
-  if not sale then
-    if vendor > 0 and qualityOf(id) == Enum.ItemQuality.Poor then return toVendor, "vendor", "sale" end
-    return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known", nil, "sale"
-  end
-  local sold, expired = ns.Sources.Sales(ns.Name(id))
-  local share = ns.Planner.Share(sold, expired, ns.Sources.SaleRate(id))
-  local function brings(price) return ns.Planner.Expected(price, share, ns.Sources.Deposit(id)) end
-  local now = brings(sale.now)
-  if now > vendor then return "Your next plan posts it, " .. ns.Signed(now, ns.Rounded) .. " each", "post", "sale" end
-  if vendor == 0 or brings(sale.median) > vendor then return WAITS, nil, "sale" end
-  return toVendor, "vendor", "sale"
+  if sale then return bestSale(id, sale, vendor) end
+  if vendor > 0 and qualityOf(id) == Enum.ItemQuality.Poor then return "Sell for " .. ns.Money(vendor) .. " each", "vendor", "sale" end
+  return vendor > 0 and "No price known, a vendor pays " .. ns.Money(vendor) or "No price known", nil, "sale"
 end
 local function advice(id, why, known, unbound)
   if not ns.char.paid[id] then return adviceForLoot(id) end
@@ -191,14 +196,8 @@ local function advice(id, why, known, unbound)
   end
   local sale = ns.Sources.Bound(id) == false and ns.Sources.Price(id)
   if not sale then return "No price known now", nil, "sale" end
-  local net = ns.Planner.Net(sale.now)
-  local gain = net - ns.char.paid[id]
-  if net > vendor and gain > 0 then return "Your next plan posts it, " .. ns.Signed(gain, ns.Rounded) .. " each", ours and "post", "sale" end
-  -- One cheap listing today is no reason to give it away: its usual price must bring less too, and no craft may wait for it.
-  -- A vendor who pays nothing, or whose price is not read yet, is no place to sell.
-  if why == WAITS then return WAITS, nil, "craft" end
-  if vendor == 0 or math.max(net, ns.Planner.Net(sale.median)) > vendor then return WAITS, nil, "sale" end
-  return "Sell for " .. ns.Money(vendor) .. " each", ours and "vendor", "sale"
+  local text, act, kept = bestSale(id, sale, vendor, why)
+  return text, ours and act, kept
 end
 
 -- Paid materials that the plan does not use: { id, qty, why, advice, act, kept } each.

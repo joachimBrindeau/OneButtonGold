@@ -60,6 +60,7 @@ do -- what posting one will cost is not what the last post cost
   db.deposit[3] = nil
   eq(ns.Sources.Deposit(3), nil, "unknown, not free")
   local P = ns.Planner
-  eq(P.Expected(100, 0.5, nil), P.Expected(100, 0.5, 0), "a plan counts nothing for an unknown one")
-  eq(P.Expected(100, 0.5, 20), P.Expected(100, 0.5, 0) - 10, "half of them lose a known one")
+  eq(P.Expected(100, 0.5, nil, 0), P.Expected(100, 0.5, 0, 0), "a plan counts nothing for an unknown one")
+  eq(P.Expected(100, 0.5, 20, 0), P.Expected(100, 0.5, 0, 0) - 10, "half of them lose a known one")
+  eq(P.Expected(100, 0.5, 0, 40), P.Expected(100, 0.5, 0, 0) + 20, "a vendor still pays for what comes back")
 end
