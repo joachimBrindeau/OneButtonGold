@@ -1,11 +1,17 @@
 -- Finds recipes the character can learn: from items or trainers.
 local _, ns = ...
 
--- True for an item that can be a lesson: what teaches a recipe, or a bag.
-function ns.Sources.MayTeach(item)
-  local class = select(6, C_Item.GetItemInfoInstant(item))
-  return class == Enum.ItemClass.Recipe or class == Enum.ItemClass.Container
+local bags = {} -- by item, whether it is a bag for all goods: it never changes, and a scan finds thousands of items
+local function isBag(id)
+  if bags[id] == nil then
+    local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
+    bags[id] = class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
+  end
+  return bags[id]
 end
+
+-- True for an item that can be a lesson: what teaches a recipe, or a bag for all goods.
+function ns.Sources.MayTeach(item) return isBag(item) or select(6, C_Item.GetItemInfoInstant(item)) == Enum.ItemClass.Recipe end
 
 -- What the tooltip of an item says. Nil while it still loads.
 local tipLines = ns.Fact(function(item)
@@ -163,14 +169,6 @@ local function addRanks(out, ranks, caps, earn, payment)
 end
 
 local MOST_SLOTS = 40 -- more than any bag has
-local bags = {} -- by item, whether it is a bag for all goods: it never changes, and a scan finds thousands of items
-local function isBag(id)
-  if bags[id] == nil then
-    local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(id)
-    bags[id] = class == Enum.ItemClass.Container and kind == Enum.ItemContainerSubclass.Bag
-  end
-  return bags[id]
-end
 -- Every bag for all goods that we have, can make, learn to make, or saw at a vendor or in a scan: { [item] = true }.
 function ns.Sources.BagItems()
   local out = {}

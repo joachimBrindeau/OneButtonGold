@@ -109,6 +109,14 @@ do
   ns.Merchant.ScanOffers() ns.Merchant.ClearOffers()
   eq(select(2, ns.Merchant.ScanOffers()), false, "goods that teach nothing, at the price we know, do not")
   eq(ns.Merchant.ClearOffers(), false, "nor does leaving him")
+  local instant = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) if id == 3 then return 3, nil, "Herb Bag", nil, nil, 1, 2 end return instant(id) end
+  G.goods[2] = { id = 3, price = 70, stock = -1 }
+  ns.Merchant.ScanOffers() ns.Merchant.ClearOffers()
+  eq(select(2, ns.Merchant.ScanOffers()), false, "nor does a bag for one kind of goods, which we never suggest")
+  eq(ns.Merchant.ClearOffers(), false, "also when leaving him")
+  C_Item.GetItemInfoInstant, G.goods[2] = instant, nil
+  ns.Merchant.ScanOffers()
   G.goods[1].price = 60
   eq(select(2, ns.Merchant.ScanOffers()), true, "another price does")
   G.goods = goods
