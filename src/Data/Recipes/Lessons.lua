@@ -59,6 +59,7 @@ function ns.Sources.AlreadyKnown(item)
 end
 
 -- What a vendor asks for the item of a lesson: the one in front of us, else one we saw before, and then where he is.
+-- Ways.lua names the nearest seller instead, also without a price: a collector goes there to see it, but a lesson must repay its cost.
 local function vendorCost(item)
   local here = ns.Sources.LessonPrice(item)
   if here then return here end

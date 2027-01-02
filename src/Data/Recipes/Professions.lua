@@ -52,6 +52,7 @@ function ns.Sources.ProfessionRanks()
 end
 
 -- Choices saved as the spell of a profession, from before they were saved as its skill line.
+-- At each login, not once as in Form.lua: the game can list no profession yet, and the choice would be lost.
 ns.On("PLAYER_LOGIN", function()
   for _, field in ipairs({ "level", "collect" }) do
     local name = ns.char[field] and C_Spell.GetSpellName(ns.char[field])
