@@ -108,3 +108,11 @@ function ns.Sources.LessonVendor(id, seller)
     if near then return near, cost end
   end
 end
+
+-- Where to get a lesson: its place, who stands there, and what he asks when he told since. The same for the steps, the map and the trainers.
+function ns.Sources.WhereToGet(l)
+  if l.from == "ah" then return l.place or ns.Nearest("Auctioneer"), "Auction House" end
+  if l.stop or l.from ~= "vendor" then return l.place, l.title end
+  local near, cost = ns.Sources.LessonVendor(l.item, l.who) -- a bag only knows who sells it
+  return near, near and near.name, cost
+end

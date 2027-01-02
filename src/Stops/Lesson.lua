@@ -142,16 +142,6 @@ local function possible(l, cost)
   return (cost or gold(l)) <= limit(l)
 end
 
--- Where to get one: its place, who stands there, and what he asks when he told since.
-local function source(l)
-  if l.from == "ah" then return l.place or ns.Nearest("Auctioneer"), "Auction House" end
-  if l.stop then return l.place, l.title end
-  local near, cost
-  if l.from == "trainer" then near = ns.NearestVendor(l.who or l.item)
-  elseif l.from == "vendor" and l.who then near, cost = ns.Sources.LessonVendor(l.item, l.who) end
-  return near, near and near.name, cost
-end
-
 -- The way to one of them, nil when there is none now.
 local function wayTo(l, first)
   local name = nameOf(l)
@@ -164,7 +154,7 @@ local function wayTo(l, first)
   if (l.chain or l.costs) and ns.Deliveries.Active() then return end
   -- The Auction House can wait, unless the recipe is wanted for itself.
   if l.from == "ah" and not l.goal and (first or ns.at.ah or ns.Core.Passed("ah")) then return end
-  local near, seller, cost = source(l)
+  local near, seller, cost = ns.Sources.WhereToGet(l)
   if not (near or l.goal or l.from == "ah") or not possible(l, cost) then return end -- without a known place it would only be in the way
   return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil,
     l.from == "vendor" and ns.Merchant.Go or nil)
