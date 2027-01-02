@@ -34,7 +34,9 @@ function ns.BuyLimit(s) return math.floor(s.limit) end
 
 -- A plan order must not supply one of our deliveries through a different purchase.
 -- A quest the player accepted has no purchase of its own: the plan buys on, and that quest keeps what it needs first.
+-- Nor is anything bought that the bank has, until a profile that cleans knows whether it may use that.
 function ns.CanBuy(s)
+  if not s.delivery and ns.BankUnread() and ns.Bank(s.id) > 0 then return false end
   local kept, ours = ns.KeptAside(s.id)
   return s.delivery or ours == 0 or ns.Owned(s.id) >= kept
 end

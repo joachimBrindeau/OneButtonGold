@@ -98,6 +98,8 @@ do
   local ns, char = setup({ price = 1000, bags = 0, bank = 20 })
   char.banked = nil
   eq(ns.BankUnread(), true, "nobody knows") eq(ns.PlanBank(5), 0, "so nothing is counted")
+  local function buys(id) return #select(2, ns.ToBuy({ { id = id, qty = 1, unit = 10, limit = 50, source = "ah" } })) end
+  eq(buys(5), 0, "nor bought again while the bank has some") eq(buys(2), 1, "what it has none of is")
   has(S.text(), "Open your bank", "asks for it")
   G.slots = 0 -- no room to take them yet
   G.fire("BANKFRAME_OPENED")
