@@ -4,6 +4,20 @@ local eq = G.eq
 local phase, plan = S.phase, S.plan
 local C
 
+do -- A missing trainer location is not a free trip.
+  G.start(false)
+  local ns = G.ns
+  ns.Sources.Learnable = function()
+    return { { learn = { from = "trainer", seconds = 5 } }, { learn = { from = "ah", seconds = 15 } },
+      { learn = { from = "bags", seconds = 0 } }, { learn = { from = "quest", farm = true, seconds = 0 } } }
+  end
+  local options = ns.Recipes.Options({ lines = {} }, function(fn) return fn() end)
+  eq(options[1].learn.seconds, 85, "5 seconds to learn and at least 40 seconds each way")
+  eq(options[2].learn.seconds, 15, "the plan already goes to the Auction House")
+  eq(options[3].learn.seconds, 0, "an owned recipe needs no trip")
+  eq(options[4].learn.seconds, 0, "an unplaced quest stays a farming option")
+end
+
 do -- Spending a shared balance can change where the earning chain takes us.
   local core = G.start(false)
   local ns = G.ns

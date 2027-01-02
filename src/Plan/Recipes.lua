@@ -171,6 +171,8 @@ function R.Options(plan, load, earn, have, claims)
         o.travel = ns.Time.Return(town, l.place)
         local _, stop = ns.Time.Detour(l.place)
         o.travelStop = stop
+      elseif l.from == "trainer" and not l.place then
+        o.travel = ns.Time.Return(town, false) -- the least each way, even without a place
       end
     end
     return found
