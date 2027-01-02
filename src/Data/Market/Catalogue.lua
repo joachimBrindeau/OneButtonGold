@@ -16,7 +16,7 @@ end
 -- What the goods we count on bring at most, when the price covers the cost as the planner asks. Nil when it does not.
 local function gain(id, cost)
   local sale = S.Price(id)
-  if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
+  if not P.Trusted(sale) then return end
   local income = P.Net(P.Ask(sale))
   return income > cost * P.SLIPPAGE and (income - cost) * math.min(STOCK, S.SoldPerDay(id) or 0) or nil
 end

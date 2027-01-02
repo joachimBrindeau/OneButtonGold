@@ -135,7 +135,7 @@ local function candidate(o, env)
   local id, yield = P.Product(o), P.Yield(o)
   if not id then return enchanting(o, env) end
   local sale = not env.skip[o.key] and env.price(id)
-  if not sale or sale.now <= 0 or sale.days < P.MIN_DAYS then return end
+  if not P.Trusted(sale) then return end
   local cost, safe, units = costFor(o, env)
   if not cost or cost <= 0 and units[1] then return end
   local sold, expired, unit, priced = env.sales(id)
@@ -801,7 +801,7 @@ function P.OnlyToday(opps, terms)
     if terms.pause then terms.pause() end
     local id = o.recipe and not terms.skip[o.key] and P.Product(o)
     local sale = id and terms.price(id)
-    local cost = sale and sale.now > 0 and sale.days >= P.MIN_DAYS and costFor(o, terms)
+    local cost = P.Trusted(sale) and costFor(o, terms)
     if cost and cost > 0 then
       local _, _, unit, priced = terms.sales(id)
       local ask, yield = askFor(o, sale, terms, unit, priced), P.Yield(o)

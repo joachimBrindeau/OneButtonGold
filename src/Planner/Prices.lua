@@ -11,6 +11,8 @@ P.MIN_DAYS = 5 -- days of price history needed before we trust a product
 P.PROVEN = 10 -- own sales with a known price needed before their price replaces the estimate, and what a region's sale rate weighs
 P.PAST = 3 -- how many of our own goods the past counts for at most, against PROVEN for the size of the batch
 
+-- Whether a scanned price is there now and has enough history to plan with.
+function P.Trusted(sale) return sale and sale.now > 0 and sale.days >= P.MIN_DAYS end
 -- What we get for a sale after the auction cut, and the lowest price that still pays what the goods cost.
 function P.Net(price) return price * (1 - AH_CUT) end
 -- The chain can spend more before its rewards come back than the whole way costs.
