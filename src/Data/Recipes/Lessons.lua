@@ -192,6 +192,16 @@ local function bagSize(id)
   return sizes[id]
 end
 
+-- True for an item that could teach this character something: a recipe of our professions that we do not know, or a bag larger
+-- than the smallest we wear. Also while the game still loads what tells.
+function ns.Sources.MayTeachUs(item)
+  if not ns.Sources.MayTeach(item) then return false end
+  if not tipLines(item) then return true end
+  if isBag(item) then return (bagSize(item) or 0) > select(2, ns.SmallestBag()) end
+  local need, enough = ns.Sources.SkillFor(item, (ns.Sources.ProfessionRanks()))
+  return (need ~= nil or enough == nil) and not ns.Sources.AlreadyKnown(item)
+end
+
 -- Bags larger than the smallest we wear, in the same form as a recipe and by the same ways, but only for gold.
 -- learn.slots: how many more slots it gives. learn.total: the slots of all bags before it.
 -- One we have, or that the plan makes, costs what selling it would bring.

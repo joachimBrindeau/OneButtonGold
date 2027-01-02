@@ -115,7 +115,20 @@ do
   ns.Merchant.ScanOffers() ns.Merchant.ClearOffers()
   eq(select(2, ns.Merchant.ScanOffers()), false, "nor does a bag for one kind of goods, which we never suggest")
   eq(ns.Merchant.ClearOffers(), false, "also when leaving him")
-  C_Item.GetItemInfoInstant, G.goods[2] = instant, nil
+  C_Item.GetItemInfoInstant = function(id) if id == 50 then return 50, nil, nil, nil, nil, Enum.ItemClass.Recipe, 0 end return instant(id) end
+  local tip, lines = C_TooltipInfo.GetItemByID, nil
+  C_TooltipInfo.GetItemByID = function(id) if id == 50 then return lines and { lines = lines } end return tip(id) end
+  local function counts(...) -- whether opening his window, with a recipe of this tooltip, starts a check
+    lines = { { leftText = "Recipe" } }
+    for _, text in ipairs({ ... }) do lines[#lines + 1] = { leftText = text } end
+    G.goods[2] = { id = 50, price = 100, stock = -1 }
+    ns.Merchant.ScanOffers() ns.Merchant.ClearOffers()
+    return (select(2, ns.Merchant.ScanOffers()))
+  end
+  eq(counts("Requires Cooking (10)"), false, "nor does a recipe of a profession we lack")
+  eq(counts("Requires Tailoring (300)", ITEM_SPELL_KNOWN), false, "nor one we know")
+  eq(counts("Requires Tailoring (300)"), true, "one we can still learn does")
+  C_TooltipInfo.GetItemByID, C_Item.GetItemInfoInstant, G.goods[2] = tip, instant, nil
   ns.Merchant.ScanOffers()
   G.goods[1].price = 60
   eq(select(2, ns.Merchant.ScanOffers()), true, "another price does")
