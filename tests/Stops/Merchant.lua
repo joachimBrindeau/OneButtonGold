@@ -493,7 +493,7 @@ for _, seller in ipairs({ "Trader Bob", "Another seller" }) do
   G.start()
   local ns = G.ns
   local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", title = "Trader Bob" }
-  ns.Worthwhile.All = function() return { lesson } end
+  ns.Recipes.All = function() return { lesson } end
   ns.at.merchant = true
   SetMerchantFilter(LE_LOOT_FILTER_ALL)
   ns.db.vendor[50] = { price = 100, stock = 0, who = seller, at = G.clock }

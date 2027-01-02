@@ -19,7 +19,7 @@ local function routeNote(l, short, named)
     return l.needs[1] .. (l.needs[2] and (" +%d more"):format(#l.needs - 1) or "") .. (l.farm and l.costs and ", " .. ns.UI.CostOf(l) or "")
   end
   if short then return "Not enough of its currency" end
-  if l.from == "drop" then return ns.Collector.Chance(l) end
+  if l.from == "drop" then return ns.Recipes.Chance(l) end
   if not l.from then return "" end -- no known source
   if l.from == "quest" then return ns.UI.CostOf(l) or not named and "Quest" or nil end
   return ns.UI.CostOf(l) or "Free"
@@ -72,7 +72,7 @@ function ns.UI.PlanRows(active)
     current = active
     if active and not ns.UI.open[active] then ns.UI.open[active] = "auto" end
   end
-  local rows, plan, totals, exchange = {}, ns.char.plan, ns.Collector.Totals(), ns.Exchanges.Missing()
+  local rows, plan, totals, exchange = {}, ns.char.plan, ns.Recipes.Totals(), ns.Exchanges.Missing()
   local function tell(text, note, stands) rows[#rows + 1] = ns.UI.Line(text, note, ns.UI.NOTE_ICON, { active = stands }) end
   local suggestion = ns.Core.Suggestion()
   if suggestion then rows[1] = ns.UI.Line("Click to refresh your plan", suggestion, ns.UI.TO_DO_ICON, { item = { refresh = true } }) end

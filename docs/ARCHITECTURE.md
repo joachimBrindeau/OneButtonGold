@@ -85,14 +85,13 @@ To change something, open the file of that job:
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |
 | | `Plan/Phases.lua` | The lists of the window |
-| `ns.Collector` | `Plan/Collector.lua` | The route to every recipe of one profession: makes it, leads along it and lists it |
+| `ns.Recipes` | `Plan/Recipes.lua` | One recipe list, with its refresh, retry, skips and window sections |
 | `ns.Merchant` | `Stops/Merchant.lua` | Opens the vendor stop and buys what the plan or a lesson needs |
 | | `Stops/Merchant/Offers.lua` | Reads and remembers vendor offers |
 | | `Stops/Merchant/Sell.lua` | Sells leftover goods to a vendor |
 | `ns.Banker` | `Stops/Banker.lua` | Takes from the open bank what the plan needs, whole stacks as a right-click does. By itself when the bank opens, all at once when all fits |
 | `ns.Trainer` | `Stops/Trainer.lua` | Remembers what a trainer teaches and for how much, and learns from him |
 | `ns.Deliveries` | `Plan/Deliveries.lua` | The chosen chain of exchanges: its progress, its crafts and purchases, and the goods kept aside for it |
-| `ns.Worthwhile` | `Plan/Worthwhile.lua` | The list of recipes, ranks and bags worth getting |
 | `ns.Lesson` | `Stops/Lesson.lua` | Leads to recipes worth learning, and learns them |
 | `ns.Delivery` | `Stops/Delivery.lua` | Carries out the next exchange: a quest, or the use of an item |
 | `ns.Auction` | `Stops/Auction/Lookup.lua` | Asks for current listings and keeps the answers |
@@ -253,7 +252,7 @@ A module may read another module's table only inside functions, never while load
 - To tune a profile, set a number there. To add one, add an entry: the menu and the tests pick it up. A new setting goes in `P.BASE` with a value that changes nothing, and gets a test in `tests/Planner/Profiles.lua`.
 - No other file names a profile, which `tests/Base/Structure.lua` checks. Texts use `Planner.LabelWith(setting)`. `C.UsesPrices()` tells whether plans need prices of the Auction House.
 - No profile posts for less than a vendor pays: `Planner.Floor(line, vendor)` is the one lowest price.
-- The order of steps is the same in every profile: a recipe that changes a plan not yet begun, the plan, new auction mail, then other recipes. `Collector.Go` words the way to each of them.
+- The order of steps is the same in every profile: a recipe that changes a plan not yet begun, the plan, new auction mail, then other recipes. `Recipes.Go` words the way to each of them.
 - What keeps gold safe is not in a profile: `SLIPPAGE`, `MAX_SLIPPAGE`, `MIN_DAYS`, `PROVEN`, `SUPPLY_SHARE`, the checks and the cost floor.
 
 ## Selling what the character holds
@@ -263,15 +262,15 @@ A module may read another module's table only inside functions, never while load
 - Goods nobody paid for have `unitCost` 0. What a vendor pays for one is never stored as cost. `ns.WhyNoSale()` is the one reason why there is nothing to sell, for the button and the window.
 - `ns.ToVendor()` lists what a vendor should get. Only with `clean` is he worth a trip, or the bank a visit, for that.
 
-## The route of a collector
+## Recipes to get
 - A profile with `collect` above 0, as Learner, makes no plan for gold. `C.Collects()` tells, `C.Collecting()` is the profession, kept in `ns.char.collect` by its skill line, as `ns.char.level` is. `ns.RankSpell(skillLine, rank)` gives the spell of a rank from AllTheThings: without it no rank is offered.
 - `ns.char.lessons` has every recipe not known. One that cannot be planned for gold has no `inputs`, and the planner never sees it. `ns.char.known` counts the known ones by profession.
 - `Sources.Ways(id, recipe, ranks, told)` lists every way, in one form: `from`, `title`, `stop`, `place`, `cost`, `costs`, `seconds`, `chance`, `needs`. A new source is added there. A way with `needs` is locked, and says why. What is not known is never guessed: a price nobody knows has `ask`, and shows as unknown. `about`: the special cost comes from AllTheThings, and we did not see it yet.
 - What vendors sell for more than gold is in `ns.db.special`, by item and seller, apart from `ns.db.vendor`, so gold-only buying never uses it. A cost is `{ key, qty }`. `Sources.Have(key)` reads a currency (`c`), an item (`i`), absolute standing (`f`) or gold (`g`).
 - `Planner.Route(recipes, env)` is pure: it picks a way for each recipe and orders the stops. What is sure and hunts with a known chance are ordered together by the way between them, so a hunt on the way is done on the way. What nobody can estimate comes last.
-- `Collector.Refresh()` asks for a new route. Several changes within a second lead to one, made over several frames, and the old one stays until then. It is not saved. It chooses and orders by `ns.Time.Rough`. The time it tells asks the route planner for the first stops.
-- `Collector.Phases()` gives the next three stops a section each, in the order the button leads to them, and the others one together. What is locked comes closest to open first.
-- `Collector.List()` gives its ways to `Lesson.lua`, which leads to them, buys and learns as for any other profile. `Worthwhile.Skip(way, why)` closes a way that did not work until the next scan, for every profile (`Sources.Close`), and the next list of ways takes another. Without `why`, `Collector.Skip` puts the recipe last, until the next plan (`C.Pass`).
+- `Planner.Learn` ranks recipes, ranks and bags by what they add to a plan. `Recipes.Score()` supplies the plan's terms. `Recipes.Refresh()` selects the current ranking and one sliced runner owns the loading retry; a new plan cancels its old scoring work. `Recipes.RouteChanged()` joins several route changes within a second. The old route stays while it builds. It is not saved. The route chooses by `ns.Time.Rough` and asks the route planner for the time to the first stops.
+- `Recipes.All()` supplies the ordered list to the steps and the window; `Available()` excludes things that still need skill or standing, or must be farmed by the player. The stops still check the live prices and conditions for each action. `Recipes.Skip(way, why)` records a way that did not work until the next scan (`Sources.Close`), and the next ranking can take another way. Without `why`, a collector's recipe goes last and a plan's lesson is left out until the next plan (`C.Pass`). A skipped bag takes the later copies of that bag with it.
+- `Recipes.Phases()` groups the same ordered collector list into the next three visits and one section for the rest. A skipped recipe can therefore make a later visit to the same stop. Locked and unknown ways have their own sections. Other profiles list what is worth getting, with farm-only ways last; only profiles that do not already raise skill show a separate section for those waiting for skill.
 
 ## Exchanges and deliveries
 
@@ -331,7 +330,7 @@ A step that only waits is `ns.Waiting(phase, what, count, about, ours)`. It word
 - `Auction/Shopping.lua` has `ns.Auction.Shop()`: shows all materials still to buy in Blizzard's own list.
 - `Craft/Search.lua` has `ns.Craft.Find(line)`: puts the recipe's name in Blizzard's search box, now or when its profession opens. `Unfind(line)` empties the box once all are made. It never selects the recipe: doing that from addon code can block crafting until a /reload.
 - `Craft/Craft.lua`: `ns.Craft.Step()`, `ns.Craft.Craftable(line)`. A recipe whose place the game calls not met, such as a fire or an anvil, waits and names it, and a click marks the nearest one when QuestieDB knows it. Each recipe keeps its `places`, so the step that opens the profession already names them and leads there. Others go first. Checked each second while a profession is open. An order whose first cast does not begin within 3 seconds is offered again, a batch that began after `ns.ANSWER / 2` seconds without a cast, or half a second after `UPDATE_TRADESKILL_CAST_STOPPED` when no cast runs. A successful cast from the addon's batch still counts for its original round after the plan changes. Its finished goods and their cost stay, but parts remain materials. The click that opens a profession first ends any talk with an NPC, except at the Auction House.
-- `Worthwhile.lua` owns `ns.char.learn`: `Score()` uses the new plan's terms, `Refresh()` scores again without replacing that plan, and `Found()`, `All()`, `Owned(l)`, `Take(fits)`, `Skip(learn, why)`, `Forget()` and `Teaches(id)` serve its consumers. What the player skipped stays in `ns.char.learn`, so that its item is not sold, but `All()` leaves it out. `C.RefreshLessons()` selects the collector route or the lessons of the current plan.
+- `Recipes.lua` owns `ns.char.learn`: `Found()` returns the saved lesson list, `Owned(l)` checks for its item, `Take(fits)` removes a matching lesson, and `Forget()` drops old advice but keeps paid lessons. `Teaches(id)` protects recipe items from sale even if the player skipped their lesson. `C.RefreshLessons()` restores the plan's scoring terms after a reload if needed.
 - `Lesson.lua`: `ns.Lesson.Here()` is the step for a recipe that can be learned or bought where we stand, `ns.Lesson.Away(first)` the way to the best one. The same for every source and profile. Always a click, except to buy for gold from a vendor or to take from the bank. It never pays more than `cost + worth`, nor more than `C.Budget()`. Before a plan is begun (`C.Unbegun()`), a trainer or vendor comes before its materials, after goods in the bags are posted. At the Auction House, the plan's own purchases there go before a trip elsewhere. Once a plan is begun, recipes wait until it has no more to do, except one worth more than all of that plan (`learn.worth` above `plan.value`): `ns.Lesson.Urgent()` leads there before its purchases and crafts. Crafts that run and deliveries are finished first, and paid materials stay for the next plan. A recipe item is used by the secure main button (`step.item`), only while no window could sell or move it. On `NEW_RECIPE_LEARNED` the recipe becomes a known one, and `C.Replan()` plans again unless there is work in progress. A new rank is seen by its higher cap on `SKILL_LINES_CHANGED`: its profession is opened again for the skill its recipes give now, then the plan follows.
 - `Mail/Mail.lua`: `ns.Mail.Step()`, `ns.Mail.Collect()`. `ns.Mail.CatchUp()` counts what left the open inbox before a new plan replaces the old one, as goods can reach the bags first. Auction mail with unread attachments waits until their size is known.
   Collection checks at the same 0.15-second pace as Open All Mail and sends only one command at a time.

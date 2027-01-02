@@ -72,13 +72,13 @@ do
   assert(ns.Deliveries.Set({ steps = { { id = "u7", alt = 1, runs = 1 } }, buys = {} }, { line = line.key }))
   eq(ns.KeptAside(7), 1, "the resale delivery already holds one item")
   local stock, currency
-  ns.Worthwhile.Options = function(_, _, _, have, claims)
+  ns.Recipes.Options = function(_, _, _, have, claims)
     stock = ns.PaymentView({ costs = { { key = "i7", qty = 1 } } }, have, claims)("i7")
     currency = claims.c1
     return {}
   end
   ns.Planner.Learn = function() return {}, {} end
-  ns.Worthwhile.Score(plan, {}, { wage = 0 }, 0)
+  ns.Recipes.Score(plan, {}, { wage = 0 }, 0)
   G.frameEnds(4)
   eq(stock, 1, "lesson refresh counts the active resale hold only once")
   eq(currency, 2, "the item hold does not cover currency claims")
@@ -183,7 +183,7 @@ do
   local learns, plans = 0, 0
   local C = G.start(false, function(ns)
     ns.Exchanges.Ready, ns.Exchanges.Missing = function() return true end, function() end
-    ns.Worthwhile.Options = function() return {} end
+    ns.Recipes.Options = function() return {} end
     local plan = ns.Planner.Plan
     ns.Planner.Plan = function(...) plans = plans + 1 return plan(...) end
     ns.Planner.Learn = function() learns = learns + 1 return {}, {} end
@@ -210,7 +210,7 @@ local function contested(replace)
     local price = { key = "c1", qty = 5 }
     local sale = { cost = 0, costs = { price }, seconds = 0 }
     local lesson = { recipe = 50, cost = 0, costs = { price }, seconds = 0 }
-    ns.Worthwhile.Options = function(_, _, earn, have)
+    ns.Recipes.Options = function(_, _, earn, have)
       local learn = ns.Planner.PriceWay(lesson, have, earn)
       return learn and { { offer = lesson, learn = learn } } or {}
     end
@@ -255,13 +255,13 @@ local function contested(replace)
   local adopted
   ns.Deliveries.Adopted = function(ways) adopted = ways end
   learns = 0
-  ns.Worthwhile.Refresh()
+  ns.Recipes.Refresh()
   G.frameEnds(4)
   eq(ns.char.learn[1] and ns.char.learn[1].cost, 40, "the same balance keeps the adopted allocation")
   assert(adopted and adopted == ns.char.learn, "reconcile the lesson owner against the newly scored list")
   assert(learns <= 2, "refresh scores lessons at most twice")
   points = 10
-  ns.Worthwhile.Refresh()
+  ns.Recipes.Refresh()
   G.frameEnds(4)
   eq(ns.char.learn[1] and ns.char.learn[1].cost, 0, "new points may pay for the lesson")
   points = 5

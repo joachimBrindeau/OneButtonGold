@@ -47,7 +47,7 @@ function ns.UI.GoldTooltip(bar)
   if enchants > 0 then addValue("Enchants for skill", ns.Signed(-enchants, ns.Money)) end
   if math.abs(before) > 1 then addValue("Earlier sales", ns.Signed(before, ns.Money)) end
   if tied > 0 or limit then addValue("Gold at work", ns.Rounded(tied) .. (limit and " of " .. ns.Rounded(limit) or "")) end
-  local totals = ns.Collector.Totals()
+  local totals = ns.Recipes.Totals()
   local route = totals and totals.route
   if route and #route.stops > 0 then
     GameTooltip_AddBlankLineToTooltip(GameTooltip)

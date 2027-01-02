@@ -12,7 +12,7 @@ function S.phase(key)
   local function fits(i)
     if source then return i.source == source end
     local l = lesson and i.learn
-    return not l or (key == "farm") == (l.farm and not G.ns.Worthwhile.Owned(l) or false)
+    return not l or (key == "farm") == (l.farm and not G.ns.Recipes.Owned(l) or false)
   end
   for _, p in ipairs(G.ns.Core.Phases()) do
     if p.key == (source and "buy" or lesson and "learn" or key) then

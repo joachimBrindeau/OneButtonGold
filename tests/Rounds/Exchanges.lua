@@ -70,7 +70,7 @@ local function round(cost, action, held, contest)
   end
   if contest then
     local offer = { recipe = 6, costs = { { key = "c9", qty = 2 } }, cost = 0, seconds = 0 }
-    ns.Worthwhile.Options = function(_, _, earn, have)
+    ns.Recipes.Options = function(_, _, earn, have)
       return { { offer = offer, learn = assert(ns.Planner.PriceWay(offer, have, earn)) } }
     end
     ns.Planner.Learn = function(_, options)
@@ -94,7 +94,7 @@ local function round(cost, action, held, contest)
       eq(ns.char.learn[1].chain ~= nil, not lessonWins, "only one use gets the held tokens")
       if not lessonWins then
         points = 4
-        ns.Worthwhile.Refresh()
+        ns.Recipes.Refresh()
         G.frameEnds(4)
         eq(ns.char.learn[1].chain, nil, "the next lesson score uses the new balance")
       end
@@ -437,7 +437,7 @@ do
   local ns = G.ns
   local near, tokens = {}, 3
   local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", place = near }
-  ns.Worthwhile.All = function() return { lesson } end
+  ns.Recipes.All = function() return { lesson } end
   ns.AtStopNPC = function(place) return place == near end
   C_CurrencyInfo.GetCurrencyInfo = function() return { name = "Token", quantity = tokens } end
   G.goods = { { id = 50, price = 0, stock = 1, extended = true, costs = { { 9, 3, "Token" } } } }
@@ -488,7 +488,7 @@ local ns = G.ns
 local near = {}
 local lesson = { item = 50, recipe = 6, from = "vendor", cost = 100, worth = 100, stop = "v", place = near,
   costs = { { key = "c9", qty = 1 } } }
-ns.Worthwhile.All = function() return { lesson } end
+ns.Recipes.All = function() return { lesson } end
 ns.AtStopNPC = function(place) return place == near end
 ns.at.merchant = true
 ns.Core.Budget = function() return 20 end
@@ -583,13 +583,13 @@ G.fire("MERCHANT_CLOSED")
 lesson.item, lesson.from, lesson.costs = 1, "bags", nil
 eq(ns.KeptAside(1), 1, "the accepted quest holds the only recipe copy")
 eq((ns.Lesson.Here() or {}).item, nil, "the secure learn action cannot use the quest's copy")
-eq(ns.Worthwhile.Owned(lesson), false, "the reserved recipe does not count as owned for learning")
+eq(ns.Recipes.Owned(lesson), false, "the reserved recipe does not count as owned for learning")
 G.bank[1] = 1
-eq(ns.Worthwhile.Owned(lesson), true, "a spare in the bank counts as owned")
+eq(ns.Recipes.Owned(lesson), true, "a spare in the bank counts as owned")
 eq((ns.Lesson.Here() or {}).item, nil, "a banked spare does not free the recipe in the bags")
 G.bank[1] = nil
 G.bag[1] = 2
-eq(ns.Worthwhile.Owned(lesson), true, "a spare copy does count as owned")
+eq(ns.Recipes.Owned(lesson), true, "a spare copy does count as owned")
 eq(ns.Lesson.Here().item, 1, "the secure learn action can use the spare")
 
 -- A craft in the same plan leaves what the resale's payment is earned with, also before its delivery starts.

@@ -64,7 +64,7 @@ end
 
 -- Returns how many the player bought for himself: more than the plan needs, and nothing it suggests to learn.
 local function bought(id, qty, total, commodity, needed)
-  local own = ns.Worthwhile.Teaches(id) and 0 or math.max(0, qty - (needed and needed.qty or 0))
+  local own = ns.Recipes.Teaches(id) and 0 or math.max(0, qty - (needed and needed.qty or 0))
   if total then ns.Pay(id, total / qty) end -- before its mail tells, which may wait for long
   ns.Mail.Bought()
   A.ForgetPrices(id)
@@ -75,7 +75,7 @@ local function bought(id, qty, total, commodity, needed)
     end
     ns.Core.Began()
   end
-  if needed or ns.Worthwhile.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
+  if needed or ns.Recipes.Teaches(id) then ns.Log("bought", { id = id, qty = qty, copper = total and -total }) end
   ns.BoughtOwn(id, own)
   ns.Count("mail", id, qty)
   ns.Refresh()

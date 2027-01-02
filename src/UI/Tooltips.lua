@@ -43,7 +43,7 @@ local function lesson(item)
     if cost then addValue("Costs", cost) end
   end
   earning(l)
-  if l.from == "drop" then addValue("Drops", ns.Collector.Chance(l)) end
+  if l.from == "drop" then addValue("Drops", ns.Recipes.Chance(l)) end
   if type(item.short) == "string" then addValue("Needs", item.short) end
   for _, need in ipairs(l.needs or {}) do addValue("Needs", need) end
   if item.other then

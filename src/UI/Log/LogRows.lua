@@ -31,7 +31,7 @@ end
 -- The plan: what it costs and should earn, the time it still takes, and what all of it should earn an hour.
 -- Before those, what the route of a collector takes: "At least" when it has recipes nobody can estimate, which the bar's tooltip counts.
 function ns.UI.LogPlanStats(plan, rate, left)
-  local rows, totals = {}, ns.Collector.Totals()
+  local rows, totals = {}, ns.Recipes.Totals()
   local route = totals and totals.route
   if route and #route.stops > 0 then
     local about = route.guesses + route.asks > 0 and "At least" or "About"

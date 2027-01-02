@@ -40,7 +40,7 @@ C.PaysForSkill = function() return false end -- so has the one that levels
 local earner = { key = "earner", label = "Earner" }
 C.Profile = function() return earner end
 ns.Planner.PROFILES, ns.Planner.LabelWith = { earner }, function() return earner.label end
-ns.Collector = { Totals = function() end }
+ns.Recipes = { Totals = function() end }
 ns.Exchanges = { Missing = function() end }
 local timeLeft = ns.Time.Left
 local text = { On = ns.On, Once = function(fn) return fn end }
@@ -268,7 +268,7 @@ do -- A section can say where each recipe comes from, in a first column. The not
     from({ from = "quest", title = "Q", stop = "questQ", farm = true, cost = 0 }), from({ from = "drop", title = "Wolf", stop = "dropWolf", farm = true, cost = 0 }),
     from({ from = "bags", cost = 1, gain = 2 }), from({ from = "craft", cost = 1, gain = 2 }), from({ cost = 1, gain = 2 }) }
   C.Phases = function() return { { key = "buy", label = "Worth getting", lead = "from", items = ways } } end
-  ns.Collector.Chance = function() return "Drop chance unknown" end
+  ns.Recipes.Chance = function() return "Drop chance unknown" end
   ns.UI.Refresh()
   for i, text in ipairs({ "Vendor", "Trainer", "AH", "Quest", "Drop", "In your bags", "Your plan", "" }) do
     eq(G.rows[i + 1].lead, text, "where recipe " .. i .. " comes from, in the words of the goods to buy")
@@ -276,7 +276,7 @@ do -- A section can say where each recipe comes from, in a first column. The not
   eq(G.rows[5].note, nil, "a quest is not named twice") eq(G.rows[6].note, "Drop chance unknown", "what the column does not say stays")
   C.Phases = function() return { { key = "buy", label = "Worth getting", items = { ways[4] } } } end
   ns.UI.Refresh() eq(G.rows[2].note, "Quest", "without the column, the line still says it is a quest")
-  ns.Collector.Chance = nil
+  ns.Recipes.Chance = nil
   C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end
   ns.UI.Refresh()
 end

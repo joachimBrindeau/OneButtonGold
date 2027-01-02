@@ -30,7 +30,7 @@ local automatic -- the next purchase that needs no click
 local function received(id, qty, unit, resale)
   ns.Pay(id, resale and math.max(unit, resale.unitCost) or unit)
   ns.Brought(id, qty)
-  if not ns.Worthwhile.Teaches(id) then ns.Core.Began() end
+  if not ns.Recipes.Teaches(id) then ns.Core.Began() end
   ns.char.refused[id] = nil
   ns.Log("bought", { id = id, qty = qty, copper = -qty * unit })
   if resale then ns.Planner.Bought(ns.LineFor(resale, unit), qty, unit) end

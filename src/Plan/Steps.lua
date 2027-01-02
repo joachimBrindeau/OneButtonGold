@@ -185,7 +185,7 @@ local function nextStep()
   if learn then return learn end
   if auctionCapped or blocked then return auctionCapped and atAuction or blocked end
   if silent then return silent end
-  if C.Collects() then return ns.Collector.Rest() end
+  if C.Collects() then return ns.Recipes.Rest() end
   local noSale = C.Cleans() and ns.WhyNoSale()
   if noSale then
     if noSale.off then return ns.Step("plan", noSale[1][1], nil, noSale[2][1]) end

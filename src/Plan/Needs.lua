@@ -216,7 +216,7 @@ function ns.LeftOver(inMail)
     local owned = (cleans or ns.char.paid[id]) and (cleans and ns.PlanVendorable(id) + ns.PlanBank(id) or ns.Stored(id))
     if owned and (not inMail or owned == 0) then
       local qty = ns.AfterDeliveries(id, owned + ns.Mailed(id)) - ns.ToPost(id) - (need[id] and need[id].qty or 0)
-      if qty > 0 and not ns.Worthwhile.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
+      if qty > 0 and not ns.Recipes.Teaches(id) then out[#out + 1] = { id = id, qty = qty, why = unused[id] or "Not in this plan" } end
     end
   end
   local known = out[1] and crafting()

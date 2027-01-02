@@ -157,7 +157,7 @@ do
     C.Planning = function() return true end later() eq(looks, 0, "not while a plan is made")
     C.Planning = planning later() eq(phase("learn") ~= nil, true, "but after it")
     wait()
-    local W, Src, asked = G.ns.Worthwhile, G.ns.Sources, 0
+    local W, Src, asked = G.ns.Recipes, G.ns.Sources, 0
     local options, unread = W.Options, Src.UnreadProfession
     local function finish() for _ = 1, 5000 do if not C.Planning() then break end G.frameEnds() end G.lag = 0 G.frameEnds(4) end
     W.Options = function(...) asked = asked + 1 return options(...) end
@@ -175,8 +175,14 @@ do
     eq(asked, 1, "and by itself when that plan never comes")
     W.Options = options
     wait() for _ = 1, 20 do C.RefreshLessons() for _ = 1, 30 do G.retry() G.frameEnds() end end
-    local longest = 0
-    for _, timer in ipairs(G.tickers) do if not timer.dead then longest = math.max(longest, timer.every) end end
+    local longest, waits = 0, 0
+    for _, timer in ipairs(G.tickers) do
+      if not timer.dead then
+        longest = math.max(longest, timer.every)
+        if timer.every >= G.ns.ANSWER then waits = waits + 1 end
+      end
+    end
+    eq(waits, 1, "refresh replaces the loading timer instead of leaving old retries behind")
     eq(longest <= 300, true, "it waits for minutes at most, not " .. longest)
   end
   l = advise(currencyLesson)
@@ -237,13 +243,13 @@ do
     local farm = phase("farm")[1].learn
     eq(farm.skill, 301, "a farm way remembers its skill and standing")
     do
-      local all, ready = G.ns.Worthwhile.All, CopyTable(farm, true)
+      local all, ready = G.ns.Recipes.All, CopyTable(farm, true)
       ready.farm, ready.skill = nil, nil
-      G.ns.Worthwhile.All = function() return { farm, ready } end
+      G.ns.Recipes.All = function() return { farm, ready } end
       local items
       for _, p in ipairs(C.Phases()) do if p.label == "Worth getting" then items = p.items end end
       eq(#items, 2, "one section for both") eq(items[1].learn, ready, "what we can get now first") eq(items[2].learn, farm, "what to farm last")
-      G.ns.Worthwhile.All = all
+      G.ns.Recipes.All = all
     end
     G.rank = 301 G.fire("SKILL_LINES_CHANGED")
     eq(farm.needs.skill, nil, "the skill key is gone too")
@@ -408,9 +414,9 @@ do
   -- Chosen for another profile, while the plan has work in progress: the next plan tells again what is worth learning.
   vendor(100) OneButtonGoldCharDB.plan.counted = true C.SetProfile("leveler") eq(#(OneButtonGoldCharDB.learn or {}), 0, "advice for the old profile is gone")
   vendor(100) C.Run() OneButtonGoldCharDB.plan.counted = true for prof in pairs(OneButtonGoldCharDB.read) do OneButtonGoldCharDB.read[prof] = "1/75" end -- the next plan waits for its colors
-  C.SetProfile("leveler") eq(G.ns.Worthwhile.Teaches(50), true, "but not that for a recipe already bought")
+  C.SetProfile("leveler") eq(G.ns.Recipes.Teaches(50), true, "but not that for a recipe already bought")
   advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
-  local lesson = phase("learn")[1].learn G.ns.Worthwhile.Skip(lesson) eq(phase("learn"), nil, "skipped this time") G.ns.Worthwhile.Refresh() G.frameEnds() eq(phase("learn"), nil, "also when the list is made again for this plan")
+  local lesson = phase("learn")[1].learn G.ns.Recipes.Skip(lesson) eq(phase("learn"), nil, "skipped this time") G.ns.Recipes.Refresh() G.frameEnds() eq(phase("learn"), nil, "also when the list is made again for this plan")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
   do -- unless the lesson is worth more than all of that plan, wherever it comes from
     local function begun(mode)
@@ -483,9 +489,9 @@ do
     local look = Src.Learnable
     Src.Learnable = function(...) looks = looks + 1 return look(...) end
     local first = phase("learn")[1].learn eq(first.from, "ah", "the cheapest way")
-    G.ns.Worthwhile.Skip(first, "Gone from the Auction House, or dearer") G.frameEnds(3)
+    G.ns.Recipes.Skip(first, "Gone from the Auction House, or dearer") G.frameEnds(3)
     eq(phase("learn")[1].learn.from, "vendor", "the next way to the same recipe") eq(looks, 0, "without a whole new look")
-    G.ns.Worthwhile.Refresh() G.frameEnds(3) eq(looks, 1, "anything else that changes takes one")
+    G.ns.Recipes.Refresh() G.frameEnds(3) eq(looks, 1, "anything else that changes takes one")
     eq(phase("learn")[1].learn.from, "vendor", "which finds the same")
   end
   auction(300) G.ns.Core.Short = function() return "cap" end -- as when a dearer copy raises what those we own count for
@@ -503,7 +509,7 @@ do
   eq(select(3, G.ns.Sources.Points()({ prof = "Tailoring", points = 1, grey = 240, learn = { skill = 230 } })), 10, "only the points after it can be learned")
   eq(leveler(200, 200), nil, "not just for its gold")
   -- One that waits for more skill can be learned as soon as we have it, while the plan stays.
-  eq(leveler(210, 100000), nil, "not listed before we have the skill") eq(G.ns.Worthwhile.Found()[1].skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+  eq(leveler(210, 100000), nil, "not listed before we have the skill") eq(G.ns.Recipes.Found()[1].skill, 210, "waits for skill") G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
   G.rank = 209 G.fire("SKILL_LINES_CHANGED") eq(phase("learn"), nil, "one point short") eq(text():find("Robe"), nil, "so no trip yet")
   local kept = OneButtonGoldCharDB.plan G.rank = 210 G.fire("SKILL_LINES_CHANGED")
   eq(OneButtonGoldCharDB.plan, kept, "the same plan") eq(phase("learn")[1].learn.recipe, 90, "now it can be learned") G.has(text(), "Learn Robe from Trader Bob")

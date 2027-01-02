@@ -88,20 +88,6 @@ function C.Phases()
     end
   end
   table.sort(buy, bySeller)
-  -- Recipes and bags worth getting that the player neither knows nor refused. Those to farm come last, as the button never leads there.
-  -- later: those that only need more skill.
-  local getting, later, farm = {}, {}, {}
-  for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.goal and ns.Sources.Open(l) then -- goals have the sections of their route
-      local id = l.item or l.output
-      local list = l.farm and not ns.Worthwhile.Owned(l) and farm or l.skill and later or getting
-      -- A trainer's recipe has no item of its own, so it shows what it makes: the name must tell that it is the recipe.
-      table.insert(list, { id = id, name = l.name or not l.item
-        and ("%s: %s"):format(C_Item.GetItemClassInfo(Enum.ItemClass.Recipe), ns.Sources.RecipeName(l.recipe)) or nil,
-        qty = 1, learn = l })
-    end
-  end
-  tAppendAll(getting, farm)
   -- Paid goods the plan does not use. Those to collect are in that section.
   for _, i in ipairs(ns.LeftOver()) do
     if i.act ~= "collect" then table.insert(i.act == "vendor" and sell or keep, i) end
@@ -119,12 +105,9 @@ function C.Phases()
     { key = "sell", label = "Sell to vendor", items = sell },
     { key = "keep", label = "Keep", items = keep, lead = "kept" },
     { key = "changes", label = "Changed since planning", items = ns.char.plan and ns.char.plan.changes or {} },
-    { key = "learn", label = "Worth getting", items = getting, lead = "from" },
-    -- Those who level or collect get there anyway.
-    { key = "level", label = "Worth more skill", items = (leveling or C.Collects()) and {} or later, lead = "from" },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end
   end
-  tAppendAll(phases, ns.Collector.Phases())
+  tAppendAll(phases, ns.Recipes.Phases(leveling))
   return phases
 end

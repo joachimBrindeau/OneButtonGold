@@ -180,7 +180,7 @@ function D.SkipItem()
   local owner = ns.char.deliveryOwner
   if not owner or ns.char.deliveryEnd then return end
   if owner.round then return { pass = "round" } end
-  if not owner.line then return { learn = owned(ns.Worthwhile.All()) or owner } end
+  if not owner.line then return { learn = owned(ns.Recipes.All()) or owner } end
   local line = owned(ns.Lines())
   return line and { line = line }
 end

@@ -28,7 +28,7 @@ do -- Several can be worth it, also when we have one already. It is told right a
   local function offered() local n = 0 for _, i in ipairs(phase("learn") or {}) do if i.learn.item == 9 then n = n + 1 end end return n end
   world() eq(offered(), 2, "one for each smaller bag")
   world(function() G.bag[9] = 1 end)
-  local learn, W = OneButtonGoldCharDB.learn, G.ns.Worthwhile
+  local learn, W = OneButtonGoldCharDB.learn, G.ns.Recipes
   eq(offered(), 2, "one to wear and one to buy") eq(learn[1].from .. learn[2].from, "bagsah", "in this order")
   eq(W.Owned(learn[1]), true, "we have the first") eq(W.Owned(learn[2]), false, "but not the second")
   G.bag[9] = 2 eq(W.Owned(learn[2]), true, "until it is bought too")
@@ -53,7 +53,7 @@ do -- A bag that the plan only makes as a part has no price: it is not one the p
   world()
   local part = { output = 9, part = true, recipe = 77, left = 1, yield = 1 }
   local from
-  for _, o in ipairs(G.ns.Worthwhile.Options({ lines = { part } }, function(look) return look() end)) do if o.learn.item == 9 then from = o.learn.from end end
+  for _, o in ipairs(G.ns.Recipes.Options({ lines = { part } }, function(look) return look() end)) do if o.learn.item == 9 then from = o.learn.from end end
   eq(from, "ah", "bought, not taken from the plan")
 end
 do -- A dearer copy also raises what the one we own cost: both count under the limit on gold at work.
@@ -83,7 +83,7 @@ G.frameEnds() eq(text():find("Equip"), nil, "done") eq(phase("learn")[1].learn.s
 do -- A bag we bought, skipped before it is worn.
   _, C = world(function() G.bag[9], OneButtonGoldCharDB.paid[9], OneButtonGoldDB.vendor[9] = 1, 100, { price = 100, who = "Trader Bob" } end)
   G.fire("MERCHANT_CLOSED") eq(text(), "Equip Item9") C.SkipItem(C.NextStep().skip) eq(text():find("Equip"), nil, "skipped this time")
-  eq(G.ns.Worthwhile.Teaches(9), true, "but still no goods to sell") C.MakePlan() G.frameEnds(3)
+  eq(G.ns.Recipes.Teaches(9), true, "but still no goods to sell") C.MakePlan() G.frameEnds(3)
   eq(G.ns.Line(9), nil, "so the next plan does not post it") eq(text(), "Equip Item9", "and offers it again")
 end
 

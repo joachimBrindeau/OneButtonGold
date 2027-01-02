@@ -10,25 +10,6 @@ local function limit(l) return math.min(gold(l) + l.worth, ns.Core.Budget()) end
 local function most(l) return l.stop and "At most " .. ns.Rounded(limit(l)) or "Worth paying up to " .. ns.Rounded(gold(l) + l.worth) end
 local function inBags(l) return ns.AfterDeliveries(l.item, l.slots and ns.Postable(l.item) or ns.Bags(l.item)) > 0 end
 
--- We have the item, but it asks for a standing we still lack. What its seller or quest asked no longer matters.
-local function tooEarly(l)
-  local standing = l.recipe and l.item and ns.Worthwhile.Owned(l) and ns.ItemAsks(l.recipe, l.item).standing
-  return standing and ns.Sources.LacksStanding(standing)
-end
-
--- What can be learned at our skill, best first. Those we already have the item of come before the others.
-local function open()
-  local have, out = {}, {}
-  for _, l in ipairs(ns.Worthwhile.All()) do
-    if not l.skill and ns.Sources.Open(l) and not ns.Sources.Closed(l) and (not l.farm or ns.Worthwhile.Owned(l))
-      and not tooEarly(l) then
-      table.insert(ns.Worthwhile.Owned(l) and have or out, l)
-    end
-  end
-  tAppendAll(have, out)
-  return have
-end
-
 local moved -- a bag we moved out of the one it replaces, until it can be worn: { item, at }
 -- From the cursor, as on Blizzard's bag bar, which never uses C_Item.EquipItemByName. The game moves what is in the old bag.
 local function putOn(item)
@@ -78,7 +59,7 @@ local function buyout(l)
   local tiers, commodity = A.Lookup("ah", l.item)
   if not A.Settled(tiers) then return A.CheckingStep("learn", l.item, l.slots and "What does this bag cost now?" or "What does this recipe cost now?") end
   local step = A.BuyoutStep(l.item, not commodity and tiers or {}, limit(l), "learn", most(l))
-  if not step then return ns.Worthwhile.Skip(l, "Gone from the Auction House, or dearer") end
+  if not step then return ns.Recipes.Skip(l, "Gone from the Auction House, or dearer") end
   return not step.capped and step or nil -- no room under the limit on gold at work: the rest goes on
 end
 
@@ -91,11 +72,11 @@ end
 -- What can be learned or bought right here.
 function L.Here()
   local later -- learning closes the window: first everything we came for
-  for _, l in ipairs(open()) do
+  for _, l in ipairs(ns.Recipes.Available()) do
     local pending = l.item and ns.Merchant.Checkout("learn", l.item, { learn = l })
     if pending then return pending end
     local step, earned = nil, not l.chain or ns.Deliveries.Earned(l)
-    if ns.Worthwhile.Owned(l) then
+    if ns.Recipes.Owned(l) then
       step = inBags(l) and (l.slots and wear or use)(l)
       if step and (ns.at.merchant or ns.at.bank) then later, step = later or skippable(step, l), nil end
       step = step or not inBags(l) and ns.at.bank and ns.Bank(l.item) > 0 and ns.Banker.Take("learn", l.item, 1)
@@ -104,7 +85,7 @@ function L.Here()
       if l.costs then
         if gold(l) <= limit(l) and not ns.Deliveries.Active() then
           step = ns.Merchant.Exchange("learn", l.item, gold(l), l.costs, l.place, { learn = l },
-            function(why, listed) if not listed then ns.Worthwhile.Skip(l, why) end end, ns.Core.RefreshLessons)
+            function(why, listed) if not listed then ns.Recipes.Skip(l, why) end end, ns.Core.RefreshLessons)
         end
       else
         local listed, complete
@@ -112,7 +93,7 @@ function L.Here()
         local seen, who = ns.db.vendor[l.item], UnitName("npc")
         if not (step or listed) and complete and l.stop
           and l.title == who and not (seen and seen.who == who) and ns.Room(l.item) >= 1 then
-          ns.Worthwhile.Skip(l, "Not for sale there")
+          ns.Recipes.Skip(l, "Not for sale there")
         end
       end
     elseif earned and ns.at.ah then step = l.from == "ah" and buyout(l) end
@@ -138,7 +119,7 @@ end
 -- The way to one of them, nil when there is none now.
 local function wayTo(l, first)
   local name = nameOf(l)
-  if ns.Worthwhile.Owned(l) then
+  if ns.Recipes.Owned(l) then
     local bank = ns.Bank(l.item) > 0
     if ns.Core.Passed(bank and "bank" or "mail") then return end
     return ns.Core.Go("learn", ("Get %s %s"):format(ns.Name(l.item), bank and "from your bank" or "at a mailbox"), ns.Stop(bank and "Banker" or "Mailbox"))
@@ -149,18 +130,18 @@ local function wayTo(l, first)
   if l.from == "ah" and not l.goal and (first or ns.at.ah or ns.Core.Passed("ah")) then return end
   local near, seller = ns.Sources.WhereToGet(l)
   if not (near or l.goal or l.from == "ah") or not possible(l) then return end -- without a known place it would only be in the way
-  return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil)
+  return ns.Recipes.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil)
 end
 
 -- The way to the best one. first: before the work of the plan, so only what is worth a trip of its own and changes that plan.
 -- above: only those worth more than this.
 function L.Away(first, above)
   local old = ns.Core.Outdated() -- what it is worth may have changed: the next plan tells. A goal stays one
-  for _, l in ipairs(open()) do
+  for _, l in ipairs(ns.Recipes.Available()) do
     local step = (l.goal and not first or not l.goal and not old) and (not above or (l.worth or 0) > above) and wayTo(l, first)
     if step then
       step.skip = { learn = l }
-      if l.chain and not ns.Worthwhile.Owned(l) then step.learnWay = l end
+      if l.chain and not ns.Recipes.Owned(l) then step.learnWay = l end
       return step
     end
   end
@@ -176,7 +157,7 @@ end
 -- A larger bag is worn. It is no longer for sale, and the next plan has its room.
 ns.On("BAG_UPDATE_DELAYED", function()
   if moved and ns.Recent(moved.at) then putOn(moved.item) end
-  local l = ns.Worthwhile.Take(function(l) return l.slots and ns.Sources.Learned(l) end)
+  local l = ns.Recipes.Take(function(l) return l.slots and ns.Sources.Learned(l) end)
   if not l then return end
   ns.Posted(l.item, math.max(0, ns.ToPost(l.item) - ns.AtHand(l.item)))
   if ns.Unworn(l.item) == 0 then ns.ForgetPaid(l.item) end
@@ -186,7 +167,7 @@ end)
 -- A rank was learned: its recipes give skill again, which the game tells once the profession is opened. The plan follows that.
 ns.On("SKILL_LINES_CHANGED", function()
   local ranks, caps = ns.Sources.ProfessionRanks()
-  for _, l in ipairs(ns.Worthwhile.Found()) do
+  for _, l in ipairs(ns.Recipes.Found()) do
     if l.skill and (ranks[l.prof] or 0) >= l.skill then
       l.skill = nil
       if l.needs and l.needs.skill then
@@ -198,7 +179,7 @@ ns.On("SKILL_LINES_CHANGED", function()
     end
   end
   local function raised(l) return l.cap and (caps[l.prof] or 0) > l.cap end
-  for l in ns.Worthwhile.Take, raised do
+  for l in ns.Recipes.Take, raised do
     ns.Log("learned", { name = l.name, copper = ns.Trainer.Paid(l.recipe) })
     ns.Core.ReadAgain(l.prof)
     ns.Refresh()

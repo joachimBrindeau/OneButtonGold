@@ -23,7 +23,7 @@ function C.SetLeveling(id)
   if id == ns.char.level then return end
   ns.char.level = id
   if not C.PaysForSkill() then return end
-  ns.Worthwhile.Forget()
+  ns.Recipes.Forget()
   return true
 end
 -- True for a profile that collects recipes instead of making gold.
@@ -49,7 +49,7 @@ end
 function C.SetCollecting(id)
   if id == ns.char.collect then return end
   ns.char.collect = id
-  ns.Collector.Refresh()
+  ns.Recipes.RouteChanged()
 end
 -- Clears the plan of the old profile and plans with the new one at once.
 function C.SetProfile(key)
@@ -57,7 +57,7 @@ function C.SetProfile(key)
   local cleaned = C.Cleans()
   ns.char.mode = key
   if cleaned then ns.StopCleaning() elseif C.Cleans() then ns.StartCleaning() end
-  ns.Worthwhile.Forget()
+  ns.Recipes.Forget()
   if C.PaysForSkill() then ns.Sources.ForgetOldColors() end -- opened again only when its recipes can have other colors now
   ns.char.reading = ns.Sources.UnreadProfession() ~= nil or nil
   C.ClearPlan()

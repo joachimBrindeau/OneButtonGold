@@ -56,7 +56,7 @@ local function show(C, char)
     write(("  learn %s from %s skill %s cost %s worth %s gain %s points %s\n"):format(G.ns.LessonKey(l), l.from, tostring(l.skill),
       number(l.cost), number(l.worth), number(l.gain), number(l.points)))
   end
-  for _, l in ipairs(G.ns.Collector.List() or {}) do write(("  route r%d from %s cost %s\n"):format(l.recipe, l.from, number(l.cost))) end
+  for _, l in ipairs(G.ns.Recipes.All()) do write(("  route r%d from %s cost %s\n"):format(l.recipe, l.from, number(l.cost))) end
   write("  step ", C.NextStep().text, "\n")
 end
 

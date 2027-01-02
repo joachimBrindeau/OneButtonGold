@@ -5,19 +5,19 @@ local eq, has, text = G.eq, G.has, S.text
 do
   local listener, subscriptions, scheduled, refreshes, login = nil, 0, nil, 0, nil
   local ns = { On = function(events, fn) if events == "PLAYER_LOGIN" then login = fn end end, Core = { Collecting = function() return true end } }
-  assert(loadfile(G.path("src/Plan/Collector.lua")))("OneButtonGold", ns)
+  assert(loadfile(G.path("src/Plan/Recipes.lua")))("OneButtonGold", ns)
   ns.Exchanges = { OnChange = function(fn) listener, subscriptions = fn, subscriptions + 1 end }
   local timer = C_Timer
   ns.Sliced = function() end
   C_Timer = { After = function(_, fn) scheduled, refreshes = fn, refreshes + 1 end }
   login()
-  ns.Collector.Refresh()
+  ns.Recipes.RouteChanged()
   scheduled()
   assert(listener, "the collector subscribes after exchange facts can be loaded")
   listener()
   eq(refreshes, 2, "an exchange notification schedules exactly one more refresh")
   scheduled()
-  ns.Collector.Refresh()
+  ns.Recipes.RouteChanged()
   scheduled()
   eq(subscriptions, 1, "collector refreshes share one subscription")
   listener()
@@ -57,14 +57,14 @@ local function section(label) for _, p in ipairs(C.Phases()) do if p.label == la
 -- the setting
 start() eq(C.Collecting().name, "Tailoring", "the first profession") C.SetCollecting(185) eq(C.Collecting().name, "Cooking", "the one we chose")
 eq(char.collect, 185, "kept by its skill line") C = G.login() eq(C.Collecting().name, "Cooking", "after a reload")
-C.SetProfile("earner") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Collector.List(), nil, "nor a route")
+C.SetProfile("earner") eq(C.Collecting(), nil, "not in other profiles") eq(G.ns.Recipes.Totals(), nil, "nor a route")
 
 -- what is listed
 start(function() att[90] = { vendor(50) } att[91] = { vendor(51, { minReputation = { 576, 9000 } }) } end)
 eq(labels(), "Npc1, Not yet", "one stop, then what has to wait")
 eq(C.Phases()[1].lead, "from", "each line of a stop says where its recipe comes from") eq(C.Phases()[2].lead, "from", "and so does what waits")
 eq(section("Not yet")[1].learn.recipe, 91, "by its standing") has(section("Not yet")[1].learn.needs[1], "9000 standing") has(section("Not yet")[2].learn.needs[1], "Not on sale now")
-eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Collector.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
+eq(#C.Lines(), 0, "no plan for gold") local t = G.ns.Recipes.Totals() eq(t.known, 1, "known") eq(t.all, 4, "of all")
 C.Never("r90", true) settle() eq(section("Npc1"), nil, "never suggested") C.Never("r90") settle() eq(#section("Npc1"), 1, "back again")
 
 do -- another addon can load for longer than one look at it waits: the route is made again by itself
@@ -100,7 +100,7 @@ local gold = G.gold counter({ { id = 50, price = 80, stock = -1 } })
 eq(G.gold, gold - 80, "at his price, without a click") eq(G.bag[50], 1, "once")
 has(text(), "Close this window") G.fire("MERCHANT_CLOSED") eq(C.NextStep().item, 50, "then use it")
 G.bag[50], G.learned[90] = nil, true G.fire("NEW_RECIPE_LEARNED", 90) settle()
-eq(section("Npc1"), nil, "learned") eq(G.ns.Collector.Totals().known, 2, "and counted") eq(#C.Lines(), 0, "still no plan for gold")
+eq(section("Npc1"), nil, "learned") eq(G.ns.Recipes.Totals().known, 2, "and counted") eq(#C.Lines(), 0, "still no plan for gold")
 
 -- he does not have it, or asks too much
 for what, goods in pairs({ ["not listed"] = { { id = 9, price = 5, stock = -1 } }, ["too dear"] = { { id = 50, price = 1e8, stock = -1 } } }) do
@@ -144,7 +144,7 @@ do -- an item that never loads: one look waits at a time, and never for too long
     local tip = C_TooltipInfo.GetItemByID
     C_TooltipInfo.GetItemByID = function(id) if id ~= 51 then return tip(id) end end
   end)
-  for _ = 1, 30 do G.ns.Collector.Refresh() for _ = 1, 30 do G.retry() G.frameEnds() end settle() end
+  for _ = 1, 30 do G.ns.Recipes.RouteChanged() for _ = 1, 30 do G.retry() G.frameEnds() end settle() end
   local waits, longest = 0, 0
   for _, t in ipairs(G.tickers) do
     if not t.dead and t.every and t.every >= G.ns.ANSWER then waits, longest = waits + 1, math.max(longest, t.every) end
@@ -197,9 +197,9 @@ for _, unloaded in ipairs({ false, true }) do
 end
 
 local function noRerouteForLoot()
-  local route = G.ns.Collector.Totals().route
+  local route = G.ns.Recipes.Totals().route
   G.add(8, 1) settle()
-  eq(G.ns.Collector.Totals().route, route, "unrelated loot does not rebuild the route")
+  eq(G.ns.Recipes.Totals().route, route, "unrelated loot does not rebuild the route")
 end
 start(function() att[90] = { vendor(50) } end)
 noRerouteForLoot()
@@ -212,7 +212,7 @@ G.add(9, -1) settle()
 eq(section("Not yet")[1].short, true, "spending part of the payment locks the route again")
 
 start(function() GetLibQuestieDB, ATTC, G.ns.Published.recipes = nil, nil, nil end) do
-  local learn = section("No known source")[1].learn G.ns.Worthwhile.Skip(learn)
+  local learn = section("No known source")[1].learn G.ns.Recipes.Skip(learn)
   eq(char.passed[G.ns.RecipeKey(learn.recipe)], 1, "a goal takes its turn on the route, also without a known source")
 end
 
@@ -227,7 +227,7 @@ start(function()
   att[90], att[91] = { { itemID = 50, cr = 12, parent = {} } }, { vendor(51) }
   ForeverDBAPI = { GetDrops = function(id) return id == 50 and { { source = "c12", chance = 0.02, looted = 500 } } or {} end }
 end)
-eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Worthwhile.Skip(section("Npc1")[1].learn)
+eq(text(), "Buy the recipe for Recipe91 from Npc1", "what is sure comes first") G.ns.Recipes.Skip(section("Npc1")[1].learn)
 eq(text(), "Get Recipe90 from Npc12", "skipped: later") eq(C.Phases()[1].label, "Npc12", "and last in the list") eq(C.Phases()[1].key, "learn", "which opens where the button leads") eq(C.NextStep().about, "2% chance, about 50 kills", "what to expect")
 G.bag[50] = 1 eq(C.NextStep().item, 50, "looted: use it") G.bag[50] = nil ForeverDBAPI = nil
 start(function() att[90] = { { itemID = 50, cr = 13, parent = {} } } end) eq(C.NextStep().near, nil, "inside a dungeon") has(C.NextStep().about, "Drop chance unknown") has(C.NextStep().about, "Not on the map")
@@ -245,6 +245,27 @@ start(function() G.requires = "Requires Tailoring (301)" att[90] = { vendor(50, 
 local more for _, row in ipairs(G.rows) do if row.text == "Recipe90" then more = row.note end end eq(more, "Tailoring 301 +1 more", "all that it needs")
 
 -- skipping: kept over a reload, and only offered where it changes something
+do
+  start(function() att[90], att[91], att[92] = { vendor(50) }, { vendor(51) }, { { itemID = 52, cr = 12, parent = {} } } end)
+  local first = section("Npc1")[1]
+  C.SkipItem(first)
+  eq(C.NextStep().skip.learn.recipe, section("Npc1")[1].learn.recipe, "the first row is the next recipe after a partial skip")
+  local order, sections = {}, {}
+  for _, p in ipairs(C.Phases()) do
+    eq(sections[p.key], nil, "each section opens independently")
+    sections[p.key] = true
+    for _, i in ipairs(p.items) do order[#order + 1] = i.learn.recipe end
+  end
+  eq(table.concat(order, ","), (first.learn.recipe == 90 and "91" or "90") .. ",92," .. first.learn.recipe,
+    "each recipe appears once, with the skipped visit after the other stop")
+end
+do
+  start(function() att[90] = { vendor(50) } end)
+  G.ns.Recipes.Skip(section("Npc1")[1].learn, "Sold out")
+  eq(section("Npc1"), nil, "a way that just closed is not shown as a stop")
+  eq(section("Not yet")[1].short, "Sold out", "it waits with the reason before the route rebuilds")
+  eq(text(), "Nothing to learn now", "the button does not lead to the closed way either")
+end
 do
   local function change() att[90], att[91] = { vendor(50) }, { { itemID = 51, parent = { npcID = 2, parent = { headerID = -58 } } } } end
   start(change) local first = C.Phases()[1].label
@@ -319,12 +340,12 @@ do
   local looks = 0
   start(function() att[90] = { vendor(50) } local find = C_Map.GetWorldPosFromMapPos C_Map.GetWorldPosFromMapPos = function(...) looks = looks + 1 return find(...) end end)
   local before = looks assert(before > 0, "looked up")
-  G.ns.Collector.Refresh() settle() eq(looks, before, "kept for the next route")
+  G.ns.Recipes.RouteChanged() settle() eq(looks, before, "kept for the next route")
   ATTC, GetLibQuestieDB = nil, nil
 end
 
 do -- one way has one text, wherever it is shown
-  local text = G.ns.Collector.WayText
+  local text = G.ns.Recipes.WayText
   eq(text({ from = "ah", title = "Auction House" }, "Cloak"), "Buy the recipe for Cloak at the Auction House", "a recipe on sale")
   eq(text({ from = "trainer" }, "Cloak", "Ann"), "Learn Cloak from Ann", "who stands nearest")
   eq(text({ from = "vendor", slots = 4 }, "Sack", "Bob"), "Buy Sack from Bob", "a bag is no recipe")

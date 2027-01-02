@@ -33,7 +33,6 @@ src/Data/Stock/Inventory.lua
 src/Data/Stock/Costs.lua
 src/Plan/Usable.lua
 src/Plan/Deliveries.lua
-src/Plan/Worthwhile.lua
 src/Plan/Needs.lua
 src/Data/Market/Prices.lua
 src/Data/Market/Vendors.lua
@@ -90,7 +89,7 @@ src/Plan/Sharing.lua
 src/Plan/Budget.lua
 src/Plan/Scans.lua
 src/Plan/Profile.lua
-src/Plan/Collector.lua
+src/Plan/Recipes.lua
 src/Plan/Guide.lua
 src/Plan/Steps.lua
 src/Plan/Phases.lua

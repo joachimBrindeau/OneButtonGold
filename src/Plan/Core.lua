@@ -255,8 +255,7 @@ local restoring
 local recheck -- the recipes worth learning are still to be looked at once the plan in the making is there
 function C.RefreshLessons()
   if C.Planning() then recheck = true return end -- it looks at them itself, and both at once take twice as long
-  if C.Collects() then return ns.Collector.Refresh() end
-  if ns.Worthwhile.Refresh() or restoring then return end
+  if ns.Recipes.Refresh() or restoring then return end
   local plan = ns.char.plan
   local saved = plan and plan.lessonTerms
   if not saved or saved.profile ~= C.Profile().key then return end
@@ -270,7 +269,7 @@ function C.RefreshLessons()
     local env = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
       points = saved.point and P.CountedPoints(env.skill.points, env.profile, saved.harder) }, { __index = env })
-    ns.Worthwhile.Score(plan, opps, terms, plan.budget, C.Loaded)
+    ns.Recipes.Score(plan, opps, terms, plan.budget, C.Loaded)
   end, function() restoring = nil end)
 end
 
@@ -323,7 +322,7 @@ local function make(job)
     local options
     tell(job, "Checking recipes worth learning")
     recheck = nil
-    options, unfinished = ns.Worthwhile.Options(plan, function(look) return loaded(job, look) end, earn, balance)
+    options, unfinished = ns.Recipes.Options(plan, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
   if dropped(job) then return end
@@ -352,9 +351,9 @@ local function make(job)
   if round then ns.Deliveries.Set(round, { round = round.gain }) end
   arrived()
   ns.Refresh()
-  if goals then recheck = nil return ns.Collector.Refresh() end
+  if goals then recheck = nil return ns.Recipes.RouteChanged() end
   if not priced then recheck = nil end -- it looks now
-  ns.Worthwhile.Score(current, opps, terms, budget, C.Loaded, priced, unfinished)
+  ns.Recipes.Score(current, opps, terms, budget, C.Loaded, priced, unfinished)
   if C.Stale() then C.Fresh() end
 end
 function C.MakePlan()
@@ -412,7 +411,7 @@ function C.SkipItem(item, never)
   if item.line and (never or not item.line.part) then return C.Skip(item.line, never) end
   release(item)
   if never then return C.Never(never, true) end
-  if item.learn then ns.Worthwhile.Skip(item.learn)
+  if item.learn then ns.Recipes.Skip(item.learn)
   elseif item.pass then C.Pass(item.pass)
   else
     keepSkipped()

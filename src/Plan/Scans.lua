@@ -244,7 +244,7 @@ function C.Replan(why)
   local begun = C.Unfinished() and not C.Unbegun()
   if C.Planning() or not (begun or busy() or needsPrices()) then return C.NewPlan() end
   if ns.char.plan then ns.char.plan.news = why or ns.char.plan.news end
-  ns.Collector.Refresh()
+  ns.Recipes.RouteChanged()
   ns.Refresh()
 end
 -- A profession was read. why: what changed in its recipes, nil for nothing. opened: the player just opened it. Then a plan that
@@ -284,7 +284,7 @@ function C.Fresh()
   local newPrices = C.Stale() and (ns.at.ah or not C.Unfinished())
   if C.waiting or not (C.Planning() or busy()) and (newPrices or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
-  ns.Collector.Refresh()
+  ns.Recipes.RouteChanged()
   ns.Refresh()
 end
 
