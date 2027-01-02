@@ -73,6 +73,7 @@ function D.Set(chain, owner)
     local recipe = ns.char.recipes[m.recipe]
     if not recipe or P.Product(recipe) ~= id or m.qty % P.Yield(recipe) ~= 0 then return end
     local line = P.NewLine(recipe, m.units, m.unit)
+    P.MarkDelivery(line)
     P.Grow(line, m.qty / line.yield)
     crafts[#crafts + 1] = line
   end
@@ -359,7 +360,8 @@ function D.SizeCrafts()
   if lines[1] then P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand) end
 end
 
-function D.IsCraft(line) return tContains(ns.char.deliveryCrafts or {}, line) end
+-- A cast can finish after its original chain has ended or been replaced.
+function D.OwnsCraft(line) return tContains(ns.char.deliveryCrafts or {}, line) end
 
 function D.CraftStock(id)
   return math.max(0, supply(id, ns.Bags(id)) - demand(id))

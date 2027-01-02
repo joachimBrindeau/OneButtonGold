@@ -52,6 +52,10 @@ local STEPS = {
       end
     end
   end,
+  -- Delivery crafts were already saved apart from the plan, without a line mark.
+  function(_, char)
+    for _, line in ipairs(char.deliveryCrafts or {}) do ns.Planner.MarkDelivery(line) end
+  end,
 }
 
 ns.On("PLAYER_LOGIN", function()

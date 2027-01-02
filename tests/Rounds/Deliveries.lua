@@ -710,6 +710,51 @@ local function craftDelivery(owner)
   return assert(ns.Deliveries.CraftParts()[1])
 end
 
+do
+  local part = craftDelivery({ round = 100 })
+  eq(part.delivery, true, "new crafts are marked for the delivery")
+  local char = ns.char
+  char.form, part.delivery = char.form - 1, nil -- saved before the line had a delivery mark
+  reload(1)
+  part = assert(ns.Deliveries.CraftParts()[1])
+  eq(part.delivery, true, "reload marks existing delivery crafts")
+  C.ClearPlan()
+  eq(#ns.Lines(), 0, "clearing the sale plan keeps the delivery separate")
+  eq(ns.Deliveries.CraftParts()[1], part, "clearing a plan keeps the delivery's own line")
+  local sale = ns.LineFor(part, 10)
+  eq(sale.delivery, nil, "a sale line does not inherit the delivery mark")
+end
+
+do
+  local part = craftDelivery({ round = 100 })
+  G.profession = "Leatherworking"
+  C_TradeSkillUI.CraftRecipe = function(id, n)
+    eq(n, 1, "only one delivery cast can be in flight")
+    G.fire("UNIT_SPELLCAST_START", "player", "g", id)
+  end
+  C.Run()
+  ns.Deliveries.Skip({ pass = "round" })
+  local sale = ns.Planner.NewLine(part, part.inputs, 10, { price = 100 })
+  ns.Planner.Grow(sale, 1)
+  table.insert(ns.Lines(), sale)
+  local replacement = { round = 100 }
+  quest(11, 1)
+  assert(ns.Deliveries.Set({ steps = { { id = "q11", alt = 1, runs = 1 } }, buys = {},
+    makes = { [1] = { recipe = part.recipe, qty = 1, unit = 10, units = part.inputs } } }, replacement))
+  local newPart = assert(ns.Deliveries.CraftParts()[1])
+  G.bag[2], ns.char.paid[2] = 0, 12
+  G.add(1, 1)
+  G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", part.recipe)
+  eq(ns.Bags(1), 1, "the late craft made one item")
+  eq(ns.char.paid[1], 12, "its material cost was counted")
+  local crafted = 0
+  for _, e in ipairs(ns.char.log) do if e.kind == "crafted" then crafted = crafted + e.qty end end
+  eq(crafted, 1, "the late craft is logged once")
+  eq(sale.toPost, 0, "the sale did not make it")
+  eq(newPart.runs, 1, "the new chain did not use a craft allowance")
+  eq(replacement.begun, nil, "the new chain did not begin from an obsolete cast")
+end
+
 craftDelivery()
 G.profession = "Leatherworking"
 G.has(C.NextStep().text, "Craft 1 Item1")

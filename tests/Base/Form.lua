@@ -45,7 +45,7 @@ do -- special offers are shared by all characters: the second one finds them in 
   local db = OneButtonGoldDB
   db.special = { [51] = { who = "Ann", price = 5, others = { Bob = { who = "Bob", price = 7 } } }, [52] = { who = "Ann", price = 9 } }
   for _ = 1, 2 do
-    OneButtonGoldCharDB.form = form - 1 G.login(true)
+    OneButtonGoldCharDB.form = 5 G.login(true) -- before special offers were kept by seller
     local S = G.ns.Sources
     eq(S.SpecialOffer(51, "Ann").price, 5, "the seller seen last") eq(S.SpecialOffer(51, "Bob").price, 7, "and the others")
     eq(S.SpecialOffer(52, "Ann").price, 9, "a single seller") eq(S.SpecialOffer(52, "Bob"), nil, "nobody else")

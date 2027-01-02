@@ -16,6 +16,9 @@ function P.NewLine(o, units, unitCost, sale)
     price = sale.price, usual = sale.usual, days = sale.days, share = sale.share or 0, loss = sale.loss }
 end
 
+-- A saved part that makes goods for a delivery, not for the current sale plan.
+function P.MarkDelivery(l) l.delivery = true end
+
 -- Plans more runs. batch: what they cost and gain, nil for a part.
 function P.Grow(l, n, batch)
   if batch then

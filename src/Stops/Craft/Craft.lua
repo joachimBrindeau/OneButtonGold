@@ -10,17 +10,16 @@ function M.Lines()
 end
 
 function M.Skip(line)
-  if ns.Deliveries.IsCraft(line) then return ns.Deliveries.SkipItem() end
+  if line.delivery then return ns.Deliveries.SkipItem() end
   return { line = line }
 end
 
 -- How many times the materials in the bags allow this line to be crafted. The second result is true when bag space allows fewer.
 function M.Craftable(line)
   if #ns.Sources.MissingTools(line.recipe) > 0 then return 0 end
-  local delivery = ns.Deliveries.IsCraft(line)
-  local stock = delivery and ns.Deliveries.CraftStock or ns.Free
+  local stock = line.delivery and ns.Deliveries.CraftStock or ns.Free
   -- A queued cast cannot be withdrawn when the delivery ends.
-  local n = delivery and math.min(line.left, 1) or line.left
+  local n = line.delivery and math.min(line.left, 1) or line.left
   for _, i in ipairs(line.inputs) do n = math.min(n, math.floor(stock(i.id) / i.qty)) end
   if not line.output then return math.min(n, 1) end -- an enchant: each cast has a target of its own
   local room = math.floor(ns.Room(line.output, true) / line.yield)
@@ -60,7 +59,7 @@ function M.Prepare()
   end
   for _, line in ipairs(M.Lines()) do
     if line.prof == prof and M.Craftable(line) > 0 then
-      if not D.IsCraft(line) and ns.Sources.Cooldown(line.recipe) > 0 then
+      if not line.delivery and ns.Sources.Cooldown(line.recipe) > 0 then
         ns.Drop(line, "On cooldown")
       elseif not ns.Sources.Unmet(line.recipe, false) then
         return
@@ -87,7 +86,7 @@ function M.Step()
     local n = line.prof == prof and M.Craftable(line) or 0
     if n > 0 then
       local places, what = ns.Sources.Unmet(line.recipe, false), ns.Crafts(line, n)
-      local delivery, skip = ns.Deliveries.IsCraft(line), M.Skip(line)
+      local skip = M.Skip(line)
       local guid, loc
       if not line.output then guid, loc = ns.Sources.Target(ns.char.recipes[line.recipe] or line) end
       if not (line.output or guid) then
@@ -96,7 +95,7 @@ function M.Step()
         missing = missing or ns.Core.Go("craft", "Missing: " .. table.concat(places, ", "), ns.Stop(places[1]), "Needed nearby to craft " .. what, skip)
       else
         return ns.Step("craft", "Craft " .. what, function() -- C.Run looked for the target again at this click
-          batch = { line = line, plan = ns.char.plan, delivery = delivery, done = 0, total = n, at = time(),
+          batch = { line = line, plan = ns.char.plan, done = 0, total = n, at = time(),
             target = guid, had = guid and C_Item.GetItemLink(loc) }
           if guid then C_TradeSkillUI.CraftEnchant(line.recipe, 1, {}, loc)
           else C_TradeSkillUI.CraftRecipe(line.recipe, n) end
@@ -181,8 +180,9 @@ end)
 -- Counts one craft of a line, at what its materials really cost.
 local function made(l, order)
   ns.Settle()
-  if order and order.delivery or l and ns.Deliveries.IsCraft(l) then ns.Deliveries.Began() else ns.Core.Began(order and order.plan) end
   local recipe = order and order.line or l
+  if not recipe.delivery then ns.Core.Began(order and order.plan)
+  elseif l then ns.Deliveries.Began() end
   local cost, spent = 0, 0 -- for the floor, never less than planned. spent: what we really paid
   for _, i in ipairs(recipe.inputs) do
     local paid = ns.char.paid[i.id]
@@ -191,7 +191,7 @@ local function made(l, order)
   local unit = math.max(recipe.unitCost, cost / recipe.yield)
   if l then
     if ns.Planner.Made(l, unit) then M.Unfind(l) end
-    if ns.Deliveries.IsCraft(l) then ns.Deliveries.SizeCrafts() end
+    if l.delivery then ns.Deliveries.SizeCrafts() end
   elseif recipe.output and not recipe.part then
     l = ns.LineFor(recipe, unit)
     ns.Planner.Returned(l, recipe.yield, recipe.yield)
@@ -212,7 +212,7 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
   local order = batch and batch.line.recipe == spell and batch
   if order then countBatch() end
   if order and order.target then ns.Sources.Enchanted(order.target, spell, order.had) end
-  if order and order.delivery then return made(ns.Deliveries.IsCraft(order.line) and order.line or nil, order) end
+  if order and order.line.delivery then return made(ns.Deliveries.OwnsCraft(order.line) and order.line or nil, order) end
   for _, l in ipairs(order and ns.Lines() or M.Lines()) do
     if l.recipe == spell and l.left > 0 and (not order or l.part == order.line.part) then return made(l, order) end
   end
