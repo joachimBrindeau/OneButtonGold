@@ -266,7 +266,7 @@ do -- A section can say where each recipe comes from, in a first column. The not
     eq(G.rows[i + 1].lead, text, "where recipe " .. i .. " comes from, in the words of the goods to buy")
   end
   eq(G.rows[5].note, nil, "a quest is not named twice") eq(G.rows[6].note, "Drop chance unknown", "what the column does not say stays")
-  C.Phases = function() return { { key = "buy", label = "Worth farming", items = { ways[4] } } } end
+  C.Phases = function() return { { key = "buy", label = "Worth getting", items = { ways[4] } } } end
   ns.UI.Refresh() eq(G.rows[2].note, "Quest", "without the column, the line still says it is a quest")
   ns.Collector.Chance = nil
   C.Phases = function() return { { key = "buy", label = "Worth learning", items = { lesson } } } end

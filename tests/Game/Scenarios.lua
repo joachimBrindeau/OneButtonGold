@@ -5,12 +5,19 @@ local eq, has = G.eq, G.has
 
 -- The items of a step in the window, and its note. Nil when it is not shown.
 -- The items of a section and what its header tells. "vendor" and "ah": only what is bought there, of the section Buy.
+-- "learn" and "farm": Worth getting without those to farm, and only those.
 function S.phase(key)
   local source = (key == "vendor" or key == "ah") and key
+  local lesson = key == "learn" or key == "farm"
+  local function fits(i)
+    if source then return i.source == source end
+    local l = lesson and i.learn
+    return not l or (key == "farm") == (l.farm and not G.ns.Worthwhile.Owned(l) or false)
+  end
   for _, p in ipairs(G.ns.Core.Phases()) do
-    if p.key == (source and "buy" or key) then
+    if p.key == (source and "buy" or lesson and "learn" or key) then
       local items = {}
-      for _, i in ipairs(p.items) do if not source or i.source == source then items[#items + 1] = i end end
+      for _, i in ipairs(p.items) do if fits(i) then items[#items + 1] = i end end
       if items[1] then return items, p.note end
     end
   end

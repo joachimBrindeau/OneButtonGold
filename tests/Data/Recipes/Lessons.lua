@@ -230,6 +230,15 @@ do
     eq(gated(false, true, false, true), nil, "a standing we cannot earn is not an errand at any skill")
     local farm = phase("farm")[1].learn
     eq(farm.skill, 301, "a farm way remembers its skill and standing")
+    do
+      local all, ready = G.ns.Worthwhile.All, CopyTable(farm, true)
+      ready.farm, ready.skill = nil, nil
+      G.ns.Worthwhile.All = function() return { farm, ready } end
+      local items
+      for _, p in ipairs(C.Phases()) do if p.label == "Worth getting" then items = p.items end end
+      eq(#items, 2, "one section for both") eq(items[1].learn, ready, "what we can get now first") eq(items[2].learn, farm, "what to farm last")
+      G.ns.Worthwhile.All = all
+    end
     G.rank = 301 G.fire("SKILL_LINES_CHANGED")
     eq(farm.needs.skill, nil, "the skill key is gone too")
     eq(G.ns.Planner.OnlyBalanceNeeds(farm), true, "only the keyed standing remains")
@@ -247,7 +256,7 @@ do
     })
     eq(#route.stops, 0, "a farm way gives the route no trip")
     local data
-    for _, d in ipairs(G.ns.UI.PlanRows("farm")) do if d.item and d.item.learn == farm then data = d break end end
+    for _, d in ipairs(G.ns.UI.PlanRows("learn")) do if d.item and d.item.learn == farm then data = d break end end
     G.has(assert(data).note, "5 Test Points")
     local row, font = G.frame(), G.frame()
     row.data, row.note, row.lead, row.GetFontString = data, font, G.frame(), function() return font end
