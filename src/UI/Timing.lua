@@ -7,8 +7,7 @@ local clicks = {} -- by kind of step: { ours, game, throttle, total }
 local runs = {} -- by kind of work, see ns.Sliced
 local answers = {} -- by kind of request: { total, together }. together: how many of its kind were on their way when it was sent
 local function keep(times, time)
-  times[time.kind] = times[time.kind] or {}
-  table.insert(times[time.kind], time)
+  table.insert(GetOrCreateTableEntry(times, time.kind), time)
 end
 EventRegistry:RegisterCallback("OneButtonGold.Click", keep, clicks)
 EventRegistry:RegisterCallback("OneButtonGold.Run", keep, runs)
@@ -66,8 +65,7 @@ ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT AUCTION_HOUSE_THROTTLED_SYSTEM_READY
 -- Every request counts, also those made by hand. An answer that names nothing is for the oldest one.
 local sent = {} -- by kind, oldest first: { kind, key, at, together } each
 local function ask(kind, key)
-  local list = sent[kind] or {}
-  sent[kind] = list
+  local list = GetOrCreateTableEntry(sent, kind)
   for _, r in ipairs(list) do if key and r.key == key then return end end -- asked again: the wait began with the first
   list[#list + 1] = { kind = kind, key = key, at = GetTimePreciseSec(), together = #list + 1 }
   return list[#list]
@@ -146,8 +144,7 @@ local function tell(times, what, parts)
   if not kinds[1] then return ns.Say("No " .. what .. "s timed yet.") end
   local function split(t) return ("%.2f s (%s)"):format(t.total, parts(t)) end
   for _, kind in ipairs(kinds) do
-    local list = {}
-    for i, t in ipairs(times[kind]) do list[i] = t end
+    local list = CopyTable(times[kind], true)
     table.sort(list, function(a, b) return a.total < b.total end)
     ns.Say(("%s: %s, typical %s, slowest %s"):format(kind, ns.Many(#list, what), split(list[math.ceil(#list / 2)]), split(list[#list])))
   end

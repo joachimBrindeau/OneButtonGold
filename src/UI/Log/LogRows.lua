@@ -52,7 +52,7 @@ end
 -- Adds a section, open until clicked, with what it earned at the right. None when there is nothing to tell.
 local function addSection(rows, key, text, earned, lines)
   if not (earned or lines[1]) then return end
-  if ns.UI.open[key] == nil then ns.UI.open[key] = true end
+  GetOrCreateTableEntry(ns.UI.open, key, true)
   ns.UI.Section(rows, key, text, ns.UI.EarnedText(earned), lines, true)
 end
 
