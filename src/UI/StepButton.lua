@@ -7,7 +7,7 @@ local offered, offeredKeys = nil, {} -- the offered spell, item, ping or interac
 local function ourKeys() return { GetBindingKey(ns.UI.NEXT_BINDING) } end -- there can be more than two
 local shown -- the step on the button
 
--- Pings who the step leads to, as a target for a moment: only a unit can be pinged, and his nameplate is often hidden.
+-- Targets and pings who the step leads to: only a unit can be pinged, and his nameplate is often hidden.
 -- Too far away to target: no ping, and never one of the former target. The ping command has another name in each language.
 -- Only an NPC that QuestieDB names: a mailbox cannot be a target.
 local function pingOf(near)
@@ -77,8 +77,8 @@ function ns.UI.CreateStepButton(frame)
   local used
   cast:SetScript("PreClick", function(_, _, down)
     if down then return end
-    if cast:GetAttribute("type") == "macro" then -- the player keeps the target he has now, or none
-      return cast:SetAttribute("macrotext", offered .. (UnitExists("target") and "\n/targetlasttarget" or "\n/cleartarget"))
+    if cast:GetAttribute("type") == "macro" then -- too far away to target: the player keeps the target he has now, or none
+      return cast:SetAttribute("macrotext", offered .. (UnitExists("target") and "\n/targetlasttarget [noexists]" or ""))
     end
     if shown then ns.UI.TimeClick(shown) end
     used = shown and shown.used

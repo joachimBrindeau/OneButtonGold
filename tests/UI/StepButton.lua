@@ -134,9 +134,9 @@ do -- A click on a step that leads to an NPC also targets and pings him, without
   local exists, target = UnitExists, true
   UnitExists = function(unit) eq(unit, "target", "asks for the target") return target end
   local ping = "/cleartarget\n/targetexact Ann\n/ping [@target,exists,nodead]"
-  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping .. "\n/targetlasttarget", "gives the player's target back")
+  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping .. "\n/targetlasttarget [noexists]", "keeps him as the target, or the player's own when he is too far away")
   target = false
-  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping .. "\n/cleartarget", "or leaves him none, as before")
+  cast.scripts.PreClick(cast, "LeftButton", false) eq(cast.attributes.macrotext, ping, "never an older target when the player has none")
   UnitExists = exists
   cast.scripts.PostClick(cast, "LeftButton", false)
   eq(runs, 1, "the step still runs, once") eq(goodbyes, 0, "an open window stays open")

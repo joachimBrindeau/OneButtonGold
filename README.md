@@ -45,7 +45,7 @@ Post 20 Bolt of Linen Cloth at 9s 50c
    - Learner: leads to every recipe of the profession you choose beside the profile or in settings. It makes no new plans for gold and does not raise your skill. See "Every recipe of a profession".
    - Cleaner: sells what is in your bags and bank for the most gold. It crafts your goods first when that pays more, and buys missing materials for it, then uses the Auction House or a vendor, whichever brings more. Quest items, equipment sets, crafting tools, soulbound goods that are not grey, and goods without a known price stay. Right-click a row and choose "Never suggest" for what you want to keep, such as potions.
 5. Keep clicking the button. You can also set a key for it: click the gear, or use the game's options, under Keybindings, AddOns.
-   When the next stop is someone close enough to target, the click also pings them (needs Questie, and pings on in the game's options). Your group sees the ping too.
+   When the next stop is someone close enough to target, the click also targets and pings them (needs Questie, and pings on in the game's options). Your group sees the ping too.
 
 A product needs five days of prices before it can join a plan, so visit the Auction House once a day until then.
 
