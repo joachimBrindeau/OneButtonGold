@@ -89,7 +89,6 @@ src/Plan/Core.lua
 src/Plan/Sharing.lua
 src/Plan/Budget.lua
 src/Plan/Scans.lua
-src/Plan/Rounds.lua
 src/Plan/Profile.lua
 src/Plan/Collector.lua
 src/Plan/Guide.lua

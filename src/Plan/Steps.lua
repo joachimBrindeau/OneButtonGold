@@ -142,7 +142,7 @@ local function nextStep()
   -- Only posting comes before all recipes are known.
   local unread = ns.Sources.UnreadProfession()
   if unread then
-    local first = at.ah and ns.Auction.First()
+    local first = at.ah and ns.Auction.Step(true)
     if first then first.here = true end
     return first or openProfession(unread)
   end

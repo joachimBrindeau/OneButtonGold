@@ -28,13 +28,13 @@ function T.Left()
   local usable = setmetatable({}, { __index = function(_, id) -- materials for the crafts, by item: those within reach, and those we will get
     return ns.Free(id) + (noMail and 0 or ns.ArrivingMail(id)) + (noBank and 0 or ns.BankedMaterials(id))
   end })
-  for _, s in ipairs(ns.Shortages()) do
+  for _, s in ipairs((ns.Purchases())) do
     local auction = s.source == "ah"
     if not (auction and noAuction) then
       T.Add(todo, s.source, s.id)
       if auction then buys = true else vendors[#vendors + 1] = s end
       if auction and noMail then todo["collect" .. s.id] = nil
-      else usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end
+      elseif not s.line then usable[s.id] = usable[s.id] + s.qty - (s.delivery or 0) end -- goods to resell are no materials
     end
   end
   -- How many runs of a line we will have the materials for. A part comes before what needs it.
@@ -53,10 +53,6 @@ function T.Left()
   local sites = {} -- such as an anvil, in the order of the crafts
   for _, l in ipairs(ns.Lines()) do
     local n = craftRuns(l)
-    if ns.Planner.Resells(l) then
-      T.Add(todo, "vendor", l.output)
-      vendors[#vendors + 1] = { id = l.output }
-    end
     if l.recipe then
       craft(l.recipe, n)
       if n > 0 then sites[#sites + 1] = (ns.Sources.Places(l.recipe) or {})[1] end

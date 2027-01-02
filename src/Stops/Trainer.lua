@@ -51,16 +51,10 @@ end
 
 -- The row that teaches a recipe or rank now, and its price. Nil when there is none.
 function T.Offer(l)
-  if l.cap then
-    local i, name = rankRow()
-    if name == l.name and select(2, GetTrainerServiceInfo(i)) == "available" then return i, (GetTrainerServiceCost(i)) end
-    return
-  end
-  local recipe = l.recipe
-  local wanted = C_Spell.GetSpellName(recipe)
+  local wanted, step, rank = l.name or C_Spell.GetSpellName(l.recipe), rankRow()
   for i = 1, wanted and GetNumTrainerServices() or 0 do
     local name, kind = GetTrainerServiceInfo(i)
-    if name == wanted and kind == "available" then return i, (GetTrainerServiceCost(i)) end
+    if (i == step and rank or name) == wanted and kind == "available" then return i, (GetTrainerServiceCost(i)) end
   end
 end
 

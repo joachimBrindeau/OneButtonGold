@@ -276,6 +276,5 @@ function ns.ToCancel()
         why = ns.Recent(u.sent) and "Cancelling" or "Repost at " .. ns.Money(u.unit) }
     end
   end
-  table.sort(out, function(a, b) return a.auction < b.auction end)
-  return out
+  return ns.Planner.SortBy(out, "auction")
 end

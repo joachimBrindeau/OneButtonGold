@@ -63,9 +63,17 @@ local STAGES = {
   skill = function(job) tell(job, "Choosing what gives skill") end,
 }
 
+-- True while the plan has something left to buy or make.
+function C.Unfinished()
+  for _, l in ipairs(ns.Lines()) do if l.left > 0 then return true end end
+  return false
+end
 -- Materials paid at the Auction House that the plan still has to use.
-function C.InUse()
-  for _, l in ipairs(ns.Lines()) do if l.left > 0 and ns.char.plan.bought then return true end end
+function C.InUse() return ns.char.plan and ns.char.plan.bought and C.Unfinished() or nil end
+-- Something was bought or crafted for the plan.
+function C.Began(plan)
+  plan = plan or ns.char.plan
+  if plan and plan.wage then plan.counted = true end
 end
 -- Nothing was bought or made for this plan yet, so a new one may replace it.
 function C.Unbegun() return ns.char.plan and not (ns.char.plan.counted or C.InUse() or ns.Deliveries.Begun()) or false end

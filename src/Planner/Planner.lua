@@ -646,7 +646,7 @@ end
 
 -- Puts each part before all that needs it, and keeps the order otherwise. A part can join later than its users:
 -- what we own of it may last for the first products only.
-local function partsFirst(lines)
+function P.PartsFirst(lines)
   local out, parts, placed = {}, {}, {}
   for _, l in ipairs(lines) do if l.part then parts[l.output] = l end end
   local function place(l)
@@ -758,7 +758,7 @@ local function fill(opps, env, budget, swap)
       end
     until not best
   end
-  plan.lines = partsFirst(plan.lines)
+  plan.lines = P.PartsFirst(plan.lines)
   P.Total(plan)
   plan.points, plan.loads = next(stock.gained) and stock.gained or nil, loads(stock.full)
   plan.listed = now.listed

@@ -81,7 +81,6 @@ To change something, open the file of that job:
 | | `Plan/Sharing.lua` | Shares balances between the resale of a plan and the recipes worth learning |
 | | `Plan/Budget.lua` | The limit on gold at work, and what a plan may spend |
 | | `Plan/Scans.lua` | Scans the Auction House, and plans or prices again after it |
-| | `Plan/Rounds.lua` | Notes that the work of a plan has begun |
 | | `Plan/Profile.lua` | The profile the player chose, and what changes with it |
 | | `Plan/Guide.lua` | The way on the map |
 | | `Plan/Steps.lua` | The next step |

@@ -60,27 +60,15 @@ function D.Set(chain, owner)
     local vendor = not b.source and ns.Sources.VendorPrice(id)
     buys[id] = { qty = b.qty, unit = b.unit, source = b.source or (vendor and vendor <= b.unit and "vendor" or "ah") }
   end
-  local crafts, placed, ids = {}, {}, {}
+  local crafts = {}
   for id, m in pairs(chain.makes or {}) do
     local recipe = ns.char.recipes[m.recipe]
     if not recipe or P.Product(recipe) ~= id or m.qty % P.Yield(recipe) ~= 0 then return end
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  local function add(id, m)
-    if placed[id] then return end
-    placed[id] = true
-    for _, u in ipairs(m.units) do
-      local input = chain.makes[u.id]
-      if input then add(u.id, input) end
-    end
-    local recipe = ns.char.recipes[m.recipe]
     local line = P.NewLine(recipe, m.units, m.unit)
     P.Grow(line, m.qty / line.yield)
     crafts[#crafts + 1] = line
   end
-  for _, id in ipairs(ids) do add(id, chain.makes[id]) end
-  ns.char.deliveryCrafts = crafts
+  ns.char.deliveryCrafts = P.PartsFirst(P.SortBy(crafts, "output"))
   ns.char.deliveries, ns.char.deliveryBuys = out, buys
   ns.char.deliveryOwner, ns.char.deliveryEnd = owner, nil
   ns.char.deliveryAt = #out > 0 and time() or nil
@@ -379,9 +367,7 @@ function D.SizeCrafts()
   if lines[1] then P.Parts(lines, function(id) return supply(id, ns.Owned(id)) end, demand) end
 end
 
-function D.IsCraft(line)
-  for _, part in ipairs(ns.char.deliveryCrafts or {}) do if part == line then return true end end
-end
+function D.IsCraft(line) return tContains(ns.char.deliveryCrafts or {}, line) end
 
 function D.CraftStock(id)
   return math.max(0, supply(id, ns.Bags(id)) - demand(id))
@@ -462,9 +448,7 @@ end
 
 function D.Finish(s, copper)
   if ns.char.deliveryEnd or s.closed or s.done >= s.runs then return end
-  local current
-  for _, step in ipairs(D.List()) do if step == s then current = true break end end
-  if not current then return end
+  if not tContains(D.List(), s) then return end
   D.Began()
   s.done, s.accepted, s.incompleteAtAccept = s.done + 1, nil, nil
   local r = ns.Exchanges.Get(s.id)

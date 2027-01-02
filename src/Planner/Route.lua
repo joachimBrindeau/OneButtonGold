@@ -280,9 +280,7 @@ end
 -- What is closest to open comes first: the fewest needs, then the least skill.
 local function sooner(a, b)
   local x, y = a.way.needs or { true }, b.way.needs or { true } -- without needs, it lacks a currency
-  if #x ~= #y then return #x < #y end
-  if (x.skill or 0) ~= (y.skill or 0) then return (x.skill or 0) < (y.skill or 0) end
-  return a.recipe.id < b.recipe.id
+  return P.Before({ #x, x.skill or 0, a.recipe.id }, { #y, y.skill or 0, b.recipe.id })
 end
 
 -- recipes: { id, ways } each, by ID. A way: { stop, title, place, cost, seconds, chance, costs, needs, ask }, all of it optional

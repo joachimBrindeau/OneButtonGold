@@ -9,15 +9,11 @@ function A.BeforeScan()
   return A.PostStep()
 end
 
-function A.First()
+-- first: only what comes before all else.
+function A.Step(first)
   local step, buying = A.BeforeScan()
   if buying then return A.Offer(step) end
-  return A.WhenReady(step)
-end
-
-function A.Step()
-  local step, buying = A.BeforeScan()
-  if buying then return A.Offer(step) end
+  if first then return A.WhenReady(step) end
   local scanning = ns.Core.Scanning()
   if scanning and not step then
     A.ResetPriceWait() -- the wait for a price starts again after it

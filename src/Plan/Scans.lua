@@ -209,12 +209,6 @@ local function busy()
   return not C.arrived and C.InUse()
 end
 
--- True while the plan has something left to buy or make.
-local function unfinished()
-  for _, l in ipairs(ns.Lines()) do if l.left > 0 then return true end end
-  return false
-end
-
 -- Nothing in the plan can be done now, or there is none. Not when the player skipped something: then it waits for the next visit.
 local function idle()
   for _, l in ipairs(ns.Lines()) do if l.left > 0 or ns.ReadyToPost(l) then return false end end
@@ -242,14 +236,14 @@ end
 -- changed that the plan does not know (plan.news), or new prices took more from it than a check at the Auction House lets pass.
 function C.Suggestion()
   local plan = ns.char.plan
-  if not plan or C.Planning() or C.Scanning() or needsPrices() or not unfinished() then return end
+  if not plan or C.Planning() or C.Scanning() or needsPrices() or not C.Unfinished() then return end
   local lost = plan.lost or 0
   return plan.news or lost > (1 - P.FILLED) * math.abs(plan.profit + lost) and "Sells for " .. ns.Money(lost) .. " less now" or nil
 end
 -- A recipe was learned, or a setting changed: plan with it, unless the plan was begun. Then the player is told why he may
 -- want a new one, and the next plan has it anyway. With old prices, the next visit to the Auction House makes it.
 function C.Replan(why)
-  local begun = unfinished() and not C.Unbegun()
+  local begun = C.Unfinished() and not C.Unbegun()
   if C.Planning() or not (begun or busy() or needsPrices()) then return C.NewPlan() end
   if ns.char.plan then ns.char.plan.news = why or ns.char.plan.news end
   ns.Collector.Refresh()
@@ -289,7 +283,7 @@ end
 -- Something may have changed: plans when there is nothing to do, or when prices are newer. Away from the Auction House those
 -- come at any moment, so a plan with work left stays: the player is on his way, or crafts.
 function C.Fresh()
-  local newPrices = C.Stale() and (ns.at.ah or not unfinished())
+  local newPrices = C.Stale() and (ns.at.ah or not C.Unfinished())
   if C.waiting or not (C.Planning() or busy()) and (newPrices or idle() and not tooOld()) then return C.MakePlan() end
   reprice()
   ns.Collector.Refresh()
