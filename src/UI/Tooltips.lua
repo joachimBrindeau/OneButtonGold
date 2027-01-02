@@ -117,13 +117,6 @@ function ns.UI.RowTooltip(row)
     if ns.char.paid[d.id] then addValue("Costs you", ns.Money(ns.char.paid[d.id])) end
     addValue("Not used because", item.why)
   end
-  local today = item.today
-  if today then
-    addValue("Lowest price now", ns.Money(today.now))
-    addValue("Price a plan counts on", ns.Money(today.ask))
-    addValue("Costs to make", ns.Money(today.cost))
-    GameTooltip_AddDisabledLine(GameTooltip, "Left out: today's price is higher than usual and may not last.")
-  end
   if item.learn then lesson(item) end
   if e then
     local at, t = e.at and date("*t", e.at), e.total

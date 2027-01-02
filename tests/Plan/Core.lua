@@ -216,7 +216,7 @@ end
 -- What a material may cost at most, newer prices than the plan, and products never suggested.
 do
   materials() G.bag[1] = 0 eq(phase("ah")[1].limit, 110, "with our limit")
-  C = flip() eq(OneButtonGoldCharDB.plan.why, nil, "nothing to explain") eq(C.Stale(), false, "planned after the scan")
+  C = flip() eq(OneButtonGoldCharDB.plan.why, nil, "nothing to explain") eq(OneButtonGoldCharDB.plan.today, nil, "a craft is in the plan or it is not: none is listed beside it") eq(C.Stale(), false, "planned after the scan")
   OneButtonGoldCharDB.scanned = G.clock + 5 G.clock = G.clock + 10 eq(C.Stale(), true, "scanned after the plan") C.MakePlan() eq(C.Stale(), false, "planned again")
   C.Skip(line(), true) eq(S.planned(), 0, "never") local p = C.Phases() eq(p[#p].key, "never", "listed") eq(p[#p].items[1].id, 5, "the product")
   C.Never(p[#p].items[1].never) eq(phase("never"), nil, "allowed again") eq(S.planned(), 1, "and planned")

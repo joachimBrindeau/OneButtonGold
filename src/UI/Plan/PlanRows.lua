@@ -28,7 +28,6 @@ end
 -- What an item says at the right. Then its amount, which goes after the name, unless the right side is about it.
 local function noteOf(i, named)
   if i.note then return i.note, i.qty end
-  if i.today then return ("Often %s, costs %s"):format(ns.Rounded(i.today.ask), ns.Rounded(i.today.cost)) end
   if i.never or i.why then return i.advice or i.why, i.why and i.qty > 0 and i.qty or nil end
   if ns.UI.OnRoute(i.learn) then return routeNote(i.learn, i.short, named) end
   if i.learn and i.learn.cap then return ("+%d skill possible"):format(i.learn.room) end

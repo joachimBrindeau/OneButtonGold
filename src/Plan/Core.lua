@@ -318,7 +318,6 @@ local function make(job)
     options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
-  plan.today = P.OnlyToday(wanted(opps, terms), terms) -- takes several frames, so before the checks below
   if dropped(job) then return end
   ns.Mail.CatchUp() -- or goods that just came back would count in the bags and in the mail
   -- A delivery between frames can change what still needs to be bought.

@@ -793,30 +793,6 @@ local function plannable(opps, env)
   return out
 end
 
--- The crafts that pay at today's price, but not at the one we plan with, the largest gain first: { id, now, ask, cost } for one of each.
--- terms: from P.Plan.
-function P.OnlyToday(opps, terms)
-  local out = {}
-  for _, o in ipairs(opps) do
-    if terms.pause then terms.pause() end
-    local id = o.recipe and not terms.skip[o.key] and P.Product(o)
-    local sale = id and terms.price(id)
-    local cost = P.Trusted(sale) and costFor(o, terms)
-    if cost and cost > 0 then
-      local _, _, unit, priced = terms.sales(id)
-      local ask, yield = askFor(o, sale, terms, unit, priced), P.Yield(o)
-      local accepted = terms.loss and terms.points(o) * terms.loss or 0
-      local least = cost * P.SLIPPAGE
-      if P.Net(sale.now) * yield > least and P.Net(ask) * yield + accepted <= least then
-        out[#out + 1] = { id = id, now = sale.now, ask = ask, cost = cost / yield }
-      end
-    end
-  end
-  local function gain(i) return P.Net(i.now) - i.cost end
-  table.sort(out, function(a, b) if gain(a) ~= gain(b) then return gain(a) > gain(b) end return a.id < b.id end)
-  return out
-end
-
 -- The professions with a recipe that is hard enough for the profile and could be made now, were its loss accepted:
 -- { [profession] = the least loss for a point that allows one }, zero or less when it pays by itself.
 local function lossNeeded(opps, env, budget)
