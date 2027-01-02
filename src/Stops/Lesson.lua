@@ -128,8 +128,8 @@ function L.Here()
   return later
 end
 
--- Whether going there can work, as far as we know by now. cost: what its seller asks, when he told since.
-local function possible(l, cost)
+-- Whether going there can work, as far as we know by now.
+local function possible(l)
   if l.item and ns.Room(l.item) < 1 then return false end
   -- Its chain pays first, and more at its worst moment than it costs in the end.
   if l.chain and not ns.Deliveries.Earned(l) and ns.Planner.WayGold(l) > ns.Core.Budget() then return false end
@@ -139,7 +139,7 @@ local function possible(l, cost)
     if t and ns.Sources.Lacks(t, l.prof, (ns.Sources.ProfessionRanks()))[1] then return false end
     return (t and t.cost or gold(l)) <= limit(l) and limit(l) > 0
   end
-  return (cost or gold(l)) <= limit(l)
+  return gold(l) <= limit(l)
 end
 
 -- The way to one of them, nil when there is none now.
@@ -154,8 +154,8 @@ local function wayTo(l, first)
   if (l.chain or l.costs) and ns.Deliveries.Active() then return end
   -- The Auction House can wait, unless the recipe is wanted for itself.
   if l.from == "ah" and not l.goal and (first or ns.at.ah or ns.Core.Passed("ah")) then return end
-  local near, seller, cost = ns.Sources.WhereToGet(l)
-  if not (near or l.goal or l.from == "ah") or not possible(l, cost) then return end -- without a known place it would only be in the way
+  local near, seller = ns.Sources.WhereToGet(l)
+  if not (near or l.goal or l.from == "ah") or not possible(l) then return end -- without a known place it would only be in the way
   return ns.Collector.Go(l, name, near, seller, not l.goal and (l.ask and most(l) or "It should repay its cost") or nil,
     l.from == "vendor" and ns.Merchant.Go or nil)
 end

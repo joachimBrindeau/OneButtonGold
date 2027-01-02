@@ -71,7 +71,7 @@ local function round(cost, action, held, contest)
   end
   if contest then
     local offer = { recipe = 6, costs = { { key = "c9", qty = 2 } }, cost = 0, seconds = 0 }
-    ns.Worthwhile.Options = function(_, _, _, earn, have)
+    ns.Worthwhile.Options = function(_, _, earn, have)
       return { { offer = offer, learn = assert(ns.Planner.PriceWay(offer, have, earn)) } }
     end
     ns.Planner.Learn = function(_, options)

@@ -11,11 +11,12 @@ function S.AddNeed(way, need)
   table.insert(way.needs, need)
 end
 
-local closed = {} -- by recipe and stop: { why, scanned }, a way that did not work since that scan
+local closed = {} -- by recipe or bag, and stop: { why, scanned }, a way that did not work since that scan
+local function keyOf(way) return (way.recipe or "b" .. way.item) .. way.stop end
 -- This way did not work: it needs why, until the next scan.
-function S.Close(way, why) closed[way.recipe .. way.stop] = { why = why, scanned = ns.char.scanned } end
+function S.Close(way, why) closed[keyOf(way)] = { why = why, scanned = ns.char.scanned } end
 function S.Closed(way)
-  local c = closed[way.recipe .. way.stop]
+  local c = closed[keyOf(way)]
   return c and c.scanned == ns.char.scanned and c.why or nil
 end
 
@@ -124,7 +125,7 @@ end
 local function ofItem(out, id, item, r, ranks, sources)
   if S.AlreadyKnown(item) then return end
   local needs = itemNeeds(id, item, r.prof, ranks)
-  if ns.Owned(item) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
+  if (r.have or ns.Owned(item)) > 0 then return add(out, { from = "bags", item = item, cost = 0, seconds = 0 }, nil, needs) end
   local first, chances, seen = #out, ns.Drops(item) or {}, {}
   local ah, known = S.Price(item), ns.ItemSources(item) or { drops = {}, quests = {} }
   if ah and ah.supply ~= 0 then add(out, { from = "ah", item = item, cost = ah.now, seconds = ns.Time.Pace("ah") }, "Auctioneer", needs) end
@@ -172,7 +173,8 @@ local function recipeItems(id, r)
   return list, sources
 end
 
--- r: the recipe as saved, or the profession and books (items) of a rank. ranks: our professions. told: what a trainer said himself, false when he refused.
+-- r: the recipe as saved, or the profession and books (items) of a rank. A bag has no id, only itself (items) and how many we have to wear.
+-- ranks: our professions. told: what a trainer said himself, false when he refused.
 function S.Ways(id, r, ranks, told)
   local list, sources = recipeItems(id, r)
   local out = { from = ns.Here() } -- once: a world drop has hundreds of places

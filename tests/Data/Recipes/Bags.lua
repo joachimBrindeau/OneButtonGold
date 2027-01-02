@@ -43,6 +43,12 @@ do -- Several can be worth it, also when we have one already. It is told right a
   table.remove(G.market[9], 1) G.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 901) eq(OneButtonGoldCharDB.mail[9], 1, "on its way")
   step = offer() eq(step and step.text, "Buy Item9, 310c", "then the second, without leaving")
 end
+do -- It is found by the same ways as a recipe: each has its place and stop, and one that failed gives way to the next.
+  local first = world()
+  eq(first.stop, "ahAuction House", "its stop") eq(first.seconds > 0, true, "and its time")
+  local Src = G.ns.Sources
+  Src.Close(first, "Gone") eq(Src.Closed(first), "Gone", "remembered for the bag")
+end
 eq(world(function() G.worn = { 16, 16, 16, 16 } end), nil, "no larger than ours")
 eq(world(function() G.slots = 1000 end), nil, "all fits already")
 eq(world(function() G.scan["9"] = 1e8 end), nil, "too dear")

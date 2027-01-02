@@ -124,7 +124,8 @@ do
   eq(#best(2, bag(4, l[1].worth + 101)), 0, "not for more than it brings") eq(#best(100, bag(4, 1)), 0, "nor when all fits already")
   l = best(2, bag(4, 100), bag(8, 100), bag(6, 100)) eq(#l, 1, "one at a time") eq(l[1].slots, 8, "the best")
   eq(best(2, bag(4, 100), bag(8, 1e6))[1].slots, 4, "for its price")
-  local function several(free, copies, cost, ask) return best(free, { learn = { slots = 6, item = 9, cost = cost or 100, total = 20 }, worn = { 4, 6, 10 }, copies = copies, ask = copies and ask }) end
+  local function several(free, copies, cost, ask) return best(free, { learn = { slots = 6, item = 9, cost = cost or 100, total = 20 }, worn = { 4, 6, 10 }, copies = copies,
+    another = ask and { from = "ah", item = 9, cost = ask } }) end
   l = several(2) eq(#l, 2, "one more for each bag that is smaller, while it repays")
   eq(l[1].slots, 6, "in place of the smallest") eq(l[1].total, 20, "worn first") eq(l[2].slots, 4, "then of the next") eq(l[2].total, 26, "after the first")
   eq(l[2].gain < l[1].gain, true, "each adds less than the one before")

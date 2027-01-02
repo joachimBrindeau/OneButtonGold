@@ -72,7 +72,7 @@ do
   assert(ns.Deliveries.Set({ steps = { { id = "u7", alt = 1, runs = 1 } }, buys = {} }, { line = line.key }))
   eq(ns.KeptAside(7), 1, "the resale delivery already holds one item")
   local stock, currency
-  ns.Worthwhile.Options = function(_, _, _, _, have, claims)
+  ns.Worthwhile.Options = function(_, _, _, have, claims)
     stock = ns.PaymentView({ costs = { { key = "i7", qty = 1 } } }, have, claims)("i7")
     currency = claims.c1
     return {}
@@ -210,7 +210,7 @@ local function contested(replace)
     local price = { key = "c1", qty = 5 }
     local sale = { cost = 0, costs = { price }, seconds = 0 }
     local lesson = { recipe = 50, cost = 0, costs = { price }, seconds = 0 }
-    ns.Worthwhile.Options = function(_, _, _, earn, have)
+    ns.Worthwhile.Options = function(_, _, earn, have)
       local learn = ns.Planner.PriceWay(lesson, have, earn)
       return learn and { { offer = lesson, learn = learn } } or {}
     end

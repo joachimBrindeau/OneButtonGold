@@ -7,7 +7,7 @@ local rescore -- uses the terms of the current plan
 function W.Refresh() if rescore then return rescore() end end
 
 -- What is worth learning besides this plan. It may take longer to load, so it follows the plan. Also returns whether some still loads.
-function W.Options(plan, trip, load, earn, have, claims)
+function W.Options(plan, load, earn, have, claims)
   local function payment(way) return ns.PaymentView(way, have, claims) end
   local kept = {}
   local lessons, loading = load(function()
@@ -26,7 +26,6 @@ function W.Options(plan, trip, load, earn, have, claims)
   end)
   for _, o in ipairs(lessons) do
     local l = o.learn
-    if l.who and not l.stop then o.travel = trip(l.who).seconds end
     if o.travel then
       o.learn = CopyTable(l, true)
       o.learn.seconds = (l.seconds or 0) + o.travel
@@ -36,7 +35,7 @@ function W.Options(plan, trip, load, earn, have, claims)
 end
 
 -- allocated: the recipes when the plan already priced them, unfinished: whether some still loaded then.
-function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
+function W.Score(plan, opps, terms, budget, load, allocated, unfinished)
   local latest, patience
   rescore = function()
     if ns.char.plan ~= plan then return end
@@ -58,7 +57,7 @@ function W.Score(plan, opps, terms, budget, trip, load, allocated, unfinished)
       local own = setmetatable({}, { __index = terms }) -- what P.Learn adds to saved terms holds for this look only
       if not lessons then
         if terms.fits then terms.fits.plans = nil end -- what we paid or refused since can change them
-        lessons, loading = W.Options(plan, trip, load, earn, have, claims)
+        lessons, loading = W.Options(plan, load, earn, have, claims)
         lessons = ns.Core.ShareLessons(opps, lessons, own, budget, earn, have, claims)
       end
       local learn, needs = P.Learn(opps, lessons, own, budget)

@@ -236,7 +236,7 @@ local function planningEnv(job, recipes)
       if kind == "vendor" then todo[trip(id).stop] = trip(id).seconds end
     end,
   }
-  return env, trip, held, materials
+  return env, held, materials
 end
 
 local restoring
@@ -255,10 +255,10 @@ function C.RefreshLessons()
     local kept = {}
     local opps, _, recipes = loaded(job, function() return ns.Sources.Opportunities(earn, have, C.PaysForSkill(), kept) end)
     if ns.char.plan ~= plan or saved.profile ~= C.Profile().key then return end
-    local env, trip = planningEnv(job, recipes)
+    local env = planningEnv(job, recipes)
     local terms = setmetatable({ wage = saved.wage, pace = saved.pace, point = saved.point, loss = saved.loss,
       points = saved.point and P.CountedPoints(env.skill.points, env.profile, saved.harder) }, { __index = env })
-    ns.Worthwhile.Score(plan, opps, terms, plan.budget, trip, C.Loaded)
+    ns.Worthwhile.Score(plan, opps, terms, plan.budget, C.Loaded)
   end, function() restoring = nil end)
 end
 
@@ -292,7 +292,7 @@ local function make(job)
   -- First, or what we paid for goods that are long gone would make new ones look dearer.
   for id in pairs(ns.char.paid) do if owned(id) == 0 then ns.ForgetPaid(id) end end
   for id in pairs(ns.char.own) do ns.CountAtMost("own", id, ns.Owned(id)) end
-  local env, trip, held, materials = planningEnv(job, recipes)
+  local env, held, materials = planningEnv(job, recipes)
   local budget = C.Budget()
   if C.Profile().plain > 0 and not goals and not C.Cleans() then
     local jobs
@@ -310,7 +310,7 @@ local function make(job)
     local options
     tell(job, "Checking recipes worth learning")
     recheck = nil
-    options, unfinished = ns.Worthwhile.Options(plan, trip, function(look) return loaded(job, look) end, earn, balance)
+    options, unfinished = ns.Worthwhile.Options(plan, function(look) return loaded(job, look) end, earn, balance)
     plan, terms, opps, priced = C.ShareWithResale(plan, terms, opps, options, env, budget, earn, balance)
   end
   if dropped(job) then return end
@@ -341,7 +341,7 @@ local function make(job)
   ns.Refresh()
   if goals then recheck = nil return ns.Collector.Refresh() end
   if not priced then recheck = nil end -- it looks now
-  ns.Worthwhile.Score(current, opps, terms, budget, trip, C.Loaded, priced, unfinished)
+  ns.Worthwhile.Score(current, opps, terms, budget, C.Loaded, priced, unfinished)
   if C.Stale() then C.Fresh() end
 end
 function C.MakePlan()

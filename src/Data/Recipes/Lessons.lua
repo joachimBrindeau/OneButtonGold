@@ -69,17 +69,10 @@ local function vendorCost(item)
   return cost, near
 end
 
--- What a recipe item or a bag costs and where: "bags" when we have it, "vendor" or "ah". Nil when this character cannot buy it.
-local function lesson(item, owned)
-  if (owned or ns.Owned(item)) > 0 then -- it costs what selling it would bring
-    local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
-    return sale and ns.Planner.Net(sale.now) or 0, "bags"
-  end
-  local cost, near = vendorCost(item)
-  local ah = ns.Sources.Price(item)
-  if ah and ah.supply == 0 then ah = nil end -- none on sale
-  if cost and (not ah or cost <= ah.now) then return cost, "vendor", near and near.name end
-  return ah and ah.now, "ah"
+-- What selling one we have would bring.
+local function saleOf(item)
+  local sale = ns.Sources.Sellable(item) and ns.Sources.Price(item)
+  return sale and ns.Planner.Net(sale.now) or 0
 end
 
 -- Ways with a known cost and time, now or once the profession has the skill. Gold-only vendors must have been seen.
@@ -88,7 +81,8 @@ end
 local FARMED = { vendor = true, quest = true, drop = true }
 local function ways(id, r, ranks, told, earn, payment)
   local out, farm, ours = {}, nil, {}
-  local function fits(item) -- once for each item: a world drop has hundreds of ways, and the game builds a tooltip each time
+  local function fits(item) -- a bag asks for no profession. Once for each item: a world drop has hundreds of ways, and the game builds a tooltip each time
+    if not id then return true end
     if ours[item] == nil then ours[item] = not ns.ItemAsks(id, item).lacks and ns.Sources.SkillFor(item, ranks) or false end
     return ours[item]
   end
@@ -109,7 +103,7 @@ local function ways(id, r, ranks, told, earn, payment)
     end
     if (sure or farmed) and (not way.item or fits(way.item)) then
       way.skill = needs and needs.skill
-      if way.from == "bags" then way.cost = lesson(way.item) end
+      if way.from == "bags" then way.cost = saleOf(way.item) end
       local priced = sure and ns.Planner.PriceWay(way, payment and payment(way) or ns.Sources.Have, earn)
       if priced then out[#out + 1] = { priced, way } end
       if not priced and farmed and (not farm or way.seconds and not farm.seconds) and not ns.Sources.Closed(way) then
@@ -198,24 +192,35 @@ local function bagSize(id)
   return sizes[id]
 end
 
--- Bags larger than the smallest we wear, in the same form as a recipe. learn.slots: how many more slots it gives.
--- learn.total: the slots of all bags before it. One we have, or that the plan makes, costs what selling it would bring.
+-- Bags larger than the smallest we wear, in the same form as a recipe and by the same ways, but only for gold.
+-- learn.slots: how many more slots it gives. learn.total: the slots of all bags before it.
+-- One we have, or that the plan makes, costs what selling it would bring.
 -- worn: the slots of each bag we wear, smallest first. copies: how many of this one we have or make, nil when all are bought.
--- ask: what more of them cost at the Auction House, which needs no trip of its own.
+-- another: the way to buy more of them at the Auction House, which needs no trip of its own.
 -- lineOf(id): the line of the plan that sells an item.
-local function addBags(out, lineOf)
+local function addBags(out, lineOf, ranks)
   local smallest, size, total, worn = ns.SmallestBag()
   for id in pairs(smallest and ns.Sources.BagItems() or {}) do
-    local l = { item = id, slots = 0, total = total }
-    local cost, from, who = lesson(id, ns.Unworn(id))
-    local line = lineOf(id)
-    if from ~= "bags" and line and line.recipe and line.left > 0 then cost, from, who = ns.Planner.Net(line.price), "craft", nil end
-    local copies = from == "bags" and ns.Unworn(id) or from == "craft" and line.left * line.yield or nil
-    local ask, where = lesson(id, 0)
-    if cost and not ns.db.never[ns.LessonKey(l)] then l.slots = (bagSize(id) or 0) - size end
-    if l.slots > 0 then
-      l.name, l.cost, l.from, l.who = ns.Name(id), cost, from, who
-      out[#out + 1] = { learn = l, worn = worn, copies = copies, ask = where == "ah" and ask or nil }
+    local slots = not ns.db.never[ns.LessonKey({ item = id, slots = 0 })] and (bagSize(id) or 0) - size or 0
+    local function found(have)
+      local list = {}
+      for _, way in ipairs(slots > 0 and ways(nil, { items = { id }, have = have }, ranks) or {}) do
+        local l = way[1]
+        if not (l.farm or ns.Planner.BalanceWay(l)) then
+          l.slots, l.total, l.name = slots, total, ns.Name(id)
+          list[#list + 1] = l
+        end
+      end
+      table.sort(list, function(a, b) return a.cost < b.cost end)
+      return list
+    end
+    local list, line = found(ns.Unworn(id)), lineOf(id)
+    local made = not (list[1] and list[1].from == "bags") and line and line.recipe and line.left > 0 and slots > 0
+    if made then list = { { item = id, slots = slots, total = total, name = ns.Name(id), from = "craft", cost = ns.Planner.Net(line.price) } } end
+    local copies = made and line.left * line.yield or list[1] and list[1].from == "bags" and ns.Unworn(id) or nil
+    local another = copies and found(0)[1]
+    for _, l in ipairs(list) do
+      out[#out + 1] = { learn = l, worn = worn, copies = copies, another = (another or l).from == "ah" and (another or l) or nil }
     end
   end
 end
@@ -240,7 +245,7 @@ function ns.Sources.Learnable(lineOf, earn, payment, kept)
   local ranks, caps = ns.Sources.ProfessionRanks()
   local trainers = ns.Sources.Told()
   addRanks(out, ranks, caps, earn, payment)
-  addBags(out, lineOf)
+  addBags(out, lineOf, ranks)
   ns.Sources.EachLesson(function(id, r)
     ns.Pause()
     local made = ns.Planner.Product(r)

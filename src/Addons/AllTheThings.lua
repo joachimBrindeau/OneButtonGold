@@ -37,7 +37,7 @@ end
 
 -- The entries of a recipe or a rank. None without the database, or while it still loads.
 local function entries(id)
-  local att = database()
+  local att = id and database() -- a bag teaches no recipe
   return att and att.GetRawField("recipeID", id) or {}
 end
 

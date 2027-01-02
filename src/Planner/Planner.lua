@@ -1001,10 +1001,11 @@ function P.Learn(opps, lessons, terms, budget)
   -- Each next one takes the place of the next smallest.
   local had, worn, spent = first and first.slots or 0, bag and bag.worn or {}, bag and not bag.copies and first.cost or 0
   for n = 2, #worn do
-    local l = CopyTable(first, true)
+    local from = n > (bag.copies or math.huge) and bag.another or n <= (bag.copies or math.huge) and first
+    if not from then break end
+    local l = CopyTable(from, true)
     l.slots, l.total = worn[1] + first.slots - worn[n], first.total + had
-    if n > (bag.copies or math.huge) then l.from, l.cost, l.who = "ah", bag.ask, nil end
-    if l.from ~= "bags" and l.from ~= "craft" then spent = spent + (l.cost or math.huge) end
+    if l.from ~= "bags" and l.from ~= "craft" then spent = spent + l.cost end
     if l.slots <= 0 or spent > budget then break end
     if not weigh(l, bag, withSlots(had + l.slots), withSlots(had), terms, l.cost) then break end -- the first paid the trip
     out[#out + 1], had = l, had + l.slots
