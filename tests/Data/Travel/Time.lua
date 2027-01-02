@@ -157,6 +157,23 @@ do -- returned goods wait until the goods in the bags have been posted
   line().toPost, G.bag[5] = 0, 0
   eq(withBags - T.Left(), T.Pace("trip") + T.Pace("post"), "first Auction House trip and post before collecting returns")
 end
+do -- The first Auction House visit can handle both posting and buying.
+  C = S.two() G.fire("MERCHANT_CLOSED")
+  local ns, sale = G.ns, S.find(5)
+  sale.left, sale.toPost, G.bag[5] = 0, 100, 100
+  G.cast, G.bag[2], ns.char.returning = 0, 100, { [6] = 1 }
+  has(S.text(), "Auction House to post", "returned mail waits for the goods in the bags")
+  local at = { Auctioneer = 1, Mailbox = 2 }
+  ns.Nearest = function(id)
+    local map = at[id]
+    if map then return { map = map, x = 0.5, y = 0.5, continent = 1, at = { x = map * 100, y = 0 } } end
+  end
+  Polestar = { Nav = { API = { version = 1, Estimate = function() return 100 end } } }
+  local T = ns.Time
+  eq(T.Left(), 300 + 3 * T.Pace("post") + 2 * T.Pace("collect") + T.Pace("ah"),
+    "post and buy, collect returns and purchases together, then go back to post")
+  Polestar = nil
+end
 do -- every vendor on the way counts
   S.two() G.fire("MERCHANT_CLOSED") G.cast, G.bag[2] = 0, 0 local T = G.ns.Time
   G.ns.Nearest = function(id) return (id == 2 or id == 5) and { name = "N" .. id, continent = 1, at = { x = id, y = 0 } } or nil end

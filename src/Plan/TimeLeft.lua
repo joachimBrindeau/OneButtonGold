@@ -66,14 +66,15 @@ function T.Left()
   if postFirst then go("Auctioneer") end
   local bank = ns.ToWithdraw()
   for _, s in ipairs(bank) do T.Add(todo, "bank", s.id) end
-  -- The open mailbox or bank takes no trip. At the Auction House more purchases go in the same visit.
-  local fetch = place ~= "Mailbox" and not (buys and at.ah) and mail[1]
+  -- The open mailbox or bank takes no trip. A visit to post can also buy before leaving for the mail.
+  local buyHere = buys and (at.ah or postFirst)
+  local fetch = place ~= "Mailbox" and not buyHere and mail[1]
   for _, stop in ipairs(ns.StopRun(fetch, place ~= "Banker" and bank[1], vendors, spot)) do
     local name = stop.item.source and T.VendorOf(stop.id, spot, stop.place) or stop.id
     go(name, stop.place)
   end
   if buys then
-    if not at.ah then go("Auctioneer") end
+    if not buyHere then go("Auctioneer") end
     if not noMail then go("Mailbox") end
   end
   for _, site in ipairs(sites) do -- the first way counts only when we are not there
