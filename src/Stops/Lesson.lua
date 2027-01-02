@@ -160,17 +160,25 @@ local function wayTo(l, first)
     l.from == "vendor" and ns.Merchant.Go or nil)
 end
 
--- The way to the best one. first: before the plan is begun, so only what is worth a trip of its own and changes that plan.
-function L.Away(first)
+-- The way to the best one. first: before the work of the plan, so only what is worth a trip of its own and changes that plan.
+-- above: only those worth more than this.
+function L.Away(first, above)
   local old = ns.Core.Outdated() -- what it is worth may have changed: the next plan tells. A goal stays one
   for _, l in ipairs(open()) do
-    local step = (l.goal and not first or not l.goal and not old) and wayTo(l, first)
+    local step = (l.goal and not first or not l.goal and not old) and (not above or (l.worth or 0) > above) and wayTo(l, first)
     if step then
       step.skip = { learn = l }
       if l.chain and not ns.Worthwhile.Owned(l) then step.learnWay = l end
       return step
     end
   end
+end
+
+-- The way to one worth more than all of the plan: it goes before its purchases and crafts, also once the plan is begun.
+-- What is paid stays for the next plan. Never during a delivery.
+function L.Urgent()
+  local plan = ns.char.plan
+  if plan and plan.value and not ns.Deliveries.Active() then return L.Away(true, math.max(0, plan.value)) end
 end
 
 ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auction)

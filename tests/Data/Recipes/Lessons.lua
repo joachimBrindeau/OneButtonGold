@@ -406,6 +406,30 @@ do
   advise() G.slots = 0 eq(text():find("Robe"), nil, "not with full bags") G.slots = 1000
   local lesson = phase("learn")[1].learn G.ns.Worthwhile.Skip(lesson) eq(phase("learn"), nil, "skipped this time") G.ns.Worthwhile.Refresh() G.frameEnds() eq(phase("learn"), nil, "also when the list is made again for this plan")
   advise() G.fire("MERCHANT_CLOSED") OneButtonGoldCharDB.plan.counted = true eq(text():find("Robe"), nil, "a plan that was begun goes first")
+  do -- unless the lesson is worth more than all of that plan, wherever it comes from
+    local function begun(mode)
+      train({ cost = 40, skill = 200, recipe = 90 }, function()
+        OneButtonGoldCharDB.mode = mode
+        if mode == "leveler" then G.rank, G.cap, G.skill = 200, 300, { color = 0 } end
+      end)
+      G.fire("TRAINER_CLOSED") G.fire("MERCHANT_CLOSED")
+      local plan, learn = OneButtonGoldCharDB.plan, phase("learn")[1].learn
+      plan.counted = true
+      return plan, learn
+    end
+    for _, mode in ipairs({ "earner", "leveler" }) do
+      local plan, learn = begun(mode)
+      plan.value = learn.worth eq(text():find("Robe"), nil, mode .. ": not for as much as the plan brings")
+      plan.value = learn.worth - 1 G.has(text(), "Learn Robe from Trader Bob")
+      G.ns.Craft.Busy = function() return true end eq(text():find("Robe"), nil, mode .. ": crafts that run are finished first")
+      G.ns.Craft.Busy = function() return false end
+      C.SkipStep(C.NextStep()) eq(text():find("Robe"), nil, mode .. ": skipped, the plan goes on")
+    end
+    local plan, learn = begun("earner") plan.value = learn.worth - 1
+    G.fire("TRAINER_SHOW") G.frameEnds() eq(text(), "Learn Robe, 40c", "learned there") C.Run() G.fire("TRAINER_CLOSED")
+    G.learn("Tailoring") G.frameEnds(3) eq(OneButtonGoldCharDB.plan ~= plan, true, "opening the profession to go on makes a new plan")
+    eq(replanned(), true, "with what was learned")
+  end
   -- The Auction House sells the item one by one.
   local function auction(price)
     advise(function() G.goods[2] = nil G.scan["50"], G.items[50] = 300, true end) G.fire("MERCHANT_CLOSED")

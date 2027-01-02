@@ -160,16 +160,18 @@ local function nextStep()
     or (at.merchant and ns.Merchant.Step())
     or ns.Lesson.Here()
     or ns.Merchant.Unconfirmed()
+  local urgent
   if not here then
     ns.Craft.Prepare()
-    here = ns.Craft.Step()
+    urgent = not ns.Craft.Busy() and ns.Lesson.Urgent() -- crafts that run are finished first
+    here = not urgent and ns.Craft.Step()
   end
   if ns.char.plan then P.Total(ns.char.plan) end -- after the steps, which can change it
   if here then here.here = true return here end
-  if ns.BankUnread() and not C.Passed("bank") then
+  if not urgent and ns.BankUnread() and not C.Passed("bank") then
     return C.Go("bank", "Open your bank to see what can be sold", ns.Stop("Banker"), "Once is enough. The gear can leave your bank alone", { pass = "bank" })
   end
-  local lesson = C.Unbegun() and ns.Lesson.Away(true)
+  local lesson = urgent or C.Unbegun() and ns.Lesson.Away(true)
   local away = lesson and (post(true) or lesson) or directions(auctionCapped)
   local blocked = away and (away.capped or away.poor or away.unpriced) and away -- said only when there is nothing else to do
   if blocked then away = nil end
