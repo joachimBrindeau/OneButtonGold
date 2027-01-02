@@ -5,7 +5,7 @@ local COLUMN, HEIGHT = 210, 30 -- where the controls begin, and how high a contr
 local frame, options -- the window and its scrollable form
 local height = 0
 local key -- the key on its button, false for none
-local choices = {} -- choices made since the window opened
+local choices = { allowed = {} } -- choices made since the window opened. allowed: the keys of what may be suggested again
 
 -- describe(tooltip): what its tooltip tells. fill(root, picked): adds the choices, which call picked.
 local function dropdown(parent, width, pick, describe, fill)
@@ -49,6 +49,26 @@ function ns.UI.ProfessionMenu(parent, width, field, staged, pick)
     for _, p in ipairs(professions) do root:CreateRadio(p.name, chosen, picked, p.id) end
   end)
   menu:SetDefaultText(NONE)
+  return menu
+end
+
+-- What the player refused for ever, all ticked. Those he unticks are suggested again once saved.
+local REFUSED = { craft = "Craft", recipe = "Recipe", sale = "Sale", delivery = "Delivery", bag = "Bag" }
+local function refusedMenu(title)
+  local function kept(id) return not choices.allowed[id] end
+  local menu = dropdown(options, 160, function(id) choices.allowed[id] = kept(id) or nil end, function(tooltip)
+    ns.UI.Describe(tooltip, title, "Untick what you want to be suggested again.")
+  end, function(root, picked)
+    local items = ns.Core.Refused()
+    if not items[1] then root:CreateTitle(NONE) end
+    root:SetScrollMode(400)
+    for _, i in ipairs(items) do
+      local box = root:CreateCheckbox(("%s: %s"):format(REFUSED[i.refused], i.name or ns.Name(i.id)), kept, picked, i.never)
+      if i.id then box:SetTooltip(function(tooltip) tooltip:SetItemByID(i.id) end) end
+    end
+  end)
+  menu:SetDefaultText(NONE)
+  menu:SetSelectionText(function(ticked) return ticked and ticked[1] and ns.Many(#ticked, "item") or nil end)
   return menu
 end
 
@@ -124,6 +144,7 @@ local function save(refresh)
   if choices.collect then ns.Core.SetCollecting(choices.collect) end
   if choices.level ~= nil and ns.Core.SetLeveling(choices.level or nil) then refresh = true end
   if ns.Core.SetCleaning(not options.bags:GetChecked(), not options.bank:GetChecked()) then refresh = true end
+  for id in pairs(choices.allowed) do ns.Core.Never(id) end
   if choices.profile and ns.Core.SetProfile(choices.profile) then return end
   if refresh then ns.Core.RefreshPlan()
   else ns.Core.Replan((ns.char.limit ~= limit or ns.char.loss ~= loss) and "Your settings changed" or nil) end
@@ -183,6 +204,7 @@ local function create()
   options.minimap = checkbox("Minimap button")
   options.cancel = checkbox("Cancel undercut auctions")
   options.limit = moneyRow("Most gold at work, empty for auto", "OneButtonGoldLimit", scroll)
+  options.never = row("Never suggested", refusedMenu("Never suggested"))
   heading(ns.Planner.LabelWith("point"))
   options.level = professionRow("Profession to level", "level")
   options.loss = moneyRow("Most to lose for a skill point", "OneButtonGoldLoss", scroll)
@@ -202,8 +224,8 @@ local function create()
   frame.refresh = footer("Refresh plan", 114, 98, function() save(true) close() end)
 
   frame:HookScript("OnShow", function()
-    choices = {}
-    for _, menu in ipairs({ options.profile, options.level, options.collect }) do menu:GenerateMenu() end
+    choices = { allowed = {} }
+    for _, menu in ipairs({ options.profile, options.never, options.level, options.collect }) do menu:GenerateMenu() end
     for input, copper in pairs({ [options.limit] = ns.char.limit or 0, [options.loss] = ns.char.loss or 0 }) do
       MoneyInputFrame_ResetMoney(input)
       MoneyInputFrame_SetCopper(input, copper)

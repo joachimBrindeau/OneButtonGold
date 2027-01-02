@@ -10,8 +10,8 @@ function C.Setup()
   return todo
 end
 
--- What the player never wants, as far as this character knows it. refused: what each is, for the first column.
-local function refused()
+-- What the player never wants, as far as this character knows it, for the settings. never: its key. refused: what it is.
+function C.Refused()
   local out = {}
   local function add(key, what, id, name) out[#out + 1] = { id = id, name = name, qty = 1, never = key, refused = what } end
   for key in pairs(ns.db.never) do
@@ -129,7 +129,6 @@ function C.Phases()
     { key = "learn", label = "Worth getting", items = getting, lead = "from" },
     -- Those who level or collect get there anyway.
     { key = "level", label = "Worth more skill", items = (leveling or C.Collects()) and {} or later, lead = "from" },
-    { key = "never", label = "Never suggested", items = refused(), lead = "refused" },
   }) do
     if #p.items > 0 then phases[#phases + 1] = p end
   end

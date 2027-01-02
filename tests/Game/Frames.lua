@@ -121,9 +121,11 @@ function M:GetHighlightTexture() self.highlight = self.highlight or G.frame() re
 function M:SetTitle(t) self.title = t end
 function M:SetupMenu(f) self.generator = f end
 function M:SetDefaultText(text) self.defaultText = text end
+function M:SetSelectionText(f) self.selectionText = f end
 function M:SignalUpdate()
-  for _, c in ipairs(G.choices(self)) do if c.chosen then return self:SetText(c.text) end end
-  self:SetText(self.defaultText)
+  local chosen = {}
+  for _, c in ipairs(G.choices(self)) do if c.chosen then chosen[#chosen + 1] = c end end
+  self:SetText(self.selectionText and self.selectionText(chosen) or chosen[1] and chosen[1].text or self.defaultText)
 end
 M.GenerateMenu = M.SignalUpdate
 function M:SetTooltip(f) self.tooltip = f end
@@ -131,13 +133,14 @@ function M:SetTooltip(f) self.tooltip = f end
 function G.choices(menu)
   local out = {}
   menu = menu or OneButtonGoldFrame.profile
-  menu.generator(menu, { CreateRadio = function(_, label, is, set, key)
+  local function add(_, label, is, set, key)
     local c = G.frame()
     c.key, c.chosen, c.text = key, is(key), label
     c.pick = function() set(key) menu:SignalUpdate() end
     out[#out + 1] = c
     return c
-  end })
+  end
+  menu.generator(menu, { CreateRadio = add, CreateCheckbox = add, CreateTitle = function() end, SetScrollMode = function() end })
   return out
 end
 function M:GetScript(name) return self.scripts[name] end
