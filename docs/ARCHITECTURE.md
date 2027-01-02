@@ -385,7 +385,7 @@ Expected profit is multiplied by `Planner.Share`, the part of our goods that sho
 with the size of the batch: half of what sells in a whole day. What we sold or what expired before counts for `PAST` goods at most, against `PROVEN`,
 or goods we sold before would always look better than new ones. `ShareOfMore` is that part for goods on top of those on sale.
 Without daily sales it is the sale rate, then what we really sold and what expired.
-The first batch is a part of what sells in `days` days, or of the listings when there is no sale rate. Only then our own sales raise it.
+The first batch is a part of what sells in `days` days, or of the listings when there is no sale rate. Earner counts more days than the others, as larger batches pay better for the way. Only then our own sales raise it.
 Goods that wait more than a day for a buyer count as losing `hold` of their cost for each day after it, when choosing only: `plan.profit` does not have it. With `skillTime` at 0 it does not count for runs that give skill and lose no gold.
 Without the region's figures, `UsualSales` gives both from the number of listings: goods with few listings sell badly. Without any rate all goods should sell, until some expire.
 `ns.db.deposit` is `{ [itemID] = latest deposit quote for one, also by hand }`, used only to estimate future deposits when the game cannot quote them directly.

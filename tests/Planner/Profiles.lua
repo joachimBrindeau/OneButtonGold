@@ -35,6 +35,7 @@ do -- plain
 end
 local function daily(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 1000 end }) end
 eq(daily({ days = 1, listed = 0.02 }) * 3, daily({ days = 3, listed = 0.02 }), "days")
+eq(P.PROFILES[1].days > P.BASE.days, true, "Earner buys more for each trip") eq(P.PROFILES[3].days, P.BASE.days, "Leveler does not")
 local function proven(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 100 end, sales = function() return 100, 0, nil, 0 end }) end
 eq(proven({}), runs({}, { rate = function() return 1 end, daily = function() return 100 end }), "our own sales give it no larger batch than new goods")
 local function waits(profile) return runs(profile, { rate = function() return 1 end, daily = function() return 0.5 end }) end

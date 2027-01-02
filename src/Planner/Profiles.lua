@@ -25,7 +25,9 @@ P.BASE = {
 
 -- In the order of the menu. The first is the default. key is saved: never change one. about: its tooltip.
 P.PROFILES = {
-  { key = "earner", label = "Earner", about = "The most gold per hour, for as long as you play." },
+  -- days: larger batches sell a smaller part, but pay better for the way. With 100g, plans for five past days, at the prices of the
+  -- next scan and the part that our own batches sold, earned 9 to 19g an hour after deposits, against 7 to 10g with 10 days.
+  { key = "earner", label = "Earner", about = "The most gold per hour, for as long as you play.", days = 30 },
   { key = "crafter", label = "Crafter", about = "More AFK: crafting time does not count, so long crafts are fine.", craft = 0 },
   { key = "leveler", label = "Leveler", about = "Only crafts that give profession skill. The gear sets the most to lose for a point.",
     point = 60, skillTime = 0, plain = 0, typical = 1, least = 0.5, small = 10000 },

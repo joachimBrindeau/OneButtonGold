@@ -99,6 +99,7 @@ do
   eq(P.ShareOfMore(0, 1, function(qty) return P.Share(0, 0, 0.5, qty, 0) end), 0, "nothing sells in a day")
 
   C = G.start() G.learn() G.meetMerchant()
+  G.ns.Planner.PROFILES[1].days = nil -- as in the base: this is about the sales, not about the profile
   -- Like the real one: whole numbers, and nothing for zero.
   local rate, asked, daily, lookups = nil, nil, 500, {}
   local function api(source, item)
