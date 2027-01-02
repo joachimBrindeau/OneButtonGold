@@ -8,6 +8,8 @@ local quest = { questID = 600, key = "questID", qs = 50, g = {
   { objectiveID = 3, cost = { { "i", 50, 3 }, { "i", 51, 2 }, { "i", 52 }, { "g", 10 } } },
 } }
 local starter = { questID = 601, key = "questID", qs = 78, minReputation = { 7, 300 }, maxReputation = { 7, 2000 } }
+local priced = { questID = 603, key = "questID", cost = 300000, g = { { objectiveID = 1, cost = { { "i", 53, 2 } } } } }
+local asked = { questID = 604, key = "questID", qs = 78, cost = { { "i", 54, 1 } } }
 local starters = { questID = 602, key = "questID", qss = { 74, 75 }, g = quest.g }
 local filled = { key = "itemID", itemID = 78, b = 1 }
 local used = { key = "itemID", itemID = 80, spellID = 900, g = { filled } }
@@ -22,7 +24,7 @@ offers[#offers + 1] = { itemID = 83, cost = { { "g", 10 }, { "c", 20, 5 }, { "i"
 ATTC = {
   AddEventHandlerOnce = function(event, fn) eq(event, "OnDataCached", "wait for the database") cached = fn end,
   GetRawFieldContainer = function(field)
-    if field == "questID" then return { [600] = { quest }, [601] = { starter }, [602] = { starters } } end
+    if field == "questID" then return { [600] = { quest }, [601] = { starter }, [602] = { starters }, [603] = { priced }, [604] = { asked } } end
     if field == "itemID" then return { [80] = { used }, [81] = { random } } end
     if field == "currencyIDAsCost" then return { [20] = offers } end
   end,
@@ -53,6 +55,10 @@ eq(records.q601.limits.min[1], 7, "which standing")
 eq(records.q601.limits.min[2], 300, "its minimum")
 eq(records.q601.limits.max[2], 2000, "and ceiling")
 eq(records.q602, nil, "the exchange needs one unambiguous starter")
+local both = records.q603.takes[1]
+eq(both[1].key, "g", "a cost that is a plain number") eq(both[1].qty, 300000, "is copper") eq(both[2].key, "i53", "besides what its objective asks")
+both = records.q604.takes[1]
+eq(both[1].key, "i54", "the quest's own cost") eq(both[2].key, "i78", "besides its starter")
 eq(records.u80.gives[1].key, "i78", "the item the use provides")
 eq(records.u80.gives[1].qty, 1, "one item")
 eq(records.u80.takes, nil, "the database does not know what using it takes")

@@ -141,6 +141,8 @@ do
   eq(s[1].standing[2], 9000, "standing") eq(s[2].quest, 600, "a quest") eq(s[2].costs[1].key, "i77", "what it takes") eq(table.concat(s[3].drops, " "), "c7 c8", "creatures")
   eq(s[4].drops[1], "c9", "one creature") eq(s[5].drops[1], "c5", "one who is no vendor") eq(s[5].event, true, "not during its event") eq(s[6].drops[1], "o6", "an object")
   eq(s[7].costs, nil, "gold is no special cost") active = true eq(G.ns.RecipeSources(90)[5].event, nil, "its event runs")
+  list[2].parent.g = { { objectiveID = 1, cost = { { "i", 78, 2 } } } }
+  s = G.ns.RecipeSources(90)[2].costs eq(#s, 2, "a recipe's quest takes what its objectives ask too") eq(s[2].key, "i78", "that item")
   list[1].cost = { { "c", 3402, 5 }, { "c", 3402, 7 } }
   s = G.ns.RecipeSources(90)[1].costs eq(#s, 1, "one cost for what is asked twice") eq(s[1].qty, 12, "all of it")
   eq(G.ns.ItemAsks(90, 50).standing[2], 9000, "the standing it tells, when Blizzard's data has none")

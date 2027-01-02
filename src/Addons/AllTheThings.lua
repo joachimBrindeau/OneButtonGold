@@ -113,6 +113,18 @@ local function mergedCosts(costs, starter)
   return ns.Planner.SortBy(out, "key")
 end
 
+-- All that a quest takes: its own cost, which can be a plain number of copper, what its objectives ask, and the item that starts it.
+-- Then that item, nil when there is none or more than one. Nil when nothing is known.
+local function questCosts(q)
+  local starters = rawget(q, "qss")
+  local starter = rawget(q, "qs") or starters and #starters == 1 and starters[1] or nil
+  local costs = type(q.cost) == "number" and { { key = "g", qty = q.cost } } or costsOf(q) or {}
+  for _, child in ipairs(q.g or {}) do
+    if child.objectiveID then costsOf(child, costs) end
+  end
+  if costs[1] or starter then return mergedCosts(costs, starter), starter end
+end
+
 ns.NO_EVENT = "Its event is not running"
 -- Whether an event runs now, by its schedule: GetEventActive begins a week early, and keeps its answer after the end until a reload.
 function ns.EventRuns(event)
@@ -162,8 +174,9 @@ function ns.RecipeSources(recipe)
       if from then way.drops[1] = from.npcID and "c" .. from.npcID or "o" .. from.objectID end
       for _, npc in ipairs(r.crs or { r.cr }) do way.drops[#way.drops + 1] = "c" .. npc end
     end
-    local costs = costsOf(r) or from and costsOf(from)
-    way.costs, way.standing = costs and mergedCosts(costs), r.minReputation or from and from.minReputation
+    local costs = costsOf(r) or from and not from.questID and costsOf(from)
+    way.costs = costs and mergedCosts(costs) or way.quest and questCosts(from) or nil
+    way.standing = r.minReputation or from and from.minReputation
     if way.quest or way.vendor or way.drops[1] then out[#out + 1] = way end
   end
   return out
@@ -221,14 +234,8 @@ end
 local function questExchange(q, id)
   local starters = rawget(q, "qss")
   if starters and #starters > 1 then return end -- an exchange can name only one starter
-  local starter = rawget(q, "qs") or starters and starters[1]
-  local costs = {}
-  for _, child in ipairs(q.g or {}) do
-    if child.objectiveID then costsOf(child, costs) end
-  end
-  if costs[1] or starter then
-    return { id = "q" .. id, by = { quest = id, starter = starter }, takes = { mergedCosts(costs, starter) }, limits = limitsOf(q) }
-  end
+  local costs, starter = questCosts(q)
+  return costs and { id = "q" .. id, by = { quest = id, starter = starter }, takes = { costs }, limits = limitsOf(q) }
 end
 
 local function offerOf(item)
