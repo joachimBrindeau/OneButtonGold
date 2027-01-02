@@ -152,9 +152,25 @@ do
 end
 do
   local ns = setup({ price = 20 })
-  ns.Core.MakePlan()
+  local C = ns.Core
+  C.MakePlan()
+  eq(ns.Time.Left() > 0, true, "the sale takes time")
   ns.Core.SkipItem(left())
   eq(#ns.ToVendor(), 0, "skipped this time")
+  eq(S.text():find("^Sell "), nil, "the button no longer offers the sale")
+  eq(ns.Time.Left(), 0, "a skipped sale takes no time")
+  local kept = 0
+  for _, p in ipairs(C.Phases()) do
+    for _, i in ipairs(p.items) do
+      if i.id == 5 then
+        eq(p.key, "keep", "only in Keep") eq(i.advice, "Skipped", "the list says why") eq(i.kept, "sale", "until another plan")
+        kept = kept + 1
+      end
+    end
+  end
+  eq(kept, 1, "shown once")
+  C.MakePlan()
+  has(S.text(), "Sell 10 Item5", "the next plan offers it again")
 end
 do -- Goods for a vendor are fetched from the bank.
   local ns, char = setup({ price = 20, bags = 0, bank = 12 })

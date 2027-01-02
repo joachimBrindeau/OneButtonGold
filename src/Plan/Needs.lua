@@ -231,7 +231,10 @@ function ns.LeftOver(inMail)
   end
   for _, i in ipairs(out) do
     i.advice, i.act, i.kept = advice(i.id, i.why, known, unbound)
-    if cleared and i.act == "vendor" then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft" end
+    if i.act == "vendor" then
+      if ns.Core.Passed(ns.SellKey(i.id)) then i.advice, i.act, i.kept = "Skipped", nil, "sale"
+      elseif cleared then i.advice, i.act, i.kept = "Your next plan may use it", nil, "craft" end
+    end
     i.pass = cleans and ns.SellKey(i.id) or nil
   end
   return ns.Planner.SortBy(out, "id")
@@ -242,7 +245,7 @@ end
 ns.ANY_VENDOR = "Repair" -- as Questie names those who repair: all of them trade
 function ns.ToVendor(here)
   if not (here or ns.Core.Cleans()) then return {} end
-  return tFilter(ns.LeftOver(), function(i) return i.act == "vendor" and not ns.Core.Passed(ns.SellKey(i.id)) end, true)
+  return tFilter(ns.LeftOver(), function(i) return i.act == "vendor" end, true)
 end
 
 -- Purchases in the mail, before what is in the bank. The player may have bought others for himself.
